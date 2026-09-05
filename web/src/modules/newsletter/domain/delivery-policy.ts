@@ -11,7 +11,7 @@ export const DELIVERY_COOLDOWN_MS = 600_000;
 
 /** 既有待辦／不明結果或冷卻期間不能藉讀者重提建立新 logical delivery。 */
 export function suppressNewDelivery(latest: { status: string; requestedAt: Date; lastAttemptAt: Date | null } | null, requestedAt: Date): boolean {
-  return latest !== null && (["QUEUED", "SENDING", "UNKNOWN"].includes(latest.status)
+  return latest !== null && (["QUEUED", "RETRYABLE", "SENDING", "UNKNOWN"].includes(latest.status)
     || requestedAt.getTime() - (latest.lastAttemptAt ?? latest.requestedAt).getTime() < DELIVERY_COOLDOWN_MS);
 }
 
@@ -28,4 +28,21 @@ export function deliveryQuotaPeriods(now: Date) {
 export function validateNewsletterBudgets(value: { newsletterDailyLimit: number; newsletterMonthlyLimit: number; newsletterBackfillDailyLimit: number }): string | null {
   if ([value.newsletterDailyLimit, value.newsletterMonthlyLimit, value.newsletterBackfillDailyLimit].some((limit) => !Number.isInteger(limit) || limit <= 0 || limit > 2_147_483_647)) return "寄信預算必須是 1–2147483647 的整數";
   return value.newsletterBackfillDailyLimit > value.newsletterDailyLimit ? "補寄日預算不得高於全站日預算" : null;
+}
+
+/** 同一 key 的有限退避；包含首次在內最多四次。 */
+export const DELIVERY_RETRY_DELAYS_MS = [300_000, 1_800_000, 7_200_000] as const;
+export const DELIVERY_RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
+
+/** 依前次失敗時間排程，不因 worker 重啟重置 attempt。 */
+export function nextDeliveryRetry(input: { attempts: number; firstAttemptAt: Date | null; now: Date; retryAfterSeconds?: number }): Date | null {
+  const delay = DELIVERY_RETRY_DELAYS_MS[input.attempts - 1];
+  if (delay === undefined || !input.firstAttemptAt) return null;
+  const next = new Date(input.now.getTime() + Math.max(delay, (input.retryAfterSeconds ?? 0) * 1000));
+  return next.getTime() < input.firstAttemptAt.getTime() + DELIVERY_RETRY_WINDOW_MS ? next : null;
+}
+
+/** 安全 key 視窗獨立於排程，手動操作也不能重置它。 */
+export function isWithinDeliveryRetryWindow(job: { attempts: number; firstAttemptAt: Date | null }, now: Date): boolean {
+  return job.attempts < 4 && job.firstAttemptAt !== null && now.getTime() >= job.firstAttemptAt.getTime() && now.getTime() < job.firstAttemptAt.getTime() + DELIVERY_RETRY_WINDOW_MS;
 }

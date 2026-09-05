@@ -97,6 +97,27 @@ test.describe("admin-subscribers", () => {
   test.describe("ADMIN", () => {
     // 這支 spec 屬於 chromium-authed project，page fixture 已帶共用 admin
     // storageState，不需要再各自呼叫 loginAsAdmin()。
+    test("結果不明工作須核對後結案，不宣稱送達", async ({ page }) => {
+      const id = `e2e-review-${runId}`;
+      await prisma.newsletterDeliveryJob.create({ data: { id, purpose: "test", idempotencyKey: `newsletter/${id}`, status: "UNKNOWN", uncertain: true, attempts: 1,
+        requestedAt: new Date(Date.now() - 86_400_000), firstAttemptAt: new Date(Date.now() - 86_400_000), nextAttemptAt: null, errorCode: "RETRY_WINDOW_EXPIRED",
+      } });
+      try {
+        await gotoSettled(page, "/admin/subscribers");
+        const panel = page.getByRole("region", { name: "寄送重試與核對" });
+        const item = panel.getByRole("listitem").filter({ hasText: id });
+        await expect(item.getByRole("button", { name: "排程安全重試" })).toBeDisabled();
+        await item.getByRole("button", { name: "核對後結案" }).click();
+        const close = panel.getByRole("button", { name: "停止此工作重試" });
+        await expect(close).toBeDisabled();
+        await panel.getByRole("checkbox", { name: /我已核對服務商紀錄/ }).check();
+        await close.click();
+        await expect(panel.getByRole("status")).toContainText("不代表送達");
+        await expect(item).toHaveCount(0);
+        expect(await prisma.newsletterDeliveryJob.findUnique({ where: { id } })).toMatchObject({ status: "CANCELLED", acceptedAt: null });
+      } finally { await prisma.newsletterDeliveryJob.deleteMany({ where: { id } }); }
+    });
+
     test("固定管理者測試由背景工作接受，畫面不提前宣告收件", async ({ page }) => {
       const before = await page.request.get("/api/admin/subscribers/settings");
       const settings = (await before.json()).data;

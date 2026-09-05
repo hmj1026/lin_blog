@@ -47,7 +47,7 @@ describe("maintenance orchestrator", () => {
       take: MAINTENANCE_BATCH_SIZE,
     });
     expect(result).toEqual({
-      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryAccepted: 0 },
+      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, deliveryAccepted: 0 },
       failedJobs: [],
     });
   });
@@ -69,7 +69,7 @@ describe("maintenance orchestrator", () => {
     expect(purgeExpiredPending).toHaveBeenCalledTimes(1);
     expect(clearExpiredCredentials).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
-      counts: { published: 0, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryAccepted: 0 },
+      counts: { published: 0, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, deliveryAccepted: 0 },
       failedJobs: ["scheduled-posts"],
     });
     expect(JSON.stringify(result)).not.toContain("internal details");

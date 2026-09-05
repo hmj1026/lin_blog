@@ -5,7 +5,7 @@ vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 vi.mock("@/modules/maintenance", () => ({
   maintenanceOrchestrator: {
     run: vi.fn().mockResolvedValue({
-      counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryAccepted: 0 },
+      counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryPurged: 0, deliveryAccepted: 0 },
       failedJobs: [],
     }),
   },
@@ -58,14 +58,14 @@ describe("cron maintenance execution", () => {
     (env as any).CRON_SECRET = "test-cron-secret";
     vi.mocked(maintenanceOrchestrator.run).mockReset();
     vi.mocked(maintenanceOrchestrator.run).mockResolvedValue({
-      counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryAccepted: 0 },
+      counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryPurged: 0, deliveryAccepted: 0 },
       failedJobs: [],
     });
   });
 
   it("returns aggregate counts for all maintenance jobs", async () => {
     vi.mocked(maintenanceOrchestrator.run).mockResolvedValueOnce({
-      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryAccepted: 0 },
+      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, deliveryAccepted: 0 },
       failedJobs: [],
     });
 
@@ -77,7 +77,7 @@ describe("cron maintenance execution", () => {
       published: 2,
       auditPurged: 3,
       pendingPurged: 4,
-      credentialsCleared: 5, deliveryAccepted: 0,
+      credentialsCleared: 5, deliveryPurged: 0, deliveryAccepted: 0,
     });
     expect(body.failedJobs).toEqual([]);
     expect(body).not.toHaveProperty("published");
@@ -91,7 +91,7 @@ describe("cron maintenance execution", () => {
 
   it("reports isolated job failures without exposing error details", async () => {
     vi.mocked(maintenanceOrchestrator.run).mockResolvedValueOnce({
-      counts: { published: 0, auditPurged: 1, pendingPurged: 2, credentialsCleared: 3, deliveryAccepted: 0 },
+      counts: { published: 0, auditPurged: 1, pendingPurged: 2, credentialsCleared: 3, deliveryPurged: 0, deliveryAccepted: 0 },
       failedJobs: ["scheduled-posts"],
     });
 

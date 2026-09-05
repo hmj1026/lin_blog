@@ -1,7 +1,8 @@
+import { NewsletterRecoveryClient } from "@/components/admin/newsletter-recovery-client";
 import { NewsletterTestClient } from "@/components/admin/newsletter-test-client";
 import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
 import { NewsletterWorkStatus } from "@/components/admin/newsletter-work-status";
-import { newsletterDeliveryUseCases, newsletterAdministration } from "@/modules/newsletter";
+import { newsletterDeliveryUseCases, newsletterAdministration, newsletterRecovery } from "@/modules/newsletter";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -46,6 +47,10 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
     logger.error("admin.subscribers.test_status_failed", { code: "QUERY_FAILED" });
     return null;
   });
+  const recoveryPromise = newsletterRecovery.list().catch(() => {
+    logger.error("admin.subscribers.recovery_failed", { code: "QUERY_FAILED" });
+    return null;
+  });
   const query = (await searchParams) ?? {};
   const search = first(query.q)?.trim().slice(0, 200) || undefined;
   const status = normalizeSubscriberStatus(first(query.status));
@@ -72,12 +77,13 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   const settings = await settingsPromise;
   const workStatusPanel = <NewsletterWorkStatus status={await workStatusPromise} />;
   const testPanel = <NewsletterTestClient initialStatus={await testStatusPromise} canSend={sessionHasPermission(session, "subscribers:send")} />;
+  const recoveryPanel = <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={sessionHasPermission(session, "subscribers:send")} />;
   const settingsPanel = settings
     ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
     : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>;
 
   if (!data) {
-    return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}<SubscriberListClient
+    return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}<SubscriberListClient
       items={[]}
       filters={{ search: search ?? "", status: "CONFIRMED" }}
       pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 1 }}
@@ -86,7 +92,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
       loadError
     /></div>;
   }
-  return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}<SubscriberListClient
+  return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}<SubscriberListClient
     items={data.result.items.map((item) => ({
       ...item,
       createdAt: item.createdAt.toISOString(),

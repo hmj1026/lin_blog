@@ -87,7 +87,7 @@ describe("Newsletter maintenance integration", () => {
     });
 
     await expect(orchestrator.run()).resolves.toEqual({
-      counts: { published: 1, auditPurged: 0, pendingPurged: 1, credentialsCleared: 1, deliveryAccepted: 0 },
+      counts: { published: 1, auditPurged: 0, pendingPurged: 1, credentialsCleared: 1, deliveryPurged: 0, deliveryAccepted: 0 },
       failedJobs: [],
     });
     expect(publishScheduledPosts).toHaveBeenCalledWith(NOW);

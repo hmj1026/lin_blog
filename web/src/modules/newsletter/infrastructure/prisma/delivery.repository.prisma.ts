@@ -1,9 +1,11 @@
+import { determineDeliveryOutcome } from "../../domain/delivery-outcome";
+import { NewsletterRecoveryConflict, type NewsletterRecoveryRepository } from "../../application/recovery";
 import { defaultNewsletterBudgets } from "../../application/delivery-settings";
 import type { NewsletterAdministrationRepository } from "../../application/administration";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { NewsletterDeliveryRepository } from "../../application/delivery-ports";
-import { DELIVERY_INTERVAL_MS, DELIVERY_TIMEOUT_MS, deliveryQuotaPeriods } from "../../domain/delivery-policy";
+import { DELIVERY_INTERVAL_MS, DELIVERY_TIMEOUT_MS, DELIVERY_RETRY_WINDOW_MS, nextDeliveryRetry, deliveryQuotaPeriods } from "../../domain/delivery-policy";
 import { getPendingRequestDeadline, REQUEST_DAY_MS } from "../../domain/request-policy";
 import { toSubscriberRecord } from "./mappers";
 import type { NewsletterCredential } from "../../application/ports";
@@ -47,15 +49,16 @@ async function releaseQuota(tx: Prisma.TransactionClient, reservedAt: Date) {
 }
 
 /** 所有外部 HTTP 都由 application 在此 repository 交易完成後執行。 */
-export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & NewsletterAdministrationRepository = {
+export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & NewsletterAdministrationRepository & NewsletterRecoveryRepository = {
   async acquireWorker(input) {
     return prisma.$transaction(async (tx) => {
       const state = await lockState(tx);
       if (state.leaseOwner && state.leaseExpiresAt && state.leaseExpiresAt > input.now) return false;
-      await tx.newsletterDeliveryJob.updateMany({
-        where: { status: "SENDING", leaseExpiresAt: { lte: input.now } },
-        data: { status: "UNKNOWN", errorCode: "LEASE_EXPIRED", leaseOwner: null, leaseExpiresAt: null },
-      });
+      const abandoned = await tx.newsletterDeliveryJob.findMany({ where: { status: "SENDING", leaseExpiresAt: { lte: input.now } } });
+      for (const job of abandoned) await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
+        status: "UNKNOWN", uncertain: true, errorCode: "LEASE_EXPIRED", leaseOwner: null, leaseExpiresAt: null,
+        nextAttemptAt: nextDeliveryRetry({ ...job, now: input.now }),
+      } });
       await tx.newsletterWorkerState.update({ where: { id: "default" }, data: {
         leaseOwner: input.owner, leaseExpiresAt: input.leaseUntil, lastStartedAt: input.now,
       } });
@@ -76,7 +79,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       if (state.nextCallAt && state.nextCallAt > now) return { kind: "wait", milliseconds: state.nextCallAt.getTime() - now.getTime() };
 
       const candidate = await tx.newsletterDeliveryJob.findFirst({
-        where: { status: "QUEUED", nextAttemptAt: { lte: now } }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }],
+        where: { status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] }, nextAttemptAt: { lte: now } }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }],
       });
       if (!candidate) return { kind: "idle", reason: null };
       if (candidate.subscriberId) {
@@ -86,14 +89,15 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       const subscriber = candidate.subscriberId ? await tx.subscriber.findUniqueOrThrow({ where: { id: candidate.subscriberId } }) : null;
       await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${candidate.id} FOR UPDATE`;
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: candidate.id } });
-      if (!job || job.status !== "QUEUED") return { kind: "skipped" };
+      if (!job || !["QUEUED", "RETRYABLE", "UNKNOWN"].includes(job.status)) return { kind: "skipped" };
       now = input.clock();
       if (now.getTime() > input.deadline.getTime() - DELIVERY_TIMEOUT_MS || state.leaseExpiresAt <= now) return { kind: "idle", reason: "RUN_BUDGET" };
       const record = subscriber ? toSubscriberRecord(subscriber) : null;
       const prepared = input.prepare(job, record, now);
       if (prepared.kind === "cancel") {
         await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
-          status: prepared.code === "REQUEST_EXPIRED" ? "EXPIRED" : "CANCELLED", completedAt: now, errorCode: prepared.code,
+          status: job.uncertain ? "UNKNOWN" : prepared.code === "REQUEST_EXPIRED" || prepared.code === "TOKEN_EXPIRED" ? "EXPIRED" : "CANCELLED",
+          completedAt: job.uncertain ? null : now, nextAttemptAt: null, errorCode: prepared.code,
         } });
         return { kind: "skipped" };
       }
@@ -102,7 +106,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         return { kind: "skipped" };
       }
       if (job.payloadFingerprint && (job.payloadFingerprint !== prepared.payloadFingerprint || job.configurationFingerprint !== input.fingerprint)) {
-        await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { status: "UNKNOWN", errorCode: "PAYLOAD_CHANGED" } });
+        await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { status: "UNKNOWN", nextAttemptAt: null, errorCode: "PAYLOAD_CHANGED" } });
         return { kind: "skipped" };
       }
       if (!job.quotaReservedAt) {
@@ -123,8 +127,8 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       } });
       if (input.clock().getTime() > input.deadline.getTime() - DELIVERY_TIMEOUT_MS) throw new DeliveryBudgetEnded();
       return { kind: "ready", jobId: job.id, idempotencyKey: job.idempotencyKey, message: prepared.message,
-        validUntil: new Date(Math.min(state.leaseExpiresAt.getTime(), credential?.expiresAt.getTime() ?? Infinity, job.purpose === "confirmation" && record ? getPendingRequestDeadline(record).getTime() : Infinity)),
-        reservedAt: now, previousCredential: job.purpose === "confirmation" ? record?.confirmationCredential ?? null : record?.managementCredential ?? null,
+        validUntil: new Date(Math.min(state.leaseExpiresAt.getTime(), job.firstAttemptAt ? job.firstAttemptAt.getTime() + DELIVERY_RETRY_WINDOW_MS : Infinity, credential?.expiresAt.getTime() ?? Infinity, job.purpose === "confirmation" && record ? getPendingRequestDeadline(record).getTime() : Infinity)),
+        reservedAt: now, previousJob: job, previousCredential: job.purpose === "confirmation" ? record?.confirmationCredential ?? null : record?.managementCredential ?? null,
       };
     }); } catch (error) {
       if (error instanceof DeliveryBudgetEnded) return { kind: "idle", reason: "RUN_BUDGET" };
@@ -139,8 +143,8 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       if (!candidate) return;
       if (candidate.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE`;
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
-      if (!job || job.status !== "SENDING" || job.leaseOwner !== input.owner || job.attempts !== 1) return;
-      if (job.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt);
+      if (!job || job.status !== "SENDING" || job.leaseOwner !== input.owner || job.attempts !== input.previousJob.attempts + 1) return;
+      if (job.quotaReservedAt && !input.previousJob.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt);
       const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
       const sameRound = subscriber?.requestId === job.requestId && (job.purpose === "confirmation"
         ? subscriber?.status === "PENDING"
@@ -149,10 +153,12 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       const canRestore = job.purpose === "test" || sameRound && currentHash === job.credentialTokenHash;
       if (canRestore && job.subscriberId) await tx.subscriber.update({ where: { id: job.subscriberId }, data: credentialData(job.purpose, input.previousCredential) });
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
-        status: canRestore ? "QUEUED" : "CANCELLED", completedAt: canRestore ? null : input.now, errorCode: canRestore ? null : "REQUEST_CHANGED",
-        attempts: 0, firstAttemptAt: null, lastAttemptAt: null, leaseOwner: null, leaseExpiresAt: null,
-        quotaReservedAt: null, configurationFingerprint: job.purpose === "test" ? job.configurationFingerprint : null, payloadFingerprint: null,
-        credentialNonce: null, credentialIssuedAt: null, credentialExpiresAt: null, credentialTokenHash: null,
+        status: canRestore ? input.previousJob.status : job.uncertain ? "UNKNOWN" : "CANCELLED",
+        completedAt: canRestore || job.uncertain ? null : input.now, errorCode: canRestore ? input.previousJob.errorCode : "REQUEST_CHANGED",
+        attempts: input.previousJob.attempts, firstAttemptAt: input.previousJob.firstAttemptAt, lastAttemptAt: input.previousJob.lastAttemptAt,
+        nextAttemptAt: canRestore ? input.previousJob.nextAttemptAt : null, leaseOwner: null, leaseExpiresAt: null,
+        quotaReservedAt: input.previousJob.quotaReservedAt, configurationFingerprint: input.previousJob.configurationFingerprint, payloadFingerprint: input.previousJob.payloadFingerprint,
+        credentialNonce: input.previousJob.credentialNonce, credentialIssuedAt: input.previousJob.credentialIssuedAt, credentialExpiresAt: input.previousJob.credentialExpiresAt, credentialTokenHash: input.previousJob.credentialTokenHash,
       } });
     });
   },
@@ -170,28 +176,22 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${input.jobId} FOR UPDATE`;
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.leaseOwner !== input.owner || job.status !== "SENDING") return;
-      const sent = input.result.status === "sent";
-      const failed = input.result.status === "failed";
-      if (failed && job.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt);
-      await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
-        status: sent ? "ACCEPTED" : failed ? "FAILED" : "UNKNOWN",
-        acceptedAt: sent ? input.now : null, completedAt: sent || failed ? input.now : null,
-        errorCode: input.result.status === "sent" ? null : input.result.code,
-        leaseOwner: null, leaseExpiresAt: null, quotaReservedAt: failed ? null : job.quotaReservedAt,
-      } });
-      if (sent && job.purpose === "confirmation") {
+      const { shouldReleaseQuota, firstAcceptedAt, pause, ...outcome } = determineDeliveryOutcome(job, input.result, input.now);
+      if (shouldReleaseQuota && job.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt);
+      await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { ...outcome, leaseOwner: null, leaseExpiresAt: null } });
+      if (firstAcceptedAt && job.purpose === "confirmation") {
         const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
         if (subscriber && subscriber.requestId === job.requestId && subscriber.requestExpiresAt && !subscriber.requestFirstAcceptedAt) {
           await tx.subscriber.update({ where: { id: subscriber.id }, data: {
-            requestFirstAcceptedAt: input.now,
-            requestExpiresAt: getPendingRequestDeadline({ requestedAt: subscriber.requestedAt, request: { expiresAt: subscriber.requestExpiresAt, firstAcceptedAt: input.now } }),
+            requestFirstAcceptedAt: firstAcceptedAt,
+            requestExpiresAt: getPendingRequestDeadline({ requestedAt: subscriber.requestedAt, request: { expiresAt: subscriber.requestExpiresAt, firstAcceptedAt } }),
           } });
         }
       }
-      if (input.result.status === "failed" && (input.result.code === "RATE_LIMITED" || input.result.code === "AUTHENTICATION")) {
+      if (pause) {
         await tx.newsletterWorkerState.update({ where: { id: "default" }, data: {
-          pauseCode: input.result.code, pausedFingerprint: input.fingerprint,
-          pausedUntil: input.result.code === "RATE_LIMITED" ? new Date(input.now.getTime() + (input.result.retryAfterSeconds ?? 60) * 1000) : null,
+          pauseCode: pause.code, pausedFingerprint: input.fingerprint,
+          pausedUntil: pause.until,
         } });
       }
     });
@@ -202,6 +202,51 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       leaseOwner: null, leaseExpiresAt: null, lastFinishedAt: input.now, lastAttempts: input.result.attempts,
       lastAccepted: input.result.accepted, lastErrorCode: input.errorCode ?? input.result.blocked,
     } });
+  },
+
+  async purgeDeliveryMetadata(input) {
+    const cutoff = new Date(input.now.getTime() - 30 * REQUEST_DAY_MS);
+    const take = Math.max(1, Math.min(500, Math.trunc(input.take) || 500));
+    return prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        WITH candidates AS (
+          SELECT "id" FROM "NewsletterDeliveryJob" WHERE "completedAt" <= ${cutoff}
+          ORDER BY "completedAt", "id" LIMIT ${take} FOR UPDATE SKIP LOCKED
+        ) DELETE FROM "NewsletterDeliveryJob" AS job USING candidates WHERE job."id" = candidates."id" RETURNING job."id"
+      `;
+      await tx.newsletterQuotaPeriod.deleteMany({ where: { expiresAt: { lte: input.now } } });
+      return rows.length;
+    });
+  },
+
+  async listRecoveryCandidates(take) {
+    const jobs = await prisma.newsletterDeliveryJob.findMany({ where: { status: { in: ["UNKNOWN", "RETRYABLE", "FAILED"] } },
+      take: Math.max(1, Math.min(50, take)), orderBy: [{ requestedAt: "asc" }, { id: "asc" }], include: { subscriber: true },
+    });
+    return jobs.map(({ subscriber, ...job }) => ({ job, subscriber: subscriber ? toSubscriberRecord(subscriber) : null }));
+  },
+
+  async operateDelivery(input) {
+    return prisma.$transaction(async (tx) => {
+      await lockState(tx);
+      const candidate = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.id } });
+      if (!candidate) throw new NewsletterRecoveryConflict();
+      if (candidate.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${input.id} FOR UPDATE`;
+      const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.id } });
+      if (!job) throw new NewsletterRecoveryConflict();
+      if (input.action === "close" && job.status === "CANCELLED" && job.errorCode === "MANUALLY_CLOSED") return { id: job.id, status: job.status };
+      if (!["UNKNOWN", "RETRYABLE", "FAILED"].includes(job.status)) throw new NewsletterRecoveryConflict();
+      if (input.action === "close") {
+        await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { status: "CANCELLED", completedAt: input.now, nextAttemptAt: null, errorCode: "MANUALLY_CLOSED" } });
+        return { id: job.id, status: "CANCELLED" };
+      }
+      const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
+      if (input.prepare(job, subscriber ? toSubscriberRecord(subscriber) : null).kind !== "ready") throw new NewsletterRecoveryConflict();
+      // 人工排程也不提前既有退避；HTTP 前仍須通過全域 provider pause。
+      await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { nextAttemptAt: new Date(Math.max(input.now.getTime(), job.nextAttemptAt?.getTime() ?? 0)) } });
+      return { id: job.id, status: job.status };
+    });
   },
 
   async getBudgetUsage(now) {
@@ -220,7 +265,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
   async enqueueTest(input) {
     return prisma.$transaction(async (tx) => {
       await lockState(tx);
-      const existing = await tx.newsletterDeliveryJob.findFirst({ where: { purpose: "test", configurationFingerprint: input.fingerprint, status: { in: ["QUEUED", "SENDING", "UNKNOWN"] } }, orderBy: { requestedAt: "desc" } });
+      const existing = await tx.newsletterDeliveryJob.findFirst({ where: { purpose: "test", configurationFingerprint: input.fingerprint, status: { in: ["QUEUED", "RETRYABLE", "SENDING", "UNKNOWN"] } }, orderBy: { requestedAt: "desc" } });
       const job = existing ?? await tx.newsletterDeliveryJob.create({ data: {
         id: input.id, purpose: "test", requestedAt: input.now, nextAttemptAt: input.now,
         idempotencyKey: `newsletter/${input.id}`, configurationFingerprint: input.fingerprint,

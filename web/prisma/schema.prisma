@@ -295,6 +295,7 @@ enum SubscriberStatus {
 }
 
 enum NewsletterDeliveryStatus {
+  RETRYABLE
   QUEUED
   SENDING
   ACCEPTED
@@ -314,8 +315,9 @@ model NewsletterDeliveryJob {
   initialKey               String? @unique
   status                   NewsletterDeliveryStatus @default(QUEUED)
   requestedAt              DateTime @default(now())
-  nextAttemptAt            DateTime @default(now())
+  nextAttemptAt            DateTime? @default(now())
   attempts                 Int @default(0)
+  uncertain                Boolean @default(false)
   firstAttemptAt           DateTime?
   lastAttemptAt            DateTime?
   leaseOwner               String?

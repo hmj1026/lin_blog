@@ -4,6 +4,8 @@ import type { NewsletterEmailContext } from "./use-cases";
 /** 每個工作是一個穩定 provider 冪等識別；不含 Email 或明文憑證。 */
 export type DeliveryJobRecord = Readonly<{
   id: string; subscriberId: string | null; purpose: string; requestId: string | null; confirmedAt: Date | null;
+  status: "QUEUED" | "RETRYABLE" | "SENDING" | "ACCEPTED" | "FAILED" | "UNKNOWN" | "CANCELLED" | "EXPIRED";
+  firstAttemptAt: Date | null; lastAttemptAt: Date | null; nextAttemptAt: Date | null; quotaReservedAt: Date | null; uncertain: boolean; errorCode: string | null;
   idempotencyKey: string; attempts: number; configurationFingerprint: string | null; payloadFingerprint: string | null;
   credentialNonce: string | null; credentialIssuedAt: Date | null; credentialExpiresAt: Date | null; credentialTokenHash: string | null;
 }>;
@@ -17,11 +19,11 @@ export type DeliveryRuntime = Readonly<{
 export type DispatchPreparation =
   | { kind: "ready"; message: TransactionalEmailMessage; credential: NewsletterCredential | null; payloadFingerprint: string }
   | { kind: "defer"; until: Date }
-  | { kind: "cancel"; code: "INELIGIBLE" | "REQUEST_EXPIRED" | "PAYLOAD_CHANGED" };
+  | { kind: "cancel"; code: "INELIGIBLE" | "REQUEST_EXPIRED" | "PAYLOAD_CHANGED" | "RETRY_WINDOW_EXPIRED" | "TOKEN_EXPIRED" };
 
 /** 原子開始 provider attempt 後，才將明文訊息交還 application。 */
 export type DispatchClaim =
-  | { kind: "ready"; jobId: string; idempotencyKey: string; message: TransactionalEmailMessage; validUntil: Date; reservedAt: Date; previousCredential: NewsletterCredential | null }
+  | { kind: "ready"; jobId: string; idempotencyKey: string; message: TransactionalEmailMessage; validUntil: Date; reservedAt: Date; previousJob: DeliveryJobRecord; previousCredential: NewsletterCredential | null }
   | { kind: "wait"; milliseconds: number }
   | { kind: "skipped" }
   | { kind: "idle"; reason: string | null };
@@ -42,7 +44,7 @@ export interface NewsletterDeliveryRepository {
     owner: string; now: Date; clock: () => Date; deadline: Date; fingerprint: string;
     prepare: (job: DeliveryJobRecord, subscriber: SubscriberRecord | null, now: Date) => DispatchPreparation;
   }): Promise<DispatchClaim>;
-  abortUnsent(input: { now: Date; owner: string; jobId: string; previousCredential: NewsletterCredential | null }): Promise<void>;
+  abortUnsent(input: { now: Date; owner: string; jobId: string; previousJob: DeliveryJobRecord; previousCredential: NewsletterCredential | null }): Promise<void>;
   finishAttempt(input: { owner: string; jobId: string; now: Date; fingerprint: string; result: TransactionalEmailSendResult }): Promise<void>;
   releaseWorker(input: { owner: string; now: Date; result: DeliveryRunResult; errorCode: string | null }): Promise<void>;
   getStatus(): Promise<DeliveryStatus>;

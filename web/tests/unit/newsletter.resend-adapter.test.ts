@@ -23,6 +23,19 @@ function response(ok: boolean, status: number): Response {
 afterEach(() => vi.restoreAllMocks());
 
 describe("Resend transactional Email adapter", () => {
+  it("respects an HTTP-date Retry-After without exposing provider content", async () => {
+    const sender = createResendTransactionalEmailSender(CONFIG, {
+      now: () => new Date("2026-09-05T12:00:00Z"),
+      fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response("private provider body", { status: 429, headers: { "Retry-After": "Sat, 05 Sep 2026 12:10:00 GMT" } })),
+    });
+    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "failed", code: "RATE_LIMITED", retryAfterSeconds: 600 });
+  });
+
+  it.each([401, 403])("classifies credential or unverified sender-domain rejection %s as a pause", async (status) => {
+    const sender = createResendTransactionalEmailSender(CONFIG, { fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response("unverified private sender domain", { status })) });
+    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "failed", code: "AUTHENTICATION" });
+  });
+
   it("uses a stable idempotency header and classifies transport interruption as unknown", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("timeout"));
     const sender = createResendTransactionalEmailSender(CONFIG, { fetch });

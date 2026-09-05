@@ -10,7 +10,7 @@ import { newsletterDeliveryRepositoryPrisma } from "@/modules/newsletter/infrast
 
 /** 真實交易／配額邊界；只控制 clock 與外部服務，不發出真實 Email。 */
 export function newsletterIntegrationStack(options: {
-  testRecipient?: string; now?: Date; repo?: NewsletterDeliveryRepository;
+  fingerprint?: string; testRecipient?: string; now?: Date; repo?: NewsletterDeliveryRepository;
   send?: (message: TransactionalEmailMessage) => Promise<TransactionalEmailSendResult>;
 } = {}) {
   let now = options.now ?? new Date("2026-09-05T12:00:00Z");
@@ -26,7 +26,7 @@ export function newsletterIntegrationStack(options: {
     repo: options.repo ?? newsletterDeliveryRepositoryPrisma, now: () => now, createId: randomUUID,
     sleep: async (ms) => { now = new Date(now.getTime() + ms); },
     hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
-    getRuntime: async () => ({ testRecipient: options.testRecipient, fingerprint: "controlled-configuration", context, credentialService: credentials,
+    getRuntime: async () => ({ testRecipient: options.testRecipient, fingerprint: options.fingerprint ?? "controlled-configuration", context, credentialService: credentials,
       sender: { async send(message, input) {
         messages.push({ message, key: input.idempotencyKey, at: now });
         return options.send ? options.send(message) : { status: "sent" };

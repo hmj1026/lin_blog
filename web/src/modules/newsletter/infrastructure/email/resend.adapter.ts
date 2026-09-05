@@ -18,6 +18,7 @@ export function createResendTransactionalEmailSender(
   config: ResendEmailConfig,
   deps: {
     fetch?: typeof globalThis.fetch;
+    now?: () => Date;
     timeoutSignal?: (milliseconds: number) => AbortSignal;
     warn?: (event: string, context: Readonly<Record<string, string | number>>) => void;
   } = {}
@@ -51,8 +52,9 @@ export function createResendTransactionalEmailSender(
           warn("newsletter.email.provider_failure", { code: "HTTP_ERROR", status: response.status });
           if (response.status === 429) {
             const retryAfter = response.headers?.get("Retry-After");
-            const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : 60;
-            return { status: "failed", code: "RATE_LIMITED", retryAfterSeconds: Math.max(1, seconds) };
+            const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter)
+              : retryAfter ? Math.ceil((Date.parse(retryAfter) - (deps.now?.() ?? new Date()).getTime()) / 1000) : 60;
+            return { status: "failed", code: "RATE_LIMITED", retryAfterSeconds: Math.max(1, Number.isFinite(seconds) ? Math.min(seconds, 2_147_483_647) : 60) };
           }
           if (response.status === 401 || response.status === 403) return { status: "failed", code: "AUTHENTICATION" };
           if (response.status >= 500) return { status: "unknown", code: "PROVIDER_ERROR" };

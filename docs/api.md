@@ -187,3 +187,9 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 - `GET /api/admin/subscribers/test`：`subscribers:view`，查看設定齊備、缺少的 KEY、UTC 本地用量／重置時間、最近測試與當前配置的 24 小時準備狀態。只回傳安全 metadata，`private, no-store`。
 - `POST /api/admin/subscribers/test`：`subscribers:send` 加同源防護，只接受 `{}`；拒絕指定收件人或內容。202 表示持久化工作已建立／已存在，不代表 provider 接受或到信。收件人固定來自 `NEWSLETTER_TEST_EMAIL`。
 - `PATCH /api/admin/subscribers/settings` 的 configure 白名單新增 `newsletterDailyLimit`、`newsletterMonthlyLimit`、`newsletterBackfillDailyLimit`：正整數，補寄日預算不得高於全站日預算。修改不重置用量。
+
+### Newsletter 安全重試與核對
+
+- `GET /api/admin/subscribers/delivery`：`subscribers:view`，最多 50 筆安全工作 DTO，含用途、次數、時間及目前安全重試資格；不含 Email、姓名、憑證或配置秘密。
+- `POST /api/admin/subscribers/delivery`：`subscribers:send` 與同源防護；`{ "id": "<job-id>", "action": "retry" }` 只排程原 key，不提前退避。`{ "id": "<job-id>", "action": "close", "providerChecked": true }` 表示已核對後停止重試，不標為送達或確認。過時／不安全狀態回應 409，重複有效操作冪等。
+- Maintenance aggregate 新增 `deliveryPurged`，為本次已完成工作中繼資料清除數量。寄信與清理各自隔離錯誤。

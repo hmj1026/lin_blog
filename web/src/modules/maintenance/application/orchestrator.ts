@@ -7,6 +7,7 @@ export type MaintenanceJobName =
   | "audit-retention"
   | "newsletter-pending-retention"
   | "newsletter-delivery"
+  | "newsletter-delivery-retention"
   | "newsletter-credential-retention";
 
 /** 單次維護的 aggregate-only 結果，不包含紀錄識別碼或錯誤內容。 */
@@ -17,6 +18,7 @@ export type MaintenanceResult = Readonly<{
     pendingPurged: number;
     credentialsCleared: number;
     deliveryAccepted: number;
+    deliveryPurged: number;
   }>;
   failedJobs: readonly MaintenanceJobName[];
 }>;
@@ -26,6 +28,7 @@ type MaintenanceDependencies = {
   purgeExpiredAuditEvents: (now: Date) => Promise<number>;
   purgeExpiredPending: (params: { now: Date; take: number }) => Promise<number>;
   clearExpiredCredentials: (params: { expiredBefore: Date; take: number }) => Promise<number>;
+  purgeNewsletterDeliveryMetadata?: (take: number) => Promise<number>;
   dispatchNewsletter?: () => Promise<{ accepted: number }>;
   now: () => Date;
   warn: (event: string, context: { job: MaintenanceJobName }) => void;
@@ -54,7 +57,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
     async run(): Promise<MaintenanceResult> {
       const current = deps.now();
 
-      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery] =
+      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, deliveryRetention] =
         await Promise.all([
           runJob("scheduled-posts", async () =>
             (await deps.publishScheduledPosts(current)).count
@@ -73,9 +76,10 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
             })
           ),
           runJob("newsletter-delivery", async () => deps.dispatchNewsletter ? (await deps.dispatchNewsletter()).accepted : 0),
+          runJob("newsletter-delivery-retention", async () => deps.purgeNewsletterDeliveryMetadata ? deps.purgeNewsletterDeliveryMetadata(MAINTENANCE_BATCH_SIZE) : 0),
         ]);
 
-      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery];
+      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, deliveryRetention];
       return {
         counts: {
           published: scheduledPosts.count,
@@ -83,6 +87,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
           pendingPurged: pendingRetention.count,
           credentialsCleared: credentialRetention.count,
           deliveryAccepted: delivery.count,
+          deliveryPurged: deliveryRetention.count,
         },
         failedJobs: jobs.filter((job) => job.failed).map((job) => job.job),
       };

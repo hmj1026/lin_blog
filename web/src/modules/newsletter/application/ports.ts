@@ -1,3 +1,5 @@
+import type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
+export type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 import type { SubscriberStatus } from "../domain";
 
 /** 每輪申請的伺服器來源與不可追溯延長的保存承諾。 */
@@ -125,10 +127,7 @@ export type TransactionalEmailMessage = Readonly<{
 }>;
 
 /** 交易信固定結果；不得把 provider payload、message id 或例外帶回 application。 */
-export type TransactionalEmailSendResult =
-  | Readonly<{ status: "sent" }>
-  | Readonly<{ status: "failed"; code: "RATE_LIMITED" | "AUTHENTICATION" | "INVALID_REQUEST"; retryAfterSeconds?: number }>
-  | Readonly<{ status: "unknown"; code: "TRANSPORT_ERROR" | "PROVIDER_ERROR" }>;
+
 
 /** Newsletter application 對交易信 provider 的唯一 port。 */
 export interface TransactionalEmailSender {

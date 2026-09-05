@@ -1,3 +1,5 @@
+import { createNewsletterRecovery } from "./application/recovery";
+import type { TransactionalEmailMessage } from "./application/ports";
 /**
  * Newsletter 模組 DI 組合根。
  *
@@ -158,12 +160,17 @@ async function getDeliveryRuntime() {
   };
 }
 
+/** 同 payload 比對由 worker 與手動操作共用。 */
+function hashDeliveryPayload(message: TransactionalEmailMessage) {
+  return createHash("sha256").update(JSON.stringify(message)).digest("hex");
+}
+
 /** 即時服務信與後續批次共用的持久化 dispatcher。 */
 export const newsletterDeliveryUseCases = createNewsletterDispatcher({
   repo: newsletterDeliveryRepositoryPrisma, now: () => new Date(), createId: randomUUID,
   sleep: async (milliseconds) => { await delay(milliseconds); },
   getRuntime: getDeliveryRuntime,
-  hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
+  hashPayload: hashDeliveryPayload,
 });
 
 /** 管理者測試與準備狀態，不將原始配置交給 UI。 */
@@ -177,6 +184,13 @@ export const newsletterAdministration = createNewsletterAdministration({
 });
 export { NewsletterConfigurationUnavailable } from "./application/administration";
 export type NewsletterAdministrationStatus = Awaited<ReturnType<typeof newsletterAdministration.getStatus>>;
+
+/** 安全重試只排程原工作；核對結案不改訂閱關係。 */
+export const newsletterRecovery = createNewsletterRecovery({
+  repo: newsletterDeliveryRepositoryPrisma, now: () => new Date(), getRuntime: getDeliveryRuntime, hashPayload: hashDeliveryPayload,
+});
+export { NewsletterRecoveryConflict } from "./application/recovery";
+export type NewsletterRecoveryItem = Awaited<ReturnType<typeof newsletterRecovery.list>>[number];
 
 export { createNewsletterUseCases } from "./application/use-cases";
 export type {
