@@ -244,16 +244,41 @@ model PostViewEvent {
   @@index([deletedAt])
 }
 
-// Newsletter 訂閱者。姓名/Email 為必要最小欄位（見 design.md D3 資料最小化）；
-// Email 唯一約束同時作為併發安全邊界。
+// Newsletter 訂閱 aggregate。Email 唯一約束與 credential hash 唯一約束
+// 共同構成公開狀態轉移的併發安全邊界；token 明文不得持久化。
 model Subscriber {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                              String           @id @default(cuid())
+  name                            String?
+  email                           String           @unique
+  status                          SubscriberStatus @default(PENDING)
+  requestedAt                     DateTime         @default(now())
+  confirmedAt                     DateTime?
+  lastUnsubscribedAt              DateTime?
+  consentNoticeVersion            String           @default("2026-09-05-v1")
+  confirmationTokenHash           String?          @unique
+  confirmationNonce               String?
+  confirmationIssuedAt            DateTime?
+  confirmationExpiresAt           DateTime?
+  confirmationDeliveryRequestedAt DateTime?
+  managementTokenHash             String?          @unique
+  managementNonce                 String?
+  managementIssuedAt              DateTime?
+  managementExpiresAt             DateTime?
+  managementDeliveryRequestedAt   DateTime?
+  createdAt                       DateTime         @default(now())
+  updatedAt                       DateTime         @updatedAt
 
   @@index([createdAt])
+  @@index([status, requestedAt])
+  @@index([status, confirmedAt])
+  @@index([confirmationExpiresAt])
+  @@index([managementExpiresAt])
+}
+
+enum SubscriberStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
 }
 
 enum PostStatus {
