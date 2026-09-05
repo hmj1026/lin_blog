@@ -89,6 +89,7 @@ export default defineConfig({
       NEWSLETTER_FROM_EMAIL: "Lin Blog <newsletter@news.example.test>",
       NEWSLETTER_REPLY_TO_EMAIL: "reply@example.test",
       NEWSLETTER_PRIVACY_EMAIL: "privacy@example.test",
+      NEWSLETTER_TEST_EMAIL: "fixed-admin@example.test",
       NEWSLETTER_TOKEN_SECRET: "e2e-token-secret-with-at-least-32-characters",
       // Keep the process-local limiter short in the isolated E2E server so a
       // rerun cannot inherit a ten-minute window from a previous run.

@@ -50,3 +50,10 @@ export function renderNewsletterTransactionalEmail(input: {
     text: `${heading}\n\n${explanation}\n\n${actionLabel}：${input.actionUrl}\n\n若你未提出此要求，可忽略本信。隱私問題請聯絡 ${input.privacyEmail}。`,
   });
 }
+
+/** 固定管理者測試模板，不含訂閱憑證或動態操作連結。 */
+export function renderNewsletterTestEmail(to: string): TransactionalEmailMessage {
+  const heading = "Lin Blog Newsletter 寄信測試";
+  const explanation = "這封信只用於管理者驗證寄信設定，不會建立訂閱。請人工核對收件、垃圾郵件與 Reply-To；服務商接受不代表實際到信。";
+  return { to, subject: heading, html: `<!doctype html><html lang="zh-TW"><body><main><h1>${heading}</h1><p>${explanation}</p></main></body></html>`, text: `${heading}\n\n${explanation}` };
+}

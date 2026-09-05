@@ -30,6 +30,7 @@ async function main() {
     { key: "settings:manage", name: "站點設定" },
     { key: "subscribers:view", name: "訂閱者名單" },
   { key: "subscribers:configure", name: "訂閱服務設定" },
+  { key: "subscribers:send", name: "訂閱服務寄送" },
     { key: "audit:view", name: "活動紀錄" },
   ];
 

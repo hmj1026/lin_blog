@@ -31,6 +31,9 @@ function toRecord(data: {
   showNewsletter: boolean;
   newsletterEmailEnabled: boolean;
   newsletterRetentionDays: number;
+  newsletterDailyLimit: number;
+  newsletterMonthlyLimit: number;
+  newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
   showContact: boolean;
@@ -75,6 +78,9 @@ function toRecord(data: {
     showNewsletter: data.showNewsletter,
     newsletterEmailEnabled: data.newsletterEmailEnabled,
     newsletterRetentionDays: data.newsletterRetentionDays,
+    newsletterDailyLimit: data.newsletterDailyLimit,
+    newsletterMonthlyLimit: data.newsletterMonthlyLimit,
+    newsletterBackfillDailyLimit: data.newsletterBackfillDailyLimit,
     newsletterTitle: data.newsletterTitle,
     newsletterDesc: data.newsletterDesc,
     showContact: data.showContact,
@@ -151,6 +157,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         showNewsletter: params.create.showNewsletter ?? false,
         newsletterEmailEnabled: params.create.newsletterEmailEnabled ?? false,
         newsletterRetentionDays: params.create.newsletterRetentionDays,
+        newsletterDailyLimit: params.create.newsletterDailyLimit,
+        newsletterMonthlyLimit: params.create.newsletterMonthlyLimit,
+        newsletterBackfillDailyLimit: params.create.newsletterBackfillDailyLimit,
         newsletterTitle: params.create.newsletterTitle,
         newsletterDesc: params.create.newsletterDesc,
         showContact: params.create.showContact ?? false,
@@ -195,6 +204,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         showNewsletter: params.update.showNewsletter,
         newsletterEmailEnabled: params.update.newsletterEmailEnabled,
         newsletterRetentionDays: params.update.newsletterRetentionDays,
+        newsletterDailyLimit: params.update.newsletterDailyLimit,
+        newsletterMonthlyLimit: params.update.newsletterMonthlyLimit,
+        newsletterBackfillDailyLimit: params.update.newsletterBackfillDailyLimit,
         newsletterTitle: params.update.newsletterTitle,
         newsletterDesc: params.update.newsletterDesc,
         showContact: params.update.showContact,

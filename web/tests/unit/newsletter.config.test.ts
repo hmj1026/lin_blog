@@ -1,3 +1,4 @@
+import { inspectNewsletterConfiguration } from "@/modules/newsletter/infrastructure/email/config";
 import { describe, expect, it } from "vitest";
 import { resolveNewsletterRuntimeConfig } from "@/modules/newsletter/infrastructure/email/config";
 
@@ -69,4 +70,10 @@ describe("resolveNewsletterRuntimeConfig", () => {
 
     expect(result.available && result.config.provider).toBe("resend");
   });
+});
+
+it("reports only missing or invalid KEY names including the fixed test recipient", () => {
+  const status = inspectNewsletterConfiguration({ enabled: true, resendApiKey: "private-key", from: "sender@example.test", replyTo: "reply@example.test", privacyEmail: "privacy@example.test", siteUrl: "https://example.test", tokenSecret: "secret-too-short", testRecipient: "invalid-private-value" });
+  expect(status).toEqual({ missingKeys: ["NEWSLETTER_TOKEN_SECRET", "NEWSLETTER_TEST_EMAIL"], testRecipient: null });
+  expect(JSON.stringify(status)).not.toContain("private-key");
 });

@@ -31,6 +31,15 @@ describe("Persistent Newsletter delivery", () => {
   beforeEach(async () => truncateAll(prisma));
   afterAll(async () => prisma.$disconnect());
 
+  it("honors a changed local daily budget without resetting existing usage", async () => {
+    await siteSettingsUseCases.updateNewsletterSettings({ newsletterEmailEnabled: true, newsletterDailyLimit: 2, newsletterBackfillDailyLimit: 1 });
+    const stack = newsletterIntegrationStack();
+    for (let i = 0; i < 3; i++) await stack.useCases.subscribe({ email: `custom-budget-${i}@example.test`, sourceKey: "source", captchaToken: "ok" });
+    expect((await stack.worker.run()).accepted).toBe(2);
+    await siteSettingsUseCases.updateNewsletterSettings({ newsletterDailyLimit: 3 });
+    expect((await stack.worker.run()).accepted).toBe(1);
+  });
+
   it("does not report email disabled until an already authorized send has finished", async () => {
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
     let notifyStarted!: () => void;

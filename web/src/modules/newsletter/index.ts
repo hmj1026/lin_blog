@@ -26,9 +26,10 @@ import { createCaptchaTestDoubleVerifier, isCaptchaTestDoubleEnabled } from "./i
 import { createInMemoryNewsletterRateLimiter } from "./infrastructure/rate-limit/in-memory-rate-limiter";
 import { resolveNewsletterRateLimiterConfigFromEnv } from "./infrastructure/rate-limit/config";
 import { createNewsletterCredentialService } from "./infrastructure/credentials/newsletter-credential";
-import { resolveNewsletterRuntimeConfig } from "./infrastructure/email/config";
+import { inspectNewsletterConfiguration, resolveNewsletterRuntimeConfig } from "./infrastructure/email/config";
+import { createNewsletterAdministration } from "./application/administration";
 import { createNewsletterDispatcher } from "./application/dispatch";
-import { renderNewsletterTransactionalEmail } from "./application/email-templates";
+import { renderNewsletterTransactionalEmail, renderNewsletterTestEmail } from "./application/email-templates";
 import { newsletterDeliveryRepositoryPrisma } from "./infrastructure/prisma/delivery.repository.prisma";
 import { createResendTransactionalEmailSender } from "./infrastructure/email/resend.adapter";
 
@@ -73,17 +74,18 @@ function getCaptchaVerifier() {
   : createRecaptchaVerifier(getRecaptchaConfig());
 }
 
+/** 原始寄信設定只存在 server 組合根，解析與診斷共用。 */
+function productionNewsletterInput() {
+  return { enabled: true, resendApiKey: process.env.RESEND_API_KEY, from: process.env.NEWSLETTER_FROM_EMAIL,
+    replyTo: process.env.NEWSLETTER_REPLY_TO_EMAIL, privacyEmail: process.env.NEWSLETTER_PRIVACY_EMAIL,
+    siteUrl: process.env.NEXT_PUBLIC_SITE_URL, tokenSecret: process.env.NEWSLETTER_TOKEN_SECRET,
+    testRecipient: process.env.NEWSLETTER_TEST_EMAIL,
+  };
+}
+
 /** 解析目前 process 的正式 Newsletter 設定；provider 固定為 Resend。 */
 function resolveProductionNewsletterConfig(enabled: boolean) {
-  return resolveNewsletterRuntimeConfig({
-    enabled,
-    resendApiKey: process.env.RESEND_API_KEY,
-    from: process.env.NEWSLETTER_FROM_EMAIL,
-    replyTo: process.env.NEWSLETTER_REPLY_TO_EMAIL,
-    privacyEmail: process.env.NEWSLETTER_PRIVACY_EMAIL,
-    siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
-    tokenSecret: process.env.NEWSLETTER_TOKEN_SECRET,
-  });
+  return resolveNewsletterRuntimeConfig({ ...productionNewsletterInput(), enabled });
 }
 
 /** 解析目前站台開關與正式 Email 設定，不暴露任何 server-only 值。 */
@@ -144,8 +146,10 @@ async function getDeliveryRuntime() {
   const templates = (["confirmation", "management"] as const).map((purpose) => renderNewsletterTransactionalEmail({
     purpose, to: "fingerprint@example.test", actionUrl: "https://example.test/#fingerprint", privacyEmail: "privacy@example.test",
   }));
+  const diagnostics = inspectNewsletterConfiguration(productionNewsletterInput());
   return {
-    fingerprint: createHash("sha256").update(JSON.stringify({ config: runtime.config, tokenSecret: process.env.NEWSLETTER_TOKEN_SECRET, templates })).digest("hex"),
+    testRecipient: diagnostics.testRecipient ?? undefined,
+    fingerprint: createHash("sha256").update(JSON.stringify({ config: runtime.config, testRecipient: diagnostics.testRecipient, templates, testTemplate: renderNewsletterTestEmail("fingerprint@example.test") })).digest("hex"),
     context: { siteUrl: runtime.config.siteUrl, privacyEmail: runtime.config.privacyEmail },
     credentialService: createNewsletterCredentialService({ secret: process.env.NEWSLETTER_TOKEN_SECRET ?? "", now: () => new Date() }),
     sender: createResendTransactionalEmailSender(runtime.config.resend, {
@@ -161,6 +165,18 @@ export const newsletterDeliveryUseCases = createNewsletterDispatcher({
   getRuntime: getDeliveryRuntime,
   hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
 });
+
+/** 管理者測試與準備狀態，不將原始配置交給 UI。 */
+export const newsletterAdministration = createNewsletterAdministration({
+  repo: newsletterDeliveryRepositoryPrisma, now: () => new Date(), createId: randomUUID,
+  async getConfiguration() {
+    const [settings, runtime] = await Promise.all([siteSettingsUseCases.getNewsletterSettings(), getDeliveryRuntime()]);
+    const diagnostics = inspectNewsletterConfiguration(productionNewsletterInput());
+    return { emailEnabled: settings.newsletterEmailEnabled, missingKeys: diagnostics.missingKeys, fingerprint: runtime?.fingerprint ?? null };
+  },
+});
+export { NewsletterConfigurationUnavailable } from "./application/administration";
+export type NewsletterAdministrationStatus = Awaited<ReturnType<typeof newsletterAdministration.getStatus>>;
 
 export { createNewsletterUseCases } from "./application/use-cases";
 export type {

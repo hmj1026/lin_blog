@@ -181,3 +181,9 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 404 | 資源不存在 |
 | 429 | 請求過多（Rate Limit） |
 | 500 | 伺服器錯誤 |
+
+### Newsletter 管理者測試
+
+- `GET /api/admin/subscribers/test`：`subscribers:view`，查看設定齊備、缺少的 KEY、UTC 本地用量／重置時間、最近測試與當前配置的 24 小時準備狀態。只回傳安全 metadata，`private, no-store`。
+- `POST /api/admin/subscribers/test`：`subscribers:send` 加同源防護，只接受 `{}`；拒絕指定收件人或內容。202 表示持久化工作已建立／已存在，不代表 provider 接受或到信。收件人固定來自 `NEWSLETTER_TEST_EMAIL`。
+- `PATCH /api/admin/subscribers/settings` 的 configure 白名單新增 `newsletterDailyLimit`、`newsletterMonthlyLimit`、`newsletterBackfillDailyLimit`：正整數，補寄日預算不得高於全站日預算。修改不重置用量。

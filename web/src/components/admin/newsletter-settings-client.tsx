@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import type { SiteSettingRecord } from "@/modules/site-settings";
-import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "@/modules/newsletter/client";
+import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS, validateNewsletterBudgets } from "@/modules/newsletter/client";
 
-type Settings = Pick<SiteSettingRecord, "showNewsletter" | "newsletterEmailEnabled" | "newsletterRetentionDays">;
+type Settings = Pick<SiteSettingRecord, "showNewsletter" | "newsletterEmailEnabled" | "newsletterRetentionDays" | "newsletterDailyLimit" | "newsletterMonthlyLimit" | "newsletterBackfillDailyLimit">;
 type Props = { initialSettings: Settings; canConfigure: boolean };
 
 /** 訂閱管理中的獨立開關；伺服器再次驗證權限，表單只提交變更欄位。 */
@@ -17,7 +17,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const [saved, setSaved] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(null);
-  const changed = settings.showNewsletter !== saved.showNewsletter || settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled || settings.newsletterRetentionDays !== saved.newsletterRetentionDays;
+  const changed = settings.showNewsletter !== saved.showNewsletter || settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled || settings.newsletterRetentionDays !== saved.newsletterRetentionDays || settings.newsletterDailyLimit !== saved.newsletterDailyLimit || settings.newsletterMonthlyLimit !== saved.newsletterMonthlyLimit || settings.newsletterBackfillDailyLimit !== saved.newsletterBackfillDailyLimit;
 
   /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
   async function save() {
@@ -26,6 +26,8 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
       setFeedback({ tone: "error", message: "保存天數必須是 30–365 天的整數" });
       return;
     }
+    const budgetError = validateNewsletterBudgets(settings);
+    if (budgetError) { setFeedback({ tone: "error", message: budgetError }); return; }
     setSaving(true);
     setFeedback(null);
     try {
@@ -33,6 +35,9 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
       if (settings.showNewsletter !== saved.showNewsletter) payload.showNewsletter = settings.showNewsletter;
       if (settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled) payload.newsletterEmailEnabled = settings.newsletterEmailEnabled;
       if (settings.newsletterRetentionDays !== saved.newsletterRetentionDays) payload.newsletterRetentionDays = settings.newsletterRetentionDays;
+      for (const key of ["newsletterDailyLimit", "newsletterMonthlyLimit", "newsletterBackfillDailyLimit"] as const) {
+        if (settings[key] !== saved[key]) payload[key] = settings[key];
+      }
       const response = await fetch("/api/admin/subscribers/settings", {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
@@ -66,6 +71,11 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
         <input type="number" min={MIN_DEFERRED_RETENTION_DAYS} max={MAX_DEFERRED_RETENTION_DAYS} step={1} value={Number.isNaN(settings.newsletterRetentionDays) ? "" : settings.newsletterRetentionDays} onChange={(event) => setSettings({ ...settings, newsletterRetentionDays: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-line bg-transparent px-3" />
       </label>
       <p className="text-sm text-base-300">30–365 天，只影響新申請；不會延長既有輪次的保存期限。</p>
+      {([["newsletterDailyLimit", "全站每日預算"], ["newsletterMonthlyLimit", "全站每月預算"], ["newsletterBackfillDailyLimit", "補寄每日預算"]] as const).map(([key, label]) => <label key={key} className="block space-y-2 text-sm text-primary">
+        <span>{label}</span>
+        <input type="number" min={1} max={2147483647} step={1} value={Number.isNaN(settings[key]) ? "" : settings[key]} onChange={(event) => setSettings({ ...settings, [key]: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-line bg-transparent px-3" />
+      </label>)}
+      <p className="text-sm text-base-300">日／月預算以 UTC 重置。補寄日預算不得超過全站日預算；調高本地限制不代表服務商帳號已升級，也不包含其他應用或服務商後台的用量。</p>
     </fieldset>
     <p className="text-sm leading-6 text-base-300 dark:text-base-600">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。</p>
     {canConfigure ? <Button type="button" onClick={save} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}

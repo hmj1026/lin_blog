@@ -97,6 +97,32 @@ test.describe("admin-subscribers", () => {
   test.describe("ADMIN", () => {
     // 這支 spec 屬於 chromium-authed project，page fixture 已帶共用 admin
     // storageState，不需要再各自呼叫 loginAsAdmin()。
+    test("固定管理者測試由背景工作接受，畫面不提前宣告收件", async ({ page }) => {
+      const before = await page.request.get("/api/admin/subscribers/settings");
+      const settings = (await before.json()).data;
+      let jobId: string | undefined;
+      try {
+        expect((await page.request.patch("/api/admin/subscribers/settings", { headers: { Origin: "http://localhost:3000" }, data: { newsletterEmailEnabled: true } })).ok()).toBeTruthy();
+        await gotoSettled(page, "/admin/subscribers");
+        const panel = page.getByRole("region", { name: "管理者寄信測試" });
+        await expect(panel.getByText(/設定齊備/)).toBeVisible();
+        await panel.getByRole("button", { name: "提出管理者測試信" }).click();
+        await expect(panel.getByRole("status")).toContainText("測試工作已建立");
+        await expect(panel.getByText("最近測試：待寄送")).toBeVisible();
+        const pending = (await (await page.request.get("/api/admin/subscribers/test")).json()).data;
+        jobId = pending.latestTest.id;
+        const cron = await page.request.get("/api/cron/publish-scheduled", { headers: { Authorization: "Bearer newsletter-e2e-controlled-cron-secret" } });
+        expect(cron.ok()).toBeTruthy();
+        await panel.getByRole("button", { name: "重新整理測試狀態" }).click();
+        await expect(panel.getByText("最近測試：Provider 已接受")).toBeVisible();
+        await expect(panel.getByText(/符合目前配置的 24 小時測試條件/)).toBeVisible();
+        await expect(panel.getByText(/服務商接受不代表實際到信/)).toBeVisible();
+      } finally {
+        await page.request.patch("/api/admin/subscribers/settings", { headers: { Origin: "http://localhost:3000" }, data: { newsletterEmailEnabled: settings.newsletterEmailEnabled } });
+        if (jobId) await prisma.newsletterDeliveryJob.deleteMany({ where: { id: jobId } });
+      }
+    });
+
     test("預設只顯示 confirmed，並呈現三狀態 counts、confirmed growth 與安全欄位", async ({ page }) => {
       await gotoSettled(page, "/admin/subscribers");
       await expect(page.getByRole("heading", { name: "訂閱生命週期" })).toBeVisible();

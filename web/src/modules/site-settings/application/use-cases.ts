@@ -1,3 +1,4 @@
+import { defaultNewsletterBudgets, newsletterBudgetSchema, newsletterBudgetsSchema } from "@/modules/newsletter/application/delivery-settings";
 import { z } from "zod";
 import { DEFAULT_DEFERRED_RETENTION_DAYS, deferredRetentionDaysSchema } from "@/modules/newsletter/application/retention-policy";
 import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-setting.schema";
@@ -25,6 +26,9 @@ const newsletterSettingsSchema = z.object({
   showNewsletter: z.boolean().optional(),
   newsletterEmailEnabled: z.boolean().optional(),
   newsletterRetentionDays: deferredRetentionDaysSchema.optional(),
+  newsletterDailyLimit: newsletterBudgetSchema.optional(),
+  newsletterMonthlyLimit: newsletterBudgetSchema.optional(),
+  newsletterBackfillDailyLimit: newsletterBudgetSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "請提供要修改的設定");
 
 export type SiteSettingsUseCases = ReturnType<typeof createSiteSettingsUseCases>;
@@ -33,6 +37,7 @@ export type SiteSettingsUseCases = ReturnType<typeof createSiteSettingsUseCases>
  * 站點設定預設值
  */
 const defaultRecord: SiteSettingRecord = {
+  ...defaultNewsletterBudgets,
   showBlogLink: true,
   siteName: null,
   siteTagline: null,
@@ -99,20 +104,28 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
         showNewsletter: settings?.showNewsletter === true,
         newsletterEmailEnabled: settings?.newsletterEmailEnabled === true,
         newsletterRetentionDays: settings?.newsletterRetentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS,
+        newsletterDailyLimit: settings?.newsletterDailyLimit ?? defaultNewsletterBudgets.newsletterDailyLimit,
+        newsletterMonthlyLimit: settings?.newsletterMonthlyLimit ?? defaultNewsletterBudgets.newsletterMonthlyLimit,
+        newsletterBackfillDailyLimit: settings?.newsletterBackfillDailyLimit ?? defaultNewsletterBudgets.newsletterBackfillDailyLimit,
       };
     },
 
     /** 只更新 Newsletter 白名單欄位，公開及後台共用同一持久化來源。 */
     async updateNewsletterSettings(payload: unknown) {
       const data = newsletterSettingsSchema.parse(payload);
+      const current = await deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY);
+      newsletterBudgetsSchema.parse({ ...defaultNewsletterBudgets, ...current, ...data });
       const settings = await deps.repo.upsert({
         key: DEFAULT_SITE_SETTING_KEY,
-        create: { ...defaultRecord, ...data }, update: data,
+        create: { ...defaultRecord, ...current, ...data }, update: data,
       });
       return {
         showNewsletter: settings.showNewsletter,
         newsletterEmailEnabled: settings.newsletterEmailEnabled,
         newsletterRetentionDays: settings.newsletterRetentionDays,
+        newsletterDailyLimit: settings.newsletterDailyLimit,
+        newsletterMonthlyLimit: settings.newsletterMonthlyLimit,
+        newsletterBackfillDailyLimit: settings.newsletterBackfillDailyLimit,
       };
     },
 

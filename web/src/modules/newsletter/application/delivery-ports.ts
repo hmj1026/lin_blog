@@ -3,19 +3,19 @@ import type { NewsletterEmailContext } from "./use-cases";
 
 /** 每個工作是一個穩定 provider 冪等識別；不含 Email 或明文憑證。 */
 export type DeliveryJobRecord = Readonly<{
-  id: string; subscriberId: string; purpose: string; requestId: string | null; confirmedAt: Date | null;
+  id: string; subscriberId: string | null; purpose: string; requestId: string | null; confirmedAt: Date | null;
   idempotencyKey: string; attempts: number; configurationFingerprint: string | null; payloadFingerprint: string | null;
   credentialNonce: string | null; credentialIssuedAt: Date | null; credentialExpiresAt: Date | null; credentialTokenHash: string | null;
 }>;
 
 /** 只存在 worker 記憶體的已驗證依賴。 */
 export type DeliveryRuntime = Readonly<{
-  fingerprint: string; context: NewsletterEmailContext; credentialService: NewsletterCredentialService; sender: TransactionalEmailSender;
+  testRecipient?: string; fingerprint: string; context: NewsletterEmailContext; credentialService: NewsletterCredentialService; sender: TransactionalEmailSender;
 }>;
 
 /** Application 在持有 Subscriber 鎖時產生的寄送決策。 */
 export type DispatchPreparation =
-  | { kind: "ready"; message: TransactionalEmailMessage; credential: NewsletterCredential; payloadFingerprint: string }
+  | { kind: "ready"; message: TransactionalEmailMessage; credential: NewsletterCredential | null; payloadFingerprint: string }
   | { kind: "defer"; until: Date }
   | { kind: "cancel"; code: "INELIGIBLE" | "REQUEST_EXPIRED" | "PAYLOAD_CHANGED" };
 
@@ -40,7 +40,7 @@ export interface NewsletterDeliveryRepository {
   acquireWorker(input: { owner: string; now: Date; leaseUntil: Date }): Promise<boolean>;
   startNext(input: {
     owner: string; now: Date; clock: () => Date; deadline: Date; fingerprint: string;
-    prepare: (job: DeliveryJobRecord, subscriber: SubscriberRecord, now: Date) => DispatchPreparation;
+    prepare: (job: DeliveryJobRecord, subscriber: SubscriberRecord | null, now: Date) => DispatchPreparation;
   }): Promise<DispatchClaim>;
   abortUnsent(input: { now: Date; owner: string; jobId: string; previousCredential: NewsletterCredential | null }): Promise<void>;
   finishAttempt(input: { owner: string; jobId: string; now: Date; fingerprint: string; result: TransactionalEmailSendResult }): Promise<void>;

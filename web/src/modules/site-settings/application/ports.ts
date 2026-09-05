@@ -34,6 +34,9 @@ export type SiteSettingRecord = {
   showNewsletter: boolean;
   newsletterEmailEnabled: boolean;
   newsletterRetentionDays: number;
+  newsletterDailyLimit: number;
+  newsletterMonthlyLimit: number;
+  newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
   // Contact

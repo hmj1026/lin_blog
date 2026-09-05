@@ -2,7 +2,7 @@ import type { TransactionalEmailMessage } from "./ports";
 import type { DeliveryRuntime, DeliveryRunResult, DispatchPreparation, NewsletterDeliveryRepository } from "./delivery-ports";
 import { getPendingRequestDeadline } from "../domain/request-policy";
 import { DELIVERY_ATTEMPT_LIMIT, DELIVERY_COOLDOWN_MS, DELIVERY_LEASE_MS, DELIVERY_RUN_BUDGET_MS, DELIVERY_TIMEOUT_MS, deliveryQuotaPeriods } from "../domain/delivery-policy";
-import { buildNewsletterActionUrl, renderNewsletterTransactionalEmail } from "./email-templates";
+import { buildNewsletterActionUrl, renderNewsletterTransactionalEmail, renderNewsletterTestEmail } from "./email-templates";
 
 /** 唯一持久化寄信執行器；所有 provider 呼叫均在已提交的配額／憑證交易後。 */
 export function createNewsletterDispatcher(deps: {
@@ -36,6 +36,12 @@ export function createNewsletterDispatcher(deps: {
             owner, now, clock: deps.now, deadline, fingerprint: runtime.fingerprint,
             prepare(job, subscriber, now): DispatchPreparation {
               const purpose = job.purpose;
+              if (purpose === "test") {
+                if (!runtime.testRecipient || job.configurationFingerprint !== runtime.fingerprint) return { kind: "cancel", code: "INELIGIBLE" };
+                const message = renderNewsletterTestEmail(runtime.testRecipient);
+                return { kind: "ready", message, credential: null, payloadFingerprint: deps.hashPayload(message) };
+              }
+              if (!subscriber) return { kind: "cancel", code: "INELIGIBLE" };
               if (purpose !== "confirmation" && purpose !== "management") return { kind: "cancel", code: "INELIGIBLE" };
               if (job.requestId !== (subscriber.request?.id ?? null)
                 || (purpose === "confirmation" ? subscriber.status !== "PENDING" : subscriber.status !== "CONFIRMED" || subscriber.confirmedAt?.getTime() !== job.confirmedAt?.getTime())) {

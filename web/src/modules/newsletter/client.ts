@@ -22,3 +22,5 @@ export type {
 } from "./domain/subscriber";
 
 export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "./domain/request-policy";
+
+export { validateNewsletterBudgets } from "./domain/delivery-policy";

@@ -175,6 +175,9 @@ model SiteSetting {
   showNewsletter    Boolean  @default(false)
   newsletterEmailEnabled Boolean @default(false)
   newsletterRetentionDays Int @default(180)
+  newsletterDailyLimit Int @default(80)
+  newsletterMonthlyLimit Int @default(2400)
+  newsletterBackfillDailyLimit Int @default(60)
   newsletterTitle   String?
   newsletterDesc    String?
   // Contact (暫時隱藏)
@@ -303,8 +306,8 @@ enum NewsletterDeliveryStatus {
 
 model NewsletterDeliveryJob {
   id                       String @id
-  subscriberId             String
-  subscriber               Subscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  subscriberId             String?
+  subscriber               Subscriber? @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
   purpose                  String
   requestId                String?
   confirmedAt              DateTime?
