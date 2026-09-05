@@ -42,15 +42,27 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("q")?.trim().slice(0, MAX_SEARCH_LENGTH) || undefined;
+    const status = searchParams.get("status")?.trim() || undefined;
     const page = parsePositiveInt(searchParams.get("page"), DEFAULT_PAGE);
     const pageSize = parsePositiveInt(searchParams.get("pageSize"), DEFAULT_PAGE_SIZE);
 
-    const result = await newsletterQueries.listSubscribers({ search, page, pageSize });
+    const [result, summary] = await Promise.all([
+      newsletterQueries.listSubscribers({ search, status, page, pageSize }),
+      newsletterQueries.countSubscriberSummary(),
+    ]);
 
     // 回傳 use case 實際生效（已夾限）的 page / pageSize，而非使用者請求的原始值，
     // 避免 consumer 依請求值（例如 pageSize=9999）計算出錯誤的分頁總數。
     return withNoStore(
-      jsonOk({ items: result.items, total: result.total, page: result.page, pageSize: result.pageSize })
+      jsonOk({
+        items: result.items,
+        total: result.total,
+        page: result.page,
+        pageSize: result.pageSize,
+        status: result.status,
+        counts: summary.counts,
+        growth: summary.growth,
+      })
     );
   } catch {
     // PII 相鄰 route：未受控例外的 message/stack 可能含連線資訊或個資，
