@@ -76,6 +76,14 @@ export default defineConfig({
       // 因此這裡設定的旗標不會出現在正式 production 建置。
       NEWSLETTER_CAPTCHA_TEST_DOUBLE: "1",
       NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "e2e-test",
+      RECAPTCHA_SECRET_KEY: "e2e-server-captcha-secret",
+      RECAPTCHA_ALLOWED_HOSTNAMES: "localhost,127.0.0.1",
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
+      RESEND_API_KEY: "re_e2e-placeholder-not-a-real-key",
+      NEWSLETTER_FROM_EMAIL: "Lin Blog <newsletter@news.example.test>",
+      NEWSLETTER_REPLY_TO_EMAIL: "reply@example.test",
+      NEWSLETTER_PRIVACY_EMAIL: "privacy@example.test",
+      NEWSLETTER_TOKEN_SECRET: "e2e-token-secret-with-at-least-32-characters",
       // Keep the process-local limiter short in the isolated E2E server so a
       // rerun cannot inherit a ten-minute window from a previous run.
       NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS: "5",

@@ -3,6 +3,8 @@ import { z } from "zod";
 
 // 允許空字串，轉換為 undefined（用於 local storage 使用相對路徑）
 const optionalUrl = z.string().optional().transform((val) => (val === "" ? undefined : val)).pipe(z.string().url().optional());
+const optionalNonEmptyString = z.string().optional().transform((value) => value?.trim() || undefined);
+const optionalEmail = optionalNonEmptyString.pipe(z.string().email().optional());
 
 const envSchema = z.object({
   // 環境識別
@@ -21,6 +23,13 @@ const envSchema = z.object({
   // reCAPTCHA v2（newsletter 訂閱表單，server-only secret；缺任一值時 adapter fail closed，不阻擋開機/建置）
   RECAPTCHA_SECRET_KEY: z.string().optional(),
   RECAPTCHA_ALLOWED_HOSTNAMES: z.string().optional(),
+
+  // Newsletter 交易信（功能關閉時可缺省；開啟時由 runtime resolver fail closed）
+  RESEND_API_KEY: optionalNonEmptyString,
+  NEWSLETTER_FROM_EMAIL: optionalNonEmptyString,
+  NEWSLETTER_REPLY_TO_EMAIL: optionalEmail,
+  NEWSLETTER_PRIVACY_EMAIL: optionalEmail,
+  NEWSLETTER_TOKEN_SECRET: optionalNonEmptyString.pipe(z.string().min(32).optional()),
 
   // Storage
   STORAGE_PROVIDER: z.enum(["local", "memory", "s3", "r2", "gcs"]).default("local"),
@@ -63,6 +72,11 @@ export const env = envSchema.parse({
   UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
   RECAPTCHA_SECRET_KEY: process.env.RECAPTCHA_SECRET_KEY,
   RECAPTCHA_ALLOWED_HOSTNAMES: process.env.RECAPTCHA_ALLOWED_HOSTNAMES,
+  RESEND_API_KEY: process.env.RESEND_API_KEY,
+  NEWSLETTER_FROM_EMAIL: process.env.NEWSLETTER_FROM_EMAIL,
+  NEWSLETTER_REPLY_TO_EMAIL: process.env.NEWSLETTER_REPLY_TO_EMAIL,
+  NEWSLETTER_PRIVACY_EMAIL: process.env.NEWSLETTER_PRIVACY_EMAIL,
+  NEWSLETTER_TOKEN_SECRET: process.env.NEWSLETTER_TOKEN_SECRET,
   // Storage
   STORAGE_PROVIDER: process.env.STORAGE_PROVIDER,
   STORAGE_LOCAL_ROOT_DIR: process.env.STORAGE_LOCAL_ROOT_DIR,
