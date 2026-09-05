@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { publicEnv } from "@/env.public";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { validateSubscriberInput, type SubscriberFieldErrors } from "@/modules/newsletter/client";
+import { validateSubscriberInput, DEFAULT_DEFERRED_RETENTION_DAYS, type SubscriberFieldErrors } from "@/modules/newsletter/client";
 import { RecaptchaTestDoubleWidget } from "@/components/newsletter/recaptcha-test-double-widget";
 
 interface NewsletterFormProps {
@@ -11,6 +12,10 @@ interface NewsletterFormProps {
   compact?: boolean;
   /** Server 已確認站台開關及必要 server-only 設定皆可用。 */
   available?: boolean;
+  /** 目前先收集，日後才寄出確認信。 */
+  deferred?: boolean;
+  /** 伺服器提供的目前延後申請政策。 */
+  retentionDays?: number;
   /** 共用訂閱申請或管理連結申請流程。 */
   mode?: "subscribe" | "manage";
 }
@@ -126,7 +131,7 @@ function loadRecaptchaScript({ onReady, onError }: LoadRecaptchaHandlers): () =>
  * 送出前先做欄位驗證，再檢查 CAPTCHA token，最後才呼叫伺服器 API；所有狀態轉換透過
  * `aria-live` 宣告，label 不因狀態變化被取代（design.md D5）。
  */
-export function NewsletterForm({ compact = false, available = true, mode = "subscribe" }: NewsletterFormProps) {
+export function NewsletterForm({ compact = false, available = true, deferred = false, retentionDays = DEFAULT_DEFERRED_RETENTION_DAYS, mode = "subscribe" }: NewsletterFormProps) {
   // hydration gate：掛載完成前禁用輸入與送出，避免 controlled input 在
   // onChange 附掛前被寫值（值會停留在 SSR 初始 state）或送出走原生表單行為
   const hydrated = useHydrated();
@@ -401,7 +406,9 @@ export function NewsletterForm({ compact = false, available = true, mode = "subs
     if (status === "success") {
       return isManagementRequest
         ? "申請已送出。若此 Email 有有效訂閱，請查看信箱中的管理連結。"
-        : "申請已送出。若此 Email 可訂閱，請查看信箱中的確認連結。";
+        : deferred
+          ? "申請已送出。若此 Email 可訂閱，日後啟用寄信服務時才會安排確認；未確認前不會收到文章通知。"
+          : "申請已送出。若此 Email 可訂閱，寄信服務可用時會安排確認連結，請留意信箱；未確認前不會收到文章通知。";
     }
     if (status === "error") {
       if (errorKind === "validation") return "請確認輸入內容後再送出。";
@@ -440,6 +447,17 @@ export function NewsletterForm({ compact = false, available = true, mode = "subs
               : "最多每週一次，收到 Lin Blog 的新文章摘要。"}
           </p>
         </div>
+
+        {!isManagementRequest ? (
+          <p className="text-xs leading-relaxed text-base-300 dark:text-base-600">
+            {deferred ? "目前先收集 Email，日後啟用寄信服務才安排確認。" : "寄信服務未啟用或暫時不可用時，先收集 Email，日後才安排確認。"}
+            未確認前不會收到文章通知；延後確認的新申請最多保存 {retentionDays} 天，一般線上申請最多保存 30 天，重複提交不延長既有期限。
+          </p>
+        ) : null}
+        <p className="text-xs text-base-300 dark:text-base-600">
+          <Link href="/privacy" className="underline underline-offset-4">隱私權說明</Link>
+          {" · "}<Link href="/#footer-contact" className="underline underline-offset-4">聯絡本站</Link>
+        </p>
 
         {captchaUnavailable ? (
           <div className="space-y-3">

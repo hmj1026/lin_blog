@@ -12,6 +12,11 @@ const COMPLETE_CONFIG = {
 } as const;
 
 describe("resolveNewsletterRuntimeConfig", () => {
+  it.each([
+    { replyTo: "invalid" }, { privacyEmail: "invalid" }, { from: "invalid" }, { siteUrl: "javascript:alert(1)" },
+  ])("keeps malformed optional transport settings unavailable", (override) => {
+    expect(resolveNewsletterRuntimeConfig({ ...COMPLETE_CONFIG, ...override }).available).toBe(false);
+  });
   it("reports disabled without requiring provider settings when acquisition is off", () => {
     expect(resolveNewsletterRuntimeConfig({ enabled: false })).toEqual({ available: false, reason: "disabled" });
   });

@@ -1,4 +1,8 @@
 import "server-only";
+import { z } from "zod";
+
+const emailSchema = z.string().email();
+const siteUrlSchema = z.string().url().regex(/^https?:\/\//);
 
 /** Newsletter 可用時的 server-only runtime 設定。 */
 export type NewsletterRuntimeConfig = Readonly<{
@@ -39,7 +43,12 @@ export function resolveNewsletterRuntimeConfig(input: {
     !privacyEmail ||
     !siteUrl ||
     !tokenSecret ||
-    tokenSecret.length < 32
+    tokenSecret.length < 32 ||
+    !emailSchema.safeParse(replyTo).success ||
+    !emailSchema.safeParse(privacyEmail).success ||
+    !emailSchema.safeParse(from?.match(/<([^<>]+)>$/)?.[1] ?? from).success ||
+    /[\r\n]/.test(from ?? "") ||
+    !siteUrlSchema.safeParse(siteUrl).success
   ) {
     return { available: false, reason: "incomplete-configuration" };
   }

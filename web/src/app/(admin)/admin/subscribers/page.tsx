@@ -1,3 +1,5 @@
+import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
+import { siteSettingsUseCases } from "@/modules/site-settings";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
@@ -18,7 +20,7 @@ function positiveInteger(value: string | undefined, fallback: number) {
 }
 
 /**
- * 後台訂閱者名單頁（唯讀）。
+ * 後台訂閱管理頁（名單唯讀、設定依權限修改）。
  *
  * 受 `subscribers:view` 權限保護（預設僅 ADMIN）；缺少權限時顯示拒絕狀態，
  * 且不得渲染任何訂閱者資料。
@@ -29,6 +31,10 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   if (!session.user.roleId) return <AdminAccessDenied />;
   if (!sessionHasPermission(session, "subscribers:view")) return <AdminAccessDenied />;
 
+  const settingsPromise = siteSettingsUseCases.getNewsletterSettings().catch(() => {
+    logger.error("admin.subscribers.settings_load_failed", { code: "QUERY_FAILED" });
+    return null;
+  });
   const query = (await searchParams) ?? {};
   const search = first(query.q)?.trim().slice(0, 200) || undefined;
   const status = normalizeSubscriberStatus(first(query.status));
@@ -52,17 +58,22 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
     data = null;
   }
 
+  const settings = await settingsPromise;
+  const settingsPanel = settings
+    ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
+    : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>;
+
   if (!data) {
-    return <SubscriberListClient
+    return <div className="space-y-6">{settingsPanel}<SubscriberListClient
       items={[]}
       filters={{ search: search ?? "", status: "CONFIRMED" }}
       pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 1 }}
       counts={{ PENDING: 0, CONFIRMED: 0, UNSUBSCRIBED: 0 }}
       growth={{ last7Days: 0, last30Days: 0 }}
       loadError
-    />;
+    /></div>;
   }
-  return <SubscriberListClient
+  return <div className="space-y-6">{settingsPanel}<SubscriberListClient
     items={data.result.items.map((item) => ({
       ...item,
       createdAt: item.createdAt.toISOString(),
@@ -74,5 +85,5 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
     pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: Math.max(1, Math.ceil(data.result.total / data.result.pageSize)) }}
     counts={data.summary.counts}
     growth={data.summary.growth}
-  />;
+  /></div>;
 }

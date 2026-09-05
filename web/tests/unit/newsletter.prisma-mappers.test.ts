@@ -36,6 +36,7 @@ function completeRow() {
 describe("Newsletter Prisma mappers", () => {
   it("maps lifecycle and complete confirmation credential metadata", () => {
     expect(toSubscriberRecord(completeRow())).toEqual({
+      request: null,
       id: "subscriber-1",
       name: "讀者",
       email: "reader@example.com",
@@ -66,6 +67,8 @@ describe("Newsletter Prisma mappers", () => {
     const record = toSubscriberRecord(completeRow());
 
     expect(toSubscriberPersistenceData(record)).toEqual({
+      requestId: null, requestSource: null, requestNoticeVersion: null,
+      requestRetentionDays: null, requestExpiresAt: null, requestFirstAcceptedAt: null,
       name: "讀者",
       email: "reader@example.com",
       status: "CONFIRMED",

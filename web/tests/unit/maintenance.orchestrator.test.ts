@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAINTENANCE_BATCH_SIZE,
-  PENDING_SUBSCRIBER_RETENTION_DAYS,
   createMaintenanceOrchestrator,
 } from "@/modules/maintenance/application/orchestrator";
 
@@ -30,14 +29,13 @@ describe("maintenance orchestrator", () => {
     expect(publishScheduledPosts).toHaveBeenCalledWith(now);
     expect(purgeExpiredAuditEvents).toHaveBeenCalledWith(now);
     expect(purgeExpiredPending).toHaveBeenCalledWith({
-      requestedBefore: new Date("2026-08-06T12:00:00.000Z"),
+      now,
       take: MAINTENANCE_BATCH_SIZE,
     });
     expect(clearExpiredCredentials).toHaveBeenCalledWith({
       expiredBefore: now,
       take: MAINTENANCE_BATCH_SIZE,
     });
-    expect(PENDING_SUBSCRIBER_RETENTION_DAYS).toBe(30);
     expect(result).toEqual({
       counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5 },
       failedJobs: [],

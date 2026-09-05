@@ -25,6 +25,12 @@ describe("NewsletterAcquisition", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("keeps deferred acquisition enabled", async () => {
+    vi.mocked(getNewsletterAcquisitionState).mockResolvedValue("deferred");
+    render(await NewsletterAcquisition({}));
+    expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "true");
+  });
+
   it("renders the shared form as available when all runtime settings are valid", async () => {
     vi.mocked(getNewsletterAcquisitionState).mockResolvedValue("available");
 

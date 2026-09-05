@@ -29,10 +29,10 @@ function buildUseCases() {
     credentialService,
     captchaVerifier: { verify: async () => ({ ok: true }) },
     rateLimiter: { check: async () => ({ allowed: true }) },
-    getAcquisitionConfig: async () => ({
+    getAcquisitionConfig: async () => ({ delivery: {
       siteUrl: "https://example.com",
       privacyEmail: "privacy@example.com",
-    }),
+    } }),
     now: () => NOW,
     createId: randomUUID,
   });

@@ -20,7 +20,6 @@ export const maintenanceOrchestrator = createMaintenanceOrchestrator({
 
 export {
   MAINTENANCE_BATCH_SIZE,
-  PENDING_SUBSCRIBER_RETENTION_DAYS,
   createMaintenanceOrchestrator,
 } from "./application/orchestrator";
 export type {

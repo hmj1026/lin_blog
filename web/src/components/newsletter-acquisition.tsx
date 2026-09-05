@@ -27,7 +27,7 @@ export async function NewsletterAcquisition({
 
   if (state === "hidden") return null;
 
-  const form = <NewsletterForm compact={compact} available={state === "available"} />;
+  const form = <NewsletterForm compact={compact} available={state === "available" || state === "deferred"} deferred={state === "deferred"} />;
   return className ? (
     <section className={className} aria-label="Newsletter 訂閱">
       {form}

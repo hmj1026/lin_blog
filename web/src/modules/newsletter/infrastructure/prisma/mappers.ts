@@ -15,6 +15,12 @@ export const subscriberRecordSelect = {
   email: true,
   status: true,
   requestedAt: true,
+  requestId: true,
+  requestSource: true,
+  requestNoticeVersion: true,
+  requestRetentionDays: true,
+  requestExpiresAt: true,
+  requestFirstAcceptedAt: true,
   confirmedAt: true,
   lastUnsubscribedAt: true,
   consentNoticeVersion: true,
@@ -37,6 +43,12 @@ type SubscriberRow = {
   email: string;
   status: SubscriberStatus;
   requestedAt: Date;
+  requestId?: string | null;
+  requestSource?: string | null;
+  requestNoticeVersion?: string | null;
+  requestRetentionDays?: number | null;
+  requestExpiresAt?: Date | null;
+  requestFirstAcceptedAt?: Date | null;
   confirmedAt: Date | null;
   lastUnsubscribedAt: Date | null;
   consentNoticeVersion: string;
@@ -80,10 +92,25 @@ function toCredential(
   };
 }
 
+/** 將新版輪次欄位轉成完整快照；legacy 保持無資格。 */
+function toSubscriptionRequest(row: SubscriberRow): SubscriberRecord["request"] {
+  if (!row.requestId) return null;
+  if ((row.requestSource !== "DEFERRED" && row.requestSource !== "ONLINE") ||
+      !row.requestNoticeVersion || !row.requestRetentionDays || !row.requestExpiresAt) {
+    throw new Error("Incomplete newsletter request metadata");
+  }
+  return {
+    id: row.requestId, source: row.requestSource, noticeVersion: row.requestNoticeVersion,
+    retentionDays: row.requestRetentionDays, expiresAt: row.requestExpiresAt,
+    firstAcceptedAt: row.requestFirstAcceptedAt ?? null,
+  };
+}
+
 /** 將 Prisma Subscriber row 轉成 application aggregate。 */
 export function toSubscriberRecord(row: SubscriberRow): SubscriberRecord {
   return {
     id: row.id,
+    request: toSubscriptionRequest(row),
     name: row.name,
     email: row.email,
     status: row.status,
@@ -112,6 +139,12 @@ export function toSubscriberRecord(row: SubscriberRow): SubscriberRecord {
 /** 將 application aggregate 攤平成 Prisma create/update 的安全資料。 */
 export function toSubscriberPersistenceData(record: SubscriberRecord) {
   return {
+    requestId: record.request?.id ?? null,
+    requestSource: record.request?.source ?? null,
+    requestNoticeVersion: record.request?.noticeVersion ?? null,
+    requestRetentionDays: record.request?.retentionDays ?? null,
+    requestExpiresAt: record.request?.expiresAt ?? null,
+    requestFirstAcceptedAt: record.request?.firstAcceptedAt ?? null,
     name: record.name,
     email: record.email,
     status: record.status,

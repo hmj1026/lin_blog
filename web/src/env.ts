@@ -24,12 +24,13 @@ const envSchema = z.object({
   RECAPTCHA_SECRET_KEY: z.string().optional(),
   RECAPTCHA_ALLOWED_HOSTNAMES: z.string().optional(),
 
-  // Newsletter 交易信（功能關閉時可缺省；開啟時由 runtime resolver fail closed）
+  // Newsletter 選用設定不得中斷全站載入；寄信時以原始設定交 runtime resolver 嚴格驗證。
+  // 無效聯絡地址不顯示在公開頁，runtime 仍回報 unavailable，並非放寬寄送條件。
   RESEND_API_KEY: optionalNonEmptyString,
   NEWSLETTER_FROM_EMAIL: optionalNonEmptyString,
-  NEWSLETTER_REPLY_TO_EMAIL: optionalEmail,
-  NEWSLETTER_PRIVACY_EMAIL: optionalEmail,
-  NEWSLETTER_TOKEN_SECRET: optionalNonEmptyString.pipe(z.string().min(32).optional()),
+  NEWSLETTER_REPLY_TO_EMAIL: optionalEmail.catch(undefined),
+  NEWSLETTER_PRIVACY_EMAIL: optionalEmail.catch(undefined),
+  NEWSLETTER_TOKEN_SECRET: optionalNonEmptyString,
 
   // Storage
   STORAGE_PROVIDER: z.enum(["local", "memory", "s3", "r2", "gcs"]).default("local"),

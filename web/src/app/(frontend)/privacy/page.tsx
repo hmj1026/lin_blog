@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { env } from "@/env";
+import { DEFAULT_DEFERRED_RETENTION_DAYS } from "@/modules/newsletter/client";
 import { PRIVACY_NOTICE } from "@/content/privacy-notice";
 
 export const metadata: Metadata = {
@@ -43,7 +44,7 @@ export default function PrivacyPage() {
             申請時先收集 Email；只有你透過寄到該信箱的連結完成 Double Opt-in 確認後，才可選填姓名。本站也保存目前狀態、申請／確認／取消時間、同意版本，以及驗證連結所需的雜湊與非秘密中繼資料，用來證明同意並避免誤寄。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
-            Resend 是 Newsletter 確認信與管理信的交易 Email 處理者。未確認的申請在 30 天後清除；已確認資料保存到取消為止。取消時會清除姓名，保留最少量的 Email、狀態與必要時間作為抑制紀錄，以防止誤寄。這不是一般個資刪除申請流程。
+            寄信啟用後，Resend 是 Newsletter 確認信與管理信的交易 Email 處理者。目前尚未啟用或未設定寄信時，先收集 Email，日後才安排確認；未確認不會收到文章通知。延後確認的新申請最多保存 {DEFAULT_DEFERRED_RETENTION_DAYS} 天；一般線上與舊申請維持 30 天。每輪鎖定當時政策與絕對期限，重複提交及設定變更不延長期限；已確認資料保存到取消為止。取消時會清除姓名，保留最少量的 Email、狀態與必要時間作為抑制紀錄，以防止誤寄。這不是一般個資刪除申請流程。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
             Newsletter 只提供 Lin Blog 新文章摘要，最多每週一次；不含廣告、第三方推廣或資料販售，也不使用開信、點擊追蹤或追蹤像素。確認與管理通知屬必要的交易信，不計入上述頻率。
@@ -105,8 +106,9 @@ export default function PrivacyPage() {
               </Link>
             </p>
           ) : (
-            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">
-              隱私聯絡信箱尚未完成部署設定；完成設定與人工審閱前，Newsletter 必須維持關閉。
+            <p className="leading-7 text-base-300 dark:text-base-600">
+              隱私問題請透過站台現有聯絡入口提出：{" "}
+              <Link href="/#footer-contact" className="font-semibold text-accent-600 underline underline-offset-4">聯絡本站</Link>
             </p>
           )}
         </section>

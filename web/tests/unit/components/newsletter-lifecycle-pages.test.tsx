@@ -8,7 +8,7 @@ import ConfirmPage from "@/app/(frontend)/newsletter/confirm/page";
 import ManagePage from "@/app/(frontend)/newsletter/manage/page";
 
 vi.mock("@/modules/newsletter", () => ({
-  getNewsletterAcquisitionState: vi.fn(async () => "unavailable"),
+  getNewsletterManagementState: vi.fn(async () => "unavailable"),
 }));
 
 describe("Newsletter fragment lifecycle pages", () => {

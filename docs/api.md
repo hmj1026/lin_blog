@@ -130,13 +130,13 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken}`。接受時固定 `202`，不揭露 Email 狀態；寄確認信於 response 後 best-effort 執行 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken}`。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時暫保留 response 後 best-effort 寄信 | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/confirm` | body `{token,name?}`；持有效 confirmation token 明確確認，姓名只在此選填；有效重播維持成功 | Public |
-| POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；固定 `202`，只有目前 `CONFIRMED` 才於 response 後寄短效管理信 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；寄信就緒時泛化 `202`，只有目前 `CONFIRMED` 才於 response 後寄短效管理信；收集或寄信關閉／未就緒回泛化 `503` | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/unsubscribe` | body `{token}`；持有效 management token 明確取消；不受招募開關或 Email provider availability 阻擋 | Public |
 
 申請／管理申請的狀態碼矩陣為 `202` accepted、`400` 輸入或 CAPTCHA 不合法、`429` 限流
-（含 `Retry-After`）、`500` 非預期錯誤、`503` 功能已開啟但必要設定不完整。所有公開失敗訊息均泛化。
+（含 `Retry-After`）、`500` 非預期錯誤、`503` 收集關閉或 CAPTCHA 不可用；管理信另需寄信開啟且設定完整。所有公開失敗訊息均泛化。
 確認與管理連結把 token 放在 Email URL fragment（`#token`）；fragment 不會進 HTTP request，頁面在
 client 讀取後立即清除，且只在使用者明確操作時以 POST body 送出。四個端點都不以 GET mutation。
 
@@ -147,6 +147,12 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
+
+| GET | `/api/admin/subscribers/settings` | 讀取 `showNewsletter` 與 `newsletterEmailEnabled`；禁止共用快取 | `subscribers:view` |
+| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON `{showNewsletter?:boolean,newsletterEmailEnabled?:boolean}`，至少一欄；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
+
+寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
+延後新申請保存伺服器輪次、來源、聲明版本、180 天政策快照與絕對期限；同輪重送不延長期限，legacy／一般線上維持 30 天。切換開關、填 key 或重啟不自動補寄。
 
 `status` 的合法值為 `PENDING | CONFIRMED | UNSUBSCRIBED`；非法或缺省值回到 `CONFIRMED`。
 

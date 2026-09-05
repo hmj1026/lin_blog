@@ -173,6 +173,7 @@ model SiteSetting {
   communityDesc     String?
   // Newsletter (暫時隱藏)
   showNewsletter    Boolean  @default(false)
+  newsletterEmailEnabled Boolean @default(false)
   newsletterTitle   String?
   newsletterDesc    String?
   // Contact (暫時隱藏)
@@ -255,6 +256,12 @@ model Subscriber {
   confirmedAt                     DateTime?
   lastUnsubscribedAt              DateTime?
   consentNoticeVersion            String           @default("2026-09-05-v1")
+  requestId                       String?
+  requestSource                   String?
+  requestNoticeVersion            String?
+  requestRetentionDays            Int?
+  requestExpiresAt                DateTime?
+  requestFirstAcceptedAt          DateTime?
   confirmationTokenHash           String?          @unique
   confirmationNonce               String?
   confirmationIssuedAt            DateTime?
@@ -270,6 +277,7 @@ model Subscriber {
 
   @@index([createdAt])
   @@index([status, requestedAt])
+  @@index([status, requestExpiresAt])
   @@index([status, confirmedAt])
   @@index([confirmationExpiresAt])
   @@index([managementExpiresAt])

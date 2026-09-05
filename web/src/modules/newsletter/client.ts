@@ -20,3 +20,5 @@ export type {
   SubscriberValidationResult,
   OptionalSubscriberNameValidationResult,
 } from "./domain/subscriber";
+
+export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION } from "./domain/request-policy";

@@ -1,5 +1,15 @@
 import type { SubscriberStatus } from "../domain";
 
+/** 每輪申請的伺服器來源與不可追溯延長的保存承諾。 */
+export type SubscriptionRequest = Readonly<{
+  id: string;
+  source: "DEFERRED" | "ONLINE";
+  noticeVersion: string;
+  retentionDays: number;
+  expiresAt: Date;
+  firstAcceptedAt: Date | null;
+}>;
+
 /** 可安全持久化的 credential 中繼資料；不含可使用的明文 token。 */
 export type NewsletterCredential = Readonly<{
   nonce: string;
@@ -38,6 +48,8 @@ export interface NewsletterCredentialService {
 
 /** 儲存層的 Subscriber aggregate；只在 application/infrastructure 邊界內流動。 */
 export type SubscriberRecord = Readonly<{
+  /** 舊資料沒有新版申請中繼資料，不因此取得延後補寄資格。 */
+  request?: SubscriptionRequest | null;
   id: string;
   name: string | null;
   email: string;
@@ -162,6 +174,6 @@ export interface SubscriberListRepository {
 
 /** Newsletter retention 的 bounded/batched repository。 */
 export interface SubscriberRetentionRepository {
-  purgeExpiredPending(params: { requestedBefore: Date; take: number }): Promise<number>;
+  purgeExpiredPending(params: { now: Date; take: number }): Promise<number>;
   clearExpiredCredentials(params: { expiredBefore: Date; take: number }): Promise<number>;
 }

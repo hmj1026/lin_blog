@@ -18,6 +18,22 @@ describe("Newsletter maintenance integration", () => {
   afterAll(async () => prisma.$disconnect());
   beforeEach(async () => truncateAll(prisma));
 
+  it("retains deferred requests past 30 days and purges them exactly at their promised deadline", async () => {
+    await prisma.subscriber.create({ data: {
+      id: "deferred", email: "deferred@example.test", requestedAt: new Date("2026-03-09T12:00:00Z"),
+      requestId: "round-one", requestSource: "DEFERRED", requestNoticeVersion: "2026-09-05-deferred-v1",
+      requestRetentionDays: 180, requestExpiresAt: NOW,
+    } });
+    const runAt = (now: Date) => createMaintenanceOrchestrator({
+      publishScheduledPosts: async () => ({ count: 0 }), purgeExpiredAuditEvents: async () => 0,
+      purgeExpiredPending: subscriberRetentionRepositoryPrisma.purgeExpiredPending,
+      clearExpiredCredentials: subscriberRetentionRepositoryPrisma.clearExpiredCredentials,
+      now: () => now, warn: vi.fn(),
+    }).run();
+    expect((await runAt(new Date("2026-09-05T11:59:59.999Z"))).counts.pendingPurged).toBe(0);
+    expect((await runAt(NOW)).counts.pendingPurged).toBe(1);
+  });
+
   it("purges only old pending rows, clears expired credentials, and keeps scheduled publishing independent", async () => {
     await prisma.subscriber.createMany({
       data: [

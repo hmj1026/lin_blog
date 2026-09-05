@@ -16,9 +16,17 @@ vi.mock("@/env", () => ({
 
 describe("Privacy page", () => {
   beforeEach(() => {
+    env.NEWSLETTER_PRIVACY_EMAIL = "privacy@example.test";
     env.NEXT_PUBLIC_GA_ID = undefined;
     env.NEXT_PUBLIC_GTM_ID = undefined;
     env.NEXT_PUBLIC_FB_PIXEL_ID = undefined;
+  });
+
+  it("provides site contact without requiring a transport privacy mailbox", () => {
+    env.NEWSLETTER_PRIVACY_EMAIL = undefined;
+    render(<PrivacyPage />);
+    expect(screen.getByRole("link", { name: "聯絡本站" })).toHaveAttribute("href", "/#footer-contact");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("is a public responsive document with source-controlled metadata", () => {

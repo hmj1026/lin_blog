@@ -1,6 +1,3 @@
-/** 未確認 Newsletter 申請的保存期限（日）。 */
-export const PENDING_SUBSCRIBER_RETENTION_DAYS = 30;
-
 /** 單次 Cron 對每種 Newsletter retention 工作的最大處理筆數。 */
 export const MAINTENANCE_BATCH_SIZE = 500;
 
@@ -25,7 +22,7 @@ export type MaintenanceResult = Readonly<{
 type MaintenanceDependencies = {
   publishScheduledPosts: (now: Date) => Promise<{ count: number }>;
   purgeExpiredAuditEvents: (now: Date) => Promise<number>;
-  purgeExpiredPending: (params: { requestedBefore: Date; take: number }) => Promise<number>;
+  purgeExpiredPending: (params: { now: Date; take: number }) => Promise<number>;
   clearExpiredCredentials: (params: { expiredBefore: Date; take: number }) => Promise<number>;
   now: () => Date;
   warn: (event: string, context: { job: MaintenanceJobName }) => void;
@@ -53,10 +50,6 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
     /** 執行排程發佈與所有 retention 工作，僅回傳 aggregate counts。 */
     async run(): Promise<MaintenanceResult> {
       const current = deps.now();
-      const requestedBefore = new Date(current);
-      requestedBefore.setUTCDate(
-        requestedBefore.getUTCDate() - PENDING_SUBSCRIBER_RETENTION_DAYS
-      );
 
       const [scheduledPosts, auditRetention, pendingRetention, credentialRetention] =
         await Promise.all([
@@ -66,7 +59,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
           runJob("audit-retention", () => deps.purgeExpiredAuditEvents(current)),
           runJob("newsletter-pending-retention", () =>
             deps.purgeExpiredPending({
-              requestedBefore,
+              now: current,
               take: MAINTENANCE_BATCH_SIZE,
             })
           ),

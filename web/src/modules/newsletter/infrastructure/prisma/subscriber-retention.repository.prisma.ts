@@ -1,4 +1,5 @@
 /** Newsletter retention 的 bounded PostgreSQL 實作。 */
+import { ONLINE_RETENTION_DAYS, REQUEST_DAY_MS } from "../../domain/request-policy";
 import { prisma } from "@/lib/db";
 import { CREDENTIAL_DELIVERY_COOLDOWN_MS } from "../credentials/newsletter-credential";
 import type { SubscriberRetentionRepository } from "../../application/ports";
@@ -11,12 +12,14 @@ function boundedTake(take: number): number {
 
 export const subscriberRetentionRepositoryPrisma: SubscriberRetentionRepository = {
   async purgeExpiredPending(params) {
+    const legacyCutoff = new Date(params.now.getTime() - ONLINE_RETENTION_DAYS * REQUEST_DAY_MS);
     const rows = await prisma.$queryRaw<Array<{ id: string }>>`
       WITH candidates AS (
         SELECT "id"
         FROM "Subscriber"
         WHERE "status" = 'PENDING'
-          AND "requestedAt" < ${params.requestedBefore}
+          AND (("requestExpiresAt" IS NOT NULL AND "requestExpiresAt" <= ${params.now})
+            OR ("requestExpiresAt" IS NULL AND "requestedAt" <= ${legacyCutoff}))
         ORDER BY "requestedAt" ASC, "id" ASC
         LIMIT ${boundedTake(params.take)}
         FOR UPDATE SKIP LOCKED

@@ -13,10 +13,10 @@ describe("subscriberRetentionRepositoryPrisma", () => {
 
   it("purges only bounded pending rows older than the request cutoff", async () => {
     queryRaw.mockResolvedValue([{ id: "one" }, { id: "two" }]);
-    const requestedBefore = new Date("2026-08-06T00:00:00.000Z");
+    const now = new Date("2026-08-06T00:00:00.000Z");
 
     await expect(
-      subscriberRetentionRepositoryPrisma.purgeExpiredPending({ requestedBefore, take: 100 })
+      subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now, take: 100 })
     ).resolves.toBe(2);
 
     const sql = (queryRaw.mock.calls[0][0] as readonly string[]).join("?");
@@ -49,7 +49,7 @@ describe("subscriberRetentionRepositoryPrisma", () => {
 
     await expect(
       subscriberRetentionRepositoryPrisma.purgeExpiredPending({
-        requestedBefore: new Date(),
+        now: new Date(),
         take: 10,
       })
     ).rejects.toThrow("cleanup failed");

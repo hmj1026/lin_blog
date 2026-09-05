@@ -28,6 +28,7 @@ function toRecord(data: {
   communityTitle: string | null;
   communityDesc: string | null;
   showNewsletter: boolean;
+  newsletterEmailEnabled: boolean;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
   showContact: boolean;
@@ -70,6 +71,7 @@ function toRecord(data: {
     communityTitle: data.communityTitle,
     communityDesc: data.communityDesc,
     showNewsletter: data.showNewsletter,
+    newsletterEmailEnabled: data.newsletterEmailEnabled,
     newsletterTitle: data.newsletterTitle,
     newsletterDesc: data.newsletterDesc,
     showContact: data.showContact,
@@ -140,6 +142,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         communityTitle: params.create.communityTitle,
         communityDesc: params.create.communityDesc,
         showNewsletter: params.create.showNewsletter ?? false,
+        newsletterEmailEnabled: params.create.newsletterEmailEnabled ?? false,
         newsletterTitle: params.create.newsletterTitle,
         newsletterDesc: params.create.newsletterDesc,
         showContact: params.create.showContact ?? false,
@@ -182,6 +185,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         communityTitle: params.update.communityTitle,
         communityDesc: params.update.communityDesc,
         showNewsletter: params.update.showNewsletter,
+        newsletterEmailEnabled: params.update.newsletterEmailEnabled,
         newsletterTitle: params.update.newsletterTitle,
         newsletterDesc: params.update.newsletterDesc,
         showContact: params.update.showContact,

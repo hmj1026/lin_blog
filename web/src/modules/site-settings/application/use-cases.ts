@@ -19,6 +19,12 @@ const safeCache = <T extends (...args: any[]) => any>(fn: T): T => {
   return fn;
 };
 
+/** Newsletter 專用 partial 設定，不讓一般設定入口寫入寄信開關。 */
+const newsletterSettingsSchema = z.object({
+  showNewsletter: z.boolean().optional(),
+  newsletterEmailEnabled: z.boolean().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, "請提供要修改的設定");
+
 export type SiteSettingsUseCases = ReturnType<typeof createSiteSettingsUseCases>;
 
 /**
@@ -47,6 +53,7 @@ const defaultRecord: SiteSettingRecord = {
   communityTitle: null,
   communityDesc: null,
   showNewsletter: false,
+  newsletterEmailEnabled: false,
   newsletterTitle: null,
   newsletterDesc: null,
   showContact: false,
@@ -81,6 +88,28 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
 
   return {
     getDefault,
+
+    /** 每次讀取最新開關，dispatch 不沿用 render/request cache。 */
+    async getNewsletterSettings() {
+      const settings = await deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY);
+      return {
+        showNewsletter: settings?.showNewsletter === true,
+        newsletterEmailEnabled: settings?.newsletterEmailEnabled === true,
+      };
+    },
+
+    /** 只更新 Newsletter 白名單欄位，公開及後台共用同一持久化來源。 */
+    async updateNewsletterSettings(payload: unknown) {
+      const data = newsletterSettingsSchema.parse(payload);
+      const settings = await deps.repo.upsert({
+        key: DEFAULT_SITE_SETTING_KEY,
+        create: { ...defaultRecord, ...data }, update: data,
+      });
+      return {
+        showNewsletter: settings.showNewsletter,
+        newsletterEmailEnabled: settings.newsletterEmailEnabled,
+      };
+    },
 
     /**
      * 取得預設站點設定，若不存在則建立

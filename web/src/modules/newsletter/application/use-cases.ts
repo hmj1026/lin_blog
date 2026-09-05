@@ -7,6 +7,7 @@ import {
   type SubscriberFieldErrors,
 } from "../domain";
 import { buildNewsletterActionUrl, renderNewsletterTransactionalEmail } from "./email-templates";
+import { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, ONLINE_RETENTION_DAYS, REQUEST_DAY_MS, getPendingRequestDeadline } from "../domain/request-policy";
 import type {
   CaptchaFailureReason,
   CaptchaVerifier,
@@ -55,7 +56,10 @@ export type ConfirmSubscriptionResult =
 /** Unsubscribe 的 application 結果。 */
 export type UnsubscribeResult = { status: "unsubscribed" } | { status: "invalid-or-expired" };
 
-type AcquisitionConfig = Readonly<{ siteUrl: string; privacyEmail: string }>;
+/** 完整寄信設定解析後，application 需要的非秘密文案設定。 */
+export type NewsletterEmailContext = Readonly<{ siteUrl: string; privacyEmail: string }>;
+/** 收集可用時仍允許寄信未就緒；null acquisition 代表停止收集。 */
+export type NewsletterAcquisitionConfig = Readonly<{ delivery: NewsletterEmailContext | null }>;
 
 function clampPage(page: number | undefined): number {
   if (!Number.isFinite(page)) return 1;
@@ -72,6 +76,8 @@ function createPendingSubscriber(input: {
   id: string;
   email: string;
   now: Date;
+  requestId: string;
+  deferred: boolean;
   lastUnsubscribedAt?: Date | null;
   createdAt?: Date;
 }): SubscriberRecord {
@@ -87,6 +93,14 @@ function createPendingSubscriber(input: {
     consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
     confirmationCredential: null,
     managementCredential: null,
+    request: {
+      id: input.requestId,
+      source: input.deferred ? "DEFERRED" : "ONLINE",
+      noticeVersion: input.deferred ? DEFERRED_NOTICE_VERSION : NEWSLETTER_CONSENT_NOTICE_VERSION,
+      retentionDays: input.deferred ? DEFAULT_DEFERRED_RETENTION_DAYS : ONLINE_RETENTION_DAYS,
+      expiresAt: new Date(input.now.getTime() + (input.deferred ? DEFAULT_DEFERRED_RETENTION_DAYS : ONLINE_RETENTION_DAYS) * REQUEST_DAY_MS),
+      firstAcceptedAt: null,
+    },
   };
 }
 
@@ -95,7 +109,7 @@ function createDeliveryCommand(input: {
   purpose: NewsletterCredentialPurpose;
   email: string;
   token: string;
-  config: AcquisitionConfig;
+  config: NewsletterEmailContext;
 }): NewsletterDeliveryCommand {
   const actionUrl = buildNewsletterActionUrl({
     siteUrl: input.config.siteUrl,
@@ -134,7 +148,7 @@ export function createNewsletterUseCases(deps: {
   captchaVerifier: CaptchaVerifier;
   rateLimiter: NewsletterRateLimiter;
   credentialService: NewsletterCredentialService;
-  getAcquisitionConfig: () => Promise<AcquisitionConfig | null>;
+  getAcquisitionConfig: () => Promise<NewsletterAcquisitionConfig | null>;
   now: () => Date;
   createId: () => string;
   listRepo?: SubscriberListRepository;
@@ -150,7 +164,7 @@ export function createNewsletterUseCases(deps: {
     sourceKey: string;
     hostname?: string;
   }): Promise<
-    | { ok: true; email: string; config: AcquisitionConfig }
+    | { ok: true; email: string; config: NewsletterAcquisitionConfig }
     | { ok: false; result: Exclude<NewsletterRequestResult, { status: "accepted" }> }
   > {
     const validation = validateSubscriberInput({ email: input.email });
@@ -176,7 +190,7 @@ export function createNewsletterUseCases(deps: {
 
   return {
     /** 透過 Newsletter application 邊界清除逾期申請，失敗由 maintenance 隔離。 */
-    async purgeExpiredPending(params: { requestedBefore: Date; take: number }): Promise<number> {
+    async purgeExpiredPending(params: { now: Date; take: number }): Promise<number> {
       if (!deps.retentionRepo) throw new Error("retentionRepo is not configured for this NewsletterUseCases instance");
       return deps.retentionRepo.purgeExpiredPending(params);
     },
@@ -199,6 +213,7 @@ export function createNewsletterUseCases(deps: {
 
       const now = deps.now();
       const createId = deps.createId();
+      const requestId = deps.createId();
       const persisted = await deps.writeRepo.transactByEmail<{ token: string | null }>({
         email: validated.email,
         createId,
@@ -206,19 +221,38 @@ export function createNewsletterUseCases(deps: {
           if (existing?.status === "CONFIRMED") {
             return { record: existing, result: { token: null } };
           }
+          if (existing?.status === "PENDING" && getPendingRequestDeadline(existing).getTime() <= now.getTime()) {
+            return { record: existing, result: { token: null } };
+          }
 
-          const pending =
+          let pending =
             !existing
-              ? createPendingSubscriber({ id: createId, email: validated.email, now })
+              ? createPendingSubscriber({ id: createId, email: validated.email, now, requestId, deferred: !validated.config.delivery })
               : existing.status === "UNSUBSCRIBED"
                 ? createPendingSubscriber({
                     id: existing.id,
                     email: existing.email,
                     now,
+                    requestId,
+                    deferred: !validated.config.delivery,
                     createdAt: existing.createdAt,
                     lastUnsubscribedAt: existing.lastUnsubscribedAt,
                   })
                 : existing;
+          if (!validated.config.delivery) {
+            pending = {
+              ...pending,
+              request: {
+                id: pending.request?.id ?? requestId,
+                source: "DEFERRED",
+                noticeVersion: DEFERRED_NOTICE_VERSION,
+                retentionDays: pending.request?.retentionDays ?? ONLINE_RETENTION_DAYS,
+                expiresAt: getPendingRequestDeadline(pending),
+                firstAcceptedAt: pending.request?.firstAcceptedAt ?? null,
+              },
+            };
+          }
+          if (!validated.config.delivery) return { record: pending, result: { token: null } };
           const prepared = deps.credentialService.prepareDelivery({
             purpose: "confirmation",
             subscriberId: pending.id,
@@ -236,12 +270,12 @@ export function createNewsletterUseCases(deps: {
 
       return {
         status: "accepted",
-        delivery: persisted.token
+        delivery: persisted.token && validated.config.delivery
           ? createDeliveryCommand({
               purpose: "confirmation",
               email: validated.email,
               token: persisted.token,
-              config: validated.config,
+              config: validated.config.delivery,
             })
           : null,
       };
@@ -268,6 +302,9 @@ export function createNewsletterUseCases(deps: {
           if (existing.status !== "PENDING") {
             return { record: existing, result: "invalid" as const };
           }
+          if (getPendingRequestDeadline(existing).getTime() <= now.getTime()) {
+            return { record: existing, result: "invalid" as const };
+          }
           return {
             record: {
               ...existing,
@@ -292,6 +329,8 @@ export function createNewsletterUseCases(deps: {
     }): Promise<NewsletterRequestResult> {
       const validated = await validateAcquisitionRequest(input);
       if (!validated.ok) return validated.result;
+
+      if (!validated.config.delivery) return { status: "unavailable" };
 
       const persisted = await deps.writeRepo.transactExistingByEmail<{ token: string | null }>({
         email: validated.email,
@@ -321,7 +360,7 @@ export function createNewsletterUseCases(deps: {
               purpose: "management",
               email: validated.email,
               token,
-              config: validated.config,
+              config: validated.config.delivery,
             })
           : null,
       };

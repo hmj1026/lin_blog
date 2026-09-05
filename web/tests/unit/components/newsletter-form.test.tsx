@@ -52,6 +52,28 @@ describe("NewsletterForm", () => {
     vi.unstubAllGlobals();
   });
 
+  it("discloses deferred consent even when rendered online and remains honest if sending is later disabled", async () => {
+    const grecaptcha = installGrecaptchaStub();
+    fetchMock.mockResolvedValue({ ok: true, status: 202, json: async () => ({ success: true, data: { accepted: true } }) });
+    render(<NewsletterForm deferred={false} />);
+    expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
+    await fillValidFormAndVerify(grecaptcha);
+    fireEvent.click(screen.getByRole("button", { name: "訂閱電子報" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時/));
+  });
+
+  it("explains deferred confirmation before submission and never claims a confirmation was sent", async () => {
+    const grecaptcha = installGrecaptchaStub();
+    fetchMock.mockResolvedValue({ ok: true, status: 202, json: async () => ({ success: true }) });
+    render(<NewsletterForm deferred />);
+    expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
+    expect(screen.getByRole("link", { name: "聯絡本站" })).toHaveAttribute("href", "/#footer-contact");
+    await fillValidFormAndVerify(grecaptcha);
+    fireEvent.click(screen.getByRole("button", { name: "訂閱電子報" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/日後.*確認/));
+    expect(screen.getByRole("status")).not.toHaveTextContent("請查看信箱");
+  });
+
   it("has a visible, programmatically associated Email label and does not collect a name", () => {
     installGrecaptchaStub();
     render(<NewsletterForm />);
@@ -175,7 +197,7 @@ describe("NewsletterForm", () => {
       email: "ada@example.com",
       captchaToken: "captcha-token",
     });
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/查看信箱/));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/查看信箱中的管理連結/));
   });
 
   it("disables the submit button while the request is pending (no double submit)", async () => {
@@ -200,7 +222,7 @@ describe("NewsletterForm", () => {
     });
   });
 
-  it("shows a generic check-your-inbox message without claiming the address was subscribed", async () => {
+  it("shows a generic conditional confirmation message without claiming the address was subscribed", async () => {
     const grecaptcha = installGrecaptchaStub();
     fetchMock.mockResolvedValueOnce({
       ok: true,
@@ -216,7 +238,7 @@ describe("NewsletterForm", () => {
     // findByRole 一找到 status 元素就 resolve，抓到的會是「訂閱送出中」的暫態
     // live region，而 toHaveTextContent 不會重試；CI 較慢時該暫態尚未被成功訊息
     // 取代就會誤判失敗。改用 waitFor 輪詢文字內容，與本檔其他狀態斷言一致。
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/查看信箱/));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時會安排確認連結/));
     expect(screen.getByRole("status")).not.toHaveTextContent(/已訂閱|訂閱成功/);
   });
 
@@ -235,7 +257,7 @@ describe("NewsletterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
-    expect(screen.getByRole("status")).not.toHaveTextContent(/查看信箱/);
+    expect(screen.getByRole("status")).not.toHaveTextContent(/寄信服務可用時會安排確認連結/);
   });
 
   it("shows a generic error (not success) when a 2xx response body is not valid JSON", async () => {
@@ -254,7 +276,7 @@ describe("NewsletterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
-    expect(screen.getByRole("status")).not.toHaveTextContent(/查看信箱/);
+    expect(screen.getByRole("status")).not.toHaveTextContent(/寄信服務可用時會安排確認連結/);
   });
 
   it("shows a generic recoverable error for a 400/500/502 server response and preserves input values", async () => {

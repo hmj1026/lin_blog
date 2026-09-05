@@ -1,0 +1,63 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { AdminFeedback } from "@/components/admin/admin-feedback";
+import type { SiteSettingRecord } from "@/modules/site-settings";
+
+type Settings = Pick<SiteSettingRecord, "showNewsletter" | "newsletterEmailEnabled">;
+type Props = { initialSettings: Settings; canConfigure: boolean };
+
+/** 訂閱管理中的獨立開關；伺服器再次驗證權限，表單只提交變更欄位。 */
+export function NewsletterSettingsClient({ initialSettings, canConfigure }: Props) {
+  const router = useRouter();
+  const [settings, setSettings] = useState(initialSettings);
+  const [saved, setSaved] = useState(initialSettings);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(null);
+  const changed = settings.showNewsletter !== saved.showNewsletter || settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled;
+
+  /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
+  async function save() {
+    if (!canConfigure || saving || !changed) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const payload: Partial<Settings> = {};
+      if (settings.showNewsletter !== saved.showNewsletter) payload.showNewsletter = settings.showNewsletter;
+      if (settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled) payload.newsletterEmailEnabled = settings.newsletterEmailEnabled;
+      const response = await fetch("/api/admin/subscribers/settings", {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error("設定儲存失敗，請稍後重試");
+      setSettings(result.data);
+      setSaved(result.data);
+      setFeedback({ tone: "success", message: "訂閱設定已儲存" });
+      router.refresh();
+    } catch {
+      setFeedback({ tone: "error", message: "設定儲存失敗，請稍後重試" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <section aria-label="訂閱服務設定" className="space-y-4 rounded-2xl border border-line bg-white p-5 dark:bg-base-100">
+    <h2 className="text-lg font-semibold text-primary">訂閱服務設定</h2>
+    <fieldset disabled={!canConfigure || saving} className="space-y-3">
+      <legend className="sr-only">收集與寄信開關</legend>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-primary">
+        <input type="checkbox" checked={settings.showNewsletter} onChange={(event) => setSettings({ ...settings, showNewsletter: event.target.checked })} />
+        接受訂閱申請
+      </label>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-primary">
+        <input type="checkbox" checked={settings.newsletterEmailEnabled} onChange={(event) => setSettings({ ...settings, newsletterEmailEnabled: event.target.checked })} />
+        允許寄送訂閱服務信件
+      </label>
+    </fieldset>
+    <p className="text-sm leading-6 text-base-300 dark:text-base-600">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。</p>
+    {canConfigure ? <Button type="button" onClick={save} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}
+    {feedback ? <AdminFeedback {...feedback} /> : null}
+  </section>;
+}

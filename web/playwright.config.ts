@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import path from "node:path";
 import { AUTH_FILE } from "./tests/e2e/helpers/auth";
 
 // 只需 admin 權限、沒有公開／其他角色語意的 spec：由 chromium-authed 執行，
@@ -53,7 +54,7 @@ export default defineConfig({
     },
     {
       name: "chromium-anon",
-      testIgnore: AUTHED_SPECS,
+      testIgnore: [...AUTHED_SPECS, "newsletter-no-email.spec.ts"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],
@@ -63,6 +64,8 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
     env: {
+      // E2E 一律受控，不將測試申請送到外部 Resend。
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(path.resolve(__dirname, "tests/e2e/helpers/newsletter-provider.cjs"))}`.trim(),
       NEXT_PUBLIC_GA_ID: "G-TEST123",
       NEXT_PUBLIC_GTM_ID: "GTM-TEST123",
       NEXT_PUBLIC_FB_PIXEL_ID: "1234567890",

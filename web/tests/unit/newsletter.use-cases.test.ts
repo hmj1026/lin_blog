@@ -12,6 +12,7 @@ const NOW = new Date("2026-09-05T12:00:00.000Z");
 const SECRET = "test-secret-with-at-least-32-characters";
 
 type LifecycleRecord = {
+  request?: import("@/modules/newsletter/application/ports").SubscriptionRequest | null;
   id: string;
   name: string | null;
   email: string;
@@ -103,6 +104,7 @@ function setup(options: {
   rateLimit?: { allowed: true } | { allowed: false; retryAfterSeconds: number };
   captcha?: { ok: true } | { ok: false; reason: "invalid-token" | "not-configured" };
   available?: boolean;
+  emailAvailable?: boolean;
   nonces?: readonly number[];
   listRepo?: Record<string, unknown>;
   retentionRepo?: import("@/modules/newsletter/application/ports").SubscriberRetentionRepository;
@@ -134,7 +136,9 @@ function setup(options: {
       events.push("availability");
       return options.available === false
         ? null
-        : { siteUrl: "https://example.com", privacyEmail: "privacy@example.com" };
+        : options.emailAvailable === false
+          ? { delivery: null }
+          : { delivery: { siteUrl: "https://example.com", privacyEmail: "privacy@example.com" } };
     },
   } as never);
   return { useCases, repository, events, credentials };
@@ -148,6 +152,43 @@ const REQUEST = {
 };
 
 describe("Newsletter subscribe use case", () => {
+  it("does not renew an expired request while waiting for retention cleanup", async () => {
+    const { useCases, repository } = setup({ initial: record("PENDING", { requestedAt: new Date("2026-08-01T00:00:00Z") }) });
+    expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted", delivery: null });
+    expect(repository.current?.requestedAt).toEqual(new Date("2026-08-01T00:00:00Z"));
+  });
+
+  it("records renewed deferred notice on a legacy pending round without extending its deadline", async () => {
+    const { useCases, repository } = setup({ initial: record("PENDING"), emailAvailable: false });
+    await useCases.subscribe(REQUEST);
+    expect(repository.current?.request).toMatchObject({
+      source: "DEFERRED", noticeVersion: "2026-09-05-deferred-v1", retentionDays: 30,
+      expiresAt: new Date("2026-10-01T00:00:00Z"),
+    });
+  });
+
+  it("locks a server-owned deferred request to its 180-day deadline", async () => {
+    const { useCases, repository } = setup({ emailAvailable: false });
+    await useCases.subscribe(REQUEST);
+    expect(repository.current?.request).toEqual({
+      id: "subscriber-new",
+      source: "DEFERRED",
+      noticeVersion: "2026-09-05-deferred-v1",
+      retentionDays: 180,
+      expiresAt: new Date("2027-03-04T12:00:00.000Z"),
+      firstAcceptedAt: null,
+    });
+  });
+
+  it("collects a pending request without signing a credential when email is unavailable", async () => {
+    const { useCases, repository, credentials } = setup({ emailAvailable: false });
+    const signing = vi.spyOn(credentials, "prepareDelivery");
+
+    expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted", delivery: null });
+    expect(repository.current).toMatchObject({ status: "PENDING", confirmationCredential: null });
+    expect(signing).not.toHaveBeenCalled();
+  });
+
   it("runs input → rate limit → CAPTCHA → availability → persistence", async () => {
     const { useCases, events } = setup();
 
@@ -252,6 +293,13 @@ describe("Newsletter subscribe use case", () => {
 });
 
 describe("Newsletter confirmation use case", () => {
+  it("rejects confirmation after the request deadline even if the token has not expired", async () => {
+    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
+    const { useCases } = setup({ initial: record("PENDING", {
+      requestedAt: new Date("2026-08-01T00:00:00Z"), confirmationCredential: issued.credential,
+    }) });
+    expect(await useCases.confirm({ token: issued.token })).toEqual({ status: "invalid-or-expired" });
+  });
   it("confirms once with a valid token and optional normalized name", async () => {
     const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
     const { useCases, repository } = setup({
@@ -307,6 +355,11 @@ describe("Newsletter confirmation use case", () => {
 });
 
 describe("Newsletter management use cases", () => {
+  it.each([null, record("PENDING"), record("CONFIRMED"), record("UNSUBSCRIBED")])("reports management unavailable for every Email when delivery is disabled", async (initial) => {
+    const { useCases, events } = setup({ initial, emailAvailable: false });
+    expect(await useCases.requestManagement(REQUEST)).toEqual({ status: "unavailable" });
+    expect(events).not.toContain("repository");
+  });
   it.each([null, record("PENDING"), record("UNSUBSCRIBED")])(
     "returns accepted without mail for a non-confirmed Email",
     async (initial) => {
@@ -400,9 +453,9 @@ describe("Newsletter retention application boundary", () => {
       clearExpiredCredentials: vi.fn(async () => 3),
     };
     const { useCases } = setup({ retentionRepo });
-    await expect(useCases.purgeExpiredPending({ requestedBefore: NOW, take: 50 })).resolves.toBe(2);
+    await expect(useCases.purgeExpiredPending({ now: NOW, take: 50 })).resolves.toBe(2);
     await expect(useCases.clearExpiredCredentials({ expiredBefore: NOW, take: 50 })).resolves.toBe(3);
-    expect(retentionRepo.purgeExpiredPending).toHaveBeenCalledWith({ requestedBefore: NOW, take: 50 });
+    expect(retentionRepo.purgeExpiredPending).toHaveBeenCalledWith({ now: NOW, take: 50 });
     expect(retentionRepo.clearExpiredCredentials).toHaveBeenCalledWith({ expiredBefore: NOW, take: 50 });
   });
 
@@ -411,7 +464,7 @@ describe("Newsletter retention application boundary", () => {
       purgeExpiredPending: async () => { throw new Error("retention unavailable"); },
       clearExpiredCredentials: async () => { throw new Error("retention unavailable"); },
     } });
-    await expect(useCases.purgeExpiredPending({ requestedBefore: NOW, take: 50 })).rejects.toThrow("retention unavailable");
+    await expect(useCases.purgeExpiredPending({ now: NOW, take: 50 })).rejects.toThrow("retention unavailable");
     await expect(useCases.clearExpiredCredentials({ expiredBefore: NOW, take: 50 })).rejects.toThrow("retention unavailable");
   });
 });

@@ -32,6 +32,7 @@ export type SiteSettingRecord = {
   communityDesc: string | null;
   // Newsletter
   showNewsletter: boolean;
+  newsletterEmailEnabled: boolean;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
   // Contact

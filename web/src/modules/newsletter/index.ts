@@ -5,10 +5,8 @@
  * repository、credential、reCAPTCHA、rate limiter 與 Resend adapter 注入
  * `createNewsletterUseCases` 組成單例，供 API route / Server Component 使用。
  *
- * Rate limiter 建構子在設定無效或 `APP_REPLICA_COUNT > 1` 時會 fail fast
- * （見 `in-memory-rate-limiter.ts`）。預設環境變數皆有合理預設值，
- * 因此模組載入本身不會因缺少環境變數而拋出例外；只有明確設定錯誤的
- * 值（例如非正整數）才會在載入時失敗，這是刻意的 fail-fast 行為。
+ * Rate limiter 延後初始化並跨請求共用；設定錯誤於 acquisition 操作時
+ * fail fast，不阻擋訂閱查詢及 maintenance。
  */
 import "server-only";
 
@@ -31,18 +29,28 @@ import { createNewsletterCredentialService } from "./infrastructure/credentials/
 import { resolveNewsletterRuntimeConfig } from "./infrastructure/email/config";
 import { createResendTransactionalEmailSender } from "./infrastructure/email/resend.adapter";
 
-const recaptchaConfig = resolveRecaptchaConfig({
-  secretKey: process.env.RECAPTCHA_SECRET_KEY,
-  siteKey: process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
-  allowedHostnames: process.env.RECAPTCHA_ALLOWED_HOSTNAMES,
-});
+/** 只在公開 acquisition 需要時讀取 CAPTCHA 設定。 */
+function getRecaptchaConfig() {
+  return resolveRecaptchaConfig({
+    secretKey: process.env.RECAPTCHA_SECRET_KEY,
+    siteKey: process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY,
+    allowedHostnames: process.env.RECAPTCHA_ALLOWED_HOSTNAMES,
+  });
+}
 
-const rateLimiterConfig = resolveNewsletterRateLimiterConfigFromEnv({
-  windowSecondsRaw: process.env.NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS,
-  maxRequestsRaw: process.env.NEWSLETTER_RATE_LIMIT_MAX,
-  replicaCountRaw: process.env.APP_REPLICA_COUNT,
-  sourceHashSecretRaw: process.env.NEWSLETTER_SOURCE_HASH_SECRET,
-});
+/** 成功初始化後跨請求共用限流額度，設定錯誤只影響需要限流的操作。 */
+let rateLimiter: ReturnType<typeof createInMemoryNewsletterRateLimiter> | undefined;
+
+/** 延後解析 acquisition 設定，不讓只讀匯入依賴限流器。 */
+function getRateLimiter() {
+  rateLimiter ??= createInMemoryNewsletterRateLimiter(resolveNewsletterRateLimiterConfigFromEnv({
+    windowSecondsRaw: process.env.NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS,
+    maxRequestsRaw: process.env.NEWSLETTER_RATE_LIMIT_MAX,
+    replicaCountRaw: process.env.APP_REPLICA_COUNT,
+    sourceHashSecretRaw: process.env.NEWSLETTER_SOURCE_HASH_SECRET,
+  }));
+  return rateLimiter;
+}
 
 /**
  * 可控 CAPTCHA 測試替身（僅供 Playwright E2E，tasks.md 9.5）：只有
@@ -52,12 +60,15 @@ const rateLimiterConfig = resolveNewsletterRateLimiterConfigFromEnv({
  * 兩個環境變數只應出現在 `playwright.config.ts` 的 `webServer.env`，不得寫入
  * `.env` 檔案。
  */
-const captchaVerifier = isCaptchaTestDoubleEnabled({
+/** 延後建立 verifier，不影響只讀及 maintenance。 */
+function getCaptchaVerifier() {
+  return isCaptchaTestDoubleEnabled({
   NEWSLETTER_CAPTCHA_TEST_DOUBLE: process.env.NEWSLETTER_CAPTCHA_TEST_DOUBLE,
   NODE_ENV: process.env.NODE_ENV,
 })
   ? createCaptchaTestDoubleVerifier()
-  : createRecaptchaVerifier(recaptchaConfig);
+  : createRecaptchaVerifier(getRecaptchaConfig());
+}
 
 /** 解析目前 process 的正式 Newsletter 設定；provider 固定為 Resend。 */
 function resolveProductionNewsletterConfig(enabled: boolean) {
@@ -74,15 +85,25 @@ function resolveProductionNewsletterConfig(enabled: boolean) {
 
 /** 解析目前站台開關與正式 Email 設定，不暴露任何 server-only 值。 */
 async function resolveCurrentAcquisitionRuntime() {
-  const settings = await siteSettingsUseCases.getDefault();
-  return resolveProductionNewsletterConfig(settings?.showNewsletter === true);
+  const settings = await siteSettingsUseCases.getNewsletterSettings();
+  return {
+    collectionEnabled: settings.showNewsletter,
+    email: resolveProductionNewsletterConfig(settings.newsletterEmailEnabled),
+  };
 }
 
-/** 公開 placement 可使用的三態；關閉時隱藏，開啟但設定缺漏時顯示 unavailable。 */
-export async function getNewsletterAcquisitionState(): Promise<"hidden" | "available" | "unavailable"> {
+/** 公開收集狀態：可收集時另區分即時寄信與延後確認。 */
+export async function getNewsletterAcquisitionState(): Promise<"hidden" | "available" | "deferred" | "unavailable"> {
   const runtime = await resolveCurrentAcquisitionRuntime();
-  if (!runtime.available) return runtime.reason === "disabled" ? "hidden" : "unavailable";
-  return recaptchaConfig ? "available" : "unavailable";
+  if (!runtime.collectionEnabled) return "hidden";
+  if (!getRecaptchaConfig()) return "unavailable";
+  return runtime.email.available ? "available" : "deferred";
+}
+
+/** 新管理信申請需要寄信就緒；有效既有憑證不依賴此狀態。 */
+export async function getNewsletterManagementState(): Promise<"hidden" | "available" | "unavailable"> {
+  const state = await getNewsletterAcquisitionState();
+  return state === "deferred" ? "unavailable" : state;
 }
 
 const credentialService = createNewsletterCredentialService({
@@ -94,16 +115,19 @@ export const newsletterUseCases = createNewsletterUseCases({
   writeRepo: subscriberWriteRepositoryPrisma,
   listRepo: subscriberListRepositoryPrisma,
   retentionRepo: subscriberRetentionRepositoryPrisma,
-  captchaVerifier,
-  rateLimiter: createInMemoryNewsletterRateLimiter(rateLimiterConfig),
+  captchaVerifier: { verify: (token, context) => getCaptchaVerifier().verify(token, context) },
+  rateLimiter: { check: (sourceKey) => getRateLimiter().check(sourceKey) },
   credentialService,
   now: () => new Date(),
   createId: randomUUID,
   async getAcquisitionConfig() {
     const runtime = await resolveCurrentAcquisitionRuntime();
-    return runtime.available
-      ? { siteUrl: runtime.config.siteUrl, privacyEmail: runtime.config.privacyEmail }
-      : null;
+    if (!runtime.collectionEnabled) return null;
+    return {
+      delivery: runtime.email.available
+        ? { siteUrl: runtime.email.config.siteUrl, privacyEmail: runtime.email.config.privacyEmail }
+        : null,
+    };
   },
 });
 
@@ -112,8 +136,8 @@ export const newsletterUseCases = createNewsletterUseCases({
  * 不記錄收件者、token、信件內容或 provider payload。
  */
 export async function sendNewsletterDelivery(command: NewsletterDeliveryCommand): Promise<void> {
-  logger.info("newsletter.email.send_attempt", { purpose: command.purpose });
-  const runtime = resolveProductionNewsletterConfig(true);
+  const settings = await siteSettingsUseCases.getNewsletterSettings();
+  const runtime = resolveProductionNewsletterConfig(settings.newsletterEmailEnabled);
   if (!runtime.available) {
     logger.warn("newsletter.email.send_failure", {
       purpose: command.purpose,
@@ -125,6 +149,7 @@ export async function sendNewsletterDelivery(command: NewsletterDeliveryCommand)
   const sender = createResendTransactionalEmailSender(runtime.config.resend, {
     warn: (_event, context) => logger.warn("newsletter.email.provider_failure", context),
   });
+  logger.info("newsletter.email.send_attempt", { purpose: command.purpose });
   const result = await sender.send(command.message);
   if (result.status === "sent") {
     logger.info("newsletter.email.send_success", { purpose: command.purpose });

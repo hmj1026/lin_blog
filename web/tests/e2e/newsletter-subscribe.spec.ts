@@ -24,15 +24,17 @@ test.describe("newsletter consent lifecycle", () => {
   const seededEmails = [lifecycleEmail, unavailableEmail];
   const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
   let originalShowNewsletter = false;
+  let originalEmailEnabled = false;
   let hostPostId = "";
 
   test.beforeAll(async ({ browser }) => {
     const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
     originalShowNewsletter = settings?.showNewsletter ?? false;
+    originalEmailEnabled = settings?.newsletterEmailEnabled ?? false;
     await prisma.siteSetting.upsert({
       where: { key: "default" },
-      create: { key: "default", showNewsletter: true },
-      update: { showNewsletter: true },
+      create: { key: "default", showNewsletter: true, newsletterEmailEnabled: true },
+      update: { showNewsletter: true, newsletterEmailEnabled: true },
     });
 
     const context = await browser.newContext();
@@ -64,7 +66,7 @@ test.describe("newsletter consent lifecycle", () => {
     }
     await prisma.siteSetting.update({
       where: { key: "default" },
-      data: { showNewsletter: originalShowNewsletter },
+      data: { showNewsletter: originalShowNewsletter, newsletterEmailEnabled: originalEmailEnabled },
     });
     await prisma.$disconnect();
   });
@@ -90,7 +92,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByLabel("Email").fill(lifecycleEmail);
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await page.getByRole("button", { name: "訂閱電子報" }).click();
-    await expect(page.getByRole("status")).toHaveText(/查看信箱中的確認連結/, {
+    await expect(page.getByRole("status")).toHaveText(/寄信服務可用時會安排確認連結/, {
       timeout: 15_000,
     });
     await expect
@@ -157,7 +159,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByLabel("Email").fill(lifecycleEmail);
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await page.getByRole("button", { name: "訂閱電子報" }).click();
-    await expect(page.getByRole("status")).toHaveText(/查看信箱中的確認連結/);
+    await expect(page.getByRole("status")).toHaveText(/寄信服務可用時會安排確認連結/);
     await expect
       .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "PENDING", name: null });

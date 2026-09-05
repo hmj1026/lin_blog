@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { NewsletterManagementClient } from "@/components/newsletter-management-client";
-import { getNewsletterAcquisitionState } from "@/modules/newsletter";
+import { getNewsletterManagementState } from "@/modules/newsletter";
 
 export const metadata: Metadata = { title: "管理 Newsletter 訂閱" };
 
@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "管理 Newsletter 訂閱" };
 export default async function NewsletterManagePage() {
   let acquisitionAvailable = false;
   try {
-    acquisitionAvailable = (await getNewsletterAcquisitionState()) === "available";
+    acquisitionAvailable = (await getNewsletterManagementState()) === "available";
   } catch {
     acquisitionAvailable = false;
   }

@@ -5,6 +5,13 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { newsletterQueries } from "@/lib/server-queries";
 
+vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: {
+  getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false })),
+} }));
+vi.mock("@/components/admin/newsletter-settings-client", () => ({
+  NewsletterSettingsClient: ({ canConfigure }: { canConfigure: boolean }) => <div data-testid="newsletter-settings" data-configure={String(canConfigure)} />,
+}));
+
 vi.mock("@/lib/auth", () => ({
   getSession: vi.fn(),
 }));
@@ -47,6 +54,7 @@ describe("Admin Subscribers Page (server gate)", () => {
     render(ui);
 
     expect(screen.getByTestId("subscriber-list-client")).toBeInTheDocument();
+    expect(screen.getByTestId("newsletter-settings")).toHaveAttribute("data-configure", "false");
   });
 
   it("從 URL 正規化搜尋與分頁並在伺服器查詢資料", async () => {

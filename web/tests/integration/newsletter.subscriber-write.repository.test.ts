@@ -43,6 +43,23 @@ describe("subscriberWriteRepositoryPrisma", () => {
   afterAll(async () => prisma.$disconnect());
   beforeEach(async () => truncateAll(prisma));
 
+  it("round-trips the deferred consent and deadline through the transaction boundary", async () => {
+    const request = {
+      id: "request-one", source: "DEFERRED" as const,
+      noticeVersion: "2026-09-05-deferred-v1", retentionDays: 180,
+      expiresAt: new Date("2027-03-04T12:00:00Z"), firstAcceptedAt: null,
+    };
+    await subscriberWriteRepositoryPrisma.transactByEmail({
+      email: "deferred@example.test", createId: "deferred",
+      mutate: () => ({ record: { ...pending("deferred", "deferred@example.test"), request }, result: null }),
+    });
+    const saved = await subscriberWriteRepositoryPrisma.transactExistingByEmail({
+      email: "deferred@example.test",
+      mutate: (existing) => ({ record: existing, result: existing.request }),
+    });
+    expect(saved).toEqual(request);
+  });
+
   it("creates a complete Email-only pending aggregate", async () => {
     const result = await subscriberWriteRepositoryPrisma.transactByEmail({
       email: "reader@example.com",
