@@ -29,6 +29,46 @@ describe("Newsletter maintenance integration", () => {
     expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: NOW, take: 50 })).toBe(1);
   });
 
+  it("repairs a missing UNKNOWN anchor from the earliest saved attempt before enforcing its 30-day deadline", async () => {
+    const earliestAttempt = new Date("2026-08-06T12:00:00.000Z");
+    await prisma.subscriber.create({ data: {
+      id: "unknown", email: "unknown@example.test", requestedAt: new Date("2026-03-09T12:00:00Z"),
+      requestId: "unknown-round", requestSource: "DEFERRED", requestNoticeVersion: "2026-09-05-deferred-v1",
+      requestRetentionDays: 365, requestExpiresAt: new Date("2027-03-09T12:00:00Z"),
+    } });
+    await prisma.newsletterDeliveryJob.createMany({ data: [
+      { id: "unknown-earliest", subscriberId: "unknown", requestId: "unknown-round", purpose: "confirmation", idempotencyKey: "unknown-earliest", status: "UNKNOWN", uncertain: true, firstAttemptAt: earliestAttempt },
+      { id: "unknown-later", subscriberId: "unknown", requestId: "unknown-round", purpose: "confirmation", idempotencyKey: "unknown-later", status: "UNKNOWN", uncertain: true, firstAttemptAt: new Date("2026-08-07T12:00:00.000Z") },
+    ] });
+
+    expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: new Date(NOW.getTime() - 1), take: 50 })).toBe(0);
+    expect(await prisma.subscriber.findUnique({ where: { id: "unknown" } })).toMatchObject({
+      requestFirstAcceptedAt: earliestAttempt,
+      requestExpiresAt: NOW,
+    });
+    expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: NOW, take: 50 })).toBe(1);
+  });
+
+  it("does not repair an UNKNOWN status that lacks uncertainty evidence", async () => {
+    const originalDeadline = new Date("2027-03-09T12:00:00.000Z");
+    await prisma.subscriber.create({ data: {
+      id: "known-rejection", email: "known-rejection@example.test", requestedAt: new Date("2026-03-09T12:00:00Z"),
+      requestId: "known-rejection-round", requestSource: "DEFERRED", requestNoticeVersion: "2026-09-05-deferred-v1",
+      requestRetentionDays: 365, requestExpiresAt: originalDeadline,
+    } });
+    await prisma.newsletterDeliveryJob.create({ data: {
+      id: "payload-changed", subscriberId: "known-rejection", requestId: "known-rejection-round", purpose: "confirmation",
+      idempotencyKey: "payload-changed", status: "UNKNOWN", uncertain: false, errorCode: "PAYLOAD_CHANGED",
+      firstAttemptAt: new Date(NOW.getTime() - 30 * 86_400_000),
+    } });
+
+    expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: NOW, take: 50 })).toBe(0);
+    expect(await prisma.subscriber.findUnique({ where: { id: "known-rejection" } })).toMatchObject({
+      requestFirstAcceptedAt: null,
+      requestExpiresAt: originalDeadline,
+    });
+  });
+
   it("retains deferred requests past 30 days and purges them exactly at their promised deadline", async () => {
     await prisma.subscriber.create({ data: {
       id: "deferred", email: "deferred@example.test", requestedAt: new Date("2026-03-09T12:00:00Z"),

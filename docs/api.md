@@ -152,7 +152,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON，可更新兩個開關、30–365 天保存政策與正整數 `newsletterDailyLimit`／`newsletterMonthlyLimit`／`newsletterBackfillDailyLimit`；補寄日預算不得高於全站日預算；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
 
 寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
-延後新申請保存伺服器輪次、來源、聲明版本、當時保存天數政策快照與絕對期限；同輪重送不延長期限，legacy／一般線上維持 30 天；首次 provider 接受後另以 30 天為上限，與原期限取較早者。切換開關、填 key 或重啟不自動補寄。
+延後新申請保存伺服器輪次、來源、聲明版本、當時保存天數政策快照與絕對期限；同輪重送不延長期限，legacy／一般線上維持 30 天；confirmation 工作第一次可能被 provider 接受後另以 30 天為上限，與原期限取較早者。成功以實際接受時間為準；UNKNOWN 或 lease 到期以該 logical job 的最早 attempt 時間保守計算，且不代表已確認或已送達。切換開關、填 key 或重啟不自動補寄。
 
 後台頁另顯示寄送工作 aggregate（待寄、處理中、provider 已接受、失敗、結果不明、略過／到期）與最近 worker 完成時間。暫時錯誤由 #63 依固定退避有限重試；結果不明或不符合安全條件的工作必須由管理員逐筆核對。
 

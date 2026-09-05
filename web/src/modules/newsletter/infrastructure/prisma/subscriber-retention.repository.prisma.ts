@@ -1,5 +1,6 @@
 import { lockState } from "./delivery.repository.prisma";
 /** Newsletter retention 的 bounded PostgreSQL 實作。 */
+import type { Prisma } from "@prisma/client";
 import { ONLINE_RETENTION_DAYS, REQUEST_DAY_MS } from "../../domain/request-policy";
 import { prisma } from "@/lib/db";
 import { CREDENTIAL_DELIVERY_COOLDOWN_MS } from "../credentials/newsletter-credential";
@@ -11,11 +12,42 @@ function boundedTake(take: number): number {
   return Math.min(1_000, Math.max(1, Math.trunc(take)));
 }
 
+/** 以已保存的 UNKNOWN confirmation 最早 attempt 修復遺漏錨點，不延長原保存承諾。 */
+async function repairMissingPossibleAcceptanceAnchors(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$executeRaw`
+    WITH anchors AS (
+      SELECT job."subscriberId", job."requestId", MIN(job."firstAttemptAt") AS "firstAttemptAt"
+      FROM "NewsletterDeliveryJob" AS job
+      WHERE job."purpose" = 'confirmation'
+        AND job."status" = 'UNKNOWN'
+        AND job."uncertain" = true
+        AND job."subscriberId" IS NOT NULL
+        AND job."requestId" IS NOT NULL
+        AND job."firstAttemptAt" IS NOT NULL
+      GROUP BY job."subscriberId", job."requestId"
+    )
+    UPDATE "Subscriber" AS subscriber
+    SET
+      "requestFirstAcceptedAt" = anchors."firstAttemptAt",
+      "requestExpiresAt" = LEAST(
+        subscriber."requestExpiresAt",
+        anchors."firstAttemptAt" + ${ONLINE_RETENTION_DAYS * REQUEST_DAY_MS} * INTERVAL '1 millisecond'
+      )
+    FROM anchors
+    WHERE subscriber."id" = anchors."subscriberId"
+      AND subscriber."status" = 'PENDING'
+      AND subscriber."requestId" = anchors."requestId"
+      AND subscriber."requestExpiresAt" IS NOT NULL
+      AND subscriber."requestFirstAcceptedAt" IS NULL
+  `;
+}
+
 export const subscriberRetentionRepositoryPrisma: SubscriberRetentionRepository = {
   async purgeExpiredPending(params) {
     const legacyCutoff = new Date(params.now.getTime() - ONLINE_RETENTION_DAYS * REQUEST_DAY_MS);
     return prisma.$transaction(async tx => {
       await lockState(tx);
+      await repairMissingPossibleAcceptanceAnchors(tx);
       const rows = await tx.$queryRaw<Array<{ id: string }>>`
       WITH candidates AS (
         SELECT "id"

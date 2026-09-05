@@ -51,6 +51,25 @@ async function releaseQuota(tx: Prisma.TransactionClient, reservedAt: Date, back
   await tx.newsletterQuotaPeriod.updateMany({ where: { id: { in: [period.day, period.month, ...(backfill ? [`backfill:${period.day}`] : [])] }, used: { gt: 0 } }, data: { used: { decrement: 1 } } });
 }
 
+/** 呼叫端持有 Subscriber 鎖時，僅第一次可能接受會收緊同一申請輪次的期限。 */
+async function recordFirstPossibleAcceptance(tx: Prisma.TransactionClient, input: {
+  subscriberId: string | null;
+  requestId: string | null;
+  firstPossibleAcceptanceAt: Date | null;
+}): Promise<void> {
+  if (!input.subscriberId || !input.requestId || !input.firstPossibleAcceptanceAt) return;
+  const subscriber = await tx.subscriber.findUnique({ where: { id: input.subscriberId } });
+  if (!subscriber || subscriber.status !== "PENDING" || subscriber.requestId !== input.requestId
+    || !subscriber.requestExpiresAt || subscriber.requestFirstAcceptedAt) return;
+  await tx.subscriber.update({ where: { id: subscriber.id }, data: {
+    requestFirstAcceptedAt: input.firstPossibleAcceptanceAt,
+    requestExpiresAt: getPendingRequestDeadline({ requestedAt: subscriber.requestedAt, request: {
+      expiresAt: subscriber.requestExpiresAt,
+      firstAcceptedAt: input.firstPossibleAcceptanceAt,
+    } }),
+  } });
+}
+
 /** 所有外部 HTTP 都由 application 在此 repository 交易完成後執行。 */
 export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & NewsletterAdministrationRepository & NewsletterRecoveryRepository = {
   async acquireWorker(input) {
@@ -58,10 +77,19 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       const state = await lockState(tx);
       if (state.leaseOwner && state.leaseExpiresAt && state.leaseExpiresAt > input.now) return false;
       const abandoned = await tx.newsletterDeliveryJob.findMany({ where: { status: "SENDING", leaseExpiresAt: { lte: input.now } } });
-      for (const job of abandoned) await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
-        status: "UNKNOWN", uncertain: true, errorCode: "LEASE_EXPIRED", leaseOwner: null, leaseExpiresAt: null,
-        nextAttemptAt: nextDeliveryRetry({ ...job, now: input.now }),
-      } });
+      for (const job of abandoned) {
+        if (job.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${job.subscriberId} FOR UPDATE`;
+        await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${job.id} FOR UPDATE`;
+        await recordFirstPossibleAcceptance(tx, {
+          subscriberId: job.subscriberId,
+          requestId: job.requestId,
+          firstPossibleAcceptanceAt: job.purpose === "confirmation" ? job.firstAttemptAt : null,
+        });
+        await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
+          status: "UNKNOWN", uncertain: true, errorCode: "LEASE_EXPIRED", leaseOwner: null, leaseExpiresAt: null,
+          nextAttemptAt: nextDeliveryRetry({ ...job, now: input.now }),
+        } });
+      }
       await tx.newsletterWorkerState.update({ where: { id: "default" }, data: {
         leaseOwner: input.owner, leaseExpiresAt: input.leaseUntil, lastStartedAt: input.now,
       } });
@@ -187,18 +215,14 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${input.jobId} FOR UPDATE`;
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.leaseOwner !== input.owner || job.status !== "SENDING") return;
-      const { shouldReleaseQuota, firstAcceptedAt, pause, ...outcome } = determineDeliveryOutcome(job, input.result, input.now);
+      const { shouldReleaseQuota, firstPossibleAcceptanceAt, pause, ...outcome } = determineDeliveryOutcome(job, input.result, input.now);
       if (shouldReleaseQuota && job.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt, Boolean(job.batchId));
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { ...outcome, leaseOwner: null, leaseExpiresAt: null } });
-      if (firstAcceptedAt && job.purpose === "confirmation") {
-        const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
-        if (subscriber && subscriber.requestId === job.requestId && subscriber.requestExpiresAt && !subscriber.requestFirstAcceptedAt) {
-          await tx.subscriber.update({ where: { id: subscriber.id }, data: {
-            requestFirstAcceptedAt: firstAcceptedAt,
-            requestExpiresAt: getPendingRequestDeadline({ requestedAt: subscriber.requestedAt, request: { expiresAt: subscriber.requestExpiresAt, firstAcceptedAt } }),
-          } });
-        }
-      }
+      await recordFirstPossibleAcceptance(tx, {
+        subscriberId: job.subscriberId,
+        requestId: job.requestId,
+        firstPossibleAcceptanceAt: job.purpose === "confirmation" ? firstPossibleAcceptanceAt : null,
+      });
       if (pause) {
         await tx.newsletterWorkerState.update({ where: { id: "default" }, data: {
           pauseCode: pause.code, pausedFingerprint: input.fingerprint,

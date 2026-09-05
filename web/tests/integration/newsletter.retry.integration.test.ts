@@ -94,7 +94,7 @@ describe("Newsletter safe retries", () => {
     expect(await prisma.newsletterDeliveryJob.findUnique({ where: { id: item.id } })).toMatchObject({ attempts: 1, nextAttemptAt: new Date(NOW.getTime() + 300_000) });
     await Promise.all([recovery.operate({ id: item.id, action: "close" }), recovery.operate({ id: item.id, action: "close" })]);
     expect(await prisma.newsletterDeliveryJob.findUnique({ where: { id: item.id } })).toMatchObject({ status: "CANCELLED", acceptedAt: null, quotaReservedAt: NOW });
-    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: null });
+    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 1 });
   });
 
@@ -140,7 +140,8 @@ describe("Newsletter safe retries", () => {
     await stack.worker.run();
     stack.setNow(new Date(NOW.getTime() + 300_000));
     await stack.worker.run();
-    expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "UNKNOWN", uncertain: true, attempts: 2, nextAttemptAt: null, quotaReservedAt: NOW });
+    expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "UNKNOWN", uncertain: true, attempts: 2, acceptedAt: null, nextAttemptAt: null, quotaReservedAt: NOW });
+    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 1 });
   });
 
@@ -157,5 +158,14 @@ describe("Newsletter safe retries", () => {
     expect(stack.messages[1].message).toEqual(stack.messages[0].message);
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 1 });
     expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "ACCEPTED", attempts: 2 });
+    expect(await prisma.subscriber.findFirst()).toMatchObject({ requestFirstAcceptedAt: NOW });
+  });
+
+  it("does not establish a possible-acceptance anchor after a known provider rejection", async () => {
+    const stack = newsletterIntegrationStack({ send: async () => ({ status: "failed" as const, code: "INVALID_REQUEST" as const }) });
+    await stack.useCases.subscribe({ email: "rejected@example.test", sourceKey: "source", captchaToken: "ok" });
+    expect((await stack.worker.run()).failed).toBe(1);
+    expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "FAILED", uncertain: false, acceptedAt: null });
+    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: null });
   });
 });

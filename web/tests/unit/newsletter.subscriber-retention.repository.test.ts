@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { queryRaw } = vi.hoisted(() => ({ queryRaw: vi.fn() }));
+const { executeRaw, queryRaw } = vi.hoisted(() => ({ executeRaw: vi.fn(), queryRaw: vi.fn() }));
 
 vi.mock("@/lib/db", () => ({
-  prisma: { $queryRaw: queryRaw, $transaction: async (work: (tx: { $queryRaw: typeof queryRaw }) => Promise<unknown>) => work({ $queryRaw: queryRaw }) },
+  prisma: { $queryRaw: queryRaw, $transaction: async (work: (tx: { $executeRaw: typeof executeRaw; $queryRaw: typeof queryRaw }) => Promise<unknown>) => work({ $executeRaw: executeRaw, $queryRaw: queryRaw }) },
 }));
 
 vi.mock("@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma", () => ({ lockState: vi.fn(async () => ({})) }));
@@ -23,6 +23,11 @@ describe("subscriberRetentionRepositoryPrisma", () => {
     ).resolves.toBe(2);
 
     expect(lockState).toHaveBeenCalledOnce();
+    const repairSql = (executeRaw.mock.calls[0][0] as readonly string[]).join("?");
+    expect(repairSql).toContain('MIN(job."firstAttemptAt")');
+    expect(repairSql).toContain('job."status" = \'UNKNOWN\'');
+    expect(repairSql).toContain('job."uncertain" = true');
+    expect(repairSql).toContain('subscriber."requestFirstAcceptedAt" IS NULL');
     const sql = (queryRaw.mock.calls[0][0] as readonly string[]).join("?");
     expect(sql).toContain('"status" = \'PENDING\'');
     expect(sql).toContain('"requestedAt" <');

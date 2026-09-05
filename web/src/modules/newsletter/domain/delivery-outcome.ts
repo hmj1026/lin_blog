@@ -14,11 +14,13 @@ export function determineDeliveryOutcome(job: { attempts: number; firstAttemptAt
   const nextAttemptAt = transient ? nextDeliveryRetry({ ...job, now, retryAfterSeconds: result.status === "failed" ? result.retryAfterSeconds : undefined }) : null;
   const shouldReleaseQuota = result.status === "failed" && !uncertain;
   const status = sent ? "ACCEPTED" as const : uncertain ? "UNKNOWN" as const : nextAttemptAt ? "RETRYABLE" as const : "FAILED" as const;
-  // 不明 attempt 可能早已被接受；以最早可能時間避免延長個資期限。
-  const firstAcceptedAt = sent ? job.uncertain ? job.firstAttemptAt ?? now : now : null;
+  // UNKNOWN 的 attempt 可能早已被接受；以最早可能時間避免延長個資期限。
+  const firstPossibleAcceptanceAt = sent
+    ? job.uncertain ? job.firstAttemptAt ?? now : now
+    : uncertain ? job.firstAttemptAt ?? now : null;
   const pause = result.status === "failed" && (result.code === "RATE_LIMITED" || result.code === "AUTHENTICATION")
     ? { code: result.code, until: result.code === "RATE_LIMITED" ? new Date(now.getTime() + (result.retryAfterSeconds ?? 60) * 1000) : null } : null;
-  return { status, uncertain, nextAttemptAt, shouldReleaseQuota, firstAcceptedAt, pause,
+  return { status, uncertain, nextAttemptAt, shouldReleaseQuota, firstPossibleAcceptanceAt, pause,
     acceptedAt: sent ? now : null, completedAt: sent || !uncertain && !nextAttemptAt ? now : null,
     errorCode: result.status === "sent" ? null : result.code, quotaReservedAt: shouldReleaseQuota ? null : job.quotaReservedAt,
   };

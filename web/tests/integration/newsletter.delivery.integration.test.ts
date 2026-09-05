@@ -25,6 +25,23 @@ function acquisition() {
   });
 }
 
+/** 建立 provider 回報 UNKNOWN 的延後確認申請，保留可控制的 30 天到期時間。 */
+async function deferredUnknownScenario(prisma: PrismaClient) {
+  const deadline = new Date(NOW.getTime() + 30 * 86_400_000);
+  await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
+  await prisma.subscriber.create({ data: {
+    id: "deferred-unknown", email: "deferred-unknown@example.test", requestedAt: NOW,
+    requestId: "deferred-unknown-round", requestSource: "DEFERRED", requestNoticeVersion: "2026-09-05-deferred-v1",
+    requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000),
+  } });
+  await prisma.newsletterDeliveryJob.create({ data: {
+    id: "deferred-unknown-job", subscriberId: "deferred-unknown", requestId: "deferred-unknown-round",
+    purpose: "confirmation", idempotencyKey: "deferred-unknown-job", nextAttemptAt: NOW,
+  } });
+  const stack = newsletterIntegrationStack({ send: async () => ({ status: "unknown" as const, code: "TRANSPORT_ERROR" as const }) });
+  return { deadline, stack, result: await stack.worker.run() };
+}
+
 describe("Persistent Newsletter delivery", () => {
   let prisma: PrismaClient;
   beforeAll(() => { prisma = createTestPrismaClient(); });
@@ -192,7 +209,50 @@ describe("Persistent Newsletter delivery", () => {
     const restarted = newsletterIntegrationStack({ now: new Date(NOW.getTime() + 61_000) });
     expect((await restarted.worker.run()).attempts).toBe(0);
     expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "UNKNOWN", attempts: 1, quotaReservedAt: NOW });
+    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 1 });
+  });
+
+  it("records the first possible acceptance once across overlapping workers", async () => {
+    await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
+    const stack = newsletterIntegrationStack({ send: async () => ({ status: "unknown" as const, code: "TRANSPORT_ERROR" as const }) });
+    await stack.useCases.subscribe({ email: "overlap@example.test", sourceKey: "source", captchaToken: "ok" });
+
+    const runs = await Promise.all([stack.worker.run(), stack.worker.run()]);
+
+    expect(runs.reduce((count, run) => count + run.unknown, 0)).toBe(1);
+    expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "UNKNOWN", attempts: 1, acceptedAt: null, quotaReservedAt: NOW });
+    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
+  });
+
+  it("stops a dispatchable deferred confirmation exactly at the UNKNOWN 30-day deadline", async () => {
+    const { deadline, stack, result } = await deferredUnknownScenario(prisma);
+    expect(result.unknown).toBe(1);
+    expect(await prisma.subscriber.findUnique({ where: { id: "deferred-unknown" } })).toMatchObject({
+      requestFirstAcceptedAt: NOW,
+      requestExpiresAt: deadline,
+    });
+    await prisma.newsletterDeliveryJob.update({ where: { id: "deferred-unknown-job" }, data: { nextAttemptAt: null } });
+    await prisma.newsletterDeliveryJob.create({ data: {
+      id: "deferred-unknown-deadline-job", subscriberId: "deferred-unknown", requestId: "deferred-unknown-round",
+      purpose: "confirmation", idempotencyKey: "deferred-unknown-deadline-job", nextAttemptAt: deadline,
+    } });
+    stack.setNow(deadline);
+    expect((await stack.worker.run()).attempts).toBe(0);
+    expect(stack.messages).toHaveLength(1);
+    expect(await prisma.newsletterDeliveryJob.findUnique({ where: { id: "deferred-unknown-deadline-job" } })).toMatchObject({
+      status: "EXPIRED",
+      errorCode: "REQUEST_EXPIRED",
+    });
+  });
+
+  it("purges a deferred request exactly 30 days after an UNKNOWN attempt", async () => {
+    const { deadline, stack, result } = await deferredUnknownScenario(prisma);
+    expect(result.unknown).toBe(1);
+    expect(await prisma.subscriber.findUnique({ where: { id: "deferred-unknown" } })).toMatchObject({ requestExpiresAt: deadline });
+    stack.setNow(deadline);
+    expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: deadline, take: 50 })).toBe(1);
+    await expect(prisma.subscriber.findUnique({ where: { id: "deferred-unknown" } })).resolves.toBeNull();
   });
 
   it.each([0, 5000])("bounds a run with %s ms provider calls", async (latency) => {
