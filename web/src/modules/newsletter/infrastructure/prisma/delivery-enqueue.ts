@@ -17,7 +17,7 @@ export async function enqueueSubscriberDelivery(tx: Prisma.TransactionClient, mu
   const existingInitial = initialKey ? await tx.newsletterDeliveryJob.findUnique({ where: { initialKey }, select: { id: true } }) : null;
   const id = randomUUID();
   await tx.newsletterDeliveryJob.create({ data: {
-    id, subscriberId: subscriber.id, purpose: request.purpose,
+    batchId: request.batchId, id, subscriberId: subscriber.id, purpose: request.purpose,
     requestId: subscriber.request?.id ?? null, confirmedAt: request.purpose === "management" ? subscriber.confirmedAt : null,
     initialKey: existingInitial ? null : initialKey,
     requestedAt: request.requestedAt, nextAttemptAt: request.requestedAt,

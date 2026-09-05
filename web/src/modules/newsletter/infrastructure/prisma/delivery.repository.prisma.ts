@@ -1,3 +1,4 @@
+import { BACKFILL_MINIMUM_REMAINING_MS } from "../../domain/backfill-policy";
 import { determineDeliveryOutcome } from "../../domain/delivery-outcome";
 import { NewsletterRecoveryConflict, type NewsletterRecoveryRepository } from "../../application/recovery";
 import { defaultNewsletterBudgets } from "../../application/delivery-settings";
@@ -25,27 +26,29 @@ function credentialData(purpose: string, credential: NewsletterCredential | null
 }
 
 /** 全域 worker row 同時序列化配額／HTTP 起始時間；所有交易採 state → subscriber → job 的鎖順序。 */
-async function lockState(tx: Prisma.TransactionClient) {
+export async function lockState(tx: Prisma.TransactionClient) {
   await tx.$executeRaw`INSERT INTO "NewsletterWorkerState" ("id") VALUES ('default') ON CONFLICT ("id") DO NOTHING`;
   await tx.$queryRaw`SELECT "id" FROM "NewsletterWorkerState" WHERE "id" = 'default' FOR UPDATE`;
   return tx.newsletterWorkerState.findUniqueOrThrow({ where: { id: "default" } });
 }
 
 /** 配額採無個資 aggregate counter；工作清除不會恢復已接受或不明寄件的名額。 */
-async function reserveQuota(tx: Prisma.TransactionClient, now: Date, limits: { newsletterDailyLimit: number; newsletterMonthlyLimit: number }): Promise<string | null> {
+async function reserveQuota(tx: Prisma.TransactionClient, now: Date, limits: { newsletterDailyLimit: number; newsletterMonthlyLimit: number; newsletterBackfillDailyLimit: number }, backfill: boolean): Promise<string | null> {
   const period = deliveryQuotaPeriods(now);
-  for (const [id, limit, reset] of [[period.day, limits.newsletterDailyLimit, period.nextDay], [period.month, limits.newsletterMonthlyLimit, period.nextMonth]] as const) {
+  const budgets: Array<readonly [string, number, Date]> = [[period.day, limits.newsletterDailyLimit, period.nextDay], [period.month, limits.newsletterMonthlyLimit, period.nextMonth]];
+  if (backfill) budgets.push([`backfill:${period.day}`, limits.newsletterBackfillDailyLimit, period.nextDay]);
+  for (const [id, limit, reset] of budgets) {
     const current = await tx.newsletterQuotaPeriod.upsert({ where: { id }, create: { id, expiresAt: new Date(reset.getTime() + 30 * REQUEST_DAY_MS) }, update: {} });
-    if (current.used >= limit) return id.startsWith("day:") ? "DAILY_QUOTA" : "MONTHLY_QUOTA";
+    if (current.used >= limit) return id.startsWith("backfill:") ? "BACKFILL_DAILY_QUOTA" : id.startsWith("day:") ? "DAILY_QUOTA" : "MONTHLY_QUOTA";
   }
-  await tx.newsletterQuotaPeriod.updateMany({ where: { id: { in: [period.day, period.month] } }, data: { used: { increment: 1 } } });
+  await tx.newsletterQuotaPeriod.updateMany({ where: { id: { in: budgets.map(([id]) => id) } }, data: { used: { increment: 1 } } });
   return null;
 }
 
 /** 只有已知未接受的 HTTP 拒絕才能釋放本地名額。 */
-async function releaseQuota(tx: Prisma.TransactionClient, reservedAt: Date) {
+async function releaseQuota(tx: Prisma.TransactionClient, reservedAt: Date, backfill: boolean) {
   const period = deliveryQuotaPeriods(reservedAt);
-  await tx.newsletterQuotaPeriod.updateMany({ where: { id: { in: [period.day, period.month] }, used: { gt: 0 } }, data: { used: { decrement: 1 } } });
+  await tx.newsletterQuotaPeriod.updateMany({ where: { id: { in: [period.day, period.month, ...(backfill ? [`backfill:${period.day}`] : [])] }, used: { gt: 0 } }, data: { used: { decrement: 1 } } });
 }
 
 /** 所有外部 HTTP 都由 application 在此 repository 交易完成後執行。 */
@@ -73,15 +76,23 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       if (state.leaseOwner !== input.owner || !state.leaseExpiresAt || state.leaseExpiresAt <= now) return { kind: "idle", reason: "LEASE_LOST" };
       // 關閉開關的 mutation 與 SENDING 轉換以同一設定 row 協調先後。
       await tx.$queryRaw`SELECT "key" FROM "SiteSetting" WHERE "key" = 'default' FOR SHARE`;
-      const setting = await tx.siteSetting.findUnique({ where: { key: "default" }, select: { newsletterEmailEnabled: true, newsletterDailyLimit: true, newsletterMonthlyLimit: true } });
+      const setting = await tx.siteSetting.findUnique({ where: { key: "default" }, select: { newsletterEmailEnabled: true, newsletterDailyLimit: true, newsletterMonthlyLimit: true, newsletterBackfillDailyLimit: true } });
       if (!setting?.newsletterEmailEnabled) return { kind: "idle", reason: "EMAIL_DISABLED" };
       if (state.pauseCode && state.pausedFingerprint === input.fingerprint && (!state.pausedUntil || state.pausedUntil > now)) return { kind: "idle", reason: state.pauseCode };
       if (state.nextCallAt && state.nextCallAt > now) return { kind: "wait", milliseconds: state.nextCallAt.getTime() - now.getTime() };
 
       const candidate = await tx.newsletterDeliveryJob.findFirst({
-        where: { status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] }, nextAttemptAt: { lte: now } }, orderBy: [{ requestedAt: "asc" }, { id: "asc" }],
+        where: { status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] }, nextAttemptAt: { lte: now }, OR: [{ batchId: null }, { batch: { status: "ACTIVE" } }] },
+        orderBy: [{ batchId: { sort: "asc", nulls: "first" } }, { requestedAt: "asc" }, { id: "asc" }],
       });
       if (!candidate) return { kind: "idle", reason: null };
+      if (candidate.batchId) {
+        const batch = await tx.newsletterBackfillBatch.findUniqueOrThrow({ where: { id: candidate.batchId } });
+        if (batch.configurationFingerprint !== input.fingerprint) {
+          await tx.newsletterBackfillBatch.update({ where: { id: batch.id }, data: { status: "PAUSED", pauseCode: "CONFIGURATION_CHANGED", updatedAt: now } });
+          return { kind: "skipped" }; // 取得 batch 鎖後立即結束，不再反向等待 Subscriber/job。
+        }
+      }
       if (candidate.subscriberId) {
         const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE SKIP LOCKED`;
         if (!locked.length) return { kind: "skipped" };
@@ -110,7 +121,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         return { kind: "skipped" };
       }
       if (!job.quotaReservedAt) {
-        const quotaError = await reserveQuota(tx, now, setting);
+        const quotaError = await reserveQuota(tx, now, setting, Boolean(job.batchId));
         if (quotaError) return { kind: "idle", reason: quotaError };
       }
       const credential = prepared.credential;
@@ -127,7 +138,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       } });
       if (input.clock().getTime() > input.deadline.getTime() - DELIVERY_TIMEOUT_MS) throw new DeliveryBudgetEnded();
       return { kind: "ready", jobId: job.id, idempotencyKey: job.idempotencyKey, message: prepared.message,
-        validUntil: new Date(Math.min(state.leaseExpiresAt.getTime(), job.firstAttemptAt ? job.firstAttemptAt.getTime() + DELIVERY_RETRY_WINDOW_MS : Infinity, credential?.expiresAt.getTime() ?? Infinity, job.purpose === "confirmation" && record ? getPendingRequestDeadline(record).getTime() : Infinity)),
+        validUntil: new Date(Math.min(job.batchId && record ? getPendingRequestDeadline(record).getTime() - BACKFILL_MINIMUM_REMAINING_MS + 1 : Infinity, state.leaseExpiresAt.getTime(), job.firstAttemptAt ? job.firstAttemptAt.getTime() + DELIVERY_RETRY_WINDOW_MS : Infinity, credential?.expiresAt.getTime() ?? Infinity, job.purpose === "confirmation" && record ? getPendingRequestDeadline(record).getTime() : Infinity)),
         reservedAt: now, previousJob: job, previousCredential: job.purpose === "confirmation" ? record?.confirmationCredential ?? null : record?.managementCredential ?? null,
       };
     }); } catch (error) {
@@ -144,7 +155,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       if (candidate.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE`;
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.status !== "SENDING" || job.leaseOwner !== input.owner || job.attempts !== input.previousJob.attempts + 1) return;
-      if (job.quotaReservedAt && !input.previousJob.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt);
+      if (job.quotaReservedAt && !input.previousJob.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt, Boolean(job.batchId));
       const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
       const sameRound = subscriber?.requestId === job.requestId && (job.purpose === "confirmation"
         ? subscriber?.status === "PENDING"
@@ -177,7 +188,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.leaseOwner !== input.owner || job.status !== "SENDING") return;
       const { shouldReleaseQuota, firstAcceptedAt, pause, ...outcome } = determineDeliveryOutcome(job, input.result, input.now);
-      if (shouldReleaseQuota && job.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt);
+      if (shouldReleaseQuota && job.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt, Boolean(job.batchId));
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { ...outcome, leaseOwner: null, leaseExpiresAt: null } });
       if (firstAcceptedAt && job.purpose === "confirmation") {
         const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
@@ -208,6 +219,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
     const cutoff = new Date(input.now.getTime() - 30 * REQUEST_DAY_MS);
     const take = Math.max(1, Math.min(500, Math.trunc(input.take) || 500));
     return prisma.$transaction(async (tx) => {
+      await lockState(tx);
       const rows = await tx.$queryRaw<Array<{ id: string }>>`
         WITH candidates AS (
           SELECT "id" FROM "NewsletterDeliveryJob" WHERE "completedAt" <= ${cutoff}

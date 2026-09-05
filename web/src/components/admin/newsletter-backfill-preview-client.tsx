@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { NewsletterBackfillBatchClient } from "./newsletter-backfill-batch-client";
 import { AdminFeedback } from "./admin-feedback";
 import type { NewsletterBackfillPreviewResult } from "@/modules/newsletter";
 
@@ -40,6 +41,7 @@ export function NewsletterBackfillPreviewClient({ canSend }: { canSend: boolean 
       <p className="text-sm">這是最低工作量估算，不保證完成日期；月額度、其他服務信與資料期限都會影響實際進度。</p>
       <p>寄信準備：{preview.readiness.ready ? "符合近期測試條件" : "尚未就緒"}。{!preview.readiness.emailEnabled ? "寄信尚未開啟。" : null}{preview.readiness.missingKeys.length ? `缺少或無效：${preview.readiness.missingKeys.join("、")}。` : null}{!preview.readiness.ready ? "開始補寄前需要目前配置最近 24 小時的成功測試。" : null}</p>
     </> : null}
+    <NewsletterBackfillBatchClient canSend={canSend} preview={preview} />
     {error ? <AdminFeedback tone="error" message={error} /> : null}
   </section>;
 }

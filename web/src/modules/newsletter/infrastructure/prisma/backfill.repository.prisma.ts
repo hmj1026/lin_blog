@@ -57,7 +57,8 @@ export const newsletterBackfillRepositoryPrisma: NewsletterBackfillPreviewReposi
   async purgePreviews(now) {
     return prisma.$executeRaw`
       DELETE FROM "NewsletterBackfillPreview" WHERE "id" IN (
-        SELECT "id" FROM "NewsletterBackfillPreview" WHERE "expiresAt" <= ${now}
+        SELECT "id" FROM "NewsletterBackfillPreview" preview WHERE "expiresAt" <= ${now}
+          AND NOT EXISTS (SELECT 1 FROM "NewsletterBackfillBatch" batch WHERE batch."previewId" = preview."id")
         ORDER BY "expiresAt", "id" LIMIT 500 FOR UPDATE SKIP LOCKED
       )
     `;

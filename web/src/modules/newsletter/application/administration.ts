@@ -18,12 +18,25 @@ export class NewsletterConfigurationUnavailable extends Error {
   constructor() { super("Newsletter test configuration is unavailable"); }
 }
 
+/** 最近接受證據的單一時間政策，排除未來時間與 24 小時邊界。 */
+export function isRecentNewsletterTest(acceptedAt: Date | null, now: Date): boolean {
+  const age = acceptedAt ? now.getTime() - acceptedAt.getTime() : Infinity;
+  return age >= 0 && age < REQUEST_DAY_MS;
+}
+
 /** 管理者操作只建立工作；成功證據只用來核准批次開始／恢復。 */
 export function createNewsletterAdministration(deps: {
   repo: NewsletterAdministrationRepository; now: () => Date; createId: () => string;
   getConfiguration: () => Promise<NewsletterConfigurationStatus>;
 }) {
   return {
+    /** 內部批次授權只回傳指紋；對外 DTO 不包含此值。 */
+    async authorizeBatch() {
+      const config = await deps.getConfiguration();
+      const evidence = await deps.repo.getTestEvidence(config.fingerprint);
+      if (!config.emailEnabled || config.missingKeys.length || !config.fingerprint || !isRecentNewsletterTest(evidence.acceptedAt, deps.now())) throw new NewsletterConfigurationUnavailable();
+      return config.fingerprint;
+    },
     /** 收件人只由 server runtime 決定；此介面不接受 request payload。 */
     async requestTest() {
       const config = await deps.getConfiguration();
@@ -34,9 +47,8 @@ export function createNewsletterAdministration(deps: {
     async getStatus() {
       const config = await deps.getConfiguration();
       const [evidence, quota] = await Promise.all([deps.repo.getTestEvidence(config.fingerprint), deps.repo.getBudgetUsage(deps.now())]);
-      const age = evidence.acceptedAt ? deps.now().getTime() - evidence.acceptedAt.getTime() : Infinity;
       return { emailEnabled: config.emailEnabled, missingKeys: config.missingKeys, quota,
-        ready: config.emailEnabled && config.missingKeys.length === 0 && config.fingerprint !== null && age >= 0 && age < REQUEST_DAY_MS,
+        ready: config.emailEnabled && config.missingKeys.length === 0 && config.fingerprint !== null && isRecentNewsletterTest(evidence.acceptedAt, deps.now()),
         latestTest: evidence.latest, lastAcceptedAt: evidence.acceptedAt,
       };
     },

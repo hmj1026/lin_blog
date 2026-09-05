@@ -70,7 +70,7 @@ export type SubscriberRecord = Readonly<{
 export type SubscriberMutation<Result> = Readonly<{
   record: SubscriberRecord;
   result: Result;
-  deliveryRequest?: Readonly<{ purpose: NewsletterCredentialPurpose; requestedAt: Date }>;
+  deliveryRequest?: Readonly<{ batchId?: string; purpose: NewsletterCredentialPurpose; requestedAt: Date }>;
 }>;
 
 /**

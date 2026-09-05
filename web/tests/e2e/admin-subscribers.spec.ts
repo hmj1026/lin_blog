@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { loginAsAdmin, login } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
+import { capturedNewsletterToken } from "./helpers/newsletter-mail";
 import { DEFERRED_NOTICE_VERSION } from "../../src/modules/newsletter/domain/request-policy";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -98,6 +99,56 @@ test.describe("admin-subscribers", () => {
   test.describe("ADMIN", () => {
     // 這支 spec 屬於 chromium-authed project，page fixture 已帶共用 admin
     // storageState，不需要再各自呼叫 loginAsAdmin()。
+    test("延後收集經管理者測試與批次補寄後，由讀者明確確認及取消", async ({ page }) => {
+      const email = `e2e-batch-${runId}@example.test`;
+      const original = await prisma.siteSetting.findUniqueOrThrow({ where: { key: "default" }, select: { showNewsletter: true, newsletterEmailEnabled: true } });
+      let batchId: string | undefined;
+      let previewId: string | undefined;
+      let testId: string | undefined;
+      const cron = () => page.request.post("/api/cron/publish-scheduled", { headers: { Authorization: "Bearer newsletter-e2e-controlled-cron-secret" } });
+      try {
+        await prisma.siteSetting.update({ where: { key: "default" }, data: { showNewsletter: true, newsletterEmailEnabled: false } });
+        expect((await page.request.post("/api/newsletter/subscribe", { data: { email, captchaToken: "e2e-pass" } })).status()).toBe(202);
+        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "PENDING", requestSource: "DEFERRED", confirmationTokenHash: null });
+        expect((await page.request.patch("/api/admin/subscribers/settings", { headers: { Origin: "http://localhost:3000" }, data: { newsletterEmailEnabled: true } })).ok()).toBeTruthy();
+        await gotoSettled(page, "/admin/subscribers");
+        const testPanel = page.getByRole("region", { name: "管理者寄信測試" });
+        await testPanel.getByRole("button", { name: "提出管理者測試信" }).click();
+        await expect(testPanel.getByRole("status")).toContainText("測試工作已建立");
+        testId = (await (await page.request.get("/api/admin/subscribers/test")).json()).data.latestTest.id;
+        expect((await cron()).ok()).toBeTruthy();
+        const preview = page.getByRole("region", { name: "延後確認補寄預覽" });
+        const previewResponse = page.waitForResponse(r => r.url().endsWith("/backfill/preview") && r.request().method() === "POST");
+        await preview.getByRole("button", { name: "產生補寄預覽" }).click();
+        previewId = (await (await previewResponse).json()).data.id;
+        const batchResponse = page.waitForResponse(r => r.url().endsWith("/backfill/batches") && r.request().method() === "POST");
+        await preview.getByRole("button", { name: "開始補寄" }).click();
+        batchId = (await (await batchResponse).json()).data.id;
+        const batches = page.getByRole("region", { name: "補寄批次進度" });
+        await expect(batches.getByRole("status")).toContainText("已建立批次");
+        expect((await cron()).ok()).toBeTruthy();
+        await batches.getByRole("button", { name: "重新整理批次進度" }).click();
+        await expect(batches.getByText(/處理完成/)).toBeVisible();
+        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "PENDING" });
+        await gotoSettled(page, `/newsletter/confirm#${capturedNewsletterToken(email, "confirm")}`);
+        await page.getByRole("button", { name: "確認訂閱" }).click();
+        await expect(page.getByRole("status")).toContainText("訂閱已確認");
+        expect((await page.request.post("/api/newsletter/manage-request", { data: { email, captchaToken: "e2e-pass" } })).status()).toBe(202);
+        expect((await cron()).ok()).toBeTruthy();
+        await gotoSettled(page, `/newsletter/manage#${capturedNewsletterToken(email, "manage")}`);
+        await page.getByRole("button", { name: "取消訂閱" }).click();
+        await page.getByRole("button", { name: "確認取消訂閱" }).click();
+        await expect(page.getByText(/已取消訂閱/)).toBeVisible();
+        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "UNSUBSCRIBED" });
+      } finally {
+        await prisma.subscriber.deleteMany({ where: { email } });
+        if (batchId) await prisma.newsletterBackfillBatch.deleteMany({ where: { id: batchId } });
+        if (previewId) await prisma.newsletterBackfillPreview.deleteMany({ where: { id: previewId } });
+        if (testId) await prisma.newsletterDeliveryJob.deleteMany({ where: { id: testId } });
+        await prisma.siteSetting.update({ where: { key: "default" }, data: original });
+      }
+    });
+
     test("延後確認預覽固定候選且不產生寄送工作", async ({ page }) => {
       const id = `e2e-preview-${runId}`;
       const now = new Date();

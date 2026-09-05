@@ -3,6 +3,8 @@ import { DEFERRED_NOTICE_VERSION, getPendingRequestDeadline, MIN_DEFERRED_RETENT
 /** 伺服器生成的預覽規則版本及期限。 */
 export const BACKFILL_PREVIEW_VERSION = "deferred-confirmation-v1";
 export const BACKFILL_FILTERS = { status: "PENDING", source: "DEFERRED", noticeVersion: DEFERRED_NOTICE_VERSION, minimumRemainingHours: 24 } as const;
+/** 24 小時門檻與畫面篩選聲明共用同一數值。 */
+export const BACKFILL_MINIMUM_REMAINING_MS = BACKFILL_FILTERS.minimumRemainingHours * 60 * 60 * 1000;
 export const BACKFILL_PREVIEW_TTL_MS = 30 * 60 * 1000;
 export const BACKFILL_CATEGORIES = ["ELIGIBLE", "PROCESSED", "INACTIVE", "EXPIRED", "INSUFFICIENT_TIME", "LEGACY"] as const;
 export type BackfillCategory = typeof BACKFILL_CATEGORIES[number];
@@ -23,7 +25,7 @@ export function classifyBackfillCandidate(candidate: BackfillCandidate, input: {
     || !candidate.retentionDays || !Number.isInteger(candidate.retentionDays) || candidate.retentionDays < MIN_DEFERRED_RETENTION_DAYS || candidate.retentionDays > MAX_DEFERRED_RETENTION_DAYS) return "LEGACY";
   const deadline = getPendingRequestDeadline({ requestedAt: candidate.requestedAt, request: { expiresAt: candidate.expiresAt, firstAcceptedAt: candidate.firstAcceptedAt } });
   if (deadline <= input.now) return "EXPIRED";
-  if (deadline.getTime() - input.now.getTime() < BACKFILL_FILTERS.minimumRemainingHours * 60 * 60 * 1000) return "INSUFFICIENT_TIME";
+  if (deadline.getTime() - input.now.getTime() < BACKFILL_MINIMUM_REMAINING_MS) return "INSUFFICIENT_TIME";
   if (candidate.firstAcceptedAt || candidate.initialDeliveryId && candidate.initialDeliveryId !== input.ownedInitialJobId || candidate.hasPendingWork) return "PROCESSED";
   return "ELIGIBLE";
 }

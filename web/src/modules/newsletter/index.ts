@@ -1,3 +1,5 @@
+import { createNewsletterBackfillBatch } from "./application/backfill-batch";
+import { newsletterBackfillBatchRepositoryPrisma } from "./infrastructure/prisma/backfill-batch.repository.prisma";
 import { createNewsletterBackfillPreview } from "./application/backfill-preview";
 import { newsletterBackfillRepositoryPrisma } from "./infrastructure/prisma/backfill.repository.prisma";
 import { createNewsletterRecovery } from "./application/recovery";
@@ -193,6 +195,13 @@ export const newsletterBackfillPreview = createNewsletterBackfillPreview({
 });
 export { NewsletterPreviewExpired } from "./application/backfill-preview";
 export type NewsletterBackfillPreviewResult = Awaited<ReturnType<typeof newsletterBackfillPreview.create>>;
+
+/** 手動批次共用原工作表，沒有獨立 sender。 */
+export const newsletterBackfillBatch = createNewsletterBackfillBatch({
+  repo: newsletterBackfillBatchRepositoryPrisma, now: () => new Date(), createId: randomUUID, authorize: newsletterAdministration.authorizeBatch,
+});
+export { NewsletterBatchConflict } from "./application/backfill-batch";
+export type { BackfillBatchResult, BackfillBatchAction } from "./application/backfill-batch";
 
 /** 安全重試只排程原工作；核對結案不改訂閱關係。 */
 export const newsletterRecovery = createNewsletterRecovery({

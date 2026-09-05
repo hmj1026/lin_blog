@@ -24,3 +24,5 @@ it("shows blocked readiness and a nine-day lower bound without offering a send a
   expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({});
   expect(screen.queryByRole("button", { name: "開始補寄" })).not.toBeInTheDocument();
 });
+
+vi.mock("@/components/admin/newsletter-backfill-batch-client", () => ({ NewsletterBackfillBatchClient: () => null }));

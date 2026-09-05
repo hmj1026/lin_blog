@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { queryRaw } = vi.hoisted(() => ({ queryRaw: vi.fn() }));
 
 vi.mock("@/lib/db", () => ({
-  prisma: { $queryRaw: queryRaw },
+  prisma: { $queryRaw: queryRaw, $transaction: async (work: (tx: { $queryRaw: typeof queryRaw }) => Promise<unknown>) => work({ $queryRaw: queryRaw }) },
 }));
 
+vi.mock("@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma", () => ({ lockState: vi.fn(async () => ({})) }));
+
+import { lockState } from "@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma";
 import { subscriberRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-retention.repository.prisma";
 
 describe("subscriberRetentionRepositoryPrisma", () => {
@@ -19,6 +22,7 @@ describe("subscriberRetentionRepositoryPrisma", () => {
       subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now, take: 100 })
     ).resolves.toBe(2);
 
+    expect(lockState).toHaveBeenCalledOnce();
     const sql = (queryRaw.mock.calls[0][0] as readonly string[]).join("?");
     expect(sql).toContain('"status" = \'PENDING\'');
     expect(sql).toContain('"requestedAt" <');

@@ -3,7 +3,7 @@ import type { NewsletterEmailContext } from "./use-cases";
 
 /** 每個工作是一個穩定 provider 冪等識別；不含 Email 或明文憑證。 */
 export type DeliveryJobRecord = Readonly<{
-  id: string; subscriberId: string | null; purpose: string; requestId: string | null; confirmedAt: Date | null;
+  batchId?: string | null; id: string; subscriberId: string | null; purpose: string; requestId: string | null; confirmedAt: Date | null;
   status: "QUEUED" | "RETRYABLE" | "SENDING" | "ACCEPTED" | "FAILED" | "UNKNOWN" | "CANCELLED" | "EXPIRED";
   firstAttemptAt: Date | null; lastAttemptAt: Date | null; nextAttemptAt: Date | null; quotaReservedAt: Date | null; uncertain: boolean; errorCode: string | null;
   idempotencyKey: string; attempts: number; configurationFingerprint: string | null; payloadFingerprint: string | null;

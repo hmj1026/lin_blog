@@ -1,3 +1,4 @@
+import { classifyBackfillSubscriber } from "./backfill-eligibility";
 import type { TransactionalEmailMessage, SubscriberRecord } from "./ports";
 import type { DeliveryJobRecord, DeliveryRuntime, DispatchPreparation } from "./delivery-ports";
 import { DELIVERY_COOLDOWN_MS, isWithinDeliveryRetryWindow } from "../domain/delivery-policy";
@@ -25,6 +26,7 @@ export function prepareNewsletterDelivery(input: {
   if (job.requestId !== (subscriber.request?.id ?? null)
     || (purpose === "confirmation" ? subscriber.status !== "PENDING" : subscriber.status !== "CONFIRMED" || subscriber.confirmedAt?.getTime() !== job.confirmedAt?.getTime())) return { kind: "cancel", code: "INELIGIBLE" };
   if (purpose === "confirmation" && getPendingRequestDeadline(subscriber) <= now) return { kind: "cancel", code: "REQUEST_EXPIRED" };
+  if (job.batchId && classifyBackfillSubscriber(subscriber, { now, expectedRequestId: job.requestId ?? undefined, ownedInitialJobId: job.id, hasPendingWork: false }) !== "ELIGIBLE") return { kind: "cancel", code: "REQUEST_EXPIRED" };
   const existing = purpose === "confirmation" ? subscriber.confirmationCredential : subscriber.managementCredential;
   let token: string;
   let credential;
