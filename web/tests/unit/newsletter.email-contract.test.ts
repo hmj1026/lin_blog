@@ -49,7 +49,7 @@ describe("Newsletter transactional Email contract", () => {
       privacyEmail: "privacy@example.com",
     });
 
-    expect(await fake.sender.send(message)).toEqual({ status: "sent" });
+    expect(await fake.sender.send(message, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "sent" });
     expect(fake.messages).toEqual([message]);
   });
 });

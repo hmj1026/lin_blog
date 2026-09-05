@@ -130,9 +130,9 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken,retentionDays?}`，可選保存上限為 30–365 整數且只能縮短伺服器政策；缺省時另以舊表單的 180 天為上限。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時暫保留 response 後 best-effort 寄信 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken,retentionDays?}`，可選保存上限為 30–365 整數且只能縮短伺服器政策；缺省時另以舊表單的 180 天為上限。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時，申請與寄送工作在同一交易保存；由 maintenance 統一寄送 | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/confirm` | body `{token,name?}`；持有效 confirmation token 明確確認，姓名只在此選填；有效重播維持成功 | Public |
-| POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；寄信就緒時泛化 `202`，只有目前 `CONFIRMED` 才於 response 後寄短效管理信；收集或寄信關閉／未就緒回泛化 `503` | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；寄信就緒時泛化 `202`，只有目前 `CONFIRMED` 才原子排入短效管理信工作；收集或寄信關閉／未就緒回泛化 `503` | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/unsubscribe` | body `{token}`；持有效 management token 明確取消；不受招募開關或 Email provider availability 阻擋 | Public |
 
 申請／管理申請的狀態碼矩陣為 `202` accepted、`400` 輸入或 CAPTCHA 不合法、`429` 限流
@@ -154,6 +154,8 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
 延後新申請保存伺服器輪次、來源、聲明版本、當時保存天數政策快照與絕對期限；同輪重送不延長期限，legacy／一般線上維持 30 天；首次 provider 接受後另以 30 天為上限，與原期限取較早者。切換開關、填 key 或重啟不自動補寄。
 
+後台頁另顯示寄送工作 aggregate（待寄、處理中、provider 已接受、失敗、結果不明、略過／到期）與最近 worker 完成時間；#61 不提供自動重試。
+
 `status` 的合法值為 `PENDING | CONFIRMED | UNSUBSCRIBED`；非法或缺省值回到 `CONFIRMED`。
 
 ---
@@ -164,7 +166,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 |------|------|------|------|
 | GET | `/api/search` | 全站搜尋 | Public |
 | GET | `/api/nav` | 取得導覽列分類 | Public |
-| GET/POST | `/api/cron/publish-scheduled` | 單一 maintenance orchestrator：排程文章、audit retention、逾期 pending 與 credential cleanup。需 `Authorization: Bearer <CRON_SECRET>`；回應只含 aggregate counts 與固定 failed job 代號 | Cron Secret |
+| GET/POST | `/api/cron/publish-scheduled` | 單一 maintenance orchestrator：排程文章、audit retention、逾期 pending、credential cleanup 與持久化寄信工作（`deliveryAccepted` 為 provider 接受數，非送達數）。需 `Authorization: Bearer <CRON_SECRET>`；回應只含 aggregate counts 與固定 failed job 代號 | Cron Secret |
 
 ---
 

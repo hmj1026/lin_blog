@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { after } from "next/server";
 import { POST } from "@/app/api/newsletter/subscribe/route";
-import { newsletterUseCases, sendNewsletterDelivery } from "@/modules/newsletter";
+import { newsletterUseCases } from "@/modules/newsletter";
 
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
@@ -13,7 +13,6 @@ vi.mock("@/modules/newsletter", () => ({
   getNewsletterHostname: vi.fn(() => "localhost"),
   maskNewsletterEmail: vi.fn(() => "masked-email"),
   newsletterUseCases: { subscribe: vi.fn() },
-  sendNewsletterDelivery: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -114,7 +113,7 @@ describe("POST /api/newsletter/subscribe", () => {
     expect(await response.text()).not.toContain(VALID_BODY.email);
   });
 
-  it("returns the generic 202 before the scheduled provider work runs", async () => {
+  it("returns the generic 202 without starting response-lifetime provider work", async () => {
     (newsletterUseCases.subscribe as ReturnType<typeof vi.fn>).mockResolvedValue({
       status: "accepted",
       delivery: DELIVERY,
@@ -124,12 +123,7 @@ describe("POST /api/newsletter/subscribe", () => {
 
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ success: true, data: { accepted: true } });
-    expect(after).toHaveBeenCalledTimes(1);
-    expect(sendNewsletterDelivery).not.toHaveBeenCalled();
-
-    const scheduled = (after as ReturnType<typeof vi.fn>).mock.calls[0][0] as () => Promise<void>;
-    await scheduled();
-    expect(sendNewsletterDelivery).toHaveBeenCalledWith(DELIVERY);
+    expect(after).not.toHaveBeenCalled();
   });
 
   it("returns 500 without scheduling delivery when the use case throws", async () => {

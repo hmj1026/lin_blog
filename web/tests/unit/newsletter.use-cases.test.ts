@@ -26,7 +26,7 @@ type LifecycleRecord = {
   managementCredential: NewsletterCredential | null;
 };
 
-type Mutation<T> = { record: LifecycleRecord; result: T };
+type Mutation<T> = { record: LifecycleRecord; result: T; deliveryRequest?: { purpose: string; requestedAt: Date } };
 
 function credentialService(now: Date, nonces: readonly number[] = [7]) {
   let index = 0;
@@ -56,8 +56,10 @@ function record(status: SubscriberStatus, overrides: Partial<LifecycleRecord> = 
 
 function createTransactionRepository(initial: LifecycleRecord | null, events: string[]) {
   let current = initial;
+  const deliveryRequests: { purpose: string; requestedAt: Date }[] = [];
 
   return {
+    deliveryRequests,
     get current() {
       return current;
     },
@@ -69,6 +71,7 @@ function createTransactionRepository(initial: LifecycleRecord | null, events: st
       events.push("repository");
       const mutation = input.mutate(current?.email === input.email ? current : null);
       current = mutation.record;
+      if (mutation.deliveryRequest) deliveryRequests.push(mutation.deliveryRequest);
       return mutation.result;
     },
     async transactExistingByEmail<T>(input: {
@@ -79,6 +82,7 @@ function createTransactionRepository(initial: LifecycleRecord | null, events: st
       if (!current || current.email !== input.email) return null;
       const mutation = input.mutate(current);
       current = mutation.record;
+      if (mutation.deliveryRequest) deliveryRequests.push(mutation.deliveryRequest);
       return mutation.result;
     },
     async transactByCredential<T>(input: {
@@ -93,6 +97,7 @@ function createTransactionRepository(initial: LifecycleRecord | null, events: st
       if (!credential || credential.tokenHash !== input.tokenHash) return null;
       const mutation = input.mutate(current);
       current = mutation.record;
+      if (mutation.deliveryRequest) deliveryRequests.push(mutation.deliveryRequest);
       return mutation.result;
     },
   };
@@ -153,6 +158,13 @@ const REQUEST = {
 };
 
 describe("Newsletter subscribe use case", () => {
+  it("persists online acquisition without preparing a token before dispatch", async () => {
+    const { useCases, credentials, repository } = setup();
+    const prepare = vi.spyOn(credentials, "prepareDelivery");
+    await useCases.subscribe(REQUEST);
+    expect(prepare).not.toHaveBeenCalled();
+    expect(repository.current?.confirmationCredential).toBeNull();
+  });
   it.each([30, 180, 365])("snapshots the current %s-day policy without extending repeated submissions", async (days) => {
     const first = setup({ emailAvailable: false, retentionDays: days });
     await first.useCases.subscribe({ ...REQUEST, retentionDays: days });
@@ -262,7 +274,7 @@ describe("Newsletter subscribe use case", () => {
     }
   );
 
-  it("suppresses confirmation delivery during cooldown", async () => {
+  it("does not deliver synchronously during credential cooldown", async () => {
     const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
     const { useCases } = setup({
       initial: record("PENDING", { confirmationCredential: issued.credential }),
@@ -273,19 +285,21 @@ describe("Newsletter subscribe use case", () => {
     expect(result.status === "accepted" && result.delivery).toBeNull();
   });
 
-  it("reuses the same unexpired confirmation token after cooldown", async () => {
+  it("keeps the existing token unchanged while requesting dispatch after cooldown", async () => {
     const issuedAt = new Date(NOW.getTime() - 11 * 60 * 1000);
     const issued = credentialService(issuedAt).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
-    const { useCases } = setup({
+    const { useCases, repository } = setup({
       initial: record("PENDING", { confirmationCredential: issued.credential }),
     });
 
     const result = await useCases.subscribe(REQUEST);
 
-    expect(result.status === "accepted" && result.delivery?.message.html).toContain(issued.token);
+    expect(result).toEqual({ status: "accepted", delivery: null });
+    expect(repository.current?.confirmationCredential).toEqual(issued.credential);
+    expect(repository.deliveryRequests).toEqual([{ purpose: "confirmation", requestedAt: NOW }]);
   });
 
-  it("rotates an expired confirmation token without extending requestedAt", async () => {
+  it("defers expired token rotation to dispatch without extending requestedAt", async () => {
     const issuedAt = new Date(NOW.getTime() - 25 * 60 * 60 * 1000);
     const issued = credentialService(issuedAt).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
     const initial = record("PENDING", { confirmationCredential: issued.credential });
@@ -293,7 +307,8 @@ describe("Newsletter subscribe use case", () => {
 
     const result = await useCases.subscribe(REQUEST);
 
-    expect(result.status === "accepted" && result.delivery?.message.html).not.toContain(issued.token);
+    expect(result).toEqual({ status: "accepted", delivery: null });
+    expect(repository.current?.confirmationCredential).toEqual(issued.credential);
     expect(repository.current?.requestedAt).toEqual(initial.requestedAt);
   });
 
@@ -392,12 +407,14 @@ describe("Newsletter management use cases", () => {
     }
   );
 
-  it("returns accepted with a management Email only for confirmed", async () => {
-    const { useCases } = setup({ initial: record("CONFIRMED") });
+  it("queues management delivery without signing for confirmed", async () => {
+    const { useCases, repository } = setup({ initial: record("CONFIRMED") });
 
     const result = await useCases.requestManagement(REQUEST);
 
-    expect(result.status === "accepted" && result.delivery?.purpose).toBe("management");
+    expect(result).toEqual({ status: "accepted", delivery: null });
+    expect(repository.deliveryRequests).toEqual([{ purpose: "management", requestedAt: NOW }]);
+    expect(repository.current?.managementCredential).toBeNull();
   });
 
   it("unsubscribes once, clears name, and treats a valid replay as success", async () => {

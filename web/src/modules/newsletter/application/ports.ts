@@ -67,6 +67,7 @@ export type SubscriberRecord = Readonly<{
 export type SubscriberMutation<Result> = Readonly<{
   record: SubscriberRecord;
   result: Result;
+  deliveryRequest?: Readonly<{ purpose: NewsletterCredentialPurpose; requestedAt: Date }>;
 }>;
 
 /**
@@ -124,11 +125,14 @@ export type TransactionalEmailMessage = Readonly<{
 }>;
 
 /** 交易信固定結果；不得把 provider payload、message id 或例外帶回 application。 */
-export type TransactionalEmailSendResult = Readonly<{ status: "sent" | "failed" }>;
+export type TransactionalEmailSendResult =
+  | Readonly<{ status: "sent" }>
+  | Readonly<{ status: "failed"; code: "RATE_LIMITED" | "AUTHENTICATION" | "INVALID_REQUEST"; retryAfterSeconds?: number }>
+  | Readonly<{ status: "unknown"; code: "TRANSPORT_ERROR" | "PROVIDER_ERROR" }>;
 
 /** Newsletter application 對交易信 provider 的唯一 port。 */
 export interface TransactionalEmailSender {
-  send(message: TransactionalEmailMessage): Promise<TransactionalEmailSendResult>;
+  send(message: TransactionalEmailMessage, options: { idempotencyKey: string }): Promise<TransactionalEmailSendResult>;
 }
 
 /** 後台名單安全 DTO。 */

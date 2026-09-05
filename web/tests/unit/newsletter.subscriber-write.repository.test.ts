@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 
 const transactionClient = {
+  newsletterDeliveryJob: { count: vi.fn(async () => 0) },
   subscriber: {
     findUnique: vi.fn(),
     create: vi.fn(),

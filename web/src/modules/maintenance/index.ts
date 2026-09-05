@@ -2,12 +2,13 @@ import "server-only";
 
 import { logger } from "@/lib/logger";
 import { auditUseCases } from "@/modules/audit";
-import { newsletterUseCases } from "@/modules/newsletter";
+import { newsletterUseCases, newsletterDeliveryUseCases } from "@/modules/newsletter";
 import { postsUseCases } from "@/modules/posts";
 import { createMaintenanceOrchestrator } from "./application/orchestrator";
 
 /** 正式 maintenance composition root；Cron route 只依賴此單一 orchestrator。 */
 export const maintenanceOrchestrator = createMaintenanceOrchestrator({
+  dispatchNewsletter: () => newsletterDeliveryUseCases.run(),
   publishScheduledPosts: (now) => postsUseCases.publishScheduledPosts(now),
   purgeExpiredAuditEvents: (now) => auditUseCases.purgeExpiredAuditEvents(now),
   purgeExpiredPending: (params) =>

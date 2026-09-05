@@ -12,6 +12,7 @@
 | [0004](0004-newsletter-double-opt-in.md) | Newsletter 採用 Double Opt-in 同意生命週期 | ✅ 已採納 | 2026-09 |
 | [0005](0005-newsletter-token-fragment-post.md) | Newsletter 憑證使用 URL fragment 與 POST | ✅ 已採納 | 2026-09 |
 | [0006](0006-newsletter-post-response-email-delivery.md) | Newsletter 於回應後寄送服務信件 | ✅ 已採納 | 2026-09 |
+| [0007](0007-newsletter-persistent-delivery.md) | Newsletter 服務信件採用持久化工作 | ✅ 已採納；演進 0006 | 2026-09 |
 
 ## ADR 格式
 

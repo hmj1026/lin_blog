@@ -2,6 +2,7 @@ import "server-only";
 
 import { Buffer } from "node:buffer";
 import { createHash, createHmac, randomBytes as nodeRandomBytes } from "node:crypto";
+import { DELIVERY_COOLDOWN_MS } from "../../domain/delivery-policy";
 import type {
   NewsletterCredential,
   NewsletterCredentialPurpose,
@@ -16,7 +17,7 @@ export const CONFIRMATION_CREDENTIAL_TTL_MS = 24 * 60 * 60 * 1000;
 export const MANAGEMENT_CREDENTIAL_TTL_MS = 30 * 60 * 1000;
 
 /** 同用途交易信至少相隔 10 分鐘。 */
-export const CREDENTIAL_DELIVERY_COOLDOWN_MS = 10 * 60 * 1000;
+export const CREDENTIAL_DELIVERY_COOLDOWN_MS = DELIVERY_COOLDOWN_MS;
 
 export type {
   NewsletterCredential,

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { capturedNewsletterToken } from "./helpers/newsletter-mail";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { loginAsAdmin } from "./helpers/auth";
@@ -99,19 +99,9 @@ test.describe("newsletter consent lifecycle", () => {
       .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "PENDING", name: null });
 
-    const subscriber = await prisma.subscriber.findUniqueOrThrow({ where: { email: lifecycleEmail } });
-    const confirmationToken = `confirmation-${runId}`;
-    const issuedAt = new Date();
-    await prisma.subscriber.update({
-      where: { id: subscriber.id },
-      data: {
-        confirmationTokenHash: createHash("sha256").update(confirmationToken).digest("hex"),
-        confirmationNonce: `confirmation-nonce-${runId}`,
-        confirmationIssuedAt: issuedAt,
-        confirmationExpiresAt: new Date(issuedAt.getTime() + 60 * 60 * 1000),
-        confirmationDeliveryRequestedAt: issuedAt,
-      },
-    });
+    const confirmationDispatch = await page.request.post("/api/cron/publish-scheduled", { headers: { Authorization: "Bearer newsletter-e2e-controlled-cron-secret" } });
+    expect(confirmationDispatch.ok()).toBe(true);
+    const confirmationToken = capturedNewsletterToken(lifecycleEmail, "confirm");
 
     const requestedUrls: string[] = [];
     page.on("request", (request) => requestedUrls.push(request.url()));
@@ -131,18 +121,9 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByRole("button", { name: "寄送管理連結" }).click();
     await expect(page.getByRole("status")).toHaveText(/查看信箱中的管理連結/);
 
-    const managementToken = `management-${runId}`;
-    const managementIssuedAt = new Date();
-    await prisma.subscriber.update({
-      where: { id: subscriber.id },
-      data: {
-        managementTokenHash: createHash("sha256").update(managementToken).digest("hex"),
-        managementNonce: `management-nonce-${runId}`,
-        managementIssuedAt,
-        managementExpiresAt: new Date(managementIssuedAt.getTime() + 20 * 60 * 1000),
-        managementDeliveryRequestedAt: managementIssuedAt,
-      },
-    });
+    const managementDispatch = await page.request.post("/api/cron/publish-scheduled", { headers: { Authorization: "Bearer newsletter-e2e-controlled-cron-secret" } });
+    expect(managementDispatch.ok()).toBe(true);
+    const managementToken = capturedNewsletterToken(lifecycleEmail, "manage");
 
     await gotoSettled(page, `/newsletter/manage#${managementToken}`);
     await expect(page).toHaveURL(/\/newsletter\/manage$/);

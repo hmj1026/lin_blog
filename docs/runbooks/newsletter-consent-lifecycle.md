@@ -1,12 +1,12 @@
 # Newsletter Double Opt-in 部署與維運 Runbook
 
-本文件是 Newsletter lifecycle 與 #59–#60 無寄信收集與保存政策的部署 SSOT。適用於 Email-first 的
+本文件是 Newsletter lifecycle 與 #59–#61 無寄信收集、保存政策與持久化傳輸的部署 SSOT。適用於 Email-first 的
 `PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含 campaign、批次寄信、一般個資刪除、
-bounce／complaint webhook 或 outbox。本變更取代 `add-newsletter-integration` 的立即訂閱、
+bounce／complaint webhook。本變更取代 `add-newsletter-integration` 的立即訂閱、
 可識別重複 Email、GET mutation 與 CSV 匯出衝突契約。所有範例只使用 placeholder，正式值不得
 寫入版控或日誌。
 
-> #59–#60 已提供獨立開關、無寄信收集與可調保存政策；#61–#66 的持久化傳輸、補寄與安全重試仍待後續交付。新增 key、開啟寄信或重啟不會自動處理累積名單。
+> #59–#61 已提供獨立開關、無寄信收集、保存政策與持久化傳輸；#62–#66 的測試信、補寄與安全重試仍待後續交付。新增 key、開啟寄信或重啟不會自動處理累積名單。
 
 ### 先收集、不寄信
 
@@ -99,10 +99,20 @@ sudo /bin/bash -c 'set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/pro
 
 端點以 `Authorization: Bearer <CRON_SECRET>` 驗證，secret 不得放 URL。未設定時回 500，錯誤 secret
 回 401。每次執行以共同 clock 處理排程文章、365 天 audit purge、依當輪期限快照的 pending purge 與過期
-credential cleanup；工作互相隔離，response/log 只含 aggregate counts 與固定 failed job 代號。
+credential cleanup，並執行持久化寄信工作；`deliveryAccepted` 只代表 provider 接受，不是送達或確認。工作互相隔離，response/log 只含 aggregate counts 與固定 failed job 代號。
 
 監看 `/var/log/lin-blog-maintenance.log` 與 `maintenance.run_complete`；若最近成功時間超過 10 分鐘，
 先檢查 cron service、401／500、容器可達性、runtime secret 是否一致，再檢查個別 failed job。
+
+### 持久化寄信執行
+
+公開 HTTP 不呼叫 provider。新線上申請與工作原子保存；未設定寄信的延後申請不自動建工作。每輪初次確認去重，合法重寄至少相隔 10 分鐘。dispatch 才簽發確認 24 小時／管理 30 分鐘的憑證；重用未過期 token 不延長期限。
+
+Worker 採 DB lease，預設每日 80／每月 2,400 封，UTC 重置；未知結果保守佔用名額。全域前次 HTTP 完成後至少間隔一秒，單件 timeout 5 秒，每次最多 10 attempt／20 秒。配額不足等待下個允許週期；不自動購買額度，也不涵蓋同帳號其他應用的用量。
+
+在 `/admin/subscribers` 查閱工作 aggregate 與最近 worker 完成時間。`ACCEPTED` 僅指 provider 接受；`UNKNOWN` 可能已寄出，不能直接換 key 重寄。#61 暫不自動重試；401／403 暫停同配置，429 依 Retry-After 等待。保留診斷代號並核對 dashboard，後續 #63 提供安全重試與核對流程。
+
+SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉開關及確認／取消在同一資料鎖下協調：已有有效授權先完成，mutation 才回報成功；等待不佔用 DB transaction。送前再檢查 lease、期限與剩餘預算；已確定尚未發送但預算不足者撤回預留、保留待辦。詳見 [ADR 0007](../adr/0007-newsletter-persistent-delivery.md)。
 
 ## 5. Staging 驗證
 
@@ -120,7 +130,7 @@ credential cleanup；工作互相隔離，response/log 只含 aggregate counts �
 
 寄信需第 1～5 節有相應證據，再由管理者開啟 `newsletterEmailEnabled`；收集依「先收集、不寄信」條件獨立啟用。啟用後觀測：
 
-- acquisition `accepted`、Email send attempt/success/failure、confirmed、unsubscribed 固定事件；
+- acquisition `accepted`、寄送工作待辦／已接受／失敗／結果不明、confirmed、unsubscribed 固定事件；
 - 三個狀態 aggregate counts、confirmed growth、pending 當輪期限邊界與 maintenance 最近成功；
 - Resend dashboard 的退信／complaint（本期尚無 webhook，需人工處理並另立變更）。
 
@@ -128,7 +138,7 @@ credential cleanup；工作互相隔離，response/log 只含 aggregate counts �
 
 任何 lifecycle、privacy、provider、Cron 或 metrics 驗證失敗時：
 
-1. provider 故障先關閉 `newsletterEmailEnabled` 阻止後續寄送，必要時另關 `showNewsletter` 停止新 acquisition；已有有效確認／管理／取消連結仍可使用。已在傳輸中的信無法撤回。
+1. provider 故障先關閉 `newsletterEmailEnabled` 阻止後續寄送，必要時另關 `showNewsletter` 停止新 acquisition；已有有效確認／管理／取消連結仍可使用。已有有效 SENDING 授權時，關閉／確認／取消操作會在交易外等待工作結束才回報生效；清理略過有效授權。已取得寄送授權的信無法承諾撤回。
 2. 保存 aggregate 診斷、部署版本與失敗工作代號；不得複製 PII、token 或 Email body 到 ticket/log。
 3. 採 forward-fix 修正設定或程式後重新走 Staging 驗證。provider 故障不應改寫已保存的生命週期。
 4. 不逆轉已完成的姓名清除、不回復「未確認即可寄送」的舊語意，也不直接 down migration。

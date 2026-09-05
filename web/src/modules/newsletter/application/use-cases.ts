@@ -6,7 +6,6 @@ import {
   validateSubscriberInput,
   type SubscriberFieldErrors,
 } from "../domain";
-import { buildNewsletterActionUrl, renderNewsletterTransactionalEmail } from "./email-templates";
 import { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, ONLINE_RETENTION_DAYS, REQUEST_DAY_MS, getPendingRequestDeadline } from "../domain/request-policy";
 import type {
   CaptchaFailureReason,
@@ -105,29 +104,6 @@ function createPendingSubscriber(input: {
   };
 }
 
-/** 將 opaque token 轉成只留在記憶體中的 post-response Email 命令。 */
-function createDeliveryCommand(input: {
-  purpose: NewsletterCredentialPurpose;
-  email: string;
-  token: string;
-  config: NewsletterEmailContext;
-}): NewsletterDeliveryCommand {
-  const actionUrl = buildNewsletterActionUrl({
-    siteUrl: input.config.siteUrl,
-    purpose: input.purpose,
-    token: input.token,
-  });
-  return {
-    purpose: input.purpose,
-    message: renderNewsletterTransactionalEmail({
-      purpose: input.purpose,
-      to: input.email,
-      actionUrl,
-      privacyEmail: input.config.privacyEmail,
-    }),
-  };
-}
-
 /** 將 repository record 白名單映射為後台安全 DTO。 */
 function toSafeListItem(record: SubscriberListItem): SubscriberListItem {
   return {
@@ -219,7 +195,7 @@ export function createNewsletterUseCases(deps: {
       const policyDays = validated.config.deferredRetentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS;
       // 客戶端只能縮短保存承諾，不能覆寫伺服器政策或取得補寄資格。
       const retentionDays = Math.min(policyDays, input.retentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS);
-      const persisted = await deps.writeRepo.transactByEmail<{ token: string | null }>({
+      await deps.writeRepo.transactByEmail<{ token: null }>({
         email: validated.email,
         createId,
         mutate(existing) {
@@ -259,32 +235,15 @@ export function createNewsletterUseCases(deps: {
             };
           }
           if (!validated.config.delivery) return { record: pending, result: { token: null } };
-          const prepared = deps.credentialService.prepareDelivery({
-            purpose: "confirmation",
-            subscriberId: pending.id,
-            existing: pending.confirmationCredential,
-          });
-          if (prepared.action === "suppressed") {
-            return { record: pending, result: { token: null } };
-          }
           return {
-            record: { ...pending, confirmationCredential: prepared.credential },
-            result: { token: prepared.token },
+            record: pending,
+            result: { token: null },
+            deliveryRequest: { purpose: "confirmation", requestedAt: now },
           };
         },
       });
 
-      return {
-        status: "accepted",
-        delivery: persisted.token && validated.config.delivery
-          ? createDeliveryCommand({
-              purpose: "confirmation",
-              email: validated.email,
-              token: persisted.token,
-              config: validated.config.delivery,
-            })
-          : null,
-      };
+      return { status: "accepted", delivery: null };
     },
 
     /** 以 confirmation token 明確確認訂閱；合法重播維持冪等成功。 */
@@ -338,38 +297,19 @@ export function createNewsletterUseCases(deps: {
 
       if (!validated.config.delivery) return { status: "unavailable" };
 
-      const persisted = await deps.writeRepo.transactExistingByEmail<{ token: string | null }>({
+      await deps.writeRepo.transactExistingByEmail({
         email: validated.email,
         mutate(existing) {
-          if (existing.status !== "CONFIRMED") {
-            return { record: existing, result: { token: null } };
-          }
-          const prepared = deps.credentialService.prepareDelivery({
-            purpose: "management",
-            subscriberId: existing.id,
-            existing: existing.managementCredential,
-          });
-          if (prepared.action === "suppressed") {
-            return { record: existing, result: { token: null } };
-          }
           return {
-            record: { ...existing, managementCredential: prepared.credential },
-            result: { token: prepared.token },
+            record: existing,
+            result: null,
+            ...(existing.status === "CONFIRMED"
+              ? { deliveryRequest: { purpose: "management" as const, requestedAt: deps.now() } }
+              : {}),
           };
         },
       });
-      const token = persisted?.token ?? null;
-      return {
-        status: "accepted",
-        delivery: token
-          ? createDeliveryCommand({
-              purpose: "management",
-              email: validated.email,
-              token,
-              config: validated.config.delivery,
-            })
-          : null,
-      };
+      return { status: "accepted", delivery: null };
     },
 
     /** 以 management token 明確取消；合法重播維持冪等成功。 */

@@ -249,6 +249,7 @@ model PostViewEvent {
 // Newsletter 訂閱 aggregate。Email 唯一約束與 credential hash 唯一約束
 // 共同構成公開狀態轉移的併發安全邊界；token 明文不得持久化。
 model Subscriber {
+  deliveryJobs                    NewsletterDeliveryJob[]
   id                              String           @id @default(cuid())
   name                            String?
   email                           String           @unique
@@ -288,6 +289,69 @@ enum SubscriberStatus {
   PENDING
   CONFIRMED
   UNSUBSCRIBED
+}
+
+enum NewsletterDeliveryStatus {
+  QUEUED
+  SENDING
+  ACCEPTED
+  FAILED
+  UNKNOWN
+  CANCELLED
+  EXPIRED
+}
+
+model NewsletterDeliveryJob {
+  id                       String @id
+  subscriberId             String
+  subscriber               Subscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  purpose                  String
+  requestId                String?
+  confirmedAt              DateTime?
+  initialKey               String? @unique
+  status                   NewsletterDeliveryStatus @default(QUEUED)
+  requestedAt              DateTime @default(now())
+  nextAttemptAt            DateTime @default(now())
+  attempts                 Int @default(0)
+  firstAttemptAt           DateTime?
+  lastAttemptAt            DateTime?
+  leaseOwner               String?
+  leaseExpiresAt           DateTime?
+  idempotencyKey           String @unique
+  configurationFingerprint String?
+  payloadFingerprint       String?
+  credentialNonce          String?
+  credentialIssuedAt       DateTime?
+  credentialExpiresAt      DateTime?
+  credentialTokenHash      String?
+  quotaReservedAt          DateTime?
+  errorCode                String?
+  acceptedAt               DateTime?
+  completedAt              DateTime?
+  @@index([status, nextAttemptAt, requestedAt])
+  @@index([subscriberId, purpose, requestedAt])
+  @@index([completedAt])
+}
+
+model NewsletterQuotaPeriod {
+  id        String @id
+  used      Int @default(0)
+  expiresAt DateTime
+}
+
+model NewsletterWorkerState {
+  id                String @id
+  leaseOwner        String?
+  leaseExpiresAt    DateTime?
+  nextCallAt        DateTime?
+  pausedUntil       DateTime?
+  pauseCode         String?
+  pausedFingerprint String?
+  lastStartedAt     DateTime?
+  lastFinishedAt    DateTime?
+  lastAttempts      Int @default(0)
+  lastAccepted      Int @default(0)
+  lastErrorCode     String?
 }
 
 enum PostStatus {

@@ -1,9 +1,10 @@
 import "server-only";
 
 import type { TransactionalEmailSender } from "../../application/ports";
+import { DELIVERY_TIMEOUT_MS } from "../../domain/delivery-policy";
 
 /** Resend 交易信請求的逾時上限。 */
-export const RESEND_SEND_TIMEOUT_MS = 5_000;
+export const RESEND_SEND_TIMEOUT_MS = DELIVERY_TIMEOUT_MS;
 
 /** Resend adapter 所需的 server-only transport 設定。 */
 export type ResendEmailConfig = Readonly<{
@@ -26,13 +27,14 @@ export function createResendTransactionalEmailSender(
   const warn = deps.warn ?? (() => undefined);
 
   return {
-    async send(message) {
+    async send(message, options) {
       try {
         const response = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${config.apiKey}`,
             "Content-Type": "application/json",
+            "Idempotency-Key": options.idempotencyKey,
           },
           body: JSON.stringify({
             from: config.from,
@@ -47,12 +49,19 @@ export function createResendTransactionalEmailSender(
 
         if (!response.ok) {
           warn("newsletter.email.provider_failure", { code: "HTTP_ERROR", status: response.status });
-          return { status: "failed" };
+          if (response.status === 429) {
+            const retryAfter = response.headers?.get("Retry-After");
+            const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : 60;
+            return { status: "failed", code: "RATE_LIMITED", retryAfterSeconds: Math.max(1, seconds) };
+          }
+          if (response.status === 401 || response.status === 403) return { status: "failed", code: "AUTHENTICATION" };
+          if (response.status >= 500) return { status: "unknown", code: "PROVIDER_ERROR" };
+          return { status: "failed", code: "INVALID_REQUEST" };
         }
         return { status: "sent" };
       } catch {
         warn("newsletter.email.provider_failure", { code: "NETWORK_ERROR" });
-        return { status: "failed" };
+        return { status: "unknown", code: "TRANSPORT_ERROR" };
       }
     },
   };

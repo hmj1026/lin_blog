@@ -23,17 +23,23 @@ function response(ok: boolean, status: number): Response {
 afterEach(() => vi.restoreAllMocks());
 
 describe("Resend transactional Email adapter", () => {
+  it("uses a stable idempotency header and classifies transport interruption as unknown", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("timeout"));
+    const sender = createResendTransactionalEmailSender(CONFIG, { fetch });
+    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/stable-id" })).toEqual({ status: "unknown", code: "TRANSPORT_ERROR" });
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: expect.objectContaining({ "Idempotency-Key": "newsletter/stable-id" }) }));
+  });
   it("sends the native REST payload with configured From and Reply-To", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200));
     const sender = createResendTransactionalEmailSender(CONFIG, { fetch });
 
-    await sender.send(MESSAGE);
+    await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" });
 
     expect(fetch).toHaveBeenCalledWith(
       "https://api.resend.com/emails",
       expect.objectContaining({
         method: "POST",
-        headers: { Authorization: "Bearer re_secret_key", "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer re_secret_key", "Content-Type": "application/json", "Idempotency-Key": "newsletter/test-id" },
         body: JSON.stringify({
           from: CONFIG.from,
           to: [MESSAGE.to],
@@ -52,7 +58,7 @@ describe("Resend transactional Email adapter", () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200));
     const sender = createResendTransactionalEmailSender(CONFIG, { fetch, timeoutSignal });
 
-    await sender.send(MESSAGE);
+    await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" });
 
     expect(timeoutSignal).toHaveBeenCalledWith(RESEND_SEND_TIMEOUT_MS);
     expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal }));
@@ -63,7 +69,7 @@ describe("Resend transactional Email adapter", () => {
       fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200)),
     });
 
-    expect(await sender.send(MESSAGE)).toEqual({ status: "sent" });
+    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "sent" });
   });
 
   it("maps non-2xx to failed and logs only a fixed code and status", async () => {
@@ -73,7 +79,7 @@ describe("Resend transactional Email adapter", () => {
       warn,
     });
 
-    expect(await sender.send(MESSAGE)).toEqual({ status: "failed" });
+    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "failed", code: "INVALID_REQUEST" });
     expect(warn).toHaveBeenCalledWith("newsletter.email.provider_failure", {
       code: "HTTP_ERROR",
       status: 422,
@@ -82,14 +88,14 @@ describe("Resend transactional Email adapter", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain(CONFIG.apiKey);
   });
 
-  it("maps network failure to failed without exposing the exception", async () => {
+  it("maps network failure to unknown without exposing the exception", async () => {
     const warn = vi.fn();
     const sender = createResendTransactionalEmailSender(CONFIG, {
       fetch: vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("provider-payload-secret")),
       warn,
     });
 
-    expect(await sender.send(MESSAGE)).toEqual({ status: "failed" });
+    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "unknown", code: "TRANSPORT_ERROR" });
     expect(warn).toHaveBeenCalledWith("newsletter.email.provider_failure", { code: "NETWORK_ERROR" });
     expect(JSON.stringify(warn.mock.calls)).not.toContain("provider-payload-secret");
   });

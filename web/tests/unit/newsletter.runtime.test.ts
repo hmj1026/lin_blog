@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 
+vi.mock("@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma", () => ({ newsletterDeliveryRepositoryPrisma: { acquireWorker: vi.fn(async () => true), releaseWorker: vi.fn(async () => undefined), startNext: vi.fn() } }));
+
 vi.mock("@/lib/db", () => ({ prisma: {} }));
 vi.mock("@/modules/site-settings", () => ({
   siteSettingsUseCases: {
@@ -43,9 +45,7 @@ describe("Newsletter runtime isolation", () => {
     const provider = vi.fn(async () => new Response('{}', { status: 200 }));
     vi.stubGlobal("fetch", provider);
     const newsletter = await import("@/modules/newsletter");
-    await newsletter.sendNewsletterDelivery({ purpose: "confirmation", message: {
-      to: "controlled@example.test", subject: "test", html: "test", text: "test",
-    } });
+    await newsletter.newsletterDeliveryUseCases.run();
     expect(provider).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });

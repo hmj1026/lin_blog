@@ -10,12 +10,12 @@
  */
 import "server-only";
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { logger } from "@/lib/logger";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import {
   createNewsletterUseCases,
-  type NewsletterDeliveryCommand,
 } from "./application/use-cases";
 import { subscriberWriteRepositoryPrisma } from "./infrastructure/prisma/subscriber-write.repository.prisma";
 import { subscriberListRepositoryPrisma } from "./infrastructure/prisma/subscriber-list.repository.prisma";
@@ -27,6 +27,9 @@ import { createInMemoryNewsletterRateLimiter } from "./infrastructure/rate-limit
 import { resolveNewsletterRateLimiterConfigFromEnv } from "./infrastructure/rate-limit/config";
 import { createNewsletterCredentialService } from "./infrastructure/credentials/newsletter-credential";
 import { resolveNewsletterRuntimeConfig } from "./infrastructure/email/config";
+import { createNewsletterDispatcher } from "./application/dispatch";
+import { renderNewsletterTransactionalEmail } from "./application/email-templates";
+import { newsletterDeliveryRepositoryPrisma } from "./infrastructure/prisma/delivery.repository.prisma";
 import { createResendTransactionalEmailSender } from "./infrastructure/email/resend.adapter";
 
 /** 只在公開 acquisition 需要時讀取 CAPTCHA 設定。 */
@@ -133,32 +136,31 @@ export const newsletterUseCases = createNewsletterUseCases({
   },
 });
 
-/**
- * 以唯一正式 Resend adapter 執行回應後寄信；只記錄固定事件與用途，
- * 不記錄收件者、token、信件內容或 provider payload。
- */
-export async function sendNewsletterDelivery(command: NewsletterDeliveryCommand): Promise<void> {
+/** 寄送依賴按需建立，設定與模板內容指紋只存雜湊，不暴露秘密。 */
+async function getDeliveryRuntime() {
   const settings = await siteSettingsUseCases.getNewsletterSettings();
   const runtime = resolveProductionNewsletterConfig(settings.newsletterEmailEnabled);
-  if (!runtime.available) {
-    logger.warn("newsletter.email.send_failure", {
-      purpose: command.purpose,
-      code: "CONFIGURATION_UNAVAILABLE",
-    });
-    return;
-  }
-
-  const sender = createResendTransactionalEmailSender(runtime.config.resend, {
-    warn: (_event, context) => logger.warn("newsletter.email.provider_failure", context),
-  });
-  logger.info("newsletter.email.send_attempt", { purpose: command.purpose });
-  const result = await sender.send(command.message);
-  if (result.status === "sent") {
-    logger.info("newsletter.email.send_success", { purpose: command.purpose });
-  } else {
-    logger.warn("newsletter.email.send_failure", { purpose: command.purpose, code: "SEND_FAILED" });
-  }
+  if (!runtime.available) return null;
+  const templates = (["confirmation", "management"] as const).map((purpose) => renderNewsletterTransactionalEmail({
+    purpose, to: "fingerprint@example.test", actionUrl: "https://example.test/#fingerprint", privacyEmail: "privacy@example.test",
+  }));
+  return {
+    fingerprint: createHash("sha256").update(JSON.stringify({ config: runtime.config, tokenSecret: process.env.NEWSLETTER_TOKEN_SECRET, templates })).digest("hex"),
+    context: { siteUrl: runtime.config.siteUrl, privacyEmail: runtime.config.privacyEmail },
+    credentialService: createNewsletterCredentialService({ secret: process.env.NEWSLETTER_TOKEN_SECRET ?? "", now: () => new Date() }),
+    sender: createResendTransactionalEmailSender(runtime.config.resend, {
+      warn: (_event, context) => logger.warn("newsletter.email.provider_failure", context),
+    }),
+  };
 }
+
+/** 即時服務信與後續批次共用的持久化 dispatcher。 */
+export const newsletterDeliveryUseCases = createNewsletterDispatcher({
+  repo: newsletterDeliveryRepositoryPrisma, now: () => new Date(), createId: randomUUID,
+  sleep: async (milliseconds) => { await delay(milliseconds); },
+  getRuntime: getDeliveryRuntime,
+  hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
+});
 
 export { createNewsletterUseCases } from "./application/use-cases";
 export type {

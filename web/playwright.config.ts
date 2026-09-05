@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
+import { NEWSLETTER_CAPTURE_PATH } from "./tests/e2e/helpers/newsletter-mail";
 import { AUTH_FILE } from "./tests/e2e/helpers/auth";
 
 // 只需 admin 權限、沒有公開／其他角色語意的 spec：由 chromium-authed 執行，
@@ -66,6 +67,8 @@ export default defineConfig({
     env: {
       // E2E 一律受控，不將測試申請送到外部 Resend。
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(path.resolve(__dirname, "tests/e2e/helpers/newsletter-provider.cjs"))}`.trim(),
+      NEWSLETTER_E2E_CAPTURE_FILE: NEWSLETTER_CAPTURE_PATH,
+      CRON_SECRET: "newsletter-e2e-controlled-cron-secret",
       NEXT_PUBLIC_GA_ID: "G-TEST123",
       NEXT_PUBLIC_GTM_ID: "GTM-TEST123",
       NEXT_PUBLIC_FB_PIXEL_ID: "1234567890",

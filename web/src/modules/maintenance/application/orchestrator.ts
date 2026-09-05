@@ -6,6 +6,7 @@ export type MaintenanceJobName =
   | "scheduled-posts"
   | "audit-retention"
   | "newsletter-pending-retention"
+  | "newsletter-delivery"
   | "newsletter-credential-retention";
 
 /** 單次維護的 aggregate-only 結果，不包含紀錄識別碼或錯誤內容。 */
@@ -15,6 +16,7 @@ export type MaintenanceResult = Readonly<{
     auditPurged: number;
     pendingPurged: number;
     credentialsCleared: number;
+    deliveryAccepted: number;
   }>;
   failedJobs: readonly MaintenanceJobName[];
 }>;
@@ -24,6 +26,7 @@ type MaintenanceDependencies = {
   purgeExpiredAuditEvents: (now: Date) => Promise<number>;
   purgeExpiredPending: (params: { now: Date; take: number }) => Promise<number>;
   clearExpiredCredentials: (params: { expiredBefore: Date; take: number }) => Promise<number>;
+  dispatchNewsletter?: () => Promise<{ accepted: number }>;
   now: () => Date;
   warn: (event: string, context: { job: MaintenanceJobName }) => void;
 };
@@ -51,7 +54,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
     async run(): Promise<MaintenanceResult> {
       const current = deps.now();
 
-      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention] =
+      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery] =
         await Promise.all([
           runJob("scheduled-posts", async () =>
             (await deps.publishScheduledPosts(current)).count
@@ -69,15 +72,17 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
               take: MAINTENANCE_BATCH_SIZE,
             })
           ),
+          runJob("newsletter-delivery", async () => deps.dispatchNewsletter ? (await deps.dispatchNewsletter()).accepted : 0),
         ]);
 
-      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention];
+      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery];
       return {
         counts: {
           published: scheduledPosts.count,
           auditPurged: auditRetention.count,
           pendingPurged: pendingRetention.count,
           credentialsCleared: credentialRetention.count,
+          deliveryAccepted: delivery.count,
         },
         failedJobs: jobs.filter((job) => job.failed).map((job) => job.job),
       };

@@ -5,6 +5,8 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { newsletterQueries } from "@/lib/server-queries";
 
+vi.mock("@/modules/newsletter", () => ({ newsletterDeliveryUseCases: { getStatus: vi.fn(async () => ({ counts: {}, worker: null })) } }));
+
 vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: {
   getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false })),
 } }));

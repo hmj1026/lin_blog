@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { after } from "next/server";
-import { newsletterUseCases, sendNewsletterDelivery } from "@/modules/newsletter";
+import { newsletterUseCases } from "@/modules/newsletter";
 import { logger } from "@/lib/logger";
 
 vi.mock("next/server", async (importOriginal) => ({
@@ -17,7 +17,6 @@ vi.mock("@/modules/newsletter", () => ({
     requestManagement: vi.fn(),
     unsubscribe: vi.fn(),
   },
-  sendNewsletterDelivery: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -103,7 +102,7 @@ describe("POST /api/newsletter/confirm", () => {
 describe("POST /api/newsletter/manage-request", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("returns generic 202 and schedules an available management delivery after response", async () => {
+  it("returns generic 202 without starting response-lifetime management delivery", async () => {
     const { POST } = await import("@/app/api/newsletter/manage-request/route");
     const delivery = {
       purpose: "management",
@@ -123,10 +122,7 @@ describe("POST /api/newsletter/manage-request", () => {
 
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ success: true, data: { accepted: true } });
-    expect(sendNewsletterDelivery).not.toHaveBeenCalled();
-    const scheduled = (after as ReturnType<typeof vi.fn>).mock.calls[0][0] as () => Promise<void>;
-    await scheduled();
-    expect(sendNewsletterDelivery).toHaveBeenCalledWith(delivery);
+    expect(after).not.toHaveBeenCalled();
   });
 
   it("returns the byte-identical 202 without scheduling when no Email state is eligible", async () => {

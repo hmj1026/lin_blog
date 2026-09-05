@@ -1,12 +1,11 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
 import {
-  sendNewsletterDelivery,
   getNewsletterClientSource,
   getNewsletterHostname,
   maskNewsletterEmail,
@@ -60,7 +59,7 @@ function logResult(
 
 /**
  * Subscribe 與 management-link request 的共用 thin HTTP adapter。
- * 固定 schema、來源推導、response matrix 與 post-response delivery 語意。
+ * 固定 schema、來源推導、response matrix；寄送工作由同一 application 交易保存，HTTP 不啟動 provider。
  */
 export async function handleNewsletterAcquisitionRequest(
   request: Request,
@@ -91,19 +90,6 @@ export async function handleNewsletterAcquisitionRequest(
 
     switch (result.status) {
       case "accepted":
-        if (result.delivery) {
-          const delivery = result.delivery;
-          after(async () => {
-            try {
-              await sendNewsletterDelivery(delivery);
-            } catch {
-              logger.error("newsletter.email.send_failure", {
-                purpose: delivery.purpose,
-                code: "UNEXPECTED_ERROR",
-              });
-            }
-          });
-        }
         return jsonOk({ accepted: true }, { status: 202 });
       case "invalid":
       case "captcha-failed":

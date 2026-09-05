@@ -14,6 +14,16 @@ describe("maintenance orchestrator", () => {
 
   beforeEach(() => vi.clearAllMocks());
 
+  it("isolates delivery failures from scheduled publishing and retention", async () => {
+    const result = await createMaintenanceOrchestrator({
+      publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,
+      dispatchNewsletter: async () => { throw new Error("provider secret"); }, now: () => now, warn,
+    }).run();
+    expect(result.counts.published).toBe(2);
+    expect(result.failedJobs).toContain("newsletter-delivery");
+    expect(JSON.stringify(result)).not.toContain("provider secret");
+  });
+
   it("runs every bounded maintenance job with one shared injected clock", async () => {
     const orchestrator = createMaintenanceOrchestrator({
       publishScheduledPosts,
@@ -37,7 +47,7 @@ describe("maintenance orchestrator", () => {
       take: MAINTENANCE_BATCH_SIZE,
     });
     expect(result).toEqual({
-      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5 },
+      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryAccepted: 0 },
       failedJobs: [],
     });
   });
@@ -59,7 +69,7 @@ describe("maintenance orchestrator", () => {
     expect(purgeExpiredPending).toHaveBeenCalledTimes(1);
     expect(clearExpiredCredentials).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
-      counts: { published: 0, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5 },
+      counts: { published: 0, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryAccepted: 0 },
       failedJobs: ["scheduled-posts"],
     });
     expect(JSON.stringify(result)).not.toContain("internal details");

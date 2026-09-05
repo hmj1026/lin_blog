@@ -1,6 +1,8 @@
 /** `SubscriberWriteRepository` 的 Prisma transaction 實作。 */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { enqueueSubscriberDelivery } from "./delivery-enqueue";
+import { afterActiveDelivery, NewsletterDeliveryBusy } from "../../application/delivery-coordination";
 import type {
   NewsletterCredentialPurpose,
   SubscriberMutation,
@@ -48,6 +50,7 @@ async function updateSubscriber<Result>(
     data: toSubscriberPersistenceData(mutation.record),
     select: { id: true },
   });
+  await enqueueSubscriberDelivery(tx, mutation);
   return mutation.result;
 }
 
@@ -84,6 +87,7 @@ export const subscriberWriteRepositoryPrisma: SubscriberWriteRepository = {
           data: { id: params.createId, ...toSubscriberPersistenceData(mutation.record) },
           select: { id: true },
         });
+        await enqueueSubscriberDelivery(tx, mutation);
         return mutation.result;
       }
 
@@ -101,9 +105,10 @@ export const subscriberWriteRepositoryPrisma: SubscriberWriteRepository = {
   },
 
   async transactByCredential(params) {
-    return prisma.$transaction(async (tx) => {
+    return afterActiveDelivery(() => prisma.$transaction(async (tx) => {
       const subscriberId = await lockSubscriberByCredential(tx, params.purpose, params.tokenHash);
       if (!subscriberId) return null;
+      if (await tx.newsletterDeliveryJob.count({ where: { subscriberId, status: "SENDING", leaseExpiresAt: { gt: new Date() } } })) throw new NewsletterDeliveryBusy();
 
       const row = await tx.subscriber.findUnique({
         where: { id: subscriberId },
@@ -113,6 +118,6 @@ export const subscriberWriteRepositoryPrisma: SubscriberWriteRepository = {
         throw new Error("Locked newsletter subscriber disappeared before mutation");
       }
       return updateSubscriber(tx, params.mutate(toSubscriberRecord(row)));
-    });
+    }));
   },
 };

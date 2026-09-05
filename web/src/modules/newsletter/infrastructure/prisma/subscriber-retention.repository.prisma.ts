@@ -18,6 +18,7 @@ export const subscriberRetentionRepositoryPrisma: SubscriberRetentionRepository 
         SELECT "id"
         FROM "Subscriber"
         WHERE "status" = 'PENDING'
+          AND NOT EXISTS (SELECT 1 FROM "NewsletterDeliveryJob" AS job WHERE job."subscriberId" = "Subscriber"."id" AND job."status" = 'SENDING' AND job."leaseExpiresAt" > ${params.now})
           AND (("requestExpiresAt" IS NOT NULL AND "requestExpiresAt" <= ${params.now})
             OR ("requestFirstAcceptedAt" IS NOT NULL AND "requestFirstAcceptedAt" <= ${legacyCutoff})
             OR ("requestExpiresAt" IS NULL AND "requestedAt" <= ${legacyCutoff}))
