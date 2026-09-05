@@ -1,0 +1,52 @@
+import type { NewsletterCredentialPurpose, TransactionalEmailMessage } from "./ports";
+
+/** 建立只把 opaque token 放在 fragment 的 confirmation／management URL。 */
+export function buildNewsletterActionUrl(input: {
+  siteUrl: string;
+  purpose: NewsletterCredentialPurpose;
+  token: string;
+}): string {
+  const path = input.purpose === "confirmation" ? "/newsletter/confirm" : "/newsletter/manage";
+  const url = new URL(path, new URL(input.siteUrl).origin);
+  url.hash = input.token;
+  return url.toString();
+}
+
+/** 對 source-controlled HTML template 的動態文字做最小必要轉義。 */
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+    return entities[character];
+  });
+}
+
+/** 渲染 source-controlled `zh-TW` HTML + plain-text 交易信。 */
+export function renderNewsletterTransactionalEmail(input: {
+  purpose: NewsletterCredentialPurpose;
+  to: string;
+  actionUrl: string;
+  privacyEmail: string;
+}): TransactionalEmailMessage {
+  const isConfirmation = input.purpose === "confirmation";
+  const subject = isConfirmation ? "確認 Lin Blog Newsletter 訂閱" : "管理 Lin Blog Newsletter 訂閱";
+  const heading = isConfirmation ? "請確認你的 Newsletter 訂閱" : "管理你的 Newsletter 訂閱";
+  const actionLabel = isConfirmation ? "前往確認頁" : "前往管理頁";
+  const explanation = isConfirmation
+    ? "確認後，你最多每週會收到一次 Lin Blog 新文章摘要。"
+    : "請在管理頁明確確認後取消訂閱；單純開啟連結不會改變訂閱狀態。";
+  const safeActionUrl = escapeHtml(input.actionUrl);
+  const safePrivacyEmail = escapeHtml(input.privacyEmail);
+
+  return Object.freeze({
+    to: input.to,
+    subject,
+    html: `<!doctype html><html lang="zh-TW"><body><main><h1>${heading}</h1><p>${explanation}</p><p><a href="${safeActionUrl}">${actionLabel}</a></p><p>若你未提出此要求，可忽略本信。隱私問題請聯絡 ${safePrivacyEmail}。</p></main></body></html>`,
+    text: `${heading}\n\n${explanation}\n\n${actionLabel}：${input.actionUrl}\n\n若你未提出此要求，可忽略本信。隱私問題請聯絡 ${input.privacyEmail}。`,
+  });
+}

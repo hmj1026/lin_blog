@@ -1,124 +1,99 @@
-import { describe, it, expect } from "vitest";
-import { validateSubscriberInput } from "@/modules/newsletter/domain";
+import { describe, expect, it } from "vitest";
+import {
+  NEWSLETTER_CONSENT_NOTICE_VERSION,
+  canTransitionSubscriberStatus,
+  isSubscriberDeliverable,
+  normalizeSubscriberStatus,
+  validateOptionalSubscriberName,
+  validateSubscriberInput,
+} from "@/modules/newsletter/domain";
 
 describe("newsletter domain: validateSubscriberInput()", () => {
-  it("accepts a valid name and email, trimming and lowercasing the email", () => {
-    const result = validateSubscriberInput({ name: "Reader", email: " Reader@Example.COM " });
+  it("accepts Email-only input and normalizes it", () => {
+    const result = validateSubscriberInput({ email: " Reader@Example.COM " });
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error("expected ok result");
-    expect(result.value.name).toBe("Reader");
-    expect(result.value.email).toBe("reader@example.com");
+    expect(result).toEqual({ ok: true, value: { email: "reader@example.com" } });
   });
 
-  it("trims surrounding whitespace from the name", () => {
-    const result = validateSubscriberInput({ name: "  Reader  ", email: "reader@example.com" });
+  it("rejects an empty Email", () => {
+    const result = validateSubscriberInput({ email: "" });
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error("expected ok result");
-    expect(result.value.name).toBe("Reader");
+    expect(result).toEqual({ ok: false, errors: { email: "Email 為必填欄位" } });
   });
 
-  it("rejects an empty name", () => {
-    const result = validateSubscriberInput({ name: "", email: "reader@example.com" });
+  it("rejects a malformed Email", () => {
+    const result = validateSubscriberInput({ email: "not-an-email" });
 
     expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected invalid result");
-    expect(result.errors.name).toBeDefined();
   });
 
-  it("rejects a whitespace-only name", () => {
-    const result = validateSubscriberInput({ name: "   ", email: "reader@example.com" });
+  it("rejects an Email longer than the supported maximum", () => {
+    const result = validateSubscriberInput({ email: `${"a".repeat(250)}@example.com` });
 
     expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected invalid result");
-    expect(result.errors.name).toBeDefined();
   });
 
-  it("rejects a name longer than the maximum allowed length", () => {
-    const result = validateSubscriberInput({ name: "a".repeat(101), email: "reader@example.com" });
+  it("returns a typed invalid result for non-string runtime input", () => {
+    const result = validateSubscriberInput({ email: null as unknown as string });
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected invalid result");
-    expect(result.errors.name).toBeDefined();
+    expect(result).toEqual({ ok: false, errors: { email: "Email 為必填欄位" } });
   });
 
-  it("rejects an empty email", () => {
-    const result = validateSubscriberInput({ name: "Reader", email: "" });
+  it("returns an immutable normalized value", () => {
+    const result = validateSubscriberInput({ email: "reader@example.com" });
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected invalid result");
-    expect(result.errors.email).toBeDefined();
+    expect(result.ok && Object.isFrozen(result.value)).toBe(true);
+  });
+});
+
+describe("newsletter domain: optional confirmation name", () => {
+  it("normalizes an omitted or blank name to null", () => {
+    expect(validateOptionalSubscriberName("   ")).toEqual({ ok: true, value: null });
   });
 
-  it("rejects a malformed email", () => {
-    const result = validateSubscriberInput({ name: "Reader", email: "not-an-email" });
-
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected invalid result");
-    expect(result.errors.email).toBeDefined();
+  it("trims a supplied name", () => {
+    expect(validateOptionalSubscriberName("  Reader  ")).toEqual({ ok: true, value: "Reader" });
   });
 
-  it("rejects an email longer than the maximum allowed length", () => {
-    const longLocalPart = "a".repeat(250);
-    const result = validateSubscriberInput({ name: "Reader", email: `${longLocalPart}@example.com` });
+  it("rejects a supplied name longer than the supported maximum", () => {
+    expect(validateOptionalSubscriberName("a".repeat(101)).ok).toBe(false);
+  });
+});
 
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected invalid result");
-    expect(result.errors.email).toBeDefined();
+describe("newsletter domain: lifecycle", () => {
+  it("normalizes unknown or missing status filters to CONFIRMED", () => {
+    expect(normalizeSubscriberStatus("PENDING")).toBe("PENDING");
+    expect(normalizeSubscriberStatus("UNKNOWN")).toBe("CONFIRMED");
+    expect(normalizeSubscriberStatus(undefined)).toBe("CONFIRMED");
   });
 
-  it("reports both field errors when both are invalid", () => {
-    const result = validateSubscriberInput({ name: "", email: "not-an-email" });
-
-    expect(result.ok).toBe(false);
-    if (result.ok) throw new Error("expected invalid result");
-    expect(result.errors.name).toBeDefined();
-    expect(result.errors.email).toBeDefined();
+  it.each([
+    ["PENDING", "CONFIRMED"],
+    ["CONFIRMED", "UNSUBSCRIBED"],
+    ["UNSUBSCRIBED", "PENDING"],
+  ] as const)("allows %s → %s", (current, next) => {
+    expect(canTransitionSubscriberStatus(current, next)).toBe(true);
   });
 
-  it("returns a typed invalid result (not a thrown error) when name is null/undefined at runtime", () => {
-    const nullName = null as unknown as string;
-    const undefinedName = undefined as unknown as string;
-
-    expect(() => validateSubscriberInput({ name: nullName, email: "reader@example.com" })).not.toThrow();
-    const nullResult = validateSubscriberInput({ name: nullName, email: "reader@example.com" });
-    expect(nullResult.ok).toBe(false);
-    if (nullResult.ok) throw new Error("expected invalid result");
-    expect(nullResult.errors.name).toBeDefined();
-
-    const undefinedResult = validateSubscriberInput({ name: undefinedName, email: "reader@example.com" });
-    expect(undefinedResult.ok).toBe(false);
-    if (undefinedResult.ok) throw new Error("expected invalid result");
-    expect(undefinedResult.errors.name).toBeDefined();
+  it.each([
+    ["PENDING", "UNSUBSCRIBED"],
+    ["CONFIRMED", "PENDING"],
+    ["UNSUBSCRIBED", "CONFIRMED"],
+  ] as const)("rejects stale overwrite %s → %s", (current, next) => {
+    expect(canTransitionSubscriberStatus(current, next)).toBe(false);
   });
 
-  it("returns a typed invalid result (not a thrown error) when email is null/undefined at runtime", () => {
-    const nullEmail = null as unknown as string;
-    const undefinedEmail = undefined as unknown as string;
-
-    expect(() => validateSubscriberInput({ name: "Reader", email: nullEmail })).not.toThrow();
-    const nullResult = validateSubscriberInput({ name: "Reader", email: nullEmail });
-    expect(nullResult.ok).toBe(false);
-    if (nullResult.ok) throw new Error("expected invalid result");
-    expect(nullResult.errors.email).toBeDefined();
-
-    const undefinedResult = validateSubscriberInput({ name: "Reader", email: undefinedEmail });
-    expect(undefinedResult.ok).toBe(false);
-    if (undefinedResult.ok) throw new Error("expected invalid result");
-    expect(undefinedResult.errors.email).toBeDefined();
+  it("treats only a currently confirmed subscriber on the current consent version as deliverable", () => {
+    expect(
+      isSubscriberDeliverable({ status: "CONFIRMED", consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION })
+    ).toBe(true);
   });
 
-  it("returns an immutable value object", () => {
-    const result = validateSubscriberInput({ name: "Reader", email: "reader@example.com" });
+  it.each(["PENDING", "UNSUBSCRIBED"] as const)("does not treat %s as deliverable", (status) => {
+    expect(isSubscriberDeliverable({ status, consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION })).toBe(false);
+  });
 
-    expect(result.ok).toBe(true);
-    if (!result.ok) throw new Error("expected ok result");
-    expect(Object.isFrozen(result.value)).toBe(true);
-    expect(() => {
-      // @ts-expect-error intentional mutation attempt against a readonly value
-      result.value.email = "attacker@example.com";
-    }).toThrow();
-    expect(result.value.email).toBe("reader@example.com");
+  it("does not treat an outdated consent version as deliverable", () => {
+    expect(isSubscriberDeliverable({ status: "CONFIRMED", consentNoticeVersion: "outdated" })).toBe(false);
   });
 });
