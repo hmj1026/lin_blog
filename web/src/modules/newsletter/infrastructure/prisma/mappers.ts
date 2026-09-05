@@ -1,24 +1,134 @@
 /**
- * Prisma `Subscriber` row 與 application 層型別之間的映射。
- * 集中於此，避免 Prisma 型別越過 infrastructure 邊界。
+ * Prisma `Subscriber` row 與 application aggregate 之間的唯一映射。
+ * Credential 只包含 hash 與重建中繼資料，opaque token 永不進入此邊界。
  */
-import type { SubscriberRecord } from "../../application/ports";
+import type {
+  NewsletterCredential,
+  SubscriberRecord,
+} from "../../application/ports";
+import type { SubscriberStatus } from "../../domain";
 
-/** Prisma `subscriber.create`/`findUnique` 使用的最小欄位 select，供 write repository 使用 */
+/** Prisma read path 使用的完整 Subscriber aggregate 欄位白名單。 */
 export const subscriberRecordSelect = {
   id: true,
   name: true,
   email: true,
+  status: true,
+  requestedAt: true,
+  confirmedAt: true,
+  lastUnsubscribedAt: true,
+  consentNoticeVersion: true,
+  confirmationTokenHash: true,
+  confirmationNonce: true,
+  confirmationIssuedAt: true,
+  confirmationExpiresAt: true,
+  confirmationDeliveryRequestedAt: true,
+  managementTokenHash: true,
+  managementNonce: true,
+  managementIssuedAt: true,
+  managementExpiresAt: true,
+  managementDeliveryRequestedAt: true,
   createdAt: true,
 } as const;
 
 type SubscriberRow = {
   id: string;
-  name: string;
+  name: string | null;
   email: string;
+  status: SubscriberStatus;
+  requestedAt: Date;
+  confirmedAt: Date | null;
+  lastUnsubscribedAt: Date | null;
+  consentNoticeVersion: string;
+  confirmationTokenHash: string | null;
+  confirmationNonce: string | null;
+  confirmationIssuedAt: Date | null;
+  confirmationExpiresAt: Date | null;
+  confirmationDeliveryRequestedAt: Date | null;
+  managementTokenHash: string | null;
+  managementNonce: string | null;
+  managementIssuedAt: Date | null;
+  managementExpiresAt: Date | null;
+  managementDeliveryRequestedAt: Date | null;
   createdAt: Date;
 };
 
+type CredentialColumns = Readonly<{
+  tokenHash: string | null;
+  nonce: string | null;
+  issuedAt: Date | null;
+  expiresAt: Date | null;
+  deliveryRequestedAt: Date | null;
+}>;
+
+/** 將 nullable DB 欄位轉成全有或全無的 credential value object。 */
+function toCredential(
+  purpose: "confirmation" | "management",
+  columns: CredentialColumns
+): NewsletterCredential | null {
+  const values = Object.values(columns);
+  if (values.every((value) => value === null)) return null;
+  if (values.some((value) => value === null)) {
+    throw new Error(`Incomplete ${purpose} credential metadata`);
+  }
+  return {
+    tokenHash: columns.tokenHash as string,
+    nonce: columns.nonce as string,
+    issuedAt: columns.issuedAt as Date,
+    expiresAt: columns.expiresAt as Date,
+    deliveryRequestedAt: columns.deliveryRequestedAt as Date,
+  };
+}
+
+/** 將 Prisma Subscriber row 轉成 application aggregate。 */
 export function toSubscriberRecord(row: SubscriberRow): SubscriberRecord {
-  return { id: row.id, name: row.name, email: row.email, createdAt: row.createdAt };
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    status: row.status,
+    requestedAt: row.requestedAt,
+    confirmedAt: row.confirmedAt,
+    lastUnsubscribedAt: row.lastUnsubscribedAt,
+    consentNoticeVersion: row.consentNoticeVersion,
+    confirmationCredential: toCredential("confirmation", {
+      tokenHash: row.confirmationTokenHash,
+      nonce: row.confirmationNonce,
+      issuedAt: row.confirmationIssuedAt,
+      expiresAt: row.confirmationExpiresAt,
+      deliveryRequestedAt: row.confirmationDeliveryRequestedAt,
+    }),
+    managementCredential: toCredential("management", {
+      tokenHash: row.managementTokenHash,
+      nonce: row.managementNonce,
+      issuedAt: row.managementIssuedAt,
+      expiresAt: row.managementExpiresAt,
+      deliveryRequestedAt: row.managementDeliveryRequestedAt,
+    }),
+    createdAt: row.createdAt,
+  };
+}
+
+/** 將 application aggregate 攤平成 Prisma create/update 的安全資料。 */
+export function toSubscriberPersistenceData(record: SubscriberRecord) {
+  return {
+    name: record.name,
+    email: record.email,
+    status: record.status,
+    requestedAt: record.requestedAt,
+    confirmedAt: record.confirmedAt,
+    lastUnsubscribedAt: record.lastUnsubscribedAt,
+    consentNoticeVersion: record.consentNoticeVersion,
+    confirmationTokenHash: record.confirmationCredential?.tokenHash ?? null,
+    confirmationNonce: record.confirmationCredential?.nonce ?? null,
+    confirmationIssuedAt: record.confirmationCredential?.issuedAt ?? null,
+    confirmationExpiresAt: record.confirmationCredential?.expiresAt ?? null,
+    confirmationDeliveryRequestedAt: record.confirmationCredential?.deliveryRequestedAt ?? null,
+    managementTokenHash: record.managementCredential?.tokenHash ?? null,
+    managementNonce: record.managementCredential?.nonce ?? null,
+    managementIssuedAt: record.managementCredential?.issuedAt ?? null,
+    managementExpiresAt: record.managementCredential?.expiresAt ?? null,
+    managementDeliveryRequestedAt: record.managementCredential?.deliveryRequestedAt ?? null,
+    createdAt: record.createdAt,
+  };
 }

@@ -1,0 +1,59 @@
+import "server-only";
+
+import type { TransactionalEmailSender } from "../../application/ports";
+
+/** Resend 交易信請求的逾時上限。 */
+export const RESEND_SEND_TIMEOUT_MS = 5_000;
+
+/** Resend adapter 所需的 server-only transport 設定。 */
+export type ResendEmailConfig = Readonly<{
+  apiKey: string;
+  from: string;
+  replyTo: string;
+}>;
+
+/** 建立原生 fetch 的 Resend REST adapter。 */
+export function createResendTransactionalEmailSender(
+  config: ResendEmailConfig,
+  deps: {
+    fetch?: typeof globalThis.fetch;
+    timeoutSignal?: (milliseconds: number) => AbortSignal;
+    warn?: (event: string, context: Readonly<Record<string, string | number>>) => void;
+  } = {}
+): TransactionalEmailSender {
+  const fetch = deps.fetch ?? globalThis.fetch;
+  const timeoutSignal = deps.timeoutSignal ?? ((milliseconds: number) => AbortSignal.timeout(milliseconds));
+  const warn = deps.warn ?? (() => undefined);
+
+  return {
+    async send(message) {
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${config.apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: config.from,
+            to: [message.to],
+            reply_to: config.replyTo,
+            subject: message.subject,
+            html: message.html,
+            text: message.text,
+          }),
+          signal: timeoutSignal(RESEND_SEND_TIMEOUT_MS),
+        });
+
+        if (!response.ok) {
+          warn("newsletter.email.provider_failure", { code: "HTTP_ERROR", status: response.status });
+          return { status: "failed" };
+        }
+        return { status: "sent" };
+      } catch {
+        warn("newsletter.email.provider_failure", { code: "NETWORK_ERROR" });
+        return { status: "failed" };
+      }
+    },
+  };
+}

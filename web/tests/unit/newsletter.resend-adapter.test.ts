@@ -1,0 +1,96 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  RESEND_SEND_TIMEOUT_MS,
+  createResendTransactionalEmailSender,
+} from "@/modules/newsletter/infrastructure/email/resend.adapter";
+
+const CONFIG = {
+  apiKey: "re_secret_key",
+  from: "Lin Blog <newsletter@news.example.com>",
+  replyTo: "reply@example.com",
+};
+const MESSAGE = {
+  to: "reader@example.com",
+  subject: "確認訂閱",
+  html: "<p>確認</p>",
+  text: "確認",
+};
+
+function response(ok: boolean, status: number): Response {
+  return { ok, status } as Response;
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("Resend transactional Email adapter", () => {
+  it("sends the native REST payload with configured From and Reply-To", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200));
+    const sender = createResendTransactionalEmailSender(CONFIG, { fetch });
+
+    await sender.send(MESSAGE);
+
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.resend.com/emails",
+      expect.objectContaining({
+        method: "POST",
+        headers: { Authorization: "Bearer re_secret_key", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: CONFIG.from,
+          to: [MESSAGE.to],
+          reply_to: CONFIG.replyTo,
+          subject: MESSAGE.subject,
+          html: MESSAGE.html,
+          text: MESSAGE.text,
+        }),
+      })
+    );
+  });
+
+  it("uses a five-second abort timeout", async () => {
+    const signal = new AbortController().signal;
+    const timeoutSignal = vi.fn(() => signal);
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200));
+    const sender = createResendTransactionalEmailSender(CONFIG, { fetch, timeoutSignal });
+
+    await sender.send(MESSAGE);
+
+    expect(timeoutSignal).toHaveBeenCalledWith(RESEND_SEND_TIMEOUT_MS);
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal }));
+  });
+
+  it("maps a successful response to a fixed result without provider payload", async () => {
+    const sender = createResendTransactionalEmailSender(CONFIG, {
+      fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200)),
+    });
+
+    expect(await sender.send(MESSAGE)).toEqual({ status: "sent" });
+  });
+
+  it("maps non-2xx to failed and logs only a fixed code and status", async () => {
+    const warn = vi.fn();
+    const sender = createResendTransactionalEmailSender(CONFIG, {
+      fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(false, 422)),
+      warn,
+    });
+
+    expect(await sender.send(MESSAGE)).toEqual({ status: "failed" });
+    expect(warn).toHaveBeenCalledWith("newsletter.email.provider_failure", {
+      code: "HTTP_ERROR",
+      status: 422,
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(MESSAGE.to);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(CONFIG.apiKey);
+  });
+
+  it("maps network failure to failed without exposing the exception", async () => {
+    const warn = vi.fn();
+    const sender = createResendTransactionalEmailSender(CONFIG, {
+      fetch: vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("provider-payload-secret")),
+      warn,
+    });
+
+    expect(await sender.send(MESSAGE)).toEqual({ status: "failed" });
+    expect(warn).toHaveBeenCalledWith("newsletter.email.provider_failure", { code: "NETWORK_ERROR" });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("provider-payload-secret");
+  });
+});
