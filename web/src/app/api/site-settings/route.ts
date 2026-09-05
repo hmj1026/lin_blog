@@ -15,7 +15,7 @@ export async function PUT(request: Request) {
 
   try {
     const data = await request.json();
-    if (Object.hasOwn(data ?? {}, "newsletterEmailEnabled")) {
+    if (Object.hasOwn(data ?? {}, "newsletterEmailEnabled") || Object.hasOwn(data ?? {}, "newsletterRetentionDays")) {
       return jsonError("請使用訂閱管理設定寄信開關", 400);
     }
     if (Object.hasOwn(data ?? {}, "showNewsletter")) {

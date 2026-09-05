@@ -19,6 +19,7 @@ export const subscriberRetentionRepositoryPrisma: SubscriberRetentionRepository 
         FROM "Subscriber"
         WHERE "status" = 'PENDING'
           AND (("requestExpiresAt" IS NOT NULL AND "requestExpiresAt" <= ${params.now})
+            OR ("requestFirstAcceptedAt" IS NOT NULL AND "requestFirstAcceptedAt" <= ${legacyCutoff})
             OR ("requestExpiresAt" IS NULL AND "requestedAt" <= ${legacyCutoff}))
         ORDER BY "requestedAt" ASC, "id" ASC
         LIMIT ${boundedTake(params.take)}

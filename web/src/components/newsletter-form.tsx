@@ -357,6 +357,7 @@ export function NewsletterForm({ compact = false, available = true, deferred = f
           body: JSON.stringify({
             email: validation.value.email,
             captchaToken,
+            ...(isManagementRequest ? {} : { retentionDays }),
           }),
         }
       );

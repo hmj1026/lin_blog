@@ -1,12 +1,12 @@
 # Newsletter Double Opt-in 部署與維運 Runbook
 
-本文件是 Newsletter lifecycle 與 #59 無寄信收集的部署 SSOT。適用於 Email-first 的
+本文件是 Newsletter lifecycle 與 #59–#60 無寄信收集與保存政策的部署 SSOT。適用於 Email-first 的
 `PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含 campaign、批次寄信、一般個資刪除、
 bounce／complaint webhook 或 outbox。本變更取代 `add-newsletter-integration` 的立即訂閱、
 可識別重複 Email、GET mutation 與 CSV 匯出衝突契約。所有範例只使用 placeholder，正式值不得
 寫入版控或日誌。
 
-> #59 已提供獨立開關與無寄信收集；#60–#66 的可調保存政策、持久化傳輸、補寄與安全重試仍待後續交付。新增 key、開啟寄信或重啟不會自動處理累積名單。
+> #59–#60 已提供獨立開關、無寄信收集與可調保存政策；#61–#66 的持久化傳輸、補寄與安全重試仍待後續交付。新增 key、開啟寄信或重啟不會自動處理累積名單。
 
 ### 先收集、不寄信
 
@@ -14,7 +14,7 @@ bounce／complaint webhook 或 outbox。本變更取代 `add-newsletter-integrat
 
 收集需要正常 DB、真實 CAPTCHA 與限流；不要求 Resend key、From、Reply-To、privacy transport 信箱或 token secret。申請仍泛化 202，保存 PENDING；不簽 token、不呼叫 provider。寄信開啟但設定缺漏時仍採延後收集。
 
-延後新申請鎖定 180 天政策及絕對期限，重複提交不延長；一般線上／legacy 仍維持 30 天。舊 PENDING 只有讀者依新版說明重提後才記錄延後來源與聲明，原期限不延長；CONFIRMED 不降級。公開表單與 `/privacy` 提供 `/#footer-contact` 聯絡入口；未確認不收文章通知。
+在訂閱服務設定輸入 30–365 的整數保存天數（預設 180）。延後新申請鎖定當時政策及絕對期限，重複提交不延長；一般線上／legacy 仍維持 30 天。舊 PENDING 只有讀者依新版說明重提後才記錄延後來源與聲明，原期限不延長；CONFIRMED 不降級。公開表單與 `/privacy` 提供 `/#footer-contact` 聯絡入口；未確認不收文章通知。
 
 新管理信申請在寄信關閉／未就緒時不可用；已有有效確認、管理或取消憑證仍可使用。確認時同時檢查 token 與當輪申請期限。
 
@@ -68,7 +68,7 @@ SELECT count(*) FROM "Subscriber" WHERE "confirmedAt" IS NOT NULL;
 
 後續 #59 additive migrations 新增可為 NULL 的輪次快照、預設關閉的寄信開關，以及僅 ADMIN 的 configure 權限；不修改原 lifecycle migration、不替 legacy 回填補寄資格。
 
-第一輪 retention 執行前，legacy／一般線上 `PENDING` 會從原始 `requestedAt` 起保存 30 天；延後新申請則依當輪 180 天絕對期限清理，
+第一輪 retention 執行前，legacy／一般線上 `PENDING` 會從原始 `requestedAt` 起保存 30 天；延後新申請則依當輪政策快照的絕對期限清理；若已有首次 provider 接受時間，另以首次接受後 30 天為上限，取較早者，
 重送確認信不得延長此期限。不得對轉換資料批次寄送確認信。
 
 ## 4. 每 5 分鐘 Maintenance Cron
@@ -98,7 +98,7 @@ sudo /bin/bash -c 'set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/pro
 ```
 
 端點以 `Authorization: Bearer <CRON_SECRET>` 驗證，secret 不得放 URL。未設定時回 500，錯誤 secret
-回 401。每次執行以共同 clock 處理排程文章、365 天 audit purge、依當輪 30／180 天期限的 pending purge 與過期
+回 401。每次執行以共同 clock 處理排程文章、365 天 audit purge、依當輪期限快照的 pending purge 與過期
 credential cleanup；工作互相隔離，response/log 只含 aggregate counts 與固定 failed job 代號。
 
 監看 `/var/log/lin-blog-maintenance.log` 與 `maintenance.run_complete`；若最近成功時間超過 10 分鐘，

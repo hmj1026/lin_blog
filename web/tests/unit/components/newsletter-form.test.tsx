@@ -175,7 +175,7 @@ describe("NewsletterForm", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/newsletter/subscribe");
     const body = JSON.parse((init as RequestInit).body as string);
-    expect(body).toEqual({ email: "ada@example.com", captchaToken: "captcha-token" });
+    expect(body).toEqual({ email: "ada@example.com", captchaToken: "captcha-token", retentionDays: 180 });
   });
 
   it("reuses the same Email/CAPTCHA form for a non-enumerating management-link request", async () => {

@@ -1,5 +1,6 @@
 import { NewsletterForm } from "@/components/newsletter-form";
 import { getNewsletterAcquisitionState } from "@/modules/newsletter";
+import { siteSettingsUseCases } from "@/modules/site-settings";
 
 type NewsletterAcquisitionProps = {
   /** 使用適合文章側欄的緊湊版型。 */
@@ -19,15 +20,19 @@ export async function NewsletterAcquisition({
   className,
 }: NewsletterAcquisitionProps) {
   let state: Awaited<ReturnType<typeof getNewsletterAcquisitionState>> = "unavailable";
+  let retentionDays: number | undefined;
   try {
     state = await getNewsletterAcquisitionState();
+    if (state === "available" || state === "deferred") {
+      retentionDays = (await siteSettingsUseCases.getNewsletterSettings()).newsletterRetentionDays;
+    }
   } catch {
     state = "unavailable";
   }
 
   if (state === "hidden") return null;
 
-  const form = <NewsletterForm compact={compact} available={state === "available" || state === "deferred"} deferred={state === "deferred"} />;
+  const form = <NewsletterForm compact={compact} available={state === "available" || state === "deferred"} deferred={state === "deferred"} retentionDays={retentionDays} />;
   return className ? (
     <section className={className} aria-label="Newsletter 訂閱">
       {form}

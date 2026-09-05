@@ -88,6 +88,7 @@ async function resolveCurrentAcquisitionRuntime() {
   const settings = await siteSettingsUseCases.getNewsletterSettings();
   return {
     collectionEnabled: settings.showNewsletter,
+    retentionDays: settings.newsletterRetentionDays,
     email: resolveProductionNewsletterConfig(settings.newsletterEmailEnabled),
   };
 }
@@ -124,6 +125,7 @@ export const newsletterUseCases = createNewsletterUseCases({
     const runtime = await resolveCurrentAcquisitionRuntime();
     if (!runtime.collectionEnabled) return null;
     return {
+      deferredRetentionDays: runtime.retentionDays,
       delivery: runtime.email.available
         ? { siteUrl: runtime.email.config.siteUrl, privacyEmail: runtime.email.config.privacyEmail }
         : null,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_DEFERRED_RETENTION_DAYS, deferredRetentionDaysSchema } from "@/modules/newsletter/application/retention-policy";
 import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-setting.schema";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { DEFAULT_SITE_SETTING_KEY } from "../domain";
@@ -23,6 +24,7 @@ const safeCache = <T extends (...args: any[]) => any>(fn: T): T => {
 const newsletterSettingsSchema = z.object({
   showNewsletter: z.boolean().optional(),
   newsletterEmailEnabled: z.boolean().optional(),
+  newsletterRetentionDays: deferredRetentionDaysSchema.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "請提供要修改的設定");
 
 export type SiteSettingsUseCases = ReturnType<typeof createSiteSettingsUseCases>;
@@ -54,6 +56,7 @@ const defaultRecord: SiteSettingRecord = {
   communityDesc: null,
   showNewsletter: false,
   newsletterEmailEnabled: false,
+  newsletterRetentionDays: DEFAULT_DEFERRED_RETENTION_DAYS,
   newsletterTitle: null,
   newsletterDesc: null,
   showContact: false,
@@ -95,6 +98,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
       return {
         showNewsletter: settings?.showNewsletter === true,
         newsletterEmailEnabled: settings?.newsletterEmailEnabled === true,
+        newsletterRetentionDays: settings?.newsletterRetentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS,
       };
     },
 
@@ -108,6 +112,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
       return {
         showNewsletter: settings.showNewsletter,
         newsletterEmailEnabled: settings.newsletterEmailEnabled,
+        newsletterRetentionDays: settings.newsletterRetentionDays,
       };
     },
 

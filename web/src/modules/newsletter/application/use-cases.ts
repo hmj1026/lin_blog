@@ -59,7 +59,7 @@ export type UnsubscribeResult = { status: "unsubscribed" } | { status: "invalid-
 /** 完整寄信設定解析後，application 需要的非秘密文案設定。 */
 export type NewsletterEmailContext = Readonly<{ siteUrl: string; privacyEmail: string }>;
 /** 收集可用時仍允許寄信未就緒；null acquisition 代表停止收集。 */
-export type NewsletterAcquisitionConfig = Readonly<{ delivery: NewsletterEmailContext | null }>;
+export type NewsletterAcquisitionConfig = Readonly<{ delivery: NewsletterEmailContext | null; deferredRetentionDays?: number }>;
 
 function clampPage(page: number | undefined): number {
   if (!Number.isFinite(page)) return 1;
@@ -78,6 +78,7 @@ function createPendingSubscriber(input: {
   now: Date;
   requestId: string;
   deferred: boolean;
+  retentionDays: number;
   lastUnsubscribedAt?: Date | null;
   createdAt?: Date;
 }): SubscriberRecord {
@@ -97,8 +98,8 @@ function createPendingSubscriber(input: {
       id: input.requestId,
       source: input.deferred ? "DEFERRED" : "ONLINE",
       noticeVersion: input.deferred ? DEFERRED_NOTICE_VERSION : NEWSLETTER_CONSENT_NOTICE_VERSION,
-      retentionDays: input.deferred ? DEFAULT_DEFERRED_RETENTION_DAYS : ONLINE_RETENTION_DAYS,
-      expiresAt: new Date(input.now.getTime() + (input.deferred ? DEFAULT_DEFERRED_RETENTION_DAYS : ONLINE_RETENTION_DAYS) * REQUEST_DAY_MS),
+      retentionDays: input.deferred ? input.retentionDays : ONLINE_RETENTION_DAYS,
+      expiresAt: new Date(input.now.getTime() + (input.deferred ? input.retentionDays : ONLINE_RETENTION_DAYS) * REQUEST_DAY_MS),
       firstAcceptedAt: null,
     },
   };
@@ -204,6 +205,7 @@ export function createNewsletterUseCases(deps: {
     /** Email-only 訂閱申請；所有既有狀態都收斂為相同 accepted 語意。 */
     async subscribe(input: {
       email: string;
+      retentionDays?: number;
       captchaToken?: string | null;
       sourceKey: string;
       hostname?: string;
@@ -214,6 +216,9 @@ export function createNewsletterUseCases(deps: {
       const now = deps.now();
       const createId = deps.createId();
       const requestId = deps.createId();
+      const policyDays = validated.config.deferredRetentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS;
+      // 客戶端只能縮短保存承諾，不能覆寫伺服器政策或取得補寄資格。
+      const retentionDays = Math.min(policyDays, input.retentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS);
       const persisted = await deps.writeRepo.transactByEmail<{ token: string | null }>({
         email: validated.email,
         createId,
@@ -227,7 +232,7 @@ export function createNewsletterUseCases(deps: {
 
           let pending =
             !existing
-              ? createPendingSubscriber({ id: createId, email: validated.email, now, requestId, deferred: !validated.config.delivery })
+              ? createPendingSubscriber({ id: createId, email: validated.email, now, requestId, deferred: !validated.config.delivery, retentionDays })
               : existing.status === "UNSUBSCRIBED"
                 ? createPendingSubscriber({
                     id: existing.id,
@@ -235,6 +240,7 @@ export function createNewsletterUseCases(deps: {
                     now,
                     requestId,
                     deferred: !validated.config.delivery,
+                    retentionDays,
                     createdAt: existing.createdAt,
                     lastUnsubscribedAt: existing.lastUnsubscribedAt,
                   })

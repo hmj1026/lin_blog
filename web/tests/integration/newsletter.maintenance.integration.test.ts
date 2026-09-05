@@ -18,6 +18,17 @@ describe("Newsletter maintenance integration", () => {
   afterAll(async () => prisma.$disconnect());
   beforeEach(async () => truncateAll(prisma));
 
+  it("purges at first acceptance plus 30 days even when the stored original deadline is later", async () => {
+    await prisma.subscriber.create({ data: {
+      id: "accepted", email: "accepted@example.test", requestedAt: new Date("2026-03-09T12:00:00Z"),
+      requestId: "accepted-round", requestSource: "DEFERRED", requestNoticeVersion: "2026-09-05-deferred-v1",
+      requestRetentionDays: 365, requestExpiresAt: new Date("2027-03-09T12:00:00Z"),
+      requestFirstAcceptedAt: new Date("2026-08-06T12:00:00Z"),
+    } });
+    expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: new Date(NOW.getTime() - 1), take: 50 })).toBe(0);
+    expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: NOW, take: 50 })).toBe(1);
+  });
+
   it("retains deferred requests past 30 days and purges them exactly at their promised deadline", async () => {
     await prisma.subscriber.create({ data: {
       id: "deferred", email: "deferred@example.test", requestedAt: new Date("2026-03-09T12:00:00Z"),

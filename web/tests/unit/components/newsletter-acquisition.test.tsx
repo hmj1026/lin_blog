@@ -3,6 +3,8 @@ import { render, screen } from "@testing-library/react";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { getNewsletterAcquisitionState } from "@/modules/newsletter";
 
+vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: { getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
+
 vi.mock("@/modules/newsletter", () => ({
   getNewsletterAcquisitionState: vi.fn(),
 }));

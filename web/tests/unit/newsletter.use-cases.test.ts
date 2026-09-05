@@ -105,6 +105,7 @@ function setup(options: {
   captcha?: { ok: true } | { ok: false; reason: "invalid-token" | "not-configured" };
   available?: boolean;
   emailAvailable?: boolean;
+  retentionDays?: number;
   nonces?: readonly number[];
   listRepo?: Record<string, unknown>;
   retentionRepo?: import("@/modules/newsletter/application/ports").SubscriberRetentionRepository;
@@ -137,7 +138,7 @@ function setup(options: {
       return options.available === false
         ? null
         : options.emailAvailable === false
-          ? { delivery: null }
+          ? { delivery: null, deferredRetentionDays: options.retentionDays ?? 180 }
           : { delivery: { siteUrl: "https://example.com", privacyEmail: "privacy@example.com" } };
     },
   } as never);
@@ -152,6 +153,26 @@ const REQUEST = {
 };
 
 describe("Newsletter subscribe use case", () => {
+  it.each([30, 180, 365])("snapshots the current %s-day policy without extending repeated submissions", async (days) => {
+    const first = setup({ emailAvailable: false, retentionDays: days });
+    await first.useCases.subscribe({ ...REQUEST, retentionDays: days });
+    expect(first.repository.current?.request?.expiresAt).toEqual(new Date(NOW.getTime() + days * 86_400_000));
+    const second = setup({ initial: first.repository.current, emailAvailable: false, retentionDays: 365, now: new Date(NOW.getTime() + 86_400_000) });
+    await second.useCases.subscribe(REQUEST);
+    expect(second.repository.current?.request).toEqual(first.repository.current?.request);
+  });
+
+  it("does not exceed the policy shown in a form rendered before a longer setting", async () => {
+    const { useCases, repository } = setup({ emailAvailable: false, retentionDays: 365 });
+    await useCases.subscribe({ ...REQUEST, retentionDays: 180 });
+    expect(repository.current?.request?.retentionDays).toBe(180);
+  });
+
+  it("preserves the 180-day promise of a pre-upgrade form without a retention field", async () => {
+    const { useCases, repository } = setup({ emailAvailable: false, retentionDays: 365 });
+    await useCases.subscribe(REQUEST);
+    expect(repository.current?.request?.retentionDays).toBe(180);
+  });
   it("does not renew an expired request while waiting for retention cleanup", async () => {
     const { useCases, repository } = setup({ initial: record("PENDING", { requestedAt: new Date("2026-08-01T00:00:00Z") }) });
     expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted", delivery: null });

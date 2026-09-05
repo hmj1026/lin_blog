@@ -59,6 +59,10 @@ describe("POST /api/newsletter/subscribe", () => {
   });
 
   it.each([
+    [{ ...VALID_BODY, retentionDays: 29 }],
+    [{ ...VALID_BODY, retentionDays: 366 }],
+    [{ ...VALID_BODY, retentionDays: 180.5 }],
+    [{ ...VALID_BODY, retentionDays: "180" }],
     [{ email: 123, captchaToken: "token" }],
     [{ email: "reader@example.com" }],
     [{ email: `${"a".repeat(250)}@a.com`, captchaToken: "token" }],

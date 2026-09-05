@@ -33,6 +33,7 @@ export type SiteSettingRecord = {
   // Newsletter
   showNewsletter: boolean;
   newsletterEmailEnabled: boolean;
+  newsletterRetentionDays: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
   // Contact

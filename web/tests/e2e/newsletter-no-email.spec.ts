@@ -10,11 +10,11 @@ test.describe.configure({ mode: "serial" });
 test.describe("Newsletter without email transport", () => {
   const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
   const email = `no-email-${randomUUID()}@example.test`;
-  let original: { showNewsletter: boolean; newsletterEmailEnabled: boolean };
+  let original: { showNewsletter: boolean; newsletterEmailEnabled: boolean; newsletterRetentionDays: number };
 
   test.beforeAll(async () => {
-    original = await prisma.siteSetting.findUniqueOrThrow({ where: { key: "default" }, select: { showNewsletter: true, newsletterEmailEnabled: true } });
-    await prisma.siteSetting.update({ where: { key: "default" }, data: { showNewsletter: true, newsletterEmailEnabled: false } });
+    original = await prisma.siteSetting.findUniqueOrThrow({ where: { key: "default" }, select: { showNewsletter: true, newsletterEmailEnabled: true, newsletterRetentionDays: true } });
+    await prisma.siteSetting.update({ where: { key: "default" }, data: { showNewsletter: true, newsletterEmailEnabled: false, newsletterRetentionDays: 180 } });
   });
   test.afterAll(async () => {
     await prisma.subscriber.deleteMany({ where: { email } });
@@ -42,10 +42,14 @@ test.describe("Newsletter without email transport", () => {
     await expect(page.getByText(email, { exact: true }).first()).toBeVisible();
     const panel = page.getByRole("region", { name: "訂閱服務設定" });
     await panel.getByRole("checkbox", { name: "允許寄送訂閱服務信件" }).check();
+    await panel.getByRole("spinbutton", { name: "延後申請保存天數" }).fill("365");
     await panel.getByRole("button", { name: "儲存訂閱設定" }).click();
     await expect(panel.getByRole("status")).toHaveText("訂閱設定已儲存");
     await gotoSettled(page, "/");
-    await expect(page.getByRole("region", { name: "Newsletter 訂閱" })).toContainText("180 天");
+    await expect(page.getByRole("region", { name: "Newsletter 訂閱" })).toContainText("365 天");
+    await gotoSettled(page, "/privacy");
+    await expect(page.locator("article")).toContainText("目前最多保存 365 天");
+    expect((await prisma.subscriber.findUniqueOrThrow({ where: { email } })).requestRetentionDays).toBe(180);
     await gotoSettled(page, "/admin/posts");
     await expect(page.getByRole("heading", { name: /文章/ }).first()).toBeVisible();
   });

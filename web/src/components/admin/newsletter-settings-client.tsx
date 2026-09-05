@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import type { SiteSettingRecord } from "@/modules/site-settings";
+import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "@/modules/newsletter/client";
 
-type Settings = Pick<SiteSettingRecord, "showNewsletter" | "newsletterEmailEnabled">;
+type Settings = Pick<SiteSettingRecord, "showNewsletter" | "newsletterEmailEnabled" | "newsletterRetentionDays">;
 type Props = { initialSettings: Settings; canConfigure: boolean };
 
 /** 訂閱管理中的獨立開關；伺服器再次驗證權限，表單只提交變更欄位。 */
@@ -16,17 +17,22 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const [saved, setSaved] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(null);
-  const changed = settings.showNewsletter !== saved.showNewsletter || settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled;
+  const changed = settings.showNewsletter !== saved.showNewsletter || settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled || settings.newsletterRetentionDays !== saved.newsletterRetentionDays;
 
   /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
   async function save() {
     if (!canConfigure || saving || !changed) return;
+    if (!Number.isInteger(settings.newsletterRetentionDays) || settings.newsletterRetentionDays < MIN_DEFERRED_RETENTION_DAYS || settings.newsletterRetentionDays > MAX_DEFERRED_RETENTION_DAYS) {
+      setFeedback({ tone: "error", message: "保存天數必須是 30–365 天的整數" });
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     try {
       const payload: Partial<Settings> = {};
       if (settings.showNewsletter !== saved.showNewsletter) payload.showNewsletter = settings.showNewsletter;
       if (settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled) payload.newsletterEmailEnabled = settings.newsletterEmailEnabled;
+      if (settings.newsletterRetentionDays !== saved.newsletterRetentionDays) payload.newsletterRetentionDays = settings.newsletterRetentionDays;
       const response = await fetch("/api/admin/subscribers/settings", {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
@@ -55,6 +61,11 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
         <input type="checkbox" checked={settings.newsletterEmailEnabled} onChange={(event) => setSettings({ ...settings, newsletterEmailEnabled: event.target.checked })} />
         允許寄送訂閱服務信件
       </label>
+      <label className="block space-y-2 text-sm text-primary">
+        <span>延後申請保存天數</span>
+        <input type="number" min={MIN_DEFERRED_RETENTION_DAYS} max={MAX_DEFERRED_RETENTION_DAYS} step={1} value={Number.isNaN(settings.newsletterRetentionDays) ? "" : settings.newsletterRetentionDays} onChange={(event) => setSettings({ ...settings, newsletterRetentionDays: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-line bg-transparent px-3" />
+      </label>
+      <p className="text-sm text-base-300">30–365 天，只影響新申請；不會延長既有輪次的保存期限。</p>
     </fieldset>
     <p className="text-sm leading-6 text-base-300 dark:text-base-600">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。</p>
     {canConfigure ? <Button type="button" onClick={save} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}

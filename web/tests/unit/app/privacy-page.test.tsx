@@ -5,6 +5,8 @@ import { PRIVACY_NOTICE } from "@/content/privacy-notice";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
 import { env } from "@/env";
 
+vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: { getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
+
 vi.mock("@/env", () => ({
   env: {
     NEWSLETTER_PRIVACY_EMAIL: "privacy@example.test",
@@ -15,22 +17,22 @@ vi.mock("@/env", () => ({
 }));
 
 describe("Privacy page", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     env.NEWSLETTER_PRIVACY_EMAIL = "privacy@example.test";
     env.NEXT_PUBLIC_GA_ID = undefined;
     env.NEXT_PUBLIC_GTM_ID = undefined;
     env.NEXT_PUBLIC_FB_PIXEL_ID = undefined;
   });
 
-  it("provides site contact without requiring a transport privacy mailbox", () => {
+  it("provides site contact without requiring a transport privacy mailbox", async () => {
     env.NEWSLETTER_PRIVACY_EMAIL = undefined;
-    render(<PrivacyPage />);
+    render(await PrivacyPage());
     expect(screen.getByRole("link", { name: "聯絡本站" })).toHaveAttribute("href", "/#footer-contact");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("is a public responsive document with source-controlled metadata", () => {
-    const { container } = render(<PrivacyPage />);
+  it("is a public responsive document with source-controlled metadata", async () => {
+    const { container } = render(await PrivacyPage());
 
     expect(screen.getByRole("heading", { level: 1, name: "隱私權說明" })).toBeInTheDocument();
     expect(container.querySelector("article.section-shell")).toBeInTheDocument();
@@ -39,15 +41,15 @@ describe("Privacy page", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
-  it("uses the Newsletter domain consent version as the disclosure SSOT", () => {
-    render(<PrivacyPage />);
+  it("uses the Newsletter domain consent version as the disclosure SSOT", async () => {
+    render(await PrivacyPage());
 
     expect(PRIVACY_NOTICE.newsletterConsentVersion).toBe(NEWSLETTER_CONSENT_NOTICE_VERSION);
     expect(screen.getByText(`Newsletter 同意聲明版本：${NEWSLETTER_CONSENT_NOTICE_VERSION}`)).toBeInTheDocument();
   });
 
-  it("discloses actual Newsletter collection, lifecycle, processor, retention, and choices", () => {
-    const { container } = render(<PrivacyPage />);
+  it("discloses actual Newsletter collection, lifecycle, processor, retention, and choices", async () => {
+    const { container } = render(await PrivacyPage());
 
     for (const text of [
       /先收集 Email/,
@@ -55,6 +57,7 @@ describe("Privacy page", () => {
       /選填姓名/,
       /Resend/,
       /30 天/,
+      /365 天/,
       /防止誤寄/,
       /最多每週一次/,
       /不含廣告、第三方推廣或資料販售/,
@@ -68,8 +71,8 @@ describe("Privacy page", () => {
     );
   });
 
-  it("covers local analytics, Google reCAPTCHA, sessions, security audit, and monitored contact", () => {
-    render(<PrivacyPage />);
+  it("covers local analytics, Google reCAPTCHA, sessions, security audit, and monitored contact", async () => {
+    render(await PrivacyPage());
 
     expect(screen.getByRole("heading", { name: "站內分析" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Google reCAPTCHA" })).toBeInTheDocument();
@@ -81,18 +84,18 @@ describe("Privacy page", () => {
     );
   });
 
-  it("names only analytics integrations enabled in the current deployment", () => {
+  it("names only analytics integrations enabled in the current deployment", async () => {
     env.NEXT_PUBLIC_GA_ID = "G-TEST";
     env.NEXT_PUBLIC_FB_PIXEL_ID = "PIXEL-TEST";
 
-    const { rerender } = render(<PrivacyPage />);
+    const { rerender } = render(await PrivacyPage());
 
     expect(screen.getByText(/此部署另啟用：Google Analytics、Meta Pixel/)).toBeInTheDocument();
     expect(screen.queryByText(/Google Tag Manager/)).not.toBeInTheDocument();
 
     env.NEXT_PUBLIC_GA_ID = undefined;
     env.NEXT_PUBLIC_FB_PIXEL_ID = undefined;
-    rerender(<PrivacyPage />);
+    rerender(await PrivacyPage());
     expect(screen.getByText(/此部署目前未啟用額外的第三方分析整合/)).toBeInTheDocument();
   });
 });

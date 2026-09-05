@@ -130,7 +130,7 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken}`。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時暫保留 response 後 best-effort 寄信 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken,retentionDays?}`，可選保存上限為 30–365 整數且只能縮短伺服器政策；缺省時另以舊表單的 180 天為上限。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時暫保留 response 後 best-effort 寄信 | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/confirm` | body `{token,name?}`；持有效 confirmation token 明確確認，姓名只在此選填；有效重播維持成功 | Public |
 | POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；寄信就緒時泛化 `202`，只有目前 `CONFIRMED` 才於 response 後寄短效管理信；收集或寄信關閉／未就緒回泛化 `503` | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/unsubscribe` | body `{token}`；持有效 management token 明確取消；不受招募開關或 Email provider availability 阻擋 | Public |
@@ -148,11 +148,11 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 |------|------|------|------|
 | GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
 
-| GET | `/api/admin/subscribers/settings` | 讀取 `showNewsletter` 與 `newsletterEmailEnabled`；禁止共用快取 | `subscribers:view` |
-| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON `{showNewsletter?:boolean,newsletterEmailEnabled?:boolean}`，至少一欄；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
+| GET | `/api/admin/subscribers/settings` | 讀取 `showNewsletter`、`newsletterEmailEnabled` 與 `newsletterRetentionDays`；禁止共用快取 | `subscribers:view` |
+| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON `{showNewsletter?:boolean,newsletterEmailEnabled?:boolean,newsletterRetentionDays?:number}`，至少一欄；保存天數限 30–365 整數、預設 180；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
 
-寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
-延後新申請保存伺服器輪次、來源、聲明版本、180 天政策快照與絕對期限；同輪重送不延長期限，legacy／一般線上維持 30 天。切換開關、填 key 或重啟不自動補寄。
+寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
+延後新申請保存伺服器輪次、來源、聲明版本、當時保存天數政策快照與絕對期限；同輪重送不延長期限，legacy／一般線上維持 30 天；首次 provider 接受後另以 30 天為上限，與原期限取較早者。切換開關、填 key 或重啟不自動補寄。
 
 `status` 的合法值為 `PENDING | CONFIRMED | UNSUBSCRIBED`；非法或缺省值回到 `CONFIRMED`。
 
