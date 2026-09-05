@@ -9,6 +9,9 @@
 | [0001](0001-use-clean-architecture.md) | 採用 Clean Architecture | ✅ 已採納 | 2024-01 |
 | [0002](0002-use-prisma-orm.md) | 使用 Prisma ORM | ✅ 已採納 | 2024-01 |
 | [0003](0003-eslint-enforce-architecture.md) | ESLint 強制架構規則 | ✅ 已採納 | 2024-01 |
+| [0004](0004-newsletter-double-opt-in.md) | Newsletter 採用 Double Opt-in 同意生命週期 | ✅ 已採納 | 2026-09 |
+| [0005](0005-newsletter-token-fragment-post.md) | Newsletter 憑證使用 URL fragment 與 POST | ✅ 已採納 | 2026-09 |
+| [0006](0006-newsletter-post-response-email-delivery.md) | Newsletter 於回應後寄送服務信件 | ✅ 已採納 | 2026-09 |
 
 ## ADR 格式
 

@@ -76,6 +76,20 @@ A violation fails the build, not just lint.
 - `web/src/data/posts.ts` is dead sample data (zero importers) — real content is in Postgres via the posts module.
 - Soft deletes (`deletedAt`) everywhere; respect `isReadablePost` and category/tag filters in read paths.
 
+## Agent skills
+
+### Issue tracker
+
+議題追蹤使用 GitHub Issues；讀取或操作議題前，先讀 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+使用五個標準分類標籤；分類議題前，先讀 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+採用 single-context；探索領域或架構前，先讀 `docs/agents/domain.md`。
+
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 

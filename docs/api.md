@@ -130,7 +130,15 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/newsletter/subscribe` | 公開訂閱端點；request body `{name, email, captchaToken}`；回應 200 成功（首次與重複訂閱回應相同，不揭露 Email 是否已訂閱）、400 欄位或 CAPTCHA 驗證失敗（泛化訊息）、429 過於頻繁（含 `Retry-After` header）、500 伺服器錯誤 | Public（限流） |
+| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken}`。接受時固定 `202`，不揭露 Email 狀態；寄確認信於 response 後 best-effort 執行 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/confirm` | body `{token,name?}`；持有效 confirmation token 明確確認，姓名只在此選填；有效重播維持成功 | Public |
+| POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；固定 `202`，只有目前 `CONFIRMED` 才於 response 後寄短效管理信 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/unsubscribe` | body `{token}`；持有效 management token 明確取消；不受招募開關或 Email provider availability 阻擋 | Public |
+
+申請／管理申請的狀態碼矩陣為 `202` accepted、`400` 輸入或 CAPTCHA 不合法、`429` 限流
+（含 `Retry-After`）、`500` 非預期錯誤、`503` 功能已開啟但必要設定不完整。所有公開失敗訊息均泛化。
+確認與管理連結把 token 放在 Email URL fragment（`#token`）；fragment 不會進 HTTP request，頁面在
+client 讀取後立即清除，且只在使用者明確操作時以 POST body 送出。四個端點都不以 GET mutation。
 
 ---
 
@@ -138,7 +146,9 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/admin/subscribers` | 取得訂閱者名單（分頁 + 姓名/Email 搜尋）；query 參數 `q`（同時比對姓名與 Email，不分大小寫）、`page`（預設 1）、`pageSize`（預設 20，上限 50）；回傳 `{items:[{id,name,email,createdAt}], total, page, pageSize}`；未授權時不回傳任何訂閱者資料 | `subscribers:view`（預設僅 ADMIN） |
+| GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
+
+`status` 的合法值為 `PENDING | CONFIRMED | UNSUBSCRIBED`；非法或缺省值回到 `CONFIRMED`。
 
 ---
 
@@ -148,7 +158,7 @@
 |------|------|------|------|
 | GET | `/api/search` | 全站搜尋 | Public |
 | GET | `/api/nav` | 取得導覽列分類 | Public |
-| GET/POST | `/api/cron/publish-scheduled` | 發布排程文章（需帶 `Authorization: Bearer <CRON_SECRET>`；未設定 `CRON_SECRET` 一律拒絕） | Cron Secret |
+| GET/POST | `/api/cron/publish-scheduled` | 單一 maintenance orchestrator：排程文章、audit retention、逾期 pending 與 credential cleanup。需 `Authorization: Bearer <CRON_SECRET>`；回應只含 aggregate counts 與固定 failed job 代號 | Cron Secret |
 
 ---
 
