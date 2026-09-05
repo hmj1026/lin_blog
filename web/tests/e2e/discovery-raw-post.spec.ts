@@ -43,6 +43,7 @@ test.describe("discovery-raw-post", () => {
     const settings = (await settingsResponse.json()).data;
     originalShowNewsletter = settings.showNewsletter === true;
     const enableResponse = await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
       data: { showNewsletter: true },
     });
     expect(enableResponse.ok(), `啟用 Newsletter placement 失敗：${enableResponse.status()}`).toBeTruthy();
@@ -90,6 +91,7 @@ test.describe("discovery-raw-post", () => {
     const page = await context.newPage();
     await loginAsAdmin(page);
     await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
       data: { showNewsletter: originalShowNewsletter },
     });
     await context.close();

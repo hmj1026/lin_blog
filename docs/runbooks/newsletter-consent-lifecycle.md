@@ -1,12 +1,16 @@
 # Newsletter Double Opt-in 部署與維運 Runbook
 
-本文件是 Newsletter lifecycle 與 #59–#63 無寄信收集、保存政策、持久化傳輸、測試與安全重試的部署 SSOT。適用於 Email-first 的
-`PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含 campaign、批次寄信、一般個資刪除、
+本文件是 Newsletter lifecycle 與 #59–#65 無寄信收集、保存政策、持久化傳輸、測試、安全重試及延後確認補寄的部署 SSOT。適用於 Email-first 的
+`PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含文章 campaign、一般個資刪除、
 bounce／complaint webhook。本變更取代 `add-newsletter-integration` 的立即訂閱、
 可識別重複 Email、GET mutation 與 CSV 匯出衝突契約。所有範例只使用 placeholder，正式值不得
 寫入版控或日誌。
 
-> #59–#63 已提供獨立開關、無寄信收集、保存政策、持久化傳輸、管理者測試與安全重試；#64–#66 的補寄與完整上線驗收仍待後續交付。新增 key、開啟寄信或重啟不會自動處理累積名單。
+首次建立寄信服務請先閱讀 [從零建立 Newsletter 寄信服務](newsletter-email-setup.md)：
+包含 Resend 帳號、Cloudflare DNS、寄件與收件信箱、API key、reCAPTCHA、GitHub 建置設定、
+正式主機環境變數及真實收信驗證。完成設定準備後，再依本文件處理 migration 與啟用。
+
+> #59–#65 已提供獨立開關、無寄信收集、保存政策、持久化傳輸、管理者測試、安全重試、補寄預覽與手動批次。新增 key、開啟寄信或重啟不會自動處理累積名單。DNS、真實收信、staging restore 與正式切換仍須在目標環境依第 8 節取得證據。
 
 ### 先收集、不寄信
 
@@ -24,7 +28,8 @@ bounce／complaint webhook。本變更取代 `add-newsletter-integration` 的立
 
 - 透過部署 `/wizard` 或等效機密管理流程取得 Resend sending domain、
   `RESEND_API_KEY`、`NEWSLETTER_FROM_EMAIL`、`NEWSLETTER_REPLY_TO_EMAIL`、
-  `NEWSLETTER_PRIVACY_EMAIL` 與至少 32 字元的 `NEWSLETTER_TOKEN_SECRET`。
+  `NEWSLETTER_PRIVACY_EMAIL`、`NEWSLETTER_TEST_EMAIL`、至少 32 字元的
+  `NEWSLETTER_TOKEN_SECRET` 與獨立 `CRON_SECRET`。
 - Resend From 使用已驗證子網域；Reply-To 與 privacy mailbox 都有人監看，且 privacy mailbox
   與寄件地址不同。關閉 provider 的 open/click tracking，HTML 與 plain-text 測試信不得含
   tracking pixel 或使用者識別 query。
@@ -48,6 +53,53 @@ bounce／complaint webhook。本變更取代 `add-newsletter-integration` 的立
 4. 記錄資料庫備份檔的加密 checksum 與 restore 測試結果。這是復原證據，不代表可以把已清除的
    姓名重新寫回新生命週期。
 
+### 加密備份與隔離 restore 操作
+
+既有 `scripts/backup-db.sh` 只產生 gzip，不符合本次切換的加密要求。切換備份需在互動式 shell 使用已核准的 GnuPG，以 pinentry 輸入不記錄於 shell history 的 passphrase；輸出路徑必須位於限制存取的備份儲存。下列資料流不會把未加密 dump 寫到磁碟：
+
+```bash
+set -euo pipefail
+command -v gpg >/dev/null || { echo '缺少已核准的 gpg，停止切換' >&2; exit 1; }
+DB_CONTAINER=$(docker ps --format '{{.Names}}' | grep -E '(^|_)blog_db$' | head -n1)
+BACKUP_DIR=/var/backups/lin_blog-cutover
+BACKUP_PATH="$BACKUP_DIR/newsletter-precutover-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.gpg"
+sudo install -d -m 700 "$BACKUP_DIR"
+sudo chown "$(id -u):$(id -g)" "$BACKUP_DIR"
+docker exec "$DB_CONTAINER" sh -c 'exec pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+  | gzip \
+  | gpg --symmetric --cipher-algo AES256 --output "$BACKUP_PATH"
+chmod 600 "$BACKUP_PATH"
+test -s "$BACKUP_PATH"
+sha256sum "$BACKUP_PATH"
+```
+
+在 staging 主機使用相同 PostgreSQL major version 啟動不映射 host port、沒有外部網路的暫存容器；只把解密串流灌入該獨立 DB。不得把這段改成寫回來源 `blog_db`：
+
+```bash
+set -euo pipefail
+DB_CONTAINER=$(docker ps --format '{{.Names}}' | grep -E '(^|_)blog_db$' | head -n1)
+SOURCE_ROLE=$(docker exec "$DB_CONTAINER" printenv POSTGRES_USER)
+SOURCE_DB=$(docker exec "$DB_CONTAINER" printenv POSTGRES_DB)
+RESTORE_CONTAINER=lin-blog-newsletter-restore-check
+docker rm -f "$RESTORE_CONTAINER" >/dev/null 2>&1 || true
+docker run --detach --rm --name "$RESTORE_CONTAINER" --network none \
+  -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER="$SOURCE_ROLE" -e POSTGRES_DB="$SOURCE_DB" \
+  postgres:16-alpine
+trap 'docker rm -f "$RESTORE_CONTAINER" >/dev/null 2>&1 || true' EXIT
+until docker exec "$RESTORE_CONTAINER" pg_isready -U "$SOURCE_ROLE" -d "$SOURCE_DB" >/dev/null; do sleep 1; done
+gpg --decrypt "$BACKUP_PATH" \
+  | gunzip \
+  | docker exec -i "$RESTORE_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$SOURCE_ROLE" -d "$SOURCE_DB"
+docker exec -i "$RESTORE_CONTAINER" psql -v ON_ERROR_STOP=1 -U "$SOURCE_ROLE" -d "$SOURCE_DB" <<'SQL'
+SELECT count(*) AS subscriber_count FROM "Subscriber";
+SELECT count(*) FILTER (WHERE "name" IS NOT NULL) AS rows_with_name FROM "Subscriber";
+SQL
+docker rm -f "$RESTORE_CONTAINER"
+trap - EXIT
+```
+
+此處只查 legacy 已存在的欄位，讓尚未部署 lifecycle schema 的備份也能驗證。將 restore 的 `subscriber_count`／`rows_with_name` 與來源同時點 aggregate 比對，記錄 encrypted checksum、PostgreSQL image digest 與結果。刪除暫存容器不等於完成正式 restore；正式環境只保留加密備份，passphrase 由既有機密管理流程保存。
+
 ## 3. Migration 與 legacy 資料驗證
 
 部署 nullable-safe 程式與 additive migration，然後執行：
@@ -64,6 +116,8 @@ SELECT "status", count(*) FROM "Subscriber" GROUP BY "status" ORDER BY "status";
 SELECT count(*) FROM "Subscriber" WHERE "name" IS NOT NULL;
 SELECT count(DISTINCT "requestedAt") FROM "Subscriber";
 SELECT count(*) FROM "Subscriber" WHERE "confirmedAt" IS NOT NULL;
+SELECT count(*) AS delivery_jobs FROM "NewsletterDeliveryJob";
+SELECT count(*) AS backfill_batches FROM "NewsletterBackfillBatch";
 ```
 
 後續 #59 additive migrations 新增可為 NULL 的輪次快照、預設關閉的寄信開關，以及僅 ADMIN 的 configure 權限；不修改原 lifecycle migration、不替 legacy 回填補寄資格。
@@ -193,3 +247,37 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 6. 需要重試時在「寄送重試與核對」逐筆沿用 #63，不能換 key 全部重寄。暫停／取消不延後個資或工作清理。工作建立後立即移除預覽的讀者引用；清理工作時只留下批次狀態計數，沒有 Email、token 或輪次識別。
 
 `GET /api/admin/subscribers/backfill/batches` 需 view 權限，回傳最近 20 個 aggregate；帶 `id` 讀單筆。`POST` 需 send 與同源：`{"action":"start","previewId":"…"}` 或 `{"action":"pause|resume|cancel","id":"…"}`（action 必須擇一）。操作者由 session 取得。409 表示預覽／狀態或準備條件已改變，應重新整理，不以改 DB 的方式繞過。
+
+## 8. 正式切換檢核表
+
+每項證據都記錄執行環境、操作者、UTC 時間與結果；紀錄只放 aggregate、版本及固定代號。下列外部步驟尚未由本次本機實作執行，不能預先勾選或以單元測試代替。
+
+### 發行物與主機差異
+
+- [ ] 由已通過 CI 的 commit 建置 image，保存 commit SHA 與 registry `RepoDigest`；部署時以 immutable digest 選取 artifact，不只依 tag。
+- [ ] 將目標版本 `docker-compose.yml`／部署腳本與主機版本做 diff，確認 app 傳入 Newsletter、reCAPTCHA、`CRON_SECRET` 與 site URL 的 runtime／build-time 邊界；不得用舊主機 Compose 啟動新 image。
+- [ ] 記錄 `docker compose config` 的結構性差異，輸出前遮蔽 secret；確認資料庫仍不對公網開放，app 維持既有反向代理路徑。
+
+### 備份、schema 與舊資料
+
+- [ ] 在 staging 建立加密備份，保存限制存取的 checksum，實際 restore 到獨立資料庫並執行 aggregate 核對；正式切換前再建立同等級備份。備份不得進 Git、一般 log 或工單附件。
+- [ ] 停止舊 Newsletter 公開寫入後再取得 pre-migration counts；部署期間保持新舊程式都能讀取 additive／nullable schema，完成 migration 與新程式健康檢查後才恢復收集。
+- [ ] 明確記錄 legacy migration 固定把 `requestedAt` 設為 **2026-09-05 00:00:00 UTC**；原始 30 天期限為 **2026-10-05 00:00:00 UTC**。若切換已晚於期限，先取得保留／清除決策，不以修改既有 migration 或延後日期規避。
+- [ ] migration 後核對 status counts、姓名為零、唯一 `requestedAt` 數及 `confirmedAt` 為零；legacy 沒有延後聲明，不得進補寄預覽或批次。
+
+### Scheduler、服務準備與啟用
+
+- [ ] 將 app 與 `/etc/lin-blog/maintenance.env` 的 `CRON_SECRET` 設為同一個實際隨機值，限制檔案權限；確認 root crontab、`/etc/cron.d`、systemd timer 及外部 scheduler 沒有重複呼叫者。
+- [ ] 手動執行一次 maintenance，再觀察至少兩次每 5 分鐘排程；最近成功不得超過 10 分鐘，文章排程、保留清理及寄信工作須各自隔離。
+- [ ] 先在無寄信模式驗證主站、登入、文章、排程與後台，再依第 5 節完成受控 provider failure；實際寄送只用固定 `NEWSLETTER_TEST_EMAIL`。
+- [ ] 驗證 Resend 網域、DKIM／SPF／DMARC 與追蹤關閉。暫停公開 acquisition，確認沒有可執行的讀者／批次工作後，在**目標環境**受控開啟寄信，只建立固定 `NEWSLETTER_TEST_EMAIL` 測試工作；staging 證據不得代替 production 證據。
+- [ ] 實際檢查收件匣與垃圾信並回覆 Reply-To，取得該目標環境同配置 24 小時內的 provider accepted 證據。若不立即切換，測試後重新關閉寄信；測試證據不授權補寄。
+- [ ] 只有上述證據與人工審閱齊備，才可在目標環境讓寄信保持開啟並恢復 acquisition。另產生新的預覽並由管理員明確開始批次，不對 legacy 或預覽截止後資料寄送。
+
+### Forward-fix 與回復驗證
+
+- [ ] 預先演練關閉 `newsletterEmailEnabled`；若 acquisition 本身有問題才另關 `showNewsletter`。記錄在途工作無法撤回、UNKNOWN 保守佔用額度的處理方式。
+- [ ] 回復只使用已驗證可啟動的前一個 immutable image；保留 additive schema，以 forward-fix 修正，不執行破壞性 down migration，也不恢復已清除姓名。
+- [ ] 回復後重跑健康檢查、無寄信主流程、maintenance 與 aggregate 核對；若新資料已寫入，先確認舊程式能安全忽略新欄位與狀態。
+
+本機受控測試的完整對照見 [#58 驗收證據](../knowledge/newsletter-production-readiness/acceptance-evidence.md)。該文件會將 staging restore、正式 DNS、真實收信、host scheduler 與正式啟用維持為「未驗證」，直到有對應環境證據。

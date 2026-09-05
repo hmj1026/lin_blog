@@ -1,7 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnvConfig } from "@next/env";
 import path from "node:path";
 import { NEWSLETTER_CAPTURE_PATH } from "./tests/e2e/helpers/newsletter-mail";
-import { AUTH_FILE } from "./tests/e2e/helpers/auth";
+import { AUTH_FILE, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "./tests/e2e/helpers/auth";
+import { resolveTestDatabaseUrl } from "./tests/integration/helpers/test-database-url";
+
+loadEnvConfig(__dirname);
+const PLAYWRIGHT_DATABASE_URL = process.env.CI && !process.env.TEST_DATABASE_URL
+  ? process.env.DATABASE_URL
+  : resolveTestDatabaseUrl();
+if (!PLAYWRIGHT_DATABASE_URL) throw new Error("Playwright 需要 CI DATABASE_URL 或本機獨立測試資料庫");
+process.env.DATABASE_URL = PLAYWRIGHT_DATABASE_URL;
 
 // 只需 admin 權限、沒有公開／其他角色語意的 spec：由 chromium-authed 執行，
 // 重用 global-setup.ts 產生的共用 storageState，測試本體不再重複登入。
@@ -60,11 +69,18 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
+    // CI 在 workflow 已 migrate/seed shard DB；本機先對獨立測試 DB 做冪等 seed。
+    command: process.env.CI ? "npm run dev" : "npm run db:seed && npm run dev",
     url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
+    // 既有開發伺服器可能連到開發 DB 且沒有 provider test double；占用連接埠時
+    // 必須 fail fast，不能讓瀏覽器流量與測試程序落到不同資料庫。
+    reuseExistingServer: false,
     timeout: 120 * 1000,
     env: {
+      // 本機與 integration 共用獨立測試 DB；CI 保留 workflow 已 migration 的 shard DB。
+      DATABASE_URL: PLAYWRIGHT_DATABASE_URL,
+      ADMIN_EMAIL: E2E_ADMIN_EMAIL,
+      ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,
       // E2E 一律受控，不將測試申請送到外部 Resend。
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(path.resolve(__dirname, "tests/e2e/helpers/newsletter-provider.cjs"))}`.trim(),
       NEWSLETTER_E2E_CAPTURE_FILE: NEWSLETTER_CAPTURE_PATH,

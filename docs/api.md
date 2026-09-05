@@ -148,13 +148,13 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 |------|------|------|------|
 | GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
 
-| GET | `/api/admin/subscribers/settings` | 讀取 `showNewsletter`、`newsletterEmailEnabled` 與 `newsletterRetentionDays`；禁止共用快取 | `subscribers:view` |
-| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON `{showNewsletter?:boolean,newsletterEmailEnabled?:boolean,newsletterRetentionDays?:number}`，至少一欄；保存天數限 30–365 整數、預設 180；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
+| GET | `/api/admin/subscribers/settings` | 讀取 `showNewsletter`、`newsletterEmailEnabled`、`newsletterRetentionDays` 與日／月／補寄日本地預算；禁止共用快取 | `subscribers:view` |
+| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON，可更新兩個開關、30–365 天保存政策與正整數 `newsletterDailyLimit`／`newsletterMonthlyLimit`／`newsletterBackfillDailyLimit`；補寄日預算不得高於全站日預算；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
 
 寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
 延後新申請保存伺服器輪次、來源、聲明版本、當時保存天數政策快照與絕對期限；同輪重送不延長期限，legacy／一般線上維持 30 天；首次 provider 接受後另以 30 天為上限，與原期限取較早者。切換開關、填 key 或重啟不自動補寄。
 
-後台頁另顯示寄送工作 aggregate（待寄、處理中、provider 已接受、失敗、結果不明、略過／到期）與最近 worker 完成時間；#61 不提供自動重試。
+後台頁另顯示寄送工作 aggregate（待寄、處理中、provider 已接受、失敗、結果不明、略過／到期）與最近 worker 完成時間。暫時錯誤由 #63 依固定退避有限重試；結果不明或不符合安全條件的工作必須由管理員逐筆核對。
 
 `status` 的合法值為 `PENDING | CONFIRMED | UNSUBSCRIBED`；非法或缺省值回到 `CONFIRMED`。
 
@@ -179,6 +179,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 401 | 未授權 |
 | 403 | 無權限 |
 | 404 | 資源不存在 |
+| 409 | 資源、準備條件或安全重試狀態已改變 |
 | 429 | 請求過多（Rate Limit） |
 | 500 | 伺服器錯誤 |
 
@@ -193,3 +194,12 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 - `GET /api/admin/subscribers/delivery`：`subscribers:view`，最多 50 筆安全工作 DTO，含用途、次數、時間及目前安全重試資格；不含 Email、姓名、憑證或配置秘密。
 - `POST /api/admin/subscribers/delivery`：`subscribers:send` 與同源防護；`{ "id": "<job-id>", "action": "retry" }` 只排程原 key，不提前退避。`{ "id": "<job-id>", "action": "close", "providerChecked": true }` 表示已核對後停止重試，不標為送達或確認。過時／不安全狀態回應 409，重複有效操作冪等。
 - Maintenance aggregate 新增 `deliveryPurged`，為本次已完成工作中繼資料清除數量。寄信與清理各自隔離錯誤。
+
+### Newsletter 延後確認補寄
+
+- `POST /api/admin/subscribers/backfill/preview`：`subscribers:send` 加同源防護，只接受 `{}`。建立 30 分鐘伺服器快照；回傳六類 aggregate、UTC 日／月剩餘、本地補寄日上限與最低有額度日，不回傳 Email 或候選識別。
+- `GET /api/admin/subscribers/backfill/preview?id=<preview-id>`：`subscribers:send`，讀取固定範圍並以目前 readiness 呈現；預覽逾期或版本不符回 409。預覽不簽 token、不建寄送工作、不耗額度。
+- `GET /api/admin/subscribers/backfill/batches`：`subscribers:view`，回傳最近 20 個 aggregate 批次；帶 `id` 時讀取單筆。所有回應使用 `private, no-store`。
+- `POST /api/admin/subscribers/backfill/batches`：`subscribers:send` 加同源防護。`{"action":"start","previewId":"…"}` 冪等建立固定範圍批次；`{"action":"pause|resume|cancel","id":"…"}` 控制批次。開始／恢復重查配置、近期測試及候選期限，409 表示應重新整理；actor 只取自 session。
+- 批次與一般服務信共用 dispatcher、DB lease、idempotency、有限重試與全站日／月額度；一般服務信優先，補寄另受日上限。取消無法撤回在途信，UNKNOWN 不釋放保守額度。
+- Maintenance aggregate 的 `previewsPurged` 為本次過期預覽清理數；預覽與寄送中繼資料清理分屬獨立工作，任一失敗不阻擋排程文章或其他維護工作。

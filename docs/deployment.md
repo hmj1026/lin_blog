@@ -585,7 +585,7 @@ APP_REPLICA_COUNT=1
 - **Hostname 不符 Google 後台設定**：即使 token 有效，若其 hostname 與 `RECAPTCHA_ALLOWED_HOSTNAMES` 不符，伺服器拒絕寫入、回傳泛化錯誤。
 - **首次與重複訂閱回應相同**：無論 Email 是否已存在，伺服器均回傳相同成功訊息，防止 Email 列舉攻擊。
 - **Email 與狀態生命週期**：公開申請只收 Email；接受時固定回 `202` 並建立／維持 `PENDING`，必須透過信箱內 fragment 連結明確 POST 確認後才成為 `CONFIRMED`。姓名只在確認頁選填。
-- **Email provider 設定缺漏**：`showNewsletter` 開啟但 Resend、公開 site URL、token secret 或 monitored mailboxes 任一缺漏時，placement 顯示 unavailable、request API 回 `503`；既有 unsubscribe 不受此開關阻擋。
+- **Email provider 設定缺漏**：`showNewsletter` 開啟時仍可在 CAPTCHA、限流及 DB 正常的前提下保存延後確認申請，固定回 `202`；不簽 token、不建立寄送工作、不呼叫 provider。新管理信申請仍需寄信開啟且設定完整，未就緒時回泛化 `503`；既有確認、管理與取消憑證不受寄信開關阻擋。
 
 ### 4. 訂閱專用限流
 
@@ -600,12 +600,15 @@ APP_REPLICA_COUNT=1
 > [!IMPORTANT]
 > 系統**不記錄原始 IP**，限流邏輯內部使用雜湊後的來源識別；日誌中僅出現遮罩後的 Email 識別碼和請求結果，不洩露個人資訊。
 
-### 5. 上線檢查清單（本版本所有變更）
+### 5. 舊版上線檢查清單（歷史）
 
-本版本包含兩大功能群，上線需求不同：
+> [!WARNING]
+> 下列清單保留最初 reCAPTCHA／名單功能的部署脈絡，沒有涵蓋 #59–#66 的寄信獨立開關、持久化工作、readiness、重試、預覽及批次。現在建立寄信服務請依[寄信設定教學](runbooks/newsletter-email-setup.md)，正式切換以 [Newsletter lifecycle Runbook 第 8 節](runbooks/newsletter-consent-lifecycle.md#8-正式切換檢核表)為唯一檢核表。
+
+這份歷史版本包含兩大功能群，上線需求不同：
 
 - **讀者探索模組**（文章頁站內搜尋、近 30 日熱門文章、最新文章側欄與 raw 寬版文末卡片區）：**零設定**，部署新版程式即生效。熱門排行依既有 `PostViewEvent` 瀏覽事件計算，資料不足時自動以最新文章補位，無需任何環境變數或申請。
-- **Newsletter 訂閱**（前台表單 + reCAPTCHA v2 + 後台名單）：需完成以下 **全部** 步驟才能正常運作，缺一即 fail closed（表單顯示不可用或送出失敗，但不影響其他功能）。
+- **Newsletter 訂閱**（最初的前台表單 + reCAPTCHA v2 + 後台名單）：以下只記錄當時步驟，不可作為目前寄信啟用依據。
 
 依序執行：
 
@@ -660,7 +663,7 @@ APP_REPLICA_COUNT=1
 
 ### 6. 停用與修復
 
-故障時先關閉 `showNewsletter`，保留 confirm／manage／unsubscribe 讓既有讀者可完成確認或退出，
+provider、readiness 或寄送故障時先關閉 `newsletterEmailEnabled`；只有 acquisition 本身異常時才另關閉 `showNewsletter`。保留 confirm／manage／unsubscribe 讓既有讀者可完成確認或退出，
 並依 lifecycle runbook 採 forward-fix。不得回復未確認即可寄送的舊語意、還原已清除姓名、直接
 down migration 或修改 Prisma migration history。舊的
 [`runbooks/subscriber-rollback.md`](runbooks/subscriber-rollback.md) 僅保留為初版建表歷史，不適用此生命週期 migration。

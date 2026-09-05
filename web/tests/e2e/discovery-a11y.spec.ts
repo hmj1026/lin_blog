@@ -155,7 +155,7 @@ test.describe("discovery-a11y", () => {
     await expect(page.getByLabel("搜尋關鍵字")).toHaveValue("中文 查詢+plus");
   });
 
-  test("鍵盤 Tab 順序：搜尋輸入 → 搜尋按鈕 → Email，且每一步具備可見焦點樣式", async ({ page }) => {
+  test("鍵盤 Tab 順序會經過同意說明連結再到 Email，且每一步具備可見焦點樣式", async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
 
     const searchInput = page.getByLabel("站內搜尋");
@@ -171,8 +171,19 @@ test.describe("discovery-a11y", () => {
     await expect(searchButton).toBeFocused();
     expect(await hasVisibleFocusStyle(searchButton)).toBe(true);
 
-    await page.keyboard.press("Tab");
     const emailInput = page.getByLabel("Email");
+    const newsletterCard = emailInput.locator("xpath=ancestor::div[contains(@class,'rounded')][1]");
+    await page.keyboard.press("Tab");
+    const privacyLink = newsletterCard.getByRole("link", { name: "隱私權說明" });
+    await expect(privacyLink).toBeFocused();
+    expect(await hasVisibleFocusStyle(privacyLink)).toBe(true);
+
+    await page.keyboard.press("Tab");
+    const contactLink = newsletterCard.getByRole("link", { name: "聯絡本站" });
+    await expect(contactLink).toBeFocused();
+    expect(await hasVisibleFocusStyle(contactLink)).toBe(true);
+
+    await page.keyboard.press("Tab");
     await expect(emailInput).toBeFocused();
     expect(await hasVisibleFocusStyle(emailInput)).toBe(true);
   });

@@ -184,7 +184,7 @@ finish() {
 # Replace the example below. Set TOTAL_STAGES to match the stages you write.
 # ──────────────────────────────────────────────────────────────────────────
 
-# 本精靈只準備設定，不執行 migration、部署、寄信或啟用 Newsletter。
+# 本精靈只準備設定，不會部署、執行 migration、呼叫 maintenance、寄信或啟用 Newsletter。
 # 依據：docs/runbooks/newsletter-consent-lifecycle.md
 # 服務文件（2026-09-05 核對）：
 # https://resend.com/docs/add-a-domain
@@ -267,44 +267,53 @@ require_confirmation() {
   confirm "$1" || { say "已停止。已寫入的設定保留，可完成此步驟後重新執行。"; exit 1; }
 }
 
-# verify_disabled：只讀公開設定，確認實際站台仍關閉 showNewsletter。
-verify_disabled() {
-  if ! node - "$NEXT_PUBLIC_SITE_URL" <<'NODE'
+# verify_sending_stopped：只讀公開設定；新版確認寄信關閉，舊版只接受 acquisition 已停寫。
+verify_sending_stopped() {
+  local mode
+  if ! mode=$(node - "$NEXT_PUBLIC_SITE_URL" <<'NODE'
 const origin = process.argv[2];
 (async () => {
   try {
     const response = await fetch(`${origin}/api/site-settings`, { signal: AbortSignal.timeout(10000), redirect: "error" });
     const body = await response.json();
-    if (!response.ok || body.success !== true || body.data?.showNewsletter !== false) process.exitCode = 1;
+    if (!response.ok || body.success !== true) return void (process.exitCode = 1);
+    if (body.data?.newsletterEmailEnabled === false) return void process.stdout.write("current");
+    if (body.data?.newsletterEmailEnabled === undefined && body.data?.showNewsletter === false) return void process.stdout.write("legacy");
+    process.exitCode = 1;
   } catch { process.exitCode = 1; }
 })();
 NODE
-  then
-    warn "無法確認站台 showNewsletter=false（可能尚未關閉、尚未部署或無法連線）。"
-    say "請完成站台設定並確認可連線後重新執行；此精靈不會修改資料庫。"
+  ); then
+    warn "無法確認寄信已關閉，或舊版站台的 Newsletter acquisition 已停寫。"
+    say "請完成對應版本的站台設定並確認可連線後重新執行；此精靈不會修改資料庫。"
     exit 1
   fi
-  say "已由公開設定 API 確認 showNewsletter=false。"
+  if [[ "$mode" == "current" ]]; then
+    say "已由公開設定 API 確認 newsletterEmailEnabled=false；保留目前的收集開關。"
+  else
+    warn "舊版站點沒有獨立寄信開關；只確認 showNewsletter=false 作為 migration 前 acquisition 停寫證據。"
+  fi
 }
 
 banner "Newsletter 上線設定準備"
-say "1. 正式網址與關閉開關 → NEXT_PUBLIC_SITE_URL"
+say "1. 正式網址與停止寄送 → NEXT_PUBLIC_SITE_URL（新版關寄信；舊版暫停 acquisition）"
 say "2. Resend 寄信子網域與 DNS → Dashboard 驗證（網域／DNS URL 僅本次使用）"
 say "3. 關閉 open/click tracking → Resend Dashboard"
-say "4. 有人監看的信箱 → NEWSLETTER_FROM_EMAIL／REPLY_TO_EMAIL／PRIVACY_EMAIL"
-say "5. Resend key 與本機 token secret → RESEND_API_KEY／NEWSLETTER_TOKEN_SECRET（隱藏）"
+say "4. 有人監看的信箱 → NEWSLETTER_FROM_EMAIL／REPLY_TO_EMAIL／PRIVACY_EMAIL／TEST_EMAIL"
+say "5. Resend key、token secret 與 Cron secret → RESEND_API_KEY／NEWSLETTER_TOKEN_SECRET／CRON_SECRET（隱藏）"
 say "6. reCAPTCHA v2 checkbox → site key／secret key／allowed hostnames"
 say "7. 可選 GitHub 建置設定 → 僅 NEXT_PUBLIC_SITE_URL 與 NEXT_PUBLIC_RECAPTCHA_SITE_KEY"
 say "8. 再次確認關閉狀態與交接"
 note "設定檔：${ENV_FILE}（只含本次 Newsletter 設定，不是完整部署 .env）"
 require_confirmation "依上述階段進行？如需調整可先退出"
 
-stage "站台網址與關閉 Newsletter"
+stage "站台網址與停止寄送"
 capture_value NEXT_PUBLIC_SITE_URL "正式站台 origin（例如 https://blog.example.com）：" site
-open_url "$NEXT_PUBLIC_SITE_URL/admin/settings"
-step "登入後台 → 站台設定，取消勾選「顯示 Newsletter 訂閱區塊」，按「儲存變更」。"
-require_confirmation "已儲存關閉狀態？"
-verify_disabled
+open_url "$NEXT_PUBLIC_SITE_URL/admin/subscribers"
+step "新版站點：在訂閱管理關閉「允許寄送訂閱服務信件」，保留目前的收集開關，再儲存。"
+step "舊版站點沒有獨立寄信開關時：到站台設定關閉 Newsletter 公開入口，作為 migration 前停寫。"
+require_confirmation "已依目前站點版本儲存停止寄送／停寫狀態？"
+verify_sending_stopped
 write_env NEXT_PUBLIC_SITE_URL "$NEXT_PUBLIC_SITE_URL"
 
 stage "Resend 寄信子網域與 DNS"
@@ -346,12 +355,14 @@ while [[ "$(printf '%s' "$NEWSLETTER_PRIVACY_EMAIL" | tr '[:upper:]' '[:lower:]'
   warn "隱私信箱須與寄件地址不同。"
   capture_value NEWSLETTER_PRIVACY_EMAIL "隱私聯絡 Email：" email
 done
-require_confirmation "Reply-To 與隱私信箱均已確認收件，且有人監看？"
+capture_value NEWSLETTER_TEST_EMAIL "只供管理者 readiness 驗證的固定測試 Email：" email
+require_confirmation "Reply-To、隱私與管理者測試信箱均已確認收件，且有人監看？"
 write_env NEWSLETTER_FROM_EMAIL "$NEWSLETTER_FROM_EMAIL"
 write_env NEWSLETTER_REPLY_TO_EMAIL "$NEWSLETTER_REPLY_TO_EMAIL"
 write_env NEWSLETTER_PRIVACY_EMAIL "$NEWSLETTER_PRIVACY_EMAIL"
+write_env NEWSLETTER_TEST_EMAIL "$NEWSLETTER_TEST_EMAIL"
 
-stage "Resend API key 與 token secret"
+stage "Resend API key、token secret 與 Cron secret"
 open_url "https://resend.com/api-keys"
 step "Create API Key → 設定可辨識的名稱 → Sending access → 限制為剛才的寄信子網域。"
 step "建立後複製一次性顯示的 API key。已有本程序設定可按 Enter 保留。"
@@ -364,6 +375,13 @@ else
   say "已在本機產生 32-byte 隨機 token secret（不顯示）。"
 fi
 write_env NEWSLETTER_TOKEN_SECRET "$NEWSLETTER_TOKEN_SECRET"
+if [[ -n "$(_existing CRON_SECRET || true)" ]]; then
+  capture_value CRON_SECRET "Cron secret（Enter 保留既有值；隱藏）：" token secret
+else
+  CRON_SECRET=$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))')
+  say "已在本機產生 32-byte 隨機 Cron secret（不顯示）。"
+fi
+write_env CRON_SECRET "$CRON_SECRET"
 
 stage "Google reCAPTCHA v2 checkbox"
 open_url "https://www.google.com/recaptcha/admin/create"
@@ -397,13 +415,13 @@ else
   SKIPPED+=("在 GitHub Actions 設定 NEXT_PUBLIC_SITE_URL 與 NEXT_PUBLIC_RECAPTCHA_SITE_KEY")
 fi
 
-stage "保持關閉與交接"
-verify_disabled
+stage "確認停止寄送與交接"
+verify_sending_stopped
 chmod 600 "$ENV_FILE"
-say "設定片段已保存。請以機密管理流程將這些 KEY 合併到目標主機既有 .env；保留 DB 與登入等其他設定。"
+say "設定片段已保存。這個片段必須合併到既有完整 .env；保留 DB、登入、儲存等其他設定，不能整檔覆蓋。"
 say "NEXT_PUBLIC_* 必須重新建置才生效；server-only 值須部署至容器執行環境。"
 say "接續 runbook 完成 staging、真實 Resend 寄信測試、Cron 與 /privacy 人工審閱後，再另行決定啟用。"
-say "本次沒有部署、migration 或寄出 Newsletter，也沒有把 showNewsletter 改為 true。"
+say "本次不會部署、執行 migration、呼叫 maintenance、寄信或啟用 Newsletter，也不會修改收集或寄信開關。"
 pause "按 Enter 查看設定摘要。"
 finish
-say "設定準備完成；正式上線驗證仍待完成，showNewsletter 保持關閉。"
+say "設定準備完成；正式上線驗證仍待完成，寄信維持關閉（舊版站點維持 acquisition 停寫）。"

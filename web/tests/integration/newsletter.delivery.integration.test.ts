@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { createNewsletterUseCases } from "@/modules/newsletter/application/use-cases";
@@ -29,6 +29,7 @@ describe("Persistent Newsletter delivery", () => {
   let prisma: PrismaClient;
   beforeAll(() => { prisma = createTestPrismaClient(); });
   beforeEach(async () => truncateAll(prisma));
+  afterEach(() => vi.useRealTimers());
   afterAll(async () => prisma.$disconnect());
 
   it("honors a changed local daily budget without resetting existing usage", async () => {
@@ -41,6 +42,8 @@ describe("Persistent Newsletter delivery", () => {
   });
 
   it("does not report email disabled until an already authorized send has finished", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
     let notifyStarted!: () => void;
     let resume!: () => void;
@@ -60,13 +63,15 @@ describe("Persistent Newsletter delivery", () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
       expect(disabled).toBe(false);
       expect(await prisma.siteSetting.findUnique({ where: { key: "default" } })).toMatchObject({ newsletterEmailEnabled: true });
-    } finally { resume(); await Promise.allSettled([run, disabling]); }
+    } finally { resume(); await Promise.allSettled([run, disabling]); vi.useRealTimers(); }
     expect(disabled).toBe(true);
     expect(stack.messages).toHaveLength(1);
     expect((await stack.worker.run()).attempts).toBe(0);
   });
 
   it("orders a valid unsubscribe after an already authorized management send", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
     const issued = createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => new Date(NOW.getTime() - 660_000) }).issue({ purpose: "management", subscriberId: "cancel-race" });
     await prisma.subscriber.create({ data: { id: "cancel-race", email: "cancel-race@example.test", status: "CONFIRMED", confirmedAt: NOW, requestedAt: NOW,
@@ -90,7 +95,7 @@ describe("Persistent Newsletter delivery", () => {
     try {
       await new Promise((resolve) => setTimeout(resolve, 30));
       expect(cancelled).toBe(false);
-    } finally { resume(); await Promise.allSettled([run, cancelling]); }
+    } finally { resume(); await Promise.allSettled([run, cancelling]); vi.useRealTimers(); }
     expect(cancelled).toBe(true);
     expect(await prisma.subscriber.findUnique({ where: { id: "cancel-race" } })).toMatchObject({ status: "UNSUBSCRIBED" });
   });
