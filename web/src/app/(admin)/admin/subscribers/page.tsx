@@ -1,3 +1,4 @@
+import { NewsletterBackfillPreviewClient } from "@/components/admin/newsletter-backfill-preview-client";
 import { NewsletterRecoveryClient } from "@/components/admin/newsletter-recovery-client";
 import { NewsletterTestClient } from "@/components/admin/newsletter-test-client";
 import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
@@ -78,12 +79,13 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   const workStatusPanel = <NewsletterWorkStatus status={await workStatusPromise} />;
   const testPanel = <NewsletterTestClient initialStatus={await testStatusPromise} canSend={sessionHasPermission(session, "subscribers:send")} />;
   const recoveryPanel = <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={sessionHasPermission(session, "subscribers:send")} />;
+  const previewPanel = <NewsletterBackfillPreviewClient canSend={sessionHasPermission(session, "subscribers:send")} />;
   const settingsPanel = settings
     ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
     : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>;
 
   if (!data) {
-    return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}<SubscriberListClient
+    return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}{previewPanel}<SubscriberListClient
       items={[]}
       filters={{ search: search ?? "", status: "CONFIRMED" }}
       pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 1 }}
@@ -92,7 +94,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
       loadError
     /></div>;
   }
-  return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}<SubscriberListClient
+  return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}{previewPanel}<SubscriberListClient
     items={data.result.items.map((item) => ({
       ...item,
       createdAt: item.createdAt.toISOString(),

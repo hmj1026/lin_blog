@@ -1,3 +1,5 @@
+import { createNewsletterBackfillPreview } from "./application/backfill-preview";
+import { newsletterBackfillRepositoryPrisma } from "./infrastructure/prisma/backfill.repository.prisma";
 import { createNewsletterRecovery } from "./application/recovery";
 import type { TransactionalEmailMessage } from "./application/ports";
 /**
@@ -184,6 +186,13 @@ export const newsletterAdministration = createNewsletterAdministration({
 });
 export { NewsletterConfigurationUnavailable } from "./application/administration";
 export type NewsletterAdministrationStatus = Awaited<ReturnType<typeof newsletterAdministration.getStatus>>;
+
+/** 只保存預覽快照，不建立可執行寄送工作。 */
+export const newsletterBackfillPreview = createNewsletterBackfillPreview({
+  repo: newsletterBackfillRepositoryPrisma, now: () => new Date(), createId: randomUUID, getReadiness: newsletterAdministration.getStatus,
+});
+export { NewsletterPreviewExpired } from "./application/backfill-preview";
+export type NewsletterBackfillPreviewResult = Awaited<ReturnType<typeof newsletterBackfillPreview.create>>;
 
 /** 安全重試只排程原工作；核對結案不改訂閱關係。 */
 export const newsletterRecovery = createNewsletterRecovery({

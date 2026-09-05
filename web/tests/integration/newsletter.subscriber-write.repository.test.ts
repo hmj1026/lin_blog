@@ -47,7 +47,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
     const request = {
       id: "request-one", source: "DEFERRED" as const,
       noticeVersion: "2026-09-05-deferred-v1", retentionDays: 180,
-      expiresAt: new Date("2027-03-04T12:00:00Z"), firstAcceptedAt: null,
+      expiresAt: new Date("2027-03-04T12:00:00Z"), firstAcceptedAt: null, initialDeliveryId: "initial-job-evidence",
     };
     await subscriberWriteRepositoryPrisma.transactByEmail({
       email: "deferred@example.test", createId: "deferred",

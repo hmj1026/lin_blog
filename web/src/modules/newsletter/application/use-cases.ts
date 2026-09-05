@@ -231,6 +231,7 @@ export function createNewsletterUseCases(deps: {
                 retentionDays: pending.request?.retentionDays ?? ONLINE_RETENTION_DAYS,
                 expiresAt: getPendingRequestDeadline(pending),
                 firstAcceptedAt: pending.request?.firstAcceptedAt ?? null,
+                initialDeliveryId: pending.request?.initialDeliveryId ?? null,
               },
             };
           }

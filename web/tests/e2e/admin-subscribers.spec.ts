@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { loginAsAdmin, login } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
+import { DEFERRED_NOTICE_VERSION } from "../../src/modules/newsletter/domain/request-policy";
 import { gotoSettled } from "./helpers/streaming";
 
 /**
@@ -97,6 +98,32 @@ test.describe("admin-subscribers", () => {
   test.describe("ADMIN", () => {
     // 這支 spec 屬於 chromium-authed project，page fixture 已帶共用 admin
     // storageState，不需要再各自呼叫 loginAsAdmin()。
+    test("延後確認預覽固定候選且不產生寄送工作", async ({ page }) => {
+      const id = `e2e-preview-${runId}`;
+      const now = new Date();
+      await prisma.subscriber.create({ data: { id, email: `${id}@example.test`, status: "PENDING", requestedAt: now,
+        requestId: `${id}-round`, requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION,
+        requestRetentionDays: 180, requestExpiresAt: new Date(now.getTime() + 180 * 86_400_000),
+      } });
+      let previewId: string | undefined;
+      try {
+        await gotoSettled(page, "/admin/subscribers");
+        const panel = page.getByRole("region", { name: "延後確認補寄預覽" });
+        const response = page.waitForResponse(r => r.url().endsWith("/api/admin/subscribers/backfill/preview") && r.request().method() === "POST");
+        await panel.getByRole("button", { name: "產生補寄預覽" }).click();
+        const result = await (await response).json();
+        previewId = result.data.id;
+        await expect(panel.getByText("合格申請")).toBeVisible();
+        await expect(panel.getByText(/不保證完成日期/)).toBeVisible();
+        expect(await prisma.newsletterBackfillPreviewMember.count({ where: { previewId, subscriberId: id, requestId: `${id}-round` } })).toBe(1);
+        expect(await prisma.newsletterDeliveryJob.count({ where: { subscriberId: id } })).toBe(0);
+        expect(await prisma.subscriber.findUnique({ where: { id } })).toMatchObject({ confirmationTokenHash: null, requestInitialDeliveryId: null });
+      } finally {
+        await prisma.subscriber.deleteMany({ where: { id } });
+        if (previewId) await prisma.newsletterBackfillPreview.deleteMany({ where: { id: previewId } });
+      }
+    });
+
     test("結果不明工作須核對後結案，不宣稱送達", async ({ page }) => {
       const id = `e2e-review-${runId}`;
       await prisma.newsletterDeliveryJob.create({ data: { id, purpose: "test", idempotencyKey: `newsletter/${id}`, status: "UNKNOWN", uncertain: true, attempts: 1,

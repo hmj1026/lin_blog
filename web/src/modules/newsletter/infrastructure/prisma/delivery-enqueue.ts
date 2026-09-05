@@ -8,7 +8,7 @@ export async function enqueueSubscriberDelivery(tx: Prisma.TransactionClient, mu
   const request = mutation.deliveryRequest;
   if (!request) return;
   const subscriber = mutation.record;
-  const initialKey = request.purpose === "confirmation" && !subscriber.request?.firstAcceptedAt ? `confirmation:${subscriber.request?.id ?? subscriber.id + ':' + subscriber.requestedAt.toISOString()}` : null;
+  const initialKey = request.purpose === "confirmation" && !subscriber.request?.firstAcceptedAt && !subscriber.request?.initialDeliveryId ? `confirmation:${subscriber.request?.id ?? subscriber.id + ':' + subscriber.requestedAt.toISOString()}` : null;
   const latest = await tx.newsletterDeliveryJob.findFirst({
     where: { subscriberId: subscriber.id, purpose: request.purpose, requestId: subscriber.request?.id ?? null, confirmedAt: request.purpose === "management" ? subscriber.confirmedAt : null },
     orderBy: { requestedAt: "desc" },
@@ -23,4 +23,6 @@ export async function enqueueSubscriberDelivery(tx: Prisma.TransactionClient, mu
     requestedAt: request.requestedAt, nextAttemptAt: request.requestedAt,
     idempotencyKey: `newsletter/${id}`,
   } });
+  if (initialKey && subscriber.request) await tx.subscriber.update({ where: { id: subscriber.id }, data: { requestInitialDeliveryId: existingInitial?.id ?? id } });
+
 }

@@ -10,7 +10,7 @@ import { newsletterDeliveryRepositoryPrisma } from "@/modules/newsletter/infrast
 
 /** 真實交易／配額邊界；只控制 clock 與外部服務，不發出真實 Email。 */
 export function newsletterIntegrationStack(options: {
-  fingerprint?: string; testRecipient?: string; now?: Date; repo?: NewsletterDeliveryRepository;
+  deferred?: boolean; fingerprint?: string; testRecipient?: string; now?: Date; repo?: NewsletterDeliveryRepository;
   send?: (message: TransactionalEmailMessage) => Promise<TransactionalEmailSendResult>;
 } = {}) {
   let now = options.now ?? new Date("2026-09-05T12:00:00Z");
@@ -20,7 +20,7 @@ export function newsletterIntegrationStack(options: {
   const useCases = createNewsletterUseCases({
     writeRepo: subscriberWriteRepositoryPrisma, listRepo: subscriberListRepositoryPrisma, credentialService: credentials,
     captchaVerifier: { verify: async () => ({ ok: true }) }, rateLimiter: { check: async () => ({ allowed: true }) },
-    getAcquisitionConfig: async () => ({ delivery: context }), now: () => now, createId: randomUUID,
+    getAcquisitionConfig: async () => ({ delivery: options.deferred ? null : context }), now: () => now, createId: randomUUID,
   });
   const worker = createNewsletterDispatcher({
     repo: options.repo ?? newsletterDeliveryRepositoryPrisma, now: () => now, createId: randomUUID,

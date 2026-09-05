@@ -252,6 +252,7 @@ model PostViewEvent {
 // Newsletter 訂閱 aggregate。Email 唯一約束與 credential hash 唯一約束
 // 共同構成公開狀態轉移的併發安全邊界；token 明文不得持久化。
 model Subscriber {
+  backfillPreviewMembers          NewsletterBackfillPreviewMember[]
   deliveryJobs                    NewsletterDeliveryJob[]
   id                              String           @id @default(cuid())
   name                            String?
@@ -267,6 +268,7 @@ model Subscriber {
   requestRetentionDays            Int?
   requestExpiresAt                DateTime?
   requestFirstAcceptedAt          DateTime?
+  requestInitialDeliveryId         String?
   confirmationTokenHash           String?          @unique
   confirmationNonce               String?
   confirmationIssuedAt            DateTime?
@@ -376,4 +378,26 @@ enum DeviceType {
   TABLET
   BOT
   OTHER
+}
+
+// 僅保存伺服器預覽快照，不是可執行批次。
+model NewsletterBackfillPreview {
+  id String @id
+  version String
+  cutoff DateTime
+  expiresAt DateTime
+  counts Json
+  filters Json
+  members NewsletterBackfillPreviewMember[]
+  @@index([expiresAt])
+}
+
+model NewsletterBackfillPreviewMember {
+  previewId String
+  subscriberId String
+  requestId String
+  preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Cascade)
+  subscriber Subscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  @@id([previewId, subscriberId])
+  @@index([subscriberId])
 }

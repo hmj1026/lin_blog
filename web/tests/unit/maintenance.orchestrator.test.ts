@@ -14,6 +14,14 @@ describe("maintenance orchestrator", () => {
 
   beforeEach(() => vi.clearAllMocks());
 
+  it("isolates preview cleanup failures from publishing", async () => {
+    const result = await createMaintenanceOrchestrator({ publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,
+      purgeNewsletterPreviews: async () => { throw new Error("preview cleanup failure"); }, now: () => now, warn,
+    }).run();
+    expect(result.counts.published).toBe(2);
+    expect(result.failedJobs).toContain("newsletter-preview-retention");
+  });
+
   it("isolates delivery failures from scheduled publishing and retention", async () => {
     const result = await createMaintenanceOrchestrator({
       publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,
@@ -47,7 +55,7 @@ describe("maintenance orchestrator", () => {
       take: MAINTENANCE_BATCH_SIZE,
     });
     expect(result).toEqual({
-      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, deliveryAccepted: 0 },
+      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
       failedJobs: [],
     });
   });
@@ -69,7 +77,7 @@ describe("maintenance orchestrator", () => {
     expect(purgeExpiredPending).toHaveBeenCalledTimes(1);
     expect(clearExpiredCredentials).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
-      counts: { published: 0, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, deliveryAccepted: 0 },
+      counts: { published: 0, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
       failedJobs: ["scheduled-posts"],
     });
     expect(JSON.stringify(result)).not.toContain("internal details");

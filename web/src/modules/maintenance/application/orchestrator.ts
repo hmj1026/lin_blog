@@ -7,6 +7,7 @@ export type MaintenanceJobName =
   | "audit-retention"
   | "newsletter-pending-retention"
   | "newsletter-delivery"
+  | "newsletter-preview-retention"
   | "newsletter-delivery-retention"
   | "newsletter-credential-retention";
 
@@ -19,6 +20,7 @@ export type MaintenanceResult = Readonly<{
     credentialsCleared: number;
     deliveryAccepted: number;
     deliveryPurged: number;
+    previewsPurged: number;
   }>;
   failedJobs: readonly MaintenanceJobName[];
 }>;
@@ -29,6 +31,7 @@ type MaintenanceDependencies = {
   purgeExpiredPending: (params: { now: Date; take: number }) => Promise<number>;
   clearExpiredCredentials: (params: { expiredBefore: Date; take: number }) => Promise<number>;
   purgeNewsletterDeliveryMetadata?: (take: number) => Promise<number>;
+  purgeNewsletterPreviews?: () => Promise<number>;
   dispatchNewsletter?: () => Promise<{ accepted: number }>;
   now: () => Date;
   warn: (event: string, context: { job: MaintenanceJobName }) => void;
@@ -57,7 +60,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
     async run(): Promise<MaintenanceResult> {
       const current = deps.now();
 
-      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, deliveryRetention] =
+      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention] =
         await Promise.all([
           runJob("scheduled-posts", async () =>
             (await deps.publishScheduledPosts(current)).count
@@ -76,10 +79,11 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
             })
           ),
           runJob("newsletter-delivery", async () => deps.dispatchNewsletter ? (await deps.dispatchNewsletter()).accepted : 0),
+          runJob("newsletter-preview-retention", async () => deps.purgeNewsletterPreviews ? deps.purgeNewsletterPreviews() : 0),
           runJob("newsletter-delivery-retention", async () => deps.purgeNewsletterDeliveryMetadata ? deps.purgeNewsletterDeliveryMetadata(MAINTENANCE_BATCH_SIZE) : 0),
         ]);
 
-      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, deliveryRetention];
+      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention];
       return {
         counts: {
           published: scheduledPosts.count,
@@ -88,6 +92,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
           credentialsCleared: credentialRetention.count,
           deliveryAccepted: delivery.count,
           deliveryPurged: deliveryRetention.count,
+          previewsPurged: previewRetention.count,
         },
         failedJobs: jobs.filter((job) => job.failed).map((job) => job.job),
       };

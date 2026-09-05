@@ -21,6 +21,7 @@ export const subscriberRecordSelect = {
   requestRetentionDays: true,
   requestExpiresAt: true,
   requestFirstAcceptedAt: true,
+  requestInitialDeliveryId: true,
   confirmedAt: true,
   lastUnsubscribedAt: true,
   consentNoticeVersion: true,
@@ -49,6 +50,7 @@ type SubscriberRow = {
   requestRetentionDays?: number | null;
   requestExpiresAt?: Date | null;
   requestFirstAcceptedAt?: Date | null;
+  requestInitialDeliveryId?: string | null;
   confirmedAt: Date | null;
   lastUnsubscribedAt: Date | null;
   consentNoticeVersion: string;
@@ -103,6 +105,7 @@ function toSubscriptionRequest(row: SubscriberRow): SubscriberRecord["request"] 
     id: row.requestId, source: row.requestSource, noticeVersion: row.requestNoticeVersion,
     retentionDays: row.requestRetentionDays, expiresAt: row.requestExpiresAt,
     firstAcceptedAt: row.requestFirstAcceptedAt ?? null,
+    initialDeliveryId: row.requestInitialDeliveryId ?? null,
   };
 }
 
@@ -145,6 +148,7 @@ export function toSubscriberPersistenceData(record: SubscriberRecord) {
     requestRetentionDays: record.request?.retentionDays ?? null,
     requestExpiresAt: record.request?.expiresAt ?? null,
     requestFirstAcceptedAt: record.request?.firstAcceptedAt ?? null,
+    requestInitialDeliveryId: record.request?.initialDeliveryId ?? null,
     name: record.name,
     email: record.email,
     status: record.status,

@@ -10,6 +10,7 @@ export type SubscriptionRequest = Readonly<{
   retentionDays: number;
   expiresAt: Date;
   firstAcceptedAt: Date | null;
+  initialDeliveryId?: string | null;
 }>;
 
 /** 可安全持久化的 credential 中繼資料；不含可使用的明文 token。 */

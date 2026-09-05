@@ -205,6 +205,7 @@ describe("Newsletter subscribe use case", () => {
     await useCases.subscribe(REQUEST);
     expect(repository.current?.request).toEqual({
       id: "subscriber-new",
+      initialDeliveryId: null,
       source: "DEFERRED",
       noticeVersion: "2026-09-05-deferred-v1",
       retentionDays: 180,

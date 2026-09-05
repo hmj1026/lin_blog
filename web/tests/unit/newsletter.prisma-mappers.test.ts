@@ -68,7 +68,7 @@ describe("Newsletter Prisma mappers", () => {
 
     expect(toSubscriberPersistenceData(record)).toEqual({
       requestId: null, requestSource: null, requestNoticeVersion: null,
-      requestRetentionDays: null, requestExpiresAt: null, requestFirstAcceptedAt: null,
+      requestRetentionDays: null, requestExpiresAt: null, requestFirstAcceptedAt: null, requestInitialDeliveryId: null,
       name: "讀者",
       email: "reader@example.com",
       status: "CONFIRMED",
