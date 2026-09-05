@@ -473,6 +473,24 @@ describe("Newsletter admin queries", () => {
       counts: { PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 },
       growth: { last7Days: 1, last30Days: 2 },
     });
+    expect(countGrowth).toHaveBeenCalledWith({
+      since7Days: new Date("2026-08-29T12:00:00.000Z"),
+      since30Days: new Date("2026-08-06T12:00:00.000Z"),
+      currentConsentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
+    });
+  });
+
+  it("將現行同意聲明版本傳入獨立成長查詢", async () => {
+    const countGrowth = vi.fn().mockResolvedValue({ last7Days: 1, last30Days: 2 });
+    const { useCases } = setup({ listRepo: { list: vi.fn(), countGrowth } });
+
+    await useCases.countSubscriberGrowth(NOW);
+
+    expect(countGrowth).toHaveBeenCalledWith({
+      since7Days: new Date("2026-08-29T12:00:00.000Z"),
+      since30Days: new Date("2026-08-06T12:00:00.000Z"),
+      currentConsentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
+    });
   });
 
   it("propagates repository failure so the delivery layer can show a retry state", async () => {

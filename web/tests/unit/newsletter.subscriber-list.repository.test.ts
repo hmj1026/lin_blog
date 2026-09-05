@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
+import { NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/domain";
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -93,14 +94,26 @@ describe("subscriberListRepositoryPrisma", () => {
     const since30Days = new Date("2026-08-06T00:00:00.000Z");
 
     await expect(
-      subscriberListRepositoryPrisma.countGrowth({ since7Days, since30Days })
+      subscriberListRepositoryPrisma.countGrowth({
+        since7Days,
+        since30Days,
+        currentConsentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
+      })
     ).resolves.toEqual({ last7Days: 2, last30Days: 5 });
 
     expect(prisma.subscriber.count).toHaveBeenNthCalledWith(1, {
-      where: { status: "CONFIRMED", confirmedAt: { gte: since7Days } },
+      where: {
+        status: "CONFIRMED",
+        confirmedAt: { gte: since7Days },
+        consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
+      },
     });
     expect(prisma.subscriber.count).toHaveBeenNthCalledWith(2, {
-      where: { status: "CONFIRMED", confirmedAt: { gte: since30Days } },
+      where: {
+        status: "CONFIRMED",
+        confirmedAt: { gte: since30Days },
+        consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
+      },
     });
   });
 

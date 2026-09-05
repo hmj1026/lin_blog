@@ -173,6 +173,8 @@ export interface SubscriberListRepository {
   countGrowth(params: {
     since7Days: Date;
     since30Days: Date;
+    /** 應用層由領域政策明確傳入，儲存庫不自行判定目前版本。 */
+    currentConsentNoticeVersion: string;
   }): Promise<{ last7Days: number; last30Days: number }>;
 }
 

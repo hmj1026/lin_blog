@@ -77,10 +77,18 @@ export const subscriberListRepositoryPrisma: SubscriberListRepository = {
   async countGrowth(params) {
     const [last7Days, last30Days] = await Promise.all([
       prisma.subscriber.count({
-        where: { status: "CONFIRMED", confirmedAt: { gte: params.since7Days } },
+        where: {
+          status: "CONFIRMED",
+          confirmedAt: { gte: params.since7Days },
+          consentNoticeVersion: params.currentConsentNoticeVersion,
+        },
       }),
       prisma.subscriber.count({
-        where: { status: "CONFIRMED", confirmedAt: { gte: params.since30Days } },
+        where: {
+          status: "CONFIRMED",
+          confirmedAt: { gte: params.since30Days },
+          consentNoticeVersion: params.currentConsentNoticeVersion,
+        },
       }),
     ]);
     return { last7Days, last30Days };
