@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PrismaClient } from "@prisma/client";
+import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { createMaintenanceOrchestrator } from "@/modules/maintenance/application/orchestrator";
+import { subscriberRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-retention.repository.prisma";
+
+import { createNewsletterCredentialService } from "@/modules/newsletter/infrastructure/credentials/newsletter-credential";
+import { toSubscriberPersistenceData, toSubscriberRecord } from "@/modules/newsletter/infrastructure/prisma/mappers";
+
+const NOW = new Date("2026-09-05T12:00:00.000Z");
+
+describe("Newsletter maintenance integration", () => {
+  let prisma: PrismaClient;
+
+  beforeAll(() => {
+    prisma = createTestPrismaClient();
+  });
+  afterAll(async () => prisma.$disconnect());
+  beforeEach(async () => truncateAll(prisma));
+
+  it("purges only old pending rows, clears expired credentials, and keeps scheduled publishing independent", async () => {
+    await prisma.subscriber.createMany({
+      data: [
+        {
+          id: "old-pending",
+          email: "old-pending@example.test",
+          status: "PENDING",
+          requestedAt: new Date("2026-08-05T11:59:59.000Z"),
+        },
+        {
+          id: "recent-pending",
+          email: "recent-pending@example.test",
+          status: "PENDING",
+          requestedAt: new Date("2026-08-07T12:00:00.000Z"),
+        },
+        {
+          id: "confirmed-expired-credential",
+          email: "confirmed@example.test",
+          status: "CONFIRMED",
+          confirmedAt: NOW,
+          confirmationTokenHash: "expired-confirmation-hash",
+          confirmationNonce: "expired-confirmation-nonce",
+          confirmationIssuedAt: new Date("2026-09-03T12:00:00.000Z"),
+          confirmationExpiresAt: new Date("2026-09-04T12:00:00.000Z"),
+          confirmationDeliveryRequestedAt: new Date("2026-09-03T12:00:00.000Z"),
+        },
+      ],
+    });
+
+    const publishScheduledPosts = vi.fn(async () => ({ count: 1 }));
+    const orchestrator = createMaintenanceOrchestrator({
+      publishScheduledPosts,
+      purgeExpiredAuditEvents: async () => 0,
+      purgeExpiredPending: (params) =>
+        subscriberRetentionRepositoryPrisma.purgeExpiredPending(params),
+      clearExpiredCredentials: (params) =>
+        subscriberRetentionRepositoryPrisma.clearExpiredCredentials(params),
+      now: () => NOW,
+      warn: vi.fn(),
+    });
+
+    await expect(orchestrator.run()).resolves.toEqual({
+      counts: { published: 1, auditPurged: 0, pendingPurged: 1, credentialsCleared: 1 },
+      failedJobs: [],
+    });
+    expect(publishScheduledPosts).toHaveBeenCalledWith(NOW);
+    await expect(prisma.subscriber.findUnique({ where: { id: "old-pending" } })).resolves.toBeNull();
+    await expect(prisma.subscriber.findUnique({ where: { id: "recent-pending" } })).resolves.not.toBeNull();
+    await expect(
+      prisma.subscriber.findUnique({ where: { id: "confirmed-expired-credential" } })
+    ).resolves.toMatchObject({
+      status: "CONFIRMED",
+      confirmationTokenHash: null,
+      confirmationNonce: null,
+      confirmationExpiresAt: null,
+    });
+  });
+
+  it("does not block scheduled publishing when a retention job fails", async () => {
+    const publishScheduledPosts = vi.fn(async () => ({ count: 2 }));
+    const orchestrator = createMaintenanceOrchestrator({
+      publishScheduledPosts,
+      purgeExpiredAuditEvents: async () => 0,
+      purgeExpiredPending: async () => {
+        throw new Error("database unavailable");
+      },
+      clearExpiredCredentials: async () => 0,
+      now: () => NOW,
+      warn: vi.fn(),
+    });
+
+    const result = await orchestrator.run();
+
+    expect(result.counts.published).toBe(2);
+    expect(result.failedJobs).toEqual(["newsletter-pending-retention"]);
+  });
+  it.each(["confirmation", "management"] as const)("keeps %s delivery suppressed across expired credential cleanup", async (purpose) => {
+    let now = new Date(NOW.getTime() - (purpose === "confirmation" ? 24 * 60 : 30) * 60_000);
+    const service = createNewsletterCredentialService({ secret: "test-secret-with-at-least-32-characters", now: () => now });
+    const issued = service.issue({ purpose, subscriberId: "cooldown-reader" });
+    now = new Date(NOW.getTime() - 60_000);
+    const resent = service.prepareDelivery({ purpose, subscriberId: "cooldown-reader", existing: issued.credential });
+    if (resent.action === "suppressed") throw new Error("Expected eligible resend");
+    const credentialKey = purpose === "confirmation" ? "confirmationCredential" : "managementCredential";
+    await prisma.subscriber.create({ data: {
+      id: "cooldown-reader",
+      ...toSubscriberPersistenceData({
+        id: "cooldown-reader", email: "cooldown@example.test", name: null,
+        status: purpose === "confirmation" ? "PENDING" : "CONFIRMED",
+        createdAt: NOW, requestedAt: NOW, confirmedAt: null, lastUnsubscribedAt: null,
+        consentNoticeVersion: "2026-09-05", confirmationCredential: null, managementCredential: null,
+        [credentialKey]: resent.credential,
+      }),
+    } });
+    now = new Date(NOW.getTime() + 60_000);
+    await subscriberRetentionRepositoryPrisma.clearExpiredCredentials({ expiredBefore: now, take: 50 });
+    const row = await prisma.subscriber.findUniqueOrThrow({ where: { id: "cooldown-reader" } });
+    expect(service.prepareDelivery({ purpose, subscriberId: row.id, existing: toSubscriberRecord(row)[credentialKey] })).toEqual({ action: "suppressed" });
+
+    now = new Date(NOW.getTime() + 9 * 60_000);
+    await subscriberRetentionRepositoryPrisma.clearExpiredCredentials({ expiredBefore: now, take: 50 });
+    const cleared = await prisma.subscriber.findUniqueOrThrow({ where: { id: "cooldown-reader" } });
+    expect(toSubscriberRecord(cleared)[credentialKey]).toBeNull();
+  });
+
+});
