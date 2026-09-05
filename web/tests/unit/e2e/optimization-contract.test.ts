@@ -52,7 +52,7 @@ describe("optimized E2E execution contract", () => {
   it("uses client-loaded subscriber data as the admin hydration signal", () => {
     const spec = readWebFile("tests/e2e/discovery-a11y.spec.ts");
 
-    expect(spec).toContain("page.getByText(/共 \\d+ 位訂閱者/)");
+    expect(spec).toContain("page.getByText(/共 \\d+ 筆已確認紀錄/)");
   });
 
   it("contains no permanently skipped image-upload placeholder", () => {

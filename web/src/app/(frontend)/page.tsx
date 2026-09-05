@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { PostCard } from "@/components/post-card";
 import { SectionHeader } from "@/components/section-header";
-import { NewsletterForm } from "@/components/newsletter-form";
+import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { Badge } from "@/components/ui/badge";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
@@ -164,12 +164,8 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Newsletter Section - 依設定顯示/隱藏 */}
-      {settings.showNewsletter && (
-        <section className="section-shell">
-          <NewsletterForm />
-        </section>
-      )}
+      {/* Newsletter Section - 全站共用開關與 fail-closed availability */}
+      <NewsletterAcquisition className="section-shell" />
 
       {/* Contact Section - 已移至 Footer 顯示社群連結
       {settings.showContact && (

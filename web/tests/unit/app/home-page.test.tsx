@@ -33,8 +33,8 @@ vi.mock("@/components/section-header", () => ({
   SectionHeader: ({ title }: any) => <div>{title}</div>,
 }));
 
-vi.mock("@/components/newsletter-form", () => ({
-  NewsletterForm: () => <div>NewsletterForm</div>,
+vi.mock("@/components/newsletter-acquisition", () => ({
+  NewsletterAcquisition: () => <div>NewsletterAcquisition</div>,
 }));
 
 const mockSettings = {
@@ -93,5 +93,12 @@ describe("Home Page", () => {
 
     expect(screen.getByText("Categories")).toBeInTheDocument();
     expect(screen.getByText("Tech")).toBeInTheDocument();
+  });
+
+  it("delegates newsletter visibility and availability to the global acquisition boundary", async () => {
+    const ui = await Home();
+    render(ui);
+
+    expect(screen.getByText("NewsletterAcquisition")).toBeInTheDocument();
   });
 });

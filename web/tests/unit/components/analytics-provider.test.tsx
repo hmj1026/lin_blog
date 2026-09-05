@@ -7,7 +7,13 @@ vi.mock("@next/third-parties/google", () => ({
 }));
 
 vi.mock("next/script", () => ({
-  default: ({ id }: { id?: string }) => <script data-testid={id ?? "next-script"} />,
+  default: ({
+    id,
+    dangerouslySetInnerHTML,
+  }: {
+    id?: string;
+    dangerouslySetInnerHTML?: { __html: string };
+  }) => <script data-testid={id ?? "next-script"} dangerouslySetInnerHTML={dangerouslySetInnerHTML} />,
 }));
 
 describe("AnalyticsProvider", () => {
@@ -29,7 +35,11 @@ describe("AnalyticsProvider", () => {
 
     expect(screen.getByTestId("ga")).toHaveAttribute("data-gaid", "GA-TEST");
     expect(screen.getByTestId("gtm")).toHaveAttribute("data-gtmid", "GTM-TEST");
-    expect(screen.getByTestId("fb-pixel")).toBeInTheDocument();
+    const facebookPixelSource = screen.getByTestId("fb-pixel").textContent ?? "";
+    expect(facebookPixelSource).toContain("disablePushState");
+    expect(facebookPixelSource.indexOf("disablePushState")).toBeLessThan(
+      facebookPixelSource.indexOf("t.src=v")
+    );
   });
 
   it("renders nothing when ids are missing", async () => {

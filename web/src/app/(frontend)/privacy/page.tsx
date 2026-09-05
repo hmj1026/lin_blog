@@ -1,0 +1,123 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { env } from "@/env";
+import { PRIVACY_NOTICE } from "@/content/privacy-notice";
+
+export const metadata: Metadata = {
+  title: "隱私權說明",
+  description: "Lin Blog 對 Newsletter、站內分析、Cookie 與安全紀錄的資料處理說明。",
+};
+
+const SECTION_CLASS = "space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card dark:bg-base-100 sm:p-7";
+
+/** 無須登入即可閱讀的正體中文全站隱私說明。 */
+export default function PrivacyPage() {
+  const privacyEmail = env.NEWSLETTER_PRIVACY_EMAIL;
+  const externalAnalytics = [
+    env.NEXT_PUBLIC_GA_ID ? "Google Analytics" : null,
+    env.NEXT_PUBLIC_GTM_ID ? "Google Tag Manager" : null,
+    env.NEXT_PUBLIC_FB_PIXEL_ID ? "Meta Pixel" : null,
+  ].filter((provider): provider is string => provider !== null);
+
+  return (
+    <article className="section-shell py-12 sm:py-20" aria-labelledby="privacy-title">
+      <header className="max-w-3xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">Privacy</p>
+        <h1 id="privacy-title" className="mt-2 font-display text-4xl leading-tight text-primary sm:text-5xl">
+          隱私權說明
+        </h1>
+        <p className="mt-4 text-base leading-7 text-base-300 dark:text-base-600">
+          Lin Blog 說明本站在提供文章、Newsletter、站內分析與管理功能時如何處理資料，以及你可以採取的選擇。
+        </p>
+        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-base-300 dark:text-base-600">
+          <span>版本：{PRIVACY_NOTICE.version}</span>
+          <span>生效日期：{PRIVACY_NOTICE.effectiveDate}</span>
+          <span>Newsletter 同意聲明版本：{PRIVACY_NOTICE.newsletterConsentVersion}</span>
+        </div>
+      </header>
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-2">
+        <section className={`${SECTION_CLASS} lg:col-span-2`} aria-labelledby="newsletter-privacy">
+          <h2 id="newsletter-privacy" className="font-display text-2xl text-primary">Newsletter</h2>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            申請時先收集 Email；只有你透過寄到該信箱的連結完成 Double Opt-in 確認後，才可選填姓名。本站也保存目前狀態、申請／確認／取消時間、同意版本，以及驗證連結所需的雜湊與非秘密中繼資料，用來證明同意並避免誤寄。
+          </p>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            Resend 是 Newsletter 確認信與管理信的交易 Email 處理者。未確認的申請在 30 天後清除；已確認資料保存到取消為止。取消時會清除姓名，保留最少量的 Email、狀態與必要時間作為抑制紀錄，以防止誤寄。這不是一般個資刪除申請流程。
+          </p>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            Newsletter 只提供 Lin Blog 新文章摘要，最多每週一次；不含廣告、第三方推廣或資料販售，也不使用開信、點擊追蹤或追蹤像素。確認與管理通知屬必要的交易信，不計入上述頻率。
+          </p>
+          <Link
+            href={"/newsletter/manage" as never}
+            className="inline-flex min-h-11 items-center rounded-full border border-accent-600/30 px-5 py-2.5 font-semibold text-accent-600 transition hover:border-accent-600 hover:bg-accent-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
+          >
+            管理或取消 Newsletter
+          </Link>
+        </section>
+
+        <section className={SECTION_CLASS} aria-labelledby="analytics-privacy">
+          <h2 id="analytics-privacy" className="font-display text-2xl text-primary">站內分析</h2>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            本站使用第一方、本機資料庫的文章瀏覽分析，處理文章識別、時間、IP、瀏覽器與裝置資訊、來源頁及語言，並以短期指紋避免重複計數。資料用於了解內容表現與維護服務；目前未設定自動清除期限，會依營運與安全必要性檢視保存。
+          </p>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            {externalAnalytics.length > 0
+              ? `此部署另啟用：${externalAnalytics.join("、")}；這些服務可能依各自政策處理瀏覽器、裝置與互動資訊。`
+              : "此部署目前未啟用額外的第三方分析整合。"}
+          </p>
+        </section>
+
+        <section className={SECTION_CLASS} aria-labelledby="captcha-privacy">
+          <h2 id="captcha-privacy" className="font-display text-2xl text-primary">Google reCAPTCHA</h2>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            Newsletter 公開申請使用 Google reCAPTCHA 判斷是否為自動化請求；Google 可能依其政策處理網路、裝置及互動資訊。驗證 token 只用於當次伺服器驗證，本站不將它寫入 Subscriber 紀錄。
+          </p>
+        </section>
+
+        <section className={SECTION_CLASS} aria-labelledby="session-privacy">
+          <h2 id="session-privacy" className="font-display text-2xl text-primary">Cookie 與登入工作階段</h2>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            一般閱讀不需要登入。管理者登入、權限驗證及草稿預覽會使用必要的 Cookie／工作階段資料，以維持登入狀態與保護非公開功能；停用必要 Cookie 可能使這些功能無法使用。
+          </p>
+        </section>
+
+        <section className={SECTION_CLASS} aria-labelledby="security-privacy">
+          <h2 id="security-privacy" className="font-display text-2xl text-primary">安全與稽核</h2>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            本站採用權限控管、輸入驗證、憑證雜湊與最小化日誌保護資料。高風險管理操作會保存已縮減、不含密碼、token 或完整內容的稽核摘要，保存期限為 365 天；法律義務或安全事件可能需要合理延長保存。
+          </p>
+        </section>
+
+        <section className={`${SECTION_CLASS} lg:col-span-2`} aria-labelledby="choices-privacy">
+          <h2 id="choices-privacy" className="font-display text-2xl text-primary">你的選擇與聯絡方式</h2>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            你可以不申請 Newsletter、使用管理連結取消訂閱，或調整瀏覽器的必要 Cookie 設定。若想詢問本說明、資料更正或特定資料處理情況，請聯絡隱私窗口；本站會依實際能力與適用要求回覆，不在此承諾尚未實作的通用自助刪除流程。
+          </p>
+          {privacyEmail ? (
+            <p className="leading-7 text-base-300 dark:text-base-600">
+              隱私聯絡信箱：{" "}
+              <Link
+                href={`mailto:${privacyEmail}`}
+                className="font-semibold text-accent-600 underline decoration-accent-600/40 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
+              >
+                {privacyEmail}
+              </Link>
+            </p>
+          ) : (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">
+              隱私聯絡信箱尚未完成部署設定；完成設定與人工審閱前，Newsletter 必須維持關閉。
+            </p>
+          )}
+        </section>
+
+        <section className={`${SECTION_CLASS} lg:col-span-2`} aria-labelledby="changes-privacy">
+          <h2 id="changes-privacy" className="font-display text-2xl text-primary">說明更新</h2>
+          <p className="leading-7 text-base-300 dark:text-base-600">
+            若 Newsletter 的用途、寄送範圍、資料接收者或保存政策有實質擴張，本站會更新共同的同意版本並要求既有訂閱者重新確認。僅修正文句、排版、連結或聯絡呈現時，會更新本頁 metadata，不會不必要地使既有同意失效。
+          </p>
+        </section>
+      </div>
+    </article>
+  );
+}

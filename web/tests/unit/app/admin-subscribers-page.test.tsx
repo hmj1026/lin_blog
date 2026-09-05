@@ -19,7 +19,9 @@ vi.mock("@/components/admin/subscriber-list-client", () => ({
   SubscriberListClient: (props: unknown) => <div data-testid="subscriber-list-client" data-props={JSON.stringify(props)}>subscriber list</div>,
 }));
 
-vi.mock("@/lib/server-queries", () => ({ newsletterQueries: { listSubscribers: vi.fn(), countSubscriberGrowth: vi.fn() } }));
+vi.mock("@/lib/server-queries", () => ({
+  newsletterQueries: { listSubscribers: vi.fn(), countSubscriberSummary: vi.fn() },
+}));
 
 const authorizedSession = {
   user: { roleId: "admin", email: "admin@example.com", permissions: ["admin:access", "subscribers:view"] },
@@ -32,7 +34,10 @@ describe("Admin Subscribers Page (server gate)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (newsletterQueries.listSubscribers as any).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
-    (newsletterQueries.countSubscriberGrowth as any).mockResolvedValue({ last7Days: 2, last30Days: 5 });
+    (newsletterQueries.countSubscriberSummary as any).mockResolvedValue({
+      counts: { PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 },
+      growth: { last7Days: 2, last30Days: 5 },
+    });
   });
 
   it("renders the subscriber list for an authorized ADMIN session", async () => {
@@ -47,10 +52,25 @@ describe("Admin Subscribers Page (server gate)", () => {
   it("從 URL 正規化搜尋與分頁並在伺服器查詢資料", async () => {
     (getSession as any).mockResolvedValue(authorizedSession);
 
-    await AdminSubscribersPage({ searchParams: Promise.resolve({ q: " reader ", page: "2", pageSize: "10" }) });
+    await AdminSubscribersPage({
+      searchParams: Promise.resolve({ q: " reader ", page: "2", pageSize: "10", status: "PENDING" }),
+    });
 
-    expect(newsletterQueries.listSubscribers).toHaveBeenCalledWith({ search: "reader", page: 2, pageSize: 10 });
-    expect(newsletterQueries.countSubscriberGrowth).toHaveBeenCalled();
+    expect(newsletterQueries.listSubscribers).toHaveBeenCalledWith({
+      search: "reader",
+      page: 2,
+      pageSize: 10,
+      status: "PENDING",
+    });
+    expect(newsletterQueries.countSubscriberSummary).toHaveBeenCalled();
+  });
+
+  it("缺少或非法 status 時預設查詢 CONFIRMED", async () => {
+    (getSession as any).mockResolvedValue(authorizedSession);
+
+    await AdminSubscribersPage({ searchParams: Promise.resolve({ status: "UNKNOWN" }) });
+
+    expect(newsletterQueries.listSubscribers).toHaveBeenCalledWith(expect.objectContaining({ status: "CONFIRMED" }));
   });
 
   it("renders access denied for an EDITOR without rendering subscriber data", async () => {

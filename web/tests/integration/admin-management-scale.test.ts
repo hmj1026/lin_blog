@@ -38,6 +38,8 @@ describe("admin management scale fixtures", () => {
       prisma.subscriber.createMany({ data: Array.from({ length: 65 }, (_, index) => ({
         name: `Scale Subscriber ${index.toString().padStart(3, "0")}`,
         email: `scale-subscriber-${index}@example.com`,
+        status: "CONFIRMED" as const,
+        confirmedAt: new Date("2026-09-05T00:00:00.000Z"),
       })) }),
     ]);
   }, 30_000);
@@ -70,11 +72,16 @@ describe("admin management scale fixtures", () => {
   });
 
   it("多頁訂閱者 fixture 保持 safe DTO、總數與穩定頁面", async () => {
-    const result = await timed(() => subscriberListRepositoryPrisma.list({ search: "scale-subscriber", page: 2, pageSize: 20 }));
+    const result = await timed(() => subscriberListRepositoryPrisma.list({
+      search: "scale-subscriber", status: "CONFIRMED", page: 2, pageSize: 20,
+    }));
 
     expect(result.result.total).toBe(65);
     expect(result.result.items).toHaveLength(20);
-    expect(Object.keys(result.result.items[0]).sort()).toEqual(["createdAt", "email", "id", "name"]);
+    expect(Object.keys(result.result.items[0]).sort()).toEqual([
+      "confirmedAt", "consentNoticeVersion", "createdAt", "email", "id", "lastUnsubscribedAt",
+      "name", "requestedAt", "status",
+    ]);
     expect(result.elapsedMs).toBeLessThan(MAX_QUERY_MS);
   });
 });

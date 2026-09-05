@@ -316,9 +316,11 @@ export const discoveryQueries = {
 
 // --- Newsletter read queries (per-request dedupe) ---
 const listSubscribers = cacheByObject(
-  (params: { search?: string; page?: number; pageSize?: number }) => newsletterUseCases.listSubscribers(params)
+  (params: { search?: string; status?: string; page?: number; pageSize?: number }) =>
+    newsletterUseCases.listSubscribers(params)
 );
 const countSubscriberGrowth = cacheFn(() => newsletterUseCases.countSubscriberGrowth());
+const countSubscriberSummary = cacheFn(() => newsletterUseCases.countSubscriberSummary());
 
 /**
  * Newsletter read queries (per-request dedupe)。後台唯讀訂閱者名單，
@@ -327,6 +329,7 @@ const countSubscriberGrowth = cacheFn(() => newsletterUseCases.countSubscriberGr
 export const newsletterQueries = {
   listSubscribers,
   countSubscriberGrowth,
+  countSubscriberSummary,
 };
 
 // --- Audit read queries (per-request dedupe) ---

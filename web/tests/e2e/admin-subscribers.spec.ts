@@ -10,7 +10,7 @@ import { gotoSettled } from "./helpers/streaming";
  * 對應 openspec/changes/add-reader-discovery-and-subscriptions 任務 9.6。
  *
  * 涵蓋：
- * - ADMIN：list/搜尋（姓名/Email）/分頁/日期顯示，且畫面沒有匯出/刪除/群發入口。
+ * - ADMIN：預設 confirmed、狀態 counts/filter、confirmed growth、搜尋/分頁 URL，且無 mutation/export。
  * - EDITOR：頁面重導向（`/admin/subscribers` → `/admin`），畫面不得閃現訂閱者資料；
  *   直接 GET `/api/admin/subscribers` 回傳 403，body 不含姓名/Email/total。
  * - 匿名：頁面重導向至 `/login`；直接 GET API 回傳 401，body 不含姓名/Email/total。
@@ -39,6 +39,8 @@ test.describe("admin-subscribers", () => {
   const searchableName = `E2E Subscriber Findable ${runId}`;
   const searchableEmail = `e2e-subscriber-findable-${runId}@example.com`;
   const otherBEmail = `e2e-subscriber-other-b-${runId}@example.com`;
+  const pendingEmail = `e2e-subscriber-pending-${runId}@example.com`;
+  const unsubscribedEmail = `e2e-subscriber-unsubscribed-${runId}@example.com`;
   const seededEmails: string[] = [];
   let editorUserId = "";
   let editorEmail = "";
@@ -50,10 +52,13 @@ test.describe("admin-subscribers", () => {
     // Pagination 在 totalPages <= 1 時會完全隱藏（web/src/components/pagination.tsx），
     // 因此不再依賴種滿 20+ 筆資料；下方分頁測試強制 URL 使用 `?pageSize=1`，
     // 無論種子資料筆數為何都能保證產生多頁。
+    const now = new Date();
     const rows = [
-      { name: searchableName, email: searchableEmail },
-      { name: `E2E Subscriber Other A ${runId}`, email: `e2e-subscriber-other-a-${runId}@example.com` },
-      { name: `E2E Subscriber Other B ${runId}`, email: otherBEmail },
+      { name: searchableName, email: searchableEmail, status: "CONFIRMED" as const, confirmedAt: now },
+      { name: `E2E Subscriber Other A ${runId}`, email: `e2e-subscriber-other-a-${runId}@example.com`, status: "CONFIRMED" as const, confirmedAt: now },
+      { name: `E2E Subscriber Other B ${runId}`, email: otherBEmail, status: "CONFIRMED" as const, confirmedAt: now },
+      { name: null, email: pendingEmail, status: "PENDING" as const },
+      { name: null, email: unsubscribedEmail, status: "UNSUBSCRIBED" as const, lastUnsubscribedAt: now },
     ];
     for (const row of rows) {
       await prisma.subscriber.create({ data: row });
@@ -92,21 +97,36 @@ test.describe("admin-subscribers", () => {
   test.describe("ADMIN", () => {
     // 這支 spec 屬於 chromium-authed project，page fixture 已帶共用 admin
     // storageState，不需要再各自呼叫 loginAsAdmin()。
-    test("顯示訂閱者名單，含姓名/Email/建立時間，且沒有匯出/刪除/群發入口", async ({ page }) => {
+    test("預設只顯示 confirmed，並呈現三狀態 counts、confirmed growth 與安全欄位", async ({ page }) => {
       await gotoSettled(page, "/admin/subscribers");
-      await expect(page.getByRole("heading", { name: "訂閱者名單" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "訂閱生命週期" })).toBeVisible();
       await expect(page.getByText(searchableEmail)).toBeVisible({ timeout: 15000 });
       await expect(page.getByText(searchableName)).toBeVisible();
-      await expect(page.getByRole("columnheader", { name: "建立時間" })).toBeVisible();
-      const row = page.locator("tr", { hasText: searchableEmail });
-      await expect(row.locator("td").nth(2)).not.toHaveText("");
+      await expect(page.getByText(pendingEmail)).toHaveCount(0);
+      await expect(page.getByRole("link", { name: /待確認 \d+ 位/ })).toBeVisible();
+      await expect(page.getByRole("link", { name: /已確認 \d+ 位/ })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("link", { name: /已取消 \d+ 位/ })).toBeVisible();
+      await expect(page.getByText(/近 7 天確認 \d+ 位/)).toBeVisible();
+      await expect(page.getByText(/近 30 天確認 \d+ 位/)).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "生命週期時間" })).toBeVisible();
+      await expect(page.getByRole("columnheader", { name: "同意版本" })).toBeVisible();
 
       // Non-Goals：不得出現匯出／刪除／群發等寫入操作入口（依可存取名稱檢查）。
       const main = page.getByRole("main");
-      for (const name of [/匯出/, /export/i, /刪除/, /delete/i, /群發/, /寄信/, /broadcast/i]) {
+      for (const name of [/人工確認/, /復訂/, /取消訂閱/, /匯出/, /export/i, /刪除/, /delete/i, /群發/, /寄信/, /broadcast/i]) {
         await expect(main.getByRole("button", { name })).toHaveCount(0);
         await expect(main.getByRole("link", { name })).toHaveCount(0);
       }
+    });
+
+    test("狀態篩選寫入 URL，且 pending 不混入 confirmed 成長語意", async ({ page }) => {
+      await gotoSettled(page, "/admin/subscribers");
+      await page.getByRole("link", { name: /待確認 \d+ 位/ }).click();
+
+      await expect(page).toHaveURL(/status=PENDING/);
+      await expect(page.getByText(pendingEmail)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(searchableEmail)).toHaveCount(0);
+      await expect(page.getByText(/近 7 天確認 \d+ 位/)).toBeVisible();
     });
 
     test("依姓名/Email 搜尋，結果保留查詢條件", async ({ page }) => {
