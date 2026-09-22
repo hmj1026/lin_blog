@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/subscribers/test/route";
 import { requirePermission } from "@/lib/api-utils";
+import { newsletterQueries } from "@/lib/server-queries";
 import { newsletterAdministration } from "@/modules/newsletter";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
@@ -9,6 +10,7 @@ vi.mock("@/modules/newsletter", async () => ({
   newsletterAdministration: { getStatus: vi.fn(async () => ({ ready: false })), requestTest: vi.fn(async () => ({ id: "job", status: "QUEUED" })) },
 }));
 vi.mock("@/lib/api-utils", async (original) => ({ ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn() }));
+vi.mock("@/lib/server-queries", () => ({ newsletterQueries: { getAdministrationStatus: vi.fn(async () => ({ ready: false })) } }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 
 /** 管理者測試不接受指定收件人的 body。 */
@@ -22,6 +24,8 @@ describe("Newsletter administrator test API", () => {
   it("allows viewing readiness without granting send permission", async () => {
     expect((await GET()).status).toBe(200);
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
+    expect(newsletterQueries.getAdministrationStatus).toHaveBeenCalledTimes(1);
+    expect(newsletterAdministration.getStatus).not.toHaveBeenCalled();
   });
   it.each([401, 403])("rejects callers without send authorization (%s)", async (status) => {
     vi.mocked(requirePermission).mockResolvedValue(new Response(null, { status }) as never);

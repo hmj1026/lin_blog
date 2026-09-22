@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/subscribers/backfill/batches/route";
 import { requirePermission } from "@/lib/api-utils";
+import { newsletterQueries } from "@/lib/server-queries";
 import { newsletterBackfillBatch } from "@/modules/newsletter";
 vi.mock("@/modules/newsletter", async () => ({ ...await import("@/modules/newsletter/application/backfill-batch"), ...await import("@/modules/newsletter/application/administration"), newsletterBackfillBatch: { start: vi.fn(async () => ({ id: "batch" })), control: vi.fn(async () => ({ id: "batch" })), list: vi.fn(async () => []), get: vi.fn() } }));
 vi.mock("@/lib/api-utils", async original => ({ ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn() }));
+vi.mock("@/lib/server-queries", () => ({ newsletterQueries: { listBackfillBatches: vi.fn(async () => []), getBackfillBatch: vi.fn() } }));
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn(async () => ({ user: { id: "server-admin" } })) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 /** 管理者 POST 採同源與 strict payload。 */
@@ -35,5 +37,7 @@ describe("Newsletter batch API", () => {
   it("reads aggregate progress with view permission", async () => {
     expect((await GET(new Request("http://localhost/api/admin/subscribers/backfill/batches"))).status).toBe(200);
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
+    expect(newsletterQueries.listBackfillBatches).toHaveBeenCalledTimes(1);
+    expect(newsletterBackfillBatch.list).not.toHaveBeenCalled();
   });
 });

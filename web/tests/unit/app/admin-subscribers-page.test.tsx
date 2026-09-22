@@ -3,13 +3,7 @@ import { render, screen } from "@testing-library/react";
 import AdminSubscribersPage from "@/app/(admin)/admin/subscribers/page";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { newsletterQueries } from "@/lib/server-queries";
-
-vi.mock("@/modules/newsletter", () => ({ newsletterRecovery: { list: vi.fn(async () => []) }, newsletterAdministration: { getStatus: vi.fn(async () => null) }, newsletterDeliveryUseCases: { getStatus: vi.fn(async () => ({ counts: {}, worker: null })) } }));
-
-vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: {
-  getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false })),
-} }));
+import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 vi.mock("@/components/admin/newsletter-settings-client", () => ({
   NewsletterSettingsClient: ({ canConfigure }: { canConfigure: boolean }) => <div data-testid="newsletter-settings" data-configure={String(canConfigure)} />,
 }));
@@ -29,7 +23,16 @@ vi.mock("@/components/admin/subscriber-list-client", () => ({
 }));
 
 vi.mock("@/lib/server-queries", () => ({
-  newsletterQueries: { listSubscribers: vi.fn(), countSubscriberSummary: vi.fn() },
+  newsletterQueries: {
+    listSubscribers: vi.fn(),
+    countSubscriberSummary: vi.fn(),
+    getAdministrationStatus: vi.fn(async () => null),
+    getDeliveryStatus: vi.fn(async () => ({ counts: {}, worker: null })),
+    listRecoveryItems: vi.fn(async () => []),
+  },
+  siteSettingsQueries: {
+    getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false })),
+  },
 }));
 
 const authorizedSession = {
@@ -57,6 +60,10 @@ describe("Admin Subscribers Page (server gate)", () => {
 
     expect(screen.getByTestId("subscriber-list-client")).toBeInTheDocument();
     expect(screen.getByTestId("newsletter-settings")).toHaveAttribute("data-configure", "false");
+    expect(siteSettingsQueries.getNewsletterSettings).toHaveBeenCalledTimes(1);
+    expect(newsletterQueries.getDeliveryStatus).toHaveBeenCalledTimes(1);
+    expect(newsletterQueries.getAdministrationStatus).toHaveBeenCalledTimes(1);
+    expect(newsletterQueries.listRecoveryItems).toHaveBeenCalledTimes(1);
   });
 
   it("從 URL 正規化搜尋與分頁並在伺服器查詢資料", async () => {

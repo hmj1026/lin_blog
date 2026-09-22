@@ -9,7 +9,14 @@ import { mediaUseCases } from "@/modules/media";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { discoveryUseCases } from "@/modules/discovery";
 import type { PublicPostSummary } from "@/modules/discovery";
-import { newsletterUseCases } from "@/modules/newsletter";
+import {
+  newsletterAdministration,
+  newsletterBackfillBatch,
+  newsletterBackfillPreview,
+  newsletterDeliveryUseCases,
+  newsletterRecovery,
+  newsletterUseCases,
+} from "@/modules/newsletter";
 import { auditUseCases } from "@/modules/audit";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
 
@@ -167,6 +174,7 @@ export const postsQueries = {
 
 const getDefault = cacheFn(() => siteSettingsUseCases.getDefault());
 const getOrCreateDefault = cacheFn(() => siteSettingsUseCases.getOrCreateDefault());
+const getNewsletterSettings = cacheFn(() => siteSettingsUseCases.getNewsletterSettings());
 
 /**
  * Site settings read queries (per-request dedupe).
@@ -174,6 +182,7 @@ const getOrCreateDefault = cacheFn(() => siteSettingsUseCases.getOrCreateDefault
 export const siteSettingsQueries = {
   getDefault,
   getOrCreateDefault,
+  getNewsletterSettings,
 };
 
 // --- Analytics read queries (per-request dedupe) ---
@@ -321,6 +330,12 @@ const listSubscribers = cacheByObject(
 );
 const countSubscriberGrowth = cacheFn(() => newsletterUseCases.countSubscriberGrowth());
 const countSubscriberSummary = cacheFn(() => newsletterUseCases.countSubscriberSummary());
+const getAdministrationStatus = cacheFn(() => newsletterAdministration.getStatus());
+const getDeliveryStatus = cacheFn(() => newsletterDeliveryUseCases.getStatus());
+const listRecoveryItems = cacheFn(() => newsletterRecovery.list());
+const getBackfillPreview = cacheFn((id: string) => newsletterBackfillPreview.get(id));
+const getBackfillBatch = cacheFn((id: string) => newsletterBackfillBatch.get(id));
+const listBackfillBatches = cacheFn(() => newsletterBackfillBatch.list());
 
 /**
  * Newsletter read queries (per-request dedupe)。後台唯讀訂閱者名單，
@@ -330,6 +345,12 @@ export const newsletterQueries = {
   listSubscribers,
   countSubscriberGrowth,
   countSubscriberSummary,
+  getAdministrationStatus,
+  getDeliveryStatus,
+  listRecoveryItems,
+  getBackfillPreview,
+  getBackfillBatch,
+  listBackfillBatches,
 };
 
 // --- Audit read queries (per-request dedupe) ---

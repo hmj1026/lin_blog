@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/subscribers/backfill/preview/route";
 import { requirePermission } from "@/lib/api-utils";
+import { newsletterQueries } from "@/lib/server-queries";
 import { newsletterBackfillPreview } from "@/modules/newsletter";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 vi.mock("@/modules/newsletter", async () => ({ ...await import("@/modules/newsletter/application/backfill-preview"), newsletterBackfillPreview: { create: vi.fn(async () => ({ id: "preview", counts: { ELIGIBLE: 5 } })), get: vi.fn(async () => ({ id: "preview" })) } }));
 vi.mock("@/lib/api-utils", async (original) => ({ ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn() }));
+vi.mock("@/lib/server-queries", () => ({ newsletterQueries: { getBackfillPreview: vi.fn(async () => ({ id: "preview" })) } }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 /** 預覽範圍不能由 request 指定。 */
 function request(data: unknown = {}, origin = "http://localhost") {
@@ -36,6 +38,7 @@ describe("Newsletter preview API", () => {
   it("reads an existing preview with view permission", async () => {
     expect((await GET(new Request("http://localhost/api/admin/subscribers/backfill/preview?id=preview"))).status).toBe(200);
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
-    expect(newsletterBackfillPreview.get).toHaveBeenCalledWith("preview");
+    expect(newsletterQueries.getBackfillPreview).toHaveBeenCalledWith("preview");
+    expect(newsletterBackfillPreview.get).not.toHaveBeenCalled();
   });
 });

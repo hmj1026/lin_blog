@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/subscribers/delivery/route";
 import { requirePermission } from "@/lib/api-utils";
+import { newsletterQueries } from "@/lib/server-queries";
 import { newsletterRecovery } from "@/modules/newsletter";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 vi.mock("@/modules/newsletter", async () => ({ ...await import("@/modules/newsletter/application/recovery"), newsletterRecovery: { list: vi.fn(async () => []), operate: vi.fn(async () => ({ id: "job", status: "UNKNOWN" })) } }));
 vi.mock("@/lib/api-utils", async (original) => ({ ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn() }));
+vi.mock("@/lib/server-queries", () => ({ newsletterQueries: { listRecoveryItems: vi.fn(async () => []) } }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 /** 核對 API 只接受工作識別與固定操作。 */
 function request(data: unknown, origin = "http://localhost") {
@@ -16,6 +18,8 @@ describe("Newsletter recovery API", () => {
   it("exposes only a view-protected private work list", async () => {
     expect((await GET()).headers.get("Cache-Control")).toBe("private, no-store");
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
+    expect(newsletterQueries.listRecoveryItems).toHaveBeenCalledTimes(1);
+    expect(newsletterRecovery.list).not.toHaveBeenCalled();
   });
   it.each([401, 403])("rejects missing send authorization (%s)", async (status) => {
     vi.mocked(requirePermission).mockResolvedValue(new Response(null, { status }) as never);

@@ -3,14 +3,12 @@ import { NewsletterRecoveryClient } from "@/components/admin/newsletter-recovery
 import { NewsletterTestClient } from "@/components/admin/newsletter-test-client";
 import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
 import { NewsletterWorkStatus } from "@/components/admin/newsletter-work-status";
-import { newsletterDeliveryUseCases, newsletterAdministration, newsletterRecovery } from "@/modules/newsletter";
-import { siteSettingsUseCases } from "@/modules/site-settings";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
 import { SubscriberListClient } from "@/components/admin/subscriber-list-client";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
-import { newsletterQueries } from "@/lib/server-queries";
+import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
 import { normalizeSubscriberStatus } from "@/modules/newsletter/client";
 
@@ -36,19 +34,19 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   if (!session.user.roleId) return <AdminAccessDenied />;
   if (!sessionHasPermission(session, "subscribers:view")) return <AdminAccessDenied />;
 
-  const settingsPromise = siteSettingsUseCases.getNewsletterSettings().catch(() => {
+  const settingsPromise = siteSettingsQueries.getNewsletterSettings().catch(() => {
     logger.error("admin.subscribers.settings_load_failed", { code: "QUERY_FAILED" });
     return null;
   });
-  const workStatusPromise = newsletterDeliveryUseCases.getStatus().catch(() => {
+  const workStatusPromise = newsletterQueries.getDeliveryStatus().catch(() => {
     logger.error("admin.subscribers.delivery_status_failed", { code: "QUERY_FAILED" });
     return null;
   });
-  const testStatusPromise = newsletterAdministration.getStatus().catch(() => {
+  const testStatusPromise = newsletterQueries.getAdministrationStatus().catch(() => {
     logger.error("admin.subscribers.test_status_failed", { code: "QUERY_FAILED" });
     return null;
   });
-  const recoveryPromise = newsletterRecovery.list().catch(() => {
+  const recoveryPromise = newsletterQueries.listRecoveryItems().catch(() => {
     logger.error("admin.subscribers.recovery_failed", { code: "QUERY_FAILED" });
     return null;
   });

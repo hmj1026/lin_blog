@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, PATCH } from "@/app/api/admin/subscribers/settings/route";
 import { requirePermission } from "@/lib/api-utils";
+import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
@@ -11,6 +12,9 @@ vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: {
 vi.mock("@/lib/api-utils", async (original) => ({
   ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn(),
 }));
+vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: {
+  getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false })),
+} }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn(async () => true) }));
 
 /** 同源管理員設定 mutation。 */
@@ -34,6 +38,8 @@ describe("Newsletter settings API", () => {
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect((await response.json()).data).toEqual({ showNewsletter: true, newsletterEmailEnabled: false });
+    expect(siteSettingsQueries.getNewsletterSettings).toHaveBeenCalledTimes(1);
+    expect(siteSettingsUseCases.getNewsletterSettings).not.toHaveBeenCalled();
   });
 
   it.each([401, 403])("rejects unauthorized configuration (%s) without writes", async (status) => {
