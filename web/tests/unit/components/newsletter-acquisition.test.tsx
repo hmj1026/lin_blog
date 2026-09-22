@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { getNewsletterAcquisitionState } from "@/modules/newsletter";
+import { siteSettingsQueries } from "@/lib/server-queries";
 
-vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: { getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
+vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
 
 vi.mock("@/modules/newsletter", () => ({
   getNewsletterAcquisitionState: vi.fn(),
@@ -31,6 +32,7 @@ describe("NewsletterAcquisition", () => {
     vi.mocked(getNewsletterAcquisitionState).mockResolvedValue("deferred");
     render(await NewsletterAcquisition({}));
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "true");
+    expect(siteSettingsQueries.getNewsletterSettings).toHaveBeenCalledTimes(1);
   });
 
   it("renders the shared form as available when all runtime settings are valid", async () => {

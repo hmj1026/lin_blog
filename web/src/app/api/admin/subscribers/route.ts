@@ -1,6 +1,7 @@
 import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
+import { privateNoStore } from "@/lib/server/private-no-store";
 import { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -10,17 +11,6 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 20;
 /** 搜尋字串長度上限，避免以超長字串探測/施壓底層查詢 */
 const MAX_SEARCH_LENGTH = 200;
-
-/**
- * PII 回應一律禁止任何共享／中介快取：`dynamic = "force-dynamic"` 只影響
- * Next.js 端渲染行為，瀏覽器與 proxy 的 HTTP cache policy 必須由此 header 明確宣告。
- */
-const PII_CACHE_CONTROL = "private, no-store";
-
-function withNoStore(response: Response): Response {
-  response.headers.set("Cache-Control", PII_CACHE_CONTROL);
-  return response;
-}
 
 /** 嚴格十進位驗證：整串必須是數字（拒絕 `1junk` 這類寬鬆 parseInt 結果），非法值退回預設。 */
 function parsePositiveInt(raw: string | null, fallback: number): number {
@@ -37,7 +27,7 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
  */
 export async function GET(request: NextRequest) {
   const authError = await requirePermission("subscribers:view");
-  if (authError) return withNoStore(authError);
+  if (authError) return privateNoStore(authError);
 
   try {
     const { searchParams } = new URL(request.url);
@@ -53,7 +43,7 @@ export async function GET(request: NextRequest) {
 
     // 回傳 use case 實際生效（已夾限）的 page / pageSize，而非使用者請求的原始值，
     // 避免 consumer 依請求值（例如 pageSize=9999）計算出錯誤的分頁總數。
-    return withNoStore(
+    return privateNoStore(
       jsonOk({
         items: result.items,
         total: result.total,
@@ -68,6 +58,6 @@ export async function GET(request: NextRequest) {
     // PII 相鄰 route：未受控例外的 message/stack 可能含連線資訊或個資，
     // 比照 newsletter subscribe 端點只記錄泛化錯誤碼（不記錄例外內容）
     logger.error("admin.subscribers.error", { code: "UNEXPECTED_ERROR" });
-    return withNoStore(jsonError("系統發生錯誤，請稍後再試", 500));
+    return privateNoStore(jsonError("系統發生錯誤，請稍後再試", 500));
   }
 }

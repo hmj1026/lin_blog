@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { env } from "@/env";
-import { siteSettingsUseCases } from "@/modules/site-settings";
+import { siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
 import { PRIVACY_NOTICE } from "@/content/privacy-notice";
 
@@ -16,7 +16,7 @@ const SECTION_CLASS = "space-y-3 rounded-2xl border border-line bg-white p-5 sha
 export default async function PrivacyPage() {
   let retentionDays: number | null = null;
   try {
-    retentionDays = (await siteSettingsUseCases.getNewsletterSettings()).newsletterRetentionDays;
+    retentionDays = (await siteSettingsQueries.getNewsletterSettings()).newsletterRetentionDays;
   } catch {
     logger.warn("newsletter.privacy_policy_unavailable", { code: "SETTINGS_UNAVAILABLE" });
   }

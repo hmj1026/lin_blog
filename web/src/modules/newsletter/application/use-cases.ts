@@ -1,22 +1,52 @@
-import { createNewsletterActions, type NewsletterUseCaseDependencies } from "./newsletter-actions";
+import type {
+  CaptchaVerifier,
+  NewsletterCredentialService,
+  NewsletterRateLimiter,
+  SubscriberListRepository,
+  SubscriberRetentionRepository,
+  SubscriberWriteRepository,
+} from "./ports";
+import {
+  createSubscriptionAcquisitionActions,
+  type NewsletterAcquisitionConfig,
+} from "./subscription-acquisition-actions";
+import { createSubscriptionLifecycleActions } from "./subscription-lifecycle-actions";
+import { createRetentionActions } from "./retention-actions";
+import { createSubscriberQueryActions } from "./subscriber-query-actions";
 
 export {
   DEFAULT_SUBSCRIBER_PAGE_SIZE,
   MAX_SUBSCRIBER_PAGE,
   MAX_SUBSCRIBER_PAGE_SIZE,
-} from "./newsletter-actions";
+} from "./subscriber-query-actions";
 export type {
-  ConfirmSubscriptionResult,
   NewsletterAcquisitionConfig,
   NewsletterDeliveryCommand,
   NewsletterEmailContext,
   NewsletterRequestResult,
-  UnsubscribeResult,
-} from "./newsletter-actions";
+} from "./subscription-acquisition-actions";
+export type { ConfirmSubscriptionResult, UnsubscribeResult } from "./subscription-lifecycle-actions";
 
-/** Newsletter application 的穩定組成入口。 */
+type NewsletterUseCaseDependencies = {
+  writeRepo: SubscriberWriteRepository;
+  captchaVerifier: CaptchaVerifier;
+  rateLimiter: NewsletterRateLimiter;
+  credentialService: NewsletterCredentialService;
+  getAcquisitionConfig: () => Promise<NewsletterAcquisitionConfig | null>;
+  now: () => Date;
+  createId: () => string;
+  listRepo?: SubscriberListRepository;
+  retentionRepo?: SubscriberRetentionRepository;
+};
+
+/** 將單一職責 Newsletter actions 組成相容 façade。 */
 export function createNewsletterUseCases(deps: NewsletterUseCaseDependencies) {
-  return createNewsletterActions(deps);
+  return {
+    ...createSubscriptionAcquisitionActions(deps),
+    ...createSubscriptionLifecycleActions(deps),
+    ...createRetentionActions(deps),
+    ...createSubscriberQueryActions(deps),
+  };
 }
 
 export type NewsletterUseCases = ReturnType<typeof createNewsletterUseCases>;

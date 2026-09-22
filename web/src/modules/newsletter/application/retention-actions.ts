@@ -1,7 +1,9 @@
-import type { NewsletterUseCaseDependencies } from "./newsletter-actions";
+import type { SubscriberRetentionRepository } from "./ports";
+
+type RetentionDependencies = { retentionRepo?: SubscriberRetentionRepository };
 
 /** 建立 Newsletter 保存期限維護 actions。 */
-export function createRetentionActions(deps: NewsletterUseCaseDependencies) {
+export function createRetentionActions(deps: RetentionDependencies) {
   return {
     /** 透過 Newsletter application 邊界清除逾期申請，失敗由 maintenance 隔離。 */
     async purgeExpiredPending(params: { now: Date; take: number }): Promise<number> {

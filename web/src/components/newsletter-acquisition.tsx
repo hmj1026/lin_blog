@@ -1,6 +1,6 @@
 import { NewsletterForm } from "@/components/newsletter-form";
 import { getNewsletterAcquisitionState } from "@/modules/newsletter";
-import { siteSettingsUseCases } from "@/modules/site-settings";
+import { siteSettingsQueries } from "@/lib/server-queries";
 
 type NewsletterAcquisitionProps = {
   /** 使用適合文章側欄的緊湊版型。 */
@@ -24,7 +24,7 @@ export async function NewsletterAcquisition({
   try {
     state = await getNewsletterAcquisitionState();
     if (state === "available" || state === "deferred") {
-      retentionDays = (await siteSettingsUseCases.getNewsletterSettings()).newsletterRetentionDays;
+      retentionDays = (await siteSettingsQueries.getNewsletterSettings()).newsletterRetentionDays;
     }
   } catch {
     state = "unavailable";

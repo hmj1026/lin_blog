@@ -8,19 +8,11 @@ import type {
   CaptchaFailureReason,
   CaptchaVerifier,
   NewsletterCredentialPurpose,
-  NewsletterCredentialService,
   NewsletterRateLimiter,
-  SubscriberListRepository,
   SubscriberRecord,
-  SubscriberRetentionRepository,
   SubscriberWriteRepository,
   TransactionalEmailMessage,
 } from "./ports";
-import { createRetentionActions } from "./retention-actions";
-import { createSubscriberQueryActions } from "./subscriber-query-actions";
-import { createSubscriptionLifecycleActions } from "./subscription-lifecycle-actions";
-
-export { DEFAULT_SUBSCRIBER_PAGE_SIZE, MAX_SUBSCRIBER_PAGE, MAX_SUBSCRIBER_PAGE_SIZE } from "./subscriber-query-actions";
 
 /** 回應送出後才可執行的交易信命令。 */
 export type NewsletterDeliveryCommand = Readonly<{
@@ -85,20 +77,17 @@ function createPendingSubscriber(input: {
 }
 
 /** 建立 Newsletter application use cases。 */
-export type NewsletterUseCaseDependencies = {
+export type NewsletterAcquisitionDependencies = {
   writeRepo: SubscriberWriteRepository;
   captchaVerifier: CaptchaVerifier;
   rateLimiter: NewsletterRateLimiter;
-  credentialService: NewsletterCredentialService;
   getAcquisitionConfig: () => Promise<NewsletterAcquisitionConfig | null>;
   now: () => Date;
   createId: () => string;
-  listRepo?: SubscriberListRepository;
-  retentionRepo?: SubscriberRetentionRepository;
 };
 
-/** 建立 Newsletter 各項 application actions，供穩定 façade 組成。 */
-export function createNewsletterActions(deps: NewsletterUseCaseDependencies) {
+/** 建立公開訂閱申請與管理連結申請 actions。 */
+export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisitionDependencies) {
   /**
    * 共用公開 request 前置檢查，固定 input → rate limit → CAPTCHA → availability 順序。
    * 只有成功結果可進入 repository，失敗結果不攜帶 Email 存在性。
@@ -134,7 +123,6 @@ export function createNewsletterActions(deps: NewsletterUseCaseDependencies) {
   }
 
   return {
-    ...createRetentionActions(deps),
 
     /** Email-only 訂閱申請；所有既有狀態都收斂為相同 accepted 語意。 */
     async subscribe(input: {
@@ -205,7 +193,6 @@ export function createNewsletterActions(deps: NewsletterUseCaseDependencies) {
       return { status: "accepted", delivery: null };
     },
 
-    ...createSubscriptionLifecycleActions(deps),
 
     /** 為目前 CONFIRMED 的 Email 申請管理連結，其他狀態保持泛化 accepted。 */
     async requestManagement(input: {
@@ -234,6 +221,5 @@ export function createNewsletterActions(deps: NewsletterUseCaseDependencies) {
       return { status: "accepted", delivery: null };
     },
 
-    ...createSubscriberQueryActions(deps),
   };
 }

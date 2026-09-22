@@ -1,9 +1,21 @@
 import { NEWSLETTER_CONSENT_NOTICE_VERSION, validateOptionalSubscriberName } from "../domain";
 import { getPendingRequestDeadline } from "../domain/request-policy";
-import type { ConfirmSubscriptionResult, NewsletterUseCaseDependencies, UnsubscribeResult } from "./newsletter-actions";
+import type { NewsletterCredentialService, SubscriberWriteRepository } from "./ports";
+
+export type ConfirmSubscriptionResult =
+  | { status: "confirmed" }
+  | { status: "invalid-input" }
+  | { status: "invalid-or-expired" };
+export type UnsubscribeResult = { status: "unsubscribed" } | { status: "invalid-or-expired" };
+
+type NewsletterLifecycleDependencies = {
+  writeRepo: SubscriberWriteRepository;
+  credentialService: NewsletterCredentialService;
+  now: () => Date;
+};
 
 /** 建立確認與取消訂閱 actions。 */
-export function createSubscriptionLifecycleActions(deps: NewsletterUseCaseDependencies) {
+export function createSubscriptionLifecycleActions(deps: NewsletterLifecycleDependencies) {
   return {
     /** 以 confirmation token 明確確認訂閱；合法重播維持冪等成功。 */
     async confirm(input: { token: string; name?: unknown }): Promise<ConfirmSubscriptionResult> {

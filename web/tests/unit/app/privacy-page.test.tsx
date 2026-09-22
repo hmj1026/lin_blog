@@ -4,8 +4,9 @@ import PrivacyPage from "@/app/(frontend)/privacy/page";
 import { PRIVACY_NOTICE } from "@/content/privacy-notice";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
 import { env } from "@/env";
+import { siteSettingsQueries } from "@/lib/server-queries";
 
-vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: { getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
+vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
 
 vi.mock("@/env", () => ({
   env: {
@@ -39,6 +40,7 @@ describe("Privacy page", () => {
     expect(screen.getByText(`版本：${PRIVACY_NOTICE.version}`)).toBeInTheDocument();
     expect(screen.getByText(`生效日期：${PRIVACY_NOTICE.effectiveDate}`)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(siteSettingsQueries.getNewsletterSettings).toHaveBeenCalled();
   });
 
   it("uses the Newsletter domain consent version as the disclosure SSOT", async () => {

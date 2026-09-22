@@ -1,7 +1,7 @@
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION, normalizeSubscriberStatus } from "../domain";
-import type { SubscriberListItem, SubscriberListPage, SubscriberStatusCounts } from "./ports";
-import type { NewsletterUseCaseDependencies } from "./newsletter-actions";
+import type { SubscriberListItem, SubscriberListPage, SubscriberListRepository, SubscriberStatusCounts } from "./ports";
+
+type SubscriberQueryDependencies = { listRepo?: SubscriberListRepository; now: () => Date };
 
 /** 後台名單預設每頁筆數。 */
 export const DEFAULT_SUBSCRIBER_PAGE_SIZE = 20;
@@ -10,11 +10,13 @@ export const MAX_SUBSCRIBER_PAGE_SIZE = 50;
 /** 後台名單頁碼安全上限。 */
 export const MAX_SUBSCRIBER_PAGE = 10_000;
 
+/** 將不可信頁碼限制在 application 支援範圍。 */
 function clampPage(page: number | undefined): number {
   if (!Number.isFinite(page)) return 1;
   return Math.min(MAX_SUBSCRIBER_PAGE, Math.max(1, Math.trunc(page as number)));
 }
 
+/** 將不可信每頁筆數限制在 application 支援範圍。 */
 function clampPageSize(pageSize: number | undefined): number {
   if (!Number.isFinite(pageSize)) return DEFAULT_SUBSCRIBER_PAGE_SIZE;
   return Math.min(MAX_SUBSCRIBER_PAGE_SIZE, Math.max(1, Math.trunc(pageSize as number)));
@@ -36,7 +38,7 @@ function toSafeListItem(record: SubscriberListItem): SubscriberListItem {
 }
 
 /** 建立後台訂閱名單查詢 actions。 */
-export function createSubscriberQueryActions(deps: NewsletterUseCaseDependencies) {
+export function createSubscriberQueryActions(deps: SubscriberQueryDependencies) {
   return {
     /** 後台有界名單與 URL status query。 */
     async listSubscribers(params: { search?: string; status?: string; page?: number; pageSize?: number }): Promise<SubscriberListPage> {
@@ -48,7 +50,8 @@ export function createSubscriberQueryActions(deps: NewsletterUseCaseDependencies
       const listParams = { search: trimmedSearch || undefined, status, page, pageSize };
       let result = await deps.listRepo.list(listParams);
       let effectivePage = page;
-      const overflowPage = resolveOverflowPage({ itemCount: result.items.length, total: result.total, page, totalPages: computeTotalPages(result.total, pageSize) });
+      const totalPages = result.total === 0 ? 1 : Math.ceil(result.total / pageSize);
+      const overflowPage = result.items.length === 0 && result.total > 0 && page > totalPages ? totalPages : null;
       if (overflowPage !== null) {
         effectivePage = overflowPage;
         result = await deps.listRepo.list({ ...listParams, page: effectivePage });
