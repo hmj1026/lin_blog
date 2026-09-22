@@ -3,6 +3,7 @@
 .agent
 .worktrees
 .codex
+.cursor
 prompt.md
 /features/
 .shared
