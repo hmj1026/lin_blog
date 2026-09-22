@@ -25,7 +25,7 @@ function failure(error: unknown) {
 
 /** 讀取既有快照並呈現目前 readiness；候選範圍不會擴張。 */
 export async function GET(request: Request) {
-  const denied = await requirePermission("subscribers:send");
+  const denied = await requirePermission("subscribers:view");
   if (denied) return noStore(denied);
   try { return noStore(jsonOk(await newsletterBackfillPreview.get(previewId.parse(new URL(request.url).searchParams.get("id"))))); }
   catch (error) { return failure(error); }

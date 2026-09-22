@@ -33,9 +33,9 @@ describe("Newsletter preview API", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(recordAuditEventSafely).toHaveBeenCalledWith(expect.objectContaining({ action: "newsletter.backfill_preview_created", resourceId: "preview", summary: { eligible: 5 } }));
   });
-  it("reads an existing preview only with send permission", async () => {
+  it("reads an existing preview with view permission", async () => {
     expect((await GET(new Request("http://localhost/api/admin/subscribers/backfill/preview?id=preview"))).status).toBe(200);
-    expect(requirePermission).toHaveBeenCalledWith("subscribers:send");
+    expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
     expect(newsletterBackfillPreview.get).toHaveBeenCalledWith("preview");
   });
 });
