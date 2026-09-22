@@ -3,7 +3,7 @@ import type { PostRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
 import { publishTimeReached } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
 import { mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
 
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。

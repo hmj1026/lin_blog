@@ -1,5 +1,5 @@
 import { sanitizeAuditSummary } from "../domain/audit-summary";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
 import type { AuditRepository } from "./ports";
 
 export const AUDIT_RETENTION_DAYS = 365;

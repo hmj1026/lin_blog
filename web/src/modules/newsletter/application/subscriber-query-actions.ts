@@ -1,3 +1,4 @@
+import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION, normalizeSubscriberStatus } from "../domain";
 import type { SubscriberListItem, SubscriberListPage, SubscriberListRepository, SubscriberStatusCounts } from "./ports";
 
@@ -51,8 +52,8 @@ export function createSubscriberQueryActions(deps: SubscriberQueryDependencies) 
       const listParams = { search: trimmedSearch || undefined, status, page, pageSize };
       let result = await deps.listRepo.list(listParams);
       let effectivePage = page;
-      const totalPages = result.total === 0 ? 1 : Math.ceil(result.total / pageSize);
-      const overflowPage = result.items.length === 0 && result.total > 0 && page > totalPages ? totalPages : null;
+      const totalPages = computeTotalPages(result.total, pageSize);
+      const overflowPage = resolveOverflowPage({ itemCount: result.items.length, total: result.total, page, totalPages });
       if (overflowPage !== null) {
         effectivePage = overflowPage;
         result = await deps.listRepo.list({ ...listParams, page: effectivePage });

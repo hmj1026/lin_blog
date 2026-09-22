@@ -1,4 +1,4 @@
-/** 依 total 與 pageSize 計算總頁數，至少為 1（total 為 0 時亦視為 1 頁）。 */
+/** 依 total 與 pageSize 計算總頁數，至少為 1（total 為 0 時也視為 1 頁）。 */
 export function computeTotalPages(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize));
 }

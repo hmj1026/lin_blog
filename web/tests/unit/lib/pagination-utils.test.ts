@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
 
 describe("computeTotalPages", () => {
   it("ceils total/pageSize", () => {
