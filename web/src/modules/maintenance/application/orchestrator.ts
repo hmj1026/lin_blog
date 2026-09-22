@@ -1,6 +1,13 @@
 /** 單次 Cron 對每種 Newsletter retention 工作的最大處理筆數。 */
 export const MAINTENANCE_BATCH_SIZE = 500;
 
+/** Cron 公開契約所需的已發布文章識別資料。 */
+type PublishedScheduledPost = Readonly<{
+  id: string;
+  slug: string;
+  publishedAt: Date | null;
+}>;
+
 /** 可在 aggregate 結果公開的固定工作代號。 */
 export type MaintenanceJobName =
   | "scheduled-posts"
@@ -11,8 +18,9 @@ export type MaintenanceJobName =
   | "newsletter-delivery-retention"
   | "newsletter-credential-retention";
 
-/** 單次維護的 aggregate-only 結果，不包含紀錄識別碼或錯誤內容。 */
+/** 單次維護結果；僅文章發布保留相容 DTO，其餘工作只公開 aggregate 與固定失敗代號。 */
 export type MaintenanceResult = Readonly<{
+  published: readonly PublishedScheduledPost[];
   counts: Readonly<{
     published: number;
     auditPurged: number;
@@ -26,7 +34,7 @@ export type MaintenanceResult = Readonly<{
 }>;
 
 type MaintenanceDependencies = {
-  publishScheduledPosts: (now: Date) => Promise<{ count: number }>;
+  publishScheduledPosts: (now: Date) => Promise<{ count: number; published: PublishedScheduledPost[] }>;
   purgeExpiredAuditEvents: (now: Date) => Promise<number>;
   purgeExpiredPending: (params: { now: Date; take: number }) => Promise<number>;
   clearExpiredCredentials: (params: { expiredBefore: Date; take: number }) => Promise<number>;
@@ -55,16 +63,30 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
     }
   }
 
+  /** 執行排程文章發布並保留既有 Cron API 所需的安全 DTO。 */
+  async function publishScheduledPosts(now: Date): Promise<{
+    job: "scheduled-posts";
+    count: number;
+    published: PublishedScheduledPost[];
+    failed: boolean;
+  }> {
+    try {
+      const result = await deps.publishScheduledPosts(now);
+      return { job: "scheduled-posts", count: result.count, published: result.published, failed: false };
+    } catch {
+      deps.warn("maintenance.job_failure", { job: "scheduled-posts" });
+      return { job: "scheduled-posts", count: 0, published: [], failed: true };
+    }
+  }
+
   return {
-    /** 執行排程發佈與所有 retention 工作，僅回傳 aggregate counts。 */
+    /** 執行排程發佈與所有 retention 工作，並保留 Cron 相容回應所需的文章 DTO。 */
     async run(): Promise<MaintenanceResult> {
       const current = deps.now();
 
       const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention] =
         await Promise.all([
-          runJob("scheduled-posts", async () =>
-            (await deps.publishScheduledPosts(current)).count
-          ),
+          publishScheduledPosts(current),
           runJob("audit-retention", () => deps.purgeExpiredAuditEvents(current)),
           runJob("newsletter-pending-retention", () =>
             deps.purgeExpiredPending({
@@ -85,6 +107,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
 
       const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention];
       return {
+        published: scheduledPosts.published,
         counts: {
           published: scheduledPosts.count,
           auditPurged: auditRetention.count,

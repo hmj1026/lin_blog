@@ -6,6 +6,7 @@ vi.mock("@/modules/maintenance", () => ({
   maintenanceOrchestrator: {
     run: vi.fn().mockResolvedValue({
       counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
+      published: [],
       failedJobs: [],
     }),
   },
@@ -59,6 +60,7 @@ describe("cron maintenance execution", () => {
     vi.mocked(maintenanceOrchestrator.run).mockReset();
     vi.mocked(maintenanceOrchestrator.run).mockResolvedValue({
       counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
+      published: [],
       failedJobs: [],
     });
   });
@@ -66,6 +68,10 @@ describe("cron maintenance execution", () => {
   it("returns aggregate counts for all maintenance jobs", async () => {
     vi.mocked(maintenanceOrchestrator.run).mockResolvedValueOnce({
       counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
+      published: [
+        { id: "post-1", slug: "first-post", publishedAt: new Date("2026-09-05T12:00:00.000Z") },
+        { id: "post-2", slug: "second-post", publishedAt: new Date("2026-09-05T12:05:00.000Z") },
+      ],
       failedJobs: [],
     });
 
@@ -80,7 +86,10 @@ describe("cron maintenance execution", () => {
       credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0,
     });
     expect(body.failedJobs).toEqual([]);
-    expect(body).not.toHaveProperty("published");
+    expect(body.published).toEqual([
+      { id: "post-1", slug: "first-post", scheduledAt: "2026-09-05T12:00:00.000Z" },
+      { id: "post-2", slug: "second-post", scheduledAt: "2026-09-05T12:05:00.000Z" },
+    ]);
   });
 
   it("每次授權執行都呼叫單一 maintenance orchestrator", async () => {
@@ -92,6 +101,7 @@ describe("cron maintenance execution", () => {
   it("reports isolated job failures without exposing error details", async () => {
     vi.mocked(maintenanceOrchestrator.run).mockResolvedValueOnce({
       counts: { published: 0, auditPurged: 1, pendingPurged: 2, credentialsCleared: 3, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
+      published: [],
       failedJobs: ["scheduled-posts"],
     });
 

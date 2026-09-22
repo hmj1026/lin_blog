@@ -6,7 +6,11 @@ import {
 
 describe("maintenance orchestrator", () => {
   const now = new Date("2026-09-05T12:00:00.000Z");
-  const publishScheduledPosts = vi.fn(async () => ({ count: 2 }));
+  const published = [
+    { id: "post-1", slug: "first-post", publishedAt: new Date("2026-09-05T10:00:00.000Z") },
+    { id: "post-2", slug: "second-post", publishedAt: new Date("2026-09-05T11:00:00.000Z") },
+  ];
+  const publishScheduledPosts = vi.fn(async () => ({ count: 2, published }));
   const purgeExpiredAuditEvents = vi.fn(async () => 3);
   const purgeExpiredPending = vi.fn(async () => 4);
   const clearExpiredCredentials = vi.fn(async () => 5);
@@ -55,6 +59,7 @@ describe("maintenance orchestrator", () => {
       take: MAINTENANCE_BATCH_SIZE,
     });
     expect(result).toEqual({
+      published,
       counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
       failedJobs: [],
     });
@@ -77,6 +82,7 @@ describe("maintenance orchestrator", () => {
     expect(purgeExpiredPending).toHaveBeenCalledTimes(1);
     expect(clearExpiredCredentials).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
+      published: [],
       counts: { published: 0, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
       failedJobs: ["scheduled-posts"],
     });

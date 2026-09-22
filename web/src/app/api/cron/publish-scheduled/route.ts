@@ -34,6 +34,11 @@ export async function GET(request: NextRequest) {
   return Response.json({
     success,
     message: success ? "Maintenance completed" : "Maintenance completed with isolated failures",
+    published: result.published.map((post) => ({
+      id: post.id,
+      slug: post.slug,
+      scheduledAt: post.publishedAt,
+    })),
     maintenance: result.counts,
     failedJobs: result.failedJobs,
   });
