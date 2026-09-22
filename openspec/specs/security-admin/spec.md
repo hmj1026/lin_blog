@@ -102,3 +102,30 @@ The security-admin module SHALL encapsulate role and permission validity rules i
 - **WHEN** a unit test invokes them with plain in-memory role/permission objects
 - **THEN** the test SHALL pass without importing Prisma or any infrastructure code
 
+### Requirement: Administrative Account Safety Invariants
+The security-admin domain SHALL prevent account and role mutations that would remove the actor's required access unexpectedly or leave the system without an active administrator.
+
+#### Scenario: Administrator attempts self-deactivation
+- **WHEN** an administrator attempts to deactivate the account used by the current session
+- **THEN** the operation SHALL be rejected with a controlled explanation
+
+#### Scenario: Last administrator would be removed
+- **WHEN** a user or role mutation would leave no active account with required administrator access
+- **THEN** the operation SHALL fail before persistence
+
+#### Scenario: Role still has active users
+- **WHEN** an administrator attempts to delete a role assigned to active users
+- **THEN** the system SHALL require reassignment before deletion
+
+### Requirement: Sensitive Analytics Data Minimization
+The system SHALL minimize display and audit exposure of raw analytics identifiers.
+
+#### Scenario: Raw event list is displayed
+- **WHEN** an authorized sensitive analytics viewer opens event audit
+- **THEN** IP addresses SHALL be masked by default
+- **AND** revealing or exporting more sensitive values SHALL require an explicit authorized action
+
+#### Scenario: Analytics audit action is recorded
+- **WHEN** an administrator reveals or exports sensitive event data
+- **THEN** the system SHALL record the actor, action, bounded scope, and timestamp without duplicating the sensitive values in the audit payload
+

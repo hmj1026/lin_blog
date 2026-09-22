@@ -96,3 +96,31 @@
 - **WHEN** `PUT /api/site-settings/about` 嘗試儲存內容
 - **THEN** `class`/`style`/`<style>` 被保留，但 `<script>` 與事件屬性仍被移除
 
+### Requirement: Recoverable Admin Draft Editing
+The article and About editors SHALL communicate unsaved state, automatically preserve eligible draft changes, and prevent accidental loss during navigation.
+
+#### Scenario: Dirty draft is automatically saved
+- **WHEN** an authenticated author pauses after changing a draft
+- **THEN** the system SHALL debounce and save the dirty draft without changing its publication state
+- **AND** the editor SHALL display the last successful save time
+
+#### Scenario: Author leaves with unsaved changes
+- **WHEN** an author attempts to leave while local changes are not safely persisted
+- **THEN** the editor SHALL warn about potential loss and allow the author to remain
+
+#### Scenario: Concurrent update conflicts
+- **WHEN** automatic or manual save detects a stale optimistic-concurrency token
+- **THEN** the editor SHALL stop overwriting and present a recoverable conflict state
+
+### Requirement: Explicit Publication Workflow
+The editor SHALL distinguish draft saving from publishing or scheduling and SHALL validate publication readiness before changing public state.
+
+#### Scenario: Author publishes incomplete content
+- **WHEN** an author requests publication with missing required content or invalid scheduling data
+- **THEN** the system SHALL keep the current state unchanged
+- **AND** focus SHALL move to a summary linked to field-level errors
+
+#### Scenario: Author opens version history
+- **WHEN** an editor has an existing post and permission to read versions
+- **THEN** the editor SHALL expose a discoverable version-history entry using the existing post version capability
+

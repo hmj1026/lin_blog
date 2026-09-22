@@ -4,26 +4,52 @@
 定義後台管理介面的 CRUD 功能需求，包括分類、標籤、使用者與角色的管理、封面圖片上傳，以及僅限管理員存取的變更型 API 與表單、資料表的無障礙與版面呈現規範。
 ## Requirements
 ### Requirement: Admin Can Manage Categories
-系統 SHALL 提供後台介面管理文章分類（列表、新增、編輯、刪除）並支援導覽列顯示設定與排序。
+The system SHALL allow authorized admins to create, edit, order, soft-delete, and restore categories while showing navigation state, article usage count, and deletion impact.
 
 #### Scenario: Admin updates nav categories
-- **GIVEN** 管理員已登入
-- **WHEN** 在分類管理頁調整 `showInNav/navOrder`
-- **THEN** 前台導覽列顯示內容依設定更新
+- **WHEN** an authorized admin changes category visibility or order
+- **THEN** the frontend navigation SHALL reflect the saved order and visibility
+- **AND** category navigation settings SHALL have one authoritative admin workflow
+
+#### Scenario: Admin removes a category in use
+- **WHEN** an admin initiates deletion of a category assigned to posts
+- **THEN** the system SHALL show the affected post count and explain the relationship outcome before confirmation
+- **AND** deleting the category SHALL NOT delete its posts
 
 ### Requirement: Admin Can Manage Tags
-系統 SHALL 提供後台介面管理標籤（列表、新增、編輯、刪除）。
+The system SHALL allow authorized admins to create, search, edit, soft-delete, restore, and safely consolidate tags while displaying post usage counts.
 
 #### Scenario: Admin adds a new tag
-- **WHEN** 管理員新增一個標籤
-- **THEN** 新標籤可在文章編輯時被選取
+- **WHEN** an authorized admin submits a valid unique tag name and slug
+- **THEN** the tag SHALL be created and immediately available to post authoring
+
+#### Scenario: Admin identifies unused tags
+- **WHEN** an admin sorts or filters tags by usage
+- **THEN** unused tags and their safe cleanup actions SHALL be identifiable
 
 ### Requirement: Admin Can Manage Users And Roles
-系統 SHALL 提供後台介面管理使用者（列表、新增、編輯），並能設定使用者角色。
+The system SHALL provide searchable user and role management with explicit active state, impact-aware editing, and recovery-safe destructive actions.
 
 #### Scenario: Admin creates a user with role
-- **WHEN** 管理員建立新使用者並選擇角色
-- **THEN** 新使用者可使用帳密登入且具有對應角色
+- **WHEN** an authorized admin submits a valid user identity, password, and active role
+- **THEN** the user SHALL be created with that role and a clear success state
+
+#### Scenario: Admin edits a user
+- **WHEN** an admin opens a user for editing
+- **THEN** role assignment, account status, and password reset SHALL be presented as distinct operations
+- **AND** cancelling the editor SHALL not mutate the user
+
+### Requirement: Site Settings Preserve Atomic User Intent
+Site settings SHALL expose unsaved state, validate settings in context, save only intended changes, and avoid silent partial success across settings sections.
+
+#### Scenario: One settings section fails to save
+- **WHEN** a multi-resource settings operation cannot persist every intended change
+- **THEN** the UI SHALL identify which section failed and which changes, if any, were committed
+- **AND** it SHALL preserve the user's unsaved input for retry
+
+#### Scenario: Admin previews site settings
+- **WHEN** an admin requests a preview of pending homepage or brand settings
+- **THEN** the system SHALL present the expected frontend result without publishing the pending changes
 
 ### Requirement: Cover Image Upload In Admin
 系統 SHALL 支援在後台上傳文章封面圖片並儲存相對路徑到 `Post.coverImage`。
@@ -39,7 +65,6 @@
 - **GIVEN** 使用者不是 ADMIN
 - **WHEN** 呼叫任一修改型 API
 - **THEN** 回傳未授權/禁止存取
-
 
 ### Requirement: Admin Form Input Label Association
 後台管理表單（含站台設定表單）的每個輸入欄位 SHALL 與其說明文字建立可被輔助科技辨識的關聯：文字類 label SHALL 透過 `htmlFor`/`id` 配對或以 label 包裹輸入元素的方式關聯對應輸入；無獨立文字說明、僅以 placeholder 呈現用途的輸入欄位 SHALL 提供 `aria-label` 說明其用途。
