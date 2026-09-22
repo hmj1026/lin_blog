@@ -76,4 +76,3 @@ CREATE INDEX "NewsletterDeliveryJob_completedAt_idx" ON "NewsletterDeliveryJob"(
 
 -- AddForeignKey
 ALTER TABLE "NewsletterDeliveryJob" ADD CONSTRAINT "NewsletterDeliveryJob_subscriberId_fkey" FOREIGN KEY ("subscriberId") REFERENCES "Subscriber"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
