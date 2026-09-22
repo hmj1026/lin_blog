@@ -2,12 +2,15 @@ import { NEWSLETTER_CONSENT_NOTICE_VERSION, validateOptionalSubscriberName } fro
 import { getPendingRequestDeadline } from "../domain/request-policy";
 import type { NewsletterCredentialService, SubscriberWriteRepository } from "./ports";
 
+/** 確認訂閱 action 的泛化結果。 */
 export type ConfirmSubscriptionResult =
   | { status: "confirmed" }
   | { status: "invalid-input" }
   | { status: "invalid-or-expired" };
+/** 取消訂閱 action 的泛化結果。 */
 export type UnsubscribeResult = { status: "unsubscribed" } | { status: "invalid-or-expired" };
 
+/** 確認與取消訂閱所需的最小 application ports。 */
 type NewsletterLifecycleDependencies = {
   writeRepo: SubscriberWriteRepository;
   credentialService: NewsletterCredentialService;

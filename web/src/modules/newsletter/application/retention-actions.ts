@@ -1,5 +1,6 @@
 import type { SubscriberRetentionRepository } from "./ports";
 
+/** 保存期限維護所需的最小 application port。 */
 type RetentionDependencies = { retentionRepo?: SubscriberRetentionRepository };
 
 /** 建立 Newsletter 保存期限維護 actions。 */

@@ -27,6 +27,7 @@ export type {
 } from "./subscription-acquisition-actions";
 export type { ConfirmSubscriptionResult, UnsubscribeResult } from "./subscription-lifecycle-actions";
 
+/** 組成完整 Newsletter façade 所需的 application ports。 */
 type NewsletterUseCaseDependencies = {
   writeRepo: SubscriberWriteRepository;
   captchaVerifier: CaptchaVerifier;

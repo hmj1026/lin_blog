@@ -1,6 +1,7 @@
 import { NEWSLETTER_CONSENT_NOTICE_VERSION, normalizeSubscriberStatus } from "../domain";
 import type { SubscriberListItem, SubscriberListPage, SubscriberListRepository, SubscriberStatusCounts } from "./ports";
 
+/** 後台訂閱名單查詢所需的最小 application ports。 */
 type SubscriberQueryDependencies = { listRepo?: SubscriberListRepository; now: () => Date };
 
 /** 後台名單預設每頁筆數。 */
