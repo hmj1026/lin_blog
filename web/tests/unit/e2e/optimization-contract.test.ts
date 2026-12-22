@@ -56,8 +56,9 @@ describe("optimized E2E execution contract", () => {
     expect(workflow).not.toContain("install-deps --dry-run");
     expect(workflow).toContain("fc-list :lang=zh");
     expect(workflow).toContain("for attempt in 1 2");
+    // timeout 須以 root 執行，才能停掉 root 的 apt-get；否則它仍握著安裝鎖，重試必定失敗。
     expect(workflow).toContain(
-      "timeout --kill-after=10s 180s npx playwright install-deps chromium",
+      'sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx playwright install-deps chromium',
     );
   });
 

@@ -102,10 +102,11 @@ jobs:
         # binary 但缺系統套件（design D4 風險）。不可用 --dry-run 判斷是否已安裝：
         # 它只列印安裝命令並一律回報成功。hosted runner 的 apt 偶爾會無輸出
         # 卡住，因此限制單次 180 秒並重試一次，避免耗盡 job timeout。
+        # timeout 必須以 root 執行：否則逾時只停掉 npx，root 的 apt-get 仍握著安裝鎖，重試必定失敗。
         # 缺中文字型時中文會變成空白方框，視覺基準失去意義，故安裝後另行確認。
         run: |
           for attempt in 1 2; do
-            if timeout --kill-after=10s 180s npx playwright install-deps chromium; then
+            if sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx playwright install-deps chromium; then
               if [ -z "$(fc-list :lang=zh)" ]; then
                 echo "::error::Chinese fonts are missing after installing Chromium OS dependencies"
                 exit 1
@@ -119,6 +120,8 @@ jobs:
               exit 1
             fi
             echo "::warning::Chromium OS dependencies installation timed out; retrying once"
+            # 中斷在安裝途中時，先完成未設定的套件
+            sudo dpkg --configure -a
             sleep 5
           done
         working-directory: ./web
