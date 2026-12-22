@@ -73,6 +73,21 @@ describe("Analytics API", () => {
       expect(analyticsUseCases.recordPostView).toHaveBeenCalled();
     });
 
+    it("瀏覽紀錄採用代理寫入的訪客 IP，不採信自填的 X-Forwarded-For", async () => {
+      (postsQueries.getPostBySlug as any).mockResolvedValue({ id: "p1", slug: "hello", deletedAt: null, status: "PUBLISHED" });
+      (analyticsUseCases.recordPostView as any).mockResolvedValue({});
+
+      await postViews(
+        new Request("http://localhost/api/analytics/views", {
+          method: "POST",
+          headers: { "x-forwarded-for": "198.51.100.1, 203.0.113.9", "x-real-ip": "203.0.113.9" },
+          body: JSON.stringify({ slug: "hello" }),
+        })
+      );
+
+      expect(analyticsUseCases.recordPostView).toHaveBeenCalledWith(expect.objectContaining({ ip: "203.0.113.9" }));
+    });
+
     it("views ignores an invalid payload without writing", async () => {
       const res = await postViews(
         new Request("http://localhost/api/analytics/views", {

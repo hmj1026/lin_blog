@@ -1,5 +1,6 @@
 "use client";
 
+import { slugError } from "@/lib/validations/slug.schema";
 import { Field } from "./field";
 import { type AuthoringMode } from "./mode-selector";
 import { ContentEditorField } from "./content-editor-field";
@@ -69,6 +70,7 @@ export function AuthoringPanel({
             onChange={(e) => onSlugChange(e.target.value)}
             placeholder="例如：my-first-post"
           />
+          {slug && <span className="text-sm text-red-600">{slugError(slug)}</span>}
         </Field>
       </div>
 

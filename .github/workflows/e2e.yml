@@ -45,8 +45,11 @@ jobs:
           POSTGRES_DB: test_db
         ports:
           - 5432:5432
+        # 初始化用的暫時伺服器只開 Unix socket，等正式 TCP 連線可用才放行。
         options: >-
-          --health-cmd "pg_isready -U test_user -d test_db"
+          --health-cmd "pg_isready -h 127.0.0.1 -U test_user -d test_db"
+          --health-start-period 5s
+          --health-start-interval 1s
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -65,10 +68,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: "npm"
@@ -89,23 +92,27 @@ jobs:
 
       - name: Cache Playwright browser binaries
         id: playwright-cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-browsers-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Chromium OS dependencies
         # 每片都要準備，即使 browser binary cache hit 也不能省略，否則會有
-        # binary 但缺系統套件（design D4 風險）。先用官方 dry-run 驗證 runner
-        # 現有套件；只有缺套件才進 apt 安裝。hosted runner 的 apt 偶爾會無輸出
-        # 卡住，因此 fallback 限制單次 180 秒並重試一次，避免耗盡 job timeout。
+        # binary 但缺系統套件（design D4 風險）。不可用 --dry-run 判斷是否已安裝：
+        # 它只列印安裝命令並一律回報成功。hosted runner 的 apt 偶爾會無輸出
+        # 卡住，因此限制單次 180 秒並重試一次，避免耗盡 job timeout。
+        # timeout 必須以 root 執行：否則逾時只停掉 npx，root 的 apt-get 仍握著安裝鎖，重試必定失敗。
+        # 缺中文字型時中文會變成空白方框，視覺基準失去意義，故安裝後另行確認。
         run: |
-          if npx playwright install-deps --dry-run chromium; then
-            echo "Chromium OS dependencies are already satisfied"
-            exit 0
-          fi
           for attempt in 1 2; do
-            if timeout --kill-after=10s 180s npx playwright install-deps chromium; then
+            if sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx playwright install-deps chromium; then
+              if [ -z "$(fc-list :lang=zh)" ]; then
+                echo "::error::Chinese fonts are missing after installing Chromium OS dependencies"
+                exit 1
+              fi
+              # 記錄實際選用的字型，視覺基準改變時可據此判斷是否為字型不同
+              fc-match -f '%{family}\n' 'sans-serif:lang=zh-tw'
               exit 0
             fi
             if [ "$attempt" -eq 2 ]; then
@@ -113,6 +120,8 @@ jobs:
               exit 1
             fi
             echo "::warning::Chromium OS dependencies installation timed out; retrying once"
+            # 中斷在安裝途中時，先完成未設定的套件
+            sudo dpkg --configure -a
             sleep 5
           done
         working-directory: ./web
@@ -148,7 +157,7 @@ jobs:
           CI: true
 
       - name: Upload blob report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: blob-report-${{ matrix.shard }}
@@ -156,7 +165,7 @@ jobs:
           retention-days: 7
 
       - name: Upload failure diagnostics (trace/screenshots)
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: test-results-${{ matrix.shard }}
@@ -171,34 +180,32 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-        working-directory: ./web
+          package-manager-cache: false
 
       - name: Download all blob reports
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: blob-report-*
           path: web/all-blob-reports
           merge-multiple: true
 
       - name: Merge into a single HTML report
-        run: npx playwright merge-reports --reporter=html ./all-blob-reports
+        # 合併只需 CLI，版本須與產生 blob 的分片一致。
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          npx --yes --ignore-scripts playwright@"$version" merge-reports --reporter=html ./all-blob-reports
         working-directory: ./web
         env:
           PLAYWRIGHT_HTML_OPEN: never
 
       - name: Upload merged HTML report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: playwright-report

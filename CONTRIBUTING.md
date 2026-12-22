@@ -2,13 +2,13 @@
 
 感謝你考慮為 Lin Blog 貢獻程式碼！本文件說明本地開發環境設定、開發流程、分支與 PR 規範，以及 commit 訊息慣例，協助你順利提交第一個變更。
 
-專案背景與功能總覽請見 [README.md](README.md)；開發哲學（SSOT、TDD、Anti-Loop Protocol 等）與詳細的程式碼規範請見 [AGENTS.md](AGENTS.md)；架構邊界、模組職責與常用指令請見 [CLAUDE.md](CLAUDE.md)。
+專案背景與功能總覽請見 [README.md](README.md)；架構決策請見 [ADR](docs/adr/README.md)；自動檢查抓不到的規則請見 [AGENTS.md](AGENTS.md)。
 
 ---
 
 ## 1. 開發環境設定
 
-專案採單一 Next.js 15 應用，所有程式碼位於 `web/`（不使用 npm workspaces）。**所有 `npm`／`npx`／`prisma` 指令都必須在 `web/` 目錄下執行。**
+專案採單一 Next.js 16 應用，所有程式碼位於 `web/`（不使用 npm workspaces）。**所有 `npm`／`npx`／`prisma` 指令都必須在 `web/` 目錄下執行。**
 
 ```bash
 # 1. clone 專案
@@ -42,7 +42,7 @@ npm run dev   # http://localhost:3000
 
 ## 2. 開發流程
 
-本專案遵循 TDD 的 Red-Green-Refactor 循環與小步提交，完整開發哲學請見 [AGENTS.md](AGENTS.md)：
+本專案遵循 TDD 的 Red-Green-Refactor 循環與小步提交：
 
 1. **Study**：先閱讀相似的既有程式（模組結構、命名慣例），避免重造輪子。
 2. **Red**：先寫一個會失敗的測試。
@@ -50,12 +50,12 @@ npm run dev   # http://localhost:3000
 4. **Refactor**：在測試維持綠燈的前提下優化程式碼。
 5. **Commit**：小步提交，訊息需說明「為什麼」（見第 4 節）。
 
-在提交前，於 `web/` 目錄下執行以下指令（等同 CI 的 pre-commit gate）：
+在提交前，於 `web/` 目錄下執行以下指令（沒有 git hook 會自動執行，CI 會再檢查一次）：
 
 ```bash
 cd web
 npx prisma generate    # 確保 Prisma Client 型別為最新
-npm run check           # lint（ESLint）+ typecheck（tsc --noEmit）
+npm run check           # lint（ESLint）+ typecheck（tsc --noEmit）+ 文件與 TODO 檢查（scripts/repo-check.mjs）
 npm run test            # Vitest 單元測試
 npm run test:e2e        # Playwright 端對端測試（會自動啟動 dev server）
 ```
@@ -68,7 +68,7 @@ npx vitest run -t "測試名稱"
 npx playwright test -g "測試名稱"
 ```
 
-任何 commit 都必須符合 [AGENTS.md](AGENTS.md) 中的 Commit Checklist：可編譯、通過既有測試、為新功能補測試、無 lint 警告或錯誤、commit 訊息清楚說明「為什麼」。
+任何 commit 都必須可編譯、通過既有測試、為新功能補測試、無 lint 警告或錯誤、commit 訊息清楚說明「為什麼」。
 
 ---
 
@@ -88,7 +88,7 @@ npx playwright test -g "測試名稱"
 提交 PR 前請確認：
 
 - 已依第 2 節在本地執行過 `npm run check`、`npm run test`（必要時含 `npm run test:e2e`）。
-- 對照 [AGENTS.md](AGENTS.md) 的 Commit Checklist 完成自我審查（self-review）。
+- 已自行審查過完整差異（self-review）。
 - PR 說明清楚描述變更目的與影響範圍；若對應 `openspec/` 中的提案，請於說明中標註對應的 change（見 [openspec/](openspec/)）。
 - `feature/*`／`fix/*` PR 的目標為 `develop`；`release/*`／`hotfix/*` PR 的目標為 `main`。
 - CI（`.github/workflows/ci.yml`：ESLint、typecheck、Vitest、build）必須全部通過，才可合併。
@@ -104,25 +104,32 @@ npx playwright test -g "測試名稱"
 <type>(<scope>): <subject>
 ```
 
-依既有 commit 歷史，常見 `type` 包含：
+冒號與空格須為半形。`type` 只能使用下列項目，CI 的 `Commit Messages` 會檢查 PR 新增的每個提交（合併提交除外）與 PR 說明的署名：
 
 | type | 說明 | 範例 |
 |------|------|------|
 | `feat` | 新功能 | `feat(admin): 文章表單原始 HTML 模式開關與列表標記` |
 | `fix` | 錯誤修正 | `fix(scripts): 修正 renew-ssl（移除已下線流程）` |
+| `refactor` | 不改變行為的程式調整 | `refactor(newsletter): 收斂重複的鎖定` |
+| `perf` | 效能改善 | `perf(blog): 快取公開頁面` |
 | `test` | 新增或調整測試 | `test(e2e): 新增 raw-html-post 端對端測試` |
 | `docs` | 文件變更 | `docs(spec): 同步 admin-editor/blog-ui 規格` |
 | `chore` | 雜項維護（不影響功能） | `chore: 同步 main（PR 合併）回 develop` |
 | `ci` | CI/CD 設定變更 | `ci(docker): 版本 tag 觸發建置並產生 semver image tags` |
+| `build` | 建置或套件設定 | `build(docker): 縮小正式映像` |
+| `style` | 只調整格式 | `style: 統一縮排` |
+| `revert` | 還原先前的提交 | `revert(admin): 還原批次刪除` |
 
 `scope` 通常對應變更所在的模組或範疇（如 `admin`、`domain`、`frontend`、`e2e`、`spec`、`scripts`），可依實際情況省略。`subject` 使用正體中文，並著重說明**為什麼**做這個變更，而非單純重述程式碼異動。
+
+提交訊息與 PR 說明不加 AI 工具的署名（例如 `Co-Authored-By: Claude`、`Generated with Claude Code`、`claude.ai/code` 連結）；真人共同作者可照常標示。
 
 ---
 
 ## 5. 文件連結
 
-- [AGENTS.md](AGENTS.md) — 開發哲學、TDD 流程、程式碼規範與 Commit Checklist 完整說明
-- [CLAUDE.md](CLAUDE.md) — 架構邊界（Clean Architecture / DDD）、常用指令與模組慣例
+- [AGENTS.md](AGENTS.md) — 自動檢查抓不到的規則（人與代理工具共用）
+- [測試規範](web/tests/AGENTS.md) — 測試類型、位置與檢查清單
 - [README.md](README.md) — 專案簡介、功能特色與快速開始
 - [release.md](release.md) — Git Flow、版本發布、部署與回滾主規範
 - [本地開發指南](docs/development.md) — 環境設定、常用指令

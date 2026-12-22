@@ -9,8 +9,18 @@ import { mediaUseCases } from "@/modules/media";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { discoveryUseCases } from "@/modules/discovery";
 import type { PublicPostSummary } from "@/modules/discovery";
-import { newsletterUseCases } from "@/modules/newsletter";
+import {
+  getNewsletterAcquisitionState,
+  getNewsletterManagementState,
+  newsletterAdministration,
+  newsletterBackfillBatch,
+  newsletterBackfillPreview,
+  newsletterDeliveryUseCases,
+  newsletterRecovery,
+  newsletterUseCases,
+} from "@/modules/newsletter";
 import { auditUseCases } from "@/modules/audit";
+import { logger } from "@/lib/logger";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
 
 const NO_PARAMS_KEY = "__no-params__";
@@ -167,6 +177,7 @@ export const postsQueries = {
 
 const getDefault = cacheFn(() => siteSettingsUseCases.getDefault());
 const getOrCreateDefault = cacheFn(() => siteSettingsUseCases.getOrCreateDefault());
+const getNewsletterSettings = cacheFn(() => siteSettingsUseCases.getNewsletterSettings());
 
 /**
  * Site settings read queries (per-request dedupe).
@@ -174,6 +185,7 @@ const getOrCreateDefault = cacheFn(() => siteSettingsUseCases.getOrCreateDefault
 export const siteSettingsQueries = {
   getDefault,
   getOrCreateDefault,
+  getNewsletterSettings,
 };
 
 // --- Analytics read queries (per-request dedupe) ---
@@ -273,6 +285,7 @@ const searchPublicPosts = cacheByObject(
     try {
       return await discoveryUseCases.searchPublicPosts(params);
     } catch {
+      logger.error("discovery.search_failed", { code: "QUERY_FAILED" });
       return { kind: "error", query: params.query };
     }
   }
@@ -287,6 +300,7 @@ const listPopularPosts = cacheFn(async (): Promise<DiscoveryListResult> => {
     const items = await discoveryUseCases.listPopularPosts();
     return { ok: true, items };
   } catch {
+    logger.error("discovery.popular_posts_failed", { code: "QUERY_FAILED" });
     return { ok: false, items: [] };
   }
 });
@@ -300,6 +314,7 @@ const listLatestPosts = cacheFn(async (): Promise<DiscoveryListResult> => {
     const items = await discoveryUseCases.listLatestPosts();
     return { ok: true, items };
   } catch {
+    logger.error("discovery.latest_posts_failed", { code: "QUERY_FAILED" });
     return { ok: false, items: [] };
   }
 });
@@ -315,18 +330,39 @@ export const discoveryQueries = {
 };
 
 // --- Newsletter read queries (per-request dedupe) ---
+const getAcquisitionState = cacheFn(async () => getNewsletterAcquisitionState(await getNewsletterSettings()));
+const getManagementState = cacheFn(async () => getNewsletterManagementState(await getNewsletterSettings()));
 const listSubscribers = cacheByObject(
-  (params: { search?: string; page?: number; pageSize?: number }) => newsletterUseCases.listSubscribers(params)
+  (params: { search?: string; status?: string; page?: number; pageSize?: number }) =>
+    newsletterUseCases.listSubscribers(params)
 );
+const countSubscribersByStatus = cacheFn(() => newsletterUseCases.countSubscribersByStatus());
 const countSubscriberGrowth = cacheFn(() => newsletterUseCases.countSubscriberGrowth());
+const getAdministrationStatus = cacheFn(() => newsletterAdministration.getStatus());
+const getDeliveryStatus = cacheFn(() => newsletterDeliveryUseCases.getStatus());
+const listRecoveryItems = cacheFn(() => newsletterRecovery.list());
+const getBackfillPreview = cacheFn((id: string) => newsletterBackfillPreview.get(id));
+const getBackfillBatch = cacheFn((id: string) => newsletterBackfillBatch.get(id));
+const listBackfillBatches = cacheFn(() => newsletterBackfillBatch.list());
 
 /**
- * Newsletter read queries (per-request dedupe)。後台唯讀訂閱者名單，
- * 只回傳安全 DTO（id/name/email/createdAt），受 `subscribers:view` 權限保護。
+ * Newsletter read queries (per-request dedupe)。
+ *
+ * `getAcquisitionState`／`getManagementState` 供公開頁使用，不含訂閱者資料；
+ * 其餘為後台唯讀查詢，只回傳安全 DTO，呼叫端須先檢查 `subscribers:view` 權限。
  */
 export const newsletterQueries = {
+  getAcquisitionState,
+  getManagementState,
   listSubscribers,
+  countSubscribersByStatus,
   countSubscriberGrowth,
+  getAdministrationStatus,
+  getDeliveryStatus,
+  listRecoveryItems,
+  getBackfillPreview,
+  getBackfillBatch,
+  listBackfillBatches,
 };
 
 // --- Audit read queries (per-request dedupe) ---

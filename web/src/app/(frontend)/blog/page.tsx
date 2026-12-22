@@ -1,7 +1,6 @@
+import { readPublicSettings } from "@/lib/frontend/public-settings";
 import Link from "next/link";
 import { PostCard } from "@/components/post-card";
-// TODO: Newsletter 功能暫緩實作
-// import { NewsletterForm } from "@/components/newsletter-form";
 import { Pagination } from "@/components/pagination";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries } from "@/lib/server-queries";
@@ -40,7 +39,8 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
 
   const categories = categoryRows.map((c) => c.name);
   const tags = Array.from(new Set(tagRows.map((t) => t.name)));
-  const filtered = paginatedResult.data.map(toFrontendPost);
+  const settings = await readPublicSettings();
+  const filtered = paginatedResult.data.map((post) => toFrontendPost(post, settings));
   const { pagination } = paginatedResult;
 
   // 構建分頁的 query params
@@ -134,12 +134,6 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
           </div>
         )}
       </section>
-
-      {/* TODO: Newsletter 功能暫緩實作
-      <section className="section-shell">
-        <NewsletterForm />
-      </section>
-      */}
     </div>
   );
 }

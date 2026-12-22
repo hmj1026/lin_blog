@@ -8,6 +8,9 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: undefined } }));
+vi.mock("@/components/newsletter-acquisition", () => ({
+  NewsletterAcquisition: () => <div>Newsletter</div>,
+}));
 
 const summary = (slug: string) => ({
   slug,

@@ -101,9 +101,9 @@ describe("API: /api/posts/[id]", () => {
       const req = new NextRequest("http://localhost/api/posts/post-1");
       const res = await GET(req, context);
       const json = await res.json();
-      expect(json.data.author).toEqual({ id: "u1", name: "A" });
-      expect(json.data.author.password).toBeUndefined();
-      expect(json.data.author.email).toBeUndefined();
+      expect(json.data).not.toHaveProperty("author");
+      expect(json.data.author?.password).toBeUndefined();
+      expect(json.data.author?.email).toBeUndefined();
     });
 
     it("returns 404 if not found", async () => {

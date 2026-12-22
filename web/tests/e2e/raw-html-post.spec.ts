@@ -1,30 +1,13 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
 import {
   observeStableScrollWindow,
+  pageScrollSource,
+  waitForCurrentScrollToSettle,
   waitForScrollSettled,
-  type ScrollObservationSource,
 } from "./helpers/scroll-observation";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
-
-/**
- * Adapts a Playwright page to the deterministic scroll-observation algorithm.
- */
-const pageScrollSource = (page: Page): ScrollObservationSource => ({
-  readScrollY: () => page.evaluate(() => window.scrollY),
-  wait: (milliseconds) => page.waitForTimeout(milliseconds),
-  now: () => Date.now(),
-});
-
-/** Waits for actionability-driven scrolling to stop without requiring new movement. */
-const waitForCurrentScrollToSettle = async (page: Page): Promise<number> => {
-  const source = pageScrollSource(page);
-  const currentY = await source.readScrollY();
-  return waitForScrollSettled(source, {
-    movedFrom: currentY,
-    movementThreshold: 0,
-  });
-};
 
 /**
  * E2E：原始 HTML 模式（allowRawHtml）文章的隔離 iframe 渲染
@@ -95,17 +78,20 @@ test.describe("raw-html-post", () => {
   });
 
   test("8.2 注入的 <script> 不會執行", async ({ page }) => {
-    let dialogFired = false;
-    page.on("dialog", async (dialog) => {
-      dialogFired = true;
-      await dialog.dismiss();
-    });
     await gotoSettled(page, `/blog/${slug}`);
-    // 負向觀察（design D2 允許的例外）：這裡驗證的是「腳本沒有執行」，沒有
-    // 更強的完成訊號可等待。給 iframe 充足時間載入其自寫腳本，若使用者腳本
-    // 殘留，alert 會在此有界觀察視窗內觸發。
-    await page.waitForTimeout(1500);
-    expect(dialogFired).toBe(false);
+    const iframe = page.locator("iframe[title='post-content']");
+    // 系統的高度回報腳本排在文章內容之後：父頁面收到高度（超過預設 600px）時，
+    // 內容中的任何 inline script 都已解析並執行完畢。
+    await expect
+      .poll(async () => parseInt((await iframe.evaluate((el) => el.style.height)) || "0", 10), {
+        timeout: 15000,
+      })
+      .toBeGreaterThan(600);
+
+    // sandbox 沒有 allow-modals，alert 不會產生 dialog 事件，因此直接檢查 iframe 內的狀態。
+    const body = page.frameLocator("iframe[title='post-content']").locator("body");
+    expect(await body.evaluate(() => (window as { __xss_executed?: boolean }).__xss_executed)).toBeUndefined();
+    await expect(body.locator("script")).toHaveCount(1);
   });
 
   test("8.3 文章樣式不外洩到站台其餘部分", async ({ page }) => {
@@ -174,10 +160,9 @@ test.describe("raw-html-post", () => {
     // 目標必須落在外層 sticky header 下方，且與側邊欄 ToC 捲動邏輯
     // （iframeTop + offset - SCROLL_HEADER_OFFSET，SCROLL_HEADER_OFFSET = 80）一致：
     // 攔截後應 ≈80px；瀏覽器預設 fragment 捲動則會貼齊視窗頂端 ≈0px（被 header 遮住）。
-    // boundingBox() 對 iframe 內元素回傳的座標已經是相對主 frame viewport（自動含 frame 偏移）。
-    const tailBox = await frame.locator("#tail").boundingBox();
-    expect(tailBox).not.toBeNull();
-    const tailViewportTop = tailBox!.y;
+    // iframe 高度隨內容調整、內部不捲動，因此視窗座標 = iframe 頂端 + 元素在 iframe 內的位置。
+    const { iframe } = await readBoxes({ iframe: page.locator("iframe[title='post-content']") });
+    const tailViewportTop = iframe.y + (await frame.locator("#tail").evaluate((element) => element.getBoundingClientRect().top));
     expect(tailViewportTop).toBeGreaterThanOrEqual(40);
     // 上界放寬為「視窗高度 - 40」而非固定 160：GREEN 後父層
     // scrollTo(iframeTop + offset - 80) 若超過文件最大可捲動量會被瀏覽器

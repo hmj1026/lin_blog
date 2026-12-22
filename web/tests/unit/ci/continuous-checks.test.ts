@@ -1,0 +1,83 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const REPOSITORY_ROOT = path.resolve(__dirname, "../../../..");
+
+const readWorkflow = (name: string) =>
+  readFileSync(path.join(REPOSITORY_ROOT, ".github/workflows", name), "utf8");
+
+/** 取出 workflow 中單一 job 的內容（到下一個 job 或檔尾）。 */
+const jobBlock = (workflow: string, id: string) =>
+  workflow.split(new RegExp(`^  ${id}:\\n`, "m"))[1]?.split(/^  [A-Za-z0-9_-]+:\n/m)[0] ?? "";
+
+describe("GitHub Actions 版本固定", () => {
+  it.each(readdirSync(path.join(REPOSITORY_ROOT, ".github/workflows")))(
+    "%s 的第三方 action 固定到完整 commit SHA 並註記版本",
+    (name) => {
+      const unpinned = readWorkflow(name)
+        .split("\n")
+        .filter((line) => /^\s*(- )?uses:/.test(line))
+        .filter((line) => !/uses: \.\//.test(line))
+        .filter((line) => !/uses: [\w./-]+@[a-f0-9]{40} # v\d+\.\d+\.\d+$/.test(line));
+
+      expect(unpinned).toEqual([]);
+    },
+  );
+});
+
+describe("映像檔弱點掃描", () => {
+  const workflow = readWorkflow("docker-build.yml");
+  const scan = "bash scripts/scan-image.sh";
+
+  it("PR 映像驗證在啟動服務前掃描", () => {
+    const job = jobBlock(workflow, "pr-docker-verify");
+
+    expect(job).toContain(scan);
+    expect(job.indexOf(scan)).toBeLessThan(job.indexOf("docker compose -p"));
+  });
+
+  it("推送前掃描，且推送的就是掃描過的本機映像", () => {
+    const job = jobBlock(workflow, "build-and-push");
+
+    expect(job).toContain(scan);
+    expect(job).not.toContain("push: true");
+    expect(job).toContain("load: true");
+    expect(job.indexOf(scan)).toBeLessThan(job.indexOf("docker push"));
+    expect(job.match(/uses: docker\/build-push-action@/g)).toHaveLength(1);
+  });
+
+  it("掃描器映像以 digest 固定", () => {
+    const script = readFileSync(path.join(REPOSITORY_ROOT, "scripts/scan-image.sh"), "utf8");
+
+    expect(script).toMatch(/aquasec\/trivy:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}/);
+  });
+
+  it("執行階段映像移除建置工具 npm", () => {
+    const dockerfile = readFileSync(path.join(REPOSITORY_ROOT, "web/Dockerfile"), "utf8");
+    const runner = dockerfile.split("FROM base AS runner")[1];
+
+    expect(runner).toContain("rm -rf /usr/local/lib/node_modules/npm");
+  });
+});
+
+describe("提交訊息檢查", () => {
+  it("取得完整歷史，否則無法分辨 PR 新增的提交", () => {
+    expect(jobBlock(readWorkflow("ci.yml"), "commit-messages")).toContain("fetch-depth: 0");
+  });
+});
+
+describe("正式環境依賴弱點檢查", () => {
+  const job = jobBlock(readWorkflow("ci.yml"), "dependency-audit");
+
+  it("以獨立名稱的 job 執行檢查與其測試", () => {
+    expect(job).toContain("name: Production Dependency Audit");
+    expect(job).toContain("node --test scripts/audit-check.test.mjs");
+    expect(job).toContain("node scripts/audit-check.mjs");
+  });
+
+  it("公告會隨時間變動，沿用 CI 結果時仍須執行", () => {
+    expect(job).not.toBe("");
+    expect(job).not.toMatch(/^    (if|needs|continue-on-error):/m);
+  });
+});

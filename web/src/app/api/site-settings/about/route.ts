@@ -1,6 +1,7 @@
 import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { recordAuditEventSafely, changedFieldNames } from "@/lib/server/audit-safe";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function PUT(request: Request) {
   const authError = await requirePermission("settings:manage");
@@ -9,6 +10,7 @@ export async function PUT(request: Request) {
   try {
     const data = await request.json();
     const updated = await siteSettingsUseCases.updateAboutContent(data);
+    revalidatePublicContent("settings.about_updated");
     await recordAuditEventSafely({ action: "settings.about_updated", resourceType: "site-settings", resourceId: "default", summary: { changedFields: changedFieldNames(data) } });
     return jsonOk(updated);
   } catch (error: unknown) {

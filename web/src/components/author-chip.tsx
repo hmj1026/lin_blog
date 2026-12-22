@@ -1,5 +1,8 @@
+import { IdentityImage } from "./identity-image";
+
 type AuthorChipAuthor = {
   name: string;
+  avatar?: string | null;
   title?: string | null;
   initials?: string | null;
   tone?: "amber" | "teal" | "blue" | "rose" | null;
@@ -17,23 +20,26 @@ function getInitials(name: string) {
   if (!trimmed) return "?";
   const parts = trimmed.split(/\s+/);
   if (parts.length >= 2) return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
-  return (trimmed.slice(0, 2) || "?").toUpperCase();
+  return (Array.from(trimmed).slice(0, 2).join("") || "?").toUpperCase();
 }
 
 export function AuthorChip({ author }: { author: AuthorChipAuthor }) {
+  if (!author.name.trim()) return null;
   const tone = author.tone ?? "amber";
   const initials = author.initials ?? getInitials(author.name);
   return (
-    <div className="flex items-center gap-3 text-sm text-primary">
-      <span
-        className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${toneMap[tone]}`}
-        aria-hidden
-      >
-        {initials}
-      </span>
+    <div className="flex items-center gap-3 text-sm text-primary dark:text-amber-100">
+      <IdentityImage src={author.avatar} alt={`${author.name}的頭像`}>
+        <span
+          className={`flex h-10 w-10 items-center justify-center rounded-full font-semibold ${toneMap[tone]}`}
+          aria-hidden
+        >
+          {initials}
+        </span>
+      </IdentityImage>
       <div className="leading-tight">
         <div className="font-semibold">{author.name}</div>
-        <div className="text-xs text-base-300 dark:text-base-600">{author.title ?? "作者"}</div>
+        {author.title && <div className="text-xs text-stone-600 dark:text-amber-100/80">{author.title}</div>}
       </div>
     </div>
   );

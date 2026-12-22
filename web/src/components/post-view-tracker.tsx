@@ -10,7 +10,7 @@ export function PostViewTracker({ slug, source }: { slug: string; source: "front
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slug, source }),
       keepalive: true,
-    }).catch(() => {});
+    }).catch((error: unknown) => console.warn("記錄文章瀏覽失敗", error));
   }, [slug, source]);
 
   return null;

@@ -1,57 +1,66 @@
 import "server-only";
+import { email, error, optionalUrl, requiredText, text, url } from "@/lib/validations/fields";
 import { z } from "zod";
 
-// 允許空字串，轉換為 undefined（用於 local storage 使用相對路徑）
-const optionalUrl = z.string().optional().transform((val) => (val === "" ? undefined : val)).pipe(z.string().url().optional());
+const optionalNonEmptyString = text.optional().transform((value) => value?.trim() || undefined);
+const optionalEmail = optionalNonEmptyString.pipe(email.optional());
+
+/** 沿用 Number 轉型（含溢位），由各上傳欄位的上下限決定是否接受。 */
+const uploadNumber = z.preprocess(Number, z.custom<number>(value => !Number.isNaN(value), "Expected number, received nan"));
+const positiveUploadNumber = uploadNumber.check(z.gt(0, { error }));
 
 const envSchema = z.object({
   // 環境識別
-  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  APP_ENV: z.enum(["local", "staging", "production"]).default("local"),
+  NODE_ENV: z.enum(["development", "production", "test"], { error }).default("development"),
+  APP_ENV: z.enum(["local", "staging", "production"], { error }).default("local"),
   
   // 資料庫與認證
-  DATABASE_URL: z.string().url(),
-  NEXTAUTH_SECRET: z.string().min(1),
-  CRON_SECRET: z.string().min(1),
+  DATABASE_URL: url,
+  NEXTAUTH_SECRET: requiredText(),
+  CRON_SECRET: requiredText(),
 
   // 外部服務
-  FIGMA_TOKEN: z.string().optional(),
-  UPLOADTHING_TOKEN: z.string().optional(),
+  FIGMA_TOKEN: text.optional(),
+  UPLOADTHING_TOKEN: text.optional(),
 
   // reCAPTCHA v2（newsletter 訂閱表單，server-only secret；缺任一值時 adapter fail closed，不阻擋開機/建置）
-  RECAPTCHA_SECRET_KEY: z.string().optional(),
-  RECAPTCHA_ALLOWED_HOSTNAMES: z.string().optional(),
+  RECAPTCHA_SECRET_KEY: text.optional(),
+  RECAPTCHA_ALLOWED_HOSTNAMES: text.optional(),
+
+  // 只供公開隱私頁顯示；無效地址不顯示也不中斷全站載入。
+  // 寄信設定（含此欄）由 newsletter 組合根以原始環境變數交 runtime resolver 嚴格驗證。
+  NEWSLETTER_PRIVACY_EMAIL: optionalEmail.catch(undefined),
 
   // Storage
-  STORAGE_PROVIDER: z.enum(["local", "memory", "s3", "r2", "gcs"]).default("local"),
-  STORAGE_LOCAL_ROOT_DIR: z.string().optional(),
-  STORAGE_BUCKET: z.string().optional(),
-  STORAGE_REGION: z.string().optional(),
-  STORAGE_ENDPOINT: z.string().optional(),
-  STORAGE_ACCESS_KEY_ID: z.string().optional(),
-  STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
-  GCS_PROJECT_ID: z.string().optional(),
-  GCS_CLIENT_EMAIL: z.string().optional(),
-  GCS_PRIVATE_KEY: z.string().optional(),
+  STORAGE_PROVIDER: z.enum(["local", "memory", "s3", "r2", "gcs"], { error }).default("local"),
+  STORAGE_LOCAL_ROOT_DIR: text.optional(),
+  STORAGE_BUCKET: text.optional(),
+  STORAGE_REGION: text.optional(),
+  STORAGE_ENDPOINT: text.optional(),
+  STORAGE_ACCESS_KEY_ID: text.optional(),
+  STORAGE_SECRET_ACCESS_KEY: text.optional(),
+  GCS_PROJECT_ID: text.optional(),
+  GCS_CLIENT_EMAIL: text.optional(),
+  GCS_PRIVATE_KEY: text.optional(),
   /** 單檔上傳大小上限（MB），預設 10MB */
-  UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(10),
+  UPLOAD_MAX_FILE_SIZE_MB: positiveUploadNumber.default(10),
   /** 是否啟用圖片上傳壓縮（預設 true） */
   UPLOAD_IMAGE_COMPRESSION: z.coerce.boolean().default(true),
   /** 圖片最大寬度（預設 1920） */
-  UPLOAD_IMAGE_MAX_WIDTH: z.coerce.number().positive().default(1920),
+  UPLOAD_IMAGE_MAX_WIDTH: positiveUploadNumber.default(1920),
   /** 圖片壓縮品質 0-100（預設 85） */
-  UPLOAD_IMAGE_QUALITY: z.coerce.number().min(1).max(100).default(85),
+  UPLOAD_IMAGE_QUALITY: uploadNumber.check(z.gte(1, { error }), z.lte(100, { error })).default(85),
   
   // 前端可見變數
-  NEXT_PUBLIC_APP_ENV: z.enum(["local", "staging", "production"]).default("local"),
+  NEXT_PUBLIC_APP_ENV: z.enum(["local", "staging", "production"], { error }).default("local"),
   NEXT_PUBLIC_SITE_URL: optionalUrl,
   NEXT_PUBLIC_UPLOAD_BASE_URL: optionalUrl,
 
   // Analytics
-  NEXT_PUBLIC_GA_ID: z.string().optional(),
-  NEXT_PUBLIC_GTM_ID: z.string().optional(),
-  NEXT_PUBLIC_FB_PIXEL_ID: z.string().optional(),
-});
+  NEXT_PUBLIC_GA_ID: text.optional(),
+  NEXT_PUBLIC_GTM_ID: text.optional(),
+  NEXT_PUBLIC_FB_PIXEL_ID: text.optional(),
+}, { error });
 
 export const env = envSchema.parse({
   NODE_ENV: process.env.NODE_ENV,
@@ -63,6 +72,7 @@ export const env = envSchema.parse({
   UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
   RECAPTCHA_SECRET_KEY: process.env.RECAPTCHA_SECRET_KEY,
   RECAPTCHA_ALLOWED_HOSTNAMES: process.env.RECAPTCHA_ALLOWED_HOSTNAMES,
+  NEWSLETTER_PRIVACY_EMAIL: process.env.NEWSLETTER_PRIVACY_EMAIL,
   // Storage
   STORAGE_PROVIDER: process.env.STORAGE_PROVIDER,
   STORAGE_LOCAL_ROOT_DIR: process.env.STORAGE_LOCAL_ROOT_DIR,

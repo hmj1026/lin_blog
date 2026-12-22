@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 /**
@@ -17,8 +18,6 @@ import { gotoSettled } from "./helpers/streaming";
  *   `e2e-discovery-fault=1` + webServer.env `DISCOVERY_FAULT_INJECTION=1`）真正
  *   讓查詢層拋出例外，驗證文章主內容仍可讀、探索模組顯示泛化錯誤。
  */
-
-type Box = { x: number; y: number; width: number; height: number };
 
 /**
  * 導向頁面並等待 client-side hydration 完成，才進行表單互動。
@@ -57,12 +56,6 @@ async function createPublishedPost(page: Page, params: { slug: string; title: st
   expect(res.ok(), `建立文章失敗 (${params.slug})：${res.status()}`).toBeTruthy();
 }
 
-async function stableBoundingBox(locator: ReturnType<Page["locator"]>): Promise<Box> {
-  let box: Box | null = null;
-  await expect.poll(async () => (box = await locator.boundingBox()), { timeout: 15000 }).not.toBeNull();
-  return box!;
-}
-
 test.describe.configure({ mode: "serial" });
 
 test.describe("discovery-normal-post", () => {
@@ -70,11 +63,21 @@ test.describe("discovery-normal-post", () => {
   const targetSlug = `discovery-normal-e2e-${runId}`;
   const fillerSlugA = `discovery-normal-e2e-filler-a-${runId}`;
   const fillerSlugB = `discovery-normal-e2e-filler-b-${runId}`;
+  let originalShowNewsletter = false;
 
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await loginAsAdmin(page);
+
+    const settingsResponse = await page.request.get("/api/site-settings");
+    const settings = (await settingsResponse.json()).data;
+    originalShowNewsletter = settings.showNewsletter === true;
+    const enableResponse = await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
+      data: { showNewsletter: true },
+    });
+    expect(enableResponse.ok(), `啟用 Newsletter placement 失敗：${enableResponse.status()}`).toBeTruthy();
 
     // 建立兩篇「同批」姊妹文章，確保最新文章模組必定非空，讓熱門模組的
     // fallback-to-latest 斷言不是 vacuous（見 design.md D2）。
@@ -90,6 +93,17 @@ test.describe("discovery-normal-post", () => {
     await context.close();
   });
 
+  test.afterAll(async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await loginAsAdmin(page);
+    await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
+      data: { showNewsletter: originalShowNewsletter },
+    });
+    await context.close();
+  });
+
   test.describe("桌面 1280×800", () => {
     test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -101,7 +115,7 @@ test.describe("discovery-normal-post", () => {
 
       const sidebar = page.locator("aside > div").first();
       await expect(sidebar).toBeVisible();
-      const box = await stableBoundingBox(sidebar);
+      const { box } = await readBoxes({ box: sidebar });
       expect(box.width).toBeGreaterThanOrEqual(280);
       expect(box.width).toBeLessThanOrEqual(320);
 
@@ -119,16 +133,16 @@ test.describe("discovery-normal-post", () => {
       const popularHeading = sidebar.getByRole("heading", { name: "熱門文章" });
       const latestHeading = sidebar.getByRole("heading", { name: "最新文章" });
 
-      const [searchBox, newsletterBox, popularBox, latestBox] = await Promise.all([
-        stableBoundingBox(searchLabel),
-        stableBoundingBox(newsletterHeading),
-        stableBoundingBox(popularHeading),
-        stableBoundingBox(latestHeading),
-      ]);
+      const boxes = await readBoxes({
+        search: searchLabel,
+        newsletter: newsletterHeading,
+        popular: popularHeading,
+        latest: latestHeading,
+      });
 
-      expect(searchBox.y).toBeLessThan(newsletterBox.y);
-      expect(newsletterBox.y).toBeLessThan(popularBox.y);
-      expect(popularBox.y).toBeLessThan(latestBox.y);
+      expect(boxes.search.y).toBeLessThan(boxes.newsletter.y);
+      expect(boxes.newsletter.y).toBeLessThan(boxes.popular.y);
+      expect(boxes.popular.y).toBeLessThan(boxes.latest.y);
 
       const popularList = popularHeading.locator("xpath=following-sibling::*[1]");
       const latestList = latestHeading.locator("xpath=following-sibling::*[1]");
@@ -144,37 +158,21 @@ test.describe("discovery-normal-post", () => {
       const header = page.locator("header").first();
       const sidebar = page.locator("aside > div").first();
       await expect(sidebar).toBeVisible();
-      await stableBoundingBox(header);
 
-      // 以漸進捲動＋輪詢量測（而非依單次量測到的自然位置計算一次性目標捲動量），
-      // 對非同步載入（hero 圖片、字型）造成的版面位移更穩健：hero 圖片載入完成前
-      // 量到的「自然位置」會在圖片載入後失真，單次計算的目標捲動量因而可能低估
-      // 或高估（依 e2e-runner trap sheet：先排除測試工具/時機造成的量測污染，
-      // 而非誤判為 sticky 版面有 bug）。每輪不足時再捲動一小段，直到 sidebar
-      // 頂端貼齊 sticky top（header 高度）為止，或超出合理捲動上限判定失敗。
-      let headerBottom = 0;
-      await expect
-        .poll(
-          async () => {
-            const [headerBox, sidebarBox] = await Promise.all([header.boundingBox(), sidebar.boundingBox()]);
-            if (!headerBox || !sidebarBox) return false;
-            headerBottom = headerBox.y + headerBox.height;
-            const reachedStickyOffset = sidebarBox.y <= headerBottom + 40;
-            if (!reachedStickyOffset) {
-              await page.mouse.wheel(0, 120);
-            }
-            return reachedStickyOffset;
-          },
-          { timeout: 15000, intervals: [200, 200, 300, 300, 500, 500] }
-        )
-        .toBe(true);
+      // 圖片與字型載入會改變側欄的自然位置，事先算出的捲動量不可靠；改為逐次捲動，
+      // 直到側欄頂端貼近 header 底部。
+      let boxes = await readBoxes({ header, sidebar });
+      await expect(async () => {
+        if (boxes.sidebar.y > boxes.header.y + boxes.header.height + 40) {
+          await page.mouse.wheel(0, 120);
+          boxes = await readBoxes({ header, sidebar });
+        }
+        expect(boxes.sidebar.y).toBeLessThanOrEqual(boxes.header.y + boxes.header.height + 40);
+      }).toPass({ timeout: 20_000, intervals: [0] });
 
-      const sidebarBox = await stableBoundingBox(sidebar);
-      // sidebar 的 sticky top（top-24 = 96px）理應 >= header 高度，捲動後其
-      // 可見範圍的頂端（y）不應小於 header 底部，代表未被 header 蓋住；同時應
-      // 大致貼齊 sticky top（允許誤差），代表確實黏住而非隨頁面自由捲動。
-      expect(sidebarBox.y).toBeGreaterThanOrEqual(headerBottom - 1);
-      expect(sidebarBox.y).toBeLessThanOrEqual(headerBottom + 40);
+      // sidebar 的 sticky top（top-24 = 96px）理應 >= header 高度，捲動後其頂端
+      // 不應高於 header 底部，代表沒有被 header 蓋住。
+      expect(boxes.sidebar.y).toBeGreaterThanOrEqual(boxes.header.y + boxes.header.height - 1);
     });
 
     test("站內搜尋送出後導向 /search?q=<trim-and-encode>", async ({ page }) => {
@@ -274,20 +272,19 @@ test.describe("discovery-normal-post", () => {
       const popularHeading = stacked.getByRole("heading", { name: "熱門文章" });
       const latestHeading = stacked.getByRole("heading", { name: "最新文章" });
 
-      const [searchBox, newsletterBox, popularBox, latestBox] = await Promise.all([
-        stableBoundingBox(searchLabel),
-        stableBoundingBox(newsletterHeading),
-        stableBoundingBox(popularHeading),
-        stableBoundingBox(latestHeading),
-      ]);
-      expect(searchBox.y).toBeLessThan(newsletterBox.y);
-      expect(newsletterBox.y).toBeLessThan(popularBox.y);
-      expect(popularBox.y).toBeLessThan(latestBox.y);
+      const boxes = await readBoxes({
+        search: searchLabel,
+        newsletter: newsletterHeading,
+        popular: popularHeading,
+        latest: latestHeading,
+        article: page.locator("article"),
+      });
+      expect(boxes.search.y).toBeLessThan(boxes.newsletter.y);
+      expect(boxes.newsletter.y).toBeLessThan(boxes.popular.y);
+      expect(boxes.popular.y).toBeLessThan(boxes.latest.y);
 
-      // 探索模組應位於主文之後：以第一段內容文字 y 座標小於 stacked 容器 y 座標驗證。
-      const article = page.locator("article");
-      const articleBox = await stableBoundingBox(article);
-      expect(articleBox.y).toBeLessThanOrEqual(searchBox.y);
+      // 探索模組應位於主文之後。
+      expect(boxes.article.y).toBeLessThanOrEqual(boxes.search.y);
 
       const hasNoHorizontalScroll = await page.evaluate(() => {
         const el = document.scrollingElement;

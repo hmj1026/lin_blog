@@ -1,5 +1,11 @@
 # Newsletter 訂閱者資料回滾 Runbook
 
+> [!WARNING]
+> 本文件只適用初版 `20260710144200_add_subscriber` 建表變更，**不適用**
+> `add-newsletter-consent-lifecycle`。生命週期版本必須依
+> [`newsletter-consent-lifecycle.md`](newsletter-consent-lifecycle.md) 關閉 `showNewsletter` 並
+> forward-fix；不得以本文件的 drop-table／migration-history 操作回復未確認即可寄送的舊語意。
+
 適用範圍：`add-reader-discovery-and-subscriptions` change 新增的 `Subscriber` table
 （migration `20260710144200_add_subscriber`）與相關公開訂閱功能。本文件依 `design.md`
 Migration Plan 第 5–6 步撰寫，分階段執行，**預設不刪除資料庫資料**，只有在明確的人工決策

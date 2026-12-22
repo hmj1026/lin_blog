@@ -1,14 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { publicEnv } from "@/env.public";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { validateSubscriberInput, type SubscriberFieldErrors } from "@/modules/newsletter/client";
+import { validateSubscriberInput, DEFAULT_DEFERRED_RETENTION_DAYS, type SubscriberFieldErrors } from "@/modules/newsletter/client";
 import { RecaptchaTestDoubleWidget } from "@/components/newsletter/recaptcha-test-double-widget";
 
 interface NewsletterFormProps {
   /** 使用緊湊版型（適合側邊欄等狹窄空間） */
   compact?: boolean;
+  /** Server 已確認站台開關及必要 server-only 設定皆可用。 */
+  available?: boolean;
+  /** 目前先收集，日後才寄出確認信。 */
+  deferred?: boolean;
+  /** 伺服器提供的目前延後申請政策。 */
+  retentionDays?: number;
+  /** 共用訂閱申請或管理連結申請流程。 */
+  mode?: "subscribe" | "manage";
 }
 
 const RECAPTCHA_SCRIPT_SRC = "https://www.google.com/recaptcha/api.js";
@@ -26,7 +35,7 @@ const RECAPTCHA_SCRIPT_SELECTOR = `script[src^="${RECAPTCHA_SCRIPT_SRC}"]`;
 const RECAPTCHA_TEST_DOUBLE_SITE_KEY = "e2e-test";
 
 type Status = "idle" | "submitting" | "success" | "error";
-type ErrorKind = "validation" | "captcha" | "rate-limit" | "generic" | null;
+type ErrorKind = "validation" | "captcha" | "rate-limit" | "unavailable" | "generic" | null;
 
 /** window.grecaptcha 的最小介面（reCAPTCHA v2 checkbox）。 */
 type Grecaptcha = {
@@ -122,16 +131,14 @@ function loadRecaptchaScript({ onReady, onError }: LoadRecaptchaHandlers): () =>
  * 送出前先做欄位驗證，再檢查 CAPTCHA token，最後才呼叫伺服器 API；所有狀態轉換透過
  * `aria-live` 宣告，label 不因狀態變化被取代（design.md D5）。
  */
-export function NewsletterForm({ compact = false }: NewsletterFormProps) {
+export function NewsletterForm({ compact = false, available = true, deferred = false, retentionDays = DEFAULT_DEFERRED_RETENTION_DAYS, mode = "subscribe" }: NewsletterFormProps) {
   // hydration gate：掛載完成前禁用輸入與送出，避免 controlled input 在
   // onChange 附掛前被寫值（值會停留在 SSR 初始 state）或送出走原生表單行為
   const hydrated = useHydrated();
   const containerId = useId();
-  const nameId = useId();
   const emailId = useId();
   const statusId = useId();
 
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [fieldErrors, setFieldErrors] = useState<SubscriberFieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -141,7 +148,6 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
   const [captchaExpired, setCaptchaExpired] = useState(false);
   const [captchaLoadFailed, setCaptchaLoadFailed] = useState(false);
 
-  const nameInputRef = useRef<HTMLInputElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const reverifyButtonRef = useRef<HTMLButtonElement>(null);
   const retryCaptchaButtonRef = useRef<HTMLButtonElement>(null);
@@ -153,9 +159,10 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
   const readinessCleanupRef = useRef<(() => void) | null>(null);
 
   const siteKey = publicEnv.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
-  const captchaUnavailable = !siteKey;
+  const captchaUnavailable = !available || !siteKey;
   const isCaptchaTestDouble =
     siteKey === RECAPTCHA_TEST_DOUBLE_SITE_KEY && publicEnv.NODE_ENV !== "production";
+  const isManagementRequest = mode === "manage";
 
   const initCaptcha = useCallback(() => {
     if (captchaUnavailable || isCaptchaTestDouble) return;
@@ -321,13 +328,12 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
     event.preventDefault();
     if (status === "submitting") return;
 
-    const validation = validateSubscriberInput({ name, email });
+    const validation = validateSubscriberInput({ email });
     if (!validation.ok) {
       setFieldErrors(validation.errors);
       setStatus("error");
       setErrorKind("validation");
-      if (validation.errors.name) nameInputRef.current?.focus();
-      else if (validation.errors.email) emailInputRef.current?.focus();
+      if (validation.errors.email) emailInputRef.current?.focus();
       return;
     }
     setFieldErrors({});
@@ -343,15 +349,18 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
     setRetryAfterSeconds(null);
 
     try {
-      const response = await fetch("/api/newsletter/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: validation.value.name,
-          email: validation.value.email,
-          captchaToken,
-        }),
-      });
+      const response = await fetch(
+        isManagementRequest ? "/api/newsletter/manage-request" : "/api/newsletter/subscribe",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: validation.value.email,
+            captchaToken,
+            ...(isManagementRequest ? {} : { retentionDays }),
+          }),
+        }
+      );
 
       if (response.ok) {
         // 規格要求：只有收到成功/已訂閱的泛化結果才顯示成功；
@@ -378,6 +387,12 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
         return;
       }
 
+      if (response.status === 503) {
+        setStatus("error");
+        setErrorKind("unavailable");
+        return;
+      }
+
       setStatus("error");
       setErrorKind("generic");
     } catch {
@@ -389,7 +404,13 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
 
   const statusMessage = (() => {
     if (status === "submitting") return "訂閱送出中，請稍候。";
-    if (status === "success") return "感謝訂閱！有新文章時我們會通知您。";
+    if (status === "success") {
+      return isManagementRequest
+        ? "申請已送出。若此 Email 有有效訂閱，請查看信箱中的管理連結。"
+        : deferred
+          ? "申請已送出。若此 Email 可訂閱，日後啟用寄信服務時才會安排確認；未確認前不會收到文章通知。"
+          : "申請已送出。若此 Email 可訂閱，寄信服務可用時會安排確認連結，請留意信箱；未確認前不會收到文章通知。";
+    }
     if (status === "error") {
       if (errorKind === "validation") return "請確認輸入內容後再送出。";
       if (errorKind === "captcha") return "請完成驗證後再送出。";
@@ -398,6 +419,7 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
           ? `請求過於頻繁，請等待約 ${retryAfterSeconds} 秒後再試。`
           : "請求過於頻繁，請稍後再試。";
       }
+      if (errorKind === "unavailable") return "訂閱服務目前無法使用，請稍後再試。";
       return "訂閱暫時無法完成，請稍後再試。";
     }
     return "";
@@ -417,50 +439,44 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
       <div className="relative space-y-4">
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-600">Newsletter</p>
-          <h3 className="font-display text-base text-primary leading-snug">訂閱電子報</h3>
+          <h3 className="font-display text-base text-primary leading-snug">
+            {isManagementRequest ? "取得管理連結" : "訂閱電子報"}
+          </h3>
           <p className="text-xs text-base-300 dark:text-base-600 leading-relaxed">
-            訂閱獲取最新文章與工作坊資訊。
+            {isManagementRequest
+              ? "輸入訂閱 Email，我們會寄出短效管理連結。"
+              : "最多每週一次，收到 Lin Blog 的新文章摘要。"}
           </p>
         </div>
+
+        {!isManagementRequest ? (
+          <p className="text-xs leading-relaxed text-base-300 dark:text-base-600">
+            {deferred ? "目前先收集 Email，日後啟用寄信服務才安排確認。" : "寄信服務未啟用或暫時不可用時，先收集 Email，日後才安排確認。"}
+            未確認前不會收到文章通知；延後確認的新申請最多保存 {retentionDays} 天，一般線上申請最多保存 30 天，重複提交不延長既有期限。
+          </p>
+        ) : null}
+        <p className="text-xs text-base-300 dark:text-base-600">
+          <Link href="/privacy" className="underline underline-offset-4">隱私權說明</Link>
+          {" · "}<Link href="/#footer-contact" className="underline underline-offset-4">聯絡本站</Link>
+        </p>
 
         {captchaUnavailable ? (
           <div className="space-y-3">
             <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-              目前無法使用訂閱功能，請稍後再試。
+              {isManagementRequest
+                ? "目前無法申請管理連結，請稍後再試。"
+                : "目前無法使用訂閱功能，請稍後再試。"}
             </p>
             <button
               type="button"
               disabled
               className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-card disabled:cursor-not-allowed disabled:opacity-60 dark:bg-amber-500 dark:text-stone-900"
             >
-              訂閱電子報
+              {isManagementRequest ? "寄送管理連結" : "訂閱電子報"}
             </button>
           </div>
         ) : (
           <form className="space-y-3" onSubmit={handleSubmit} noValidate>
-            <div className="space-y-1.5">
-              <label htmlFor={nameId} className="block text-xs font-semibold text-primary">
-                姓名
-              </label>
-              <input
-                id={nameId}
-                ref={nameInputRef}
-                type="text"
-                disabled={!hydrated}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                aria-invalid={Boolean(fieldErrors.name)}
-                aria-describedby={fieldErrors.name ? `${nameId}-error` : undefined}
-                placeholder="你的姓名"
-                className="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:border-base-200 dark:text-primary dark:placeholder:text-base-500"
-              />
-              {fieldErrors.name && (
-                <p id={`${nameId}-error`} className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-                  {fieldErrors.name}
-                </p>
-              )}
-            </div>
-
             <div className="space-y-1.5">
               <label htmlFor={emailId} className="block text-xs font-semibold text-primary">
                 Email
@@ -475,7 +491,7 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? `${emailId}-error` : undefined}
                 placeholder="你的 Email"
-                className="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:border-base-200 dark:text-primary dark:placeholder:text-base-500"
+                className="min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:border-base-200 dark:text-primary dark:placeholder:text-base-500"
               />
               {fieldErrors.email && (
                 <p id={`${emailId}-error`} className="text-xs font-semibold text-rose-600 dark:text-rose-400">
@@ -529,7 +545,11 @@ export function NewsletterForm({ compact = false }: NewsletterFormProps) {
               disabled={status === "submitting" || !hydrated}
               className="w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-amber-500 dark:text-stone-900 dark:hover:bg-amber-400"
             >
-              {status === "submitting" ? "送出中..." : "訂閱電子報"}
+              {status === "submitting"
+                ? "送出中..."
+                : isManagementRequest
+                  ? "寄送管理連結"
+                  : "訂閱電子報"}
             </button>
           </form>
         )}

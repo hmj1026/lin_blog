@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import AdminPostAnalyticsPage from "@/app/(admin)/admin/analytics/posts/page";
 import AdminPostEventBrowserPage, {
   deriveDefaultFromDate,
@@ -70,6 +70,9 @@ const mockPostSummary = {
 };
 const mockEvents = {
   total: 150,
+  page: 1,
+  pageSize: 50,
+  totalPages: 3,
   events: [
     {
       id: "ev1",
@@ -119,6 +122,13 @@ describe("Admin Post Analytics Page", () => {
     expect(analyticsQueries.listPostAnalyticsSummary).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "cat-1", tagId: "tag-1", publishedFrom: expect.any(Date) })
     );
+  });
+
+  it("文章統計表格放在可鍵盤捲動的具名區域", async () => {
+    render(await AdminPostAnalyticsPage({ searchParams: Promise.resolve({ days: "7" }) }));
+    const region = screen.getByRole("region", { name: "文章統計資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
   });
 
   it("renders analytics list", async () => {
@@ -178,6 +188,13 @@ describe("Admin Post Event Browser Page", () => {
     expect(deriveDefaultFromDate(7)).toEqual(new Date("2026-07-11T12:00:00.000Z"));
 
     vi.useRealTimers();
+  });
+
+  it("事件稽核表格放在可鍵盤捲動的具名區域", async () => {
+    render(await AdminPostEventBrowserPage({ params, searchParams: Promise.resolve({ days: "7" }) }));
+    const region = screen.getByRole("region", { name: "進階事件稽核資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
   });
 
   it("renders event details", async () => {

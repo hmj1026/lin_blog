@@ -140,3 +140,13 @@ describe("siteSettingsRepositoryPrisma", () => {
     });
   });
 });
+
+it.each(["authorAvatar", "brandLogo"])("持有共享鎖後拒絕已刪除的 %s", async (field) => {
+  vi.clearAllMocks();
+  vi.mocked(prisma.upload.findMany).mockResolvedValueOnce([{ id: "gone" } as never]);
+  await expect(siteSettingsRepositoryPrisma.upsert({
+    key: "default", create: {}, update: { [field]: "/api/files/gone" },
+  })).rejects.toThrow(/媒體已被刪除/);
+  expect(prisma.$executeRaw).toHaveBeenCalledBefore(vi.mocked(prisma.upload.findMany));
+  expect(prisma.siteSetting.upsert).not.toHaveBeenCalled();
+});

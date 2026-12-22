@@ -77,7 +77,8 @@ test.describe("Media Upload - 頁面載入", () => {
 test.describe("SEO 與 Meta", () => {
   test("首頁有正確的 title", async ({ page }) => {
     await gotoSettled(page, "/");
-    await expect(page).toHaveTitle(/Lin Blog|部落格/);
+    const { data } = await (await page.request.get("/api/site-settings")).json();
+    await expect(page).toHaveTitle(data.siteName ? `${data.siteName} | ${data.siteTagline || "內容策略、設計與社群洞察"}` : new URL(page.url()).hostname);
   });
 
   test("首頁有 meta description", async ({ page }) => {

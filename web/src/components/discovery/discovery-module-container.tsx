@@ -1,4 +1,4 @@
-import { NewsletterForm } from "@/components/newsletter-form";
+import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { PostMiniList } from "./post-mini-list";
 import { SiteSearchForm } from "./site-search-form";
 import type { DiscoverySectionState } from "./types";
@@ -31,7 +31,7 @@ export function DiscoveryModuleContainer({ popular, latest, layout = "stack" }: 
       <div className={CARD_CLASS}>
         <SiteSearchForm />
       </div>
-      <NewsletterForm compact />
+      <NewsletterAcquisition compact />
       <div className={CARD_CLASS}>
         <PostMiniList title="熱門文章" state={popular} emptyMessage="目前沒有熱門文章。" />
       </div>

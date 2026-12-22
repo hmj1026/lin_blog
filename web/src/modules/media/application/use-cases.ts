@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import path from "path";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { loadPage } from "@/lib/pagination-utils";
 import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository } from "./ports";
 import type { UploadVisibility } from "../domain";
 
@@ -40,25 +40,10 @@ export function createMediaUseCases(deps: {
       // type 以 mime 前綴透傳（對齊 listUploads），由 repository 以 startsWith 過濾；
       // 不再以固定白名單靜默降級為「回傳全部類型」。
       const type = params.type?.trim() || undefined;
-      const page = boundedInteger(params.page, 1, 1, 10_000);
       const pageSize = boundedInteger(params.pageSize, 20, 1, 100);
-      let result = await deps.uploads.listPage({ search, type, page, pageSize });
-      const totalPages = computeTotalPages(result.total, pageSize);
-      // 請求頁碼可能超過刪除後縮減的總頁數，此時以實際最後一頁重查，
-      // 避免回傳空列表且分頁元件無法導回（同 posts.listForAdmin 的處理）。
-      let effectivePage = page;
-      const overflowPage = resolveOverflowPage({ itemCount: result.items.length, total: result.total, page, totalPages });
-      if (overflowPage !== null) {
-        effectivePage = overflowPage;
-        result = await deps.uploads.listPage({ search, type, page: effectivePage, pageSize });
-      }
-      return {
-        items: result.items,
-        page: effectivePage,
-        pageSize,
-        total: result.total,
-        totalPages,
-      };
+      return loadPage({ page: params.page, pageSize }, (page) =>
+        deps.uploads.listPage({ search, type, page, pageSize })
+      );
     },
 
     /**

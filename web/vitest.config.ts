@@ -12,9 +12,27 @@ export default defineConfig({
     jsx: "automatic",
   },
   test: {
-    environment: "jsdom",
-    setupFiles: "./src/test/setup.ts",
-    include: ["tests/**/*.{test,spec}.ts?(x)"],
+    isolate: true,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          setupFiles: "./src/test/setup.ts",
+          include: ["tests/**/*.{test,spec}.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          setupFiles: "./src/test/setup.dom.ts",
+          include: ["tests/**/*.{test,spec}.tsx"],
+        },
+      },
+    ],
     exclude: ["tests/e2e/**", "tests/integration/**"],
     coverage: {
       provider: "v8",
@@ -34,9 +52,11 @@ export default defineConfig({
         "src/env.public.ts",
         // 環境配置 - 不需單元測試
         "src/env.ts",
-        "src/middleware.ts",
         // 模組匯出入口 - 僅重新匯出
         "src/modules/**/index.ts",
+        // Newsletter 資料庫存取 — 鎖定、配額與交易以真實 PostgreSQL 驗證，
+        // 由 tests/integration/newsletter.*（CI 的 Integration Tests job）負責，該處不計覆蓋率。
+        "src/modules/newsletter/infrastructure/prisma/**",
         // 介面定義 - 無實作邏輯
         "src/modules/**/ports.ts",
         // DTO 型別定義

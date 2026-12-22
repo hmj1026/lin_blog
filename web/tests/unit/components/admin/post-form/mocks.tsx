@@ -1,0 +1,37 @@
+/**
+ * AdminPostForm 測試共用的模組替身。
+ * `vi.mock` 會被提升到各測試檔頂端，因此各檔案以動態 import 取用這些 factory。
+ */
+import { vi } from "vitest";
+
+export const navigationMock = {
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+  }),
+};
+
+export const tiptapEditorMock = {
+  TiptapEditor: ({ value, onChange }: any) => (
+    <textarea
+      data-testid="tiptap-editor"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  ),
+};
+
+export const coverUploaderMock = {
+  CoverUploader: ({ onCoverChange }: any) => (
+    <button onClick={() => onCoverChange("new-cover.jpg")}>Upload Cover</button>
+  ),
+};
+
+export const previewModalMock = {
+  PreviewModal: ({ onClose }: any) => (
+    <div data-testid="preview-modal">
+      Preview
+      <button onClick={onClose}>Close</button>
+    </div>
+  ),
+};

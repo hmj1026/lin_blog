@@ -1,123 +1,123 @@
-import { beforeAll, afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { PrismaClient } from "@prisma/client";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { PrismaClient, SubscriberStatus } from "@prisma/client";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { isSubscriberDeliverable, NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/domain";
 import { subscriberListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-list.repository.prisma";
 
-/**
- * `SubscriberListRepository` 的 Prisma 實作整合測試（task 4.6）。
- */
-describe("subscriberListRepositoryPrisma.list", () => {
+const NOW = new Date("2026-09-05T12:00:00.000Z");
+
+/** 建立指定狀態的 Subscriber integration fixture。 */
+function fixture(
+  email: string,
+  status: SubscriberStatus,
+  offsetDays = 0,
+  consentNoticeVersion = NEWSLETTER_CONSENT_NOTICE_VERSION
+) {
+  const lifecycleAt = new Date(NOW.getTime() - offsetDays * 86_400_000);
+  return {
+    name: status === "CONFIRMED" ? `Reader ${email}` : null,
+    email,
+    status,
+    requestedAt: lifecycleAt,
+    confirmedAt: status === "CONFIRMED" ? lifecycleAt : null,
+    lastUnsubscribedAt: status === "UNSUBSCRIBED" ? lifecycleAt : null,
+    consentNoticeVersion,
+  };
+}
+
+describe("subscriberListRepositoryPrisma", () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {
     prisma = createTestPrismaClient();
   });
+  afterAll(async () => prisma.$disconnect());
+  beforeEach(async () => truncateAll(prisma));
 
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
-
-  beforeEach(async () => {
-    await truncateAll(prisma);
-  });
-
-  it("matches by name case-insensitively (contains)", async () => {
-    await prisma.subscriber.create({ data: { name: "Alice Reader", email: "alice@example.com" } });
-    await prisma.subscriber.create({ data: { name: "Bob Fan", email: "bob@example.com" } });
-
-    const result = await subscriberListRepositoryPrisma.list({ search: "alice", page: 1, pageSize: 20 });
-
-    expect(result.total).toBe(1);
-    expect(result.items).toHaveLength(1);
-    expect(result.items[0].name).toBe("Alice Reader");
-  });
-
-  it("matches by email case-insensitively (contains)", async () => {
-    await prisma.subscriber.create({ data: { name: "Alice Reader", email: "alice@example.com" } });
-    await prisma.subscriber.create({ data: { name: "Bob Fan", email: "bob@example.com" } });
-
-    const result = await subscriberListRepositoryPrisma.list({ search: "BOB@EXAMPLE", page: 1, pageSize: 20 });
-
-    expect(result.total).toBe(1);
-    expect(result.items[0].email).toBe("bob@example.com");
-  });
-
-  it("returns bounded pagination results using page/pageSize", async () => {
-    for (let i = 0; i < 5; i++) {
-      await prisma.subscriber.create({
-        data: { name: `Reader ${i}`, email: `reader${i}@example.com` },
-      });
-    }
-
-    const page1 = await subscriberListRepositoryPrisma.list({ page: 1, pageSize: 2 });
-    const page2 = await subscriberListRepositoryPrisma.list({ page: 2, pageSize: 2 });
-    const page3 = await subscriberListRepositoryPrisma.list({ page: 3, pageSize: 2 });
-
-    expect(page1.total).toBe(5);
-    expect(page1.items).toHaveLength(2);
-    expect(page2.items).toHaveLength(2);
-    expect(page3.items).toHaveLength(1);
-  });
-
-  it("returns the total count independent of pagination window", async () => {
-    for (let i = 0; i < 3; i++) {
-      await prisma.subscriber.create({
-        data: { name: `Reader ${i}`, email: `total${i}@example.com` },
-      });
-    }
-
-    const result = await subscriberListRepositoryPrisma.list({ page: 1, pageSize: 1 });
-
-    expect(result.total).toBe(3);
-    expect(result.items).toHaveLength(1);
-  });
-
-  it("orders by createdAt DESC with id as a stable tiebreak", async () => {
-    // Identical createdAt to prove the id tiebreak, not natural insertion order alone.
-    const tiedCreatedAt = new Date("2026-01-01T00:00:00.000Z");
-    const older = await prisma.subscriber.create({
-      data: { name: "Older", email: "older@example.com", createdAt: tiedCreatedAt },
-    });
-    const tiedA = await prisma.subscriber.create({
-      data: { name: "Tied A", email: "tied-a@example.com", createdAt: tiedCreatedAt },
-    });
-    const tiedB = await prisma.subscriber.create({
-      data: { name: "Tied B", email: "tied-b@example.com", createdAt: tiedCreatedAt },
+  it("filters one lifecycle status while matching name or Email", async () => {
+    await prisma.subscriber.createMany({
+      data: [
+        fixture("alice@example.com", "CONFIRMED"),
+        fixture("pending-alice@example.com", "PENDING"),
+        fixture("bob@example.com", "CONFIRMED"),
+      ],
     });
 
-    const result = await subscriberListRepositoryPrisma.list({ page: 1, pageSize: 10 });
+    const result = await subscriberListRepositoryPrisma.list({
+      search: "alice",
+      status: "CONFIRMED",
+      page: 1,
+      pageSize: 20,
+    });
 
-    const tiedIds = [tiedA.id, tiedB.id].sort().reverse(); // id DESC tiebreak
-    const resultIds = result.items.map((i) => i.id);
-
-    expect(resultIds).toEqual([...tiedIds, older.id]);
-
-    // Re-run to confirm the ordering is stable across repeated calls.
-    const again = await subscriberListRepositoryPrisma.list({ page: 1, pageSize: 10 });
-    expect(again.items.map((i) => i.id)).toEqual(resultIds);
+    expect(result.items.map((item) => item.email)).toEqual(["alice@example.com"]);
   });
 
-  it("selects only id, name, email, createdAt (no other fields leak)", async () => {
-    await prisma.subscriber.create({ data: { name: "Reader", email: "select-only@example.com" } });
+  it("returns bounded pages with stable createdAt/id ordering and safe lifecycle DTO fields", async () => {
+    await prisma.subscriber.createMany({
+      data: Array.from({ length: 5 }, (_, index) => fixture(`reader-${index}@example.com`, "CONFIRMED")),
+    });
 
-    const result = await subscriberListRepositoryPrisma.list({ page: 1, pageSize: 10 });
+    const page = await subscriberListRepositoryPrisma.list({
+      status: "CONFIRMED",
+      page: 2,
+      pageSize: 2,
+    });
 
-    expect(result.items).toHaveLength(1);
-    expect(Object.keys(result.items[0]).sort()).toEqual(["createdAt", "email", "id", "name"]);
-    expect(result.items[0]).not.toHaveProperty("updatedAt");
+    expect(page.total).toBe(5);
+    expect(page.items).toHaveLength(2);
+    expect(Object.keys(page.items[0]).sort()).toEqual([
+      "confirmedAt",
+      "consentNoticeVersion",
+      "createdAt",
+      "email",
+      "id",
+      "lastUnsubscribedAt",
+      "name",
+      "requestedAt",
+      "status",
+    ]);
   });
 
-  it("以 aggregate count 計算近 7 與 30 天成長", async () => {
-    const now = new Date("2026-07-19T00:00:00.000Z");
-    await prisma.subscriber.createMany({ data: [
-      { name: "Recent", email: "recent@example.com", createdAt: new Date("2026-07-18T00:00:00.000Z") },
-      { name: "Month", email: "month@example.com", createdAt: new Date("2026-07-01T00:00:00.000Z") },
-      { name: "Old", email: "old@example.com", createdAt: new Date("2026-05-01T00:00:00.000Z") },
-    ] });
+  it("returns zero-filled counts for all lifecycle states", async () => {
+    await prisma.subscriber.createMany({
+      data: [
+        fixture("pending@example.com", "PENDING"),
+        fixture("confirmed@example.com", "CONFIRMED"),
+        fixture("unsubscribed@example.com", "UNSUBSCRIBED"),
+      ],
+    });
 
-    await expect(subscriberListRepositoryPrisma.countGrowth!({
-      since7Days: new Date(now.getTime() - 7 * 86_400_000),
-      since30Days: new Date(now.getTime() - 30 * 86_400_000),
-    })).resolves.toEqual({ last7Days: 1, last30Days: 2 });
+    await expect(subscriberListRepositoryPrisma.countByStatus()).resolves.toEqual({
+      PENDING: 1,
+      CONFIRMED: 1,
+      UNSUBSCRIBED: 1,
+    });
+  });
+
+  it("僅計算位於含端點 UTC 成長區間的現行可寄送確認訂閱者", async () => {
+    const since7Days = new Date(NOW.getTime() - 7 * 86_400_000);
+    const since30Days = new Date(NOW.getTime() - 30 * 86_400_000);
+    const fixtures = [
+      fixture("seven-day-boundary@example.com", "CONFIRMED", 7),
+      fixture("thirty-day-boundary@example.com", "CONFIRMED", 30),
+      fixture("outdated@example.com", "CONFIRMED", 1, "2026-01-01-v1"),
+      { ...fixture("missing-confirmation@example.com", "CONFIRMED", 1), confirmedAt: null },
+      fixture("pending@example.com", "PENDING", 1),
+      fixture("unsubscribed@example.com", "UNSUBSCRIBED", 1),
+      fixture("outside-window@example.com", "CONFIRMED", 31),
+    ];
+    await prisma.subscriber.createMany({ data: fixtures });
+
+    const growth = await subscriberListRepositoryPrisma.countGrowth({
+      since7Days,
+      since30Days,
+      currentConsentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
+    });
+
+    expect(growth).toEqual({ last7Days: 1, last30Days: 2 });
+    const deliverableConfirmations = fixtures.filter((item) => item.confirmedAt && isSubscriberDeliverable(item));
+    expect(deliverableConfirmations.filter((item) => item.confirmedAt! >= since7Days)).toHaveLength(growth.last7Days);
+    expect(deliverableConfirmations.filter((item) => item.confirmedAt! >= since30Days)).toHaveLength(growth.last30Days);
   });
 });

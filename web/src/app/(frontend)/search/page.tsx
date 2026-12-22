@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SearchResultCard } from "@/components/discovery/search-result-card";
 import { discoveryQueries } from "@/lib/server-queries";
+import { computeTotalPages } from "@/lib/pagination-utils";
 import { parseSearchPage } from "@/modules/discovery/application/parse-search-page";
 
 // 依查詢字串與頁碼動態渲染，output 隨 ?q/?page 變動，無法用 ISR 快取（見 fix-perf-caching spec Scenario 4）
@@ -20,7 +21,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const result = await discoveryQueries.searchPublicPosts({ query, page: requestedPage });
 
   const totalPages =
-    result.kind === "results" ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
+    result.kind === "results" ? computeTotalPages(result.total, result.pageSize) : 1;
   const currentPage = result.kind === "results" ? result.page : 1;
 
   return (

@@ -5,6 +5,10 @@ export type SiteSettingRecord = {
   showBlogLink: boolean;
   // 站點基本資訊
   siteName: string | null;
+  authorName: string | null;
+  authorTitle: string | null;
+  authorAvatar: string | null;
+  brandLogo: string | null;
   siteTagline: string | null;
   siteDescription: string | null;
   contactEmail: string | null;
@@ -32,6 +36,11 @@ export type SiteSettingRecord = {
   communityDesc: string | null;
   // Newsletter
   showNewsletter: boolean;
+  newsletterEmailEnabled: boolean;
+  newsletterRetentionDays: number;
+  newsletterDailyLimit: number;
+  newsletterMonthlyLimit: number;
+  newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
   // Contact

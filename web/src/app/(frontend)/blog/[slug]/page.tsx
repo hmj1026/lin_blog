@@ -1,3 +1,5 @@
+import { buildArticleJsonLd } from "@/lib/utils/seo";
+import { siteDisplayName } from "@/lib/frontend/public-settings";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,10 +13,10 @@ import { ShareButtons } from "@/components/share-buttons";
 import { prepareForRender } from "@/lib/content-pipeline";
 import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { toFrontendPost } from "@/lib/frontend/post";
-import { draftMode } from "next/headers";
+import { canPreviewDraft } from "@/lib/server/draft-preview";
 import { PostViewTracker } from "@/components/post-view-tracker";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { getSiteUrl } from "@/lib/utils/url";
+import { getSiteUrl, postPath, tagPath } from "@/lib/utils/url";
 
 // ISR：60 秒重新驗證快取，草稿預覽透過 draftMode 繞過快取（見 /api/preview）
 export const revalidate = 60;
@@ -25,18 +27,25 @@ type PostPageProps = {
   }>;
 };
 
+/** 回傳空陣列：build 不預先產生，首次請求後才快取（ADR-0008）。 */
+export async function generateStaticParams() {
+  return [];
+}
+
 export default async function PostPage({ params }: PostPageProps) {
   const { slug: rawSlug } = await params;
   // Decode URL-encoded slug (e.g., Chinese characters)
   const slug = decodeURIComponent(rawSlug);
-  const { isEnabled: allowDraft } = await draftMode();
+  const allowDraft = await canPreviewDraft();
   const post = await postsQueries.getReadablePostBySlug({ slug, allowDraft });
   if (!post) return notFound();
 
   const relatedRaw = await postsQueries.listRelatedPublishedPosts({ post });
 
-  const postView = toFrontendPost(post);
-  const related = relatedRaw.map(toFrontendPost);
+  // 讀取失敗一律拋錯，回退內容不可進快取（ADR-0008）
+  const settings = await siteSettingsQueries.getDefault();
+  const postView = toFrontendPost(post, settings);
+  const related = relatedRaw.map((post) => toFrontendPost(post, settings));
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     postView.content,
     postView.allowRawHtml
@@ -44,10 +53,20 @@ export default async function PostPage({ params }: PostPageProps) {
   const isRawHtmlPost = strategy === "iframe";
   const analyticsSource: "frontend" | "preview" = allowDraft || post.status !== "PUBLISHED" ? "preview" : "frontend";
   const siteUrl = getSiteUrl();
-  const postUrl = `${siteUrl}/blog/${post.slug}`;
+  const postUrl = `${siteUrl}${postPath(post.slug)}`;
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{
+        __html: JSON.stringify(buildArticleJsonLd({
+          url: postUrl,
+          title: postView.title,
+          description: postView.excerpt,
+          datePublished: post.publishedAt?.toISOString(),
+          authorName: postView.author.name || undefined,
+          image: postView.seo.ogImage ?? undefined,
+        })).replace(/</g, "\\u003c"),
+      }} />
       <ReadingProgress />
       <article className="space-y-16">
         <PostViewTracker slug={post.slug} source={analyticsSource} />
@@ -103,7 +122,7 @@ export default async function PostPage({ params }: PostPageProps) {
                   {postView.tags.map((tag) => (
                     <Link
                       key={tag}
-                      href={`/tag/${encodeURIComponent(tag)}`}
+                      href={tagPath(tag)}
                       className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
                     >
                       #{tag}
@@ -144,7 +163,7 @@ export default async function PostPage({ params }: PostPageProps) {
                   {postView.tags.map((tag) => (
                     <Link
                       key={tag}
-                      href={`/tag/${encodeURIComponent(tag)}`}
+                      href={tagPath(tag)}
                       className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
                     >
                       #{tag}
@@ -194,19 +213,12 @@ export async function generateMetadata({ params }: PostPageProps) {
   if (!post || post.status !== "PUBLISHED") {
     return { title: "文章不存在" };
   }
-  const postView = toFrontendPost(post);
+  const settings = await siteSettingsQueries.getDefault();
+  const postView = toFrontendPost(post, settings);
 
-  // 取得站點名稱
-  let siteName = "Lin Blog";
-  try {
-    const settings = await siteSettingsQueries.getDefault();
-    if (settings?.siteName) siteName = settings.siteName;
-  } catch {
-    // 使用預設值
-  }
-  
+  const siteName = siteDisplayName(settings?.siteName);
   const siteUrl = getSiteUrl();
-  const postUrl = `${siteUrl}/blog/${postView.slug}`;
+  const postUrl = `${siteUrl}${postPath(postView.slug)}`;
   const title = postView.seo.title;
   const description = postView.seo.description;
   const image = postView.seo.ogImage || `${siteUrl}/og-default.jpg`;

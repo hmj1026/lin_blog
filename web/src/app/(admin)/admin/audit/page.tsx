@@ -5,7 +5,7 @@ import { auditQueries } from "@/lib/server-queries";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";
 import { Pagination } from "@/components/pagination";
-import { buttonStyles } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button-styles";
 import { formatDateTime } from "@/lib/format";
 import { first, parseDate } from "@/lib/admin-search-params";
 

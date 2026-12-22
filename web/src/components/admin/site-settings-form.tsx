@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AuthorChip } from "@/components/author-chip";
+import { Logo } from "@/components/logo";
+import { publicAuthor } from "@/lib/frontend/site-identity";
 import { Button } from "@/components/ui/button";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 
 type Props = {
+  canUpload?: boolean;
   initialSettings: SiteSettingRecord;
 };
 
-type Tab = "general" | "hero" | "sections" | "social";
+type Tab = "identity" | "general" | "hero" | "sections" | "social";
 
-export function SiteSettingsForm({ initialSettings }: Props) {
+export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>("general");
   const [settings, setSettings] = useState(initialSettings);
   const savedSettingsRef = useRef(initialSettings);
@@ -82,10 +86,12 @@ export function SiteSettingsForm({ initialSettings }: Props) {
 
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "general", label: "一般設定" },
+    { id: "identity", label: "作者與品牌" },
     { id: "hero", label: "Hero 區塊" },
     { id: "sections", label: "首頁區塊" },
     { id: "social", label: "社群平台" },
   ];
+  const author = publicAuthor(settings);
   const hasDirtyFields = dirtyFields.size > 0;
 
   return (
@@ -98,7 +104,7 @@ export function SiteSettingsForm({ initialSettings }: Props) {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-line">
+      <div className="flex flex-wrap gap-2 border-b border-line">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -115,6 +121,40 @@ export function SiteSettingsForm({ initialSettings }: Props) {
       </div>
 
       <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
+        {activeTab === "identity" && (
+          <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+            <div className="space-y-5">
+              <h2 className="font-semibold text-primary">作者資訊</h2>
+              {([["authorName", "作者名稱"], ["authorTitle", "作者頭銜"]] as const).map(([key, label]) => (
+                <label key={key} className="block text-sm font-semibold text-primary">
+                  {label}
+                  <input
+                    className="mt-1 block w-full rounded-lg border border-line bg-white px-3 py-2 font-normal"
+                    value={settings[key] ?? ""}
+                    placeholder={key === "authorName" ? "留空時使用站點名稱" : "留空時隱藏頭銜"}
+                    onChange={(event) => updateSetting(key, event.target.value || null)}
+                  />
+                </label>
+              ))}
+              {!canUpload && <p className="text-sm text-primary">沒有圖片上傳權限，仍可修改文字或移除現有圖片。</p>}
+              {([["authorAvatar", "作者頭像"], ["brandLogo", "品牌標誌"]] as const).map(([key, label]) =>
+                canUpload ? (
+                  <CoverUploader key={key} imageLabel={label} coverImage={settings[key] ?? ""}
+                    onCoverChange={(url) => updateSetting(key, url || null)} onError={setError} />
+                ) : settings[key] && (
+                  <Button key={key} variant="secondary" onClick={() => updateSetting(key, null)}>移除{label}</Button>
+                )
+              )}
+            </div>
+            <aside aria-label="作者與品牌預覽" className="space-y-6 self-start rounded-xl border border-line bg-base-50 p-6 text-primary dark:bg-stone-900 dark:text-amber-100">
+              <h3 className="font-semibold">即時預覽</h3>
+              <Logo siteName={settings.siteName ?? undefined} brandLogo={settings.brandLogo} tagline={settings.brandLogo ? settings.siteTagline ?? undefined : undefined} />
+              <div className="border-t border-line pt-6">
+                {author.name ? <AuthorChip author={author} /> : <p className="text-sm">作者與站點名稱皆留空，將隱藏作者區塊。</p>}
+              </div>
+            </aside>
+          </div>
+        )}
         {/* General Tab */}
         {activeTab === "general" && (
           <div className="space-y-6">
@@ -128,7 +168,7 @@ export function SiteSettingsForm({ initialSettings }: Props) {
                   value={settings.siteName || ""}
                   onChange={(e) => updateSetting("siteName", e.target.value)}
                   className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
-                  placeholder="Lin Blog"
+                  placeholder="站點名稱"
                 />
               </div>
               <div>

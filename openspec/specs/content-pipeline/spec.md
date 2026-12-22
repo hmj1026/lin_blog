@@ -1,7 +1,7 @@
 # content-pipeline Specification
 
 ## Purpose
-TBD - created by archiving change deepen-content-pipeline. Update Purpose after archive.
+定義文章與 About 內容從儲存消毒到渲染準備的單一管線，統一內容模式判斷、渲染策略、目錄產生與嚴格模式的安全再消毒。
 ## Requirements
 ### Requirement: Single Module Owns Content Mode Decisions
 使用者 HTML 內容的模式判斷（依 `allowRawHtml` 選擇 sanitizer 與渲染策略）SHALL 只存在於 `web/src/lib/content-pipeline/` module 內。存檔端 SHALL 透過 `sanitizeContentByMode(html, mode)` 消毒；posts 與 site-settings（About）MUST 共用同一實作，不得各自複製判斷。
@@ -35,4 +35,3 @@ content-pipeline SHALL 提供 `prepareForRender(html, mode)`，回傳 `{ html, t
 #### Scenario: Legitimate strict-mode content is unaffected
 - **WHEN** 內容僅含嚴格 allowlist 內的標籤與屬性（p、h2/h3、a[href]、img[src] 等），以 `mode=false` 呼叫 `prepareForRender`
 - **THEN** 輸出保留全部內容，行為與既有 `prepareContent` 對合法內容的輸出一致
-

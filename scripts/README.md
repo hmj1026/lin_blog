@@ -12,6 +12,7 @@
 | `deploy.sh` | 一鍵部署 / 回滾：指定 immutable image tag → `docker-compose up -d` → readiness → prisma migrate → healthcheck。必須設定 `BLOG_IMAGE_TAG`。 |
 | `backup-db.sh` | PostgreSQL 每日備份（gzip + 保留輪替），含 restore 說明。**補上目前缺少的自動 DB 備份。** |
 | `start-all-services.sh` | 開機啟動（WP/n8n 下線後僅啟 lin_blog），供 `@reboot` cron。 |
+| `run-maintenance.sh` | 每 5 分鐘呼叫受保護的文章／audit／Newsletter maintenance endpoint；secret 只放 Authorization header。 |
 | `check-services.sh` | 健檢：容器狀態、埠曝露、HTTP、憑證到期、記憶體。 |
 | `check-ssl.sh` | 線上實測各網域（apex + nx）憑證到期日。 |
 | `renew-ssl.sh` | 手動強制續期 + reload 主機 nginx（平時 certbot.timer 自動；舊 WP 流程已修正）。 |
@@ -45,6 +46,9 @@ sudo crontab -e
 
 # 開機自動啟動 lin_blog
 @reboot sleep 30 && /var/www/products/start-all-services.sh >> /var/log/startup.log 2>&1
+
+# 每 5 分鐘執行維護；完整 root-only env 設定見 docs/runbooks/newsletter-consent-lifecycle.md
+*/5 * * * * set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/products/lin_blog/scripts/run-maintenance.sh >> /var/log/lin-blog-maintenance.log 2>&1
 ```
 
 ## 資料庫還原

@@ -30,11 +30,20 @@
 - **THEN** 目前撰寫模式與草稿 SHALL 維持不變
 
 ### Requirement: Admin Sidebar Simplified
-後台側邊欄 SHALL 不提供「新增文章」捷徑，並提供開啟前台的新分頁入口。
+The admin sidebar SHALL group management destinations by user task, SHALL include every enabled admin feature, and SHALL display only destinations the current session is authorized to access.
 
 #### Scenario: Sidebar has frontend link
-- **WHEN** 管理者檢視後台側邊欄
-- **THEN** 存在「前台」入口且會以新分頁開啟
+- **WHEN** an admin views the sidebar
+- **THEN** a clear link SHALL allow opening the frontend without losing the admin session
+
+#### Scenario: Authorized feature is discoverable
+- **WHEN** an administrator has permission to manage uploads or import posts
+- **THEN** the sidebar SHALL expose the Media Library or Import/Export destination in the appropriate task group
+
+#### Scenario: Unauthorized feature is hidden
+- **WHEN** a session lacks the permission required by an admin destination
+- **THEN** that destination SHALL NOT be rendered in the sidebar
+- **AND** direct navigation SHALL still be rejected by server-side authorization
 
 ### Requirement: Configurable Role Permissions
 系統 SHALL 提供可配置的角色權限矩陣，並用於控管 API 與後台頁面存取。
@@ -173,4 +182,20 @@ Button、Field、Card、邊框、圓角與 focus 樣式，不建立新的視覺�
 - **GIVEN** 一位不具 `settings:manage` 權限的登入使用者
 - **WHEN** 該使用者存取 `/admin/about`
 - **THEN** 系統將其重導至 `/admin`，不顯示編輯內容
+
+### Requirement: Explicit Admin Access Denial
+The system SHALL explain denied admin access without silently returning the user to an unrelated page.
+
+#### Scenario: Authenticated user opens a restricted admin route
+- **WHEN** an authenticated admin directly requests a route outside their permissions
+- **THEN** the system SHALL render an access-denied state with a safe navigation action
+- **AND** no protected data SHALL be rendered
+
+### Requirement: Action-Oriented Admin Dashboard
+The admin dashboard SHALL combine operational work summaries, content-performance context, and permission-aware shortcuts.
+
+#### Scenario: Editor opens the dashboard
+- **WHEN** an editor opens the dashboard
+- **THEN** the page SHALL show relevant draft, scheduled, and recently updated content counts
+- **AND** shortcuts SHALL only target operations the editor can perform
 

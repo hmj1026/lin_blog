@@ -1,10 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 // 輔助函數：登入（沿用 tests/e2e/admin-posts.spec.ts 的慣例）
 // radio input 為 sr-only（視覺上隱藏，由外層 <label> 承接點擊），直接點擊
 // input 會被自身的 <label> 攔截指標事件；改為點擊可視的 <label> 文字。
-async function selectMode(page: any, label: "視覺編輯器" | "原始 HTML") {
+async function selectMode(page: Page, label: "視覺編輯器" | "原始 HTML") {
   await page.getByRole("radiogroup", { name: "編輯模式" }).getByText(label, { exact: true }).click();
 }
 
@@ -23,14 +24,9 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
     await expect(visualOption).toBeChecked();
     await expect(rawOption).not.toBeChecked();
 
-    // 每個選項的 hit target 至少 44px 高（4.1）。boundingBox() 不會等待元素
-    // 可見（不像 click() 有 actionability 等待），在較慢環境下可能於 label
-    // 完成佈局前就量測到 null，讀成 0 而誤判為零高度（見 e2e-runner trap
-    // sheet 診斷順序：先排除工具本身的時機效應，而非誤判為 app 邏輯錯誤）。
-    const visualLabel = visualOption.locator("xpath=ancestor::label[1]");
-    await visualLabel.waitFor({ state: "visible" });
-    const visualBox = await visualLabel.boundingBox();
-    expect(visualBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // 每個選項的 hit target 至少 44px 高（4.1）。
+    const { label } = await readBoxes({ label: visualOption.locator("xpath=ancestor::label[1]") });
+    expect(label.height).toBeGreaterThanOrEqual(44);
 
     // 鍵盤 Tab 到選項，方向鍵在選項間移動並切換
     await visualOption.focus();
@@ -107,4 +103,34 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
     await expect(sourceViewButton).toBeVisible();
     await expect(page.getByRole("button", { name: "HTML", exact: true })).toHaveCount(0);
   });
+});
+
+test("貼上圖文後保留連結與對齊，並可拖曳調整圖片寬度", async ({ page }) => {
+  await gotoSettled(page, "/admin/posts/new");
+  const editor = page.locator(".tiptap.ProseMirror");
+  await editor.click();
+  await editor.evaluate((element) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/html",
+      '<p>前言</p><p style="text-align: center"><a href="https://example.org/">參考資料</a></p>' +
+        '<img src="/images/newsletter.svg" width="200" alt="回歸圖片">',
+    );
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+  const link = editor.getByRole("link", { name: "參考資料" });
+  await expect(link).toHaveAttribute("href", "https://example.org/");
+  await expect(editor.locator("p").filter({ has: page.getByRole("link", { name: "參考資料" }) })).toHaveCSS("text-align", "center");
+
+  const image = editor.getByAltText("回歸圖片");
+  await image.click();
+  const width = await image.evaluate((element) => element.getBoundingClientRect().width);
+  const handle = editor.locator('[style*="nwse-resize"]').last();
+  await handle.hover();
+  const { box } = await readBoxes({ box: handle });
+  await page.mouse.down();
+  await page.mouse.move(box.x - 40, box.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => image.evaluate((element) => element.getBoundingClientRect().width))
+    .toBeLessThan(width - 30);
 });

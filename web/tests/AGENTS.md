@@ -1,54 +1,21 @@
-# TESTS KNOWLEDGE BASE
+# 測試
 
-**Generated:** 2026-01-07
-**Context**: Dual-runner suite (Vitest + Playwright) for Next.js 15.
+| 類型 | 用途 | 位置 | 環境 | 指令 |
+| --- | --- | --- | --- | --- |
+| Unit | 領域規則、use case、API route、元件行為；資料庫以替身取代 | `tests/unit/` | Vitest `node` 或 `dom` | `npm test` |
+| Integration | 只有真實 PostgreSQL 才能驗證的行為：查詢、鎖定、交易、migration | `tests/integration/` | Vitest `node`，序列執行 | `npm run test:integration` |
+| E2E | 瀏覽器中的關鍵流程與版面 | `tests/e2e/` | Playwright、`next dev`、PostgreSQL | `npm run test:e2e` |
 
-## WHERE TO LOOK
-| Type | Location | Notes |
-|------|----------|-------|
-| **Unit** | `web/tests/unit/` | Logic, Domain, Components |
-| **E2E** | `web/tests/e2e/` | Critical User Flows |
-| **Visual** | `web/tests/visual/` | UI/CSS Regression |
+同一行為由最快且能可靠驗證它的類型負責，較慢的類型不重複斷言。
 
-## CONVENTIONS
-- **Unit**:
-  - File: `*.test.ts` or `*.test.tsx`.
-  - DB: Mocked (Prisma Client).
-  - Mocking: `server-only` is aliased to `src/test/mocks/server-only.ts`. Setup at `src/test/setup.ts`.
-- **E2E**:
-  - File: `*.spec.ts`.
-  - DB: Real PostgreSQL (Docker service).
-  - Auth: `global-setup.ts` logs in once per run and writes storageState to
-    `e2e/.auth/user.json` (`AUTH_FILE` in `helpers/auth.ts`); the
-    `chromium-authed` project reuses it, so pure-admin specs don't call
-    `loginAsAdmin()` themselves.
+Unit test 的環境由副檔名決定：`.test.ts` 使用 node，`.test.tsx` 使用 dom（jsdom）；需要渲染元件才用 `.tsx`。資料夾對應 `src/`，其中 domain 與 application 放 `modules/<module>/`，Prisma repository 放 `repositories/`，CI 與 lint 規則放 `ci/`。
 
-## COMMANDS
-```bash
-# Inside web/ directory
-npm run test         # Run Unit tests (Vitest)
-npm run test:ui      # Vitest UI / Watch mode
-npm run test:e2e     # Run E2E tests (Playwright)
-npx playwright show-report # View E2E report
-```
+## 檢查清單
 
-## E2E AUTH FLOW
-- Two mutually exclusive projects cover `tests/e2e/**/*.spec.ts`:
-  - `chromium-authed` — admin-only specs listed in `AUTHED_SPECS`
-    (`playwright.config.ts`); `use.storageState` is `AUTH_FILE`, produced by
-    `global-setup.ts` after its admin warmup login. Test bodies do not call
-    `loginAsAdmin()` again.
-  - `chromium-anon` — everything else (`testIgnore: AUTHED_SPECS`); no
-    storageState. Specs that need an admin session (e.g. editor preview in
-    `isr-draft-preview.spec.ts`) call `loginAsAdmin()`/`login()` explicitly.
-- Mixed-role specs inside `chromium-authed` (e.g. `admin-subscribers.spec.ts`)
-  clear the inherited admin state per-`describe` with
-  `test.use({ storageState: { cookies: [], origins: [] } })`, then log in
-  explicitly with the role under test (or stay anonymous).
-- Manual `browser.newContext()` (in `beforeAll`/`afterAll`, or
-  `admin-management.spec.ts`) does **not** inherit project `use.storageState`.
-  Pass `{ storageState: AUTH_FILE }` explicitly for admin access, or call
-  `loginAsAdmin()` if the context needs its own real login (e.g. to seed data
-  as a distinct user).
-- `helpers/auth.ts` still owns `login()`/`loginAsAdmin()` for the auth
-  exceptions above (login-flow tests, editor preview, mixed-role subgroups).
+- [ ] 驗證可觀察的行為，不比對原始碼、class 名稱或文件文字；CI 安全設定的合約除外。
+- [ ] 把程式故意改壞時，這個測試會失敗。
+- [ ] 只模擬系統邊界（資料庫、session、外部服務、讀取 facade、模組組合根），不模擬自家的純函式。
+- [ ] 等明確訊號或控制時鐘，不以耗時判定結果；確認「沒有發生」時註明等待上限的理由。
+- [ ] 可單獨執行，不依賴同檔前面的測試。
+- [ ] 只有名稱或資料不同的案例寫成表格式測試。
+- [ ] 刪除或合併測試前，先指出接手保護相同行為的測試。

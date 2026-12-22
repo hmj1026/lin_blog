@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
+
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
 // Mock Prisma
 vi.mock("@/lib/db", () => {
@@ -119,6 +122,20 @@ describe("postRepositoryPrisma", () => {
     });
   });
 
+  describe("listPublishedPaginated", () => {
+    it("公開列表的頁碼超過總頁數時改讀最後一頁，不誤報找不到文章", async () => {
+      (prisma.post.findMany as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: "p-1", status: "PUBLISHED" }]);
+      (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(21);
+
+      const result = await postRepositoryPrisma.listPublishedPaginated({ page: 99, pageSize: 20 });
+
+      expect(result.data).toHaveLength(1);
+      expect(result.pagination).toEqual({ page: 2, pageSize: 20, total: 21, totalPages: 2 });
+    });
+  });
+
   describe("countPublished", () => {
     it("returns count of published posts", async () => {
       (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(42);
@@ -223,6 +240,21 @@ describe("postRepositoryPrisma", () => {
         ],
       });
     });
+
+    it("單筆寫入失敗不影響其他文章，並記錄失敗的文章與動作", async () => {
+      (prisma.post.updateMany as ReturnType<typeof vi.fn>)
+        .mockRejectedValueOnce(new Error("db unavailable"))
+        .mockResolvedValueOnce({ count: 1 });
+
+      const result = await postRepositoryPrisma.batchAction({ action: "delete", postIds: ["p1", "p2"] });
+
+      expect(result.results).toEqual([{ id: "p1", ok: false, error: "failed" }, { id: "p2", ok: true }]);
+      expect(logger.error).toHaveBeenCalledWith("posts.batch_action_failed", {
+        postId: "p1",
+        action: "delete",
+        message: "db unavailable",
+      });
+    });
   });
 
   describe("create", () => {
@@ -301,7 +333,7 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("update", () => {
-    it("updates post fields and relations", async () => {
+    it("updates post fields", async () => {
       (prisma.post.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "p1" });
       await postRepositoryPrisma.update("p1", {
         slug: "new-slug",
@@ -309,8 +341,6 @@ describe("postRepositoryPrisma", () => {
         excerpt: "new excerpt",
         content: "new content",
         status: "DRAFT",
-        categoryIds: ["c2"],
-        tagIds: [],
         allowRawHtml: false,
         showRawHtmlToc: false,
       });
@@ -319,8 +349,6 @@ describe("postRepositoryPrisma", () => {
           where: { id: "p1" },
           data: expect.objectContaining({
             title: "new",
-            categories: { set: [{ id: "c2" }] },
-            tags: { set: [] },
             allowRawHtml: false,
             showRawHtmlToc: false,
           }),

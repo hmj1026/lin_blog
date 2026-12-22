@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Badge } from "./ui/badge";
 import { AuthorChip } from "./author-chip";
 import { FrontendPost } from "@/lib/frontend/post";
+import { postPath } from "@/lib/utils/url";
 
 type PostCardProps = {
   post: FrontendPost;
@@ -32,7 +33,7 @@ export function PostCard({ post, layout = "vertical" }: PostCardProps) {
 
   return (
     <Link
-      href={`/blog/${post.slug}`}
+      href={postPath(post.slug)}
       className={`group rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200 dark:shadow-xl dark:shadow-accent-500/5 dark:hover:shadow-accent-500/10 ${
         isHorizontal 
           ? "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-[2fr_3fr]" 

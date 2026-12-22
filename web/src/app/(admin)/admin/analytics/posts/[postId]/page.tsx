@@ -4,12 +4,14 @@ import { sessionHasPermission } from "@/lib/rbac";
 import { redirect } from "next/navigation";
 import { analyticsQueries } from "@/lib/server-queries";
 import { DEVICE_TYPES, isDeviceType, maskIpAddress, type DeviceType } from "@/modules/analytics";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button-styles";
 import { formatDateTime } from "@/lib/format";
 import { DaysFilter } from "@/components/admin/days-filter";
 import { Field } from "@/components/admin/field";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";
+import { postPath } from "@/lib/utils/url";
 
 type Props = {
   params: Promise<{ postId: string }>;
@@ -62,7 +64,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
   const post = await analyticsQueries.getPostSummary(postId);
   if (!post || post.deletedAt) redirect("/admin/analytics/posts");
 
-  const { total, events } = await analyticsQueries.listPostViewEvents({
+  const { total, events, page: safePage, totalPages } = await analyticsQueries.listPostViewEvents({
     postId,
     from: derivedFrom,
     to: derivedTo ?? undefined,
@@ -74,9 +76,6 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
     page,
     pageSize,
   });
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const safePage = Math.min(page, totalPages);
 
   const baseParams = new URLSearchParams();
   baseParams.set("days", String(safeDays));
@@ -108,7 +107,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
             返回統計
           </Link>
           <a
-            href={`/blog/${encodeURIComponent(post.slug)}`}
+            href={postPath(post.slug)}
             target="_blank"
             rel="noreferrer"
             className={buttonStyles({ variant: "outline", size: "sm" })}

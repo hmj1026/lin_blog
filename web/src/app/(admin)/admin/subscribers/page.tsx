@@ -1,10 +1,16 @@
+import { NewsletterBackfillPreviewClient } from "@/components/admin/newsletter-backfill-preview-client";
+import { NewsletterRecoveryClient } from "@/components/admin/newsletter-recovery-client";
+import { NewsletterTestClient } from "@/components/admin/newsletter-test-client";
+import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
+import { NewsletterWorkStatus } from "@/components/admin/newsletter-work-status";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
 import { SubscriberListClient } from "@/components/admin/subscriber-list-client";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
-import { newsletterQueries } from "@/lib/server-queries";
+import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
+import { DEFAULT_SUBSCRIBER_PAGE_SIZE, normalizeSubscriberStatus } from "@/modules/newsletter/client";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -17,7 +23,7 @@ function positiveInteger(value: string | undefined, fallback: number) {
 }
 
 /**
- * 後台訂閱者名單頁（唯讀）。
+ * 後台訂閱管理頁（名單唯讀、設定依權限修改）。
  *
  * 受 `subscribers:view` 權限保護（預設僅 ADMIN）；缺少權限時顯示拒絕狀態，
  * 且不得渲染任何訂閱者資料。
@@ -28,33 +34,77 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   if (!session.user.roleId) return <AdminAccessDenied />;
   if (!sessionHasPermission(session, "subscribers:view")) return <AdminAccessDenied />;
 
+  const settingsPromise = siteSettingsQueries.getNewsletterSettings().catch(() => {
+    logger.error("admin.subscribers.settings_load_failed", { code: "QUERY_FAILED" });
+    return null;
+  });
+  const workStatusPromise = newsletterQueries.getDeliveryStatus().catch(() => {
+    logger.error("admin.subscribers.delivery_status_failed", { code: "QUERY_FAILED" });
+    return null;
+  });
+  const testStatusPromise = newsletterQueries.getAdministrationStatus().catch(() => {
+    logger.error("admin.subscribers.test_status_failed", { code: "QUERY_FAILED" });
+    return null;
+  });
+  const recoveryPromise = newsletterQueries.listRecoveryItems().catch(() => {
+    logger.error("admin.subscribers.recovery_failed", { code: "QUERY_FAILED" });
+    return null;
+  });
   const query = (await searchParams) ?? {};
   const search = first(query.q)?.trim().slice(0, 200) || undefined;
+  const status = normalizeSubscriberStatus(first(query.status));
   const page = positiveInteger(first(query.page), 1);
-  const pageSize = positiveInteger(first(query.pageSize), 20);
+  const pageSize = positiveInteger(first(query.pageSize), DEFAULT_SUBSCRIBER_PAGE_SIZE);
 
   let data:
-    | { result: Awaited<ReturnType<typeof newsletterQueries.listSubscribers>>; growth: Awaited<ReturnType<typeof newsletterQueries.countSubscriberGrowth>> }
+    | {
+        result: Awaited<ReturnType<typeof newsletterQueries.listSubscribers>>;
+        counts: Awaited<ReturnType<typeof newsletterQueries.countSubscribersByStatus>>;
+        growth: Awaited<ReturnType<typeof newsletterQueries.countSubscriberGrowth>>;
+      }
     | null = null;
   try {
-    const [result, growth] = await Promise.all([
-      newsletterQueries.listSubscribers({ search, page, pageSize }),
+    const [result, counts, growth] = await Promise.all([
+      newsletterQueries.listSubscribers({ search, status, page, pageSize }),
+      newsletterQueries.countSubscribersByStatus(),
       newsletterQueries.countSubscriberGrowth(),
     ]);
-    data = { result, growth };
-  } catch (error) {
-    // 名單載入失敗以 loadError 狀態呈現給使用者，但伺服器端須留下可診斷的日誌，不得靜默吞掉。
-    logger.error("Subscriber list load failed", { message: error instanceof Error ? error.message : "unknown" });
+    data = { result, counts, growth };
+  } catch {
+    logger.error("admin.subscribers.page_load_failed", { code: "QUERY_FAILED" });
     data = null;
   }
 
-  if (!data) {
-    return <SubscriberListClient items={[]} filters={{ search: search ?? "" }} pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 1 }} growth={{ last7Days: 0, last30Days: 0 }} loadError />;
-  }
-  return <SubscriberListClient
-    items={data.result.items.map((item) => ({ ...item, createdAt: item.createdAt.toISOString() }))}
-    filters={{ search: search ?? "" }}
-    pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: Math.max(1, Math.ceil(data.result.total / data.result.pageSize)) }}
-    growth={data.growth}
-  />;
+  const settings = await settingsPromise;
+  const canSend = sessionHasPermission(session, "subscribers:send");
+
+  return <div className="space-y-6">
+    {settings
+      ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
+      : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>}
+    <NewsletterTestClient initialStatus={await testStatusPromise} canSend={canSend} />
+    <NewsletterWorkStatus status={await workStatusPromise} />
+    <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={canSend} />
+    <NewsletterBackfillPreviewClient canSend={canSend} />
+    {data ? <SubscriberListClient
+      items={data.result.items.map((item) => ({
+        ...item,
+        createdAt: item.createdAt.toISOString(),
+        requestedAt: item.requestedAt.toISOString(),
+        confirmedAt: item.confirmedAt?.toISOString() ?? null,
+        lastUnsubscribedAt: item.lastUnsubscribedAt?.toISOString() ?? null,
+      }))}
+      filters={{ search: search ?? "", status: data.result.status }}
+      pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: data.result.totalPages }}
+      counts={data.counts}
+      growth={data.growth}
+    /> : <SubscriberListClient
+      items={[]}
+      filters={{ search: search ?? "", status: "CONFIRMED" }}
+      pagination={{ page: 1, pageSize: DEFAULT_SUBSCRIBER_PAGE_SIZE, total: 0, totalPages: 1 }}
+      counts={{ PENDING: 0, CONFIRMED: 0, UNSUBSCRIBED: 0 }}
+      growth={{ last7Days: 0, last30Days: 0 }}
+      loadError
+    />}
+  </div>;
 }

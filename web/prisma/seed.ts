@@ -1,6 +1,6 @@
 import { PrismaClient, PostStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { posts as frontendPosts } from "../src/data/posts";
+import { posts as samplePosts } from "./sample-posts";
 import { PERMISSIONS, EDITOR_PERMISSION_KEYS } from "./permission-catalog";
 
 const prisma = new PrismaClient();
@@ -105,7 +105,7 @@ async function main() {
       key: "default",
       showBlogLink: true,
       // 站點基本資訊
-      siteName: "Lin Blog",
+      siteName: null,
       siteTagline: "內容．社群．設計",
       siteDescription: "以社群為核心的繁體中文部落格，分享內容策略、設計實務、Newsletter 與社群營運心法。",
       contactEmail: "hello@lin.blog",
@@ -142,7 +142,7 @@ async function main() {
 
   const categoryNames = Array.from(new Set([
     ...categoryData.map(c => c.name),
-    ...frontendPosts.map((post) => post.category),
+    ...samplePosts.map((post) => post.category),
   ]));
   const categories = await prisma.$transaction(
     categoryNames.map((name) => {
@@ -160,7 +160,7 @@ async function main() {
 
   const categoryByName = new Map(categories.map((category) => [category.name, category]));
 
-  const tagNames = Array.from(new Set(frontendPosts.flatMap((post) => post.tags)));
+  const tagNames = Array.from(new Set(samplePosts.flatMap((post) => post.tags)));
   const tags = await prisma.$transaction(
     tagNames.map((name) =>
       prisma.tag.upsert({
@@ -173,7 +173,7 @@ async function main() {
   const tagByName = new Map(tags.map((tag) => [tag.name, tag]));
 
   await prisma.$transaction(
-    frontendPosts.map((post) => {
+    samplePosts.map((post) => {
       const category = categoryByName.get(post.category);
       const connectCategory = category ? [{ id: category.id }] : [];
       const connectTags = post.tags

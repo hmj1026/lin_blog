@@ -18,8 +18,6 @@ test.describe("文章管理列表", () => {
 
   test("文章列表顯示文章資訊", async ({ page }) => {
     await gotoSettled(page, "/admin/posts");
-    // 檢查是否有表格或文章列表
-    const hasTable = await page.locator("table").first().isVisible().catch(() => false);
     const hasSearchInput = await page.locator("input[type='search']").first().isVisible();
     
     // 至少要有搜尋框（表示頁面正確載入）
@@ -143,4 +141,49 @@ test.describe("媒體管理", () => {
     // 驗證頁面載入
     await expect(page.locator("h1, h2").filter({ hasText: /媒體|Media|檔案/ })).toBeVisible();
   });
+});
+
+test("拒絕路徑代稱，修正舊文章後可直接開啟 sitemap 與 RSS 連結", async ({ page }) => {
+  const { PrismaClient } = await import("@prisma/client");
+  const db = new PrismaClient();
+  const slug = `中文-%2f-${Date.now()}`;
+  const data = {
+    title: `代稱修正測試 ${slug}`,
+    slug: `/topics/${slug}/`,
+    excerpt: "摘要",
+    content: "<p>修正後的內容</p>",
+  };
+  try {
+    for (const resource of ["posts", "categories", "tags"]) {
+      const response = await page.request.post(`/api/${resource}`, { data: { ...data, name: data.title } });
+      expect(response.status()).toBe(400);
+      expect((await response.json()).message).toContain("網址代稱");
+    }
+    const imported = await page.request.post("/api/posts/import", { data: { posts: [data] } });
+    expect((await imported.json()).data.errors[0]).toContain("網址代稱");
+    // 模擬驗證上線前已存在的異常文章。
+    const post = await db.post.create({ data: { ...data, status: "PUBLISHED", publishedAt: new Date() } });
+    try {
+      await gotoSettled(page, `/admin/posts/${post.id}`);
+      await expect(page.getByText(/網址代稱.*斜線/)).toBeVisible();
+      await page.locator("#post-slug").fill(slug);
+      const saved = page.waitForResponse((res) => res.url().endsWith(`/api/posts/${post.id}`) && res.request().method() === "PUT");
+      await page.getByRole("button", { name: "儲存", exact: true }).click();
+      expect((await saved).status()).toBe(200);
+
+      for (const path of ["/sitemap.xml", "/feed.xml"]) {
+        const xml = await (await page.request.get(path)).text();
+        const link = Array.from(xml.matchAll(/<(?:loc|link)>([^<]+)</g), (match) => match[1])
+          .find((url) => url.endsWith(`/blog/${encodeURIComponent(slug)}`));
+        expect(link, path).toBeDefined();
+        const article = await page.request.get(link!);
+        await expect(article).toBeOK();
+        expect(await article.text()).toContain(data.title);
+      }
+    } finally {
+      await page.request.delete(`/api/posts/${post.id}`);
+    }
+  } finally {
+    await db.$disconnect();
+  }
 });

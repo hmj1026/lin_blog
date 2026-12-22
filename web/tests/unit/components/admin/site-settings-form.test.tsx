@@ -265,3 +265,14 @@ describe("SiteSettingsForm", () => {
     expect(input).toHaveValue("Test Site");
   });
 });
+
+it("只有設定權限時可預覽文字與移除標誌，並說明上傳限制", async () => {
+  const user = userEvent.setup();
+  render(<SiteSettingsForm initialSettings={{ ...mockSettings, brandLogo: "/b.jpg" }} canUpload={false} />);
+  await user.click(screen.getByRole("button", { name: "作者與品牌" }));
+  await user.type(screen.getByLabelText("作者名稱"), "小星星");
+  expect(screen.getByText(/沒有圖片上傳權限/)).toBeVisible();
+  expect(screen.getByText("小星星", { selector: "div" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "移除品牌標誌" }));
+  expect(screen.queryByAltText("Test Site的品牌標誌")).toBeNull();
+});

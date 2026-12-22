@@ -1,23 +1,22 @@
-/**
- * `SubscriberListRepository` 的 Prisma 實作。
- *
- * `search` 同時比對姓名與 Email（不分大小寫、contains）；結果依
- * `createdAt DESC`、`id DESC` 排序作為穩定 tiebreak（與
- * `discoveryPostsRepositoryPrisma` 的 `[{ x: "desc" }, { id: "desc" }]`
- * 慣例一致）。只 select 名單所需的安全欄位，不回傳 `updatedAt` 等內部欄位。
- */
+/** `SubscriberListRepository` 的 Prisma 唯讀、安全 DTO 實作。 */
 import { prisma } from "@/lib/db";
 import type { SubscriberListItem, SubscriberListRepository, SubscriberListResult } from "../../application/ports";
 
+/** 後台名單唯一允許離開 infrastructure 邊界的欄位。 */
 const subscriberListItemSelect = {
   id: true,
   name: true,
   email: true,
+  status: true,
+  consentNoticeVersion: true,
   createdAt: true,
+  requestedAt: true,
+  confirmedAt: true,
+  lastUnsubscribedAt: true,
 } as const;
 
 export const subscriberListRepositoryPrisma: SubscriberListRepository = {
-  async list(params: { search?: string; page: number; pageSize: number }): Promise<SubscriberListResult> {
+  async list(params): Promise<SubscriberListResult> {
     // 已知限制（本期刻意不處理）：`contains` + `insensitive` 會編譯為
     // `ILIKE '%q%'`（前置萬用字元），無法使用 `Subscriber` 既有的 btree
     // 索引（email unique、createdAt），因此搜尋走 sequential scan。在本站
@@ -25,14 +24,17 @@ export const subscriberListRepositoryPrisma: SubscriberListRepository = {
     // 搜尋字串上限 200）下成本可忽略。當名單成長至數萬筆以上時，升級路徑
     // 為：新增 migration `CREATE EXTENSION IF NOT EXISTS pg_trgm;` 並對
     // `name` / `email` 建立 GIN trigram 索引（`gin_trgm_ops`）。
-    const where = params.search
-      ? {
+    const where = {
+      status: params.status,
+      ...(params.search
+        ? {
           OR: [
             { name: { contains: params.search, mode: "insensitive" as const } },
             { email: { contains: params.search, mode: "insensitive" as const } },
           ],
         }
-      : {};
+        : {}),
+    };
 
     const skip = (params.page - 1) * params.pageSize;
 
@@ -51,16 +53,43 @@ export const subscriberListRepositoryPrisma: SubscriberListRepository = {
       id: row.id,
       name: row.name,
       email: row.email,
+      status: row.status,
+      consentNoticeVersion: row.consentNoticeVersion,
       createdAt: row.createdAt,
+      requestedAt: row.requestedAt,
+      confirmedAt: row.confirmedAt,
+      lastUnsubscribedAt: row.lastUnsubscribedAt,
     }));
 
     return { items, total };
   },
 
+  async countByStatus() {
+    const rows = await prisma.subscriber.groupBy({
+      by: ["status"],
+      _count: { _all: true },
+    });
+    const counts = { PENDING: 0, CONFIRMED: 0, UNSUBSCRIBED: 0 };
+    for (const row of rows) counts[row.status] = row._count._all;
+    return counts;
+  },
+
   async countGrowth(params) {
     const [last7Days, last30Days] = await Promise.all([
-      prisma.subscriber.count({ where: { createdAt: { gte: params.since7Days } } }),
-      prisma.subscriber.count({ where: { createdAt: { gte: params.since30Days } } }),
+      prisma.subscriber.count({
+        where: {
+          status: "CONFIRMED",
+          confirmedAt: { gte: params.since7Days },
+          consentNoticeVersion: params.currentConsentNoticeVersion,
+        },
+      }),
+      prisma.subscriber.count({
+        where: {
+          status: "CONFIRMED",
+          confirmedAt: { gte: params.since30Days },
+          consentNoticeVersion: params.currentConsentNoticeVersion,
+        },
+      }),
     ]);
     return { last7Days, last30Days };
   },

@@ -3,6 +3,35 @@
 ## Purpose
 定義系統測試覆蓋需求，包括 Zod 驗證 schema、API 工具函數、Use Cases、以及 E2E 測試的規格與場景。
 ## Requirements
+### Requirement: Vitest 單元測試環境
+Vitest SHALL 保持檔案隔離，排除整合測試與 E2E 目錄。兩個 project SHALL 共用根設定的 V8 覆蓋率排除清單，合併計算行、函式、分支與敘述覆蓋率，各項至少 70%。
+
+#### Scenario: 依副檔名分流
+- **WHEN** 執行完整單元測試
+- **THEN** 每個測試檔只執行一次，`.test.ts` 與 `.spec.ts` 使用 node，`.test.tsx` 與 `.spec.tsx` 使用 dom（jsdom）
+- **AND** 共用環境變數，只有 dom 載入 jest-dom 與 React Testing Library 的清理程序
+
+### Requirement: 測試類型與放置位置
+`web/tests/AGENTS.md` SHALL 說明 unit、integration、E2E 各類測試的用途、位置、環境選擇方式與撰寫檢查清單。unit test SHALL 放在 `web/tests/unit/` 下對應 `src/` 的資料夾；根目錄僅保留尚待搬移的 `newsletter.*` 測試。
+
+#### Scenario: 新增 unit test
+- **WHEN** 新增非 newsletter 的 unit test
+- **THEN** 檔案位於對應模組或層級的子資料夾，而非 `tests/unit/` 根目錄
+
+### Requirement: 以行為驗證且結果確定
+測試 SHALL 驗證可觀察的行為，SHALL NOT 以耗時判定通過與否。比對原始碼的斷言僅限 CI 安全、必要檢查與 E2E 執行合約。刪除或合併測試前 SHALL 指出接手保護相同行為的測試。
+
+#### Scenario: 管理列表的資料量測試
+- **WHEN** integration test 以千筆資料驗證管理列表
+- **THEN** 以回傳筆數、總數與頁面不重疊判定，不設查詢耗時上限
+
+### Requirement: CI 列出 unit test 耗時
+CI 的 unit test 工作 SHALL 在工作摘要列出 Vitest 各階段時間與最慢的測試檔。摘要僅供參考，產生失敗或耗時偏高 SHALL NOT 使工作失敗；測試本身失敗仍 SHALL 使工作失敗。
+
+#### Scenario: 報告無法讀取
+- **WHEN** 摘要步驟讀不到 Vitest 報告
+- **THEN** 摘要說明原因，工作結果不受影響
+
 ### Requirement: Validation Schema Unit Tests
 The system SHALL have unit tests for all Zod validation schemas in `lib/validations/`.
 
@@ -133,15 +162,11 @@ The system SHALL have a unit test for `api/uploadthing/route.ts` covering its cu
 - **THEN** the route returns the fixed 501 not-implemented response without side effects
 
 ### Requirement: Test Coverage Gap Evaluation Record
-The system SHALL maintain a documented evaluation of remaining test-coverage gaps not addressed by this change, specifically the vitest coverage threshold scope and visual-regression enablement, cross-referencing the change that owns each gap.
+The system SHALL maintain a documented evaluation of remaining test-coverage gaps not addressed by this change, specifically the vitest coverage threshold scope, cross-referencing the change that owns each gap. Visual regression is covered by the Playwright screenshot comparisons in `web/tests/e2e/raw-html-wide-layout.spec.ts`.
 
 #### Scenario: Coverage threshold scope is cross-referenced, not duplicated
 - **WHEN** reviewing this change's scope against `add-unit-test-implementation`
 - **THEN** the vitest coverage threshold configuration remains solely defined in `add-unit-test-implementation` and this change does not introduce a conflicting or duplicate threshold requirement
-
-#### Scenario: Visual regression status is recorded
-- **WHEN** reviewing `tests/visual/button.spec.ts`
-- **THEN** its current `it.skip` placeholder status and the evaluation conclusion on whether to wire it to real Playwright screenshot comparison are documented for a future change to act on
 
 ### Requirement: Site Settings Use Cases Unit Tests Fix
 The system SHALL have working unit tests for `siteSettingsUseCases` that correctly mock Prisma upsert behavior.
@@ -223,7 +248,7 @@ Git 追蹤。
 
 - **WHEN** 執行 `npx playwright test --list`
 - **THEN** 所有 active 測試各列出一次，且輸出包含正確的 project 名稱；`--shard=1/3` 至 `3/3` 的合計仍涵蓋完整清單
-- **AND** 改造後清單為 109 個 active tests、0 skipped；改造前 110 collected 的差額只來自移除一個已有等價 coverage 的永久 skip 空殼
+- **AND** 清單沒有無條件 skip 或 only 的測試
 
 ### Requirement: E2E Deterministic Synchronization
 

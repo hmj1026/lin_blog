@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PostCard } from "@/components/post-card";
 import { toFrontendPost } from "@/lib/frontend/post";
-import { postsQueries } from "@/lib/server-queries";
+import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 // ISR：60 秒重新驗證快取
 export const revalidate = 60;
@@ -10,6 +10,11 @@ export const revalidate = 60;
 type TagPageProps = {
   params: Promise<{ tag: string }>;
 };
+
+/** 回傳空陣列：build 不預先產生，首次請求後才快取（ADR-0008）。 */
+export async function generateStaticParams() {
+  return [];
+}
 
 export default async function TagPage({ params }: TagPageProps) {
   const { tag } = await params;
@@ -19,7 +24,8 @@ export default async function TagPage({ params }: TagPageProps) {
   if (liveTagRows.length === 0) return notFound();
 
   const filteredRaw = await postsQueries.listPublishedPosts({ tag: decoded });
-  const filtered = filteredRaw.map(toFrontendPost);
+  const settings = await siteSettingsQueries.getDefault();
+  const filtered = filteredRaw.map((post) => toFrontendPost(post, settings));
 
   return (
     <div className="space-y-12">

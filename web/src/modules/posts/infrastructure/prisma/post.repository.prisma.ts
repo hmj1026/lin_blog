@@ -1,9 +1,10 @@
-import { PostStatus } from "@prisma/client";
+import { PostStatus, type Prisma } from "@prisma/client";
 import type { PostRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import { publishTimeReached } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { loadPage } from "@/lib/pagination-utils";
 import { mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
 
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
@@ -52,6 +53,40 @@ function toScalarUpdateData(data: {
  */
 const MAX_LIST_TAKE = 100;
 
+/** 文章只帶使用中的分類與標籤；所有讀取都用這一份。 */
+const activeTaxonomy = {
+  categories: {
+    where: { deletedAt: null },
+    select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true },
+  },
+  tags: {
+    where: { deletedAt: null },
+    select: { id: true, slug: true, name: true },
+  },
+} as const;
+
+/**
+ * 覆寫文章的分類與標籤，並保留已刪除的項目。
+ * 編輯畫面看不到已刪除的項目；若一併移除，復原分類後就找不回原本的文章。
+ */
+async function replaceTaxonomy(
+  tx: Prisma.TransactionClient,
+  postId: string,
+  { categoryIds, tagIds }: { categoryIds?: string[] | null; tagIds?: string[] | null }
+) {
+  if (!categoryIds && !tagIds) return;
+  const deleted = { where: { deletedAt: { not: null } }, select: { id: true } };
+  const hidden = await tx.post.findUniqueOrThrow({ where: { id: postId }, select: { categories: deleted, tags: deleted } });
+  await tx.post.update({
+    where: { id: postId },
+    data: {
+      categories: categoryIds ? { set: [...categoryIds.map((id) => ({ id })), ...hidden.categories] } : undefined,
+      tags: tagIds ? { set: [...tagIds.map((id) => ({ id })), ...hidden.tags] } : undefined,
+    },
+    select: { id: true },
+  });
+}
+
 const postListItemSelect = {
   id: true,
   slug: true,
@@ -78,25 +113,7 @@ const postListItemSelect = {
       deletedAt: true,
     },
   },
-  categories: {
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      description: true,
-      showInNav: true,
-      navOrder: true,
-      deletedAt: true,
-    },
-  },
-  tags: {
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      deletedAt: true,
-    },
-  },
+  ...activeTaxonomy,
 } as const;
 
 export const postRepositoryPrisma: PostRepository = {
@@ -124,8 +141,7 @@ export const postRepositoryPrisma: PostRepository = {
   },
 
   async listPublishedPaginated(params) {
-    const { page, pageSize, categorySlug, tag } = params;
-    const skip = (page - 1) * pageSize;
+    const { pageSize, categorySlug, tag } = params;
 
     const where = {
       status: PostStatus.PUBLISHED,
@@ -141,26 +157,21 @@ export const postRepositoryPrisma: PostRepository = {
         : undefined,
     };
 
-    const [data, total] = await Promise.all([
-      prisma.post.findMany({
-        where,
-        select: postListItemSelect,
-        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-        skip,
-        take: pageSize,
-      }),
-      prisma.post.count({ where }),
-    ]);
+    const { posts, ...pagination } = await loadPage({ page: params.page, pageSize }, async (page) => {
+      const [posts, total] = await Promise.all([
+        prisma.post.findMany({
+          where,
+          select: postListItemSelect,
+          orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.post.count({ where }),
+      ]);
+      return { posts, total };
+    });
 
-    return {
-      data: data.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })),
-      pagination: {
-        page,
-        pageSize,
-        total,
-        totalPages: Math.ceil(total / pageSize),
-      },
-    };
+    return { data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })), pagination };
   },
 
   async search(params) {
@@ -189,7 +200,6 @@ export const postRepositoryPrisma: PostRepository = {
     return posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) }));
   },
   async listForAdmin(params) {
-    const page = Math.max(1, Math.min(params.page, 10_000));
     const pageSize = Math.max(1, Math.min(params.pageSize, 100));
     const query = params.query?.trim();
     const where = {
@@ -211,36 +221,20 @@ export const postRepositoryPrisma: PostRepository = {
           ? { publishedAt: { sort: "desc" as const, nulls: "last" as const } }
           : { updatedAt: "desc" as const };
     const orderBy = [primaryOrderBy, { id: "desc" as const }];
-    // eslint-disable-next-line prefer-const -- posts 在頁碼夾限重查時會被重新指派
-    let [posts, total] = await Promise.all([
-      prisma.post.findMany({
-        where,
-        orderBy,
-        select: postListItemSelect,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      prisma.post.count({ where }),
-    ]);
-    // 請求頁碼可能超過刪除後縮減的總頁數（例如第 2 頁唯一一篇被刪），
-    // 此時以實際最後一頁重查，避免回傳空列表且分頁元件無法導回。
-    let effectivePage = page;
-    const totalPages = computeTotalPages(total, pageSize);
-    const overflowPage = resolveOverflowPage({ itemCount: posts.length, total, page, totalPages });
-    if (overflowPage !== null) {
-      effectivePage = overflowPage;
-      posts = await prisma.post.findMany({
-        where,
-        orderBy,
-        select: postListItemSelect,
-        skip: (effectivePage - 1) * pageSize,
-        take: pageSize,
-      });
-    }
-    return {
-      data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })),
-      pagination: { page: effectivePage, pageSize, total, totalPages },
-    };
+    const { posts, ...pagination } = await loadPage({ page: params.page, pageSize }, async (page) => {
+      const [posts, total] = await Promise.all([
+        prisma.post.findMany({
+          where,
+          orderBy,
+          select: postListItemSelect,
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.post.count({ where }),
+      ]);
+      return { posts, total };
+    });
+    return { data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })), pagination };
   },
   async countPublished() {
     return prisma.post.count({
@@ -261,8 +255,7 @@ export const postRepositoryPrisma: PostRepository = {
     const post = await prisma.post.findUnique({
       where: { slug },
       include: {
-        categories: { select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true, deletedAt: true } },
-        tags: true,
+        ...activeTaxonomy,
         author: true,
       },
     });
@@ -273,8 +266,7 @@ export const postRepositoryPrisma: PostRepository = {
     const post = await prisma.post.findUnique({
       where: { id },
       include: {
-        categories: { select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true, deletedAt: true } },
-        tags: true,
+        ...activeTaxonomy,
         author: true,
       },
     });
@@ -340,15 +332,8 @@ export const postRepositoryPrisma: PostRepository = {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
-      return tx.post.update({
-        where: { id },
-        data: {
-          ...toScalarUpdateData(data),
-          categories: data.categoryIds ? { set: data.categoryIds.map((cid) => ({ id: cid })) } : undefined,
-          tags: data.tagIds ? { set: data.tagIds.map((tid) => ({ id: tid })) } : undefined,
-        },
-        select: { id: true },
-      });
+      await replaceTaxonomy(tx, id, data);
+      return tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
     });
   },
   async updateWithVersion({ id, expectedUpdatedAt, version, update }) {
@@ -383,20 +368,7 @@ export const postRepositoryPrisma: PostRepository = {
         if (result.count === 0) throw new VersionConflictError();
 
         // 3) 關聯欄位（updateMany 不支援），在樂觀鎖確認後於同一 transaction 內寫入
-        if (update.categoryIds) {
-          await tx.post.update({
-            where: { id },
-            data: { categories: { set: update.categoryIds.map((cid) => ({ id: cid })) } },
-            select: { id: true },
-          });
-        }
-        if (update.tagIds) {
-          await tx.post.update({
-            where: { id },
-            data: { tags: { set: update.tagIds.map((tid) => ({ id: tid })) } },
-            select: { id: true },
-          });
-        }
+        await replaceTaxonomy(tx, id, update);
 
         const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
         nextUpdatedAt = row?.updatedAt ?? null;
@@ -428,7 +400,12 @@ export const postRepositoryPrisma: PostRepository = {
         return result.count > 0
           ? { id, ok: true as const }
           : { id, ok: false as const, error: "not-applicable" as const };
-      } catch {
+      } catch (error) {
+        logger.error("posts.batch_action_failed", {
+          postId: id,
+          action: params.action,
+          message: error instanceof Error ? error.message : String(error),
+        });
         return { id, ok: false as const, error: "failed" as const };
       }
     }));
@@ -465,7 +442,7 @@ export const postRepositoryPrisma: PostRepository = {
     const ids = params.ids?.filter(Boolean);
     const posts = await prisma.post.findMany({
       where: { deletedAt: null, ...(ids?.length ? { id: { in: ids } } : {}) },
-      include: { categories: { select: { slug: true, name: true } }, tags: { select: { slug: true, name: true } } },
+      include: activeTaxonomy,
       orderBy: { createdAt: "desc" },
     });
 

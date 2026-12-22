@@ -1,6 +1,72 @@
 import coreWebVitals from "eslint-config-next/core-web-vitals";
 import typescript from "eslint-config-next/typescript";
 
+// ADR-0008：公開頁的 HTML 由所有訪客共用，不可在伺服器端讀取登入狀態或個別請求資料
+const sessionImport = {
+  name: "@/lib/auth",
+  message: "Public pages are shared cache: read the session in the browser via /api/session/admin-entry (ADR-0008)",
+};
+
+// 重複發生過的錯誤；tests/unit/ci/repeat-mistake-lint.test.ts 以過去的錯誤驗證。
+/** catch 內視為已處理：往外拋、記錄、交給共用回應，或把錯誤顯示給使用者。 */
+const REPORTED = [
+  "ThrowStatement",
+  "CallExpression[callee.object.name=/^(logger|console)$/]",
+  "CallExpression[callee.name=/^(handleApiError|failure|warn)$/]",
+  "CallExpression[callee.property.name='warn']",
+  "CallExpression[callee.object.property.name='errors'][callee.property.name='push']", // 收集後一次回報
+  "CallExpression[callee.name=/^(set[A-Z]|show[A-Z]|on\\w*Error|toast|fail$)/]", // 畫面上顯示錯誤
+]
+  .map((selector) => `:has(${selector})`)
+  .join(", ");
+/** try 內只解析 JSON：失敗原因就是格式錯誤，不需記錄。 */
+const PARSE_ONLY =
+  "[block.body.length=1]:has(CallExpression[callee.object.name!='Response'][callee.property.name=/^(json|parse)$/])";
+const SWALLOWED_ERROR =
+  "錯誤被吞掉：請用 logger.error(\"<模組>.<動作>_failed\", { … })（@/lib/logger）記錄；API route 請 return handleApiError(error)（@/lib/api-utils）；或往外拋出";
+
+const swallowedError = [
+  { selector: `TryStatement:not(${PARSE_ONLY}) > CatchClause:not(${REPORTED})`, message: SWALLOWED_ERROR },
+  {
+    selector: `CallExpression[callee.property.name='catch']:not([callee.object.callee.property.name='json']) > :function:not(${REPORTED})`,
+    message: SWALLOWED_ERROR,
+  },
+];
+/** 已有唯一做法、不可各自重寫的運算。 */
+const ownedElsewhere = [
+  {
+    selector: "TemplateElement[value.raw=/\\u002F(blog|category|tag)\\u002F$/]",
+    message: "不要自行拼接網址，代稱會漏掉編碼：請用 postPath／categoryPath／tagPath（@/lib/utils/url）",
+  },
+  {
+    selector: "CallExpression[callee.object.name='Math'][callee.property.name='ceil'] > BinaryExpression[operator='/'][right.name=/pageSize/i]",
+    message: "不要自行計算分頁，超過總頁數時會回傳空清單：請用 loadPage（@/lib/pagination-utils）",
+  },
+  {
+    selector: "ImportDeclaration[source.value='@/lib/utils/sanitize']",
+    message: "不要自行選擇消毒函式，內容模式與消毒必須一致：請用 sanitizeContentByMode 或 prepareForRender（@/lib/content-pipeline）",
+  },
+];
+const OWNERS = ["src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
+const shared = [...swallowedError, ...ownedElsewhere];
+const readsThroughFacade = {
+  selector: "ImportSpecifier[imported.name=/UseCases$/]",
+  message: "頁面與元件請從 @/lib/server-queries 讀取，同一請求才不會重複查詢；寫入請由 API route 呼叫 *UseCases",
+};
+const droppedClickPromise = {
+  selector:
+    "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='onClick'] > JSXExpressionContainer > ArrowFunctionExpression > UnaryExpression[operator='void']",
+  message: "不要用 void 丟掉操作的 Promise，否則連點會重複送出：請寫成 onClick={() => save()}，讓 Button 在完成前忽略後續點擊",
+};
+const CACHED_CATCH = "快取頁不可攔截讀取錯誤，否則回退內容會被當成正常頁面保存：請讓錯誤往外拋（ADR-0008）";
+
+/** 同名規則會整個覆蓋前一段，因此每段都列出完整的限制。 */
+const restrict = (files, selectors, ignores = []) => ({
+  files,
+  ignores,
+  rules: { "no-restricted-syntax": ["error", ...selectors] },
+});
+
 /**
  * ESLint 9 Flat Config
  * 由 legacy .eslintrc.json + .eslintignore 遷移；overrides 逐條對應：
@@ -30,17 +96,18 @@ const config = [
           paths: [
             { name: "@/lib/db", message: "UI layer MUST NOT depend on Prisma/db; call a module use case instead" },
             { name: "@prisma/client", message: "UI layer MUST NOT depend on Prisma types" },
+            sessionImport,
           ],
           patterns: [
             {
               group: ["@/modules/*/infrastructure", "@/modules/*/infrastructure/**"],
               message:
-                "UI layer MUST NOT import a module's infrastructure; use the read facade (server-queries) or the module's *UseCases singleton",
+                "UI layer MUST NOT import a module's infrastructure; use the read facade (@/lib/server-queries)",
             },
             {
               group: ["@/modules/*/domain", "@/modules/*/domain/**"],
               message:
-                "UI layer MUST NOT import a module's domain; use the read facade (server-queries), the *UseCases singleton, the module's public index barrel, or its client-safe client.ts barrel (pure domain re-exports only)",
+                "UI layer MUST NOT import a module's domain; use the read facade (@/lib/server-queries), the module's public index barrel, or its client-safe client.ts barrel (pure domain re-exports only)",
             },
           ],
         },
@@ -56,6 +123,39 @@ const config = [
           paths: [
             { name: "@/lib/db", message: "App Router adapter MUST NOT import Prisma/db; call a module use case instead" },
             { name: "@prisma/client", message: "App Router adapter MUST NOT depend on Prisma types" },
+          ],
+          patterns: [
+            {
+              group: ["@/modules/*/infrastructure", "@/modules/*/infrastructure/**"],
+              message:
+                "App Router adapter MUST NOT import a module's infrastructure; use the read facade (server-queries) or the module's *UseCases singleton",
+            },
+            {
+              group: ["@/modules/*/domain", "@/modules/*/domain/**"],
+              message:
+                "App Router adapter MUST NOT import a module's domain; use the read facade (server-queries), the *UseCases singleton, the module's public index barrel, or its client-safe client.ts barrel (pure domain re-exports only)",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // flat config 後面的同名規則會整個覆蓋前面的，需重複 App Router 的限制
+    files: ["src/app/(frontend)/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "@/lib/db", message: "App Router adapter MUST NOT import Prisma/db; call a module use case instead" },
+            { name: "@prisma/client", message: "App Router adapter MUST NOT depend on Prisma types" },
+            sessionImport,
+            {
+              name: "next/headers",
+              importNames: ["cookies", "headers"],
+              message: "Public pages must stay cacheable: cookies()/headers() make the route dynamic (ADR-0008)",
+            },
           ],
           patterns: [
             {
@@ -105,6 +205,78 @@ const config = [
             { name: "server-only", message: "domain layer MUST remain framework-free (no server-only)" },
           ],
           patterns: [{ group: ["next/*", "react", "react-dom"], message: "domain layer MUST NOT depend on Next.js/React" }],
+        },
+      ],
+    },
+  },
+  restrict(["src/**/*.{ts,tsx}"], swallowedError),
+  restrict(["src/**/*.{ts,tsx}"], shared, OWNERS),
+  restrict(["src/modules/**/*.{ts,tsx}"], [
+    ...shared,
+    {
+      selector: "ImportDeclaration[source.value=/^@\\u002Fmodules\\u002F[^\\u002F]+\\u002F(domain|infrastructure)/]",
+      message: "不可匯入其他模組的 domain 或 infrastructure：請用該模組的 index.ts，或由該模組另外匯出一個入口；自己的檔案用相對路徑",
+    },
+  ]),
+  restrict(
+    ["src/app/api/**/*.ts"],
+    [
+      ...shared,
+      {
+        selector: "CallExpression[callee.object.name=/^(Next)?Response$/][callee.property.name='json']",
+        message: "不要自行組回應格式，前端只認共用信封：請用 jsonOk、jsonError 或 handleApiError（@/lib/api-utils）",
+      },
+    ],
+    // 供主機排程腳本使用，失敗時仍須回傳各工作的結果
+    ["src/app/api/cron/publish-scheduled/route.ts"],
+  ),
+  restrict(
+    ["src/components/**/*.{ts,tsx}", "src/app/**/{page,layout,sitemap,robots}.{ts,tsx}"],
+    [...shared, readsThroughFacade, droppedClickPromise],
+  ),
+  restrict(
+    ["src/components/admin/**/*.tsx"],
+    [
+      ...shared,
+      readsThroughFacade,
+      droppedClickPromise,
+      {
+        selector: "JSXOpeningElement[name.name='table']:not(:has(JSXAttribute[name.name='className'] > Literal[value=/sr-only/]))",
+        message: "後台表格請用 AdminTable（@/components/admin/table），否則窄螢幕無法以鍵盤捲動",
+      },
+    ],
+    ["src/components/admin/table.tsx"],
+  ),
+  restrict(
+    [
+      "src/app/(frontend)/layout.tsx",
+      "src/app/(frontend)/{home,category,tag}/**/*.{ts,tsx}",
+      "src/app/(frontend)/blog/\\[slug\\]/**/*.{ts,tsx}",
+      "src/components/{navbar,footer}.tsx",
+    ],
+    [
+      ...shared,
+      readsThroughFacade,
+      { selector: "CatchClause", message: CACHED_CATCH },
+      { selector: "CallExpression[callee.property.name='catch']", message: CACHED_CATCH },
+    ],
+  ),
+  {
+    files: ["tests/e2e/**/*.spec.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='boundingBox']",
+          message: "分開量測會得到不同時間點的版面：請用 readBoxes（tests/e2e/helpers/layout.ts）一次讀取所有元素",
+        },
+        {
+          selector: "CallExpression[callee.property.name='waitForTimeout']",
+          message: "不要固定等待：請等待明確訊號，例如 expect(locator)、expect.poll，或 helpers/scroll-observation.ts",
+        },
+        {
+          selector: "CallExpression[callee.property.name='waitForLoadState'] > Literal[value='networkidle']",
+          message: "網路閒置不代表頁面可互動：請等待控制項可用；要證明沒有送出請求時用 waitForNoPendingRequests（helpers/network.ts）",
         },
       ],
     },

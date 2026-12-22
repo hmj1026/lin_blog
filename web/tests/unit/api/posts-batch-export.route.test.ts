@@ -8,7 +8,8 @@ import { NextRequest } from "next/server";
 
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 
-vi.mock("@/lib/api-utils", () => ({
+vi.mock("@/lib/api-utils", async (original) => ({
+  ...(await original<typeof import("@/lib/api-utils")>()),
   requirePermission: vi.fn(),
 }));
 
@@ -91,7 +92,7 @@ describe("Posts Batch/Export API", () => {
 
       const res = await POST(req);
       const json = await res.json();
-      expect(json.results).toEqual([
+      expect(json.data.results).toEqual([
         { id: "1", ok: true },
         { id: "2", ok: false, error: "failed" },
       ]);
@@ -116,8 +117,8 @@ describe("Posts Batch/Export API", () => {
       expect(res.status).toBe(200);
       const json = await res.json();
       expect(json.success).toBe(true);
-      expect(json.count).toBe(1);
-      expect(json.results).toEqual([
+      expect(json.data.count).toBe(1);
+      expect(json.data.results).toEqual([
         { id: "1", ok: true },
         { id: "2", ok: false, error: "not-applicable" },
       ]);

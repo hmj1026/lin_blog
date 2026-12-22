@@ -45,24 +45,40 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 > `*.linstar.win`（Cloudflare DNS-01 自動續期）。nginx 設定範本見
 > [`nginx/conf.d/blog.conf`](../nginx/conf.d/blog.conf)，實際檔案在伺服器
 > `/etc/nginx/sites-available/nx-linstar-win`。
+>
+> **訪客 IP**：API 限流、訂閱限流與瀏覽統計都依 nginx 傳入的 `X-Real-IP` 辨識訪客，由
+> [`nginx/conf.d/client-ip.conf`](../nginx/conf.d/client-ip.conf) 從 Cloudflare 的連線還原
+> （伺服器路徑 `/etc/nginx/conf.d/lin-blog-client-ip.conf`）。**主機沒有載入這個檔案時，所有訪客會
+> 以 Cloudflare 的位址共用限流額度。** 套用步驟：備份 `/etc/nginx` → 複製兩個檔案 →
+> `sudo nginx -t` → `sudo systemctl reload nginx`。
+
+> [!WARNING]
+> **公開頁快取與 CDN（[ADR-0008](adr/0008-public-page-isr-and-invalidation.md)）**：正式站在
+> Cloudflare 之後，目前 HTML 不在邊緣快取（`cf-cache-status: DYNAMIC`）。應用程式在內容異動時只能
+> 清除自己的快取，清不到 CDN。**在沒有「內容異動時同步清除 CDN」之前，不可為 HTML 加上
+> "Cache Everything" 規則。** 緊急清除應用程式快取：`docker restart blog_app`。
 
 ### CI/CD Workflows
 
 | Workflow | 檔案 | 觸發條件 | 功能 |
 |----------|------|----------|------|
-| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、Build（單一 Node 22 矩陣） |
+| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、PostgreSQL 整合測試、Build（單一 Node 22 矩陣） |
 | **E2E** | `e2e.yml` | PR to `main`·`develop`／手動觸發（`workflow_dispatch`）（**無** `push:[main]`：release PR 已跑過 E2E，push→main 重跑屬冗餘） | Playwright 端對端測試（PR→develop 功能閘門、PR→main release 閘門） |
-| **Docker Build** | `docker-build.yml` | Push to `main`（paths 過濾：限 `web/**` 與相關 workflow 檔變更）／tag `v*.*.*`（tag push 不受 paths 過濾，release 必建置）／手動觸發（`workflow_dispatch`）；先以 `workflow_call` 呼叫 CI（單一 Node 22），通過後建置 | 建置並推送 Docker image |
+| **Docker Build** | `docker-build.yml` | PR（依路徑驗證建置及啟動）／Push to `main`（paths 過濾：限 `web/**` 與相關 workflow 檔變更）／tag `v*.*.*`（tag push 不受 paths 過濾，release 必建置）／手動觸發（`workflow_dispatch`） | PR 僅驗證，其他事件須經 CI 通過才建置並推送映像 |
 | **CD**（⚠️ 已停用） | `cd.yml` | `workflow_dispatch` only；且 deploy jobs（staging／production）以 `if: false` 擋下，並已於 GitHub 執行 `gh workflow disable cd.yml`，故 `workflow_dispatch` 目前實際上也無法觸發 | 原設計為自動部署 Staging/Production，現階段完全停用 |
 
 > [!NOTE]
+> PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-build.yml` 建置本機映像並驗證啟動與健康狀態，不推送映像。
+>
+> 推送 main 或版本 tag、同一儲存庫的 main 回併 develop 時，只沿用本庫成功的 Docker push 流程中，由相同 SHA 的 `ci.yml` 實際完成的五項成功檢查（含 PostgreSQL 整合測試）。查無紀錄、API 錯誤或驗證不符均重跑完整 CI。依 [GitHub PR 事件語意](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)，回併比對合併預覽的 `github.sha`，即使來源分支已通過，預覽 SHA 不同仍須重跑。PR 紀錄不能證明來源提交通過。
+>
 > **三種驗證階段別混淆**（成本核算時分開記，勿把仍存在的 image build 當成本變更已移除）：
 > - **PR E2E**：`e2e.yml` 只在 PR→develop（功能閘門）與 PR→main（release 閘門）各跑一次；
 >   merge 到 `main` 後**不再**重跑 E2E。
 > - **path-matched main Docker CI**：符合 `web/**`／workflow paths 的 `main` push 觸發
 >   `docker-build.yml`，其內部先以 `workflow_call` 呼叫 `ci.yml`（單一 Node 22，**無 E2E**）再建置一次 image。
 >   僅改文件（未符 path filter）的 main push 會被略過，不重建、不重跑 CI，且此 skipped 不是失敗。
-> - **tag Docker CI**：`v*.*.*` tag push **不評估 paths**，一定觸發一次 reusable CI（單一 Node 22，**無 E2E**）＋ image build。
+> - **tag Docker CI**：`v*.*.*` tag push **不評估 paths**，一定觸發一次 CI 查驗（單一 Node 22，**無 E2E**）＋ image build。
 >   因此一次 release 可能同時有 main push 與 tag push 各建置一次 image，這是既有發布語意、非本變更移除的重複。
 
 > [!NOTE]
@@ -72,6 +88,19 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 > `/var/www/products/deploy.sh`，並要求指定 immutable `BLOG_IMAGE_TAG`（見下方「快速更新」）。
 > **重新啟用前置條件**：① 建置 staging 主機、② 在 GitHub Environments 設定上述 secrets，
 > 完成後需 `gh workflow enable cd.yml` 並復原本檔頂部的停用註解。
+
+### 依賴與供應鏈檢查（issue #81）
+
+- **依賴弱點**：`ci.yml` 的 `Production Dependency Audit` job 執行 `node scripts/audit-check.mjs`。未列例外的
+  high／critical 公告、過期例外或 `npm audit` 失敗都會使 workflow 失敗（發布建置也會因此停止）；
+  moderate 只列出。此 job 不套用 CI 沿用條件。例外寫在 `scripts/audit-exceptions.json`，需含套件、
+  公告編號、理由、追蹤議題與到期日。
+- **映像掃描**：`docker-build.yml` 在 PR 映像驗證與推送 GHCR 前執行 `scripts/scan-image.sh`。有修補版的
+  CRITICAL 會中止，HIGH 列在 job summary；推送的就是掃描過的本機映像（`docker push`，不附 buildx
+  provenance）。掃描器版本與 digest 寫在該腳本內，需手動更新。
+- **Actions 固定**：第三方 `uses:` 一律固定完整 commit SHA 並以 `# vX.Y.Z` 註記。
+- **版本更新**：`.github/dependabot.yml` 每週對 `develop` 開版本更新 PR（該檔需在預設分支才生效）。
+- 執行階段映像不含 `npm`／`npx`；容器內請以 `node` 執行（例如 `node node_modules/prisma/build/index.js`）。
 
 ---
 
@@ -88,13 +117,14 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 
 > [!IMPORTANT]
 > **踩雷重點：必要 status checks 的名稱必須與 CI 實際跑出來的一致。**
-> CI 矩陣已收斂為單一 Node 22，實際 check 名為 4 個：`Lint (Node 22)`、
-> `Type Check (Node 22)`、`Unit Tests (Node 22)`、`Build (Node 22)`。
+> CI 矩陣已收斂為單一 Node 22，必要 check 共 6 個：`Lint (Node 22)`、
+> `Type Check (Node 22)`、`Unit Tests (Node 22)`、`Build (Node 22)`、
+> `Integration Tests (PostgreSQL)`、`Merge Playwright reports`。
 > 若 ruleset 裡仍填舊的 4 個 `(Node 20)` 名稱（或無 `(Node XX)` 後綴的舊名），
 > GitHub 會永遠等這些不再產生的 check → PR 卡在
 > `"required status checks are expected"`、`mergeStateStatus: BLOCKED`，看起來像「一直在檢查」。
 > **時序**：CI 矩陣變更 merge 進 develop 後、**下一個 release PR 建立之前**，必須把 Ruleset 的
-> 必要 check 由 8 個（含 4 個 Node 20）更新為 4 個 Node 22。原則：required checks 恆與 CI
+> 必要 check 更新為上述六項。原則：required checks 恆與 CI
 > 矩陣同步。**2026-07-14 事後補記**：這次時序實際上沒守住——`streamline-ci-workflow-stages`
 > 的 workflow 變更早已生效，但 ruleset 因 `gh api` 對 private repo 回 403 而一直無法查驗/更新，
 > 直到 v1.4.5～v1.4.7 三次 release PR 都靠 `gh pr merge --admin` 繞過卡住的 Node 20 checks
@@ -130,8 +160,8 @@ gh api repos/hmj1026/lin_blog/rulesets/<id> \
 3. **匯出 ruleset JSON**：於 UI 匯出 ruleset 設定為 JSON，作為可比對、可留存的紀錄。
 
 無論用哪一種方式取得結果，都必須將取得的必要 status check 名稱與 CI 實際 job 名比對，
-確認為上方列出的 4 個 `Lint (Node 22)`、`Type Check (Node 22)`、`Unit Tests (Node 22)`、
-`Build (Node 22)`，避免沿用舊的 `(Node 20)` 名稱造成 PR 卡在 `BLOCKED`。API 因方案限制回傳
+確認為上方列出的 6 個 `Lint (Node 22)`、`Type Check (Node 22)`、`Unit Tests (Node 22)`、
+`Build (Node 22)`、`Integration Tests (PostgreSQL)`、`Merge Playwright reports`，避免沿用舊的 `(Node 20)` 名稱造成 PR 卡在 `BLOCKED`。API 因方案限制回傳
 403 時不得視為驗證通過，必須改以 UI/export 由具權限者補齊證據。
 
 ---
@@ -524,7 +554,10 @@ docker build \
 
 ## 📮 Newsletter 訂閱與 reCAPTCHA v2 部署
 
-本節說明如何啟用公開 Newsletter 訂閱功能，包括 Google reCAPTCHA v2 驗證與訂閱專用限流設定。
+Double Opt-in 的備份、migration、Resend、隱私審閱、每 5 分鐘 Cron、驗證、啟用與
+forward-fix 程序，以 [`runbooks/newsletter-consent-lifecycle.md`](runbooks/newsletter-consent-lifecycle.md)
+為部署 SSOT。下列 reCAPTCHA 與限流說明作為環境設定補充；完成 runbook 全部阻斷條件前須保持
+`showNewsletter=false`。
 
 ### 1. 申請 Google reCAPTCHA v2 金鑰
 
@@ -581,6 +614,8 @@ APP_REPLICA_COUNT=1
 - **Google reCAPTCHA provider 逾時或 5xx 錯誤**：Google 驗證服務耗時超過 5 秒或回傳 5xx 時，伺服器不寫入資料庫、回傳 500 泛化錯誤。系統不會以「跳過驗證」作為降級策略，全部拒絕。
 - **Hostname 不符 Google 後台設定**：即使 token 有效，若其 hostname 與 `RECAPTCHA_ALLOWED_HOSTNAMES` 不符，伺服器拒絕寫入、回傳泛化錯誤。
 - **首次與重複訂閱回應相同**：無論 Email 是否已存在，伺服器均回傳相同成功訊息，防止 Email 列舉攻擊。
+- **Email 與狀態生命週期**：公開申請只收 Email；接受時固定回 `202` 並建立／維持 `PENDING`，必須透過信箱內 fragment 連結明確 POST 確認後才成為 `CONFIRMED`。姓名只在確認頁選填。
+- **Email provider 設定缺漏**：`showNewsletter` 開啟時仍可在 CAPTCHA、限流及 DB 正常的前提下保存延後確認申請，固定回 `202`；不簽 token、不建立寄送工作、不呼叫 provider。新管理信申請仍需寄信開啟且設定完整，未就緒時回泛化 `503`；既有確認、管理與取消憑證不受寄信開關阻擋。
 
 ### 4. 訂閱專用限流
 
@@ -595,12 +630,15 @@ APP_REPLICA_COUNT=1
 > [!IMPORTANT]
 > 系統**不記錄原始 IP**，限流邏輯內部使用雜湊後的來源識別；日誌中僅出現遮罩後的 Email 識別碼和請求結果，不洩露個人資訊。
 
-### 5. 上線檢查清單（本版本所有變更）
+### 5. 舊版上線檢查清單（歷史）
 
-本版本包含兩大功能群，上線需求不同：
+> [!WARNING]
+> 下列清單保留最初 reCAPTCHA／名單功能的部署脈絡，沒有涵蓋 #59–#66 的寄信獨立開關、持久化工作、readiness、重試、預覽及批次。現在建立寄信服務請依[寄信設定教學](runbooks/newsletter-email-setup.md)，正式切換以 [Newsletter lifecycle Runbook 第 8 節](runbooks/newsletter-consent-lifecycle.md#8-正式切換檢核表)為唯一檢核表。
+
+這份歷史版本包含兩大功能群，上線需求不同：
 
 - **讀者探索模組**（文章頁站內搜尋、近 30 日熱門文章、最新文章側欄與 raw 寬版文末卡片區）：**零設定**，部署新版程式即生效。熱門排行依既有 `PostViewEvent` 瀏覽事件計算，資料不足時自動以最新文章補位，無需任何環境變數或申請。
-- **Newsletter 訂閱**（前台表單 + reCAPTCHA v2 + 後台名單）：需完成以下 **全部** 步驟才能正常運作，缺一即 fail closed（表單顯示不可用或送出失敗，但不影響其他功能）。
+- **Newsletter 訂閱**（最初的前台表單 + reCAPTCHA v2 + 後台名單）：以下只記錄當時步驟，不可作為目前寄信啟用依據。
 
 依序執行：
 
@@ -610,11 +648,12 @@ APP_REPLICA_COUNT=1
 
 - [ ] **步驟 3 — 設定 GitHub Actions Secret（使用 CI 建置 image 時必要）**：`NEXT_PUBLIC_*` 是 **build-time** 變數，會在 `next build` 時內嵌進前端 bundle。若正式環境使用 GHCR 上由 CI（`docker-build.yml`）建置的 image，必須在 GitHub repo 的 **Settings → Secrets and variables → Actions** 新增 secret `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`（值為步驟 1 的 Site Key），CI 已將其帶入 build-args。**未設定此 secret 的舊 image，前台訂閱表單將永遠顯示不可用狀態，即使容器執行期環境變數正確。**
 
-- [ ] **步驟 4 — 資料庫遷移**（additive，與舊版程式相容、可先行）：
+- [ ] **步驟 4 — 資料庫遷移**（additive lifecycle 欄位；先備份並保持 Newsletter 關閉）：
    ```bash
    docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
    ```
-   建立 `Subscriber` table 與 email 唯一索引，不修改既有資料。
+   migration 會保留 Email aggregate 與唯一索引，把 legacy rows 以固定 timestamp 轉為 `PENDING`、
+   清除舊姓名且不自動寄信，再由後續 migration 暫緩保存期，寄信就緒後才起算 30 天；驗證與回復限制依 lifecycle runbook 執行。
 
 - [ ] **步驟 5 — RBAC 權限 `subscribers:view`**（後台訂閱者名單的存取權限，預設僅 ADMIN）：
    - **全新安裝**：首次啟動流程執行 `docker exec blog_app node scripts/init-admin.js` 即包含此權限，無需額外動作。
@@ -641,24 +680,23 @@ APP_REPLICA_COUNT=1
    > [!IMPORTANT]
    > 本機建置時必須用 `--build` 重新建置 image（site key 是 build-time 內嵌），只 `restart` 容器不會讓前端拿到新的 Site Key。
 
-- [ ] **步驟 7 — 於 Staging 驗證 fail-closed 行為**（建議在正式上線前）：
-   - 測試完整訂閱流程（成功、token 過期、缺設定等各個 fail-closed 路徑）
-   - 確認應用日誌只記錄遮罩資訊，不洩露 token 或原始 IP
+- [ ] **步驟 7 — 於 Staging 驗證 fail-closed 與完整生命週期**（正式上線前必要）：
+   - 測試 Email-only 申請 → 明確確認（optional name）→ 管理信 → 明確取消 → 重新申請，以及 token 過期／stale／缺設定路徑
+   - 確認 fragment 不進 request URL，且 response/log 不含完整 Email、姓名、token/hash、原始 IP、User-Agent 或 provider payload
 
 - [ ] **步驟 8 — 部署後驗證**：
    - 開啟任一篇文章頁：桌面版右側欄應依序出現「站內搜尋 → 訂閱 → 熱門文章 → 最新文章」；raw 寬版文章的探索卡片區位於內容之後
-   - 實際完成一筆訂閱（勾選 reCAPTCHA），確認顯示泛化成功訊息且 Email 寫入資料庫
-   - 檢查應用 log：`newsletter.subscribe.result` 事件應包含 requestId / emailHash 遮罩 / result，**無 token、無完整 Email、無原始 IP**
-   - 以 ADMIN 登入後台 `/admin/subscribers`，確認能看見訂閱者名單、姓名/Email 搜尋與分頁正常
+   - 實際完成一筆 Double Opt-in，確認申請後為 `PENDING`、明確確認後才成為 `CONFIRMED`
+   - 檢查固定 observability 事件只有 requestId／不可逆 Email 遮罩／aggregate result，**無 token、無完整 Email、無原始 IP**
+   - 以 ADMIN 登入後台 `/admin/subscribers`，確認預設 confirmed、三狀態 filter/count、confirmed growth、姓名/Email 搜尋與分頁正常
    - 以 EDITOR 或未登入身份確認無法存取 `/admin/subscribers` 與其 API
 
-### 6. 回滾
+### 6. 停用與修復
 
-若需要回滾或禁用訂閱功能，詳細步驟與注意事項見 [`runbooks/subscriber-rollback.md`](runbooks/subscriber-rollback.md)。概述如下：
-
-- **階段 1（預設）**：停用前台訂閱表單與 `/api/newsletter/subscribe` 端點，回退應用版本。資料庫 `Subscriber` table 保留，舊版應用程式不查詢該表、不受影響。
-- **階段 2（預設）**：保留 additive `Subscriber` table，不影響已回退的舊版程式，供日後重新上線使用。
-- **階段 3（僅限已核准）**：完成備份與個資交接後，執行 drop-table 與 migration 歷史清理。
+provider、readiness 或寄送故障時先關閉 `newsletterEmailEnabled`；只有 acquisition 本身異常時才另關閉 `showNewsletter`。保留 confirm／manage／unsubscribe 讓既有讀者可完成確認或退出，
+並依 lifecycle runbook 採 forward-fix。不得回復未確認即可寄送的舊語意、還原已清除姓名、直接
+down migration 或修改 Prisma migration history。舊的
+[`runbooks/subscriber-rollback.md`](runbooks/subscriber-rollback.md) 僅保留為初版建表歷史，不適用此生命週期 migration。
 
 ---
 
@@ -701,7 +739,7 @@ NEXT_PUBLIC_UPLOAD_BASE_URL=https://uploads.yourdomain.com
 
 ### PR 卡在「一直檢查中」/ `BLOCKED`
 必要 status check 名稱與 CI 矩陣不符（見上方 Branch Protection 段）。修正 ruleset 的
-check 名為 4 個 Node 22 矩陣名即可。個人 repo 無人 approve 時 `gh pr merge <PR> --admin --merge`。
+check 名須涵蓋四個 Node 22 矩陣名稱、整合測試及 E2E 合併報告。個人 repo 無人 approve 時 `gh pr merge <PR> --admin --merge`。
 
 ### `deploy.sh` 報 `network ... has active endpoints`
 `docker-compose down` 移不掉網路，因為有**孤兒容器**（早期手動建立、缺 compose 標籤，

@@ -1,56 +1,63 @@
+import { cuid, error, flag, requiredText, text } from "@/lib/validations/fields";
+import { slugSchema } from "./slug.schema";
 import { PostStatus } from "@prisma/client";
 import { z } from "zod";
+
+/** 舊 API 允許省略秒數，補秒只用於驗證，輸出保留原字串。 */
+const isoTimestamp = z.iso.datetime();
+const timestamp = text.refine(value =>
+  isoTimestamp.safeParse(value.replace(/(T\d{2}:\d{2})Z$/, "$1:00Z")).success, "Invalid datetime");
 
 /**
  * 文章資料庫 Schema (Zod)
  * 定義了文章的核心欄位與驗證規則
  */
 export const postSchema = z.object({
-  slug: z.string().min(1),
-  title: z.string().min(1),
-  excerpt: z.string().min(1),
-  content: z.string().min(1),
-  coverImage: z.string().nullable().optional(),
-  readingTime: z.string().nullable().optional(),
-  featured: z.boolean().optional(),
-  allowRawHtml: z.boolean().optional(),
-  showRawHtmlToc: z.boolean().optional(),
-  status: z.nativeEnum(PostStatus).optional(),
-  publishedAt: z.date().nullable().optional(),
-  seoTitle: z.string().nullable().optional(),
-  seoDescription: z.string().nullable().optional(),
-  ogImage: z.string().nullable().optional(),
-  authorId: z.string().cuid().nullable().optional(),
-  categoryIds: z.array(z.string().cuid()).optional(),
-  tagIds: z.array(z.string().cuid()).optional(),
+  slug: slugSchema,
+  title: requiredText(),
+  excerpt: requiredText(),
+  content: requiredText(),
+  coverImage: text.nullable().optional(),
+  readingTime: text.nullable().optional(),
+  featured: flag.optional(),
+  allowRawHtml: flag.optional(),
+  showRawHtmlToc: flag.optional(),
+  status: z.enum(PostStatus, { error }).optional(),
+  publishedAt: z.date({ error }).nullable().optional(),
+  seoTitle: text.nullable().optional(),
+  seoDescription: text.nullable().optional(),
+  ogImage: text.nullable().optional(),
+  authorId: cuid.nullable().optional(),
+  categoryIds: z.array(cuid, { error }).optional(),
+  tagIds: z.array(cuid, { error }).optional(),
   // 樂觀鎖 token：前端載入文章時的 updatedAt，用於偵測並行更新衝突。
-  expectedUpdatedAt: z.date().nullable().optional(),
-});
+  expectedUpdatedAt: z.date({ error }).nullable().optional(),
+}, { error });
 
 /**
  * API 專用 schema：publishedAt 接受 ISO 字串或 null
  */
 export const postApiSchema = z.object({
-  slug: z.string().min(1, "Slug 不能為空"),
-  title: z.string().min(1, "標題不能為空"),
-  excerpt: z.string().min(1, "摘要不能為空"),
-  content: z.string().min(1, "內容不能為空"),
-  coverImage: z.string().nullable().optional(),
-  readingTime: z.string().nullable().optional(),
-  featured: z.boolean().optional(),
-  allowRawHtml: z.boolean().optional(),
-  showRawHtmlToc: z.boolean().optional(),
-  status: z.nativeEnum(PostStatus).optional(),
-  publishedAt: z.string().datetime().nullable().optional(),
-  seoTitle: z.string().nullable().optional(),
-  seoDescription: z.string().nullable().optional(),
-  ogImage: z.string().nullable().optional(),
-  authorId: z.string().cuid().nullable().optional(),
-  categoryIds: z.array(z.string().cuid()).optional(),
-  tagIds: z.array(z.string().cuid()).optional(),
+  slug: slugSchema,
+  title: requiredText(1, "標題不能為空"),
+  excerpt: requiredText(1, "摘要不能為空"),
+  content: requiredText(1, "內容不能為空"),
+  coverImage: text.nullable().optional(),
+  readingTime: text.nullable().optional(),
+  featured: flag.optional(),
+  allowRawHtml: flag.optional(),
+  showRawHtmlToc: flag.optional(),
+  status: z.enum(PostStatus, { error }).optional(),
+  publishedAt: timestamp.nullable().optional(),
+  seoTitle: text.nullable().optional(),
+  seoDescription: text.nullable().optional(),
+  ogImage: text.nullable().optional(),
+  authorId: cuid.nullable().optional(),
+  categoryIds: z.array(cuid, { error }).optional(),
+  tagIds: z.array(cuid, { error }).optional(),
   // 樂觀鎖 token（ISO 字串）：前端載入文章時的 updatedAt。
-  updatedAt: z.string().datetime().nullable().optional(),
-});
+  updatedAt: timestamp.nullable().optional(),
+}, { error });
 
 export type PostApiInput = z.infer<typeof postApiSchema>;
 
@@ -60,21 +67,23 @@ export type PostApiInput = z.infer<typeof postApiSchema>;
  * 非布林值會產生 validation error（而非被 truthy/falsy 靜默 coercion），符合匯入規格。
  */
 export const importPostSchema = z.object({
-  slug: z.string().min(1, "slug 不能為空"),
-  title: z.string().min(1, "標題不能為空"),
-  excerpt: z.string().min(1, "摘要不能為空"),
-  content: z.string().min(1, "內容不能為空"),
-  coverImage: z.string().nullable().optional(),
-  readingTime: z.string().nullable().optional(),
-  featured: z.boolean().optional(),
-  status: z.string().optional(),
-  publishedAt: z.string().nullable().optional(),
-  seoTitle: z.string().nullable().optional(),
-  seoDescription: z.string().nullable().optional(),
-  ogImage: z.string().nullable().optional(),
-  allowRawHtml: z.boolean().optional(),
-  showRawHtmlToc: z.boolean().optional(),
-});
+  slug: slugSchema,
+  categories: z.array(slugSchema, { error }).optional(),
+  tags: z.array(slugSchema, { error }).optional(),
+  title: requiredText(1, "標題不能為空"),
+  excerpt: requiredText(1, "摘要不能為空"),
+  content: requiredText(1, "內容不能為空"),
+  coverImage: text.nullable().optional(),
+  readingTime: text.nullable().optional(),
+  featured: flag.optional(),
+  status: text.optional(),
+  publishedAt: text.nullable().optional(),
+  seoTitle: text.nullable().optional(),
+  seoDescription: text.nullable().optional(),
+  ogImage: text.nullable().optional(),
+  allowRawHtml: flag.optional(),
+  showRawHtmlToc: flag.optional(),
+}, { error });
 
 export type ImportPostInput = z.infer<typeof importPostSchema>;
 

@@ -65,7 +65,7 @@ npm run db:migrate:dev -- --name add_view_count
 ```
 
 這會：
-1. 產生 `prisma/migrations/YYYYMMDDHHMMSS_add_view_count/migration.sql`
+1. 產生 `prisma/migrations/<時間戳記>_add_view_count/migration.sql`
 2. 自動執行 migration
 3. 重新生成 Prisma Client
 

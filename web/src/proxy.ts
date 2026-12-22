@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import type { NextRequest } from "next/server";
 import { authEnv } from "@/env.auth";
+import { getClientIp } from "@/lib/client-ip";
 import { normalizeRoutePattern } from "@/lib/rate-limit-key";
 
 const protectedPaths = ["/admin"];
@@ -61,13 +62,15 @@ function rateLimit(key: string) {
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // `/home/*` 只是 `/` 的 rewrite 目的（ADR-0008），直接請求改寫到不存在的路徑回 404。
+  // rewrite 在 proxy 之後套用，所以經 `/` 進來的請求不受影響。
+  if (pathname.startsWith("/home/")) {
+    return NextResponse.rewrite(new URL("/_internal-route", req.url));
+  }
+
   // Rate limiting for API routes
   if (pathname.startsWith("/api/")) {
-    const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown";
-    const key = `${ip}:${normalizeRoutePattern(pathname)}`;
+    const key = `${getClientIp(req.headers)}:${normalizeRoutePattern(pathname)}`;
     if (!rateLimit(key)) {
       return NextResponse.json(
         { success: false, message: "Too many requests" },
@@ -93,5 +96,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/:path*"],
+  matcher: ["/admin/:path*", "/api/:path*", "/home/:path*"],
 };

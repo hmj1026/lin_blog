@@ -34,7 +34,7 @@ describe("API: /api/posts", () => {
   describe("GET", () => {
     it("returns published posts", async () => {
       const mockPosts = [{ id: "1", title: "Test" }];
-      (postsQueries.listPublishedPosts as any).mockResolvedValue(mockPosts);
+      (postsQueries.listPublishedPosts as any).mockResolvedValue([{ ...mockPosts[0], author: { name: "私人帳號", email: "a@example.com" }, authorId: "u1" }]);
 
       const response = await GET();
       const json = await response.json();

@@ -45,29 +45,12 @@ describe("url utils", () => {
     });
   });
 
-  describe("getPostUrl", () => {
-    beforeEach(() => {
-      vi.resetModules();
-    });
-
-    afterEach(() => {
-      vi.unstubAllEnvs();
-    });
-
-    it("generates correct post URL", async () => {
-      vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.com");
-      vi.stubEnv("NODE_ENV", "production");
-      
-      const { getPostUrl } = await import("@/lib/utils/url");
-      expect(getPostUrl("my-post")).toBe("https://example.com/blog/my-post");
-    });
-
-    it("handles slugs with special characters", async () => {
-      vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.com");
-      vi.stubEnv("NODE_ENV", "production");
-      
-      const { getPostUrl } = await import("@/lib/utils/url");
-      expect(getPostUrl("我的文章")).toBe("https://example.com/blog/我的文章");
-    });
+  it.each([
+    ["postPath", "/blog/"],
+    ["categoryPath", "/category/"],
+    ["tagPath", "/tag/"],
+  ] as const)("%s 編碼代稱，讓含斜線、問號或中文的網址可以開啟", async (name, prefix) => {
+    const urls = await import("@/lib/utils/url");
+    expect(urls[name]("a/b?c 中文")).toBe(`${prefix}a%2Fb%3Fc%20%E4%B8%AD%E6%96%87`);
   });
 });

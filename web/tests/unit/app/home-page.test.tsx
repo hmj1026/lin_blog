@@ -1,7 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import Home from "@/app/(frontend)/page";
+import HomeView, { generateStaticParams } from "@/app/(frontend)/home/[view]/page";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+}));
+
+/** 以 rewrite 目的路徑的參數呈現首頁。 */
+const Home = (view = "index") => HomeView({ params: Promise.resolve({ view }) });
 
 // Mock dependencies
 vi.mock("@/lib/server-queries", () => ({
@@ -33,8 +42,8 @@ vi.mock("@/components/section-header", () => ({
   SectionHeader: ({ title }: any) => <div>{title}</div>,
 }));
 
-vi.mock("@/components/newsletter-form", () => ({
-  NewsletterForm: () => <div>NewsletterForm</div>,
+vi.mock("@/components/newsletter-acquisition", () => ({
+  NewsletterAcquisition: () => <div>NewsletterAcquisition</div>,
 }));
 
 const mockSettings = {
@@ -69,6 +78,21 @@ describe("Home Page", () => {
     (postsQueries.listActiveCategories as any).mockResolvedValue(mockCategories);
   });
 
+  it("不在 build 預先產生首頁", async () => {
+    expect(await generateStaticParams()).toEqual([]);
+  });
+
+  it("index 以外的參數是 404，且不讀取資料", async () => {
+    await expect(Home("other")).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(postsQueries.listPublishedPosts).not.toHaveBeenCalled();
+  });
+
+  it("讀取失敗時拋錯，不呈現空白首頁", async () => {
+    (postsQueries.listPublishedPosts as any).mockRejectedValue(new Error("db down"));
+
+    await expect(Home()).rejects.toThrow("db down");
+  });
+
   it("renders hero section and content", async () => {
     const ui = await Home();
     render(ui);
@@ -93,5 +117,12 @@ describe("Home Page", () => {
 
     expect(screen.getByText("Categories")).toBeInTheDocument();
     expect(screen.getByText("Tech")).toBeInTheDocument();
+  });
+
+  it("delegates newsletter visibility and availability to the global acquisition boundary", async () => {
+    const ui = await Home();
+    render(ui);
+
+    expect(screen.getByText("NewsletterAcquisition")).toBeInTheDocument();
   });
 });

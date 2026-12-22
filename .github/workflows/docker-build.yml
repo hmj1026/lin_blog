@@ -17,6 +17,8 @@ on:
       - "docker-compose.yml"
       - "docker-compose.verify.yml"
       - ".github/workflows/docker-build.yml"
+      - "scripts/scan-image.sh"
+      - "scripts/image-scan-report*.mjs"
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +35,10 @@ env:
 jobs:
   # 先執行 CI 檢查
   ci:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/ci.yml
 
   # PR gate：建置 image 並以隔離 compose 啟動 DB + app，套用 migration、
@@ -43,13 +49,13 @@ jobs:
     if: github.event_name == 'pull_request'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Build image (no push)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./web
           push: false
@@ -59,6 +65,11 @@ jobs:
           platforms: linux/amd64
           build-args: |
             NEXT_PUBLIC_RECAPTCHA_SITE_KEY=pr-verify-not-secret
+
+      - name: Scan image for vulnerabilities
+        run: |
+          node --test scripts/image-scan-report.test.mjs
+          bash scripts/scan-image.sh "lin-blog-pr-verify:${{ github.sha }}"
 
       - name: Start isolated stack, migrate, health, smoke
         run: |
@@ -84,8 +95,11 @@ jobs:
           EOF
           COMPOSE="docker compose -p lin-blog-pr-verify -f docker-compose.yml -f docker-compose.verify.yml -f /tmp/image-override.yml --env-file /tmp/verify-env.txt"
           $COMPOSE up -d
+          # 比照 deploy.sh：容器先啟動、稍後才 migrate。此時首頁可能回 500，最後仍須 healthy。
+          sleep 5
+          echo "migration 前 / → $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3200/ || true)"
           docker exec lin-blog-pr-verify_app node node_modules/prisma/build/index.js migrate deploy
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             st=$(docker inspect --format '{{.State.Health.Status}}' lin-blog-pr-verify_app)
             [ "$st" = "healthy" ] && break
             [ "$st" = "unhealthy" ] && { docker logs --tail 100 lin-blog-pr-verify_app; exit 1; }
@@ -97,27 +111,35 @@ jobs:
           [ "$code" = "307" ] || [ "$code" = "302" ] || { echo "anon /admin expected redirect, got $code"; exit 1; }
           code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3200/api/admin/subscribers)
           [ "$code" = "401" ] || { echo "anon protected API expected 401, got $code"; exit 1; }
+          # 公開頁快取只有正式映像能驗證（ADR-0008）；腳本會寫入測試資料並重啟 app。
+          VERIFY_BASE_URL=http://127.0.0.1:3200 \
+          VERIFY_APP_CONTAINER=lin-blog-pr-verify_app \
+          VERIFY_DB_CONTAINER=lin-blog-pr-verify_db \
+          VERIFY_DB_USER=verify \
+          VERIFY_DB_NAME=lin_blog_verify \
+          CRON_SECRET=pr-verify-cron-not-secret \
+            node web/scripts/verify-public-cache.mjs \
+            || { docker logs --tail 100 lin-blog-pr-verify_app; exit 1; }
           $COMPOSE down -v
 
   build-and-push:
     name: Build and Push
     runs-on: ubuntu-latest
     needs: [ci]  # 等待 CI 通過
-    # 僅在 push 到 main 時才建置（排除 PR）
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: needs.ci.result == 'success' && needs.ci.outputs.verified == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
       packages: write
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -125,7 +147,7 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
@@ -154,11 +176,12 @@ jobs:
             echo "::warning::Build secrets empty (will be inlined as empty strings):$missing"
           fi
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
+      # 先載入本機、掃描通過後才推送同一個映像；不重新建置，避免推送內容與掃描內容不同。
+      - name: Build Docker image (load, not pushed yet)
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
         with:
           context: ./web
-          push: true
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -170,3 +193,17 @@ jobs:
             NEXT_PUBLIC_GTM_ID=${{ secrets.NEXT_PUBLIC_GTM_ID }}
             NEXT_PUBLIC_FB_PIXEL_ID=${{ secrets.NEXT_PUBLIC_FB_PIXEL_ID }}
             NEXT_PUBLIC_RECAPTCHA_SITE_KEY=${{ secrets.NEXT_PUBLIC_RECAPTCHA_SITE_KEY }}
+
+      - name: Scan image for vulnerabilities
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: bash scripts/scan-image.sh "$(head -n 1 <<<"$TAGS")"
+
+      - name: Push scanned image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          [ -n "$TAGS" ] || { echo "::error::沒有可推送的標籤"; exit 1; }
+          while IFS= read -r tag; do
+            docker push "$tag"
+          done <<<"$TAGS"

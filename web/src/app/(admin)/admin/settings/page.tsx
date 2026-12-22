@@ -16,7 +16,7 @@ export default async function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="font-display text-3xl text-primary">站點設定</h1>
-      <SiteSettingsForm initialSettings={settings} />
+      <SiteSettingsForm initialSettings={settings} canUpload={await roleHasPermission(session.user.roleId, "uploads:write")} />
     </div>
   );
 }

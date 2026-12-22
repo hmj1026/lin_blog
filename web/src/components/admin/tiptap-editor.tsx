@@ -3,8 +3,6 @@
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import ImageResize from "tiptap-extension-resize-image";
-import Link from "@tiptap/extension-link";
-import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -75,18 +73,18 @@ export function TiptapEditor({ value, onChange }: Props) {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
+      // StarterKit v3 已內含 link 與 underline，只在這裡設定，避免重複註冊
       StarterKit.configure({
         heading: { levels: [2, 3] },
-      }),
-      Link.configure({
-        openOnClick: false,
-        autolink: true,
-        linkOnPaste: true,
+        link: {
+          openOnClick: false,
+          autolink: true,
+          linkOnPaste: true,
+        },
       }),
       ImageResize.configure({
         allowBase64: true,
       }),
-      Underline,
       TextAlign.configure({
         types: ["heading", "paragraph"],
       }),

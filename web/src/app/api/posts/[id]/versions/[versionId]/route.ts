@@ -2,6 +2,7 @@ import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { getSession } from "@/lib/auth";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type RouteContext = { params: Promise<{ id: string; versionId: string }> };
 
@@ -49,5 +50,6 @@ export async function POST(request: Request, context: RouteContext) {
     return jsonError(restored.error === "post-not-found" ? "文章不存在" : "版本不存在", 404);
   }
 
+  revalidatePublicContent("post.version_restored");
   return jsonOk({ message: "已還原到選定版本" });
 }

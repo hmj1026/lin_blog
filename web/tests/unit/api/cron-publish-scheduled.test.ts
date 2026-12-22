@@ -2,17 +2,19 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("@/env", () => ({ env: { CRON_SECRET: "test-cron-secret" } }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock("@/modules/posts", () => ({
-  postsUseCases: { publishScheduledPosts: vi.fn().mockResolvedValue({ count: 0, published: [] }) },
-}));
-vi.mock("@/modules/audit", () => ({
-  auditUseCases: { purgeExpiredAuditEvents: vi.fn().mockResolvedValue(0) },
+vi.mock("@/modules/maintenance", () => ({
+  maintenanceOrchestrator: {
+    run: vi.fn().mockResolvedValue({
+      counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
+      published: [],
+      failedJobs: [],
+    }),
+  },
 }));
 
 import { GET, POST } from "@/app/api/cron/publish-scheduled/route";
 import { env } from "@/env";
-import { postsUseCases } from "@/modules/posts";
-import { auditUseCases } from "@/modules/audit";
+import { maintenanceOrchestrator } from "@/modules/maintenance";
 
 function req(auth?: string) {
   const headers = new Headers();
@@ -52,47 +54,62 @@ describe("cron publish-scheduled auth (fail-closed)", () => {
   });
 });
 
-describe("cron publish-scheduled state transition", () => {
+describe("cron maintenance execution", () => {
   beforeEach(() => {
     (env as any).CRON_SECRET = "test-cron-secret";
-    (postsUseCases.publishScheduledPosts as any).mockClear();
+    vi.mocked(maintenanceOrchestrator.run).mockReset();
+    vi.mocked(maintenanceOrchestrator.run).mockResolvedValue({
+      counts: { published: 0, auditPurged: 0, pendingPurged: 0, credentialsCleared: 0, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
+      published: [],
+      failedJobs: [],
+    });
   });
 
-  it("publishes due scheduled posts and reports the count", async () => {
-    (postsUseCases.publishScheduledPosts as any).mockResolvedValueOnce({
-      count: 2,
+  it("returns aggregate counts for all maintenance jobs", async () => {
+    vi.mocked(maintenanceOrchestrator.run).mockResolvedValueOnce({
+      counts: { published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
       published: [
-        { id: "p1", slug: "a", publishedAt: new Date("2024-01-01") },
-        { id: "p2", slug: "b", publishedAt: new Date("2024-01-02") },
+        { id: "post-1", slug: "first-post", publishedAt: new Date("2026-09-05T12:00:00.000Z") },
+        { id: "post-2", slug: "second-post", publishedAt: new Date("2026-09-05T12:05:00.000Z") },
       ],
+      failedJobs: [],
     });
 
     const res = await GET(req("Bearer test-cron-secret"));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
-    expect(body.published).toHaveLength(2);
-    expect(body.message).toContain("2");
+    expect(body.maintenance).toEqual({
+      published: 2,
+      auditPurged: 3,
+      pendingPurged: 4,
+      credentialsCleared: 5, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0,
+    });
+    expect(body.failedJobs).toEqual([]);
+    expect(body.published).toEqual([
+      { id: "post-1", slug: "first-post", scheduledAt: "2026-09-05T12:00:00.000Z" },
+      { id: "post-2", slug: "second-post", scheduledAt: "2026-09-05T12:05:00.000Z" },
+    ]);
   });
 
-  it("每次授權執行都獨立清除逾期稽核事件（與事件寫入解耦）", async () => {
-    (auditUseCases.purgeExpiredAuditEvents as any).mockClear();
+  it("每次授權執行都呼叫單一 maintenance orchestrator", async () => {
     const res = await GET(req("Bearer test-cron-secret"));
     expect(res.status).toBe(200);
-    expect(auditUseCases.purgeExpiredAuditEvents).toHaveBeenCalledTimes(1);
+    expect(maintenanceOrchestrator.run).toHaveBeenCalledTimes(1);
   });
 
-  it("is a no-op when there are no due posts", async () => {
-    (postsUseCases.publishScheduledPosts as any).mockResolvedValueOnce({
-      count: 0,
+  it("reports isolated job failures without exposing error details", async () => {
+    vi.mocked(maintenanceOrchestrator.run).mockResolvedValueOnce({
+      counts: { published: 0, auditPurged: 1, pendingPurged: 2, credentialsCleared: 3, deliveryPurged: 0, previewsPurged: 0, deliveryAccepted: 0 },
       published: [],
+      failedJobs: ["scheduled-posts"],
     });
 
     const res = await GET(req("Bearer test-cron-secret"));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(500);
     const body = await res.json();
-    expect(body.published).toEqual([]);
-    expect(body.message).toBe("No scheduled posts to publish");
-    expect(postsUseCases.publishScheduledPosts).toHaveBeenCalledTimes(1);
+    expect(body.success).toBe(false);
+    expect(body.failedJobs).toEqual(["scheduled-posts"]);
+    expect(JSON.stringify(body)).not.toContain("error");
   });
 });

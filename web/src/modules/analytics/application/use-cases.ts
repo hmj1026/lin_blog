@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { loadPage } from "@/lib/pagination-utils";
 import type { AnalyticsRepository, ListPostViewEventsFilter } from "./ports";
 import {
   buildAnalyticsDateRange,
@@ -137,7 +137,6 @@ export function createAnalyticsUseCases(deps: {
       page?: number;
       pageSize?: number;
     }) => {
-      const page = clampInt(params.page ?? 1, 1, 10_000);
       const pageSize = clampInt(params.pageSize ?? 50, 1, MAX_PAGE_SIZE);
 
       const filter: ListPostViewEventsFilter = {
@@ -153,14 +152,9 @@ export function createAnalyticsUseCases(deps: {
         refererContains: params.referer?.trim() ? params.referer.trim() : undefined,
       };
 
-      let result = await deps.analytics.listPostViewEvents({ filter, page, pageSize });
-      // 請求頁碼可能超過篩選縮減後的總頁數，此時以實際最後一頁重查，
-      // 避免回傳空列表且分頁元件無法導回（同 posts.listForAdmin 的處理）。
-      const totalPages = computeTotalPages(result.total, pageSize);
-      if (resolveOverflowPage({ itemCount: result.events.length, total: result.total, page, totalPages }) !== null) {
-        result = await deps.analytics.listPostViewEvents({ filter, page: totalPages, pageSize });
-      }
-      return result;
+      return loadPage({ page: params.page, pageSize }, (page) =>
+        deps.analytics.listPostViewEvents({ filter, page, pageSize })
+      );
     },
   };
 }

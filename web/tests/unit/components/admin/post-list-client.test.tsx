@@ -46,6 +46,13 @@ describe("PostListClient", () => {
     fetchMock.mockReset();
   });
 
+  it("文章列表表格放在可鍵盤捲動的具名區域", () => {
+    render(<PostListClient posts={mockPosts as any} />);
+    const region = screen.getByRole("region", { name: "文章列表資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
   it("renders posts", () => {
     render(<PostListClient posts={mockPosts as any} />);
     expect(screen.getByText("Post One")).toBeInTheDocument();
@@ -215,8 +222,7 @@ describe("PostListClient", () => {
       ok: true,
       json: async () => ({
         success: true,
-        count: 1,
-        results: [{ id: "1", ok: true }, { id: "2", ok: false }],
+        data: { message: "已發佈 1 篇文章", count: 1, results: [{ id: "1", ok: true }, { id: "2", ok: false }] },
       }),
     });
     render(<PostListClient posts={mockPosts as any} />);
@@ -237,11 +243,14 @@ describe("PostListClient", () => {
       ok: true,
       json: async () => ({
         success: true,
-        count: 1,
-        results: [
-          { id: "1", ok: false, error: "not-applicable" },
-          { id: "2", ok: true },
-        ],
+        data: {
+          message: "已發佈 1 篇文章",
+          count: 1,
+          results: [
+            { id: "1", ok: false, error: "not-applicable" },
+            { id: "2", ok: true },
+          ],
+        },
       }),
     });
     render(<PostListClient posts={mockPosts as any} />);

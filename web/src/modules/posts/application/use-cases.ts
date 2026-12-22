@@ -4,7 +4,7 @@ import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { tagSchema } from "@/lib/validations/tag.schema";
-import { isPostStatus, isReadablePost, normalizeSlug } from "../domain";
+import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug } from "../domain";
 import type { AdminPostListParams, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
 
 export type PostsUseCases = ReturnType<typeof createPostsUseCases>;
@@ -164,7 +164,8 @@ export function createPostsUseCases(deps: {
       // 未提供時退回目前資料庫值（僅保證原子性）。
       const expectedUpdatedAt = data.expectedUpdatedAt ?? current.updatedAt;
 
-      return deps.posts.updateWithVersion({
+      const nextStatus = data.status ?? "DRAFT";
+      const result = await deps.posts.updateWithVersion({
         id,
         expectedUpdatedAt,
         version: {
@@ -185,7 +186,7 @@ export function createPostsUseCases(deps: {
           coverImage: data.coverImage,
           readingTime: data.readingTime,
           featured: data.featured ?? false,
-          status: data.status ?? "DRAFT",
+          status: nextStatus,
           publishedAt: data.publishedAt,
           seoTitle: data.seoTitle ?? null,
           seoDescription: data.seoDescription ?? null,
@@ -195,6 +196,8 @@ export function createPostsUseCases(deps: {
           tagIds: data.tagIds ?? null,
         },
       });
+      // 是否影響公開頁由呼叫端決定要不要讓快取失效
+      return result.ok ? { ...result, affectsPublic: changeAffectsPublicSite(current.status, nextStatus) } : result;
     },
     removePost: (id: string) => deps.posts.softDelete(id),
     restorePost: (id: string) => deps.posts.restore(id),
@@ -285,7 +288,7 @@ export function createPostsUseCases(deps: {
           const label = (rawPost as { slug?: string; title?: string }).slug
             || (rawPost as { slug?: string; title?: string }).title
             || "unknown";
-          results.errors.push(`文章驗證失敗: ${label} - ${parsed.error.errors[0]?.message ?? "invalid"}`);
+          results.errors.push(`文章驗證失敗: ${label} - ${parsed.error.issues[0]?.message ?? "invalid"}`);
           continue;
         }
         const p = parsed.data;

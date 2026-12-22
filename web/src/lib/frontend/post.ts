@@ -1,3 +1,4 @@
+import { publicAuthor } from "./site-identity";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
 export type PostWithRelations = {
@@ -15,8 +16,8 @@ export type PostWithRelations = {
   showRawHtmlToc?: boolean;
   publishedAt: Date | null;
   createdAt: Date;
-  categories: Array<{ name: string; deletedAt: Date | null }>;
-  tags: Array<{ name: string; deletedAt: Date | null }>;
+  categories: Array<{ name: string }>;
+  tags: Array<{ name: string }>;
   author: { name: string | null } | null;
 };
 
@@ -28,7 +29,7 @@ export type FrontendPost = {
   tags: string[];
   date: string;
   readingTime: string;
-  author: { name: string; title?: string | null; initials?: string | null; tone?: "amber" | "teal" | "blue" | "rose" | null };
+  author: { name: string; avatar?: string | null; title?: string | null; initials?: string | null; tone?: "amber" | "teal" | "blue" | "rose" | null };
   hero: string;
   featured?: boolean;
   allowRawHtml: boolean;
@@ -46,10 +47,9 @@ function formatDate(value: Date | null | undefined) {
   return new Date(value).toISOString().slice(0, 10);
 }
 
-export function toFrontendPost(post: PostWithRelations): FrontendPost {
-  const categories = post.categories.filter((category) => category.deletedAt == null);
-  const tags = Array.from(new Set(post.tags.filter((tag) => tag.deletedAt == null).map((tag) => tag.name)));
-  const category = categories[0]?.name ?? "未分類";
+export function toFrontendPost(post: PostWithRelations, settings?: Parameters<typeof publicAuthor>[0]): FrontendPost {
+  const tags = Array.from(new Set(post.tags.map((tag) => tag.name)));
+  const category = post.categories[0]?.name ?? "未分類";
   const hero = post.coverImage ?? "/images/hero-community.svg";
 
   return {
@@ -60,7 +60,7 @@ export function toFrontendPost(post: PostWithRelations): FrontendPost {
     tags,
     date: formatDate(post.publishedAt ?? post.createdAt),
     readingTime: post.readingTime ?? "",
-    author: { name: post.author?.name ?? "Lin Blog" },
+    author: publicAuthor(settings),
     hero,
     featured: post.featured,
     allowRawHtml: post.allowRawHtml ?? false,
@@ -92,7 +92,6 @@ export type PostByIdResponse = {
   ogImage: string | null;
   createdAt: Date;
   updatedAt: Date;
-  author: { id: string; name: string | null } | null; // NO email, NO password
   categories: Array<{ id: string; slug: string; name: string }>;
   tags: Array<{ id: string; slug: string; name: string }>;
 };
@@ -116,7 +115,6 @@ export function toPostByIdResponse(post: PostRecord): PostByIdResponse {
     ogImage: post.ogImage,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
-    author: post.author ? { id: post.author.id, name: post.author.name } : null,
     categories: post.categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name })),
     tags: post.tags.map((t) => ({ id: t.id, slug: t.slug, name: t.name })),
   };

@@ -211,20 +211,47 @@ Public-facing content pages SHALL use Incremental Static Regeneration
 the revalidation window are served from cache instead of re-querying the
 database on every request.
 
-#### Scenario: Home, blog list, post detail, category and tag pages are cached
-- **GIVEN** a visitor requests the home page, blog list, a post detail
-  page, a category page, or a tag page
+#### Scenario: Home, post detail, category and tag pages are cached
+- **GIVEN** a visitor requests the home page, a post detail page, a
+  category page, or a tag page
 - **WHEN** the page has already been rendered within its revalidation
   window
 - **THEN** the system SHALL serve the cached render instead of
   re-executing the page's data-fetching logic against the database
+- **AND** the cached HTML SHALL NOT contain any signed-in user's identity
+  or admin links
+
+#### Scenario: Blog list remains dynamic
+- **GIVEN** the blog list page reads its pagination and filters from the
+  query string
+- **WHEN** a visitor requests it
+- **THEN** the system SHALL render it dynamically per request
+
+#### Scenario: Content changes invalidate cached pages immediately
+- **GIVEN** public pages are cached
+- **WHEN** an authorized mutation or the scheduled publish job changes
+  public content
+- **THEN** the next request to any cached public page SHALL reflect the
+  change
+- **AND** saving a draft that stays a draft SHALL NOT invalidate the cache
 
 #### Scenario: Content becomes visible again after the revalidation window
 - **GIVEN** a cached public page has passed its revalidation window
 - **WHEN** a new request arrives
 - **THEN** the system SHALL regenerate the page in the background (or on
   next request) and SHALL reflect content changes made since the last
-  render within a bounded, documented time window
+  render within a bounded, documented time window: about 60 seconds for
+  pages receiving traffic and at most 300 seconds for idle pages
+  (`revalidate = 60`, `expireTime = 300`), plus up to 5 minutes of
+  browser-side router caching during in-site navigation
+
+#### Scenario: Failed reads are not cached
+- **GIVEN** the database is unavailable while a cached page is generated
+- **WHEN** the page's primary content cannot be read
+- **THEN** the system SHALL fail the generation instead of caching
+  fallback content
+- **AND** reader-discovery lists and the newsletter form MAY keep their
+  isolated degraded states for at most one revalidation window
 
 #### Scenario: Draft preview does not block caching of published content
 - **GIVEN** the post detail page supports session-based draft preview

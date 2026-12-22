@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 // 對應 openspec/changes/improve-post-authoring-and-raw-html-layout 任務 4.6/4.8、6.4/6.5：
@@ -34,10 +35,9 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
 
       // action bar 仍應在可視區域內（top 落在 viewport 高度範圍內）
       await expect(actionBar).toBeVisible();
-      const box = await actionBar.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.y).toBeGreaterThanOrEqual(0);
-      expect(box!.y).toBeLessThan(900);
+      const { box } = await readBoxes({ box: actionBar });
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeLessThan(900);
 
       // 預覽、儲存、狀態指示仍可被找到且可互動
       await expect(actionBar.getByRole("button", { name: "儲存" })).toBeVisible();
@@ -62,11 +62,20 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
       await expect(settingsRegion).toBeVisible();
 
       // 單欄：main 與 settings 應各自佔滿寬度（settings 不應與 main 並排在同一列）
-      const mainBox = await mainRegion.boundingBox();
-      const settingsBox = await settingsRegion.boundingBox();
-      expect(mainBox).not.toBeNull();
-      expect(settingsBox).not.toBeNull();
-      expect(settingsBox!.y).toBeGreaterThanOrEqual(mainBox!.y + mainBox!.height - 1);
+      // 兩個區塊必須取自同一個畫面：編輯器載入期間 main 的高度會變（骨架 → 空 → 編輯器），
+      // 分兩次量測會比較到不同時間點的版面。
+      const { mainBottom, settingsTop } = await page.evaluate(() => {
+        const rect = (testId: string) => {
+          const element = document.querySelector(`[data-testid="${testId}"]`);
+          if (!element) throw new Error(`找不到 ${testId}`);
+          return element.getBoundingClientRect();
+        };
+        return {
+          mainBottom: rect("post-form-main").bottom,
+          settingsTop: rect("post-form-settings").top,
+        };
+      });
+      expect(settingsTop).toBeGreaterThanOrEqual(mainBottom - 1);
 
       // 無水平捲動
       const hasNoHorizontalScroll = await page.evaluate(() => {

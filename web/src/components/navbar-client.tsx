@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { useAdminEntry } from "@/hooks/use-admin-entry";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -79,14 +80,13 @@ function SearchInput() {
 
 export function NavbarClient({
   navItems,
-  adminUser,
   siteInfo,
 }: {
   navItems: NavItem[];
-  adminUser: null | { email: string; roleName: string };
-  siteInfo?: { siteName?: string; tagline?: string };
+  siteInfo?: { brandLogo?: string | null; siteName?: string; tagline?: string };
 }) {
   const [open, setOpen] = useState(false);
+  const adminUser = useAdminEntry();
   const adminInitial = adminUser?.email?.[0]?.toUpperCase() ?? "";
   const roleLabel = adminUser?.roleName?.trim() || "管理者";
   const navGap = adminUser ? "gap-6" : "gap-8";
@@ -96,7 +96,7 @@ export function NavbarClient({
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-card backdrop-blur dark:bg-base-50">
       <div className="section-shell flex items-center justify-between py-4">
         <Link href="/" aria-label="返回首頁">
-          <Logo siteName={siteInfo?.siteName} tagline={siteInfo?.tagline} />
+          <Logo brandLogo={siteInfo?.brandLogo} siteName={siteInfo?.siteName} tagline={siteInfo?.tagline} />
         </Link>
         <nav className={`hidden items-center ${navGap} lg:flex`}>
           {navItems.map((item) => (
@@ -110,20 +110,6 @@ export function NavbarClient({
           </Suspense>
           {/* 主題切換 */}
           <ThemeToggle />
-          {/* TODO: 未來實作後啟用
-          <Link
-            href="#newsletter"
-            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-card transition hover:-translate-y-0.5 hover:bg-brand/90"
-          >
-            訂閱電子報
-          </Link>
-          <Link
-            href="#contact"
-            className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-primary transition hover:border-primary/30 hover:bg-white/60 dark:hover:bg-base-75/60"
-          >
-            與我合作
-          </Link>
-          */}
           {adminUser && (
             <details className="group relative">
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line bg-base-50/80 px-3 py-2 shadow-card transition hover:border-primary/30 hover:bg-white/60 dark:bg-base-100/70 dark:hover:bg-base-75/60 [&::-webkit-details-marker]:hidden">
@@ -216,20 +202,6 @@ export function NavbarClient({
                 </div>
               </div>
             )}
-            {/* TODO: 未來實作後啟用
-            <Link
-              href="#newsletter"
-              className="rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-card text-center"
-            >
-              訂閱電子報
-            </Link>
-            <Link
-              href="#contact"
-              className="rounded-full border border-line px-4 py-3 text-sm font-semibold text-primary text-center"
-            >
-              與我合作
-            </Link>
-            */}
           </div>
         </div>
       )}

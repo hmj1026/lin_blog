@@ -5,6 +5,7 @@ import { postsUseCases } from "@/modules/posts";
 import { getSession } from "@/lib/auth";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -35,7 +36,7 @@ export async function PUT(request: Request, context: Context) {
     const raw = await request.json();
     const parsed = postApiSchema.safeParse(raw);
     if (!parsed.success) {
-      return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
+      return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
 
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);
@@ -45,6 +46,7 @@ export async function PUT(request: Request, context: Context) {
       }
       return jsonError("文章不存在", 404);
     }
+    if (result.affectsPublic) revalidatePublicContent("post.updated");
     return jsonOk({ id: result.id, updatedAt: result.updatedAt.toISOString() });
   } catch (error: unknown) {
     return handleApiError(error);
@@ -62,6 +64,7 @@ export async function PATCH(request: Request, context: Context) {
     // 支援局部更新（如切換 featured）
     if (raw.restore === true) {
       await postsUseCases.restorePost(id);
+      revalidatePublicContent("post.restored");
       await recordAuditEventSafely({ action: "post.restored", resourceType: "post", resourceId: id, summary: {} });
       return jsonOk({ ok: true, restored: true });
     }
@@ -76,6 +79,7 @@ export async function PATCH(request: Request, context: Context) {
         categoryIds: post.categories.map((c) => c.id),
         tagIds: post.tags.map((t) => t.id),
       });
+      if (post.status !== "DRAFT") revalidatePublicContent("post.featured");
       return jsonOk({ ok: true, featured: raw.featured });
     }
     
@@ -92,6 +96,7 @@ export async function DELETE(_req: Request, context: Context) {
   try {
     const { id } = await context.params;
     await postsUseCases.removePost(id);
+    revalidatePublicContent("post.deleted");
     await recordAuditEventSafely({ action: "post.deleted", resourceType: "post", resourceId: id, summary: {} });
     return jsonOk({ ok: true });
   } catch (error: unknown) {

@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db";
+import { afterActiveDelivery } from "@/modules/newsletter/application/delivery-coordination";
+import { assertNoActiveDelivery } from "@/modules/newsletter/delivery-lock";
 import type { SiteSettingsRepository, SiteSettingRecord } from "../../application/ports";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 
@@ -8,6 +10,10 @@ import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/me
 function toRecord(data: {
   showBlogLink: boolean;
   siteName: string | null;
+  authorName: string | null;
+  authorTitle: string | null;
+  authorAvatar: string | null;
+  brandLogo: string | null;
   siteTagline: string | null;
   siteDescription: string | null;
   contactEmail: string | null;
@@ -28,6 +34,11 @@ function toRecord(data: {
   communityTitle: string | null;
   communityDesc: string | null;
   showNewsletter: boolean;
+  newsletterEmailEnabled: boolean;
+  newsletterRetentionDays: number;
+  newsletterDailyLimit: number;
+  newsletterMonthlyLimit: number;
+  newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
   showContact: boolean;
@@ -50,6 +61,10 @@ function toRecord(data: {
   return {
     showBlogLink: data.showBlogLink,
     siteName: data.siteName,
+    authorName: data.authorName,
+    authorTitle: data.authorTitle,
+    authorAvatar: data.authorAvatar,
+    brandLogo: data.brandLogo,
     siteTagline: data.siteTagline,
     siteDescription: data.siteDescription,
     contactEmail: data.contactEmail,
@@ -70,6 +85,11 @@ function toRecord(data: {
     communityTitle: data.communityTitle,
     communityDesc: data.communityDesc,
     showNewsletter: data.showNewsletter,
+    newsletterEmailEnabled: data.newsletterEmailEnabled,
+    newsletterRetentionDays: data.newsletterRetentionDays,
+    newsletterDailyLimit: data.newsletterDailyLimit,
+    newsletterMonthlyLimit: data.newsletterMonthlyLimit,
+    newsletterBackfillDailyLimit: data.newsletterBackfillDailyLimit,
     newsletterTitle: data.newsletterTitle,
     newsletterDesc: data.newsletterDesc,
     showContact: data.showContact,
@@ -105,13 +125,21 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
 
   async upsert(params) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await afterActiveDelivery(() => prisma.$transaction(async (tx) => {
+      if (params.update.newsletterEmailEnabled === false) {
+        await tx.$queryRaw`SELECT "key" FROM "SiteSetting" WHERE "key" = ${params.key} FOR UPDATE`;
+        await assertNoActiveDelivery(tx);
+      }
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [
         params.create.heroImage,
+        params.create.authorAvatar,
+        params.create.brandLogo,
         params.create.aboutContent,
         params.update.heroImage,
+        params.update.authorAvatar,
+        params.update.brandLogo,
         params.update.aboutContent,
       ]);
       return tx.siteSetting.upsert({
@@ -120,6 +148,10 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         key: params.key,
         showBlogLink: params.create.showBlogLink ?? true,
         siteName: params.create.siteName,
+        authorName: params.create.authorName,
+        authorTitle: params.create.authorTitle,
+        authorAvatar: params.create.authorAvatar,
+        brandLogo: params.create.brandLogo,
         siteTagline: params.create.siteTagline,
         siteDescription: params.create.siteDescription,
         contactEmail: params.create.contactEmail,
@@ -140,6 +172,11 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         communityTitle: params.create.communityTitle,
         communityDesc: params.create.communityDesc,
         showNewsletter: params.create.showNewsletter ?? false,
+        newsletterEmailEnabled: params.create.newsletterEmailEnabled ?? false,
+        newsletterRetentionDays: params.create.newsletterRetentionDays,
+        newsletterDailyLimit: params.create.newsletterDailyLimit,
+        newsletterMonthlyLimit: params.create.newsletterMonthlyLimit,
+        newsletterBackfillDailyLimit: params.create.newsletterBackfillDailyLimit,
         newsletterTitle: params.create.newsletterTitle,
         newsletterDesc: params.create.newsletterDesc,
         showContact: params.create.showContact ?? false,
@@ -162,6 +199,10 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
       update: {
         showBlogLink: params.update.showBlogLink,
         siteName: params.update.siteName,
+        authorName: params.update.authorName,
+        authorTitle: params.update.authorTitle,
+        authorAvatar: params.update.authorAvatar,
+        brandLogo: params.update.brandLogo,
         siteTagline: params.update.siteTagline,
         siteDescription: params.update.siteDescription,
         contactEmail: params.update.contactEmail,
@@ -182,6 +223,11 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         communityTitle: params.update.communityTitle,
         communityDesc: params.update.communityDesc,
         showNewsletter: params.update.showNewsletter,
+        newsletterEmailEnabled: params.update.newsletterEmailEnabled,
+        newsletterRetentionDays: params.update.newsletterRetentionDays,
+        newsletterDailyLimit: params.update.newsletterDailyLimit,
+        newsletterMonthlyLimit: params.update.newsletterMonthlyLimit,
+        newsletterBackfillDailyLimit: params.update.newsletterBackfillDailyLimit,
         newsletterTitle: params.update.newsletterTitle,
         newsletterDesc: params.update.newsletterDesc,
         showContact: params.update.showContact,
@@ -202,7 +248,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         aboutShowRawHtmlToc: params.update.aboutShowRawHtmlToc,
       },
       });
-    });
+    }));
     return toRecord(result);
   },
 };

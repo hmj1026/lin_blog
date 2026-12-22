@@ -1,20 +1,23 @@
+import { publicAuthor } from "@/lib/frontend/site-identity";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { getSiteUrl } from "@/lib/utils/url";
+import { getSiteUrl, postPath } from "@/lib/utils/url";
 
 export async function GET() {
   // 站點設定預設值
-  let siteName = "Lin Blog";
+  let siteName = new URL(getSiteUrl()).hostname;
+  let authorName = "";
   let siteDescription = "策略 × 設計 × 社群 - 精選以社群為核心的內容策略、設計實務與營運心法";
   
   // 嘗試從資料庫讀取站點設定
   try {
     const settings = await siteSettingsQueries.getDefault();
     if (settings) {
-      siteName = settings.siteName || siteName;
+      siteName = settings.siteName?.trim() || siteName;
+      authorName = publicAuthor(settings).name;
       siteDescription = settings.siteDescription || siteDescription;
     }
-  } catch {
-    // 使用預設值
+  } catch (error) {
+    console.error("讀取 RSS 設定失敗", error);
   }
   
   const posts = await postsQueries.listPublishedPosts({ take: 20 });
@@ -26,7 +29,7 @@ export async function GET() {
       const pubDate = post.publishedAt
         ? new Date(post.publishedAt).toUTCString()
         : new Date(post.createdAt).toUTCString();
-      const link = `${siteUrl}/blog/${post.slug}`;
+      const link = `${siteUrl}${postPath(post.slug)}`;
       const category = post.categories[0]?.name || "";
 
       return `
@@ -37,7 +40,7 @@ export async function GET() {
       <description><![CDATA[${escapeXml(post.excerpt)}]]></description>
       <pubDate>${pubDate}</pubDate>
       ${category ? `<category><![CDATA[${escapeXml(category)}]]></category>` : ""}
-      ${post.author?.name ? `<author>${escapeXml(post.author.name)}</author>` : ""}
+      ${authorName ? `<author>${escapeXml(authorName)}</author>` : ""}
     </item>`;
     })
     .join("");
@@ -45,9 +48,9 @@ export async function GET() {
   const rss = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>${siteName}</title>
+    <title>${escapeXml(siteName)}</title>
     <link>${siteUrl}</link>
-    <description>${siteDescription}</description>
+    <description>${escapeXml(siteDescription)}</description>
     <language>zh-TW</language>
     <lastBuildDate>${now}</lastBuildDate>
     <atom:link href="${siteUrl}/feed.xml" rel="self" type="application/rss+xml"/>

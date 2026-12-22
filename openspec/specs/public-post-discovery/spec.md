@@ -1,7 +1,7 @@
 # public-post-discovery Specification
 
 ## Purpose
-TBD - created by archiving change add-reader-discovery-and-subscriptions. Update Purpose after archive.
+定義公開文章的安全探索能力，涵蓋站內搜尋、熱門與最新文章查詢、有界分頁、響應式呈現，以及各探索區塊的失敗隔離。
 ## Requirements
 ### Requirement: Public Post Search
 系統 SHALL 提供站內文章搜尋，僅以已發佈且未刪除文章的標題與摘要比對經 trim 的查詢字串，並以
@@ -122,4 +122,3 @@ iframe 的可用寬度，並將探索模組放在內容後方的 responsive grid
 #### Scenario: Discovery controls are keyboard accessible
 - **WHEN** 訪客只使用鍵盤操作搜尋與文章連結
 - **THEN** 所有互動元素皆可依合理順序取得焦點、顯示焦點狀態並提供可存取名稱
-

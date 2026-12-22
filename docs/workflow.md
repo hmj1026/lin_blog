@@ -143,7 +143,7 @@ web/
 npm test
 
 # 執行單一測試檔案
-npm test -- --run tests/unit/your-test.test.ts
+npm test -- --run tests/unit/lib/your-test.test.ts
 
 # TypeScript 類型檢查
 npx tsc --noEmit
@@ -327,7 +327,7 @@ docker-compose pull
 docker-compose up -d
 
 # 5. 執行資料庫遷移（如有需要）
-docker exec blog_app npx prisma migrate deploy
+docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
 ```
 
 ### deploy.sh 腳本
@@ -429,10 +429,10 @@ npm run build
 
 ```bash
 # 查看遷移狀態
-docker exec blog_app npx prisma migrate status
+docker exec blog_app node node_modules/prisma/build/index.js migrate status
 
 # 重置資料庫（僅限開發環境！）
-docker exec blog_app npx prisma migrate reset --force
+docker exec blog_app node node_modules/prisma/build/index.js migrate reset --force
 ```
 
 ---

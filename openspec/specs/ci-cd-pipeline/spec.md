@@ -5,21 +5,21 @@
 ## Requirements
 ### Requirement: Continuous Integration Quality Gate
 系統 SHALL 提供一個 CI workflow,在每個對 `main` 或 `develop` 的 Pull Request,以及
-其他 workflow(如 `docker-build.yml`)以 `workflow_call` 重用呼叫時,執行完整品質
-檢查:ESLint、TypeScript 類型檢查、Vitest 單元測試、Next.js production build。
+其他 workflow(如 `docker-build.yml`)以 `workflow_call` 重用呼叫時,依下列沿用條件決定是否執行完整品質
+檢查:ESLint、TypeScript 類型檢查、Vitest 單元測試、PostgreSQL 整合測試、Next.js production build。
 任一步驟失敗時整個 workflow SHALL 判定為失敗。
 
 Node.js 版本矩陣 SHALL 於所有觸發情境統一為單一版本 **22**(Jod,支援至 2027-04-30),
 作為開發/正式環境的 runtime 基準。Node 20(Iron)已於 2026-04-30 EOL 且
 `engines.node`(`">=22 <25"`)已排除其使用,SHALL 自矩陣移除;`main` 的 branch
-protection required checks SHALL 同步僅綁定 Node 22 命名的檢查(見「Protected Branch
+protection required checks SHALL 同步綁定四項 Node 22 檢查、整合測試及 E2E 合併報告(見「Protected Branch
 Merge Requires Passing CI」)。矩陣輸出 SHALL 保留由 `detect` job 單點控制,以利未來
 新增版本(如 Node 24)時協調式調整。
 
 `docker-build.yml` 的 `push` 觸發 SHALL 套用 `paths` 過濾(`web/**` 與相關 workflow
 檔案),使「僅改文件的 `main` 分支 push」不重建映像、不重跑內部 CI 重用。因 GitHub 明文
 規定「Path filters are not evaluated for pushes of tags.」,`v*.*.*` release tag push
-一定會建置映像、不受 `paths` 影響。`pull_request` 觸發 SHALL NOT 套用 `paths` 過濾,
+一定會建置映像、不受 `paths` 影響。CI 與 E2E 的 `pull_request` 觸發 SHALL NOT 套用 `paths` 過濾,
 因為 `main` 的 branch protection 要求對應的必要狀態檢查一定要產生;若在 `pull_request`
 加 `paths`,不符合路徑的 PR 將無法產生該檢查、永遠卡在 pending 而無法合併。`ci.yml`
 自身無 `push` 觸發(見下段),故無 `ci.yml` push paths。
@@ -33,10 +33,18 @@ CI workflow 自身 SHALL NOT 保留獨立的 `push` 觸發;合併後(post-merge)
 > 於矩陣(受 branch protection context 綁定)。本變更(streamline-ci-workflow-stages)
 > 完成該協調式調整:移除 Node 20、同步更新 branch protection required checks。
 
+PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-build.yml` 建置本機映像並驗證啟動與健康狀態，不推送映像。
+
+推送 main 或版本 tag、同一儲存庫的 main 回併 develop 時，只沿用本庫成功的 Docker push 流程中，由相同 SHA 的 `ci.yml` 實際完成的五項成功檢查（含 PostgreSQL 整合測試）。查無紀錄、API 錯誤或驗證不符均重跑完整 CI。依 [GitHub PR 事件語意](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)，回併比對合併預覽的 `github.sha`，即使來源分支已通過，預覽 SHA 不同仍須重跑。PR 紀錄不能證明來源提交通過。
+
+#### Scenario: 正式映像必須通過品質檢查
+- **WHEN** 查不到完全相同 SHA 的合格紀錄
+- **THEN** 系統 SHALL 執行完整 CI，未通過不得建置或推送正式映像
+
 #### Scenario: Pull request triggers single-version quality gate
 - **GIVEN** 一個對 `main` 或 `develop` 的 Pull Request
 - **WHEN** CI workflow 被觸發
-- **THEN** 系統在 Node 22 上執行 lint、typecheck、unit test 與 build,
+- **THEN** 系統除符合沿用條件的回併外，在 Node 22 上執行 lint、typecheck、unit test、integration test 與 build,
   且不因變更路徑而略過任何步驟
 
 #### Scenario: Reusable CI call runs the same single-version matrix
@@ -90,12 +98,35 @@ CI workflow 自身 SHALL NOT 保留獨立的 `push` 觸發;合併後(post-merge)
 - **WHEN** 開發者在專案根目錄執行 `docker compose up -d --build`
 - **THEN** app 與 postgres 服務成功建置並啟動，app 可透過設定的埠對外服務
 
+### Requirement: Dependency and Supply Chain Checks
+CI SHALL 在每次執行 `ci.yml` 時以獨立 job `Production Dependency Audit` 檢查正式環境依賴，不受 CI 沿用條件影響。未被未到期例外（指定套件與公告、理由、追蹤議題、到期日）涵蓋的 high／critical 公告、過期例外，以及 `npm audit`／registry 失敗或無法辨識的輸出 SHALL 使檢查失敗；moderate 只列出。`docker-build.yml` SHALL 在 PR 映像驗證與推送 GHCR 前掃描映像，有修補版的 CRITICAL SHALL 中止流程，HIGH SHALL 列於 job summary，且推送的映像 SHALL 為掃描過的同一個映像。所有 workflow 的第三方 `uses:` SHALL 固定到完整 commit SHA 並註記版本。
+
+#### Scenario: New advisory in an excepted package
+- **WHEN** 已列例外的套件出現另一則 high／critical 公告
+- **THEN** 依賴弱點檢查失敗
+
+#### Scenario: Fixable critical vulnerability in the image
+- **WHEN** 映像含有可修補的 CRITICAL 弱點
+- **THEN** 流程失敗且映像不推送至 GHCR
+
+### Requirement: Commit Message Checks
+CI SHALL 在 PR 以獨立 job `Commit Messages` 檢查該 PR 新增的每個非合併提交：標題 SHALL 符合 `CONTRIBUTING.md` 第 4 節的格式與 `type` 清單，且 SHALL NOT 包含 AI 工具的署名。已在 `main` 或 `develop` 的提交 SHALL NOT 重新檢查。
+
+#### Scenario: Subject without a type
+- **WHEN** PR 新增的提交標題沒有 `type`，或使用全形冒號
+- **THEN** 檢查失敗並指出該提交
+
+#### Scenario: Release pull request
+- **WHEN** 由 `develop` 對 `main` 開發布 PR，內含先前已合併的不合格提交
+- **THEN** 這些提交不重新檢查，不影響發布
+
 ### Requirement: Protected Branch Merge Requires Passing CI
 系統 SHALL 對 `main` 分支啟用實際生效的 GitHub Ruleset、classic Branch Protection
 或兩者,要求 CI 檢查通過且經過 Code Review 後方可合併。所有生效設定的 required
 status checks SHALL 與 CI 矩陣同步:矩陣僅含 Node 22 時,
-required checks 為 4 個(`Lint (Node 22)`、`Type Check (Node 22)`、
-`Unit Tests (Node 22)`、`Build (Node 22)`)。變更 CI 矩陣時 SHALL 於下一個目標為
+required checks 為 6 個(`Lint (Node 22)`、`Type Check (Node 22)`、
+`Unit Tests (Node 22)`、`Build (Node 22)`、`Integration Tests (PostgreSQL)`、`Merge Playwright reports`)。
+所有對 main 的 PR SHALL 實際執行六項檢查，任一 E2E 分片失敗時合併報告 SHALL 失敗。變更 CI 矩陣時 SHALL 於下一個目標為
 `main` 的 Pull Request 建立之前完成所有 protection 設定的對應更新,避免 PR 等待永不
 出現的 required check。每次 workflow 變更後 SHALL 以可讀取的 GitHub API、UI 或設定
 export 確認實際 enforcement source 與 contexts;若 API 因 repository plan 不可用,
@@ -109,7 +140,7 @@ UI/export 證據 SHALL 由具權限者補齊。
 #### Scenario: Required checks stay aligned with the CI matrix
 - **GIVEN** CI 矩陣自 Node 20+22 收斂為僅 Node 22
 - **WHEN** 下一個目標為 `main` 的 Pull Request 建立
-- **THEN** ruleset 的 required checks 已更新為 4 個 Node 22 檢查,PR 不會因等待
+- **THEN** ruleset 的 required checks 已更新為 4 個 Node 22 檢查及整合測試、E2E 合併報告,PR 不會因等待
   `(Node 20)` 命名的檢查而永久 pending
 
 ### Requirement: Continuous Deployment Workflow
@@ -213,8 +244,8 @@ runner-minutes 比較。
 ### Requirement: E2E Browser Cache and Redundant Build Removal
 
 E2E workflow SHALL 以 lockfile 中實際解析的 Playwright 版本建立 browser binary
-cache key。每個 runner SHALL 準備 Chromium 所需的 OS dependencies；cache miss
-時才下載 Chromium binary。確認 `npm run build` 不為 E2E 的 migration、seed 或
+cache key。每個 runner SHALL 實際安裝 Chromium 所需的 OS dependencies，並確認
+中文字型可用，缺少時 SHALL 失敗；cache miss 時才下載 Chromium binary。確認 `npm run build` 不為 E2E 的 migration、seed 或
 `next dev` 提供必要產物後，E2E job SHALL NOT 保留該步驟；production build
 驗證由 `ci.yml` 的 build job 提供。
 
@@ -234,7 +265,8 @@ cache key。每個 runner SHALL 準備 Chromium 所需的 OS dependencies；cach
 E2E workflow SHALL 在 CI 使用 blob + list reporter。每個分片 SHALL 以
 `if: always()` 上傳名稱含 shard index 的 blob artifact；trace 與 screenshot
 SHALL 僅在分片失敗時上傳。合併 job SHALL `needs` 所有分片並以 `if: always()`
-下載所有可得 blob，使用 `playwright merge-reports` 產生單一 HTML artifact。
+下載所有可得 blob，僅取得 `web/package-lock.json` 鎖定的 Playwright CLI，
+使用 `playwright merge-reports` 產生單一 HTML artifact，無須安裝整套應用程式依賴。
 合併 job 不得把 e2e matrix 的失敗轉為 workflow success。
 
 #### Scenario: 分片報告合併為單一 HTML

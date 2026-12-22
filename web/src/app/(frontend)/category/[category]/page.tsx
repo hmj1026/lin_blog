@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PostCard } from "@/components/post-card";
 import { toFrontendPost } from "@/lib/frontend/post";
-import { postsQueries } from "@/lib/server-queries";
+import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 // ISR：60 秒重新驗證快取
 export const revalidate = 60;
@@ -11,6 +11,11 @@ type CategoryPageProps = {
   params: Promise<{ category: string }>;
 };
 
+/** 回傳空陣列：build 不預先產生，首次請求後才快取（ADR-0008）。 */
+export async function generateStaticParams() {
+  return [];
+}
+
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category } = await params;
   const decoded = decodeURIComponent(category);
@@ -18,7 +23,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   if (!categoryRow) return notFound();
 
   const filteredRaw = await postsQueries.listPublishedPosts({ categorySlug: decoded });
-  const filtered = filteredRaw.map(toFrontendPost);
+  const settings = await siteSettingsQueries.getDefault();
+  const filtered = filteredRaw.map((post) => toFrontendPost(post, settings));
 
   return (
     <div className="space-y-12">

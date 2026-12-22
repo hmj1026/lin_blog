@@ -3,6 +3,7 @@ import { tagSchema } from "@/lib/validations/tag.schema";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -15,9 +16,10 @@ export async function PUT(request: Request, context: Context) {
     const raw = await request.json();
     const parsed = tagSchema.safeParse(raw);
     if (!parsed.success) {
-      return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
+      return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
     const updated = await postsUseCases.updateTag(id, parsed.data);
+    revalidatePublicContent("tag.updated");
     return jsonOk(updated);
   } catch (error: unknown) {
     return handleApiError(error);
@@ -31,6 +33,7 @@ export async function DELETE(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
     const removed = await postsUseCases.removeTag(id);
+    revalidatePublicContent("tag.deleted");
     await recordAuditEventSafely({ action: "tag.deleted", resourceType: "tag", resourceId: id, summary: {} });
     return jsonOk(removed);
   } catch (error: unknown) {
