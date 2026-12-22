@@ -25,6 +25,7 @@
    整站公開頁一起失效。草稿改草稿不失效。失效失敗只記錄，不改變 API 回應。
 5. 快取路由讀取失敗一律拋錯，不回退成預設內容。探索清單與訂閱表單維持原有的失敗隔離。
 6. `/about`、`/privacy`、`/newsletter/*`、`/blog`、`/search`、`/sitemap.xml` 維持動態。
+7. 文章頁僅在草稿預覽模式下讀取 session 並逐次確認 `posts:write`，未登入或撤權時依一般訪客規則顯示。
 
 ## Consequences
 
@@ -57,6 +58,8 @@
 
 ## Verification
 
+- ESLint（`web/eslint.config.mjs`）：禁止公開頁與共用元件匯入登入狀態、`cookies()`、`headers()`，
+  以 `web/tests/unit/ci/public-cache-lint.test.ts` 固定。
 - `web/scripts/assert-prerender-manifest.mjs`：CI build 後檢查。
 - `web/scripts/verify-public-cache.mjs`：PR 的 Docker job 在正式映像上驗證。開發伺服器不快取，
   E2E 無法涵蓋。

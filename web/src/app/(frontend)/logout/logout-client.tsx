@@ -11,6 +11,15 @@ export function LogoutClient({ callbackUrl }: { callbackUrl: string }) {
 
   const handleSignOut = async () => {
     setLoading(true);
+    try {
+      const response = await fetch("/api/preview/disable", {
+        redirect: "manual",
+        signal: AbortSignal.timeout(2000),
+      });
+      if (response.type !== "opaqueredirect") console.warn("關閉草稿預覽失敗", response.status);
+    } catch (error) {
+      console.warn("無法關閉草稿預覽，繼續登出", error);
+    }
     await signOut({ callbackUrl });
   };
 
