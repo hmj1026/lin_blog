@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { TiptapEditor } from "@/components/admin/tiptap-editor";
 import { cropImageToBlob } from "@/components/admin/image-cropper-modal";
 
-// Mock fetch
+// Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
+vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
+
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
@@ -54,8 +56,6 @@ vi.mock("@tiptap/react", () => ({
 
 vi.mock("@tiptap/starter-kit", () => ({ default: { configure: vi.fn() } }));
 vi.mock("tiptap-extension-resize-image", () => ({ default: { configure: vi.fn() } }));
-vi.mock("@tiptap/extension-link", () => ({ default: { configure: vi.fn() } }));
-vi.mock("@tiptap/extension-underline", () => ({ default: {} }));
 vi.mock("@tiptap/extension-text-align", () => ({ default: { configure: vi.fn() } }));
 
 // Mock ImageCropperModal - 立即調用 onConfirm 模擬裁切確認

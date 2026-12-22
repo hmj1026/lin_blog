@@ -56,8 +56,9 @@ describe("optimized E2E execution contract", () => {
     expect(workflow).not.toContain("install-deps --dry-run");
     expect(workflow).toContain("fc-list :lang=zh");
     expect(workflow).toContain("for attempt in 1 2");
+    // timeout 須以 root 執行，才能停掉 root 的 apt-get；否則它仍握著安裝鎖，重試必定失敗。
     expect(workflow).toContain(
-      "timeout --kill-after=10s 180s npx playwright install-deps chromium",
+      'sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx playwright install-deps chromium',
     );
   });
 
@@ -111,5 +112,21 @@ describe("optimized E2E execution contract", () => {
       .filter((name) => disabled.test(readWebFile(`tests/e2e/${name}`)));
 
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("E2E 必要檢查", () => {
+  const merge = readRepoFile(".github/workflows/e2e.yml").split("\n  merge-reports:")[1];
+
+  it("合併報告使用與分片相同的鎖定版 Playwright", () => {
+    expect(merge).toContain("require('./package-lock.json').packages['node_modules/playwright'].version");
+    expect(merge).toContain('playwright@"$version" merge-reports');
+  });
+
+  it("任一分片未成功時，必要檢查也失敗", () => {
+    expect(merge).toContain("name: Merge Playwright reports");
+    expect(merge).toContain("needs: [e2e]");
+    expect(merge).toContain("if: always()");
+    expect(merge).toMatch(/if: needs\.e2e\.result != 'success'\s+run: \|[^]*?exit 1/);
   });
 });
