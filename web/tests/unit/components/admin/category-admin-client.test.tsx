@@ -342,6 +342,30 @@ describe("CategoryAdminClient 請求進行中與完成後", () => {
     expect(await screen.findByText("已更新")).toBeInTheDocument();
   });
 
+  it("刪除後復原時，請求完成前不可重複送出", async () => {
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { affectedPosts: 3 } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { ...mockCategories[0], affectedPosts: 3 } }) })
+      .mockReturnValue(new Promise(() => {}));
+    render(<CategoryAdminClient initialCategories={mockCategories} />);
+    await userEvent.click(within(screen.getByDisplayValue("Technology").closest("tr") as HTMLElement).getByRole("button", { name: "刪除" }));
+    await userEvent.click(await screen.findByRole("button", { name: "確認刪除" }));
+
+    await userEvent.dblClick(await screen.findByRole("button", { name: "復原" }));
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("從垃圾桶復原時，請求完成前不可重複送出", async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    render(<CategoryAdminClient initialCategories={mockCategories} />);
+    await userEvent.click(screen.getByRole("button", { name: "垃圾桶" }));
+
+    await userEvent.dblClick(screen.getByRole("button", { name: "復原 Old" }));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("從垃圾桶復原成功後移出垃圾桶，失敗時保留並顯示訊息", async () => {
     render(<CategoryAdminClient initialCategories={mockCategories} />);
     await userEvent.click(screen.getByRole("button", { name: "垃圾桶" }));

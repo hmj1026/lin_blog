@@ -283,6 +283,16 @@ test.describe("後台鍵盤與手機導覽", () => {
           layout.documentWidth,
           `${width}px ${target.path} 超出 viewport：${JSON.stringify(layout.offenders)}`
         ).toBeLessThanOrEqual(layout.viewportWidth);
+
+        if (width < 768) {
+          // 選單按鈕固定在左上角，頁面在頂端時標題必須從按鈕下方開始；
+          // 上方聚焦資料表會捲動頁面，因此加回捲動距離
+          const gap = await page.getByRole("heading", { level: 1 }).evaluate((heading) => {
+            const trigger = document.querySelector("[aria-controls='admin-mobile-drawer']")!;
+            return heading.getBoundingClientRect().top + window.scrollY - trigger.getBoundingClientRect().bottom;
+          });
+          expect(gap, `${target.path} 的標題被選單按鈕蓋住`).toBeGreaterThanOrEqual(0);
+        }
       }
 
       if (width < 768) {

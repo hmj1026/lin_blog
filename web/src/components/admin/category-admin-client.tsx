@@ -251,7 +251,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                 </td>
                 <td className="px-4 py-3">{row.postCount} 篇文章</td>
                 <td className="px-4 py-3">
-                  {showTrash ? <Button type="button" size="sm" onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="flex flex-wrap items-center gap-2">
+                  {showTrash ? <Button type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
                       儲存
                     </Button>
@@ -281,6 +281,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           message={`已刪除「${deletedFeedback.row.name}」，${deletedFeedback.affectedPosts} 篇文章仍會保留。`}
           onRetry={() => restore()}
           retryLabel="復原"
+          retryDisabled={saving}
         />
       ) : null}
       <ConfirmationDialog

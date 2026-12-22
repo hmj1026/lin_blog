@@ -297,6 +297,16 @@ describe("TagAdminClient 請求進行中與完成後", () => {
     expect(await screen.findByText("已更新")).toBeInTheDocument();
   });
 
+  it("從垃圾桶復原時，請求完成前不可重複送出", async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    render(<TagAdminClient initialTags={mockTags} />);
+    await userEvent.click(screen.getByRole("button", { name: "垃圾桶" }));
+
+    await userEvent.dblClick(screen.getByRole("button", { name: "復原 Old" }));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("從垃圾桶復原成功後移出垃圾桶，失敗時保留並顯示訊息", async () => {
     render(<TagAdminClient initialTags={mockTags} />);
     await userEvent.click(screen.getByRole("button", { name: "垃圾桶" }));
