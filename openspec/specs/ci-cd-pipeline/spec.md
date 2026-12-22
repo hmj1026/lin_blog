@@ -98,6 +98,17 @@ PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-bui
 - **WHEN** 開發者在專案根目錄執行 `docker compose up -d --build`
 - **THEN** app 與 postgres 服務成功建置並啟動，app 可透過設定的埠對外服務
 
+### Requirement: Dependency and Supply Chain Checks
+CI SHALL 在每次執行 `ci.yml` 時以獨立 job `Production Dependency Audit` 檢查正式環境依賴，不受 CI 沿用條件影響。未被未到期例外（指定套件與公告、理由、追蹤議題、到期日）涵蓋的 high／critical 公告、過期例外，以及 `npm audit`／registry 失敗或無法辨識的輸出 SHALL 使檢查失敗；moderate 只列出。`docker-build.yml` SHALL 在 PR 映像驗證與推送 GHCR 前掃描映像，有修補版的 CRITICAL SHALL 中止流程，HIGH SHALL 列於 job summary，且推送的映像 SHALL 為掃描過的同一個映像。所有 workflow 的第三方 `uses:` SHALL 固定到完整 commit SHA 並註記版本。
+
+#### Scenario: New advisory in an excepted package
+- **WHEN** 已列例外的套件出現另一則 high／critical 公告
+- **THEN** 依賴弱點檢查失敗
+
+#### Scenario: Fixable critical vulnerability in the image
+- **WHEN** 映像含有可修補的 CRITICAL 弱點
+- **THEN** 流程失敗且映像不推送至 GHCR
+
 ### Requirement: Protected Branch Merge Requires Passing CI
 系統 SHALL 對 `main` 分支啟用實際生效的 GitHub Ruleset、classic Branch Protection
 或兩者,要求 CI 檢查通過且經過 Code Review 後方可合併。所有生效設定的 required

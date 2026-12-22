@@ -1,6 +1,6 @@
 # WEB MODULE KNOWLEDGE BASE
 
-**Context**: Next.js 15 App Router Blog (web/)
+**Context**: Next.js 16 App Router Blog (web/)
 
 ## OVERVIEW
 Core application layer. Modern React, Tailwind CSS, Prisma (PostgreSQL), and NextAuth.

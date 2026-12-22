@@ -7,7 +7,7 @@ Development philosophy, TDD, and commit rules live in AGENTS.md — read it too:
 
 ## Repository layout
 
-All application code lives under `web/` (a standalone Next.js 15 app — no npm workspaces). The
+All application code lives under `web/` (a standalone Next.js 16 app — no npm workspaces). The
 repo root holds only infra/docs (`docker-compose.yml`, `nginx/`, `docs/`, `openspec/`,
 `.github/`). **Run every `npm` / `npx` / `prisma` command from `web/`.** Ignore `.worktrees/`
 (git worktree copies of the tree).
@@ -37,7 +37,7 @@ From the repo root: `docker compose up -d` starts the prod stack (`blog` + `post
 
 ## Architecture
 
-Next.js 15 App Router · TypeScript · React 18 · Prisma 5 / PostgreSQL · NextAuth v4 · Tailwind ·
+Next.js 16 App Router · TypeScript · React 19 · Prisma 5 / PostgreSQL · NextAuth v4 · Tailwind ·
 Vitest + Playwright. Strict **Clean Architecture / DDD** (see `docs/adr/`, `web/src/modules/AGENTS.md`).
 
 **Modules** (`web/src/modules/<name>/` — posts, media, analytics, security-admin, site-settings, newsletter, discovery):
