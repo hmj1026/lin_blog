@@ -3,53 +3,33 @@ import Link from "next/link";
 import { Logo } from "./logo";
 import { SocialLinks } from "./social-links";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
-import type { SiteSettingRecord } from "@/modules/site-settings";
 
+/**
+ * 公開頁頁尾。
+ *
+ * 輸出會進共用快取：讀取失敗直接拋錯；只有設定欄位留空時才用預設文案。
+ */
 export async function Footer() {
-  let quickLinks: Array<{ label: string; href: string }> = [
-    { label: "部落格", href: "/blog" },
-    { label: "分類：策略", href: "/category/策略" },
-    { label: "分類：設計", href: "/category/設計" },
-    { label: "分類：社群", href: "/category/社群" },
-  ];
+  const [settings, categories] = await Promise.all([
+    siteSettingsQueries.getDefault(),
+    postsQueries.listActiveCategories({ showInNav: true }),
+  ]);
 
-  // 動態值預設
-  let siteName = siteDisplayName();
-  let siteTagline = "";
-  let siteDescription = "分享以社群為中心的內容策略、設計實務與 Newsletter 心法，讓每一篇文章都能啟動對話與行動。";
-  let contactEmail = "hello@lin.blog";
-  let copyrightText = "以內容連結社群";
-  let settings: SiteSettingRecord | null = null;
+  const siteName = siteDisplayName(settings?.siteName);
+  const siteTagline = settings?.siteTagline || "";
+  const siteDescription =
+    settings?.siteDescription || "分享以社群為中心的內容策略、設計實務與 Newsletter 心法，讓每一篇文章都能啟動對話與行動。";
+  const contactEmail = settings?.contactEmail || "hello@lin.blog";
+  const copyrightText = settings?.copyrightText || "以內容連結社群";
 
-  try {
-    const [fetchedSettings, categories] = await Promise.all([
-      siteSettingsQueries.getDefault(),
-      postsQueries.listActiveCategories({ showInNav: true }),
-    ]);
-
-    settings = fetchedSettings;
-
-    // 使用資料庫設定或預設值
-    if (settings) {
-      siteName = siteDisplayName(settings.siteName);
-      siteTagline = settings.siteTagline || siteTagline;
-      siteDescription = settings.siteDescription || siteDescription;
-      contactEmail = settings.contactEmail || contactEmail;
-      copyrightText = settings.copyrightText || copyrightText;
-    }
-
-    const links: Array<{ label: string; href: string }> = [];
-    if (settings?.showBlogLink ?? true) links.push({ label: "部落格", href: "/blog" });
-    links.push(
-      ...categories.map((c) => ({
-        label: `分類：${c.name}`,
-        href: `/category/${encodeURIComponent(c.slug)}`,
-      }))
-    );
-    if (links.length) quickLinks = links;
-  } catch (error) {
-    console.error("讀取頁尾設定失敗", error);
-  }
+  const quickLinks: Array<{ label: string; href: string }> = [];
+  if (settings?.showBlogLink ?? true) quickLinks.push({ label: "部落格", href: "/blog" });
+  quickLinks.push(
+    ...categories.map((c) => ({
+      label: `分類：${c.name}`,
+      href: `/category/${encodeURIComponent(c.slug)}`,
+    }))
+  );
 
   return (
     <footer className="mt-20 border-t border-line bg-white/90 backdrop-blur dark:bg-base-100">

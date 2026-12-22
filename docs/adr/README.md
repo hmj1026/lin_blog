@@ -13,6 +13,7 @@
 | [0005](0005-newsletter-token-fragment-post.md) | Newsletter 憑證使用 URL fragment 與 POST | ✅ 已採納 | 2026-09 |
 | [0006](0006-newsletter-post-response-email-delivery.md) | Newsletter 於回應後寄送服務信件 | 已由 0007 取代 | 2026-09 |
 | [0007](0007-newsletter-persistent-delivery.md) | Newsletter 服務信件採用持久化工作、readiness 與補寄批次 | ✅ 已採納；取代 0006 | 2026-09 |
+| [0008](0008-public-page-isr-and-invalidation.md) | 公開頁以 ISR 快取，內容異動時整站失效 | ✅ 已採納 | 2026-12 |
 
 ## ADR 格式
 

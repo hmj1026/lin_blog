@@ -26,9 +26,21 @@ const nextConfig = {
       },
     ],
   },
+  // 公開頁 ISR（ADR-0008）。`/` 指到帶動態區段的內部路由，build 時才不會預先產生
+  async rewrites() {
+    return {
+      beforeFiles: [{ source: "/", destination: "/home/index" }],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+  // 超過 300 秒的快取項目阻塞式重新產生，不再送舊內容
+  expireTime: 300,
   // 優化 barrel imports，減少 bundle size 和加速 dev/build
   // https://vercel.com/blog/how-we-optimized-package-imports-in-next-js
   experimental: {
+    // ISR 快取只留在行程記憶體：任意網址的 404 也會被快取，寫磁碟可能塞滿與 Postgres 共用的磁碟
+    isrFlushToDisk: false,
     agentUpgrade: false,
     optimizePackageImports: ['lucide-react'],
   },

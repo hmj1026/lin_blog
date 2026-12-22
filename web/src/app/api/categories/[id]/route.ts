@@ -3,6 +3,7 @@ import { categorySchema } from "@/lib/validations/category.schema";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -30,6 +31,7 @@ export async function PUT(request: Request, context: Context) {
       return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
     }
     const updated = await postsUseCases.updateCategory(id, parsed.data);
+    revalidatePublicContent("category.updated");
     return jsonOk(updated);
   } catch (error: unknown) {
     return handleApiError(error);
@@ -43,6 +45,7 @@ export async function DELETE(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
     const removed = await postsUseCases.removeCategory(id);
+    revalidatePublicContent("category.deleted");
     await recordAuditEventSafely({ action: "category.deleted", resourceType: "category", resourceId: id, summary: {} });
     return jsonOk(removed);
   } catch (error: unknown) {

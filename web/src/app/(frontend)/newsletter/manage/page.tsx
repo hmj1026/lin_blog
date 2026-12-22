@@ -4,6 +4,9 @@ import { newsletterQueries } from "@/lib/server-queries";
 
 export const metadata: Metadata = { title: "管理 Newsletter 訂閱" };
 
+// 版面含資料庫讀取，不可在 build 預先產生（ADR-0008）
+export const dynamic = "force-dynamic";
+
 /** Newsletter 管理 GET 頁；即使停止招募，既有 token 仍可執行取消。 */
 export default async function NewsletterManagePage() {
   let acquisitionAvailable = false;

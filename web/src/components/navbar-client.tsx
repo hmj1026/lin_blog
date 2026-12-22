@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { useAdminEntry } from "@/hooks/use-admin-entry";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -79,14 +80,13 @@ function SearchInput() {
 
 export function NavbarClient({
   navItems,
-  adminUser,
   siteInfo,
 }: {
   navItems: NavItem[];
-  adminUser: null | { email: string; roleName: string };
   siteInfo?: { brandLogo?: string | null; siteName?: string; tagline?: string };
 }) {
   const [open, setOpen] = useState(false);
+  const adminUser = useAdminEntry();
   const adminInitial = adminUser?.email?.[0]?.toUpperCase() ?? "";
   const roleLabel = adminUser?.roleName?.trim() || "管理者";
   const navGap = adminUser ? "gap-6" : "gap-8";

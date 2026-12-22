@@ -2,6 +2,7 @@ import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-
 import { categorySchema } from "@/lib/validations/category.schema";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
   const categories = await postsQueries.listActiveCategories();
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
       return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
     }
     const category = await postsUseCases.createCategory(parsed.data);
+    revalidatePublicContent("category.created");
     return jsonOk(category, { status: 201 });
   } catch (error: unknown) {
     return handleApiError(error);

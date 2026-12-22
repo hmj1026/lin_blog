@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { PostCard } from "@/components/post-card";
 import { SectionHeader } from "@/components/section-header";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
@@ -10,21 +11,26 @@ import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 // ISR：60 秒重新驗證快取
 export const revalidate = 60;
 
-export default async function Home() {
-  let featuredRaw: Awaited<ReturnType<typeof postsQueries.listPublishedPosts>> = [];
-  let latestRaw: typeof featuredRaw = [];
-  let categories: Awaited<ReturnType<typeof postsQueries.listActiveCategories>> = [];
-  let settings = {} as Awaited<ReturnType<typeof siteSettingsQueries.getOrCreateDefault>>;
-  try {
-    [featuredRaw, latestRaw, categories, settings] = await Promise.all([
-      postsQueries.listPublishedPosts({ featured: true, take: 2 }),
-      postsQueries.listPublishedPosts({ take: 6 }),
-      postsQueries.listActiveCategories({ showInNav: true }),
-      siteSettingsQueries.getOrCreateDefault(),
-    ]);
-  } catch {
-    // build 階段無 DB 連線時容錯（CI build 無 postgres）；首個 runtime 請求會 ISR 重新產生真實內容
-  }
+/** 回傳空陣列：build 不預先產生，首次請求後才快取（ADR-0008）。 */
+export async function generateStaticParams() {
+  return [];
+}
+
+/**
+ * 首頁。`/` 由 next.config.mjs rewrite 到 `/home/index`：無參數的 `/` 會在沒有資料庫的
+ * build 被預先產生，帶動態區段才能等到執行期再產生。
+ */
+export default async function Home({ params }: { params: Promise<{ view: string }> }) {
+  const { view } = await params;
+  if (view !== "index") notFound();
+
+  // 讀取失敗一律拋錯：回退成空白內容會被快取當成正常結果（ADR-0008）
+  const [featuredRaw, latestRaw, categories, settings] = await Promise.all([
+    postsQueries.listPublishedPosts({ featured: true, take: 2 }),
+    postsQueries.listPublishedPosts({ take: 6 }),
+    postsQueries.listActiveCategories({ showInNav: true }),
+    siteSettingsQueries.getOrCreateDefault(),
+  ]);
 
   const featuredPosts = featuredRaw.map((post) => toFrontendPost(post, settings));
   const latestPosts = latestRaw.map((post) => toFrontendPost(post, settings));
