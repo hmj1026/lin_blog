@@ -31,6 +31,13 @@ export type TagRecord = {
   postCount?: number;
 };
 
+/**
+ * 文章上的分類與標籤，只含使用中的項目。
+ * 由 repository 排除已刪除的，所以沒有 `deletedAt`，使用端不必再過濾。
+ */
+export type PostCategoryRecord = Omit<CategoryRecord, "deletedAt" | "postCount">;
+export type PostTagRecord = Omit<TagRecord, "deletedAt" | "postCount">;
+
 export type PostRecord = {
   id: string;
   slug: string;
@@ -52,8 +59,8 @@ export type PostRecord = {
   updatedAt: Date;
   deletedAt: Date | null;
   author: PostAuthorRecord | null;
-  categories: CategoryRecord[];
-  tags: TagRecord[];
+  categories: PostCategoryRecord[];
+  tags: PostTagRecord[];
 };
 
 export type PostListItemRecord = Omit<PostRecord, "content">;
