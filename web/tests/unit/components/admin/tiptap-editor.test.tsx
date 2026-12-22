@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { TiptapEditor } from "@/components/admin/tiptap-editor";
 import { cropImageToBlob } from "@/components/admin/image-cropper-modal";
 
-// Mock fetch
+// Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
+vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
+
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
