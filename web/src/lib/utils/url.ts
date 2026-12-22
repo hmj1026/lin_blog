@@ -39,5 +39,5 @@ export function getSiteUrl(): string {
  * @returns 文章的完整 URL
  */
 export function getPostUrl(slug: string): string {
-  return `${getSiteUrl()}/blog/${slug}`;
+  return `${getSiteUrl()}/blog/${encodeURIComponent(slug)}`;
 }

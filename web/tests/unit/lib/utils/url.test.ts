@@ -67,7 +67,7 @@ describe("url utils", () => {
       vi.stubEnv("NODE_ENV", "production");
       
       const { getPostUrl } = await import("@/lib/utils/url");
-      expect(getPostUrl("我的文章")).toBe("https://example.com/blog/我的文章");
+      expect(getPostUrl("我的文章")).toBe("https://example.com/blog/%E6%88%91%E7%9A%84%E6%96%87%E7%AB%A0");
     });
   });
 });

@@ -26,7 +26,7 @@ export async function GET() {
       const pubDate = post.publishedAt
         ? new Date(post.publishedAt).toUTCString()
         : new Date(post.createdAt).toUTCString();
-      const link = `${siteUrl}/blog/${post.slug}`;
+      const link = `${siteUrl}/blog/${encodeURIComponent(post.slug)}`;
       const category = post.categories[0]?.name || "";
 
       return `

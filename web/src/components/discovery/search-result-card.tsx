@@ -24,7 +24,7 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
 
   return (
     <Link
-      href={`/blog/${post.slug}`}
+      href={`/blog/${encodeURIComponent(post.slug)}`}
       className="group flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
       <div className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
