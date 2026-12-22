@@ -104,7 +104,7 @@ npx playwright test -g "測試名稱"
 <type>(<scope>): <subject>
 ```
 
-冒號與空格須為半形。`type` 只能使用下列項目，CI 的 `Commit Messages` 會檢查 PR 新增的每個提交（合併提交除外）：
+冒號與空格須為半形。`type` 只能使用下列項目，CI 的 `Commit Messages` 會檢查 PR 新增的每個提交（合併提交除外）與 PR 說明的署名：
 
 | type | 說明 | 範例 |
 |------|------|------|
@@ -122,7 +122,7 @@ npx playwright test -g "測試名稱"
 
 `scope` 通常對應變更所在的模組或範疇（如 `admin`、`domain`、`frontend`、`e2e`、`spec`、`scripts`），可依實際情況省略。`subject` 使用正體中文，並著重說明**為什麼**做這個變更，而非單純重述程式碼異動。
 
-提交訊息不加 AI 工具的署名（例如 `Co-Authored-By: Claude`、`Generated with Claude Code`）；真人共同作者可照常標示。
+提交訊息與 PR 說明不加 AI 工具的署名（例如 `Co-Authored-By: Claude`、`Generated with Claude Code`、`claude.ai/code` 連結）；真人共同作者可照常標示。
 
 ---
 

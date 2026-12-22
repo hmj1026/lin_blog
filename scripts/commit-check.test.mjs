@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkMessage } from "./commit-check.mjs";
+import { checkAttribution, checkMessage } from "./commit-check.mjs";
 
 const FORMAT = /標題須為/;
 const ATTRIBUTION = /不可包含 AI/;
@@ -26,6 +26,7 @@ for (const [label, message, expected] of [
   ["Claude 署名", "fix: 修正登入\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>", ATTRIBUTION],
   ["Codex 署名", "fix: 修正登入\n\nco-authored-by: Codex <codex@openai.com>", ATTRIBUTION],
   ["session 連結", "fix: 修正登入\n\nClaude-Session: https://claude.ai/code/x", ATTRIBUTION],
+  ["只有 session 網址", "fix: 修正登入\n\nhttps://claude.ai/code/session_x", ATTRIBUTION],
   ["產生工具", "fix: 修正登入\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)", ATTRIBUTION],
 ]) {
   test(`擋下：${label}`, () => {
@@ -34,3 +35,12 @@ for (const [label, message, expected] of [
     assert.match(problems[0], expected);
   });
 }
+
+test("擋下 PR 說明裡的署名", () => {
+  // PR #36 說明的實際結尾
+  assert.equal(checkAttribution("Reviews: APPROVE\n\nhttps://claude.ai/code/session_x").length, 1);
+});
+
+test("PR 說明不套用提交標題格式", () => {
+  assert.deepEqual(checkAttribution("## Summary\n以 Claude 與 Codex 分工完成"), []);
+});
