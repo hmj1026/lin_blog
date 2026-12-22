@@ -67,7 +67,7 @@ describe("layout generateMetadata", () => {
       const { generateMetadata } = await import("@/app/layout");
       const metadata = await generateMetadata() as Metadata;
 
-      expect(metadata.title).toBe("Lin Blog | 內容策略、設計與社群洞察");
+      expect(metadata.title).toBe("example.com");
       expect(metadata.description).toBe(
         "以社群為核心的繁體中文部落格，分享內容策略、設計實務、Newsletter 與社群營運心法。"
       );
@@ -87,7 +87,7 @@ describe("layout generateMetadata", () => {
       const metadata = await generateMetadata() as Metadata;
 
       // 驗證是否使用了預設值
-      expect(metadata.title).toBe("Lin Blog | 內容策略、設計與社群洞察");
+      expect(metadata.title).toBe("example.com");
       
       // 驗證錯誤有被捕捉並記錄
       expect(consoleSpy).toHaveBeenCalledWith(

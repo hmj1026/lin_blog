@@ -26,8 +26,8 @@ export default async function Home() {
     // build 階段無 DB 連線時容錯（CI build 無 postgres）；首個 runtime 請求會 ISR 重新產生真實內容
   }
 
-  const featuredPosts = featuredRaw.map(toFrontendPost);
-  const latestPosts = latestRaw.map(toFrontendPost);
+  const featuredPosts = featuredRaw.map((post) => toFrontendPost(post, settings));
+  const latestPosts = latestRaw.map((post) => toFrontendPost(post, settings));
 
   // 動態值（使用資料庫設定或預設值）
   const heroBadge = settings.heroBadge ?? "Client-First Blog · 社群驅動";

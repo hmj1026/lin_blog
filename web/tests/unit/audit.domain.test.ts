@@ -39,3 +39,10 @@ describe("sanitizeAuditSummary", () => {
     });
   });
 });
+
+it("稽核保留作者與品牌欄位名稱，排除名稱、頭銜及圖片網址的值", () => {
+  const fields = { authorName: "小星", authorTitle: "主編", authorAvatar: "/a.jpg", brandLogo: "/b.jpg" };
+  expect(sanitizeAuditSummary({ ...fields, changedFields: Object.keys(fields) })).toEqual({
+    changedFields: ["authorName", "authorTitle", "authorAvatar", "brandLogo"],
+  });
+});

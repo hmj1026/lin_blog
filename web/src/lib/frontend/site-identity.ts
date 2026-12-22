@@ -5,3 +5,17 @@ export function isSiteImage(src: string) {
   if (src.startsWith("/")) return !src.startsWith("//");
   return /^https:\/\/cdn\.linstar\.win\//.test(src) && URL.canParse(src);
 }
+
+/** 公開作者僅取站點欄位，避免把帳號資料送到前端。 */
+export function publicAuthor(settings?: {
+  siteName?: string | null;
+  authorName?: string | null;
+  authorTitle?: string | null;
+  authorAvatar?: string | null;
+} | null) {
+  return {
+    name: settings?.authorName?.trim() || settings?.siteName?.trim() || "",
+    title: settings?.authorTitle?.trim() || null,
+    avatar: settings?.authorAvatar || null,
+  };
+}

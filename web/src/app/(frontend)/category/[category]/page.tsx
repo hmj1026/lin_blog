@@ -1,3 +1,4 @@
+import { readPublicSettings } from "@/lib/frontend/public-settings";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PostCard } from "@/components/post-card";
@@ -18,7 +19,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   if (!categoryRow) return notFound();
 
   const filteredRaw = await postsQueries.listPublishedPosts({ categorySlug: decoded });
-  const filtered = filteredRaw.map(toFrontendPost);
+  const settings = await readPublicSettings();
+  const filtered = filteredRaw.map((post) => toFrontendPost(post, settings));
 
   return (
     <div className="space-y-12">
