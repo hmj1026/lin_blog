@@ -16,12 +16,22 @@ export async function generateStaticParams() {
   return [];
 }
 
+/** 網址可以是標籤的代稱或名稱。 */
+async function findLiveTag(slugOrName: string) {
+  const rows = await postsQueries.findTagsBySlugOrName(slugOrName);
+  return rows.find((row) => row.deletedAt == null);
+}
+
+export async function generateMetadata({ params }: TagPageProps) {
+  const tag = await findLiveTag(decodeURIComponent((await params).tag));
+  return tag ? { title: `#${tag.name}` } : {};
+}
+
 export default async function TagPage({ params }: TagPageProps) {
   const { tag } = await params;
   const decoded = decodeURIComponent(tag);
-  const tagRows = await postsQueries.findTagsBySlugOrName(decoded);
-  const liveTagRows = tagRows.filter((t) => t.deletedAt == null);
-  if (liveTagRows.length === 0) return notFound();
+  const tagRow = await findLiveTag(decoded);
+  if (!tagRow) return notFound();
 
   const filteredRaw = await postsQueries.listPublishedPosts({ tag: decoded });
   const settings = await siteSettingsQueries.getDefault();
@@ -31,8 +41,8 @@ export default async function TagPage({ params }: TagPageProps) {
     <div className="space-y-12">
       <section className="section-shell space-y-3 pt-10">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-600">Tag</p>
-        <h1 className="font-display text-4xl text-primary">#{decoded}</h1>
-        <p className="text-base text-base-300 dark:text-base-600">與 #{decoded} 相關的案例與指南，幫你快速找到可複製的做法。</p>
+        <h1 className="font-display text-4xl text-primary">#{tagRow.name}</h1>
+        <p className="text-base text-base-300 dark:text-base-600">標記「{tagRow.name}」的所有文章。</p>
         <Link href="/blog" className="text-sm font-semibold text-accent-600 hover:text-accent-500">
           返回部落格
         </Link>

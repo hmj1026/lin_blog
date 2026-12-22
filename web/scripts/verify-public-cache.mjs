@@ -319,7 +319,7 @@ async function main() {
   const second = await mutation(
     "POST /api/categories",
     [
-      { path: "/category/vp-second", before: { status: 404 }, after: { has: ["vp-second"] } },
+      { path: "/category/vp-second", before: { status: 404 }, after: { has: ["VPCatSecond"] } },
       { path: "/", before: { lacks: ["VPCatSecond"] }, after: { has: ["VPCatSecond"] } },
     ],
     () => api("POST", "/api/categories", { slug: "vp-second", name: "VPCatSecond", showInNav: true }),
@@ -360,7 +360,7 @@ async function main() {
   // ---- 標籤 ----
   const fresh = await mutation(
     "POST /api/tags（快取中的 404 變 200）",
-    [{ path: "/tag/vp-fresh", before: { status: 404 }, after: { has: ["vp-fresh"] } }],
+    [{ path: "/tag/vp-fresh", before: { status: 404 }, after: { has: ["VPTagFresh"] } }],
     () => api("POST", "/api/tags", { slug: "vp-fresh", name: "VPTagFresh" }),
   );
   await mutation(
