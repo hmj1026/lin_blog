@@ -4,7 +4,7 @@ vi.mock("@/env.public", () => ({
   publicEnv: { NEXT_PUBLIC_UPLOAD_BASE_URL: "https://cdn.example.com" },
 }));
 
-import { resolveUploadUrl, prepareRawHtmlContent } from "@/lib/utils/content";
+import { resolveUploadUrl } from "@/lib/utils/content";
 import { prepareForRender } from "@/lib/content-pipeline";
 
 describe("resolveUploadUrl", () => {
@@ -51,10 +51,11 @@ describe("prepareForRender (mode=false, strict re-sanitization)", () => {
   });
 });
 
-describe("prepareRawHtmlContent", () => {
+describe("prepareForRender (mode=true, raw HTML)", () => {
   it("preserves <style>, class and style attributes (no stripping)", () => {
-    const { html } = prepareRawHtmlContent(
-      `<h2>Intro</h2><div class="x" style="color:red"><style>.x{color:red}</style><p>body</p></div>`
+    const { html } = prepareForRender(
+      `<h2>Intro</h2><div class="x" style="color:red"><style>.x{color:red}</style><p>body</p></div>`,
+      true
     );
     expect(html).toContain('class="x"');
     expect(html).toMatch(/style="color/);
@@ -62,9 +63,10 @@ describe("prepareRawHtmlContent", () => {
     expect(html).not.toMatch(/<body>/i);
   });
 
-  it("keeps a leading top-level <style> block that cheerio hoists into <head>", () => {
-    const { html } = prepareRawHtmlContent(
-      `<style>.raw-marker{color:rgb(255,0,0)}</style><p class="raw-marker">X</p><h2>A</h2><h2>B</h2>`
+  it("keeps a leading top-level <style> block in place", () => {
+    const { html } = prepareForRender(
+      `<style>.raw-marker{color:rgb(255,0,0)}</style><p class="raw-marker">X</p><h2>A</h2><h2>B</h2>`,
+      true
     );
     expect(html).toContain("<style>");
     expect(html).toMatch(/\.raw-marker\s*\{/);
@@ -72,20 +74,20 @@ describe("prepareRawHtmlContent", () => {
   });
 
   it("preserves existing heading IDs", () => {
-    const { html } = prepareRawHtmlContent(`<h2 id="custom">Title</h2>`);
+    const { html } = prepareForRender(`<h2 id="custom">Title</h2>`, true);
     expect(html).toContain('id="custom"');
     expect(html).not.toContain('id="toc-');
   });
 
   it("adds heading IDs and returns tocItems", () => {
-    const { html, tocItems } = prepareRawHtmlContent(`<h2>Intro</h2>`);
+    const { html, tocItems } = prepareForRender(`<h2>Intro</h2>`, true);
     expect(html).toContain('id="toc-0"');
     expect(tocItems).toHaveLength(1);
     expect(tocItems[0]?.text).toBe("Intro");
   });
 
   it("rewrites relative img src to the upload base URL", () => {
-    const { html } = prepareRawHtmlContent(`<p>t</p><img src="uploads/a.png" alt="a" />`);
+    const { html } = prepareForRender(`<p>t</p><img src="uploads/a.png" alt="a" />`, true);
     expect(html).toContain(`src="https://cdn.example.com/uploads/a.png"`);
   });
 });
