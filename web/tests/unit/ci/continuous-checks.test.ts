@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +10,21 @@ const readWorkflow = (name: string) =>
 /** 取出 workflow 中單一 job 的內容（到下一個 job 或檔尾）。 */
 const jobBlock = (workflow: string, id: string) =>
   workflow.split(new RegExp(`^  ${id}:\\n`, "m"))[1]?.split(/^  [A-Za-z0-9_-]+:\n/m)[0] ?? "";
+
+describe("GitHub Actions 版本固定", () => {
+  it.each(readdirSync(path.join(REPOSITORY_ROOT, ".github/workflows")))(
+    "%s 的第三方 action 固定到完整 commit SHA 並註記版本",
+    (name) => {
+      const unpinned = readWorkflow(name)
+        .split("\n")
+        .filter((line) => /^\s*(- )?uses:/.test(line))
+        .filter((line) => !/uses: \.\//.test(line))
+        .filter((line) => !/uses: [\w./-]+@[a-f0-9]{40} # v\d+\.\d+\.\d+$/.test(line));
+
+      expect(unpinned).toEqual([]);
+    },
+  );
+});
 
 describe("映像檔弱點掃描", () => {
   const workflow = readWorkflow("docker-build.yml");
