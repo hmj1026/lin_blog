@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TagAdminClient } from "@/components/admin/tag-admin-client";
+import { NavigationProbe, pendingResponse } from "./pending-request";
 
 // Mock fetch
 const fetchMock = vi.fn();
@@ -205,5 +206,120 @@ describe("TagAdminClient", () => {
     await waitFor(() => {
       expect(screen.queryByDisplayValue("React")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("TagAdminClient 請求進行中與完成後", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+  });
+
+  /** 填妥新增欄位與合併目標，讓四個操作按鈕在送出前都可使用。 */
+  async function renderReady() {
+    render(<TagAdminClient initialTags={mockTags} />);
+    await userEvent.type(screen.getByPlaceholderText("slug（例如：growth）"), "vue");
+    await userEvent.type(screen.getByPlaceholderText("名稱（例如：Growth）"), "Vue");
+    const row = within(screen.getByDisplayValue("React").closest("tr") as HTMLElement);
+    await userEvent.selectOptions(row.getByRole("combobox", { name: "React 合併目標" }), "2");
+    return {
+      create: screen.getByRole("button", { name: "新增" }),
+      save: row.getByRole("button", { name: "儲存" }),
+      remove: row.getByRole("button", { name: "刪除" }),
+      merge: row.getByRole("button", { name: "合併 React" }),
+    };
+  }
+
+  type Buttons = Awaited<ReturnType<typeof renderReady>>;
+
+  /** 送出指定操作，回傳實際觸發請求的按鈕。 */
+  const operations: Array<[string, (buttons: Buttons) => Promise<HTMLElement>]> = [
+    ["新增", async ({ create }) => { await userEvent.click(create); return create; }],
+    ["儲存", async ({ save }) => { await userEvent.click(save); return save; }],
+    ["刪除", async ({ remove }) => {
+      await userEvent.click(remove);
+      const confirm = screen.getByRole("button", { name: "確認刪除" });
+      await userEvent.click(confirm);
+      return confirm;
+    }],
+    ["合併", async ({ merge }) => {
+      await userEvent.click(merge);
+      const confirm = screen.getByRole("button", { name: "確認合併" });
+      await userEvent.click(confirm);
+      return confirm;
+    }],
+  ];
+
+  it.each(operations)("%s：進行中停用按鈕並忽略重複送出，失敗後顯示訊息且可再操作", async (name, submit) => {
+    const buttons = await renderReady();
+    const response = pendingResponse();
+    fetchMock.mockReturnValue(response.promise);
+
+    const trigger = await submit(buttons);
+
+    expect(trigger).toBeDisabled();
+    for (const button of Object.values(buttons)) expect(button).toBeDisabled();
+    await userEvent.click(trigger);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    response.fail(`${name}失敗訊息`);
+
+    expect(await screen.findByText(`${name}失敗訊息`)).toBeInTheDocument();
+    for (const button of Object.values(buttons)) await waitFor(() => expect(button).toBeEnabled());
+  });
+
+  it("重新送出時先清除上一次的訊息", async () => {
+    const { save } = await renderReady();
+    fetchMock.mockRejectedValueOnce(new Error("網路中斷"));
+    await userEvent.click(save);
+    expect(await screen.findByText("網路中斷")).toBeInTheDocument();
+
+    fetchMock.mockReturnValueOnce(pendingResponse().promise);
+    await userEvent.click(save);
+
+    expect(screen.queryByText("網路中斷")).not.toBeInTheDocument();
+  });
+
+  it("儲存進行中仍可切換到其他頁面", async () => {
+    render(
+      <>
+        <TagAdminClient initialTags={[mockTags[0]]} />
+        <NavigationProbe />
+      </>,
+    );
+    const response = pendingResponse();
+    fetchMock.mockReturnValueOnce(response.promise);
+    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "目前頁面" }));
+
+    expect(screen.getByRole("button", { name: "下一頁" })).toBeInTheDocument();
+    response.succeed(mockTags[0]);
+    expect(await screen.findByText("已更新")).toBeInTheDocument();
+  });
+
+  it("從垃圾桶復原成功後移出垃圾桶，失敗時保留並顯示訊息", async () => {
+    render(<TagAdminClient initialTags={mockTags} />);
+    await userEvent.click(screen.getByRole("button", { name: "垃圾桶" }));
+    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({ success: false, message: "復原失敗訊息" }) });
+    await userEvent.click(screen.getByRole("button", { name: "復原 Old" }));
+    expect(await screen.findByText("復原失敗訊息")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Old")).toBeInTheDocument();
+
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { id: "3" } }) });
+    await userEvent.click(screen.getByRole("button", { name: "復原 Old" }));
+
+    expect(await screen.findByText("已復原標籤")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Old")).not.toBeInTheDocument();
+  });
+
+  it("合併成功後更新列表與文章數", async () => {
+    const { merge } = await renderReady();
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { id: "1", movedPosts: 8 } }) });
+    await userEvent.click(merge);
+    await userEvent.click(screen.getByRole("button", { name: "確認合併" }));
+
+    expect(await screen.findByText("已合併 8 篇文章關聯")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("React")).not.toBeInTheDocument();
+    expect(screen.getByText("11 篇文章")).toBeInTheDocument();
   });
 });
