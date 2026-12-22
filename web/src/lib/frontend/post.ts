@@ -2,6 +2,7 @@ import { publicAuthor } from "./site-identity";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
 export type PostWithRelations = {
+  type: PostRecord["type"];
   slug: string;
   title: string;
   excerpt: string;
@@ -22,6 +23,7 @@ export type PostWithRelations = {
 };
 
 export type FrontendPost = {
+  type: PostRecord["type"];
   slug: string;
   title: string;
   excerpt: string;
@@ -53,6 +55,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
   const hero = post.coverImage ?? "/images/hero-community.svg";
 
   return {
+    type: post.type,
     slug: post.slug,
     title: post.title,
     excerpt: post.excerpt,
@@ -76,6 +79,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
 
 export type PostByIdResponse = {
   id: string;
+  type: PostRecord["type"];
   slug: string;
   title: string;
   excerpt: string;
@@ -99,6 +103,7 @@ export type PostByIdResponse = {
 export function toPostByIdResponse(post: PostRecord): PostByIdResponse {
   return {
     id: post.id,
+    type: post.type,
     slug: post.slug,
     title: post.title,
     excerpt: post.excerpt,

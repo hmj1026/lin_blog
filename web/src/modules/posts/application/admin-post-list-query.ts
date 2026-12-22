@@ -1,4 +1,4 @@
-import { isPostStatus, type PostStatus } from "../domain";
+import { isPostType, isPostStatus, type PostStatus } from "../domain";
 import type { AdminPostListParams, AdminPostSort } from "./ports";
 
 export type AdminPostListSearchParams = Record<string, string | string[] | undefined>;
@@ -19,6 +19,7 @@ function boundedInt(value: string | undefined, fallback: number, min: number, ma
 
 /** 將後台文章列表 URL query 正規化為 repository 可安全使用的有界參數。 */
 export function normalizeAdminPostListQuery(searchParams: AdminPostListSearchParams): AdminPostListParams {
+  const type = single(searchParams.type);
   const statusValue = single(searchParams.status);
   const sortValue = single(searchParams.sort);
   const featuredValue = single(searchParams.featured);
@@ -26,6 +27,7 @@ export function normalizeAdminPostListQuery(searchParams: AdminPostListSearchPar
 
   return {
     query,
+    type: type && isPostType(type) ? type : undefined,
     status: statusValue && isPostStatus(statusValue) ? (statusValue as PostStatus) : undefined,
     categoryId: single(searchParams.category)?.trim() || undefined,
     tagId: single(searchParams.tag)?.trim() || undefined,

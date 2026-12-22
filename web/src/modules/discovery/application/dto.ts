@@ -1,3 +1,4 @@
+import type { PostType } from "@/modules/posts";
 import type { PostSourceRecord } from "./ports";
 
 /**
@@ -7,6 +8,7 @@ import type { PostSourceRecord } from "./ports";
  * 語意欄位，亦不含文章完整內容，避免探索模組洩漏非公開資料。
  */
 export type PublicPostSummary = Readonly<{
+  type: PostType;
   slug: string;
   title: string;
   excerpt: string;
@@ -22,6 +24,7 @@ export type PublicPostSummary = Readonly<{
  */
 export function toPublicPostSummary(record: PostSourceRecord): PublicPostSummary {
   return Object.freeze({
+    type: record.type,
     slug: record.slug,
     title: record.title,
     excerpt: record.excerpt,

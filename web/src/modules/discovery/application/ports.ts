@@ -1,3 +1,4 @@
+import type { PostType } from "@/modules/posts";
 /**
  * discovery 模組讀取用的文章來源紀錄。
  *
@@ -7,6 +8,7 @@
  */
 export type PostSourceRecord = {
   id: string;
+  type: PostType;
   slug: string;
   title: string;
   excerpt: string;

@@ -1,0 +1,41 @@
+import { isReadablePost } from "@/modules/posts/domain/rules";
+import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { contentPath, getSiteUrl } from "@/lib/utils/url";
+import { siteDisplayName } from "./public-settings";
+import { toFrontendPost } from "./post";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug: rawSlug } = await params;
+  const slug = decodeURIComponent(rawSlug);
+  const post = await postsQueries.getPostBySlug(slug);
+  if (!post || !isReadablePost(post, { allowDraft: false })) {
+    return { title: "文章不存在" };
+  }
+  const settings = await siteSettingsQueries.getDefault();
+  const postView = toFrontendPost(post, settings);
+
+  const siteName = siteDisplayName(settings?.siteName);
+  const siteUrl = getSiteUrl();
+  const postUrl = `${siteUrl}${contentPath(postView.slug, postView.type)}`;
+  const title = postView.seo.title;
+  const description = postView.seo.description;
+  const image = postView.seo.ogImage || `${siteUrl}/og-default.jpg`;
+
+  return {
+    title: `${title} | ${siteName}`,
+    description,
+    openGraph: {
+      title,
+      description,
+      url: postUrl,
+      type: "article",
+      images: [{ url: image }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [image],
+    },
+  };
+}

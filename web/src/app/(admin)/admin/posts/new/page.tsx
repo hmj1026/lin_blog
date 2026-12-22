@@ -31,6 +31,7 @@ export default async function AdminPostNewPage() {
         featured: false,
         allowRawHtml: false,
         showRawHtmlToc: false,
+        type: "ARTICLE",
         status: "DRAFT",
         publishedAt: "",
         categoryIds: [],

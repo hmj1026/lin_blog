@@ -1,6 +1,5 @@
-import { PostStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { publishTimeReached } from "@/lib/prisma/public-post-visibility";
+import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import type { DiscoveryPostsPort } from "../../application/ports";
 import { postSourceSelect, toPostSourceRecord } from "./mappers";
 
@@ -14,10 +13,8 @@ import { postSourceSelect, toPostSourceRecord } from "./mappers";
 export const discoveryPostsRepositoryPrisma: DiscoveryPostsPort = {
   async searchPublished(params) {
     const where = {
-      status: PostStatus.PUBLISHED,
-      deletedAt: null,
       AND: [
-        publishTimeReached(new Date()),
+        publicPostWhere(new Date(), "ALL"),
         {
           OR: [
             { title: { contains: params.query, mode: "insensitive" as const } },
@@ -50,7 +47,7 @@ export const discoveryPostsRepositoryPrisma: DiscoveryPostsPort = {
 
   async listLatestPublished(params) {
     const rows = await prisma.post.findMany({
-      where: { status: PostStatus.PUBLISHED, deletedAt: null, ...publishTimeReached(params.asOf) },
+      where: publicPostWhere(params.asOf),
       select: postSourceSelect,
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
       take: params.take,

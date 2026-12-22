@@ -39,6 +39,7 @@ export default async function AdminPostEditPage({ params }: Props) {
         featured: post.featured,
         allowRawHtml: post.allowRawHtml,
         showRawHtmlToc: post.showRawHtmlToc,
+        type: post.type,
         status: post.status,
         publishedAt: post.publishedAt ? formatLocalDateTimeInput(new Date(post.publishedAt)) : "",
         categoryIds: post.categories.map((c) => c.id),

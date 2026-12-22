@@ -26,6 +26,7 @@ export default async function AdminPostsPage({ searchParams }: Props) {
     id: p.id,
     slug: p.slug,
     title: p.title,
+    type: p.type,
     status: p.status,
     featured: p.featured,
     allowRawHtml: p.allowRawHtml,

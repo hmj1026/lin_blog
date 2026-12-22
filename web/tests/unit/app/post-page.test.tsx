@@ -1,10 +1,11 @@
+import CasePage from "@/app/(frontend)/cases/[slug]/page";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import PostPage, { generateMetadata, generateStaticParams } from "@/app/(frontend)/blog/[slug]/page";
 import { postsQueries, discoveryQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getSession } from "@/lib/auth";
 import { cookies, draftMode } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: {} }));
@@ -38,6 +39,7 @@ vi.mock("@/lib/content-pipeline", () => ({
 
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(),
+  redirect: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -100,6 +102,33 @@ describe("Post Page", () => {
     (discoveryQueries.listPopularPosts as any).mockResolvedValue({ ok: true, items: [] });
     (discoveryQueries.listLatestPosts as any).mockResolvedValue({ ok: true, items: [] });
     (draftMode as any).mockResolvedValue({ isEnabled: false, enable: vi.fn(), disable: vi.fn() });
+  });
+
+  it.each([
+    ["CASE", PostPage, "/cases/test-post"],
+    ["ARTICLE", CasePage, "/blog/test-post"],
+  ] as const)("可讀的 %s 暫時轉址到正確頁面", async (type, page, url) => {
+    vi.mocked(postsQueries.getReadablePostBySlug, { partial: true }).mockResolvedValueOnce({ slug: mockPost.slug, type });
+    await page({ params: Promise.resolve({ slug: mockPost.slug }) });
+    expect(redirect).toHaveBeenCalledWith(url);
+  });
+
+  it("案例內頁與文章路由的分享資訊都使用案例網址，不查延伸閱讀", async () => {
+    const post = { ...mockPost, type: "CASE" };
+    const params = Promise.resolve({ slug: mockPost.slug });
+    (postsQueries.getReadablePostBySlug as ReturnType<typeof vi.fn>).mockResolvedValueOnce(post);
+    (postsQueries.getPostBySlug as ReturnType<typeof vi.fn>).mockResolvedValueOnce(post);
+    const { container } = render(await CasePage({ params }));
+    expect(postsQueries.listRelatedPublishedPosts).not.toHaveBeenCalled();
+    expect(container.querySelector('script[type="application/ld+json"]')?.textContent).toContain("/cases/test-post");
+    expect((await generateMetadata({ params })).openGraph?.url).toContain("/cases/test-post");
+  });
+
+  it.each([PostPage, CasePage])("未授權的草稿網址回傳找不到，不轉址", async page => {
+    vi.mocked(postsQueries.getReadablePostBySlug).mockResolvedValueOnce(null);
+    await page({ params: Promise.resolve({ slug: mockPost.slug }) });
+    expect(notFound).toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("不在 build 預先產生任何文章網址", async () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import type { PostType } from "@/modules/posts";
+import { contentPath } from "@/lib/utils/url";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,6 +19,7 @@ type Post = {
   id: string;
   slug: string;
   title: string;
+  type: PostType;
   status: string;
   featured: boolean;
   allowRawHtml: boolean;
@@ -48,6 +51,7 @@ const defaultFilters: AdminPostListParams = {
 function toQueryParams(filters: AdminPostListParams): Record<string, string> {
   return Object.fromEntries(Object.entries({
     q: filters.query,
+    type: filters.type,
     status: filters.status,
     category: filters.categoryId,
     tag: filters.tagId,
@@ -187,8 +191,15 @@ export function PostListClient({
         </div>
       </div>
 
-      <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-3 lg:grid-cols-7" aria-label="文章篩選">
+      <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-3 lg:grid-cols-8" aria-label="文章篩選">
         <label className="grid gap-1 text-sm font-semibold">搜尋文章<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="rounded-xl border border-line px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm font-semibold">類型
+          <select name="type" defaultValue={filters.type ?? ""} className="rounded-xl border border-line px-3 py-2">
+            <option value="">全部</option>
+            <option value="ARTICLE">文章</option>
+            <option value="CASE">實戰案例</option>
+          </select>
+        </label>
         <label className="grid gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
         <label className="grid gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -214,7 +225,11 @@ export function PostListClient({
             <tr key={post.id} className={`border-t border-line ${selected.has(post.id) ? "bg-accent-500/5" : ""}`}>
               <td className="px-4 py-3"><input type="checkbox" aria-label={`選取文章「${post.title}」`} checked={selected.has(post.id)} onChange={() => toggleOne(post.id)} /></td>
               <td className="px-4 py-3">{filters.deleted ? <span aria-hidden="true" className={post.featured ? "text-xl text-yellow-500" : "text-xl text-base-200"}>★</span> : <button type="button" aria-label={post.featured ? `取消精選「${post.title}」` : `設為精選「${post.title}」`} onClick={() => patchPost(post, { featured: !post.featured }, "精選狀態已更新")} disabled={loading} className={post.featured ? "text-xl text-yellow-500" : "text-xl text-base-200"}>★</button>}</td>
-              <td className="px-4 py-3 font-semibold text-primary"><span className="inline-flex items-center gap-2">{post.title}{post.allowRawHtml ? <Badge>Raw HTML</Badge> : null}</span><div className="text-xs font-normal text-base-300">/{post.slug}</div></td>
+              <td className="px-4 py-3 font-semibold text-primary"><span className="inline-flex items-center gap-2">{post.title}{post.type === "CASE" && <Badge>實戰案例</Badge>}{post.allowRawHtml ? <Badge>Raw HTML</Badge> : null}</span><div className="text-xs font-normal text-base-300">
+                {post.status === "PUBLISHED" && !filters.deleted
+                  ? <Link href={contentPath(post.slug, post.type)}>檢視 {contentPath(post.slug, post.type)}</Link>
+                  : contentPath(post.slug, post.type)}
+              </div></td>
               <td className="px-4 py-3 text-base-300">{post.categories.map((item) => item.name).join("、")} / {post.tags.map((item) => item.name).join("、")}</td>
               <td className="px-4 py-3"><Badge variant={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "default"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</Badge></td>
               <td className="px-4 py-3 text-base-300">{post.publishedAt ? formatDateTime(new Date(post.publishedAt)) : "未發布"}</td>

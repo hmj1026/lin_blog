@@ -110,3 +110,10 @@ describe("sitemap", () => {
     }
   });
 });
+
+it("有公開案例才收錄案例列表與正確內頁", async () => {
+  listMock.mockResolvedValueOnce([]);
+  expect((await sitemap()).some(entry => entry.url.endsWith("/cases"))).toBe(false);
+  listMock.mockResolvedValueOnce([{ type: "CASE", slug: "demo", updatedAt: new Date() }]);
+  expect((await sitemap()).map(entry => new URL(entry.url).pathname)).toEqual(["/", "/blog", "/cases", "/cases/demo"]);
+});

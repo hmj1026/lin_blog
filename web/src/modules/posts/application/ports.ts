@@ -1,4 +1,4 @@
-import type { PostStatus } from "../domain";
+import type { PostStatus, PostType } from "../domain";
 
 export type PostAuthorRecord = {
   id: string;
@@ -39,6 +39,7 @@ export type PostCategoryRecord = Omit<CategoryRecord, "deletedAt" | "postCount">
 export type PostTagRecord = Omit<TagRecord, "deletedAt" | "postCount">;
 
 export type PostRecord = {
+  type: PostType;
   id: string;
   slug: string;
   title: string;
@@ -91,6 +92,7 @@ export type AdminPostSort = "updated-desc" | "created-desc" | "published-desc" |
 
 export type AdminPostListParams = {
   query?: string;
+  type?: PostType;
   status?: PostStatus;
   categoryId?: string;
   tagId?: string;
@@ -104,6 +106,7 @@ export type AdminPostListParams = {
 export interface PostRepository {
   listPublished(params?: { categorySlug?: string; tag?: string; featured?: boolean; take?: number }): Promise<PostListItemRecord[]>;
   listPublishedPaginated(params: {
+    type?: PostType;
     page: number;
     pageSize: number;
     categorySlug?: string;
@@ -113,7 +116,7 @@ export interface PostRepository {
   listForAdmin(params: AdminPostListParams): Promise<PaginatedResult<PostListItemRecord>>;
   countPublished(): Promise<number>;
   countActive(): Promise<number>;
-  listPublishedForSitemap(): Promise<Array<{ slug: string; updatedAt: Date; publishedAt: Date | null }>>;
+  listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
   getBySlug(slug: string): Promise<PostRecord | null>;
   getById(id: string): Promise<PostRecord | null>;
   listRelated(params: {
@@ -127,6 +130,7 @@ export interface PostRepository {
     title: string;
     excerpt: string;
     content: string;
+    type?: PostType;
     coverImage?: string | null;
     readingTime?: string | null;
     featured?: boolean;
@@ -148,6 +152,7 @@ export interface PostRepository {
       title: string;
       excerpt: string;
       content: string;
+      type?: PostType;
       coverImage?: string | null;
       readingTime?: string | null;
       featured?: boolean;
@@ -188,6 +193,7 @@ export interface PostRepository {
       title: string;
       excerpt: string;
       content: string;
+      type?: PostType;
       coverImage?: string | null;
       readingTime?: string | null;
       featured?: boolean;
@@ -220,6 +226,7 @@ export interface PostRepository {
       featured: boolean;
       allowRawHtml: boolean;
       showRawHtmlToc: boolean;
+      type: PostType;
       status: PostStatus;
       publishedAt: Date | null;
       seoTitle: string | null;

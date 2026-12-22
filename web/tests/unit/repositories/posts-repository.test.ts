@@ -126,7 +126,7 @@ describe("postRepositoryPrisma", () => {
     it("公開列表的頁碼超過總頁數時改讀最後一頁，不誤報找不到文章", async () => {
       (prisma.post.findMany as ReturnType<typeof vi.fn>)
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ id: "p-1", status: "PUBLISHED" }]);
+        .mockResolvedValueOnce([{ id: "p-1", type: "ARTICLE", status: "PUBLISHED" }]);
       (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(21);
 
       const result = await postRepositoryPrisma.listPublishedPaginated({ page: 99, pageSize: 20 });
@@ -168,6 +168,7 @@ describe("postRepositoryPrisma", () => {
         id: "p1",
         slug: "test-post",
         title: "Test",
+        type: "ARTICLE",
         status: "PUBLISHED",
         categories: [],
         tags: [],
@@ -494,7 +495,7 @@ describe("postRepositoryPrisma", () => {
       // 刪文後總頁數縮減時，仍以原頁碼查詢會回傳空列表且分頁元件無法導回，需以最後一頁重查。
       (prisma.post.findMany as ReturnType<typeof vi.fn>)
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ id: "p-1", status: "DRAFT" }]);
+        .mockResolvedValueOnce([{ id: "p-1", type: "ARTICLE", status: "DRAFT" }]);
       (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(21);
 
       const result = await postRepositoryPrisma.listForAdmin({ deleted: false, sort: "updated-desc", page: 5, pageSize: 20 });
@@ -621,6 +622,7 @@ describe("postRepositoryPrisma", () => {
           featured: false,
           allowRawHtml: true,
           showRawHtmlToc: true,
+          type: "ARTICLE",
           status: "PUBLISHED",
           publishedAt: null,
           seoTitle: null,

@@ -75,6 +75,8 @@ describe("AdminPostForm", () => {
       />
     );
 
+    expect(screen.getByLabelText("類型")).toHaveValue("ARTICLE");
+    await userEvent.selectOptions(screen.getByLabelText("類型"), "CASE");
     // Fill all required
     await userEvent.type(screen.getByLabelText("標題"), "My Title");
     await userEvent.type(screen.getByLabelText("摘要"), "My Excerpt");
@@ -83,6 +85,7 @@ describe("AdminPostForm", () => {
     const saveButton = screen.getByRole("button", { name: "儲存" });
     await userEvent.click(saveButton);
 
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).type).toBe("CASE");
     expect(fetchMock).toHaveBeenCalledWith("/api/posts", expect.objectContaining({
       method: "POST",
       body: expect.stringContaining("My Title"),

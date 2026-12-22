@@ -38,7 +38,7 @@ export function createPostsUseCases(deps: {
     /**
      * 取得分頁後的已發布文章列表
      */
-    listPublishedPostsPaginated: (params: { page: number; pageSize: number; categorySlug?: string; tag?: string }) =>
+    listPublishedPostsPaginated: (params: Parameters<PostRepository["listPublishedPaginated"]>[0]) =>
       deps.posts.listPublishedPaginated(params),
     /**
      * 搜尋文章
@@ -112,6 +112,7 @@ export function createPostsUseCases(deps: {
         coverImage: data.coverImage,
         readingTime: data.readingTime,
         featured: data.featured ?? false,
+        type: data.type,
         status: data.status ?? "DRAFT",
         publishedAt: data.publishedAt,
         seoTitle: data.seoTitle ?? null,
@@ -139,6 +140,7 @@ export function createPostsUseCases(deps: {
         coverImage: data.coverImage,
         readingTime: data.readingTime,
         featured: data.featured ?? false,
+        type: data.type,
         status: data.status ?? "DRAFT",
         publishedAt: data.publishedAt,
         seoTitle: data.seoTitle ?? null,
@@ -186,6 +188,7 @@ export function createPostsUseCases(deps: {
           coverImage: data.coverImage,
           readingTime: data.readingTime,
           featured: data.featured ?? false,
+          type: data.type,
           status: nextStatus,
           publishedAt: data.publishedAt,
           seoTitle: data.seoTitle ?? null,
@@ -268,6 +271,7 @@ export function createPostsUseCases(deps: {
         coverImage?: string | null;
         readingTime?: string | null;
         featured?: boolean;
+        type?: string;
         status?: string;
         publishedAt?: string | null;
         seoTitle?: string | null;
@@ -317,6 +321,7 @@ export function createPostsUseCases(deps: {
               coverImage: p.coverImage ?? null,
               readingTime: p.readingTime ?? null,
               featured: p.featured ?? false,
+              type: p.type,
               status,
               publishedAt,
               seoTitle: p.seoTitle ?? null,
@@ -339,6 +344,7 @@ export function createPostsUseCases(deps: {
             coverImage: p.coverImage ?? null,
             readingTime: p.readingTime ?? null,
             featured: p.featured ?? false,
+            type: p.type,
             status,
             publishedAt,
             seoTitle: p.seoTitle ?? null,

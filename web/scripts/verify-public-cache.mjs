@@ -155,6 +155,7 @@ async function main() {
   const tag = await api("POST", "/api/tags", { slug: "vp-tag", name: "VPTagAlpha" });
   const inBoth = { categoryIds: [category.id], tagIds: [tag.id] };
   const base = await api("POST", "/api/posts", postBody("vp-base", "VPBasePost", inBoth));
+  await api("POST", "/api/posts", postBody("vp-case", "VPCase", { type: "CASE" }));
   const CAT = "/category/vp-cat";
   const TAG = "/tag/vp-tag";
 
@@ -162,7 +163,7 @@ async function main() {
   const headers = [];
   // 前面的異動已整站失效，這裡的第一次請求一定是新產生
   await api("PUT", "/api/site-settings", { siteName: "VerifySiteOne" });
-  for (const path of ["/", postPath("vp-base"), CAT, TAG]) {
+  for (const path of ["/", postPath("vp-base"), "/cases/vp-case", CAT, TAG]) {
     const first = await get(path);
     const second = await get(path);
     headers.push({ path, first: `${first.status} ${first.cache}`, second: `${second.status} ${second.cache}`, cacheControl: second.cacheControl });
@@ -170,14 +171,14 @@ async function main() {
     check(second.cache === "HIT", `${path}：第二次應為 HIT，實得 ${second.cache}`);
     check(second.cacheControl === CACHE_CONTROL, `${path}：Cache-Control 為「${second.cacheControl}」`);
   }
-  for (const path of ["/about", "/privacy", "/blog", "/search?q=VPBase", "/sitemap.xml", "/newsletter/confirm", "/newsletter/manage"]) {
+  for (const path of ["/about", "/privacy", "/blog", "/cases", "/search?q=VPBase", "/sitemap.xml", "/newsletter/confirm", "/newsletter/manage"]) {
     const response = await get(path);
     headers.push({ path, first: `${response.status} ${response.cache}`, second: "-", cacheControl: response.cacheControl });
     check(response.status === 200, `${path}：狀態 ${response.status}`);
     check(!response.cacheControl.includes("s-maxage"), `${path}：不應可快取，實得「${response.cacheControl}」`);
   }
   await api("POST", "/api/posts", postBody("vp-draft", "VPDraftPost", { status: "DRAFT", publishedAt: null }));
-  for (const path of [postPath("vp-nope"), postPath("vp-draft"), "/category/vp-nope", "/tag/vp-nope", "/home/index"]) {
+  for (const path of [postPath("vp-nope"), "/cases/vp-nope", postPath("vp-draft"), "/category/vp-nope", "/tag/vp-nope", "/home/index"]) {
     const first = await get(path);
     const second = await get(path);
     headers.push({ path, first: `${first.status} ${first.cache}`, second: `${second.status} ${second.cache}`, cacheControl: second.cacheControl });
@@ -217,7 +218,7 @@ async function main() {
   expectContent(await prime("/"), { has: [CLASSIC], lacks: [EDITORIAL] }, "預覽後匿名首頁");
 
   // ---- 管理者身分不進快取 ----
-  for (const path of ["/", postPath("vp-base"), CAT, TAG]) {
+  for (const path of ["/", postPath("vp-base"), "/cases/vp-case", CAT, TAG]) {
     const anonymous = await prime(path);
     const admin = await get(path, session);
     check(admin.cache === "HIT", `${path}：帶登入 cookie 應為 HIT，實得 ${admin.cache}`);
@@ -389,7 +390,7 @@ async function main() {
   // ---- 站點設定 ----
   await mutation(
     "PUT /api/site-settings（站名，所有頁面）",
-    ["/", postPath("vp-base"), CAT, TAG].map((path) => ({
+    ["/", postPath("vp-base"), "/cases/vp-case", CAT, TAG].map((path) => ({
       path,
       before: { has: ["VerifySiteOne"] },
       after: { has: ["VerifySiteTwo"], lacks: ["VerifySiteOne"] },

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import type { DiscoveryPostSummary } from "./types";
-import { postPath } from "@/lib/utils/url";
+import { contentPath } from "@/lib/utils/url";
 
 /** coverImage 為空時的預設封面（與站台其他卡片一致）。 */
 const DEFAULT_COVER = "/images/hero-community.svg";
@@ -25,7 +25,7 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
 
   return (
     <Link
-      href={postPath(post.slug)}
+      href={contentPath(post.slug, post.type)}
       className="group flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
       <div className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
@@ -41,6 +41,7 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
 
       <div className="flex flex-1 flex-col space-y-3 pt-4">
         <div className="flex items-center gap-2 text-xs text-base-300 dark:text-base-500">
+          {post.type === "CASE" && <Badge>實戰案例</Badge>}
           {post.category && <Badge variant="accent">{post.category}</Badge>}
           {post.publishedAt && <span>{formatDate(new Date(post.publishedAt))}</span>}
         </div>
