@@ -109,6 +109,17 @@ CI SHALL 在每次執行 `ci.yml` 時以獨立 job `Production Dependency Audit`
 - **WHEN** 映像含有可修補的 CRITICAL 弱點
 - **THEN** 流程失敗且映像不推送至 GHCR
 
+### Requirement: Commit Message Checks
+CI SHALL 在 PR 以獨立 job `Commit Messages` 檢查該 PR 新增的每個非合併提交：標題 SHALL 符合 `CONTRIBUTING.md` 第 4 節的格式與 `type` 清單，且 SHALL NOT 包含 AI 工具的署名。已在 `main` 或 `develop` 的提交 SHALL NOT 重新檢查。
+
+#### Scenario: Subject without a type
+- **WHEN** PR 新增的提交標題沒有 `type`，或使用全形冒號
+- **THEN** 檢查失敗並指出該提交
+
+#### Scenario: Release pull request
+- **WHEN** 由 `develop` 對 `main` 開發布 PR，內含先前已合併的不合格提交
+- **THEN** 這些提交不重新檢查，不影響發布
+
 ### Requirement: Protected Branch Merge Requires Passing CI
 系統 SHALL 對 `main` 分支啟用實際生效的 GitHub Ruleset、classic Branch Protection
 或兩者,要求 CI 檢查通過且經過 Code Review 後方可合併。所有生效設定的 required

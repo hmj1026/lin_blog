@@ -61,6 +61,12 @@ describe("映像檔弱點掃描", () => {
   });
 });
 
+describe("提交訊息檢查", () => {
+  it("取得完整歷史，否則無法分辨 PR 新增的提交", () => {
+    expect(jobBlock(readWorkflow("ci.yml"), "commit-messages")).toContain("fetch-depth: 0");
+  });
+});
+
 describe("正式環境依賴弱點檢查", () => {
   const job = jobBlock(readWorkflow("ci.yml"), "dependency-audit");
 
