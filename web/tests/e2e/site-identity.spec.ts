@@ -1,16 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
-
-/** 在指定的驗收目錄記錄實際主題畫面。 */
-async function captureThemes(page: Page, name: string) {
-  if (!process.env.SHOTS_83) return;
-  for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expect.poll(() => page.locator("html").evaluate((el) => el.classList.contains("dark"))).toBe(theme === "dark");
-    await page.screenshot({ path: `${process.env.SHOTS_83}/${name}-${theme}.png` });
-  }
-}
 
 test("後台設定作者與標誌，公開文章同步更新且清除後使用站名", async ({ page, browser }) => {
   test.setTimeout(90000);
@@ -36,7 +26,6 @@ test("後台設定作者與標誌，公開文章同步更新且清除後使用�
     for (const alt of ["陳小雨的頭像", "星光筆記的品牌標誌"]) {
       await expect.poll(() => preview.getByAltText(alt).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     }
-    await captureThemes(page, "admin");
     await save();
     await gotoSettled(visitor, "/blog");
     await expect(visitor.getByText("陳小雨").first()).toBeVisible();
@@ -51,7 +40,6 @@ test("後台設定作者與標誌，公開文章同步更新且清除後使用�
     const feed = await visitor.request.get("/feed.xml");
     expect(await feed.text()).toContain("<author>陳小雨</author>");
     expect(await visitor.content()).not.toContain("Lin Admin");
-    await captureThemes(visitor, "article");
     await page.getByLabel("作者名稱").clear();
     await page.getByLabel("作者頭銜").clear();
     for (const label of ["作者頭像", "品牌標誌"]) {
