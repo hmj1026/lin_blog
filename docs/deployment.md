@@ -690,6 +690,9 @@ STORAGE_SECRET_ACCESS_KEY=your-secret-access-key
 NEXT_PUBLIC_UPLOAD_BASE_URL=https://uploads.yourdomain.com
 ```
 
+5. **放行 CDN 網域**：若封面或首頁主圖直接使用 CDN 網址，須把網域加入 `web/next.config.mjs` 的
+   `images.remotePatterns` 並重新建置映像。目前只放行 `cdn.linstar.win`，未列入的網域會回傳 400。
+
 📖 **完整設定步驟請參閱**：[CDN 與 Storage 架構指南](cdn-storage.md)
 
 ## 🧯 疑難排解（實戰踩雷紀錄）

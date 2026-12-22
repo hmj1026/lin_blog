@@ -13,10 +13,12 @@ const nextConfig = {
   // 讓 .next/standalone 輸出結構在本機與容器內相同。
   outputFileTracingRoot: __dirname,
   images: {
+    // 只放行站方 CDN：萬用網域會讓任何人用本站的圖片最佳化端點抓取外部檔案。
+    // 其他網域的圖片請先上傳到媒體庫；文章內文的 <img> 不經此端點，不受影響。
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "**",
+        hostname: "cdn.linstar.win",
       },
     ],
   },
