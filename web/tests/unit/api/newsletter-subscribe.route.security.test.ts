@@ -3,7 +3,6 @@ import { POST } from "@/app/api/newsletter/subscribe/route";
 import { newsletterUseCases } from "@/modules/newsletter";
 
 vi.mock("@/modules/newsletter", () => ({
-  getNewsletterClientSource: vi.fn(() => "source-key"),
   getNewsletterHostname: vi.fn(() => "localhost"),
   maskNewsletterEmail: vi.fn(() => "masked-email"),
   newsletterUseCases: {

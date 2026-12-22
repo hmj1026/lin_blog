@@ -9,7 +9,6 @@ vi.mock("next/server", async (importOriginal) => ({
 }));
 
 vi.mock("@/modules/newsletter", () => ({
-  getNewsletterClientSource: vi.fn(() => "source-key"),
   getNewsletterHostname: vi.fn(() => "localhost"),
   maskNewsletterEmail: vi.fn(() => "masked-email"),
   newsletterUseCases: { subscribe: vi.fn() },

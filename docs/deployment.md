@@ -45,6 +45,12 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 > `*.linstar.win`（Cloudflare DNS-01 自動續期）。nginx 設定範本見
 > [`nginx/conf.d/blog.conf`](../nginx/conf.d/blog.conf)，實際檔案在伺服器
 > `/etc/nginx/sites-available/nx-linstar-win`。
+>
+> **訪客 IP**：API 限流、訂閱限流與瀏覽統計都依 nginx 傳入的 `X-Real-IP` 辨識訪客，由
+> [`nginx/conf.d/client-ip.conf`](../nginx/conf.d/client-ip.conf) 從 Cloudflare 的連線還原
+> （伺服器路徑 `/etc/nginx/conf.d/lin-blog-client-ip.conf`）。**主機沒有載入這個檔案時，所有訪客會
+> 以 Cloudflare 的位址共用限流額度。** 套用步驟：備份 `/etc/nginx` → 複製兩個檔案 →
+> `sudo nginx -t` → `sudo systemctl reload nginx`。
 
 > [!WARNING]
 > **公開頁快取與 CDN（[ADR-0008](adr/0008-public-page-isr-and-invalidation.md)）**：正式站在

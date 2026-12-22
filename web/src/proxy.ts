@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import type { NextRequest } from "next/server";
 import { authEnv } from "@/env.auth";
+import { getClientIp } from "@/lib/client-ip";
 import { normalizeRoutePattern } from "@/lib/rate-limit-key";
 
 const protectedPaths = ["/admin"];
@@ -69,11 +70,7 @@ export async function proxy(req: NextRequest) {
 
   // Rate limiting for API routes
   if (pathname.startsWith("/api/")) {
-    const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown";
-    const key = `${ip}:${normalizeRoutePattern(pathname)}`;
+    const key = `${getClientIp(req.headers)}:${normalizeRoutePattern(pathname)}`;
     if (!rateLimit(key)) {
       return NextResponse.json(
         { success: false, message: "Too many requests" },
