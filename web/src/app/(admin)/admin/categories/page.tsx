@@ -18,6 +18,7 @@ export default async function AdminCategoriesPage() {
       <CategoryAdminClient
         initialCategories={categories.map((c) => ({
           id: c.id,
+          purpose: c.purpose,
           slug: c.slug,
           name: c.name,
           showInNav: c.showInNav,

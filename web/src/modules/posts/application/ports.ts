@@ -132,6 +132,8 @@ export interface PostRepository {
   countActive(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
   getBySlug(slug: string): Promise<PostRecord | null>;
+  /** 僅供後台辨識已選精選，包含軟刪除項目。 */
+  listFeaturedPostMetadata(ids: string[]): Promise<Array<Pick<PostRecord, "id" | "title" | "type" | "status" | "publishedAt" | "deletedAt">>>;
   getById(id: string): Promise<PostRecord | null>;
   listRelated(params: {
     excludeSlug: string;
@@ -273,10 +275,10 @@ export interface CategoryRepository {
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;
-  create(data: { slug: string; name: string; showInNav?: boolean; navOrder?: number }): Promise<{ id: string }>;
+  create(data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number }): Promise<{ id: string }>;
   update(
     id: string,
-    data: { slug: string; name: string; showInNav?: boolean; navOrder?: number; deletedAt?: Date | null }
+    data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number; deletedAt?: Date | null }
   ): Promise<{ id: string }>;
   softDelete(id: string): Promise<{ id: string }>;
   restore(id: string): Promise<{ id: string }>;

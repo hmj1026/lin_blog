@@ -154,6 +154,7 @@ const exportPosts = cacheByObject((params: { ids?: string[] }) => postsUseCases.
  */
 export const postsQueries = {
   listPublishedPostsByIds,
+  listFeaturedPostChoices: cacheByObject(postsUseCases.listFeaturedPostChoices),
   listPublishedPosts,
   listPublishedPostsPaginated,
   searchPosts,

@@ -1,3 +1,4 @@
+import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { postsUseCases } from "@/modules/posts";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -20,6 +21,18 @@ describe("首頁內容（資料庫）", () => {
   beforeEach(() => truncateAll(prisma));
   afterAll(() => prisma.$disconnect());
 
+  it("後台保留失效精選的標題，只有公開文章可顯示", async () => {
+    const rows = await Promise.all([
+      publish("public"), publish("draft", { status: "DRAFT" }),
+      publish("scheduled", { status: "SCHEDULED" }), publish("deleted", { deletedAt: new Date() }),
+    ]);
+    const selected = await postsUseCases.listFeaturedPostChoices([...rows.map(row => row.id), "missing"]);
+    expect(selected).toHaveLength(4);
+    for (const { id, title } of rows) {
+      expect(selected).toContainEqual({ id, title, readable: title === "public" });
+    }
+  });
+
   it("首頁設定與版型互不覆寫", async () => {
     await siteAppearanceUseCases.changeLayout({ layout: "EDITORIAL" });
     const next = { ...DEFAULT_HOMEPAGE, sections: [...DEFAULT_HOMEPAGE.sections].reverse() };
@@ -36,6 +49,28 @@ describe("首頁內容（資料庫）", () => {
     });
     const sections = DEFAULT_HOMEPAGE.sections.map((section) => (section.key === "hero" ? { ...section, image: `/api/files/${upload.id}` } : section));
     await expect(siteAppearanceUseCases.updateHomepage({ ...DEFAULT_HOMEPAGE, sections })).rejects.toThrow("已被刪除");
+  });
+
+  it("分類用途可指定及更新，省略時保留原值", async () => {
+    const data = { slug: "travel", name: "旅行" };
+    const { id } = await postsUseCases.createCategory({ ...data, purpose: "LIFE" });
+    expect(await postsUseCases.listActiveCategories({ purpose: "LIFE" })).toHaveLength(1);
+    await postsUseCases.updateCategory(id, data);
+    expect(await postsUseCases.listActiveCategories({ purpose: "LIFE" })).toHaveLength(1);
+    await postsUseCases.updateCategory(id, { ...data, purpose: "PROFESSIONAL" });
+    expect(await postsUseCases.listActiveCategories({ purpose: "PROFESSIONAL" })).toHaveLength(1);
+  });
+
+  it("首頁引用的圖片不可刪除", async () => {
+    const upload = await prisma.upload.create({
+      data: { originalName: "a.png", storageKey: "a.png", mimeType: "image/png", size: 1 },
+    });
+    const homepage = structuredClone(DEFAULT_HOMEPAGE);
+    homepage.sections[0].image = `/api/files/${upload.id}`;
+    await siteAppearanceUseCases.updateHomepage(homepage);
+    expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload.id)).toMatchObject({
+      ok: false, reason: "referenced", references: [{ certainty: "exact", label: "首頁區塊圖片：主視覺" }],
+    });
   });
 
   it("新分類預設為專業用途", async () => {

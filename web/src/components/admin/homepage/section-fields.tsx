@@ -1,0 +1,49 @@
+import { HOME_SECTION_FIELDS, HOME_SECTION_LABELS, type HomeSection } from "@/modules/site-appearance/client";
+import { Categories, Featured, type Category, type Post } from "./selection";
+import { SectionImage } from "./section-image";
+
+export type Choices = { categories: Category[]; posts: Post[] };
+
+/** 依區塊支援的欄位顯示設定，保留未編輯的內容。 */
+export function SectionFields({ section, update, categories, posts }: Choices & {
+  section: HomeSection; update: (patch: Partial<HomeSection>) => void;
+}) {
+  const fields = HOME_SECTION_FIELDS[section.key];
+  const name = HOME_SECTION_LABELS[section.key];
+  const links = Array.from({ length: fields.links ?? 0 }, (_, i) => section.links[i] ?? { label: "", href: "" });
+  const purpose = section.key === "life" ? "LIFE" : "PROFESSIONAL";
+
+  /** 固定列數讓管理者可先填後面的連結。 */
+  function editLink(index: number, patch: Partial<HomeSection["links"][number]>) {
+    update({ links: links.map((link, i) => i === index ? { ...link, ...patch } : link) });
+  }
+
+  return (
+    <>
+      {fields.eyebrow && <label>眉標<input maxLength={60} value={section.eyebrow} onChange={e => update({ eyebrow: e.target.value })} /></label>}
+      <label>標題<input aria-label={name + "標題"} maxLength={80} value={section.title} onChange={e => update({ title: e.target.value })} /></label>
+      {fields.description && <label>描述<textarea rows={3} maxLength={400} value={section.description} onChange={e => update({ description: e.target.value })} /></label>}
+      {fields.image && <>
+        <SectionImage name={name} value={section.image} onChange={image => update({ image })} />
+        <label>圖片替代文字<input maxLength={120} value={section.imageAlt} onChange={e => update({ imageAlt: e.target.value })} /></label>
+      </>}
+      {links.map((link, index) => (
+        <fieldset key={index}>
+          <legend>連結 {index + 1}</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label>文字<input required={!!link.href.trim()} pattern={link.href.trim() ? ".*\\S.*" : undefined} maxLength={40} value={link.label} onChange={e => editLink(index, { label: e.target.value })} /></label>
+            <label>網址<input value={link.href} onChange={e => editLink(index, { href: e.target.value })} />
+              {section.key === "latest" && <small>留空時連到文章總覽</small>}
+              {section.key === "life" && <small>留空時連到生活分類</small>}
+            </label>
+          </div>
+        </fieldset>
+      ))}
+      {fields.count && <label>篇數<input type="number" min={1} max={12} required value={section.count || ""}
+        onChange={e => update({ count: Number(e.target.value) })} /></label>}
+      {fields.categories && <Categories categories={categories} purpose={purpose} sortable={section.key === "topics"}
+        ids={section.categoryIds} onChange={categoryIds => update({ categoryIds })} />}
+      {fields.posts && <Featured posts={posts} ids={section.postIds} onChange={postIds => update({ postIds })} />}
+    </>
+  );
+}

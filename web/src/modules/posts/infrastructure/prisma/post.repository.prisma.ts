@@ -278,6 +278,13 @@ export const postRepositoryPrisma: PostRepository = {
     if (!post || post.deletedAt) return null;
     return mapPostRecord(post);
   },
+  /** 已選文章可能已移至回收桶，僅讀取辨識與判斷可見性所需的欄位。 */
+  async listFeaturedPostMetadata(ids) {
+    return prisma.post.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, title: true, type: true, status: true, publishedAt: true, deletedAt: true },
+    });
+  },
   async getById(id) {
     const post = await prisma.post.findUnique({
       where: { id },

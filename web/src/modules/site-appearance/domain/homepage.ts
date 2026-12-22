@@ -15,11 +15,11 @@ export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
   eyebrow?: true; description?: true; image?: true; links?: number; count?: true; categories?: true; posts?: true;
 }> = {
   hero: { eyebrow: true, description: true, image: true, links: 1 },
-  featured: { posts: true },
+  featured: { description: true, posts: true },
   topics: { categories: true },
   latest: { links: 1, count: true, categories: true },
   about: { description: true, image: true, links: 2 },
-  life: { links: 1, count: true, categories: true },
+  life: { description: true, links: 1, count: true, categories: true },
 };
 
 export const NAV_ITEM_KEYS = ["blog", "about", "cases", "collaboration", "contact"] as const;

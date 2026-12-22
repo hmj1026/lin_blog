@@ -30,6 +30,15 @@ export function createPostsUseCases(deps: {
   tags: TagRepository;
 }) {
   return {
+    /** 保留已選項目的標題，讓管理者能辨認不再公開的文章。 */
+    listFeaturedPostChoices: async (ids: string[]) => {
+      if (!ids.length) return [];
+      const posts = await deps.posts.listFeaturedPostMetadata(ids);
+      return posts.map(post => ({
+        id: post.id, title: post.title,
+        readable: post.type === "ARTICLE" && isReadablePost(post, { allowDraft: false }),
+      }));
+    },
     /**
      * 取得已發布的文章列表
      */
