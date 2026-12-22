@@ -1,11 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 // 輔助函數：登入（沿用 tests/e2e/admin-posts.spec.ts 的慣例）
 // radio input 為 sr-only（視覺上隱藏，由外層 <label> 承接點擊），直接點擊
 // input 會被自身的 <label> 攔截指標事件；改為點擊可視的 <label> 文字。
-async function selectMode(page: any, label: "視覺編輯器" | "原始 HTML") {
+async function selectMode(page: Page, label: "視覺編輯器" | "原始 HTML") {
   await page.getByRole("radiogroup", { name: "編輯模式" }).getByText(label, { exact: true }).click();
 }
 

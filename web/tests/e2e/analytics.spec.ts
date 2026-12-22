@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForNoPendingRequests } from "./helpers/network";
 import { gotoSettled } from "./helpers/streaming";
 
 test.describe("Analytics scripts", () => {
@@ -26,7 +27,7 @@ test.describe("Analytics scripts", () => {
       });
       await gotoSettled(page, path);
       await expect(page.getByRole("alert").filter({ hasText: "連結無效" })).toBeVisible();
-      await page.waitForLoadState("networkidle");
+      await waitForNoPendingRequests(page);
       expect(trackingRequests).toEqual([]);
       await expect(page.locator("script#fb-pixel, script#_next-ga, script#_next-gtm")).toHaveCount(0);
     });

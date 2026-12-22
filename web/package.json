@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint src --ext .js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx",
+    "lint": "eslint src \"tests/e2e/**/*.ts\" --ext .js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm run check:repo",
     "check:repo": "node ../scripts/repo-check.mjs",

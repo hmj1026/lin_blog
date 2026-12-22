@@ -92,7 +92,7 @@ test.describe("站點設定", () => {
     async function setAndSave(target: boolean) {
       await gotoSettled(page, "/admin/settings");
       if ((await checkbox.isChecked()) === target) return;
-      target ? await checkbox.check() : await checkbox.uncheck();
+      await checkbox.setChecked(target);
       await saveButton.click();
       await expect(page.getByText(/上次儲存/)).toBeVisible({ timeout: 10000 });
     }

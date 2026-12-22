@@ -1,31 +1,13 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
 import {
   observeStableScrollWindow,
+  pageScrollSource,
+  waitForCurrentScrollToSettle,
   waitForScrollSettled,
-  type ScrollObservationSource,
 } from "./helpers/scroll-observation";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
-
-/**
- * Adapts a Playwright page to the deterministic scroll-observation algorithm.
- */
-const pageScrollSource = (page: Page): ScrollObservationSource => ({
-  readScrollY: () => page.evaluate(() => window.scrollY),
-  wait: (milliseconds) => page.waitForTimeout(milliseconds),
-  now: () => Date.now(),
-});
-
-/** Waits for actionability-driven scrolling to stop without requiring new movement. */
-const waitForCurrentScrollToSettle = async (page: Page): Promise<number> => {
-  const source = pageScrollSource(page);
-  const currentY = await source.readScrollY();
-  return waitForScrollSettled(source, {
-    movedFrom: currentY,
-    movementThreshold: 0,
-  });
-};
 
 /**
  * E2E：原始 HTML 模式（allowRawHtml）文章的隔離 iframe 渲染

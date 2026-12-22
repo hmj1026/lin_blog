@@ -18,8 +18,6 @@ test.describe("文章管理列表", () => {
 
   test("文章列表顯示文章資訊", async ({ page }) => {
     await gotoSettled(page, "/admin/posts");
-    // 檢查是否有表格或文章列表
-    const hasTable = await page.locator("table").first().isVisible().catch(() => false);
     const hasSearchInput = await page.locator("input[type='search']").first().isVisible();
     
     // 至少要有搜尋框（表示頁面正確載入）
