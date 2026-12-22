@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkDocument, checkRoute, checkTest, checkTodos } from "./repo-check.mjs";
+import { checkAgentDocument, checkDocument, checkRoute, checkTest, checkTodos } from "./repo-check.mjs";
 
 const repo = {
   files: ["web/eslint.config.mjs", "web/src/proxy.ts", "web/src/lib/pagination-utils.ts", "web/tests/AGENTS.md", "docs/api.md"],
@@ -94,4 +94,20 @@ for (const [label, file, text] of [
 
 test("只寫標記而沒有原因不算交代", () => {
   assert.equal(checkRoute("web/src/app/api/roles/route.ts", `// 公開快取不受影響：\n${mutation}`).length, 1);
+});
+
+for (const [label, file, text, expected] of [
+  ["規則只寫在 CLAUDE.md，Codex 讀不到", "CLAUDE.md", "@AGENTS.md\n\n## Architecture\n", /AGENTS\.md/],
+  ["GitNexus 重新寫回說明區塊", "AGENTS.md", "規則\n<!-- gitnexus:start -->\n# GitNexus", /--skip-agents-md/],
+  ["每次都載入的內容過長", "AGENTS.md", "規則".repeat(2000), /位元組/],
+]) {
+  test(`擋下代理文件：${label}`, () => {
+    const problems = messages(checkAgentDocument(file, text));
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], expected);
+  });
+}
+
+test("通過代理文件：CLAUDE.md 只匯入 AGENTS.md", () => {
+  assert.deepEqual(checkAgentDocument("CLAUDE.md", "@AGENTS.md\n"), []);
 });

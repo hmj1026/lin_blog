@@ -13,18 +13,7 @@
 
 ## 決策
 
-選擇 **Prisma ORM** 作為資料存取層：
-
-```prisma
-model Post {
-  id        String   @id @default(cuid())
-  slug      String   @unique
-  title     String
-  content   String
-  status    PostStatus
-  createdAt DateTime @default(now())
-}
-```
+選擇 **Prisma ORM** 作為資料存取層，schema 在 `web/prisma/schema.prisma`。
 
 ## 後果
 

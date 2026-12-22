@@ -113,6 +113,31 @@ export function checkRoute(file, text) {
   ];
 }
 
+/** 每次對話都會載入的內容上限；超過代表有規則該改成檢查，或移到用到時才讀的文件。 */
+const ALWAYS_LOADED_BYTES = 4000;
+
+/**
+ * 讓 AGENTS.md 維持為所有代理工具唯一且精簡的入口。
+ * @param {string} file 相對 repo 根目錄的路徑
+ * @param {string} text 檔案內容
+ * @returns {{ line: number, message: string }[]}
+ */
+export function checkAgentDocument(file, text) {
+  if (file === "CLAUDE.md" && text.trim() !== "@AGENTS.md") {
+    return [{ line: 1, message: "只能有一行 @AGENTS.md；其他代理工具讀不到這裡，請把內容移到 AGENTS.md" }];
+  }
+  if (file !== "AGENTS.md") return [];
+  const generated = text.split("\n").findIndex((content) => content.includes("<!-- gitnexus:start -->"));
+  if (generated >= 0) {
+    return [{ line: generated + 1, message: "請刪除 GitNexus 自動產生的區塊，並改用 npx gitnexus analyze --skip-agents-md 更新索引" }];
+  }
+  const size = Buffer.byteLength(text);
+  if (size <= ALWAYS_LOADED_BYTES) return [];
+  return [
+    { line: 1, message: `目前 ${size} 位元組，上限 ${ALWAYS_LOADED_BYTES}；能自動檢查的規則改成 lint 或測試，特定工作才需要的移到該目錄的文件` },
+  ];
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = path.resolve(import.meta.dirname, "..");
   const read = (file) => readFileSync(path.join(root, file), "utf8");
@@ -131,6 +156,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ...sources
       .filter((file) => /^web\/(?:tests\/|(?:playwright|vitest)[\w.]*config\.ts$)/.test(file))
       .flatMap((file) => checkTest(file, read(file)).map((problem) => ({ file, ...problem }))),
+    ...["AGENTS.md", "CLAUDE.md"].flatMap((file) => checkAgentDocument(file, read(file)).map((problem) => ({ file, ...problem }))),
   ];
 
   for (const { file, line, message } of problems) console.log(`::error file=${file},line=${line}::${file}:${line} ${message}`);

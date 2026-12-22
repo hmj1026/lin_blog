@@ -13,41 +13,8 @@ Clean Architecture 的分層規則需要被嚴格遵守，但僅靠 Code Review 
 
 ## 決策
 
-使用 **ESLint `no-restricted-imports`** 規則強制執行架構限制：
-
-```json
-{
-  "overrides": [
-    {
-      "files": ["src/components/**/*.{ts,tsx}"],
-      "rules": {
-        "no-restricted-imports": ["error", {
-          "paths": [
-            { "name": "@/lib/db", "message": "UI 層不得存取 Prisma" }
-          ]
-        }]
-      }
-    },
-    {
-      "files": ["src/modules/**/domain/**/*.{ts,tsx}"],
-      "rules": {
-        "no-restricted-imports": ["error", {
-          "patterns": [{ "group": ["next/*"], "message": "Domain 層不得依賴 Next.js" }]
-        }]
-      }
-    }
-  ]
-}
-```
-
-## 限制規則
-
-| 層級 | 禁止依賴 |
-|-----|---------|
-| UI (`components/`) | Prisma, `@/lib/db` |
-| App Router (`app/`) | Prisma, `@/lib/db` |
-| 公開頁 (`app/(frontend)/`) 與 `components/` | `@/lib/auth`；公開頁另禁止 `next/headers` 的 `cookies`、`headers`（[ADR-0008](0008-public-page-isr-and-invalidation.md)） |
-| Domain (`modules/*/domain/`) | Next.js, Prisma |
+以 ESLint 的 `no-restricted-imports` 與 `no-restricted-syntax` 執行架構限制，錯誤訊息必須指出該用的替代做法。
+目前的規則以 `web/eslint.config.mjs` 為準。
 
 ## 後果
 

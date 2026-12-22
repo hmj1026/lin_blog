@@ -2,7 +2,7 @@
 
 感謝你考慮為 Lin Blog 貢獻程式碼！本文件說明本地開發環境設定、開發流程、分支與 PR 規範，以及 commit 訊息慣例，協助你順利提交第一個變更。
 
-專案背景與功能總覽請見 [README.md](README.md)；開發哲學（SSOT、TDD、Anti-Loop Protocol 等）與詳細的程式碼規範請見 [AGENTS.md](AGENTS.md)；架構邊界、模組職責與常用指令請見 [CLAUDE.md](CLAUDE.md)。
+專案背景與功能總覽請見 [README.md](README.md)；架構決策請見 [ADR](docs/adr/README.md)；自動檢查抓不到的規則請見 [AGENTS.md](AGENTS.md)。
 
 ---
 
@@ -42,7 +42,7 @@ npm run dev   # http://localhost:3000
 
 ## 2. 開發流程
 
-本專案遵循 TDD 的 Red-Green-Refactor 循環與小步提交，完整開發哲學請見 [AGENTS.md](AGENTS.md)：
+本專案遵循 TDD 的 Red-Green-Refactor 循環與小步提交：
 
 1. **Study**：先閱讀相似的既有程式（模組結構、命名慣例），避免重造輪子。
 2. **Red**：先寫一個會失敗的測試。
@@ -68,7 +68,7 @@ npx vitest run -t "測試名稱"
 npx playwright test -g "測試名稱"
 ```
 
-任何 commit 都必須符合 [AGENTS.md](AGENTS.md) 中的 Commit Checklist：可編譯、通過既有測試、為新功能補測試、無 lint 警告或錯誤、commit 訊息清楚說明「為什麼」。
+任何 commit 都必須可編譯、通過既有測試、為新功能補測試、無 lint 警告或錯誤、commit 訊息清楚說明「為什麼」。
 
 ---
 
@@ -88,7 +88,7 @@ npx playwright test -g "測試名稱"
 提交 PR 前請確認：
 
 - 已依第 2 節在本地執行過 `npm run check`、`npm run test`（必要時含 `npm run test:e2e`）。
-- 對照 [AGENTS.md](AGENTS.md) 的 Commit Checklist 完成自我審查（self-review）。
+- 已自行審查過完整差異（self-review）。
 - PR 說明清楚描述變更目的與影響範圍；若對應 `openspec/` 中的提案，請於說明中標註對應的 change（見 [openspec/](openspec/)）。
 - `feature/*`／`fix/*` PR 的目標為 `develop`；`release/*`／`hotfix/*` PR 的目標為 `main`。
 - CI（`.github/workflows/ci.yml`：ESLint、typecheck、Vitest、build）必須全部通過，才可合併。
@@ -128,8 +128,8 @@ npx playwright test -g "測試名稱"
 
 ## 5. 文件連結
 
-- [AGENTS.md](AGENTS.md) — 開發哲學、TDD 流程、程式碼規範與 Commit Checklist 完整說明
-- [CLAUDE.md](CLAUDE.md) — 架構邊界（Clean Architecture / DDD）、常用指令與模組慣例
+- [AGENTS.md](AGENTS.md) — 自動檢查抓不到的規則（人與代理工具共用）
+- [測試規範](web/tests/AGENTS.md) — 測試類型、位置與檢查清單
 - [README.md](README.md) — 專案簡介、功能特色與快速開始
 - [release.md](release.md) — Git Flow、版本發布、部署與回滾主規範
 - [本地開發指南](docs/development.md) — 環境設定、常用指令

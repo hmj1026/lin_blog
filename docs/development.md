@@ -6,7 +6,7 @@
 
 ## 系統需求
 
-- **Node.js** 20+
+- **Node.js** 22.12+
 - **PostgreSQL** 15+
 - **Git**
 
@@ -75,7 +75,7 @@ npm run dev
 
 | 角色 | Email | Password |
 |-----|-------|----------|
-| 管理員 | admin@example.com | admin123 |
+| 管理員 | admin@lin.blog | admin |
 
 ---
 

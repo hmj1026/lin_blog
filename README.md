@@ -113,7 +113,7 @@ docker compose exec blog node scripts/init-admin.js                             
 | [後台功能指南](docs/admin-features.md) | 後台各分頁功能說明與安全機制 |
 | [權限與角色指南](docs/permissions.md) | 後台 RBAC 權限定義、相依關係與安全機制 |
 | [維運與管理腳本指南](docs/scripts.md) | 系統初始化、使用者建立與伺服器自動化維運腳本說明 |
-| [架構文件](docs/architecture/architecture.md) | C4 架構圖、DDD 模組說明 |
+| [架構文件](docs/architecture/architecture.md) | C4 架構圖 |
 
 
 | [本地開發指南](docs/development.md) | 環境設定、常用指令 |

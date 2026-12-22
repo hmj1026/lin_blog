@@ -20,12 +20,7 @@
 3. **Infrastructure Layer**：實作資料存取、外部服務
 4. **Presentation Layer**：UI、API 路由
 
-搭配 **DDD (Domain-Driven Design)** 按業務領域組織模組：
-- `posts/` - 文章管理
-- `media/` - 媒體管理
-- `analytics/` - 文章分析
-- `security-admin/` - 權限管理
-- `site-settings/` - 站點設定
+搭配 **DDD (Domain-Driven Design)**，按業務領域在 `web/src/modules/` 組織模組。
 
 ## 後果
 
