@@ -11,6 +11,7 @@ import { DaysFilter } from "@/components/admin/days-filter";
 import { Field } from "@/components/admin/field";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";
+import { postPath } from "@/lib/utils/url";
 
 type Props = {
   params: Promise<{ postId: string }>;
@@ -106,7 +107,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
             返回統計
           </Link>
           <a
-            href={`/blog/${encodeURIComponent(post.slug)}`}
+            href={postPath(post.slug)}
             target="_blank"
             rel="noreferrer"
             className={buttonStyles({ variant: "outline", size: "sm" })}

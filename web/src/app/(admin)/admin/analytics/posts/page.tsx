@@ -8,6 +8,7 @@ import { formatDateTime } from "@/lib/format";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";
 import { first, parseDate } from "@/lib/admin-search-params";
+import { postPath } from "@/lib/utils/url";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -87,7 +88,7 @@ export default async function AdminPostAnalyticsPage({ searchParams }: Props) {
                   <td className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <a
-                      href={`/blog/${encodeURIComponent(row.slug)}`}
+                      href={postPath(row.slug)}
                       target="_blank"
                       rel="noreferrer"
                       className={buttonStyles({ variant: "outline", size: "sm" })}

@@ -33,11 +33,11 @@ export function getSiteUrl(): string {
   return "http://localhost:3000";
 }
 
-/**
- * 生成文章的完整 URL
- * @param slug 文章的 slug
- * @returns 文章的完整 URL
- */
-export function getPostUrl(slug: string): string {
-  return `${getSiteUrl()}/blog/${encodeURIComponent(slug)}`;
-}
+/** 文章頁的站內路徑。代稱必須編碼，否則含斜線、問號或中文的網址無法開啟。 */
+export const postPath = (slug: string) => `/blog/${encodeURIComponent(slug)}` as const;
+
+/** 分類頁的站內路徑。 */
+export const categoryPath = (slug: string) => `/category/${encodeURIComponent(slug)}` as const;
+
+/** 標籤頁的站內路徑。 */
+export const tagPath = (tag: string) => `/tag/${encodeURIComponent(tag)}` as const;

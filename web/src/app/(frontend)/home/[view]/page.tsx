@@ -7,6 +7,7 @@ import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { Badge } from "@/components/ui/badge";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { categoryPath } from "@/lib/utils/url";
 
 // ISR：60 秒重新驗證快取
 export const revalidate = 60;
@@ -141,7 +142,7 @@ export default async function Home({ params }: { params: Promise<{ view: string 
           {categories.map((category) => (
             <Link
               key={category.id}
-              href={`/category/${encodeURIComponent(category.slug)}`}
+              href={categoryPath(category.slug)}
               className="group rounded-2xl border border-line bg-white p-6 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100"
             >
               <div className="flex items-center justify-between">
