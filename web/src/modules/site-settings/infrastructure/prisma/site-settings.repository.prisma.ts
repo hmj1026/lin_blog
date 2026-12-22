@@ -10,6 +10,10 @@ import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/me
 function toRecord(data: {
   showBlogLink: boolean;
   siteName: string | null;
+  authorName: string | null;
+  authorTitle: string | null;
+  authorAvatar: string | null;
+  brandLogo: string | null;
   siteTagline: string | null;
   siteDescription: string | null;
   contactEmail: string | null;
@@ -57,6 +61,10 @@ function toRecord(data: {
   return {
     showBlogLink: data.showBlogLink,
     siteName: data.siteName,
+    authorName: data.authorName,
+    authorTitle: data.authorTitle,
+    authorAvatar: data.authorAvatar,
+    brandLogo: data.brandLogo,
     siteTagline: data.siteTagline,
     siteDescription: data.siteDescription,
     contactEmail: data.contactEmail,
@@ -126,8 +134,12 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [
         params.create.heroImage,
+        params.create.authorAvatar,
+        params.create.brandLogo,
         params.create.aboutContent,
         params.update.heroImage,
+        params.update.authorAvatar,
+        params.update.brandLogo,
         params.update.aboutContent,
       ]);
       return tx.siteSetting.upsert({
@@ -136,6 +148,10 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         key: params.key,
         showBlogLink: params.create.showBlogLink ?? true,
         siteName: params.create.siteName,
+        authorName: params.create.authorName,
+        authorTitle: params.create.authorTitle,
+        authorAvatar: params.create.authorAvatar,
+        brandLogo: params.create.brandLogo,
         siteTagline: params.create.siteTagline,
         siteDescription: params.create.siteDescription,
         contactEmail: params.create.contactEmail,
@@ -183,6 +199,10 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
       update: {
         showBlogLink: params.update.showBlogLink,
         siteName: params.update.siteName,
+        authorName: params.update.authorName,
+        authorTitle: params.update.authorTitle,
+        authorAvatar: params.update.authorAvatar,
+        brandLogo: params.update.brandLogo,
         siteTagline: params.update.siteTagline,
         siteDescription: params.update.siteDescription,
         contactEmail: params.update.contactEmail,

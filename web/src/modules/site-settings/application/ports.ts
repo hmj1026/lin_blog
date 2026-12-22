@@ -5,6 +5,10 @@ export type SiteSettingRecord = {
   showBlogLink: boolean;
   // 站點基本資訊
   siteName: string | null;
+  authorName: string | null;
+  authorTitle: string | null;
+  authorAvatar: string | null;
+  brandLogo: string | null;
   siteTagline: string | null;
   siteDescription: string | null;
   contactEmail: string | null;

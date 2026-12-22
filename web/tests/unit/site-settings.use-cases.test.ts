@@ -245,3 +245,16 @@ describe("siteSettingsUseCases", () => {
     });
   });
 });
+
+it("站點設定可獨立儲存作者與品牌並清除頭銜", async () => {
+  const fields = { authorName: "林小雨", authorTitle: null, authorAvatar: "/images/a.png", brandLogo: "https://cdn.linstar.win/logo.png" };
+  vi.mocked(prisma.siteSetting.upsert).mockResolvedValue(fullRow(fields) as never);
+  expect(await siteSettingsUseCases.updateDefault(fields)).toMatchObject(fields);
+  expect(prisma.siteSetting.upsert).toHaveBeenCalledWith(expect.objectContaining({
+    update: expect.objectContaining(fields), create: expect.objectContaining(fields),
+  }));
+});
+
+it.each(["//evil.test/a", "https://cdn.linstar.win.evil.test/a", "/\\evil.test", "data:image/png,x"])("拒絕未允許的圖片 %s", async (brandLogo) => {
+  await expect(siteSettingsUseCases.updateDefault({ brandLogo })).rejects.toThrow();
+});

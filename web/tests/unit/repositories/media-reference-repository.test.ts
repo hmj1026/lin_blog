@@ -72,7 +72,7 @@ describe("mediaReferenceRepositoryPrisma", () => {
     expect(result).toContainEqual(expect.objectContaining({ resourceType: "site-setting", field: "heroImage", certainty: "exact" }));
     expect(result).toContainEqual(expect.objectContaining({ resourceType: "site-setting", field: "aboutContent", certainty: "exact" }));
     expect(prisma.siteSetting.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { OR: [{ heroImage: "/api/files/up-1" }, { aboutContent: { contains: "up-1" } }] },
+      where: { OR: [{ heroImage: "/api/files/up-1" }, { authorAvatar: "/api/files/up-1" }, { brandLogo: "/api/files/up-1" }, { aboutContent: { contains: "up-1" } }] },
     }));
   });
 
@@ -149,4 +149,12 @@ describe("mediaReferenceRepositoryPrisma", () => {
 
     expect(result).toEqual({ ok: false, reason: "conflict" });
   });
+});
+
+it.each(["authorAvatar", "brandLogo"])("媒體庫保護 %s 引用", async (field) => {
+  vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([{ key: "default", [field]: "/api/files/up-1" } as never]);
+  expect(await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1")).toContainEqual(
+    expect.objectContaining({ field, certainty: "exact" }),
+  );
 });

@@ -145,7 +145,11 @@ model SiteSetting {
   key               String   @id
   showBlogLink      Boolean  @default(true)
   // 站點基本資訊
-  siteName          String?  // "Lin Blog"
+  siteName          String?
+  authorName        String?
+  authorTitle       String?
+  authorAvatar      String?
+  brandLogo         String?
   siteTagline       String?  // "內容．社群．設計"
   siteDescription   String?  // SEO description
   contactEmail      String?  // "hello@lin.blog"
