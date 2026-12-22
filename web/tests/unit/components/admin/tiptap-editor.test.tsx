@@ -54,8 +54,6 @@ vi.mock("@tiptap/react", () => ({
 
 vi.mock("@tiptap/starter-kit", () => ({ default: { configure: vi.fn() } }));
 vi.mock("tiptap-extension-resize-image", () => ({ default: { configure: vi.fn() } }));
-vi.mock("@tiptap/extension-link", () => ({ default: { configure: vi.fn() } }));
-vi.mock("@tiptap/extension-underline", () => ({ default: {} }));
 vi.mock("@tiptap/extension-text-align", () => ({ default: { configure: vi.fn() } }));
 
 // Mock ImageCropperModal - 立即調用 onConfirm 模擬裁切確認
