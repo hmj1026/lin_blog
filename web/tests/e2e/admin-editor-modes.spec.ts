@@ -108,3 +108,34 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
     await expect(page.getByRole("button", { name: "HTML", exact: true })).toHaveCount(0);
   });
 });
+
+test("貼上圖文後保留連結與對齊，並可拖曳調整圖片寬度", async ({ page }) => {
+  await gotoSettled(page, "/admin/posts/new");
+  const editor = page.locator(".tiptap.ProseMirror");
+  await editor.click();
+  await editor.evaluate((element) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/html",
+      '<p>前言</p><p style="text-align: center"><a href="https://example.org/">參考資料</a></p>' +
+        '<img src="/images/newsletter.svg" width="200" alt="回歸圖片">',
+    );
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+  const link = editor.getByRole("link", { name: "參考資料" });
+  await expect(link).toHaveAttribute("href", "https://example.org/");
+  await expect(editor.locator("p").filter({ has: page.getByRole("link", { name: "參考資料" }) })).toHaveCSS("text-align", "center");
+
+  const image = editor.getByAltText("回歸圖片");
+  await image.click();
+  const width = await image.evaluate((element) => element.getBoundingClientRect().width);
+  const handle = editor.locator('[style*="nwse-resize"]').last();
+  await handle.hover();
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("找不到圖片縮放控制點");
+  await page.mouse.down();
+  await page.mouse.move(box.x - 40, box.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => image.evaluate((element) => element.getBoundingClientRect().width))
+    .toBeLessThan(width - 30);
+});
