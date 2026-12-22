@@ -185,10 +185,17 @@ async function main() {
   // ---- 草稿預覽繞過快取且不覆寫 ----
   const preview = await fetch(`${BASE}/api/preview?slug=vp-draft`, { redirect: "manual", headers: { cookie: session } });
   const bypass = preview.headers.getSetCookie().map((value) => value.split(";")[0]);
+  const bypassOnly = bypass.find((cookie) => cookie.startsWith("__prerender_bypass="));
+  check(bypassOnly, "預覽未設定 bypass cookie");
   const previewed = await get(postPath("vp-draft"), [session, ...bypass].join("; "));
   expectContent(previewed, { has: ["VPDraftPost"] }, "草稿預覽");
   check(!previewed.cacheControl.includes("s-maxage"), `草稿預覽不可快取：${previewed.cacheControl}`);
   expectContent(await get(postPath("vp-draft")), { status: 404 }, "預覽後匿名");
+
+  expectContent(await get(postPath("vp-draft"), bypassOnly), { status: 404, lacks: ["VPDraftPost"] }, "僅帶 bypass cookie");
+  const published = await get(postPath("vp-base"));
+  expectContent(published, { has: ["VPBasePost"] }, "預覽後匿名讀取已發佈文章");
+  check(published.cache === "HIT", `預覽後已發佈文章應為 HIT，實得 ${published.cache}`);
 
   // ---- 管理者身分不進快取 ----
   for (const path of ["/", postPath("vp-base"), CAT, TAG]) {

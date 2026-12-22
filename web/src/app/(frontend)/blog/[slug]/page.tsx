@@ -13,7 +13,7 @@ import { ShareButtons } from "@/components/share-buttons";
 import { prepareForRender } from "@/lib/content-pipeline";
 import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { toFrontendPost } from "@/lib/frontend/post";
-import { draftMode } from "next/headers";
+import { canPreviewDraft } from "@/lib/server/draft-preview";
 import { PostViewTracker } from "@/components/post-view-tracker";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getSiteUrl } from "@/lib/utils/url";
@@ -36,7 +36,7 @@ export default async function PostPage({ params }: PostPageProps) {
   const { slug: rawSlug } = await params;
   // Decode URL-encoded slug (e.g., Chinese characters)
   const slug = decodeURIComponent(rawSlug);
-  const { isEnabled: allowDraft } = await draftMode();
+  const allowDraft = await canPreviewDraft();
   const post = await postsQueries.getReadablePostBySlug({ slug, allowDraft });
   if (!post) return notFound();
 

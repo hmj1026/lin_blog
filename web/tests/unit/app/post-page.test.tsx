@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import PostPage, { generateMetadata, generateStaticParams } from "@/app/(frontend)/blog/[slug]/page";
 import { postsQueries, discoveryQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { getSession } from "@/lib/auth";
 import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
 
-// Mock dependencies
+vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
+vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: {} }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: {
     getReadablePostBySlug: vi.fn(),
@@ -131,16 +133,41 @@ describe("Post Page", () => {
     expect(notFound).toHaveBeenCalled();
   });
 
-  it("allows draft preview when draftMode is enabled", async () => {
-    const params = Promise.resolve({ slug: "draft-post" });
+  it("未啟用預覽時不讀取登入狀態", async () => {
+    await PostPage({ params: Promise.resolve({ slug: mockPost.slug }) });
+    expect(getSession).not.toHaveBeenCalled();
+  });
 
-    (draftMode as any).mockResolvedValue({ isEnabled: true, enable: vi.fn(), disable: vi.fn() });
+  describe("已啟用草稿預覽", () => {
+    beforeEach(() => {
+      (draftMode as any).mockResolvedValue({ isEnabled: true });
+      (postsQueries.getReadablePostBySlug as any).mockImplementation(
+        async ({ allowDraft }: { allowDraft: boolean }) =>
+          allowDraft ? { ...mockPost, status: "DRAFT" } : null
+      );
+    });
 
-    await PostPage({ params });
+    it("有 posts:write 時可閱讀草稿", async () => {
+      vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["posts:write"] } });
+      render(await PostPage({ params: Promise.resolve({ slug: mockPost.slug }) }));
+      expect(screen.getByText(mockPost.title)).toBeInTheDocument();
+    });
 
-    expect(postsQueries.getReadablePostBySlug).toHaveBeenCalledWith(
-      expect.objectContaining({ allowDraft: true })
-    );
+    it.each([
+      { reason: "未登入", session: null },
+      { reason: "已撤銷寫入權限", session: { user: { permissions: ["posts:read"] } } },
+    ])("$reason 時草稿回 404", async ({ session }) => {
+      vi.mocked(getSession).mockResolvedValue(session);
+      await PostPage({ params: Promise.resolve({ slug: mockPost.slug }) });
+      expect(notFound).toHaveBeenCalled();
+    });
+
+    it("未登入仍可閱讀已發佈文章", async () => {
+      vi.mocked(getSession).mockResolvedValue(null);
+      (postsQueries.getReadablePostBySlug as any).mockResolvedValue(mockPost);
+      render(await PostPage({ params: Promise.resolve({ slug: mockPost.slug }) }));
+      expect(screen.getByText(mockPost.title)).toBeInTheDocument();
+    });
   });
 
   it("decodes URL-encoded slug with Chinese characters", async () => {
