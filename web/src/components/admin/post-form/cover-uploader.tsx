@@ -7,12 +7,13 @@ import { Field } from "./field";
 import { getImageDimensions } from "./utils";
 
 type CoverUploaderProps = {
+  imageLabel?: string;
   coverImage: string;
   onCoverChange: (url: string) => void;
   onError: (message: string) => void;
 };
 
-export function CoverUploader({ coverImage, onCoverChange, onError }: CoverUploaderProps) {
+export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError }: CoverUploaderProps) {
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
@@ -42,7 +43,7 @@ export function CoverUploader({ coverImage, onCoverChange, onError }: CoverUploa
     try {
       const { width, height } = await getImageDimensions(file);
       const tooSmall = width < 1200 || height < 630;
-      if (tooSmall) {
+      if (!imageLabel && tooSmall) {
         const ok = window.confirm(`封面建議尺寸至少 1200×630。\n你選的圖片：${width}×${height}\n仍要繼續裁切嗎？`);
         if (!ok) return;
       }
@@ -62,7 +63,7 @@ export function CoverUploader({ coverImage, onCoverChange, onError }: CoverUploa
 
   return (
     <>
-      <Field label="封面圖片（上傳後會存為 /api/files/<id>）">
+      <Field label={imageLabel ?? "封面圖片（上傳後會存為 /api/files/<id>）"}>
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
@@ -70,7 +71,7 @@ export function CoverUploader({ coverImage, onCoverChange, onError }: CoverUploa
             disabled={uploadingCover || cropUploading}
             onClick={() => coverInputRef.current?.click()}
           >
-            {uploadingCover ? "上傳中..." : "上傳封面"}
+            {uploadingCover ? "上傳中..." : imageLabel ? `${coverImage ? "更換" : "上傳"}${imageLabel}` : "上傳封面"}
           </Button>
           <Button
             type="button"
@@ -86,9 +87,10 @@ export function CoverUploader({ coverImage, onCoverChange, onError }: CoverUploa
             disabled={!coverImage || uploadingCover}
             onClick={() => onCoverChange("")}
           >
-            移除封面
+            移除{imageLabel ?? "封面"}
           </Button>
           <input
+            aria-label={imageLabel}
             ref={coverInputRef}
             type="file"
             accept="image/*"
@@ -96,7 +98,7 @@ export function CoverUploader({ coverImage, onCoverChange, onError }: CoverUploa
             onChange={handleFileSelect}
           />
         </div>
-        {coverImage && (
+        {!imageLabel && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={coverImage} alt="封面預覽" className="h-48 w-full object-cover" />
@@ -105,6 +107,7 @@ export function CoverUploader({ coverImage, onCoverChange, onError }: CoverUploa
       </Field>
 
       <ImageCropperModal
+        initialAspect={imageLabel ? 1 : undefined}
         open={cropOpen}
         imageUrl={selectedCoverUrl}
         onCancel={() => setCropOpen(false)}

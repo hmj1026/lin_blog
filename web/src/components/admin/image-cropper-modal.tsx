@@ -98,7 +98,7 @@ export function ImageCropperModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <div className="text-sm font-semibold text-primary">裁切封面</div>
+          <div className="text-sm font-semibold text-primary">{initialAspect === 1 ? "裁切圖片" : "裁切封面"}</div>
           <div className="flex items-center gap-2">
             <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
               取消
