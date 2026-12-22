@@ -34,6 +34,9 @@ web/
 - **Logic**: No logic in components; use `src/modules` use-cases.
 - **Routing**: Use group folders `(admin)` and `(frontend)` for layout separation.
 - **Styling**: Tailwind CSS only.
+- **Public cache (ADR-0008)**: mutations that change public content call `revalidatePublicContent()`
+  (`src/lib/server/public-cache.ts`) after the use case succeeds. Cached routes must not catch read errors.
+  Verify on a production image with `scripts/verify-public-cache.mjs` (dev server does not cache).
 
 ## COMMANDS
 ```bash

@@ -60,8 +60,10 @@ A violation fails the build, not just lint.
 **Other boundaries:**
 - `toFrontendPost` (`web/src/lib/frontend/post.ts`) is the mandatory domain→view mapper; UI consumes
   `FrontendPost`, never raw Prisma/domain shapes. Soft-delete filtering of categories/tags happens here.
-- DB-backed pages set `export const dynamic = "force-dynamic"` so the build never connects to Postgres;
-  metadata/settings reads are wrapped in try/catch for the same reason.
+- Public ISR (ADR-0008): `/` (rewritten to `(frontend)/home/[view]`), `/blog/[slug]`, `/category/*`, `/tag/*`
+  are cached. Never read the session, `cookies()` or `headers()` in the public layout/pages, never swallow
+  read errors there, and call `revalidatePublicContent()` after any write that changes public content.
+  Other DB-backed pages set `export const dynamic = "force-dynamic"` so the build never connects to Postgres.
 - Env is Zod-validated and split: `env.ts` (server, `server-only`), `env.public.ts` (`NEXT_PUBLIC_*`),
   `env.auth.ts` (auth secret). Server env is not importable from client code.
 - Auth: NextAuth v4 credentials + JWT (`lib/auth.ts`); DB-backed RBAC via `lib/rbac.ts` /
