@@ -330,7 +330,8 @@ The application SHALL use Suspense boundaries strategically to enable streaming 
 
 ### Requirement: Sitemap Coverage
 `/sitemap.xml` 的內容 SHALL 反映請求當下資料庫中已發佈、未刪除且已到發佈時間文章的 URL
-（含 `lastModified`），連同基本頁面（首頁、文章列表）。本 change SHALL 使用明確的
+（含 `lastModified`），連同基本頁面（首頁、文章列表）與已發布的獨立頁面（關於我、聯絡我、合作邀約、實戰案例列表）。
+實戰案例使用 `/cases/<slug>`。本 change SHALL 使用明確的
 `force-dynamic` metadata route；若未來改用 revalidation,必須另行明文記錄有界 window。sitemap
 內容 SHALL NOT 於 build 時固化；資料庫不可用時 SHALL 回退為僅含基本頁面的清單並記錄安全的
 structured error event，不得輸出 raw error、DSN、stack、secret 或文章內容，也不得使回應失敗
@@ -356,6 +357,7 @@ structured error event，不得輸出 raw error、DSN、stack、secret 或文章
 - **GIVEN** 資料庫中同時存在 draft、已刪除、尚未到 `publishTime` 與已發佈文章
 - **WHEN** 請求 `/sitemap.xml`
 - **THEN** 只收錄已發佈、未刪除且已到發佈時間的文章 URL
+- **AND** 未發布的獨立頁面不收錄
 
 #### Scenario: Production sitemap uses the configured canonical host
 - **GIVEN** production runtime 的 `NEXT_PUBLIC_SITE_URL` 已設定為正式 canonical URL
@@ -399,4 +401,58 @@ MUST NOT 顯示。
 - **GIVEN** `showAbout` 為 `false`
 - **WHEN** 使用者直接造訪 `/about`
 - **THEN** 系統回應 404（styled not-found），不顯示任何「關於我」內容
+
+### Requirement: Case Studies
+系統 SHALL 以文章的「類型」欄位區分文章與實戰案例，預設為文章。案例沿用文章的編輯、媒體、版本、SEO 與排程
+功能，公開網址為 `/cases` 與 `/cases/<slug>`。
+
+#### Scenario: 案例不混入文章
+- **GIVEN** 一篇已發布的案例與文章屬於相同的分類與標籤
+- **WHEN** 顯示文章總覽、分類頁、標籤頁、首頁文章區塊、相關文章、最新文章、熱門文章或 RSS
+- **THEN** 只出現文章
+
+#### Scenario: 同一內容只有一個網址
+- **WHEN** 訪客以 `/blog/<slug>` 開啟已發布的案例，或以 `/cases/<slug>` 開啟已發布的文章
+- **THEN** 系統轉到該類型的網址
+- **AND** 未發布的內容在兩個網址都回應 404
+
+#### Scenario: 搜尋包含案例
+- **WHEN** 站內搜尋的結果含有案例
+- **THEN** 結果標示為實戰案例，並連到案例網址
+
+#### Scenario: 尚無案例
+- **GIVEN** 沒有任何已發布的案例
+- **WHEN** 訪客開啟 `/cases`
+- **THEN** 系統回應 404
+
+#### Scenario: 匯出再匯入
+- **WHEN** 管理者匯出文章與案例後再匯入
+- **THEN** 類型保持不變；沒有類型的舊匯出檔視為文章，覆寫既有內容時保留原類型
+
+### Requirement: Collaboration Page
+系統 SHALL 提供後台可編輯的 `/collaboration` 頁，內容呈現方式與「關於我」相同，並支援 SEO 標題與說明。
+
+#### Scenario: 發布後可開啟
+- **GIVEN** 管理者已發布合作邀約
+- **WHEN** 訪客開啟 `/collaboration`
+- **THEN** 頁面顯示標題與內容
+
+#### Scenario: 未發布的內容不外洩
+- **GIVEN** 合作邀約未發布
+- **WHEN** 訪客開啟 `/collaboration` 或任何公開 API
+- **THEN** 頁面回應 404，且標題、內容與 SEO 欄位不出現在回應中
+
+### Requirement: Contact Page
+系統 SHALL 提供 `/contact` 頁，只列出站點設定的聯絡 Email、已啟用的社群平台與選填的標題及說明，不含表單。
+`showContact` 決定此頁是否發布。
+
+#### Scenario: 只顯示已設定的聯絡方式
+- **GIVEN** `showContact` 為 `true`
+- **WHEN** 訪客開啟 `/contact`
+- **THEN** 頁面顯示已設定的 Email 與社群平台，未設定的項目不顯示
+
+#### Scenario: 關閉後不可開啟
+- **GIVEN** `showContact` 為 `false`
+- **WHEN** 訪客開啟 `/contact`
+- **THEN** 系統回應 404
 
