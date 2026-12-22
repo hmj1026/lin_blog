@@ -46,6 +46,7 @@ Clean Architecture 的分層規則需要被嚴格遵守，但僅靠 Code Review 
 |-----|---------|
 | UI (`components/`) | Prisma, `@/lib/db` |
 | App Router (`app/`) | Prisma, `@/lib/db` |
+| 公開頁 (`app/(frontend)/`) 與 `components/` | `@/lib/auth`；公開頁另禁止 `next/headers` 的 `cookies`、`headers`（[ADR-0008](0008-public-page-isr-and-invalidation.md)） |
 | Domain (`modules/*/domain/`) | Next.js, Prisma |
 
 ## 後果

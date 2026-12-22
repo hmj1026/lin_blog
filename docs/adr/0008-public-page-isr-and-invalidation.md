@@ -57,6 +57,8 @@
 
 ## Verification
 
+- ESLint（`web/eslint.config.mjs`）：禁止公開頁與共用元件匯入登入狀態、`cookies()`、`headers()`，
+  以 `web/tests/unit/ci/public-cache-lint.test.ts` 固定。
 - `web/scripts/assert-prerender-manifest.mjs`：CI build 後檢查。
 - `web/scripts/verify-public-cache.mjs`：PR 的 Docker job 在正式映像上驗證。開發伺服器不快取，
   E2E 無法涵蓋。
