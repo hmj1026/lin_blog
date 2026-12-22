@@ -1,5 +1,5 @@
 import { buildArticleJsonLd } from "@/lib/utils/seo";
-import { readPublicSettings, siteDisplayName } from "@/lib/frontend/public-settings";
+import { siteDisplayName } from "@/lib/frontend/public-settings";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,7 +15,7 @@ import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { draftMode } from "next/headers";
 import { PostViewTracker } from "@/components/post-view-tracker";
-import { postsQueries } from "@/lib/server-queries";
+import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getSiteUrl } from "@/lib/utils/url";
 
 // ISR：60 秒重新驗證快取，草稿預覽透過 draftMode 繞過快取（見 /api/preview）
@@ -27,6 +27,11 @@ type PostPageProps = {
   }>;
 };
 
+/** 回傳空陣列：build 不預先產生，首次請求後才快取（ADR-0008）。 */
+export async function generateStaticParams() {
+  return [];
+}
+
 export default async function PostPage({ params }: PostPageProps) {
   const { slug: rawSlug } = await params;
   // Decode URL-encoded slug (e.g., Chinese characters)
@@ -37,7 +42,8 @@ export default async function PostPage({ params }: PostPageProps) {
 
   const relatedRaw = await postsQueries.listRelatedPublishedPosts({ post });
 
-  const settings = await readPublicSettings();
+  // 讀取失敗一律拋錯，回退內容不可進快取（ADR-0008）
+  const settings = await siteSettingsQueries.getDefault();
   const postView = toFrontendPost(post, settings);
   const related = relatedRaw.map((post) => toFrontendPost(post, settings));
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
@@ -207,7 +213,7 @@ export async function generateMetadata({ params }: PostPageProps) {
   if (!post || post.status !== "PUBLISHED") {
     return { title: "文章不存在" };
   }
-  const settings = await readPublicSettings();
+  const settings = await siteSettingsQueries.getDefault();
   const postView = toFrontendPost(post, settings);
 
   const siteName = siteDisplayName(settings?.siteName);

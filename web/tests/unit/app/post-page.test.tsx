@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import PostPage from "@/app/(frontend)/blog/[slug]/page";
-import { postsQueries, discoveryQueries } from "@/lib/server-queries";
+import PostPage, { generateMetadata, generateStaticParams } from "@/app/(frontend)/blog/[slug]/page";
+import { postsQueries, discoveryQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { draftMode } from "next/headers";
 import { notFound } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { notFound } from "next/navigation";
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: {
     getReadablePostBySlug: vi.fn(),
+    getPostBySlug: vi.fn(),
     listRelatedPublishedPosts: vi.fn(),
   },
   siteSettingsQueries: {
@@ -96,6 +97,20 @@ describe("Post Page", () => {
     (discoveryQueries.listPopularPosts as any).mockResolvedValue({ ok: true, items: [] });
     (discoveryQueries.listLatestPosts as any).mockResolvedValue({ ok: true, items: [] });
     (draftMode as any).mockResolvedValue({ isEnabled: false, enable: vi.fn(), disable: vi.fn() });
+  });
+
+  it("不在 build 預先產生任何文章網址", async () => {
+    expect(await generateStaticParams()).toEqual([]);
+  });
+
+  it.each([
+    ["頁面本體", () => PostPage({ params: Promise.resolve({ slug: "test-post" }) })],
+    ["metadata", () => generateMetadata({ params: Promise.resolve({ slug: "test-post" }) })],
+  ])("%s的設定讀取失敗時拋錯，不快取回退內容", async (_name, render) => {
+    (postsQueries.getPostBySlug as any).mockResolvedValue(mockPost);
+    (siteSettingsQueries.getDefault as any).mockRejectedValueOnce(new Error("db down"));
+
+    await expect(render()).rejects.toThrow("db down");
   });
 
   it("renders post content", async () => {

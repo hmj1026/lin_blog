@@ -46,6 +46,12 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 > [`nginx/conf.d/blog.conf`](../nginx/conf.d/blog.conf)，實際檔案在伺服器
 > `/etc/nginx/sites-available/nx-linstar-win`。
 
+> [!WARNING]
+> **公開頁快取與 CDN（[ADR-0008](adr/0008-public-page-isr-and-invalidation.md)）**：正式站在
+> Cloudflare 之後，目前 HTML 不在邊緣快取（`cf-cache-status: DYNAMIC`）。應用程式在內容異動時只能
+> 清除自己的快取，清不到 CDN。**在沒有「內容異動時同步清除 CDN」之前，不可為 HTML 加上
+> "Cache Everything" 規則。** 緊急清除應用程式快取：`docker restart blog_app`。
+
 ### CI/CD Workflows
 
 | Workflow | 檔案 | 觸發條件 | 功能 |

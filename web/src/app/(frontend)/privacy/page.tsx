@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 // build 時不連資料庫，也不可把回退內容預先產生進映像（ADR-0008）
 export const dynamic = "force-dynamic";
 
-const SECTION_CLASS ="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card dark:bg-base-100 sm:p-7";
+const SECTION_CLASS = "space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card dark:bg-base-100 sm:p-7";
 
 /** 無須登入即可閱讀的正體中文全站隱私說明。 */
 export default async function PrivacyPage() {

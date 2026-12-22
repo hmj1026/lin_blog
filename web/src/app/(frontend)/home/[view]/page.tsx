@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { PostCard } from "@/components/post-card";
 import { SectionHeader } from "@/components/section-header";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
@@ -7,10 +8,22 @@ import { Badge } from "@/components/ui/badge";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
-// 開啟快取前先維持動態：版面不再讀 session，沒有這行 `/` 會在沒有資料庫的 build 被預先產生
-export const dynamic = "force-dynamic";
+// ISR：60 秒重新驗證快取
+export const revalidate = 60;
 
-export default async function Home() {
+/** 回傳空陣列：build 不預先產生，首次請求後才快取（ADR-0008）。 */
+export async function generateStaticParams() {
+  return [];
+}
+
+/**
+ * 首頁。`/` 由 next.config.mjs rewrite 到 `/home/index`：無參數的 `/` 會在沒有資料庫的
+ * build 被預先產生，帶動態區段才能等到執行期再產生。
+ */
+export default async function Home({ params }: { params: Promise<{ view: string }> }) {
+  const { view } = await params;
+  if (view !== "index") notFound();
+
   // 讀取失敗一律拋錯：回退成空白內容會被快取當成正常結果（ADR-0008）
   const [featuredRaw, latestRaw, categories, settings] = await Promise.all([
     postsQueries.listPublishedPosts({ featured: true, take: 2 }),

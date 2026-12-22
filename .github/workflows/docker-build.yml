@@ -95,8 +95,11 @@ jobs:
           EOF
           COMPOSE="docker compose -p lin-blog-pr-verify -f docker-compose.yml -f docker-compose.verify.yml -f /tmp/image-override.yml --env-file /tmp/verify-env.txt"
           $COMPOSE up -d
+          # 比照 deploy.sh：容器先啟動、稍後才 migrate。此時首頁可能回 500，最後仍須 healthy。
+          sleep 5
+          echo "migration 前 / → $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3200/ || true)"
           docker exec lin-blog-pr-verify_app node node_modules/prisma/build/index.js migrate deploy
-          for i in $(seq 1 40); do
+          for _ in $(seq 1 40); do
             st=$(docker inspect --format '{{.State.Health.Status}}' lin-blog-pr-verify_app)
             [ "$st" = "healthy" ] && break
             [ "$st" = "unhealthy" ] && { docker logs --tail 100 lin-blog-pr-verify_app; exit 1; }
@@ -108,6 +111,15 @@ jobs:
           [ "$code" = "307" ] || [ "$code" = "302" ] || { echo "anon /admin expected redirect, got $code"; exit 1; }
           code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3200/api/admin/subscribers)
           [ "$code" = "401" ] || { echo "anon protected API expected 401, got $code"; exit 1; }
+          # 公開頁快取只有正式映像能驗證（ADR-0008）；腳本會寫入測試資料並重啟 app。
+          VERIFY_BASE_URL=http://127.0.0.1:3200 \
+          VERIFY_APP_CONTAINER=lin-blog-pr-verify_app \
+          VERIFY_DB_CONTAINER=lin-blog-pr-verify_db \
+          VERIFY_DB_USER=verify \
+          VERIFY_DB_NAME=lin_blog_verify \
+          CRON_SECRET=pr-verify-cron-not-secret \
+            node web/scripts/verify-public-cache.mjs \
+            || { docker logs --tail 100 lin-blog-pr-verify_app; exit 1; }
           $COMPOSE down -v
 
   build-and-push:

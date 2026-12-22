@@ -288,6 +288,11 @@ jobs:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
           NEXT_PUBLIC_SITE_URL: https://ci-build.example.com
 
+      # ISR 契約（ADR-0008）：依賴資料庫的頁面不可在 build 預先產生。
+      - name: Assert prerender manifest
+        run: node scripts/assert-prerender-manifest.mjs
+        working-directory: ./web
+
       - id: verified
         run: echo "passed=true" >> "$GITHUB_OUTPUT"
 
