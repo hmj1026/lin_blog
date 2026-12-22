@@ -1,7 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { getPost, getRelatedPosts, posts } from "@/data/posts";
+import { slugError } from "@/lib/validations/slug.schema";
 
 describe("data/posts", () => {
+  // prisma/seed.ts 以分類與標籤的名稱作為網址代稱
+  it.each([...new Set(posts.flatMap((post) => [post.slug, post.category, ...post.tags]))])(
+    "「%s」可作為網址代稱",
+    (slug) => {
+      expect(slugError(slug)).toBeNull();
+    }
+  );
+
   describe("getPost", () => {
     it("returns post by slug", () => {
       const slug = posts[0].slug;
