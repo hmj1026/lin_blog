@@ -75,7 +75,6 @@ A violation fails the build, not just lint.
 ## Gotchas
 
 - Run `npx prisma generate` before `typecheck` / `test` / `build`, or they fail on missing client types.
-- `web/src/data/posts.ts` is sample data used only by `prisma/seed.ts` — real content is in Postgres via the posts module.
 - Soft deletes (`deletedAt`) everywhere; respect `isReadablePost` and category/tag filters in read paths.
 
 ## Agent skills
