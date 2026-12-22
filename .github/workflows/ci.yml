@@ -118,6 +118,14 @@ jobs:
         run: npm run lint
         working-directory: ./web
 
+      - name: 測試文件與 TODO 規則
+        run: node --test scripts/repo-check.test.mjs
+
+      # 文件寫的檔案路徑、script 與框架版本須與程式相符；TODO 須附議題編號。
+      - name: 檢查文件與 TODO
+        run: npm run check:repo
+        working-directory: ./web
+
   type-check:
     name: Type Check (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest

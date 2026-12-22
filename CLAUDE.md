@@ -18,7 +18,7 @@ repo root holds only infra/docs (`docker-compose.yml`, `nginx/`, `docs/`, `opens
     npm run build                   # production build
     npm run lint                    # ESLint
     npm run typecheck               # tsc --noEmit
-    npm run check                   # lint + typecheck (run before committing; no git hook runs it, CI does)
+    npm run check                   # lint + typecheck + docs/TODO check (run before committing; no git hook runs it, CI does)
 
     npm run test                    # unit tests (Vitest, run once)
     npm run test:ui                 # Vitest watch mode

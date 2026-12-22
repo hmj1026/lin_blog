@@ -110,20 +110,6 @@ export function NavbarClient({
           </Suspense>
           {/* 主題切換 */}
           <ThemeToggle />
-          {/* TODO: 未來實作後啟用
-          <Link
-            href="#newsletter"
-            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-card transition hover:-translate-y-0.5 hover:bg-brand/90"
-          >
-            訂閱電子報
-          </Link>
-          <Link
-            href="#contact"
-            className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-primary transition hover:border-primary/30 hover:bg-white/60 dark:hover:bg-base-75/60"
-          >
-            與我合作
-          </Link>
-          */}
           {adminUser && (
             <details className="group relative">
               <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line bg-base-50/80 px-3 py-2 shadow-card transition hover:border-primary/30 hover:bg-white/60 dark:bg-base-100/70 dark:hover:bg-base-75/60 [&::-webkit-details-marker]:hidden">
@@ -216,20 +202,6 @@ export function NavbarClient({
                 </div>
               </div>
             )}
-            {/* TODO: 未來實作後啟用
-            <Link
-              href="#newsletter"
-              className="rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-card text-center"
-            >
-              訂閱電子報
-            </Link>
-            <Link
-              href="#contact"
-              className="rounded-full border border-line px-4 py-3 text-sm font-semibold text-primary text-center"
-            >
-              與我合作
-            </Link>
-            */}
           </div>
         </div>
       )}
