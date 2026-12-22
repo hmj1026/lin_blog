@@ -52,7 +52,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch("/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: newSlug, name: newName.trim(), showInNav: false, navOrder: 0 }),
+        body: JSON.stringify({ slug: newSlug.trim(), name: newName.trim(), showInNav: false, navOrder: 0 }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
@@ -79,7 +79,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch(`/api/categories/${row.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: row.slug, name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
+        body: JSON.stringify({ slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
@@ -175,7 +175,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           新分類名稱
           <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
-        <Button type="button" onClick={create} disabled={saving || !newSlug || !newName.trim()}>
+        <Button type="button" onClick={create} disabled={saving || !newSlug.trim() || !newName.trim()}>
           新增
         </Button>
       </section>

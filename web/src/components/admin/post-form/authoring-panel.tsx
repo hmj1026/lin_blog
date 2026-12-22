@@ -70,7 +70,7 @@ export function AuthoringPanel({
             onChange={(e) => onSlugChange(e.target.value)}
             placeholder="例如：my-first-post"
           />
-          {slug && <span className="text-sm text-red-600">{slugError(slug, true)}</span>}
+          {slug && <span className="text-sm text-red-600">{slugError(slug)}</span>}
         </Field>
       </div>
 

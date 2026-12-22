@@ -1,11 +1,11 @@
 /**
- * 檢查原始輸入，避免控制字元在文章正規化時被消除。
+ * 文章、分類與標籤儲存時都會去除首尾空白，因此空值與 . / .. 以去除後的結果判定；
+ * 禁用字元仍檢查原始輸入，避免控制字元被去除空白的動作消除。
  * @param {string} slug 網址代稱
- * @param {boolean} [post] 文章儲存時會去除首尾空白
  * @returns {string | null} 可直接顯示的錯誤訊息
  */
-function slugError(slug, post = false) {
-  const value = post ? slug.trim() : slug;
+function slugError(slug) {
+  const value = slug.trim();
   if (!value) return "網址代稱（slug）不能為空";
   if (value === "." || value === "..") return "網址代稱（slug）不能只有 . 或 ..";
   if (/[/\\?#\p{Cc}]/u.test(slug)) {

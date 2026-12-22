@@ -37,6 +37,33 @@ describe("CategoryAdminClient", () => {
     }));
   });
 
+  it("只有空白的代稱不可新增", async () => {
+    render(<CategoryAdminClient initialCategories={mockCategories} />);
+    await userEvent.type(screen.getByPlaceholderText("名稱（例如：策略）"), "Culture");
+    await userEvent.type(screen.getByPlaceholderText("slug（例如：策略）"), "   ");
+    expect(screen.getByRole("button", { name: "新增" })).toBeDisabled();
+  });
+
+  it("新增時送出去除首尾空白的代稱", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...mockCategories[0], id: "4", slug: "culture", name: "Culture" } }) });
+    render(<CategoryAdminClient initialCategories={mockCategories} />);
+    await userEvent.type(screen.getByPlaceholderText("名稱（例如：策略）"), "Culture");
+    await userEvent.type(screen.getByPlaceholderText("slug（例如：策略）"), " culture ");
+    await userEvent.click(screen.getByRole("button", { name: "新增" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/categories", expect.objectContaining({
+      method: "POST", body: expect.stringContaining('"slug":"culture"'),
+    }));
+  });
+
+  it("儲存時送出去除首尾空白的代稱", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: mockCategories[0] }) });
+    render(<CategoryAdminClient initialCategories={[{ ...mockCategories[0], slug: " tech " }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/categories/1", expect.objectContaining({
+      method: "PUT", body: expect.stringContaining('"slug":"tech"'),
+    }));
+  });
+
   it("renders categories", () => {
     render(<CategoryAdminClient initialCategories={mockCategories} />);
     expect(screen.getByDisplayValue("Technology")).toBeInTheDocument();

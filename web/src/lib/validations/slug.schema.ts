@@ -2,13 +2,11 @@ import { z } from "zod";
 import { slugError } from "../../../scripts/slug-format";
 
 /** 正式映像的唯讀腳本與應用程式共用同一份檢查。 */
-function slugSchemaFor(post: boolean) {
-  return z.string().superRefine((slug, ctx) => {
-    const message = slugError(slug, post);
-    if (message) ctx.addIssue({ code: "custom", message });
-  });
-}
+export const slugSchema = z.string().superRefine((slug, ctx) => {
+  const message = slugError(slug);
+  if (message) ctx.addIssue({ code: "custom", message });
+});
 
-export const slugSchema = slugSchemaFor(false);
-export const postSlugSchema = slugSchemaFor(true);
+/** 分類與標籤的儲存值；文章由 use case 的 normalizeSlug 去除空白。 */
+export const trimmedSlugSchema = slugSchema.transform((slug) => slug.trim());
 export { slugError };

@@ -231,7 +231,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   }
 
   function validateBeforeSubmit() {
-    const error = slugError(slug, true);
+    const error = slugError(slug);
     if (error) return error;
     if (!title.trim()) return "請輸入標題";
     if (!excerpt.trim()) return "請輸入摘要";

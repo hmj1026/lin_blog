@@ -44,7 +44,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       const res = await fetch("/api/tags", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: newSlug, name: newName.trim() }),
+        body: JSON.stringify({ slug: newSlug.trim(), name: newName.trim() }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
@@ -71,7 +71,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       const res = await fetch(`/api/tags/${row.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: row.slug, name: row.name }),
+        body: JSON.stringify({ slug: row.slug.trim(), name: row.name }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
@@ -145,7 +145,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
           新標籤名稱
           <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：Growth）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
-        <Button type="button" onClick={create} disabled={saving || !newSlug || !newName.trim()}>
+        <Button type="button" onClick={create} disabled={saving || !newSlug.trim() || !newName.trim()}>
           新增
         </Button>
       </section>

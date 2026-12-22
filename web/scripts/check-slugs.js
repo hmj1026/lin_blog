@@ -12,7 +12,7 @@ async function checkSlugs() {
   for (const model of ["post", "category", "tag"]) {
     const rows = await db[model].findMany({ select: { id: true, slug: true } });
     for (const { id, slug } of rows) {
-      const error = slugError(slug, model === "post");
+      const error = slugError(slug);
       if (error) console.log(JSON.stringify({ model, id, slug, error }));
     }
   }
