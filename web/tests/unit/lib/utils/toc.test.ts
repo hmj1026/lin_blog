@@ -131,7 +131,20 @@ describe("addHeadingIds", () => {
   });
 });
 
-describe("processHeadings (cheerio-based)", () => {
+describe("processHeadings", () => {
+  it("只加上缺少的 ID，其餘內容原樣保留", () => {
+    const html = '<style>.a > b{color:red}</style>\n<h2 class="x">𝟮𝟬 &amp; 中文😀</h2><p>內文<br />&nbsp;第二行</p>';
+
+    expect(processHeadings(html).html).toBe(html.replace('class="x"', 'class="x" id="toc-0"'));
+  });
+
+  it("標題以符號或換行開頭時仍插在起始標籤內", () => {
+    const { html, items } = processHeadings("<h2>&lt;b&gt;</h2><h3>\n  <em>強調</em></h3>");
+
+    expect(html).toBe('<h2 id="toc-0">&lt;b&gt;</h2><h3 id="toc-1">\n  <em>強調</em></h3>');
+    expect(items.map((item) => item.text)).toEqual(["<b>", "強調"]);
+  });
+
   it("handles nested tags in headings", () => {
     const html = "<h2><code>function</code> getName</h2><h3>Sub <em>topic</em></h3>";
     const { html: result, items } = processHeadings(html);

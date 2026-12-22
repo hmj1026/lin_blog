@@ -2,20 +2,31 @@
  * TOC (Table of Contents) 工具函式
  * 用於解析 HTML 內容中的標題，生成目錄索引
  * 
- * 使用 cheerio 進行安全的 HTML 解析，支援：
+ * 輸入須為已消毒的 HTML（見 `@/lib/content-pipeline`）；使用與 sanitize-html 相同的解析器，支援：
  * - 巢狀標籤（如 <h2><code>Title</code></h2>）
  * - HTML entities（&amp;, &lt; 等）
  * - 換行與空白
  * - 重複 ID 檢測
  */
 
-import * as cheerio from "cheerio";
+import { DomUtils, parseDocument } from "htmlparser2";
 
 export type TocItem = {
   id: string;
   text: string;
   level: number;
 };
+
+/** 依文件順序找出所有 H2／H3；`openTagEnd` 是起始標籤 `>` 在原文的位置（沒有內容時無意義）。 */
+function findHeadings(html: string) {
+  const document = parseDocument(html, { withStartIndices: true });
+  return DomUtils.getElementsByTagName((name) => name === "h2" || name === "h3", document).map((heading) => ({
+    id: heading.attribs.id,
+    text: DomUtils.innerText(heading).trim(),
+    level: heading.name === "h2" ? 2 : 3,
+    openTagEnd: (heading.firstChild?.startIndex ?? 0) - 1,
+  }));
+}
 
 /**
  * 為 HTML 中的 H2/H3 標題添加唯一 ID，並回傳標題清單
@@ -34,48 +45,33 @@ export function processHeadings(html: string): {
 } {
   if (!html) return { html: "", items: [] };
 
-  const $ = cheerio.load(html);
-
+  const headings = findHeadings(html);
+  const existingIds = new Set(headings.map((heading) => heading.id));
   const items: TocItem[] = [];
-  const existingIds = new Set<string>();
-
-  // 先掃描所有既有 ID
-  $("h2[id], h3[id]").each((_, el) => {
-    const id = $(el).attr("id");
-    if (id) existingIds.add(id);
-  });
-
   let autoIdIndex = 0;
+  let result = "";
+  let copiedTo = 0;
 
-  // 處理所有 H2/H3
-  $("h2, h3").each((_, el) => {
-    const $el = $(el);
-    const level = el.tagName === "h2" ? 2 : 3;
-    const text = $el.text().trim();
-
+  for (const { id: existingId, text, level, openTagEnd } of headings) {
     // 跳過空標題
-    if (!text) return;
+    if (!text) continue;
 
-    let id = $el.attr("id");
+    let id = existingId;
 
-    // 若無 ID，產生唯一 ID
+    // 若無 ID，產生唯一 ID 並插入起始標籤，其餘原文不變
     if (!id) {
       do {
-        id = `toc-${autoIdIndex}`;
-        autoIdIndex++;
+        id = `toc-${autoIdIndex++}`;
       } while (existingIds.has(id));
 
-      $el.attr("id", id);
-      existingIds.add(id);
+      result += `${html.slice(copiedTo, openTagEnd)} id="${id}"`;
+      copiedTo = openTagEnd;
     }
 
     items.push({ id, text, level });
-  });
+  }
 
-  return {
-    html: $.html(),
-    items,
-  };
+  return { html: result + html.slice(copiedTo), items };
 }
 
 /**
@@ -88,21 +84,9 @@ export function processHeadings(html: string): {
 export function extractHeadings(html: string): TocItem[] {
   if (!html) return [];
 
-  const $ = cheerio.load(html);
-  const items: TocItem[] = [];
-
-  $("h2, h3").each((index, el) => {
-    const $el = $(el);
-    const level = el.tagName === "h2" ? 2 : 3;
-    const text = $el.text().trim();
-
-    if (!text) return;
-
-    const id = $el.attr("id") || `toc-${index}`;
-    items.push({ id, text, level });
-  });
-
-  return items;
+  return findHeadings(html)
+    .map(({ id, text, level }, index) => ({ id: id || `toc-${index}`, text, level }))
+    .filter((item) => item.text);
 }
 
 /**
@@ -114,11 +98,6 @@ export function extractHeadings(html: string): TocItem[] {
  */
 export function addHeadingIds(html: string): string {
   if (!html) return html;
-  
-  const { html: result } = processHeadings(html);
-  
-  const $ = cheerio.load(result);
-  const bodyContent = $("body").html();
-  
-  return bodyContent || html;
+
+  return processHeadings(html).html;
 }
