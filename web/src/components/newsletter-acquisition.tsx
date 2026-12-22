@@ -1,4 +1,5 @@
 import { NewsletterForm } from "@/components/newsletter-form";
+import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
 
 type NewsletterAcquisitionProps = {
@@ -23,7 +24,7 @@ export async function NewsletterAcquisition({
   try {
     ({ state, retentionDays } = await newsletterQueries.getAcquisitionState());
   } catch {
-    state = "unavailable";
+    logger.error("newsletter.acquisition_state_failed", { code: "QUERY_FAILED" });
   }
 
   if (state === "hidden") return null;

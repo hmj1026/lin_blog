@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
+
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
 // Mock Prisma
 vi.mock("@/lib/db", () => {
@@ -221,6 +224,21 @@ describe("postRepositoryPrisma", () => {
           { id: "p1", ok: true },
           { id: "missing", ok: false, error: "not-applicable" },
         ],
+      });
+    });
+
+    it("單筆寫入失敗不影響其他文章，並記錄失敗的文章與動作", async () => {
+      (prisma.post.updateMany as ReturnType<typeof vi.fn>)
+        .mockRejectedValueOnce(new Error("db unavailable"))
+        .mockResolvedValueOnce({ count: 1 });
+
+      const result = await postRepositoryPrisma.batchAction({ action: "delete", postIds: ["p1", "p2"] });
+
+      expect(result.results).toEqual([{ id: "p1", ok: false, error: "failed" }, { id: "p2", ok: true }]);
+      expect(logger.error).toHaveBeenCalledWith("posts.batch_action_failed", {
+        postId: "p1",
+        action: "delete",
+        message: "db unavailable",
       });
     });
   });

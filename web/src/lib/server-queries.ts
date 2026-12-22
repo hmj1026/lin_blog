@@ -20,6 +20,7 @@ import {
   newsletterUseCases,
 } from "@/modules/newsletter";
 import { auditUseCases } from "@/modules/audit";
+import { logger } from "@/lib/logger";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
 
 const NO_PARAMS_KEY = "__no-params__";
@@ -284,6 +285,7 @@ const searchPublicPosts = cacheByObject(
     try {
       return await discoveryUseCases.searchPublicPosts(params);
     } catch {
+      logger.error("discovery.search_failed", { code: "QUERY_FAILED" });
       return { kind: "error", query: params.query };
     }
   }
@@ -298,6 +300,7 @@ const listPopularPosts = cacheFn(async (): Promise<DiscoveryListResult> => {
     const items = await discoveryUseCases.listPopularPosts();
     return { ok: true, items };
   } catch {
+    logger.error("discovery.popular_posts_failed", { code: "QUERY_FAILED" });
     return { ok: false, items: [] };
   }
 });
@@ -311,6 +314,7 @@ const listLatestPosts = cacheFn(async (): Promise<DiscoveryListResult> => {
     const items = await discoveryUseCases.listLatestPosts();
     return { ok: true, items };
   } catch {
+    logger.error("discovery.latest_posts_failed", { code: "QUERY_FAILED" });
     return { ok: false, items: [] };
   }
 });

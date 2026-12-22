@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
+import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
+
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
 vi.mock("@/lib/server-queries", () => ({
   newsletterQueries: { getAcquisitionState: vi.fn() },
@@ -56,5 +59,6 @@ describe("NewsletterAcquisition", () => {
     render(await NewsletterAcquisition({}));
 
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "false");
+    expect(logger.error).toHaveBeenCalledWith("newsletter.acquisition_state_failed", { code: "QUERY_FAILED" });
   });
 });

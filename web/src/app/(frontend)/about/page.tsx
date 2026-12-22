@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { InlineToc } from "@/components/inline-toc";
 import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { prepareForRender } from "@/lib/content-pipeline";
+import { logger } from "@/lib/logger";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export default async function AboutPage() {
   try {
     settings = await siteSettingsQueries.getDefault();
   } catch {
+    logger.error("about.settings_load_failed", { code: "QUERY_FAILED" });
     return notFound();
   }
   if (!settings?.showAbout) return notFound();

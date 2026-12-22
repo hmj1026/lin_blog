@@ -6,8 +6,12 @@ import { requirePermission, jsonOk, jsonError } from "@/lib/api-utils";
 import { postsQueries, discoveryQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
 import { NextRequest } from "next/server";
+import { logger } from "@/lib/logger";
 
-vi.mock("@/lib/api-utils", () => ({
+vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
+
+vi.mock("@/lib/api-utils", async (importOriginal) => ({
+  handleApiError: (await importOriginal<typeof import("@/lib/api-utils")>()).handleApiError,
   requirePermission: vi.fn(),
   jsonOk: vi.fn((data) => Response.json({ success: true, data })),
   jsonError: vi.fn((msg, status) => Response.json({ success: false, message: msg }, { status })),
@@ -122,6 +126,30 @@ describe("Posts Import API", () => {
       expect(postsUseCases.importPosts).toHaveBeenCalledWith(
         expect.objectContaining({ mode: "overwrite" })
       );
+    });
+
+    it.each(["null", "3", "[]"])("內容是 JSON 但不是匯入格式（%s）時回 400", async (body) => {
+      (requirePermission as any).mockResolvedValue(null);
+
+      const res = await POST(new Request("http://localhost/api/posts/import", { method: "POST", body }));
+
+      expect(res.status).toBe(400);
+    });
+
+    it("寫入過程出錯時回 500 並記錄原因，不誤報成 JSON 格式錯誤", async () => {
+      (requirePermission as any).mockResolvedValue(null);
+      (postsUseCases.importPosts as any).mockRejectedValue(new Error("db unavailable"));
+
+      const res = await POST(
+        new Request("http://localhost/api/posts/import", {
+          method: "POST",
+          body: JSON.stringify({ posts: [{ slug: "p1", title: "t1", excerpt: "e1", content: "c1" }] }),
+        })
+      );
+
+      expect(res.status).toBe(500);
+      expect((await res.json()).message).not.toContain("JSON");
+      expect(logger.error).toHaveBeenCalledWith("API Error", expect.objectContaining({ message: "db unavailable" }));
     });
 
     it("should handle invalid JSON", async () => {
