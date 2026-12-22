@@ -56,14 +56,14 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/bcryptjs": "^2.4.2",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/node-fetch": "^2.6.4",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/sanitize-html": "^2.16.2",
     "@types/testing-library__jest-dom": "^5.14.9",
     "@types/ua-parser-js": "^0.7.39",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "bcryptjs": "^2.4.3",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
@@ -73,12 +73,11 @@
     "tailwindcss": "^3.4.1",
     "ts-node": "^10.9.2",
     "typescript": "^5",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "@prisma/client@5.22.0": true,
     "@prisma/engines@5.22.0": true,
-    "esbuild@0.28.2": true,
     "prisma@5.22.0": true,
     "unrs-resolver@1.11.1": true
   }
