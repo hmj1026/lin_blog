@@ -19,6 +19,24 @@ describe("CategoryAdminClient", () => {
     fetchMock.mockReset();
   });
 
+  it("顯示既有異常代稱，修正後可儲存", async () => {
+    const row = { ...mockCategories[0], slug: "/舊網址/" };
+    render(<CategoryAdminClient initialCategories={[row]} />);
+    expect(screen.getByText(/網址代稱.*斜線/)).toBeVisible();
+    const save = screen.getByRole("button", { name: "儲存" });
+    await userEvent.click(save);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const input = screen.getByDisplayValue(row.slug);
+    await userEvent.clear(input);
+    await userEvent.type(input, "新網址");
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...row, slug: "新網址" } }) });
+    await userEvent.click(save);
+    expect(fetchMock).toHaveBeenCalledWith("/api/categories/1", expect.objectContaining({
+      method: "PUT", body: expect.stringContaining('"slug":"新網址"'),
+    }));
+  });
+
   it("renders categories", () => {
     render(<CategoryAdminClient initialCategories={mockCategories} />);
     expect(screen.getByDisplayValue("Technology")).toBeInTheDocument();

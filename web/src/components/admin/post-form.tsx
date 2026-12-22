@@ -1,5 +1,6 @@
 "use client";
 
+import { slugError } from "@/lib/validations/slug.schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -230,7 +231,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   }
 
   function validateBeforeSubmit() {
-    if (!slug.trim()) return "請輸入 slug";
+    const error = slugError(slug, true);
+    if (error) return error;
     if (!title.trim()) return "請輸入標題";
     if (!excerpt.trim()) return "請輸入摘要";
     if (!content.trim() || content.trim() === "<p></p>") return "請輸入內容";
