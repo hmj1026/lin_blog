@@ -69,7 +69,8 @@ services:
       - blog_network
 
   postgres:
-    image: postgres:16-alpine
+    # 固定完整版本，避免重建容器時無意換版；更新前先備份並確認發行說明
+    image: postgres:16.16-alpine
     container_name: blog_db
     restart: unless-stopped
     environment:
