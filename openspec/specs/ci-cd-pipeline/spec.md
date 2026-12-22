@@ -254,7 +254,8 @@ cache key。每個 runner SHALL 實際安裝 Chromium 所需的 OS dependencies�
 E2E workflow SHALL 在 CI 使用 blob + list reporter。每個分片 SHALL 以
 `if: always()` 上傳名稱含 shard index 的 blob artifact；trace 與 screenshot
 SHALL 僅在分片失敗時上傳。合併 job SHALL `needs` 所有分片並以 `if: always()`
-下載所有可得 blob，使用 `playwright merge-reports` 產生單一 HTML artifact。
+下載所有可得 blob，僅取得 `web/package-lock.json` 鎖定的 Playwright CLI，
+使用 `playwright merge-reports` 產生單一 HTML artifact，無須安裝整套應用程式依賴。
 合併 job 不得把 e2e matrix 的失敗轉為 workflow success。
 
 #### Scenario: 分片報告合併為單一 HTML

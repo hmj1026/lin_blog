@@ -45,8 +45,11 @@ jobs:
           POSTGRES_DB: test_db
         ports:
           - 5432:5432
+        # 初始化用的暫時伺服器只開 Unix socket，等正式 TCP 連線可用才放行。
         options: >-
-          --health-cmd "pg_isready -U test_user -d test_db"
+          --health-cmd "pg_isready -h 127.0.0.1 -U test_user -d test_db"
+          --health-start-period 5s
+          --health-start-interval 1s
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -99,10 +102,11 @@ jobs:
         # binary 但缺系統套件（design D4 風險）。不可用 --dry-run 判斷是否已安裝：
         # 它只列印安裝命令並一律回報成功。hosted runner 的 apt 偶爾會無輸出
         # 卡住，因此限制單次 180 秒並重試一次，避免耗盡 job timeout。
+        # timeout 必須以 root 執行：否則逾時只停掉 npx，root 的 apt-get 仍握著安裝鎖，重試必定失敗。
         # 缺中文字型時中文會變成空白方框，視覺基準失去意義，故安裝後另行確認。
         run: |
           for attempt in 1 2; do
-            if timeout --kill-after=10s 180s npx playwright install-deps chromium; then
+            if sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx playwright install-deps chromium; then
               if [ -z "$(fc-list :lang=zh)" ]; then
                 echo "::error::Chinese fonts are missing after installing Chromium OS dependencies"
                 exit 1
@@ -116,6 +120,8 @@ jobs:
               exit 1
             fi
             echo "::warning::Chromium OS dependencies installation timed out; retrying once"
+            # 中斷在安裝途中時，先完成未設定的套件
+            sudo dpkg --configure -a
             sleep 5
           done
         working-directory: ./web
@@ -180,12 +186,7 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-        working-directory: ./web
+          package-manager-cache: false
 
       - name: Download all blob reports
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -195,7 +196,10 @@ jobs:
           merge-multiple: true
 
       - name: Merge into a single HTML report
-        run: npx playwright merge-reports --reporter=html ./all-blob-reports
+        # 合併只需 CLI，版本須與產生 blob 的分片一致。
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          npx --yes --ignore-scripts playwright@"$version" merge-reports --reporter=html ./all-blob-reports
         working-directory: ./web
         env:
           PLAYWRIGHT_HTML_OPEN: never
