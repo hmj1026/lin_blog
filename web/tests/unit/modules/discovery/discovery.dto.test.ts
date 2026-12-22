@@ -5,6 +5,7 @@ import type { PostSourceRecord } from "@/modules/discovery/application/ports";
 describe("toPublicPostSummary", () => {
   const source: PostSourceRecord = {
     id: "internal-id-1",
+    type: "ARTICLE" as const,
     slug: "hello-world",
     title: "Hello World",
     excerpt: "excerpt text",
@@ -16,7 +17,7 @@ describe("toPublicPostSummary", () => {
   it("maps only the public whitelist fields", () => {
     const dto = toPublicPostSummary(source);
     expect(Object.keys(dto).sort()).toEqual(
-      ["category", "coverImage", "excerpt", "publishedAt", "slug", "title"].sort()
+      ["category", "coverImage", "excerpt", "publishedAt", "slug", "title", "type"].sort()
     );
   });
 

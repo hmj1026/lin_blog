@@ -46,6 +46,18 @@ describe("PostListClient", () => {
     fetchMock.mockReset();
   });
 
+  it("案例篩選保留在分頁網址，列表可直接檢視案例", () => {
+    render(<PostListClient
+      posts={[{ ...mockPosts[0], type: "CASE", deletedAt: null, allowRawHtml: false, showRawHtmlToc: false }]}
+      filters={{ type: "CASE", deleted: false, sort: "title-asc", page: 1, pageSize: 1 }}
+      pagination={{ page: 1, pageSize: 1, total: 2, totalPages: 2 }}
+    />);
+    expect(screen.getByRole("combobox", { name: "類型" })).toHaveValue("CASE");
+    expect(screen.getByRole("link", { name: "2" }).getAttribute("href")).toContain("type=CASE");
+    expect(screen.getByRole("link", { name: /檢視/ })).toHaveAttribute("href", "/cases/post-one");
+    expect(within(screen.getByRole("table")).getByText("實戰案例")).toBeInTheDocument();
+  });
+
   it("文章列表表格放在可鍵盤捲動的具名區域", () => {
     render(<PostListClient posts={mockPosts as any} />);
     const region = screen.getByRole("region", { name: "文章列表資料表" });

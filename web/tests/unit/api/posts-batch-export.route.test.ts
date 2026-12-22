@@ -181,6 +181,7 @@ describe("Posts Batch/Export API", () => {
   describe("GET /api/posts/export", () => {
     const mockPosts = [
       {
+        type: "CASE",
         slug: "test-post",
         title: "Test Post",
         excerpt: "Excerpt",
@@ -232,6 +233,7 @@ describe("Posts Batch/Export API", () => {
       const res = await GET(req);
       const json = await res.json();
 
+      expect(json[0].type).toBe("CASE");
       expect(json[0].allowRawHtml).toBe(true);
       expect(json[0].showRawHtmlToc).toBe(true);
     });
@@ -260,6 +262,7 @@ describe("Posts Batch/Export API", () => {
       const posts = await unpackZip(buffer);
 
       expect(posts).toHaveLength(1);
+      expect(posts[0].type).toBe("CASE");
       expect(posts[0].slug).toBe("test-post");
       expect(posts[0].allowRawHtml).toBe(true);
       expect(posts[0].showRawHtmlToc).toBe(true);

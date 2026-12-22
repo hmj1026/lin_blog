@@ -13,6 +13,7 @@ vi.mock("@/components/newsletter-acquisition", () => ({
 }));
 
 const summary = (slug: string) => ({
+  type: "ARTICLE" as const,
   slug,
   title: `Title ${slug}`,
   excerpt: "",

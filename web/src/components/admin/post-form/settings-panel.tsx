@@ -1,11 +1,14 @@
 "use client";
 
+import type { PostType } from "@/modules/posts";
 import { Field } from "./field";
 import { Picker } from "./picker";
 import { CoverUploader } from "./cover-uploader";
 import type { PostStatus, CategoryOption, TagOption } from "./types";
 
 type SettingsPanelProps = {
+  type: PostType;
+  onTypeChange: (type: PostType) => void;
   status: PostStatus;
   onStatusChange: (status: PostStatus) => void;
   publishedAt: string;
@@ -41,6 +44,8 @@ type SettingsPanelProps = {
  * 設定欄：發佈狀態/時間、封面、精選、閱讀時間、分類、標籤、SEO。
  */
 export function SettingsPanel({
+  type,
+  onTypeChange,
   status,
   onStatusChange,
   publishedAt,
@@ -75,6 +80,16 @@ export function SettingsPanel({
     <div data-testid="post-form-settings" className="space-y-6">
       {/* 狀態與發佈時間 */}
       <div className="grid gap-4">
+        <Field label="類型" htmlFor="post-type">
+          <select id="post-type" value={type} onChange={event => onTypeChange(event.target.value as PostType)}
+            className="rounded-xl border border-line px-3 py-2" aria-describedby="post-type-description">
+            <option value="ARTICLE">文章</option>
+            <option value="CASE">實戰案例</option>
+          </select>
+          <p id="post-type-description" className="text-xs text-base-300">
+            實戰案例會出現在 /cases，不會出現在文章列表、分類、標籤與 RSS。
+          </p>
+        </Field>
         <Field label="狀態">
           <div className="flex flex-wrap gap-3">
             <label className="flex items-center gap-2 text-sm text-primary">

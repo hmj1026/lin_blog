@@ -1,3 +1,5 @@
+import type { PostType } from "@/modules/posts/domain/post-type";
+
 /**
  * 取得站點 URL
  * 
@@ -41,3 +43,9 @@ export const categoryPath = (slug: string) => `/category/${encodeURIComponent(sl
 
 /** 標籤頁的站內路徑。 */
 export const tagPath = (tag: string) => `/tag/${encodeURIComponent(tag)}` as const;
+
+export const casePath = (slug: string) => `/cases/${encodeURIComponent(slug)}` as const;
+
+export function contentPath(slug: string, type: PostType) {
+  return type === "CASE" ? casePath(slug) : postPath(slug);
+}

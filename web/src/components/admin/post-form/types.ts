@@ -1,3 +1,5 @@
+import type { PostType } from "@/modules/posts";
+
 export type PostStatus = "DRAFT" | "PUBLISHED" | "SCHEDULED";
 
 export type CategoryOption = { id: string; name: string };
@@ -13,6 +15,7 @@ export type PostFormData = {
   featured: boolean;
   allowRawHtml: boolean;
   showRawHtmlToc?: boolean;
+  type: PostType;
   status: PostStatus;
   publishedAt: string | null;
   categoryIds: string[];

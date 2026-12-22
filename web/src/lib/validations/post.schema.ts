@@ -1,3 +1,4 @@
+import { POST_TYPES } from "@/modules/posts/domain/post-type";
 import { cuid, error, flag, requiredText, text } from "@/lib/validations/fields";
 import { slugSchema } from "./slug.schema";
 import { PostStatus } from "@prisma/client";
@@ -22,6 +23,7 @@ export const postSchema = z.object({
   featured: flag.optional(),
   allowRawHtml: flag.optional(),
   showRawHtmlToc: flag.optional(),
+  type: z.enum(POST_TYPES, { error: "類型必須為文章或實戰案例" }).optional(),
   status: z.enum(PostStatus, { error }).optional(),
   publishedAt: z.date({ error }).nullable().optional(),
   seoTitle: text.nullable().optional(),
@@ -47,6 +49,7 @@ export const postApiSchema = z.object({
   featured: flag.optional(),
   allowRawHtml: flag.optional(),
   showRawHtmlToc: flag.optional(),
+  type: z.enum(POST_TYPES, { error: "類型必須為文章或實戰案例" }).optional(),
   status: z.enum(PostStatus, { error }).optional(),
   publishedAt: timestamp.nullable().optional(),
   seoTitle: text.nullable().optional(),
@@ -76,6 +79,7 @@ export const importPostSchema = z.object({
   coverImage: text.nullable().optional(),
   readingTime: text.nullable().optional(),
   featured: flag.optional(),
+  type: z.enum(POST_TYPES, { error: "類型必須為文章或實戰案例" }).optional(),
   status: text.optional(),
   publishedAt: text.nullable().optional(),
   seoTitle: text.nullable().optional(),

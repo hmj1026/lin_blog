@@ -1,3 +1,4 @@
+import type { PostType } from "@/modules/posts";
 import type { PostSourceRecord } from "../../application/ports";
 
 /**
@@ -5,6 +6,7 @@ import type { PostSourceRecord } from "../../application/ports";
  */
 export type PrismaPostSourceRow = {
   id: string;
+  type: PostType;
   slug: string;
   title: string;
   excerpt: string;
@@ -25,6 +27,7 @@ export function toPostSourceRecord(row: PrismaPostSourceRow): PostSourceRecord {
 
   return {
     id: row.id,
+    type: row.type,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
@@ -40,6 +43,7 @@ export function toPostSourceRecord(row: PrismaPostSourceRow): PostSourceRecord {
  */
 export const postSourceSelect = {
   id: true,
+  type: true,
   slug: true,
   title: true,
   excerpt: true,

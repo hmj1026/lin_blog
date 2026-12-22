@@ -88,6 +88,7 @@ model Post {
   featured       Boolean        @default(false)
   allowRawHtml   Boolean        @default(false)
   showRawHtmlToc Boolean        @default(false)
+  type           PostType       @default(ARTICLE)
   status         PostStatus     @default(DRAFT)
   publishedAt    DateTime?
   // SEO 自訂欄位
@@ -381,6 +382,11 @@ model NewsletterWorkerState {
   lastAttempts      Int @default(0)
   lastAccepted      Int @default(0)
   lastErrorCode     String?
+}
+
+enum PostType {
+  ARTICLE
+  CASE
 }
 
 enum PostStatus {

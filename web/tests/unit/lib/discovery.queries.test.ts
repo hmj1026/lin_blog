@@ -31,6 +31,7 @@ vi.mock("@/modules/discovery", () => ({
 }));
 
 const publicSummary = Object.freeze({
+  type: "ARTICLE" as const,
   slug: "hello-world",
   title: "Hello World",
   excerpt: "excerpt",
@@ -65,7 +66,7 @@ describe("discoveryQueries", () => {
       if (result.kind !== "results") throw new Error("expected results");
       expect(result.items).toHaveLength(1);
       expect(Object.keys(result.items[0]).sort()).toEqual(
-        ["category", "coverImage", "excerpt", "publishedAt", "slug", "title"].sort()
+        ["category", "coverImage", "excerpt", "publishedAt", "slug", "title", "type"].sort()
       );
       expect(result.items[0]).not.toHaveProperty("id");
     });

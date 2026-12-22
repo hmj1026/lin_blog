@@ -80,6 +80,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   // 連續自動儲存失敗次數：僅暫時性失敗（網路中斷、5xx）重試，且達上限即暫停，避免無限重打 API。
   const autoSaveFailureCountRef = useRef(0);
   const [showRawHtmlToc, setShowRawHtmlToc] = useState(initial.showRawHtmlToc ?? false);
+  const [type, setType] = useState(initial.type);
   const [status, setStatus] = useState<PostStatus>(initial.status);
   const [publishedAt, setPublishedAt] = useState(initial.publishedAt ?? "");
   const [categoryIds, setCategoryIds] = useState<string[]>(initial.categoryIds);
@@ -119,6 +120,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       featured,
       allowRawHtml,
       showRawHtmlToc,
+      type,
       status: statusOverride,
       publishedAt,
       categoryIds,
@@ -147,6 +149,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     featured,
     authoringMode,
     showRawHtmlToc,
+    type,
     status,
     publishedAt,
     categoryIds,
@@ -282,6 +285,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         featured,
         allowRawHtml,
         showRawHtmlToc,
+        type,
         status: kind === "auto" ? persistedStatusRef.current : status,
         publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null,
         categoryIds,
@@ -363,7 +367,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     // performSave/buildSnapshot intentionally use the current render snapshot.
     // autoSaveRetryNonce 讓失敗後（表單欄位未變、saving 因批次淨值不變）仍能重新觸發此 effect 排程重試。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, readingTime, featured, authoringMode, showRawHtmlToc, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
+  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
 
   async function submit() {
     const success = await performSave();
@@ -572,6 +576,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           showRichHtmlWarning={showRichHtmlWarning}
         />
         <SettingsPanel
+          type={type}
+          onTypeChange={setType}
           status={status}
           onStatusChange={handleStatusChange}
           publishedAt={publishedAt}

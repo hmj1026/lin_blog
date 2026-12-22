@@ -14,8 +14,9 @@
   - 文章頁 `/blog/<slug>`：僅收錄**已發佈、未刪除且已到 `publishTime`** 的文章，
     附 `lastModified`（優先取 `publishedAt`，缺少時回退 `updatedAt`）。可見性過濾由
     repository 的 `listPublishedForSitemap` 查詢負責（`status = PUBLISHED`、
-    `deletedAt = null`、`publishTimeReached`）；sitemap route 只忠實映射查詢結果，
+    `deletedAt = null`、`publicPostWhere`）；sitemap route 只忠實映射查詢結果，
     不自行新增 URL。
+  - 實戰案例 `/cases/<slug>`：可見性規則與文章相同；至少有一篇時才收錄 `/cases`。
 - **明確不處理（Non-Goals）**：
   - **不**收錄分類（category）與標籤（tag）頁。若日後需要，另開 change 擴充收錄範圍。
   - **不**產生 sitemap index 或做 sitemap splitting。單一 sitemap 的 URL 數／檔案大小
