@@ -27,7 +27,7 @@ export default async function AdminPostEditPage({ params }: Props) {
     <AdminPostForm
       mode="edit"
       postId={post.id}
-      categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+      categories={categories.map((c) => ({ id: c.id, name: c.name, purpose: c.purpose }))}
       tags={tags.map((t) => ({ id: t.id, name: t.name }))}
       initial={{
         slug: post.slug,
@@ -39,6 +39,7 @@ export default async function AdminPostEditPage({ params }: Props) {
         featured: post.featured,
         allowRawHtml: post.allowRawHtml,
         showRawHtmlToc: post.showRawHtmlToc,
+        type: post.type,
         status: post.status,
         publishedAt: post.publishedAt ? formatLocalDateTimeInput(new Date(post.publishedAt)) : "",
         categoryIds: post.categories.map((c) => c.id),

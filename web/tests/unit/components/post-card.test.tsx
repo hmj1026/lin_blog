@@ -4,6 +4,7 @@ import { PostCard } from "@/components/post-card";
 import { FrontendPost } from "@/lib/frontend/post";
 
 const mockPost: FrontendPost = {
+  type: "ARTICLE",
   slug: "test-post",
   title: "Test Post Title",
   excerpt: "This is a test excerpt.",
@@ -39,6 +40,11 @@ describe("PostCard", () => {
     expect(screen.getByText("2024-01-01")).toBeInTheDocument();
     expect(screen.getByText("tag1")).toBeInTheDocument();
     expect(screen.getByText("tag2")).toBeInTheDocument();
+  });
+
+  it("案例卡片直接連到案例內頁", () => {
+    render(<PostCard post={{ ...mockPost, type: "CASE" }} />);
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/cases/test-post");
   });
 
   it("links to correct blog slug", () => {

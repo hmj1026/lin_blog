@@ -5,6 +5,7 @@ import { createPostsUseCases } from "@/modules/posts/application/use-cases";
 /** 建立一組全新的 repository 替身與接上它們的 use cases。 */
 export function createPostsFixture() {
   const posts = {
+    listFeaturedPostMetadata: vi.fn(),
     listPublished: vi.fn(),
     listPublishedPaginated: vi.fn(),
     search: vi.fn(),

@@ -1,8 +1,8 @@
 import { MetadataRoute } from "next";
 import { publicEnv } from "@/env.public";
-import { postsQueries } from "@/lib/server-queries";
+import { postsQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
-import { postPath } from "@/lib/utils/url";
+import { contentPath } from "@/lib/utils/url";
 
 // DB-backed metadata route：比照專案「DB-backed 頁面不在 build 連 DB」慣例改為請求時
 // 產生，避免 build 時被靜態化（docker build 期間 DB 不可達）而把僅含基本頁面的清單
@@ -34,11 +34,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
+    const settings = await siteSettingsQueries.getDefault();
+    if (settings?.showAbout) base.push({ url: `${baseUrl}/about` });
+    if (settings?.showContact) base.push({ url: `${baseUrl}/contact` });
+  } catch {
+    logger.error("sitemap.generate.error", { code: "SETTINGS_QUERY_FAILED" });
+  }
+  try {
+    const page = await sitePagesQueries.getCollaboration();
+    if (page.published) base.push({ url: `${baseUrl}/collaboration` });
+  } catch {
+    logger.error("sitemap.generate.error", { code: "COLLABORATION_QUERY_FAILED" });
+  }
+
+  try {
     const posts = await postsQueries.listPublishedForSitemap();
+    if (posts.some(post => post.type === "CASE")) {
+      base.push({ url: `${baseUrl}/cases`, priority: 0.9, changeFrequency: "weekly" });
+    }
     return [
       ...base,
       ...posts.map((post) => ({
-        url: `${baseUrl}${postPath(post.slug)}`,
+        url: `${baseUrl}${contentPath(post.slug, post.type)}`,
         lastModified: (post.publishedAt ?? post.updatedAt).toISOString(),
         priority: 0.8,
         changeFrequency: "monthly" as const,

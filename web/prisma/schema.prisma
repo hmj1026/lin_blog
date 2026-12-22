@@ -88,6 +88,7 @@ model Post {
   featured       Boolean        @default(false)
   allowRawHtml   Boolean        @default(false)
   showRawHtmlToc Boolean        @default(false)
+  type           PostType       @default(ARTICLE)
   status         PostStatus     @default(DRAFT)
   publishedAt    DateTime?
   // SEO 自訂欄位
@@ -133,12 +134,35 @@ model Category {
   description String?  // 分類描述
   showInNav   Boolean  @default(false)
   navOrder    Int      @default(0)
+  purpose     CategoryPurpose @default(PROFESSIONAL)
   posts       Post[]   @relation("PostCategories")
   deletedAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 
   @@index([deletedAt])
+}
+
+// 編輯風首頁用來區分專業文章與生活文章；showInNav 只供經典版型使用
+enum CategoryPurpose {
+  PROFESSIONAL
+  LIFE
+}
+
+enum SiteLayout {
+  CLASSIC
+  EDITORIAL
+}
+
+// 與 SiteSetting 分開：GET /api/site-settings 是公開的，未啟用的版型不可外洩
+model SiteAppearance {
+  key       String     @id
+  layout    SiteLayout @default(CLASSIC)
+  // 編輯風首頁區塊與導覽；null 表示使用預設，格式見 site-appearance/domain/homepage.ts
+  homeSections Json?
+  navItems     Json?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
 }
 
 model SiteSetting {
@@ -184,7 +208,7 @@ model SiteSetting {
   newsletterBackfillDailyLimit Int @default(60)
   newsletterTitle   String?
   newsletterDesc    String?
-  // Contact (暫時隱藏)
+  // 聯絡我頁面
   showContact       Boolean  @default(false)
   contactTitle      String?
   contactDesc       String?
@@ -315,7 +339,7 @@ enum NewsletterDeliveryStatus {
 
 model NewsletterDeliveryJob {
   batchId                  String?
-  batch                    NewsletterBackfillBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  batch                    NewsletterBackfillBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   id                       String @id
   subscriberId             String?
   subscriber               Subscriber? @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
@@ -370,6 +394,11 @@ model NewsletterWorkerState {
   lastErrorCode     String?
 }
 
+enum PostType {
+  ARTICLE
+  CASE
+}
+
 enum PostStatus {
   DRAFT
   PUBLISHED
@@ -416,7 +445,7 @@ model NewsletterBackfillPreviewMember {
 model NewsletterBackfillBatch {
   id String @id
   previewId String @unique
-  preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Restrict)
+  preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   actorId String
   lastActorId String
   status String @default("ACTIVE")
@@ -430,4 +459,17 @@ model NewsletterBackfillBatch {
   archivedCounts Json @default("{}")
   jobs NewsletterDeliveryJob[]
   @@index([createdAt])
+}
+
+model SitePage {
+  key            String   @id
+  title          String?
+  content        String?
+  allowRawHtml   Boolean  @default(false)
+  showRawHtmlToc Boolean  @default(false)
+  seoTitle       String?
+  seoDescription String?
+  published      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }

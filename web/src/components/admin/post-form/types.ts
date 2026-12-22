@@ -1,6 +1,8 @@
+import type { CategoryPurpose, PostType } from "@/modules/posts";
+
 export type PostStatus = "DRAFT" | "PUBLISHED" | "SCHEDULED";
 
-export type CategoryOption = { id: string; name: string };
+export type CategoryOption = { purpose?: CategoryPurpose; id: string; name: string };
 export type TagOption = { id: string; name: string };
 
 export type PostFormData = {
@@ -13,6 +15,7 @@ export type PostFormData = {
   featured: boolean;
   allowRawHtml: boolean;
   showRawHtmlToc?: boolean;
+  type: PostType;
   status: PostStatus;
   publishedAt: string | null;
   categoryIds: string[];

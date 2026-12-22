@@ -14,9 +14,10 @@ const forbidden = prerendered.filter(
   (route) =>
     ["/", "/privacy", "/newsletter/confirm", "/newsletter/manage"].includes(route) ||
     route.startsWith("/blog/") ||
+    route.startsWith("/cases/") ||
     route.startsWith("/home/"),
 );
-const missing = ["/home/[view]", "/blog/[slug]", "/category/[category]", "/tag/[tag]"].filter(
+const missing = ["/home/[view]", "/blog/[slug]", "/cases/[slug]", "/category/[category]", "/tag/[tag]"].filter(
   (route) => !incremental.includes(route),
 );
 

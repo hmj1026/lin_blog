@@ -1,3 +1,4 @@
+import type { PostType } from "@/modules/posts";
 /**
  * 探索模組（搜尋／訂閱／熱門／最新）共用的展示層 view model。
  *
@@ -7,6 +8,7 @@
 
 /** 探索模組使用的最小公開文章摘要（與 discoveryQueries 回傳的 DTO 結構相容） */
 export type DiscoveryPostSummary = {
+  type: PostType;
   slug: string;
   title: string;
   excerpt: string;

@@ -11,6 +11,7 @@ type ImportPost = {
   coverImage?: string | null;
   readingTime?: string | null;
   featured?: boolean;
+  type?: string;
   status?: string;
   publishedAt?: string | null;
   seoTitle?: string | null;

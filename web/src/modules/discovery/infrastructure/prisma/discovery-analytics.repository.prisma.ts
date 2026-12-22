@@ -1,6 +1,5 @@
-import { PostStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { publishTimeReached } from "@/lib/prisma/public-post-visibility";
+import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import type { DiscoveryAnalyticsPort } from "../../application/ports";
 import { postSourceSelect, toPostSourceRecord } from "./mappers";
 
@@ -15,7 +14,7 @@ import { postSourceSelect, toPostSourceRecord } from "./mappers";
  *
  * 時間視窗為封閉區間 `[since, until]`：上界排除時鐘偏移或匯入產生的
  * 未來事件，發佈時間界限（`publishedAt IS NULL OR publishedAt <= until`）
- * 與 `publishTimeReached` SSOT 的語意一致。
+ * 與 `publicPostWhere` SSOT 的語意一致。
  */
 export const discoveryAnalyticsRepositoryPrisma: DiscoveryAnalyticsPort = {
   async listPopularPublishedSince(params) {
@@ -29,6 +28,7 @@ export const discoveryAnalyticsRepositoryPrisma: DiscoveryAnalyticsPort = {
         AND e."viewedAt" >= ${params.since}
         AND e."viewedAt" <= ${params.until}
         AND p."status" = 'PUBLISHED'::"PostStatus"
+        AND p."type" = 'ARTICLE'::"PostType"
         AND p."deletedAt" IS NULL
         AND (p."publishedAt" IS NULL OR p."publishedAt" <= ${params.until})
       GROUP BY p."id", p."publishedAt"
@@ -44,9 +44,7 @@ export const discoveryAnalyticsRepositoryPrisma: DiscoveryAnalyticsPort = {
     const rows = await prisma.post.findMany({
       where: {
         id: { in: orderedIds },
-        status: PostStatus.PUBLISHED,
-        deletedAt: null,
-        ...publishTimeReached(params.until),
+        ...publicPostWhere(params.until),
       },
       select: postSourceSelect,
     });

@@ -7,8 +7,24 @@ import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-cl
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { AdminTable } from "@/components/admin/table";
+import type { CategoryPurpose } from "@/modules/posts";
+
+const purposeLabels = { PROFESSIONAL: "專業", LIFE: "生活" };
+
+/** 新增與編輯分類共用相同的用途選項。 */
+function PurposeSelect({ label, value, onChange }: {
+  label: string; value: CategoryPurpose; onChange: (purpose: CategoryPurpose) => void;
+}) {
+  return (
+    <select aria-label={label} className="rounded-lg border border-line bg-white px-3 py-2"
+      value={value} onChange={event => onChange(event.target.value as CategoryPurpose)}>
+      {Object.entries(purposeLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+    </select>
+  );
+}
 
 type Row = {
+  purpose: CategoryPurpose;
   id: string;
   slug: string;
   name: string;
@@ -21,6 +37,8 @@ type Row = {
 export function CategoryAdminClient({ initialCategories }: { initialCategories: Row[] }) {
   const [rows, setRows] = useState<Row[]>(initialCategories);
   const [newSlug, setNewSlug] = useState("");
+  const [newPurpose, setNewPurpose] = useState<CategoryPurpose>("PROFESSIONAL");
+  const [draftPurposes, setDraftPurposes] = useState<Record<string, CategoryPurpose>>({});
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -52,11 +70,12 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch("/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: newSlug.trim(), name: newName.trim(), showInNav: false, navOrder: 0 }),
+        body: JSON.stringify({ purpose: newPurpose, slug: newSlug.trim(), name: newName.trim(), showInNav: false, navOrder: 0 }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
       setRows((prev) => [{ ...json.data, postCount: 0, deletedAt: null }, ...prev]);
+      setNewPurpose("PROFESSIONAL");
       setNewSlug("");
       setNewName("");
       setMessage("已新增");
@@ -79,10 +98,12 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch(`/api/categories/${row.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
+        body: JSON.stringify({ purpose: draftPurposes[row.id] ?? row.purpose, slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
+      setRows(previous => previous.map(item => item.id === row.id
+        ? { ...item, purpose: draftPurposes[row.id] ?? row.purpose } : item));
       setMessage("已更新");
     } catch (error: unknown) {
       setMessage(error instanceof Error ? error.message : "更新失敗");
@@ -166,7 +187,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
 
   return (
     <div className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-card">
-      <section className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+      <section className="grid gap-3 md:grid-cols-[1fr_1fr_auto_auto]">
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新分類 Slug
           <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：策略）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
@@ -175,10 +196,15 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           新分類名稱
           <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
+        <label className="grid gap-1 text-sm font-semibold text-primary">
+          首頁用途
+          <PurposeSelect label="新分類首頁用途" value={newPurpose} onChange={setNewPurpose} />
+        </label>
         <Button type="button" onClick={create} disabled={saving || !newSlug.trim() || !newName.trim()}>
           新增
         </Button>
       </section>
+      <p className="text-sm text-base-300">生活分類的文章只出現在編輯風首頁的「生活靈感」。</p>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-xl border border-line px-3 py-2" /></label>
@@ -193,6 +219,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
               <th className="px-4 py-3">名稱</th>
               <th className="px-4 py-3">Slug</th>
               <th className="px-4 py-3">排序</th>
+              <th className="px-4 py-3">首頁用途</th>
               <th className="px-4 py-3">使用量</th>
               <th className="px-4 py-3">動作</th>
             </tr>
@@ -249,6 +276,12 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                     }
                   />
                 </td>
+                <td className="px-4 py-3">
+                  {showTrash ? purposeLabels[row.purpose] : (
+                    <PurposeSelect label={`${row.name} 首頁用途`} value={draftPurposes[row.id] ?? row.purpose}
+                      onChange={purpose => setDraftPurposes(previous => ({ ...previous, [row.id]: purpose }))} />
+                  )}
+                </td>
                 <td className="px-4 py-3">{row.postCount} 篇文章</td>
                 <td className="px-4 py-3">
                   {showTrash ? <Button type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="flex flex-wrap items-center gap-2">
@@ -266,7 +299,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
             ))}
             {visibleRows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-base-300">
+                <td colSpan={7} className="px-4 py-6 text-center text-base-300">
                   目前沒有分類
                 </td>
               </tr>
@@ -297,7 +330,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
         onConfirm={remove}
         onCancel={() => setPendingDelete(null)}
       />
-      <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併分類" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源分類會移入垃圾桶。` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
+      <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併分類" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源分類會移入垃圾桶。${pendingMerge.source.purpose !== pendingMerge.target.purpose
+        ? `合併後文章會改為目標分類的用途（${purposeLabels[pendingMerge.target.purpose]}）。` : ""}` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
     </div>
   );
 }

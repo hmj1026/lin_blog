@@ -1,5 +1,8 @@
 import { LogoutClient } from "./logout-client";
 
+// 版面需要讀取資料庫，不可在 build 預先產生
+export const dynamic = "force-dynamic";
+
 type LogoutPageProps = {
   searchParams: Promise<{ callbackUrl?: string | string[] }>;
 };

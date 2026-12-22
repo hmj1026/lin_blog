@@ -1,3 +1,4 @@
+import { serializePostToMarkdown, parseMarkdown } from "@/lib/posts/markdown-archive";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createPostsFixture } from "./posts.use-cases.fixtures";
 
@@ -13,6 +14,22 @@ describe("posts use cases", () => {
         { slug: "s1", title: "t1", excerpt: "e1", content: "c1" },
         { slug: "s2", title: "t2", excerpt: "e2", content: "c2" }
     ];
+
+    it("封存保留案例類型，錯誤類型逐篇拒絕", async () => {
+      posts.getBySlug.mockResolvedValue(null);
+      const item = { ...importData[0], type: "CASE" };
+      const restored = parseMarkdown(serializePostToMarkdown(item));
+      const result = await useCases.importPosts({ posts: [restored, { ...item, type: "錯誤" }] });
+      expect(result.errors).toHaveLength(1);
+      expect(posts.create).toHaveBeenCalledWith(expect.objectContaining({ type: "CASE" }));
+    });
+
+    it("舊檔覆寫案例時不指定新類型", async () => {
+      posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null, type: "CASE" });
+      const result = await useCases.importPosts({ posts: [importData[0]], mode: "overwrite" });
+      expect(result.updated).toBe(1);
+      expect(posts.update.mock.calls[0][1].type).toBeUndefined();
+    });
 
     it("creates new posts", async () => {
         posts.getBySlug.mockResolvedValue(null); // No existing

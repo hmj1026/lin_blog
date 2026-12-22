@@ -8,6 +8,7 @@ import type {
 
 function makePost(overrides: Partial<PostSourceRecord>): PostSourceRecord {
   return {
+    type: "ARTICLE",
     id: "id",
     slug: "slug",
     title: "title",

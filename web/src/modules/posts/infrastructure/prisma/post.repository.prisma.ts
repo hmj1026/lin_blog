@@ -1,11 +1,12 @@
+import type { PostType } from "../../domain";
 import { PostStatus, type Prisma } from "@prisma/client";
 import type { PostRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { publishTimeReached } from "@/lib/prisma/public-post-visibility";
+import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { loadPage } from "@/lib/pagination-utils";
-import { mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
+import { mapPostTypeFromPrisma, mapPostTypeToPrisma, mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
 
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
 class VersionConflictError extends Error {}
@@ -22,6 +23,7 @@ function toScalarUpdateData(data: {
   featured?: boolean;
   allowRawHtml?: boolean;
   showRawHtmlToc?: boolean;
+  type?: PostType;
   status: PostStatus;
   publishedAt?: Date | null;
   seoTitle?: string | null;
@@ -39,6 +41,7 @@ function toScalarUpdateData(data: {
     featured: data.featured ?? false,
     allowRawHtml: data.allowRawHtml ?? false,
     showRawHtmlToc: data.showRawHtmlToc ?? false,
+    type: data.type && mapPostTypeToPrisma(data.type),
     status: mapPostStatusToPrisma(data.status),
     publishedAt: data.publishedAt,
     seoTitle: data.seoTitle ?? null,
@@ -57,7 +60,7 @@ const MAX_LIST_TAKE = 100;
 const activeTaxonomy = {
   categories: {
     where: { deletedAt: null },
-    select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true },
+    select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true, purpose: true },
   },
   tags: {
     where: { deletedAt: null },
@@ -97,6 +100,7 @@ const postListItemSelect = {
   featured: true,
   allowRawHtml: true,
   showRawHtmlToc: true,
+  type: true,
   status: true,
   publishedAt: true,
   seoTitle: true,
@@ -116,14 +120,27 @@ const postListItemSelect = {
   ...activeTaxonomy,
 } as const;
 
+function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(post: T) {
+  return {
+    ...post,
+    type: mapPostTypeFromPrisma(post.type),
+    status: mapPostStatusFromPrisma(post.status),
+  };
+}
+
 export const postRepositoryPrisma: PostRepository = {
   async listPublished(params) {
+    const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
     const posts = await prisma.post.findMany({
       where: {
-        status: PostStatus.PUBLISHED,
+        id: params?.ids && { in: params.ids },
+        AND: [
+          params?.categoryIds?.length ? { categories: { some: { id: { in: params.categoryIds }, deletedAt: null } } } : {},
+          params?.purpose === "LIFE" ? { categories: life } : {},
+          params?.purpose === "PROFESSIONAL" ? { NOT: { categories: life } } : {},
+        ],
         featured: params?.featured ?? undefined,
-        deletedAt: null,
-        ...publishTimeReached(new Date()),
+        ...publicPostWhere(new Date()),
         categories: params?.categorySlug ? { some: { slug: params.categorySlug } } : undefined,
         tags: params?.tag
           ? {
@@ -137,16 +154,14 @@ export const postRepositoryPrisma: PostRepository = {
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
       take: Math.max(1, Math.min(params?.take ?? MAX_LIST_TAKE, MAX_LIST_TAKE)),
     });
-    return posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) }));
+    return posts.map(mapPostRecord);
   },
 
   async listPublishedPaginated(params) {
     const { pageSize, categorySlug, tag } = params;
 
     const where = {
-      status: PostStatus.PUBLISHED,
-      deletedAt: null,
-      ...publishTimeReached(new Date()),
+      ...publicPostWhere(new Date(), params.type),
       categories: categorySlug ? { some: { slug: categorySlug } } : undefined,
       tags: tag
         ? {
@@ -171,7 +186,7 @@ export const postRepositoryPrisma: PostRepository = {
       return { posts, total };
     });
 
-    return { data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })), pagination };
+    return { data: posts.map(mapPostRecord), pagination };
   },
 
   async search(params) {
@@ -179,12 +194,12 @@ export const postRepositoryPrisma: PostRepository = {
     const trimmed = query.trim();
     if (!trimmed) return [];
 
+    const { OR, ...visibility } = publicPostWhere(new Date(), "ALL");
     const posts = await prisma.post.findMany({
       where: {
-        status: PostStatus.PUBLISHED,
-        deletedAt: null,
+        ...visibility,
         AND: [
-          publishTimeReached(new Date()),
+          { OR },
           {
             OR: [
               { title: { contains: trimmed, mode: "insensitive" } },
@@ -197,7 +212,7 @@ export const postRepositoryPrisma: PostRepository = {
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
       take,
     });
-    return posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) }));
+    return posts.map(mapPostRecord);
   },
   async listForAdmin(params) {
     const pageSize = Math.max(1, Math.min(params.pageSize, 100));
@@ -205,6 +220,7 @@ export const postRepositoryPrisma: PostRepository = {
     const where = {
       deletedAt: params.deleted ? { not: null } : null,
       status: params.status ? mapPostStatusToPrisma(params.status) : undefined,
+      type: params.type,
       featured: params.featured,
       categories: params.categoryId ? { some: { id: params.categoryId } } : undefined,
       tags: params.tagId ? { some: { id: params.tagId } } : undefined,
@@ -234,11 +250,11 @@ export const postRepositoryPrisma: PostRepository = {
       ]);
       return { posts, total };
     });
-    return { data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })), pagination };
+    return { data: posts.map(mapPostRecord), pagination };
   },
   async countPublished() {
     return prisma.post.count({
-      where: { status: PostStatus.PUBLISHED, deletedAt: null, ...publishTimeReached(new Date()) },
+      where: publicPostWhere(new Date()),
     });
   },
   async countActive() {
@@ -246,8 +262,8 @@ export const postRepositoryPrisma: PostRepository = {
   },
   async listPublishedForSitemap() {
     return prisma.post.findMany({
-      where: { status: PostStatus.PUBLISHED, deletedAt: null, ...publishTimeReached(new Date()) },
-      select: { slug: true, updatedAt: true, publishedAt: true },
+      where: publicPostWhere(new Date(), "ALL"),
+      select: { type: true, slug: true, updatedAt: true, publishedAt: true },
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
     });
   },
@@ -260,7 +276,14 @@ export const postRepositoryPrisma: PostRepository = {
       },
     });
     if (!post || post.deletedAt) return null;
-    return { ...post, status: mapPostStatusFromPrisma(post.status) };
+    return mapPostRecord(post);
+  },
+  /** 已選文章可能已移至回收桶，僅讀取辨識與判斷可見性所需的欄位。 */
+  async listFeaturedPostMetadata(ids) {
+    return prisma.post.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, title: true, type: true, status: true, publishedAt: true, deletedAt: true },
+    });
   },
   async getById(id) {
     const post = await prisma.post.findUnique({
@@ -271,7 +294,7 @@ export const postRepositoryPrisma: PostRepository = {
       },
     });
     if (!post || post.deletedAt) return null;
-    return { ...post, status: mapPostStatusFromPrisma(post.status) };
+    return mapPostRecord(post);
   },
   async listRelated(params) {
     const categoryIds = params.categoryIds.filter(Boolean);
@@ -282,11 +305,9 @@ export const postRepositoryPrisma: PostRepository = {
     ];
     const posts = await prisma.post.findMany({
       where: {
-        status: PostStatus.PUBLISHED,
-        deletedAt: null,
         slug: { not: params.excludeSlug },
         AND: [
-          publishTimeReached(new Date()),
+          publicPostWhere(new Date()),
           ...(relatedOr.length ? [{ OR: relatedOr }] : []),
         ],
       },
@@ -294,7 +315,7 @@ export const postRepositoryPrisma: PostRepository = {
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
       take: params.take,
     });
-    return posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) }));
+    return posts.map(mapPostRecord);
   },
   async create(data) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
@@ -313,6 +334,7 @@ export const postRepositoryPrisma: PostRepository = {
           featured: data.featured ?? false,
           allowRawHtml: data.allowRawHtml ?? false,
           showRawHtmlToc: data.showRawHtmlToc ?? false,
+          type: data.type && mapPostTypeToPrisma(data.type),
           status: mapPostStatusToPrisma(data.status),
           publishedAt: data.publishedAt,
           seoTitle: data.seoTitle ?? null,
@@ -456,6 +478,7 @@ export const postRepositoryPrisma: PostRepository = {
       featured: p.featured,
       allowRawHtml: p.allowRawHtml,
       showRawHtmlToc: p.showRawHtmlToc,
+      type: mapPostTypeFromPrisma(p.type),
       status: mapPostStatusFromPrisma(p.status),
       publishedAt: p.publishedAt,
       seoTitle: p.seoTitle,

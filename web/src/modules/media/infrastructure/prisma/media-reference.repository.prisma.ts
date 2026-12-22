@@ -1,3 +1,4 @@
+import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { lockMediaReferencesExclusive } from "@/lib/media-reference-lock";
@@ -18,7 +19,7 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings] = await Promise.all([
+  const [posts, settings, appearance, pages] = await Promise.all([
     client.post.findMany({
       where: {
         OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
@@ -28,6 +29,11 @@ async function collectReferences(
     client.siteSetting.findMany({
       where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutContent: { contains: uploadId } }] },
       select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutContent: true },
+    }),
+    client.siteAppearance.findUnique({ where: { key: "default" }, select: { homeSections: true } }),
+    client.sitePage.findMany({
+      where: { content: { contains: uploadId } },
+      select: { key: true, content: true },
     }),
   ]);
 
@@ -69,6 +75,28 @@ async function collectReferences(
         field: "aboutContent",
         certainty: exact ? "exact" : "manual-review",
         label: exact ? "關於頁面內容" : "關於頁面內容可能引用（需人工檢查）",
+      });
+    }
+  }
+  for (const page of pages) {
+    const exact = page.content?.includes(src);
+    references.push({
+      resourceType: "site-page",
+      resourceId: page.key,
+      field: "content",
+      certainty: exact ? "exact" : "manual-review",
+      label: exact ? "合作邀約內容" : "合作邀約內容可能引用（需人工檢查）",
+    });
+  }
+  if (Array.isArray(appearance?.homeSections)) {
+    for (const section of appearance.homeSections) {
+      if (!section || typeof section !== "object" || Array.isArray(section) || section.image !== src) continue;
+      const key = section.key;
+      const name = typeof key === "string" && Object.hasOwn(HOME_SECTION_LABELS, key)
+        ? HOME_SECTION_LABELS[key as keyof typeof HOME_SECTION_LABELS] : "未知區塊";
+      references.push({
+        resourceType: "site-appearance", resourceId: "default", field: "homeSections",
+        certainty: "exact", label: `首頁區塊圖片：${name}`,
       });
     }
   }

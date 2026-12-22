@@ -17,6 +17,7 @@ export interface ArchivePost {
   title: string;
   excerpt: string;
   content: string;
+  type?: string;
   status?: string;
   featured?: boolean;
   allowRawHtml?: boolean;
@@ -36,6 +37,7 @@ const FRONTMATTER_KEYS: Array<keyof ArchivePost> = [
   "title",
   "slug",
   "excerpt",
+  "type",
   "status",
   "featured",
   "allowRawHtml",
@@ -114,6 +116,7 @@ export function parseMarkdown(text: string): ArchivePost {
     title: typeof frontmatter.title === "string" ? frontmatter.title : "",
     excerpt: typeof frontmatter.excerpt === "string" ? frontmatter.excerpt : "",
     content,
+    type: frontmatter.type as string | undefined,
     status: frontmatter.status as string | undefined,
     featured: frontmatter.featured as boolean | undefined,
     allowRawHtml: frontmatter.allowRawHtml as boolean | undefined,

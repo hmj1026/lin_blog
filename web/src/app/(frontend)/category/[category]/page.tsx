@@ -16,6 +16,11 @@ export async function generateStaticParams() {
   return [];
 }
 
+export async function generateMetadata({ params }: CategoryPageProps) {
+  const category = await postsQueries.getCategoryBySlug(decodeURIComponent((await params).category));
+  return category ? { title: category.name } : {};
+}
+
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category } = await params;
   const decoded = decodeURIComponent(category);
@@ -30,8 +35,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     <div className="space-y-12">
       <section className="section-shell space-y-3 pt-10">
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-600">Category</p>
-        <h1 className="font-display text-4xl text-primary">{decoded}</h1>
-        <p className="text-base text-base-300 dark:text-base-600">探索 {decoded} 相關的策略、案例與操作手冊。挑選一篇開始落地。</p>
+        <h1 className="font-display text-4xl text-primary">{categoryRow.name}</h1>
+        <p className="text-base text-base-300 dark:text-base-600">「{categoryRow.name}」分類的所有文章。</p>
         <Link href="/blog" className="text-sm font-semibold text-accent-600 hover:text-accent-500">
           返回部落格
         </Link>

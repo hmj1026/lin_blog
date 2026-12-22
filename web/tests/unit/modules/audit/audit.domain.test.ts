@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { sanitizeAuditSummary } from "@/modules/audit/domain/audit-summary";
 
 describe("sanitizeAuditSummary", () => {
+  it("保留版型切換的前後值", () => {
+    const summary = { fromLayout: "CLASSIC", toLayout: "EDITORIAL" };
+    expect(sanitizeAuditSummary(summary)).toEqual(summary);
+  });
+
   it("只保留允許的非敏感摘要欄位與安全的變更欄位名稱", () => {
     expect(sanitizeAuditSummary({
       changedFields: ["roleId", "status", "password", "token", "content"],

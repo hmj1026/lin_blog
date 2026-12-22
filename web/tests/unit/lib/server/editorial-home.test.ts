@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getEditorialHome } from "@/lib/server/editorial-home";
+import { getPublishedPages } from "@/lib/server/published-pages";
+import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
+
+vi.mock("@/lib/server-queries", () => ({
+  postsQueries: { listPublishedPosts: vi.fn(), listPublishedPostsByIds: vi.fn(), listActiveCategories: vi.fn() },
+  siteAppearanceQueries: { getHomepage: vi.fn() },
+  siteSettingsQueries: { getDefault: vi.fn() },
+}));
+vi.mock("@/lib/server/published-pages", async (load) => ({
+  ...(await load<typeof import("@/lib/server/published-pages")>()), getPublishedPages: vi.fn(),
+}));
+
+const post = (slug: string, categories: string[] = []) =>
+  ({ slug, type: "ARTICLE", title: `標題 ${slug}`, coverImage: null, categories: categories.map((name) => ({ name })) }) as never;
+const category = (id: string) => ({ id, slug: `slug-${id}`, name: `分類 ${id}` }) as never;
+
+/** 覆寫指定區塊的設定。 */
+function configure(patches: Partial<Record<HomeSection["key"], Partial<HomeSection>>>) {
+  vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue({
+    ...DEFAULT_HOMEPAGE,
+    sections: DEFAULT_HOMEPAGE.sections.map((section) => ({ ...section, ...patches[section.key] })),
+  });
+}
+const keys = async () => (await getEditorialHome()).sections.map((section) => section.key);
+const section = async (key: string) => (await getEditorialHome()).sections.find((item) => item.key === key);
+
+describe("編輯風首頁資料", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    configure({});
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ siteName: "行銷靈感誌" } as never);
+    vi.mocked(getPublishedPages).mockResolvedValue({ blog: true, about: true, cases: false, collaboration: false, contact: false });
+    vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([]);
+    vi.mocked(postsQueries.listPublishedPostsByIds).mockResolvedValue([]);
+    vi.mocked(postsQueries.listActiveCategories).mockResolvedValue([]);
+  });
+
+  it("沒有內容的區塊不顯示", async () => {
+    expect(await keys()).toEqual([]);
+  });
+
+  it("依設定的順序顯示，關閉的區塊不讀取資料", async () => {
+    vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue({
+      ...DEFAULT_HOMEPAGE,
+      sections: [...DEFAULT_HOMEPAGE.sections].reverse().map((item) => ({ ...item, title: "標題", enabled: item.key !== "latest" })),
+    });
+    vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([post("a")]);
+    vi.mocked(postsQueries.listActiveCategories).mockResolvedValue([category("1")]);
+    expect(await keys()).toEqual(["life", "about", "topics", "hero"]);
+    expect(postsQueries.listPublishedPosts).toHaveBeenCalledTimes(1);
+  });
+
+  it("最新文章與生活靈感各自以用途、分類與篇數查詢", async () => {
+    configure({ latest: { count: 9, categoryIds: ["c1"] } });
+    await getEditorialHome();
+    expect(postsQueries.listPublishedPosts).toHaveBeenCalledWith({ purpose: "PROFESSIONAL", categoryIds: ["c1"], take: 9 });
+    expect(postsQueries.listPublishedPosts).toHaveBeenCalledWith({ purpose: "LIFE", categoryIds: [], take: 3 });
+  });
+
+  it("卡片不帶出「未分類」，沒有封面時留給畫面處理", async () => {
+    vi.mocked(postsQueries.listPublishedPostsByIds).mockResolvedValue([post("a", ["策略"]), post("b")]);
+    expect((await section("featured"))?.posts).toEqual([
+      { href: "/blog/a", title: "標題 a", category: "策略", image: null },
+      { href: "/blog/b", title: "標題 b", category: null, image: null },
+    ]);
+  });
+
+  it("知識主題依指定順序，略過已停用的分類；未指定時全部列出", async () => {
+    vi.mocked(postsQueries.listActiveCategories).mockImplementation(async (params) => (params?.purpose === "PROFESSIONAL" ? [category("1"), category("2"), category("3")] : []));
+    expect((await section("topics"))?.topics.map((topic) => topic.label)).toEqual(["分類 1", "分類 2", "分類 3"]);
+    configure({ topics: { categoryIds: ["3", "gone", "1"] } });
+    expect((await section("topics"))?.topics).toEqual([
+      { label: "分類 3", href: "/category/slug-3" },
+      { label: "分類 1", href: "/category/slug-1" },
+    ]);
+  });
+
+  it("網址留空時由區塊決定去處", async () => {
+    vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([post("a")]);
+    vi.mocked(postsQueries.listActiveCategories).mockResolvedValue([category("1")]);
+    expect((await section("latest"))?.links).toEqual([{ label: "所有文章", href: "/blog" }]);
+    expect((await section("life"))?.links).toEqual([{ label: "更多日常", href: "/category/slug-1" }]);
+  });
+
+  it("不連到未發布的頁面", async () => {
+    configure({ about: { title: "嗨" }, hero: { title: "主標", links: [{ label: "沒有網址", href: "" }] } });
+    expect((await section("about"))?.links).toEqual([{ label: "關於我", href: "/about" }]);
+    expect((await section("hero"))?.links).toEqual([]);
+  });
+
+  it("讀取失敗時拋錯，不讓空白首頁進快取", async () => {
+    vi.mocked(postsQueries.listPublishedPosts).mockRejectedValue(new Error("db down"));
+    await expect(getEditorialHome()).rejects.toThrow("db down");
+  });
+});

@@ -9,6 +9,7 @@ export const mockInitial = {
   title: "",
   excerpt: "",
   content: "",
+  type: "ARTICLE" as const,
   status: "DRAFT" as const,
   featured: false,
   allowRawHtml: false,

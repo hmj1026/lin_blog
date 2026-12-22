@@ -11,7 +11,7 @@ export type AdminNavigationGroup = {
 
 type NavigationDefinition = AdminNavigationItem & {
   permission: string;
-  showsAboutStatus?: boolean;
+  statusKey?: "about" | "collaboration";
 };
 
 const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[] }> = [
@@ -27,7 +27,13 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
         href: "/admin/about",
         label: "關於我",
         permission: "settings:manage",
-        showsAboutStatus: true,
+        statusKey: "about",
+      },
+      {
+        href: "/admin/collaboration",
+        label: "合作邀約",
+        permission: "settings:manage",
+        statusKey: "collaboration",
       },
       { href: "/admin/import-export", label: "匯入／匯出", permission: "posts:write" },
     ],
@@ -52,6 +58,7 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
     items: [
       { href: "/admin/users", label: "使用者管理", permission: "users:manage" },
       { href: "/admin/roles", label: "角色權限", permission: "roles:manage" },
+      { href: "/admin/appearance", label: "外觀與首頁", permission: "settings:manage" },
       { href: "/admin/settings", label: "站點設定", permission: "settings:manage" },
       { href: "/admin/audit", label: "活動紀錄", permission: "audit:view" },
     ],
@@ -62,18 +69,21 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
 export function buildAdminNavigation({
   permissions,
   showAbout,
+  showCollaboration = false,
 }: {
   permissions: string[];
   showAbout: boolean;
+  showCollaboration?: boolean;
 }): AdminNavigationGroup[] {
+  const published = { about: showAbout, collaboration: showCollaboration };
   const permissionSet = new Set(permissions);
 
   return navigationDefinitions.flatMap((group) => {
     const items = group.items.filter((item) => permissionSet.has(item.permission)).map((item) => ({
       href: item.href,
       label: item.label,
-      ...(item.showsAboutStatus
-        ? { statusLabel: showAbout ? "前台已啟用" : "前台未啟用" }
+      ...(item.statusKey
+        ? { statusLabel: published[item.statusKey] ? "前台已啟用" : "前台未啟用" }
         : {}),
     }));
 

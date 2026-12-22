@@ -10,6 +10,7 @@ vi.mock("next/link", () => ({
 const contentState = (slugs: string[]): DiscoverySectionState => ({
   status: "content",
   items: slugs.map((slug) => ({
+    type: "ARTICLE" as const,
     slug,
     title: `Title ${slug}`,
     excerpt: "excerpt",
@@ -35,8 +36,8 @@ describe("PostMiniList", () => {
         state={{
           status: "content",
           items: [
-            { slug: "x", title: "Same", excerpt: "", coverImage: null, publishedAt: null, category: null },
-            { slug: "y", title: "Same", excerpt: "", coverImage: null, publishedAt: null, category: null },
+            { type: "ARTICLE", slug: "x", title: "Same", excerpt: "", coverImage: null, publishedAt: null, category: null },
+            { type: "ARTICLE", slug: "y", title: "Same", excerpt: "", coverImage: null, publishedAt: null, category: null },
           ],
         }}
         emptyMessage="empty"

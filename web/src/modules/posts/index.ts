@@ -13,3 +13,5 @@ export const postsUseCases = createPostsUseCases({
 
 export { normalizeAdminPostListQuery } from "./application/admin-post-list-query";
 export type { AdminPostListParams, AdminPostSort } from "./application/ports";
+export type { CategoryPurpose, PostType } from "./domain";
+export { isReadablePost } from "./domain";

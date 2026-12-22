@@ -1,7 +1,9 @@
 import { publicAuthor } from "./site-identity";
+import { contentPath } from "@/lib/utils/url";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
 export type PostWithRelations = {
+  type: PostRecord["type"];
   slug: string;
   title: string;
   excerpt: string;
@@ -22,6 +24,7 @@ export type PostWithRelations = {
 };
 
 export type FrontendPost = {
+  type: PostRecord["type"];
   slug: string;
   title: string;
   excerpt: string;
@@ -53,6 +56,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
   const hero = post.coverImage ?? "/images/hero-community.svg";
 
   return {
+    type: post.type,
     slug: post.slug,
     title: post.title,
     excerpt: post.excerpt,
@@ -74,8 +78,21 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
   };
 }
 
+/** 編輯風首頁的文章卡片；沒有分類或封面時為 null，由畫面決定如何留白。 */
+export type PostTile = { href: string; title: string; category: string | null; image: string | null };
+
+export function toPostTile(post: Pick<PostWithRelations, "slug" | "type" | "title" | "categories" | "coverImage">): PostTile {
+  return {
+    href: contentPath(post.slug, post.type),
+    title: post.title,
+    category: post.categories[0]?.name ?? null,
+    image: post.coverImage,
+  };
+}
+
 export type PostByIdResponse = {
   id: string;
+  type: PostRecord["type"];
   slug: string;
   title: string;
   excerpt: string;
@@ -99,6 +116,7 @@ export type PostByIdResponse = {
 export function toPostByIdResponse(post: PostRecord): PostByIdResponse {
   return {
     id: post.id,
+    type: post.type,
     slug: post.slug,
     title: post.title,
     excerpt: post.excerpt,

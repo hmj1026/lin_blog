@@ -271,7 +271,7 @@ describe("discovery end-to-end (real Prisma stack)", () => {
       });
       await createViewEvent(post.id, post.slug, new Date("2026-01-25T00:00:00.000Z"));
 
-      const allowedKeys = ["slug", "title", "excerpt", "coverImage", "publishedAt", "category"].sort();
+      const allowedKeys = ["type", "slug", "title", "excerpt", "coverImage", "publishedAt", "category"].sort();
 
       const searchResult = await useCases.searchPublicPosts({ query: "E2eDiscoveryDtoShapeMarker" });
       if (searchResult.kind !== "results") throw new Error("expected results");

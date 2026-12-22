@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { toDiscoverySectionState, DISCOVERY_SECTION_MAX_ITEMS } from "@/components/discovery/types";
 
 const item = (slug: string) => ({
+  type: "ARTICLE" as const,
   slug,
   title: `Title ${slug}`,
   excerpt: "excerpt",
