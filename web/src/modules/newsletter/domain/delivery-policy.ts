@@ -9,9 +9,12 @@ export const DELIVERY_INTERVAL_MS = 1_000;
 export const DELIVERY_LEASE_MS = 60_000;
 export const DELIVERY_COOLDOWN_MS = 600_000;
 
+/** 尚未有最終結果的工作狀態；預覽、批次、測試去重與重寄抑制共用。 */
+export const UNFINISHED_DELIVERY_STATUSES = ["QUEUED", "RETRYABLE", "SENDING", "UNKNOWN"] as const;
+
 /** 既有待辦／不明結果或冷卻期間不能藉讀者重提建立新 logical delivery。 */
 export function suppressNewDelivery(latest: { status: string; requestedAt: Date; lastAttemptAt: Date | null } | null, requestedAt: Date): boolean {
-  return latest !== null && (["QUEUED", "RETRYABLE", "SENDING", "UNKNOWN"].includes(latest.status)
+  return latest !== null && ((UNFINISHED_DELIVERY_STATUSES as readonly string[]).includes(latest.status)
     || requestedAt.getTime() - (latest.lastAttemptAt ?? latest.requestedAt).getTime() < DELIVERY_COOLDOWN_MS);
 }
 
@@ -30,7 +33,7 @@ export function validateNewsletterBudgets(value: { newsletterDailyLimit: number;
   return value.newsletterBackfillDailyLimit > value.newsletterDailyLimit ? "補寄日預算不得高於全站日預算" : null;
 }
 
-/** 同一 key 的有限退避；包含首次在內最多四次。 */
+/** 同一 key 的有限退避；總嘗試上限為首次加上每段退避各一次。 */
 export const DELIVERY_RETRY_DELAYS_MS = [300_000, 1_800_000, 7_200_000] as const;
 export const DELIVERY_RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
 
@@ -44,5 +47,5 @@ export function nextDeliveryRetry(input: { attempts: number; firstAttemptAt: Dat
 
 /** 安全 key 視窗獨立於排程，手動操作也不能重置它。 */
 export function isWithinDeliveryRetryWindow(job: { attempts: number; firstAttemptAt: Date | null }, now: Date): boolean {
-  return job.attempts < 4 && job.firstAttemptAt !== null && now.getTime() >= job.firstAttemptAt.getTime() && now.getTime() < job.firstAttemptAt.getTime() + DELIVERY_RETRY_WINDOW_MS;
+  return job.attempts <= DELIVERY_RETRY_DELAYS_MS.length && job.firstAttemptAt !== null && now.getTime() >= job.firstAttemptAt.getTime() && now.getTime() < job.firstAttemptAt.getTime() + DELIVERY_RETRY_WINDOW_MS;
 }

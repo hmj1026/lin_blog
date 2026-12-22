@@ -104,17 +104,17 @@ async function resolveCurrentAcquisitionRuntime() {
   };
 }
 
-/** 公開收集狀態：可收集時另區分即時寄信與延後確認。 */
-export async function getNewsletterAcquisitionState(): Promise<"hidden" | "available" | "deferred" | "unavailable"> {
-  const runtime = await resolveCurrentAcquisitionRuntime();
-  if (!runtime.collectionEnabled) return "hidden";
-  if (!getRecaptchaConfig()) return "unavailable";
-  return runtime.email.available ? "available" : "deferred";
+/** 公開收集狀態與保存天數來自同一次設定讀取；可收集時另區分即時寄信與延後確認。 */
+export async function getNewsletterAcquisitionState(): Promise<{ state: "hidden" | "available" | "deferred" | "unavailable"; retentionDays: number }> {
+  const { collectionEnabled, retentionDays, email } = await resolveCurrentAcquisitionRuntime();
+  if (!collectionEnabled) return { state: "hidden", retentionDays };
+  if (!getRecaptchaConfig()) return { state: "unavailable", retentionDays };
+  return { state: email.available ? "available" : "deferred", retentionDays };
 }
 
 /** 新管理信申請需要寄信就緒；有效既有憑證不依賴此狀態。 */
 export async function getNewsletterManagementState(): Promise<"hidden" | "available" | "unavailable"> {
-  const state = await getNewsletterAcquisitionState();
+  const { state } = await getNewsletterAcquisitionState();
   return state === "deferred" ? "unavailable" : state;
 }
 
@@ -146,7 +146,11 @@ export const newsletterUseCases = createNewsletterUseCases({
 
 /** 寄送依賴按需建立，設定與模板內容指紋只存雜湊，不暴露秘密。 */
 async function getDeliveryRuntime() {
-  const settings = await siteSettingsUseCases.getNewsletterSettings();
+  return buildDeliveryRuntime(await siteSettingsUseCases.getNewsletterSettings());
+}
+
+/** 由呼叫端已讀取的設定組成寄送依賴，避免同一操作重複查詢設定。 */
+function buildDeliveryRuntime(settings: { newsletterEmailEnabled: boolean }) {
   const runtime = resolveProductionNewsletterConfig(settings.newsletterEmailEnabled);
   if (!runtime.available) return null;
   const templates = (["confirmation", "management"] as const).map((purpose) => renderNewsletterTransactionalEmail({
@@ -157,7 +161,7 @@ async function getDeliveryRuntime() {
     testRecipient: diagnostics.testRecipient ?? undefined,
     fingerprint: createHash("sha256").update(JSON.stringify({ config: runtime.config, testRecipient: diagnostics.testRecipient, templates, testTemplate: renderNewsletterTestEmail("fingerprint@example.test") })).digest("hex"),
     context: { siteUrl: runtime.config.siteUrl, privacyEmail: runtime.config.privacyEmail },
-    credentialService: createNewsletterCredentialService({ secret: process.env.NEWSLETTER_TOKEN_SECRET ?? "", now: () => new Date() }),
+    credentialService,
     sender: createResendTransactionalEmailSender(runtime.config.resend, {
       warn: (_event, context) => logger.warn("newsletter.email.provider_failure", context),
     }),
@@ -181,9 +185,9 @@ export const newsletterDeliveryUseCases = createNewsletterDispatcher({
 export const newsletterAdministration = createNewsletterAdministration({
   repo: newsletterDeliveryRepositoryPrisma, now: () => new Date(), createId: randomUUID,
   async getConfiguration() {
-    const [settings, runtime] = await Promise.all([siteSettingsUseCases.getNewsletterSettings(), getDeliveryRuntime()]);
+    const settings = await siteSettingsUseCases.getNewsletterSettings();
     const diagnostics = inspectNewsletterConfiguration(productionNewsletterInput());
-    return { emailEnabled: settings.newsletterEmailEnabled, missingKeys: diagnostics.missingKeys, fingerprint: runtime?.fingerprint ?? null };
+    return { emailEnabled: settings.newsletterEmailEnabled, missingKeys: diagnostics.missingKeys, fingerprint: buildDeliveryRuntime(settings)?.fingerprint ?? null };
   },
 });
 export { NewsletterConfigurationUnavailable } from "./application/administration";
@@ -213,7 +217,6 @@ export type NewsletterRecoveryItem = Awaited<ReturnType<typeof newsletterRecover
 export { createNewsletterUseCases } from "./application/use-cases";
 export type {
   ConfirmSubscriptionResult,
-  NewsletterDeliveryCommand,
   NewsletterRequestResult,
   NewsletterUseCases,
   UnsubscribeResult,
@@ -255,18 +258,6 @@ export type {
   SubscriberLifecycle,
   SubscriberStatus,
 } from "./domain";
-export {
-  CONFIRMATION_CREDENTIAL_TTL_MS,
-  MANAGEMENT_CREDENTIAL_TTL_MS,
-  CREDENTIAL_DELIVERY_COOLDOWN_MS,
-  createNewsletterCredentialService,
-  hashNewsletterCredentialToken,
-} from "./infrastructure/credentials/newsletter-credential";
-export type {
-  NewsletterCredential,
-  NewsletterCredentialPurpose,
-  PreparedCredentialDelivery,
-} from "./infrastructure/credentials/newsletter-credential";
 export {
   getNewsletterClientSource,
   getNewsletterHostname,

@@ -24,13 +24,9 @@ const envSchema = z.object({
   RECAPTCHA_SECRET_KEY: z.string().optional(),
   RECAPTCHA_ALLOWED_HOSTNAMES: z.string().optional(),
 
-  // Newsletter 選用設定不得中斷全站載入；寄信時以原始設定交 runtime resolver 嚴格驗證。
-  // 無效聯絡地址不顯示在公開頁，runtime 仍回報 unavailable，並非放寬寄送條件。
-  RESEND_API_KEY: optionalNonEmptyString,
-  NEWSLETTER_FROM_EMAIL: optionalNonEmptyString,
-  NEWSLETTER_REPLY_TO_EMAIL: optionalEmail.catch(undefined),
+  // 只供公開隱私頁顯示；無效地址不顯示也不中斷全站載入。
+  // 寄信設定（含此欄）由 newsletter 組合根以原始環境變數交 runtime resolver 嚴格驗證。
   NEWSLETTER_PRIVACY_EMAIL: optionalEmail.catch(undefined),
-  NEWSLETTER_TOKEN_SECRET: optionalNonEmptyString,
 
   // Storage
   STORAGE_PROVIDER: z.enum(["local", "memory", "s3", "r2", "gcs"]).default("local"),
@@ -73,11 +69,7 @@ export const env = envSchema.parse({
   UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
   RECAPTCHA_SECRET_KEY: process.env.RECAPTCHA_SECRET_KEY,
   RECAPTCHA_ALLOWED_HOSTNAMES: process.env.RECAPTCHA_ALLOWED_HOSTNAMES,
-  RESEND_API_KEY: process.env.RESEND_API_KEY,
-  NEWSLETTER_FROM_EMAIL: process.env.NEWSLETTER_FROM_EMAIL,
-  NEWSLETTER_REPLY_TO_EMAIL: process.env.NEWSLETTER_REPLY_TO_EMAIL,
   NEWSLETTER_PRIVACY_EMAIL: process.env.NEWSLETTER_PRIVACY_EMAIL,
-  NEWSLETTER_TOKEN_SECRET: process.env.NEWSLETTER_TOKEN_SECRET,
   // Storage
   STORAGE_PROVIDER: process.env.STORAGE_PROVIDER,
   STORAGE_LOCAL_ROOT_DIR: process.env.STORAGE_LOCAL_ROOT_DIR,

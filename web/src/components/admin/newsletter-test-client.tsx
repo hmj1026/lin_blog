@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { newsletterDeliveryLabels } from "./newsletter-delivery-labels";
 import type { NewsletterAdministrationStatus } from "@/modules/newsletter";
@@ -15,8 +16,8 @@ export function NewsletterTestClient({ initialStatus, canSend }: { initialStatus
   /** 使用者可重新讀取背景工作結果；任何失敗都保留可重試入口。 */
   async function refresh() {
     const response = await fetch("/api/admin/subscribers/test", { cache: "no-store" });
-    const result = await response.json();
-    if (!response.ok || !result.success) throw new Error("STATUS_UNAVAILABLE");
+    const result = await parseApiResponse<NewsletterAdministrationStatus>(response);
+    if (!isApiSuccess(response, result)) throw new Error("STATUS_UNAVAILABLE");
     setStatus(result.data);
   }
 
@@ -28,8 +29,8 @@ export function NewsletterTestClient({ initialStatus, canSend }: { initialStatus
     try {
       if (send) {
         const response = await fetch("/api/admin/subscribers/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error("TEST_UNAVAILABLE");
+        const result = await parseApiResponse<unknown>(response);
+        if (!isApiSuccess(response, result)) throw new Error("TEST_UNAVAILABLE");
         setFeedback({ tone: "success", message: "測試工作已建立；請等待背景執行後重新整理狀態，並人工核對收件。" });
       }
       await refresh();

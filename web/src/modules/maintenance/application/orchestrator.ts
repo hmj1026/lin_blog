@@ -38,9 +38,9 @@ type MaintenanceDependencies = {
   purgeExpiredAuditEvents: (now: Date) => Promise<number>;
   purgeExpiredPending: (params: { now: Date; take: number }) => Promise<number>;
   clearExpiredCredentials: (params: { expiredBefore: Date; take: number }) => Promise<number>;
-  purgeNewsletterDeliveryMetadata?: (take: number) => Promise<number>;
-  purgeNewsletterPreviews?: () => Promise<number>;
-  dispatchNewsletter?: () => Promise<{ accepted: number }>;
+  purgeNewsletterDeliveryMetadata: (take: number) => Promise<number>;
+  purgeNewsletterPreviews: () => Promise<number>;
+  dispatchNewsletter: () => Promise<{ accepted: number }>;
   now: () => Date;
   warn: (event: string, context: { job: MaintenanceJobName }) => void;
 };
@@ -50,32 +50,13 @@ type MaintenanceDependencies = {
  * 固定工作代號並回傳零，不會阻擋其他工作或暴露例外內容。
  */
 export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
-  /** 執行一個有錯誤隔離的 aggregate 計數工作。 */
-  async function runJob(
-    job: MaintenanceJobName,
-    task: () => Promise<number>
-  ): Promise<{ job: MaintenanceJobName; count: number; failed: boolean }> {
+  /** 執行一個有錯誤隔離的工作；失敗時只記錄固定代號並回傳 fallback。 */
+  async function runJob<T>(job: MaintenanceJobName, task: () => Promise<T>, fallback: T): Promise<{ job: MaintenanceJobName; value: T; failed: boolean }> {
     try {
-      return { job, count: await task(), failed: false };
+      return { job, value: await task(), failed: false };
     } catch {
       deps.warn("maintenance.job_failure", { job });
-      return { job, count: 0, failed: true };
-    }
-  }
-
-  /** 執行排程文章發布並保留既有 Cron API 所需的安全 DTO。 */
-  async function publishScheduledPosts(now: Date): Promise<{
-    job: "scheduled-posts";
-    count: number;
-    published: PublishedScheduledPost[];
-    failed: boolean;
-  }> {
-    try {
-      const result = await deps.publishScheduledPosts(now);
-      return { job: "scheduled-posts", count: result.count, published: result.published, failed: false };
-    } catch {
-      deps.warn("maintenance.job_failure", { job: "scheduled-posts" });
-      return { job: "scheduled-posts", count: 0, published: [], failed: true };
+      return { job, value: fallback, failed: true };
     }
   }
 
@@ -86,36 +67,26 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
 
       const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention] =
         await Promise.all([
-          publishScheduledPosts(current),
-          runJob("audit-retention", () => deps.purgeExpiredAuditEvents(current)),
-          runJob("newsletter-pending-retention", () =>
-            deps.purgeExpiredPending({
-              now: current,
-              take: MAINTENANCE_BATCH_SIZE,
-            })
-          ),
-          runJob("newsletter-credential-retention", () =>
-            deps.clearExpiredCredentials({
-              expiredBefore: current,
-              take: MAINTENANCE_BATCH_SIZE,
-            })
-          ),
-          runJob("newsletter-delivery", async () => deps.dispatchNewsletter ? (await deps.dispatchNewsletter()).accepted : 0),
-          runJob("newsletter-preview-retention", async () => deps.purgeNewsletterPreviews ? deps.purgeNewsletterPreviews() : 0),
-          runJob("newsletter-delivery-retention", async () => deps.purgeNewsletterDeliveryMetadata ? deps.purgeNewsletterDeliveryMetadata(MAINTENANCE_BATCH_SIZE) : 0),
+          runJob("scheduled-posts", () => deps.publishScheduledPosts(current), { count: 0, published: [] }),
+          runJob("audit-retention", () => deps.purgeExpiredAuditEvents(current), 0),
+          runJob("newsletter-pending-retention", () => deps.purgeExpiredPending({ now: current, take: MAINTENANCE_BATCH_SIZE }), 0),
+          runJob("newsletter-credential-retention", () => deps.clearExpiredCredentials({ expiredBefore: current, take: MAINTENANCE_BATCH_SIZE }), 0),
+          runJob("newsletter-delivery", async () => (await deps.dispatchNewsletter()).accepted, 0),
+          runJob("newsletter-preview-retention", () => deps.purgeNewsletterPreviews(), 0),
+          runJob("newsletter-delivery-retention", () => deps.purgeNewsletterDeliveryMetadata(MAINTENANCE_BATCH_SIZE), 0),
         ]);
 
       const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention];
       return {
-        published: scheduledPosts.published,
+        published: scheduledPosts.value.published,
         counts: {
-          published: scheduledPosts.count,
-          auditPurged: auditRetention.count,
-          pendingPurged: pendingRetention.count,
-          credentialsCleared: credentialRetention.count,
-          deliveryAccepted: delivery.count,
-          deliveryPurged: deliveryRetention.count,
-          previewsPurged: previewRetention.count,
+          published: scheduledPosts.value.count,
+          auditPurged: auditRetention.value,
+          pendingPurged: pendingRetention.value,
+          credentialsCleared: credentialRetention.value,
+          deliveryAccepted: delivery.value,
+          deliveryPurged: deliveryRetention.value,
+          previewsPurged: previewRetention.value,
         },
         failedJobs: jobs.filter((job) => job.failed).map((job) => job.job),
       };

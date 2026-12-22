@@ -50,7 +50,7 @@ describe("POST /api/newsletter/subscribe — observability", () => {
   });
 
   it("logs a success result including a request id, without sensitive fields", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
 
     await POST(makeRequest());
 
@@ -64,7 +64,7 @@ describe("POST /api/newsletter/subscribe — observability", () => {
   });
 
   it("logs a duplicate result (same generic use-case result type) without sensitive fields", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
 
     await POST(makeRequest());
 
@@ -101,7 +101,7 @@ describe("POST /api/newsletter/subscribe — observability", () => {
   });
 
   it("never logs the raw client IP even though it is used to derive the rate-limit source key", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
 
     await POST(makeRequest());
 
@@ -111,7 +111,7 @@ describe("POST /api/newsletter/subscribe — observability", () => {
   });
 
   it("derives sourceKey from x-real-ip, not the spoofable first x-forwarded-for hop", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
 
     const request = new Request("http://localhost/api/newsletter/subscribe", {
       method: "POST",
@@ -129,7 +129,7 @@ describe("POST /api/newsletter/subscribe — observability", () => {
   });
 
   it("falls back to the last x-forwarded-for segment (nginx-appended real IP) when x-real-ip is absent", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
 
     const request = new Request("http://localhost/api/newsletter/subscribe", {
       method: "POST",
@@ -146,7 +146,7 @@ describe("POST /api/newsletter/subscribe — observability", () => {
   });
 
   it("trims a trailing-comma x-forwarded-for segment instead of falling through to unknown", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
 
     const request = new Request("http://localhost/api/newsletter/subscribe", {
       method: "POST",

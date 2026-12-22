@@ -76,6 +76,7 @@ describe("Newsletter maintenance integration", () => {
       requestRetentionDays: 180, requestExpiresAt: NOW,
     } });
     const runAt = (now: Date) => createMaintenanceOrchestrator({
+      purgeNewsletterDeliveryMetadata: async () => 0, purgeNewsletterPreviews: async () => 0, dispatchNewsletter: async () => ({ accepted: 0 }),
       publishScheduledPosts: async () => ({ count: 0, published: [] }), purgeExpiredAuditEvents: async () => 0,
       purgeExpiredPending: subscriberRetentionRepositoryPrisma.purgeExpiredPending,
       clearExpiredCredentials: subscriberRetentionRepositoryPrisma.clearExpiredCredentials,
@@ -116,6 +117,7 @@ describe("Newsletter maintenance integration", () => {
 
     const publishScheduledPosts = vi.fn(async () => ({ count: 1, published: [] }));
     const orchestrator = createMaintenanceOrchestrator({
+      purgeNewsletterDeliveryMetadata: async () => 0, purgeNewsletterPreviews: async () => 0, dispatchNewsletter: async () => ({ accepted: 0 }),
       publishScheduledPosts,
       purgeExpiredAuditEvents: async () => 0,
       purgeExpiredPending: (params) =>
@@ -147,6 +149,7 @@ describe("Newsletter maintenance integration", () => {
   it("does not block scheduled publishing when a retention job fails", async () => {
     const publishScheduledPosts = vi.fn(async () => ({ count: 2, published: [] }));
     const orchestrator = createMaintenanceOrchestrator({
+      purgeNewsletterDeliveryMetadata: async () => 0, purgeNewsletterPreviews: async () => 0, dispatchNewsletter: async () => ({ accepted: 0 }),
       publishScheduledPosts,
       purgeExpiredAuditEvents: async () => 0,
       purgeExpiredPending: async () => {

@@ -21,7 +21,6 @@ export {
 } from "./subscriber-query-actions";
 export type {
   NewsletterAcquisitionConfig,
-  NewsletterDeliveryCommand,
   NewsletterEmailContext,
   NewsletterRequestResult,
 } from "./subscription-acquisition-actions";

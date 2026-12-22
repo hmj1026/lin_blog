@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "./admin-feedback";
 import { newsletterDeliveryLabels } from "./newsletter-delivery-labels";
 import type { NewsletterRecoveryItem } from "@/modules/newsletter";
@@ -19,8 +20,8 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
   /** 重新取得目前資格，避免沿用先前頁面的工作狀態。 */
   async function refresh() {
     const response = await fetch("/api/admin/subscribers/delivery", { cache: "no-store" });
-    const result = await response.json();
-    if (!response.ok || !result.success) throw new Error("STATUS_UNAVAILABLE");
+    const result = await parseApiResponse<NewsletterRecoveryItem[]>(response);
+    if (!isApiSuccess(response, result)) throw new Error("STATUS_UNAVAILABLE");
     setItems(result.data);
   }
 
@@ -32,8 +33,8 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
     try {
       if (id && action) {
         const response = await fetch("/api/admin/subscribers/delivery", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action, ...(action === "close" ? { providerChecked: true } : {}) }) });
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error("OPERATION_UNAVAILABLE");
+        const result = await parseApiResponse<unknown>(response);
+        if (!isApiSuccess(response, result)) throw new Error("OPERATION_UNAVAILABLE");
         setReviewId(null);
         setChecked(false);
         setFeedback({ tone: "success", message: action === "close" ? "已停止此工作的後續重試；不代表送達，未知預算仍保留。" : "已保留原工作安排安全重試；仍須等待退避及寄送限制解除。" });

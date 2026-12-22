@@ -1,6 +1,5 @@
 import { NewsletterForm } from "@/components/newsletter-form";
 import { getNewsletterAcquisitionState } from "@/modules/newsletter";
-import { siteSettingsQueries } from "@/lib/server-queries";
 
 type NewsletterAcquisitionProps = {
   /** 使用適合文章側欄的緊湊版型。 */
@@ -19,13 +18,10 @@ export async function NewsletterAcquisition({
   compact = false,
   className,
 }: NewsletterAcquisitionProps) {
-  let state: Awaited<ReturnType<typeof getNewsletterAcquisitionState>> = "unavailable";
+  let state: Awaited<ReturnType<typeof getNewsletterAcquisitionState>>["state"] = "unavailable";
   let retentionDays: number | undefined;
   try {
-    state = await getNewsletterAcquisitionState();
-    if (state === "available" || state === "deferred") {
-      retentionDays = (await siteSettingsQueries.getNewsletterSettings()).newsletterRetentionDays;
-    }
+    ({ state, retentionDays } = await getNewsletterAcquisitionState());
   } catch {
     state = "unavailable";
   }

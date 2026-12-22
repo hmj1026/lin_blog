@@ -1,3 +1,4 @@
+import { escapeHtmlAttribute } from "@/lib/media/media-insert";
 import type { NewsletterCredentialPurpose, TransactionalEmailMessage } from "./ports";
 
 /** 建立只把 opaque token 放在 fragment 的 confirmation／management URL。 */
@@ -10,20 +11,6 @@ export function buildNewsletterActionUrl(input: {
   const url = new URL(path, new URL(input.siteUrl).origin);
   url.hash = input.token;
   return url.toString();
-}
-
-/** 對 source-controlled HTML template 的動態文字做最小必要轉義。 */
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => {
-    const entities: Record<string, string> = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-    return entities[character];
-  });
 }
 
 /** 渲染 source-controlled `zh-TW` HTML + plain-text 交易信。 */
@@ -40,8 +27,8 @@ export function renderNewsletterTransactionalEmail(input: {
   const explanation = isConfirmation
     ? "確認後，你最多每週會收到一次 Lin Blog 新文章摘要。"
     : "請在管理頁明確確認後取消訂閱；單純開啟連結不會改變訂閱狀態。";
-  const safeActionUrl = escapeHtml(input.actionUrl);
-  const safePrivacyEmail = escapeHtml(input.privacyEmail);
+  const safeActionUrl = escapeHtmlAttribute(input.actionUrl);
+  const safePrivacyEmail = escapeHtmlAttribute(input.privacyEmail);
 
   return Object.freeze({
     to: input.to,

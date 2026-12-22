@@ -1,6 +1,6 @@
 import { z, ZodError } from "zod";
 import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
-import { requireSameOrigin } from "@/lib/server/same-origin";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
@@ -31,10 +31,8 @@ export async function GET() {
 
 /** 同源、send 權限及交易內安全檢查保護每一筆操作。 */
 export async function POST(request: Request) {
-  const denied = await requirePermission("subscribers:send");
-  if (denied) return privateNoStore(denied);
-  const originError = requireSameOrigin(request);
-  if (originError) return privateNoStore(originError);
+  const denied = await requireAdminMutation(request, "subscribers:send");
+  if (denied) return denied;
   try {
     const data = operationSchema.parse(await request.json());
     const result = await newsletterRecovery.operate({ id: data.id, action: data.action });

@@ -187,7 +187,7 @@ describe("Newsletter subscribe use case", () => {
   });
   it("does not renew an expired request while waiting for retention cleanup", async () => {
     const { useCases, repository } = setup({ initial: record("PENDING", { requestedAt: new Date("2026-08-01T00:00:00Z") }) });
-    expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted", delivery: null });
+    expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted" });
     expect(repository.current?.requestedAt).toEqual(new Date("2026-08-01T00:00:00Z"));
   });
 
@@ -218,7 +218,7 @@ describe("Newsletter subscribe use case", () => {
     const { useCases, repository, credentials } = setup({ emailAvailable: false });
     const signing = vi.spyOn(credentials, "prepareDelivery");
 
-    expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted", delivery: null });
+    expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted" });
     expect(repository.current).toMatchObject({ status: "PENDING", confirmationCredential: null });
     expect(signing).not.toHaveBeenCalled();
   });
@@ -277,13 +277,13 @@ describe("Newsletter subscribe use case", () => {
 
   it("does not deliver synchronously during credential cooldown", async () => {
     const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
-    const { useCases } = setup({
+    const { useCases, credentials } = setup({
       initial: record("PENDING", { confirmationCredential: issued.credential }),
     });
+    const prepare = vi.spyOn(credentials, "prepareDelivery");
 
-    const result = await useCases.subscribe(REQUEST);
-
-    expect(result.status === "accepted" && result.delivery).toBeNull();
+    expect(await useCases.subscribe(REQUEST)).toEqual({ status: "accepted" });
+    expect(prepare).not.toHaveBeenCalled();
   });
 
   it("keeps the existing token unchanged while requesting dispatch after cooldown", async () => {
@@ -295,7 +295,7 @@ describe("Newsletter subscribe use case", () => {
 
     const result = await useCases.subscribe(REQUEST);
 
-    expect(result).toEqual({ status: "accepted", delivery: null });
+    expect(result).toEqual({ status: "accepted" });
     expect(repository.current?.confirmationCredential).toEqual(issued.credential);
     expect(repository.deliveryRequests).toEqual([{ purpose: "confirmation", requestedAt: NOW }]);
   });
@@ -308,7 +308,7 @@ describe("Newsletter subscribe use case", () => {
 
     const result = await useCases.subscribe(REQUEST);
 
-    expect(result).toEqual({ status: "accepted", delivery: null });
+    expect(result).toEqual({ status: "accepted" });
     expect(repository.current?.confirmationCredential).toEqual(issued.credential);
     expect(repository.current?.requestedAt).toEqual(initial.requestedAt);
   });
@@ -400,11 +400,10 @@ describe("Newsletter management use cases", () => {
   it.each([null, record("PENDING"), record("UNSUBSCRIBED")])(
     "returns accepted without mail for a non-confirmed Email",
     async (initial) => {
-      const { useCases } = setup({ initial });
+      const { useCases, repository } = setup({ initial });
 
-      const result = await useCases.requestManagement(REQUEST);
-
-      expect(result.status === "accepted" && result.delivery).toBeNull();
+      expect(await useCases.requestManagement(REQUEST)).toEqual({ status: "accepted" });
+      expect(repository.deliveryRequests).toEqual([]);
     }
   );
 
@@ -413,7 +412,7 @@ describe("Newsletter management use cases", () => {
 
     const result = await useCases.requestManagement(REQUEST);
 
-    expect(result).toEqual({ status: "accepted", delivery: null });
+    expect(result).toEqual({ status: "accepted" });
     expect(repository.deliveryRequests).toEqual([{ purpose: "management", requestedAt: NOW }]);
     expect(repository.current?.managementCredential).toBeNull();
   });
@@ -473,19 +472,6 @@ describe("Newsletter admin queries", () => {
       counts: { PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 },
       growth: { last7Days: 1, last30Days: 2 },
     });
-    expect(countGrowth).toHaveBeenCalledWith({
-      since7Days: new Date("2026-08-29T12:00:00.000Z"),
-      since30Days: new Date("2026-08-06T12:00:00.000Z"),
-      currentConsentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
-    });
-  });
-
-  it("將現行同意聲明版本傳入獨立成長查詢", async () => {
-    const countGrowth = vi.fn().mockResolvedValue({ last7Days: 1, last30Days: 2 });
-    const { useCases } = setup({ listRepo: { list: vi.fn(), countGrowth } });
-
-    await useCases.countSubscriberGrowth(NOW);
-
     expect(countGrowth).toHaveBeenCalledWith({
       since7Days: new Date("2026-08-29T12:00:00.000Z"),
       since30Days: new Date("2026-08-06T12:00:00.000Z"),

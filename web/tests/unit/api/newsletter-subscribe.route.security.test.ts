@@ -99,11 +99,11 @@ describe("POST /api/newsletter/subscribe — security", () => {
   });
 
   it("success and duplicate responses are byte-identical (JSON.stringify equality)", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
     const first = await POST(makeRequest());
     const firstJson = await first.json();
 
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
     const second = await POST(makeRequest());
     const secondJson = await second.json();
 
@@ -111,7 +111,7 @@ describe("POST /api/newsletter/subscribe — security", () => {
   });
 
   it("Retry-After header is present only on the 429 response, not on 200/400/500", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted", delivery: null });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
     const ok = await POST(makeRequest());
     expect(ok.headers.get("Retry-After")).toBeNull();
 

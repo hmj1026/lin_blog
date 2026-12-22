@@ -106,7 +106,7 @@ describe("Manual backfill batches", () => {
       cancel = batches.control({ id: batch.id, action: "cancel", actorId: "admin" }).catch(error => error);
       let blocked = false;
       for (let i = 0; i < 200; i++) {
-        const [row] = await prisma.$queryRaw<Array<{ blocked: boolean }>>`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))) AS blocked`;
+        const [row] = await tx.$queryRaw<Array<{ blocked: boolean }>>`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))) AS blocked`;
         if (row.blocked) { blocked = true; break; }
         await new Promise(resolve => setTimeout(resolve, 5));
       }

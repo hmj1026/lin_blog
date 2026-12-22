@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS, validateNewsletterBudgets } from "@/modules/newsletter/client";
@@ -17,7 +18,8 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const [saved, setSaved] = useState(initialSettings);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(null);
-  const changed = settings.showNewsletter !== saved.showNewsletter || settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled || settings.newsletterRetentionDays !== saved.newsletterRetentionDays || settings.newsletterDailyLimit !== saved.newsletterDailyLimit || settings.newsletterMonthlyLimit !== saved.newsletterMonthlyLimit || settings.newsletterBackfillDailyLimit !== saved.newsletterBackfillDailyLimit;
+  const changedKeys = (Object.keys(saved) as Array<keyof Settings>).filter((key) => settings[key] !== saved[key]);
+  const changed = changedKeys.length > 0;
 
   /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
   async function save() {
@@ -31,18 +33,12 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
     setSaving(true);
     setFeedback(null);
     try {
-      const payload: Partial<Settings> = {};
-      if (settings.showNewsletter !== saved.showNewsletter) payload.showNewsletter = settings.showNewsletter;
-      if (settings.newsletterEmailEnabled !== saved.newsletterEmailEnabled) payload.newsletterEmailEnabled = settings.newsletterEmailEnabled;
-      if (settings.newsletterRetentionDays !== saved.newsletterRetentionDays) payload.newsletterRetentionDays = settings.newsletterRetentionDays;
-      for (const key of ["newsletterDailyLimit", "newsletterMonthlyLimit", "newsletterBackfillDailyLimit"] as const) {
-        if (settings[key] !== saved[key]) payload[key] = settings[key];
-      }
+      const payload = Object.fromEntries(changedKeys.map((key) => [key, settings[key]]));
       const response = await fetch("/api/admin/subscribers/settings", {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error("設定儲存失敗，請稍後重試");
+      const result = await parseApiResponse<Settings>(response);
+      if (!isApiSuccess(response, result)) throw new Error("設定儲存失敗，請稍後重試");
       setSettings(result.data);
       setSaved(result.data);
       setFeedback({ tone: "success", message: "訂閱設定已儲存" });

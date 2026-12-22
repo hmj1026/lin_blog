@@ -61,16 +61,6 @@ export function createSubscriberQueryActions(deps: SubscriberQueryDependencies) 
       return { items: result.items.map(toSafeListItem), total: result.total, page: effectivePage, pageSize, status };
     },
 
-    /** 只計算目前有效同意的確認訂閱者在近 7／30 天的成長。 */
-    async countSubscriberGrowth(now = deps.now()) {
-      if (!deps.listRepo) throw new Error("listRepo is not configured for this NewsletterUseCases instance");
-      return deps.listRepo.countGrowth({
-        since7Days: new Date(now.getTime() - 7 * 86_400_000),
-        since30Days: new Date(now.getTime() - 30 * 86_400_000),
-        currentConsentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
-      });
-    },
-
     /** 一次取得所有狀態總數與目前有效同意的確認成長彙總。 */
     async countSubscriberSummary(now = deps.now()): Promise<{ counts: SubscriberStatusCounts; growth: { last7Days: number; last30Days: number } }> {
       if (!deps.listRepo) throw new Error("listRepo is not configured for this NewsletterUseCases instance");

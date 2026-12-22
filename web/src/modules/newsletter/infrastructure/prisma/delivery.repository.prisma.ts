@@ -6,8 +6,9 @@ import type { NewsletterAdministrationRepository } from "../../application/admin
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { NewsletterDeliveryRepository } from "../../application/delivery-ports";
-import { DELIVERY_INTERVAL_MS, DELIVERY_TIMEOUT_MS, DELIVERY_RETRY_WINDOW_MS, nextDeliveryRetry, deliveryQuotaPeriods } from "../../domain/delivery-policy";
+import { DELIVERY_INTERVAL_MS, DELIVERY_TIMEOUT_MS, DELIVERY_RETRY_WINDOW_MS, UNFINISHED_DELIVERY_STATUSES, nextDeliveryRetry, deliveryQuotaPeriods } from "../../domain/delivery-policy";
 import { getPendingRequestDeadline, REQUEST_DAY_MS } from "../../domain/request-policy";
+import { lockDeliveryJob, lockState, lockSubscriber } from "./delivery-locks";
 import { toSubscriberRecord } from "./mappers";
 import type { NewsletterCredential } from "../../application/ports";
 
@@ -23,13 +24,6 @@ function credentialData(purpose: string, credential: NewsletterCredential | null
     managementTokenHash: credential?.tokenHash ?? null, managementNonce: credential?.nonce ?? null, managementIssuedAt: credential?.issuedAt ?? null,
     managementExpiresAt: credential?.expiresAt ?? null, managementDeliveryRequestedAt: credential?.deliveryRequestedAt ?? null,
   };
-}
-
-/** 全域 worker row 同時序列化配額／HTTP 起始時間；所有交易採 state → subscriber → job 的鎖順序。 */
-export async function lockState(tx: Prisma.TransactionClient) {
-  await tx.$executeRaw`INSERT INTO "NewsletterWorkerState" ("id") VALUES ('default') ON CONFLICT ("id") DO NOTHING`;
-  await tx.$queryRaw`SELECT "id" FROM "NewsletterWorkerState" WHERE "id" = 'default' FOR UPDATE`;
-  return tx.newsletterWorkerState.findUniqueOrThrow({ where: { id: "default" } });
 }
 
 /** 配額採無個資 aggregate counter；工作清除不會恢復已接受或不明寄件的名額。 */
@@ -70,6 +64,12 @@ async function recordFirstPossibleAcceptance(tx: Prisma.TransactionClient, input
   } });
 }
 
+/** 同一配置最近一次被 provider 接受的管理者測試；readiness 顯示與批次開始共用此證據。 */
+export async function findLastTestAcceptance(db: Prisma.TransactionClient, fingerprint: string): Promise<Date | null> {
+  const accepted = await db.newsletterDeliveryJob.findFirst({ where: { purpose: "test", configurationFingerprint: fingerprint, status: "ACCEPTED" }, orderBy: { acceptedAt: "desc" }, select: { acceptedAt: true } });
+  return accepted?.acceptedAt ?? null;
+}
+
 /** 所有外部 HTTP 都由 application 在此 repository 交易完成後執行。 */
 export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & NewsletterAdministrationRepository & NewsletterRecoveryRepository = {
   async acquireWorker(input) {
@@ -78,8 +78,8 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       if (state.leaseOwner && state.leaseExpiresAt && state.leaseExpiresAt > input.now) return false;
       const abandoned = await tx.newsletterDeliveryJob.findMany({ where: { status: "SENDING", leaseExpiresAt: { lte: input.now } } });
       for (const job of abandoned) {
-        if (job.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${job.subscriberId} FOR UPDATE`;
-        await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${job.id} FOR UPDATE`;
+        if (job.subscriberId) await lockSubscriber(tx, job.subscriberId);
+        await lockDeliveryJob(tx, job.id);
         await recordFirstPossibleAcceptance(tx, {
           subscriberId: job.subscriberId,
           requestId: job.requestId,
@@ -126,7 +126,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         if (!locked.length) return { kind: "skipped" };
       }
       const subscriber = candidate.subscriberId ? await tx.subscriber.findUniqueOrThrow({ where: { id: candidate.subscriberId } }) : null;
-      await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${candidate.id} FOR UPDATE`;
+      await lockDeliveryJob(tx, candidate.id);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: candidate.id } });
       if (!job || !["QUEUED", "RETRYABLE", "UNKNOWN"].includes(job.status)) return { kind: "skipped" };
       now = input.clock();
@@ -180,7 +180,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await lockState(tx);
       const candidate = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!candidate) return;
-      if (candidate.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE`;
+      if (candidate.subscriberId) await lockSubscriber(tx, candidate.subscriberId);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.status !== "SENDING" || job.leaseOwner !== input.owner || job.attempts !== input.previousJob.attempts + 1) return;
       if (job.quotaReservedAt && !input.previousJob.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt, Boolean(job.batchId));
@@ -211,8 +211,8 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       } });
       const candidate = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!candidate) return; // 已在傳輸中被 retention 一併清除；aggregate 預留仍保留。
-      if (candidate.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE`;
-      await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${input.jobId} FOR UPDATE`;
+      if (candidate.subscriberId) await lockSubscriber(tx, candidate.subscriberId);
+      await lockDeliveryJob(tx, input.jobId);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.leaseOwner !== input.owner || job.status !== "SENDING") return;
       const { shouldReleaseQuota, firstPossibleAcceptanceAt, pause, ...outcome } = determineDeliveryOutcome(job, input.result, input.now);
@@ -267,8 +267,8 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await lockState(tx);
       const candidate = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.id } });
       if (!candidate) throw new NewsletterRecoveryConflict();
-      if (candidate.subscriberId) await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE`;
-      await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${input.id} FOR UPDATE`;
+      if (candidate.subscriberId) await lockSubscriber(tx, candidate.subscriberId);
+      await lockDeliveryJob(tx, input.id);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.id } });
       if (!job) throw new NewsletterRecoveryConflict();
       if (input.action === "close" && job.status === "CANCELLED" && job.errorCode === "MANUALLY_CLOSED") return { id: job.id, status: job.status };
@@ -301,7 +301,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
   async enqueueTest(input) {
     return prisma.$transaction(async (tx) => {
       await lockState(tx);
-      const existing = await tx.newsletterDeliveryJob.findFirst({ where: { purpose: "test", configurationFingerprint: input.fingerprint, status: { in: ["QUEUED", "RETRYABLE", "SENDING", "UNKNOWN"] } }, orderBy: { requestedAt: "desc" } });
+      const existing = await tx.newsletterDeliveryJob.findFirst({ where: { purpose: "test", configurationFingerprint: input.fingerprint, status: { in: [...UNFINISHED_DELIVERY_STATUSES] } }, orderBy: { requestedAt: "desc" } });
       const job = existing ?? await tx.newsletterDeliveryJob.create({ data: {
         id: input.id, purpose: "test", requestedAt: input.now, nextAttemptAt: input.now,
         idempotencyKey: `newsletter/${input.id}`, configurationFingerprint: input.fingerprint,
@@ -311,11 +311,11 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
   },
 
   async getTestEvidence(fingerprint) {
-    const [latest, accepted] = await Promise.all([
+    const [latest, acceptedAt] = await Promise.all([
       prisma.newsletterDeliveryJob.findFirst({ where: { purpose: "test" }, orderBy: [{ requestedAt: "desc" }, { id: "desc" }], select: { id: true, status: true, requestedAt: true, acceptedAt: true, errorCode: true } }),
-      fingerprint ? prisma.newsletterDeliveryJob.findFirst({ where: { purpose: "test", configurationFingerprint: fingerprint, status: "ACCEPTED" }, orderBy: { acceptedAt: "desc" }, select: { acceptedAt: true } }) : Promise.resolve(null),
+      fingerprint ? findLastTestAcceptance(prisma, fingerprint) : null,
     ]);
-    return { latest, acceptedAt: accepted?.acceptedAt ?? null };
+    return { latest, acceptedAt };
   },
 
   async getStatus() {

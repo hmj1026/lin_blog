@@ -45,7 +45,6 @@ describe("POST /api/newsletter/subscribe", () => {
   it("accepts an Email-only body and never passes a name to the use case", async () => {
     (newsletterUseCases.subscribe as ReturnType<typeof vi.fn>).mockResolvedValue({
       status: "accepted",
-      delivery: null,
     });
 
     const response = await POST(makeRequest(VALID_BODY));

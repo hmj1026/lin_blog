@@ -129,7 +129,6 @@ describe("POST /api/newsletter/manage-request", () => {
     const { POST } = await import("@/app/api/newsletter/manage-request/route");
     (newsletterUseCases.requestManagement as ReturnType<typeof vi.fn>).mockResolvedValue({
       status: "accepted",
-      delivery: null,
     });
 
     const response = await POST(

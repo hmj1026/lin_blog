@@ -57,7 +57,7 @@ describe("Newsletter runtime isolation", () => {
     vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY", "test-site");
     vi.stubEnv("RECAPTCHA_ALLOWED_HOSTNAMES", "example.com");
     const newsletter = await import("@/modules/newsletter");
-    await expect(newsletter.getNewsletterAcquisitionState()).resolves.toBe("deferred");
+    await expect(newsletter.getNewsletterAcquisitionState()).resolves.toEqual({ state: "deferred", retentionDays: 180 });
   });
 
   it("keeps a disabled public placement usable with an invalid acquisition limiter", async () => {
@@ -65,6 +65,6 @@ describe("Newsletter runtime isolation", () => {
     vi.mocked(siteSettingsUseCases.getDefault).mockResolvedValue({ showNewsletter: false } as never);
     vi.stubEnv("NEWSLETTER_RATE_LIMIT_MAX", "invalid");
     const newsletter = await import("@/modules/newsletter");
-    await expect(newsletter.getNewsletterAcquisitionState()).resolves.toBe("hidden");
+    await expect(newsletter.getNewsletterAcquisitionState()).resolves.toEqual({ state: "hidden", retentionDays: 180 });
   });
 });

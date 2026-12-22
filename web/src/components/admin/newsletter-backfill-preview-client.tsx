@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { NewsletterBackfillBatchClient } from "./newsletter-backfill-batch-client";
 import { AdminFeedback } from "./admin-feedback";
 import type { NewsletterBackfillPreviewResult } from "@/modules/newsletter";
@@ -21,8 +22,8 @@ export function NewsletterBackfillPreviewClient({ canSend }: { canSend: boolean 
     setError(null);
     try {
       const response = await fetch("/api/admin/subscribers/backfill/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error("PREVIEW_UNAVAILABLE");
+      const result = await parseApiResponse<NewsletterBackfillPreviewResult>(response);
+      if (!isApiSuccess(response, result)) throw new Error("PREVIEW_UNAVAILABLE");
       setPreview(result.data);
     } catch { setError("預覽未完成，請重新嘗試。"); }
     finally { setBusy(false); }

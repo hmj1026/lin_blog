@@ -1,4 +1,4 @@
-import { lockState } from "./delivery.repository.prisma";
+import { lockState } from "./delivery-locks";
 /** Newsletter retention 的 bounded PostgreSQL 實作。 */
 import type { Prisma } from "@prisma/client";
 import { ONLINE_RETENTION_DAYS, REQUEST_DAY_MS } from "../../domain/request-policy";

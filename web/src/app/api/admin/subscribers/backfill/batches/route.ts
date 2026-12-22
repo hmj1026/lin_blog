@@ -1,7 +1,7 @@
 import { z, ZodError } from "zod";
 import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
 import { getSession } from "@/lib/auth";
-import { requireSameOrigin } from "@/lib/server/same-origin";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
@@ -36,10 +36,8 @@ export async function GET(request: Request) {
 
 /** 操作者只取自 session；開始、暫停、恢復與取消共用 send 權限。 */
 export async function POST(request: Request) {
-  const denied = await requirePermission("subscribers:send");
-  if (denied) return privateNoStore(denied);
-  const originError = requireSameOrigin(request);
-  if (originError) return privateNoStore(originError);
+  const denied = await requireAdminMutation(request, "subscribers:send");
+  if (denied) return denied;
   try {
     const input = mutation.parse(await request.json());
     const session = await getSession();

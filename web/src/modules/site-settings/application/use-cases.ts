@@ -83,6 +83,18 @@ const defaultRecord: SiteSettingRecord = {
   aboutShowRawHtmlToc: false,
 };
 
+/** Newsletter 設定讀寫共用的白名單投影。 */
+function toNewsletterSettings(record: SiteSettingRecord) {
+  return {
+    showNewsletter: record.showNewsletter,
+    newsletterEmailEnabled: record.newsletterEmailEnabled,
+    newsletterRetentionDays: record.newsletterRetentionDays,
+    newsletterDailyLimit: record.newsletterDailyLimit,
+    newsletterMonthlyLimit: record.newsletterMonthlyLimit,
+    newsletterBackfillDailyLimit: record.newsletterBackfillDailyLimit,
+  };
+}
+
 export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository }) {
   /**
    * 取得預設站點設定（使用 React.cache 實現請求級去重）
@@ -100,14 +112,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
     /** 每次讀取最新開關，dispatch 不沿用 render/request cache。 */
     async getNewsletterSettings() {
       const settings = await deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY);
-      return {
-        showNewsletter: settings?.showNewsletter === true,
-        newsletterEmailEnabled: settings?.newsletterEmailEnabled === true,
-        newsletterRetentionDays: settings?.newsletterRetentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS,
-        newsletterDailyLimit: settings?.newsletterDailyLimit ?? defaultNewsletterBudgets.newsletterDailyLimit,
-        newsletterMonthlyLimit: settings?.newsletterMonthlyLimit ?? defaultNewsletterBudgets.newsletterMonthlyLimit,
-        newsletterBackfillDailyLimit: settings?.newsletterBackfillDailyLimit ?? defaultNewsletterBudgets.newsletterBackfillDailyLimit,
-      };
+      return toNewsletterSettings({ ...defaultRecord, ...settings });
     },
 
     /** 只更新 Newsletter 白名單欄位，公開及後台共用同一持久化來源。 */
@@ -119,14 +124,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
         key: DEFAULT_SITE_SETTING_KEY,
         create: { ...defaultRecord, ...current, ...data }, update: data,
       });
-      return {
-        showNewsletter: settings.showNewsletter,
-        newsletterEmailEnabled: settings.newsletterEmailEnabled,
-        newsletterRetentionDays: settings.newsletterRetentionDays,
-        newsletterDailyLimit: settings.newsletterDailyLimit,
-        newsletterMonthlyLimit: settings.newsletterMonthlyLimit,
-        newsletterBackfillDailyLimit: settings.newsletterBackfillDailyLimit,
-      };
+      return toNewsletterSettings(settings);
     },
 
     /**

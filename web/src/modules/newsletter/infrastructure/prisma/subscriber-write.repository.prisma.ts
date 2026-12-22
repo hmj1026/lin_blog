@@ -2,7 +2,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { enqueueSubscriberDelivery } from "./delivery-enqueue";
-import { afterActiveDelivery, NewsletterDeliveryBusy } from "../../application/delivery-coordination";
+import { afterActiveDelivery } from "../../application/delivery-coordination";
+import { assertNoActiveDelivery } from "./delivery-locks";
 import type {
   NewsletterCredentialPurpose,
   SubscriberMutation,
@@ -108,7 +109,7 @@ export const subscriberWriteRepositoryPrisma: SubscriberWriteRepository = {
     return afterActiveDelivery(() => prisma.$transaction(async (tx) => {
       const subscriberId = await lockSubscriberByCredential(tx, params.purpose, params.tokenHash);
       if (!subscriberId) return null;
-      if (await tx.newsletterDeliveryJob.count({ where: { subscriberId, status: "SENDING", leaseExpiresAt: { gt: new Date() } } })) throw new NewsletterDeliveryBusy();
+      await assertNoActiveDelivery(tx, subscriberId);
 
       const row = await tx.subscriber.findUnique({
         where: { id: subscriberId },

@@ -328,7 +328,6 @@ const listSubscribers = cacheByObject(
   (params: { search?: string; status?: string; page?: number; pageSize?: number }) =>
     newsletterUseCases.listSubscribers(params)
 );
-const countSubscriberGrowth = cacheFn(() => newsletterUseCases.countSubscriberGrowth());
 const countSubscriberSummary = cacheFn(() => newsletterUseCases.countSubscriberSummary());
 const getAdministrationStatus = cacheFn(() => newsletterAdministration.getStatus());
 const getDeliveryStatus = cacheFn(() => newsletterDeliveryUseCases.getStatus());
@@ -343,7 +342,6 @@ const listBackfillBatches = cacheFn(() => newsletterBackfillBatch.list());
  */
 export const newsletterQueries = {
   listSubscribers,
-  countSubscriberGrowth,
   countSubscriberSummary,
   getAdministrationStatus,
   getDeliveryStatus,

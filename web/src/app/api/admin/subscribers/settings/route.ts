@@ -1,6 +1,6 @@
 import { ZodError } from "zod";
 import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
-import { requireSameOrigin } from "@/lib/server/same-origin";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { logger } from "@/lib/logger";
 import { siteSettingsQueries } from "@/lib/server-queries";
@@ -29,10 +29,8 @@ export async function GET() {
 
 /** PATCH /api/admin/subscribers/settings：受權限及同源保護的 partial mutation。 */
 export async function PATCH(request: Request) {
-  const denied = await requirePermission("subscribers:configure");
-  if (denied) return privateNoStore(denied);
-  const originError = requireSameOrigin(request);
-  if (originError) return privateNoStore(originError);
+  const denied = await requireAdminMutation(request, "subscribers:configure");
+  if (denied) return denied;
   try {
     const data = await request.json();
     const settings = await siteSettingsUseCases.updateNewsletterSettings(data);

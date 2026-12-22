@@ -15,11 +15,16 @@ describe("maintenance orchestrator", () => {
   const purgeExpiredPending = vi.fn(async () => 4);
   const clearExpiredCredentials = vi.fn(async () => 5);
   const warn = vi.fn();
+  const newsletterJobs = {
+    purgeNewsletterDeliveryMetadata: async () => 0,
+    purgeNewsletterPreviews: async () => 0,
+    dispatchNewsletter: async () => ({ accepted: 0 }),
+  };
 
   beforeEach(() => vi.clearAllMocks());
 
   it("isolates preview cleanup failures from publishing", async () => {
-    const result = await createMaintenanceOrchestrator({ publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,
+    const result = await createMaintenanceOrchestrator({ ...newsletterJobs, publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,
       purgeNewsletterPreviews: async () => { throw new Error("preview cleanup failure"); }, now: () => now, warn,
     }).run();
     expect(result.counts.published).toBe(2);
@@ -27,7 +32,7 @@ describe("maintenance orchestrator", () => {
   });
 
   it("isolates delivery failures from scheduled publishing and retention", async () => {
-    const result = await createMaintenanceOrchestrator({
+    const result = await createMaintenanceOrchestrator({ ...newsletterJobs,
       publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,
       dispatchNewsletter: async () => { throw new Error("provider secret"); }, now: () => now, warn,
     }).run();
@@ -37,7 +42,7 @@ describe("maintenance orchestrator", () => {
   });
 
   it("runs every bounded maintenance job with one shared injected clock", async () => {
-    const orchestrator = createMaintenanceOrchestrator({
+    const orchestrator = createMaintenanceOrchestrator({ ...newsletterJobs,
       publishScheduledPosts,
       purgeExpiredAuditEvents,
       purgeExpiredPending,
@@ -67,7 +72,7 @@ describe("maintenance orchestrator", () => {
 
   it("isolates a failed job and continues all remaining work with aggregate-only output", async () => {
     publishScheduledPosts.mockRejectedValueOnce(new Error("contains internal details"));
-    const orchestrator = createMaintenanceOrchestrator({
+    const orchestrator = createMaintenanceOrchestrator({ ...newsletterJobs,
       publishScheduledPosts,
       purgeExpiredAuditEvents,
       purgeExpiredPending,

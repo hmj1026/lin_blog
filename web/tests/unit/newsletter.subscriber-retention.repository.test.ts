@@ -6,9 +6,9 @@ vi.mock("@/lib/db", () => ({
   prisma: { $queryRaw: queryRaw, $transaction: async (work: (tx: { $executeRaw: typeof executeRaw; $queryRaw: typeof queryRaw }) => Promise<unknown>) => work({ $executeRaw: executeRaw, $queryRaw: queryRaw }) },
 }));
 
-vi.mock("@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma", () => ({ lockState: vi.fn(async () => ({})) }));
+vi.mock("@/modules/newsletter/infrastructure/prisma/delivery-locks", () => ({ lockState: vi.fn(async () => ({})) }));
 
-import { lockState } from "@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma";
+import { lockState } from "@/modules/newsletter/infrastructure/prisma/delivery-locks";
 import { subscriberRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-retention.repository.prisma";
 
 describe("subscriberRetentionRepositoryPrisma", () => {

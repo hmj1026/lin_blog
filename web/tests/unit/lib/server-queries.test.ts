@@ -28,7 +28,6 @@ const mockSiteSettingsUseCases = {
 
 const mockNewsletterUseCases = {
   listSubscribers: vi.fn(),
-  countSubscriberGrowth: vi.fn(),
   countSubscriberSummary: vi.fn(),
 };
 

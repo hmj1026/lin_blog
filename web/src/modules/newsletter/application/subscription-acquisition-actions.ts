@@ -7,35 +7,18 @@ import { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, ONLINE_RETENT
 import type {
   CaptchaFailureReason,
   CaptchaVerifier,
-  NewsletterCredentialPurpose,
   NewsletterRateLimiter,
   SubscriberRecord,
   SubscriberWriteRepository,
-  TransactionalEmailMessage,
 } from "./ports";
-
-/** 回應送出後才可執行的交易信命令。 */
-export type NewsletterDeliveryCommand = Readonly<{
-  purpose: NewsletterCredentialPurpose;
-  message: TransactionalEmailMessage;
-}>;
 
 /** Subscribe／manage-request 的泛化 application 結果。 */
 export type NewsletterRequestResult =
-  | { status: "accepted"; delivery: NewsletterDeliveryCommand | null }
+  | { status: "accepted" }
   | { status: "invalid"; errors: SubscriberFieldErrors }
   | { status: "rate-limited"; retryAfterSeconds: number }
   | { status: "captcha-failed"; reason: CaptchaFailureReason }
   | { status: "unavailable" };
-
-/** Confirm 的 application 結果。 */
-export type ConfirmSubscriptionResult =
-  | { status: "confirmed" }
-  | { status: "invalid-input" }
-  | { status: "invalid-or-expired" };
-
-/** Unsubscribe 的 application 結果。 */
-export type UnsubscribeResult = { status: "unsubscribed" } | { status: "invalid-or-expired" };
 
 /** 完整寄信設定解析後，application 需要的非秘密文案設定。 */
 export type NewsletterEmailContext = Readonly<{ siteUrl: string; privacyEmail: string }>;
@@ -141,34 +124,30 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
       const policyDays = validated.config.deferredRetentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS;
       // 客戶端只能縮短保存承諾，不能覆寫伺服器政策或取得補寄資格。
       const retentionDays = Math.min(policyDays, input.retentionDays ?? DEFAULT_DEFERRED_RETENTION_DAYS);
-      await deps.writeRepo.transactByEmail<{ token: null }>({
+      const deferred = !validated.config.delivery;
+      await deps.writeRepo.transactByEmail<null>({
         email: validated.email,
         createId,
         mutate(existing) {
-          if (existing?.status === "CONFIRMED") {
-            return { record: existing, result: { token: null } };
-          }
-          if (existing?.status === "PENDING" && getPendingRequestDeadline(existing).getTime() <= now.getTime()) {
-            return { record: existing, result: { token: null } };
-          }
+          const settled = existing?.status === "CONFIRMED"
+            || existing?.status === "PENDING" && getPendingRequestDeadline(existing).getTime() <= now.getTime();
+          if (settled) return { record: existing, result: null };
 
-          let pending =
-            !existing
-              ? createPendingSubscriber({ id: createId, email: validated.email, now, requestId, deferred: !validated.config.delivery, retentionDays })
-              : existing.status === "UNSUBSCRIBED"
-                ? createPendingSubscriber({
-                    id: existing.id,
-                    email: existing.email,
-                    now,
-                    requestId,
-                    deferred: !validated.config.delivery,
-                    retentionDays,
-                    createdAt: existing.createdAt,
-                    lastUnsubscribedAt: existing.lastUnsubscribedAt,
-                  })
-                : existing;
-          if (!validated.config.delivery) {
-            pending = {
+          const pending = existing?.status === "PENDING" ? existing : createPendingSubscriber({
+            id: existing?.id ?? createId,
+            email: existing?.email ?? validated.email,
+            now,
+            requestId,
+            deferred,
+            retentionDays,
+            createdAt: existing?.createdAt,
+            lastUnsubscribedAt: existing?.lastUnsubscribedAt,
+          });
+          if (!deferred) {
+            return { record: pending, result: null, deliveryRequest: { purpose: "confirmation", requestedAt: now } };
+          }
+          return {
+            record: {
               ...pending,
               request: {
                 id: pending.request?.id ?? requestId,
@@ -179,18 +158,13 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
                 firstAcceptedAt: pending.request?.firstAcceptedAt ?? null,
                 initialDeliveryId: pending.request?.initialDeliveryId ?? null,
               },
-            };
-          }
-          if (!validated.config.delivery) return { record: pending, result: { token: null } };
-          return {
-            record: pending,
-            result: { token: null },
-            deliveryRequest: { purpose: "confirmation", requestedAt: now },
+            },
+            result: null,
           };
         },
       });
 
-      return { status: "accepted", delivery: null };
+      return { status: "accepted" };
     },
 
 
@@ -218,7 +192,7 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
           };
         },
       });
-      return { status: "accepted", delivery: null };
+      return { status: "accepted" };
     },
 
   };

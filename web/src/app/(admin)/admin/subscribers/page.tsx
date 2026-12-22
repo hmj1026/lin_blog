@@ -10,6 +10,7 @@ import { SubscriberListClient } from "@/components/admin/subscriber-list-client"
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
+import { computeTotalPages } from "@/lib/pagination-utils";
 import { normalizeSubscriberStatus } from "@/modules/newsletter/client";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
@@ -74,35 +75,35 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   }
 
   const settings = await settingsPromise;
-  const workStatusPanel = <NewsletterWorkStatus status={await workStatusPromise} />;
-  const testPanel = <NewsletterTestClient initialStatus={await testStatusPromise} canSend={sessionHasPermission(session, "subscribers:send")} />;
-  const recoveryPanel = <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={sessionHasPermission(session, "subscribers:send")} />;
-  const previewPanel = <NewsletterBackfillPreviewClient canSend={sessionHasPermission(session, "subscribers:send")} />;
-  const settingsPanel = settings
-    ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
-    : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>;
+  const canSend = sessionHasPermission(session, "subscribers:send");
 
-  if (!data) {
-    return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}{previewPanel}<SubscriberListClient
+  return <div className="space-y-6">
+    {settings
+      ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
+      : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>}
+    <NewsletterTestClient initialStatus={await testStatusPromise} canSend={canSend} />
+    <NewsletterWorkStatus status={await workStatusPromise} />
+    <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={canSend} />
+    <NewsletterBackfillPreviewClient canSend={canSend} />
+    {data ? <SubscriberListClient
+      items={data.result.items.map((item) => ({
+        ...item,
+        createdAt: item.createdAt.toISOString(),
+        requestedAt: item.requestedAt.toISOString(),
+        confirmedAt: item.confirmedAt?.toISOString() ?? null,
+        lastUnsubscribedAt: item.lastUnsubscribedAt?.toISOString() ?? null,
+      }))}
+      filters={{ search: search ?? "", status: data.result.status }}
+      pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: computeTotalPages(data.result.total, data.result.pageSize) }}
+      counts={data.summary.counts}
+      growth={data.summary.growth}
+    /> : <SubscriberListClient
       items={[]}
       filters={{ search: search ?? "", status: "CONFIRMED" }}
       pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 1 }}
       counts={{ PENDING: 0, CONFIRMED: 0, UNSUBSCRIBED: 0 }}
       growth={{ last7Days: 0, last30Days: 0 }}
       loadError
-    /></div>;
-  }
-  return <div className="space-y-6">{settingsPanel}{testPanel}{workStatusPanel}{recoveryPanel}{previewPanel}<SubscriberListClient
-    items={data.result.items.map((item) => ({
-      ...item,
-      createdAt: item.createdAt.toISOString(),
-      requestedAt: item.requestedAt.toISOString(),
-      confirmedAt: item.confirmedAt?.toISOString() ?? null,
-      lastUnsubscribedAt: item.lastUnsubscribedAt?.toISOString() ?? null,
-    }))}
-    filters={{ search: search ?? "", status: data.result.status }}
-    pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: Math.max(1, Math.ceil(data.result.total / data.result.pageSize)) }}
-    counts={data.summary.counts}
-    growth={data.summary.growth}
-  /></div>;
+    />}
+  </div>;
 }

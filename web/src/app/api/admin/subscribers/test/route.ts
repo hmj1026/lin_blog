@@ -1,6 +1,6 @@
 import { z, ZodError } from "zod";
 import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
-import { requireSameOrigin } from "@/lib/server/same-origin";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
@@ -28,10 +28,8 @@ export async function GET() {
 
 /** 只建立固定管理者測試工作，傳輸由 maintenance 執行。 */
 export async function POST(request: Request) {
-  const denied = await requirePermission("subscribers:send");
-  if (denied) return privateNoStore(denied);
-  const originError = requireSameOrigin(request);
-  if (originError) return privateNoStore(originError);
+  const denied = await requireAdminMutation(request, "subscribers:send");
+  if (denied) return denied;
   try {
     requestSchema.parse(await request.json());
     const job = await newsletterAdministration.requestTest();

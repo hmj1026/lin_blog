@@ -23,6 +23,7 @@ export const newsletterBackfillRepositoryPrisma: NewsletterBackfillPreviewReposi
       await tx.newsletterBackfillPreview.create({ data: { id: input.id, version: input.version, cutoff: input.cutoff, expiresAt: input.expiresAt, counts, filters: BACKFILL_FILTERS } });
       let cursor = "";
       for (;;) {
+        // 待辦狀態清單須與 domain 的 UNFINISHED_DELIVERY_STATUSES 一致。
         // KEY SHARE 只防止候選在建立引用前被刪除；狀態轉移可照常進行，開始時再核對。
         const candidates = await tx.$queryRaw<BackfillCandidate[]>`
           SELECT subscriber."id" AS "subscriberId", subscriber."requestId", subscriber."status", subscriber."requestedAt",

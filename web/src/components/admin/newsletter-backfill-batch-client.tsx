@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "./admin-feedback";
 import { newsletterDeliveryLabels } from "./newsletter-delivery-labels";
 import type { BackfillBatchResult, BackfillBatchAction, NewsletterBackfillPreviewResult } from "@/modules/newsletter";
@@ -11,8 +12,8 @@ const statusLabels: Record<string, string> = { ACTIVE: "執行中", PAUSED: "已
 /** 只讀最新 aggregate，實際工作與安全重試仍由既有服務處理。 */
 async function readBatches(): Promise<BackfillBatchResult[]> {
   const response = await fetch("/api/admin/subscribers/backfill/batches", { cache: "no-store" });
-  const result = await response.json();
-  if (!response.ok || !result.success) throw new Error("BATCH_UNAVAILABLE");
+  const result = await parseApiResponse<BackfillBatchResult[]>(response);
+  if (!isApiSuccess(response, result)) throw new Error("BATCH_UNAVAILABLE");
   return result.data;
 }
 
@@ -40,8 +41,8 @@ export function NewsletterBackfillBatchClient({ canSend, preview }: { canSend: b
         if (action === "start" && !preview) return;
         const body = action === "start" ? { action, previewId: preview!.id } : { action, id };
         const response = await fetch("/api/admin/subscribers/backfill/batches", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error("BATCH_CHANGED");
+        const result = await parseApiResponse<BackfillBatchResult>(response);
+        if (!isApiSuccess(response, result)) throw new Error("BATCH_CHANGED");
         setCancelId(null);
         setChecked(false);
         setFeedback({ tone: "success", message: action === "start" ? `已建立批次，實際納入 ${result.data.included} 筆，略過 ${result.data.skipped} 筆。` : "批次控制已更新；在途信件無法撤回。" });

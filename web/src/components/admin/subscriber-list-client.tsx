@@ -9,19 +9,17 @@ import { AdminTable } from "@/components/admin/table";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Pagination } from "@/components/pagination";
 import { Button, buttonStyles } from "@/components/ui/button";
+import type { SubscriberListItem, SubscriberStatus } from "@/modules/newsletter";
 
-type SubscriberStatus = "PENDING" | "CONFIRMED" | "UNSUBSCRIBED";
-type Subscriber = Readonly<{
-  id: string;
-  name: string | null;
-  email: string;
-  status: SubscriberStatus;
-  consentNoticeVersion: string;
-  createdAt: string;
-  requestedAt: string;
-  confirmedAt: string | null;
-  lastUnsubscribedAt: string | null;
-}>;
+/** 安全名單 DTO 序列化後的形狀，日期以 ISO 字串傳入 client。 */
+type Subscriber = Readonly<
+  Omit<SubscriberListItem, "createdAt" | "requestedAt" | "confirmedAt" | "lastUnsubscribedAt"> & {
+    createdAt: string;
+    requestedAt: string;
+    confirmedAt: string | null;
+    lastUnsubscribedAt: string | null;
+  }
+>;
 type Props = Readonly<{
   items: readonly Subscriber[];
   filters: { search: string; status: SubscriberStatus };
