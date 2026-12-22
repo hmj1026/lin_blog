@@ -52,6 +52,7 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
     items: [
       { href: "/admin/users", label: "使用者管理", permission: "users:manage" },
       { href: "/admin/roles", label: "角色權限", permission: "roles:manage" },
+      { href: "/admin/appearance", label: "外觀與首頁", permission: "settings:manage" },
       { href: "/admin/settings", label: "站點設定", permission: "settings:manage" },
       { href: "/admin/audit", label: "活動紀錄", permission: "audit:view" },
     ],

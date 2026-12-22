@@ -1,7 +1,7 @@
-import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
+import { startPreview } from "@/lib/server/draft-preview";
 import { postPath } from "@/lib/utils/url";
 
 // 啟用草稿預覽：僅 posts:write 權限者可用。啟用後 Next 為此瀏覽器設定 draft bypass
@@ -12,6 +12,6 @@ export async function GET(request: Request) {
   if (!session?.user || !sessionHasPermission(session, "posts:write")) {
     redirect("/login");
   }
-  (await draftMode()).enable();
+  await startPreview("post", "1");
   redirect(slug ? postPath(slug) : "/blog");
 }

@@ -8,6 +8,8 @@ const ALLOWED_KEYS = new Set([
   "changedFields",
   "fromRoleId",
   "toRoleId",
+  "fromLayout",
+  "toLayout",
   "fromStatus",
   "toStatus",
   "scope",

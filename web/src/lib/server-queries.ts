@@ -3,6 +3,7 @@ import "server-only";
 import { cache as reactCache } from "react";
 import { postsUseCases } from "@/modules/posts";
 import { siteSettingsUseCases } from "@/modules/site-settings";
+import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { isReadablePost } from "@/modules/posts/domain";
 import { analyticsUseCases } from "@/modules/analytics";
 import { mediaUseCases } from "@/modules/media";
@@ -186,6 +187,13 @@ export const siteSettingsQueries = {
   getDefault,
   getOrCreateDefault,
   getNewsletterSettings,
+};
+
+/**
+ * Site appearance read queries (per-request dedupe)。公開頁請改用 `getActiveLayout`，它會套用版型預覽。
+ */
+export const siteAppearanceQueries = {
+  getLayout: cacheFn(() => siteAppearanceUseCases.getLayout()),
 };
 
 // --- Analytics read queries (per-request dedupe) ---
