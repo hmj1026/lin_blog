@@ -17,6 +17,8 @@ on:
       - "docker-compose.yml"
       - "docker-compose.verify.yml"
       - ".github/workflows/docker-build.yml"
+      - "scripts/scan-image.sh"
+      - "scripts/image-scan-report*.mjs"
   workflow_dispatch:
 
 concurrency:
@@ -63,6 +65,11 @@ jobs:
           platforms: linux/amd64
           build-args: |
             NEXT_PUBLIC_RECAPTCHA_SITE_KEY=pr-verify-not-secret
+
+      - name: Scan image for vulnerabilities
+        run: |
+          node --test scripts/image-scan-report.test.mjs
+          bash scripts/scan-image.sh "lin-blog-pr-verify:${{ github.sha }}"
 
       - name: Start isolated stack, migrate, health, smoke
         run: |
@@ -157,11 +164,12 @@ jobs:
             echo "::warning::Build secrets empty (will be inlined as empty strings):$missing"
           fi
 
-      - name: Build and push Docker image
+      # 先載入本機、掃描通過後才推送同一個映像；不重新建置，避免推送內容與掃描內容不同。
+      - name: Build Docker image (load, not pushed yet)
         uses: docker/build-push-action@v5
         with:
           context: ./web
-          push: true
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -173,3 +181,17 @@ jobs:
             NEXT_PUBLIC_GTM_ID=${{ secrets.NEXT_PUBLIC_GTM_ID }}
             NEXT_PUBLIC_FB_PIXEL_ID=${{ secrets.NEXT_PUBLIC_FB_PIXEL_ID }}
             NEXT_PUBLIC_RECAPTCHA_SITE_KEY=${{ secrets.NEXT_PUBLIC_RECAPTCHA_SITE_KEY }}
+
+      - name: Scan image for vulnerabilities
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: bash scripts/scan-image.sh "$(head -n 1 <<<"$TAGS")"
+
+      - name: Push scanned image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          [ -n "$TAGS" ] || { echo "::error::沒有可推送的標籤"; exit 1; }
+          while IFS= read -r tag; do
+            docker push "$tag"
+          done <<<"$TAGS"

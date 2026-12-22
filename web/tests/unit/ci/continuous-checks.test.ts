@@ -11,6 +11,41 @@ const readWorkflow = (name: string) =>
 const jobBlock = (workflow: string, id: string) =>
   workflow.split(new RegExp(`^  ${id}:\\n`, "m"))[1]?.split(/^  [A-Za-z0-9_-]+:\n/m)[0] ?? "";
 
+describe("映像檔弱點掃描", () => {
+  const workflow = readWorkflow("docker-build.yml");
+  const scan = "bash scripts/scan-image.sh";
+
+  it("PR 映像驗證在啟動服務前掃描", () => {
+    const job = jobBlock(workflow, "pr-docker-verify");
+
+    expect(job).toContain(scan);
+    expect(job.indexOf(scan)).toBeLessThan(job.indexOf("docker compose -p"));
+  });
+
+  it("推送前掃描，且推送的就是掃描過的本機映像", () => {
+    const job = jobBlock(workflow, "build-and-push");
+
+    expect(job).toContain(scan);
+    expect(job).not.toContain("push: true");
+    expect(job).toContain("load: true");
+    expect(job.indexOf(scan)).toBeLessThan(job.indexOf("docker push"));
+    expect(job.match(/uses: docker\/build-push-action@/g)).toHaveLength(1);
+  });
+
+  it("掃描器映像以 digest 固定", () => {
+    const script = readFileSync(path.join(REPOSITORY_ROOT, "scripts/scan-image.sh"), "utf8");
+
+    expect(script).toMatch(/aquasec\/trivy:\d+\.\d+\.\d+@sha256:[a-f0-9]{64}/);
+  });
+
+  it("執行階段映像移除建置工具 npm", () => {
+    const dockerfile = readFileSync(path.join(REPOSITORY_ROOT, "web/Dockerfile"), "utf8");
+    const runner = dockerfile.split("FROM base AS runner")[1];
+
+    expect(runner).toContain("rm -rf /usr/local/lib/node_modules/npm");
+  });
+});
+
 describe("正式環境依賴弱點檢查", () => {
   const job = jobBlock(readWorkflow("ci.yml"), "dependency-audit");
 
