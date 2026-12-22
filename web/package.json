@@ -3,7 +3,7 @@
   "version": "1.6.1",
   "private": true,
   "engines": {
-    "node": ">=22 <25"
+    "node": ">=22.12 <25"
   },
   "scripts": {
     "dev": "next dev",
@@ -85,7 +85,6 @@
     "@prisma/engines@5.22.0": true,
     "esbuild@0.24.2": true,
     "prisma@5.22.0": true,
-    "sharp@0.35.6": true,
     "unrs-resolver@1.11.1": true
   }
 }

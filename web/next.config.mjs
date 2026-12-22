@@ -7,6 +7,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   output: 'standalone',
   typedRoutes: true,
+  // 不讓 `next dev` 自動改寫 AGENTS.md：代理規範由本專案自行維護
+  agentRules: false,
   // 明確指定 workspace root 為 web/ 目錄本身，避免多 lockfile（例如
   // /home/paul/package-lock.json）造成 Next.js 誤判 root，並確保與 Docker
   // build（context: ./web，容器內僅有單一 lockfile）推斷出的 root 一致，
@@ -25,6 +27,7 @@ const nextConfig = {
   // 優化 barrel imports，減少 bundle size 和加速 dev/build
   // https://vercel.com/blog/how-we-optimized-package-imports-in-next-js
   experimental: {
+    agentUpgrade: false,
     optimizePackageImports: ['lucide-react'],
   },
 };
