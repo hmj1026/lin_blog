@@ -70,6 +70,10 @@ RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 --gid nodejs --create-home nextjs && \
     mkdir .next && chown nextjs:nodejs .next
 
+# 執行階段只用 node（伺服器、migration 與初始化腳本）；移除基底映像內建的 npm，
+# 其隨附套件帶有可修補的 CRITICAL／HIGH 弱點（issue #81）
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 # 複製應用程式檔案
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

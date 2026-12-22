@@ -17,8 +17,13 @@ describe("optimized E2E execution contract", () => {
   it("uses the Node.js 24 Playwright cache action", () => {
     const workflow = readRepoFile(".github/workflows/e2e.yml");
 
-    expect(workflow).toContain("uses: actions/cache@v5");
-    expect(workflow).not.toContain("uses: actions/cache@v4");
+    // 固定到 commit SHA 後，以版本註記確認仍是 v5（Node.js 24），且沒有其他主版本
+    const cacheUses = workflow.match(/uses: actions\/cache@.*/g) ?? [];
+
+    expect(cacheUses).not.toHaveLength(0);
+    for (const line of cacheUses) {
+      expect(line).toMatch(/@[a-f0-9]{40} # v5\.\d+\.\d+$/);
+    }
   });
 
   it("bounds and retries Chromium OS dependency installation", () => {

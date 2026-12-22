@@ -118,16 +118,16 @@ Every commit must:
 # PROJECT KNOWLEDGE BASE
 
 **Generated:** 2026-01-07
-**Context**: Next.js 15 Blog System (Monorepo-style)
+**Context**: Next.js 16 Blog System (Monorepo-style)
 
 ## OVERVIEW
-Modern blog system using Next.js 15 App Router, PostgreSQL (Prisma), and Clean Architecture/DDD.
+Modern blog system using Next.js 16 App Router, PostgreSQL (Prisma), and Clean Architecture/DDD.
 Features RBAC, dual-runner testing (Vitest/Playwright), and multi-provider storage.
 
 ## STRUCTURE
 ```
 .
-├── web/                  # Core Application (Next.js 15)
+├── web/                  # Core Application (Next.js 16)
 │   ├── src/modules/      # DDD Business Logic (Clean Arch)
 │   ├── src/app/          # App Router (UI Layer)
 │   └── tests/            # Vitest & Playwright Suite

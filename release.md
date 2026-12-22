@@ -106,6 +106,8 @@ gh pr checks <PR> --watch
 
 PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-build.yml` 建置本機映像並驗證啟動與健康狀態，不推送映像。
 
+`ci.yml` 每次都執行正式環境依賴弱點檢查（`Production Dependency Audit`，不沿用舊結果）；`docker-build.yml` 在 PR 驗證與推送 GHCR 前掃描映像，有修補版的 CRITICAL 會中止發布。例外與更新方式見 [`docs/deployment.md`](docs/deployment.md)「依賴與供應鏈檢查」。
+
 推送 main 或版本 tag、同一儲存庫的 main 回併 develop 時，只沿用本庫成功的 Docker push 流程中，由相同 SHA 的 `ci.yml` 實際完成的五項成功檢查（含 PostgreSQL 整合測試）。查無紀錄、API 錯誤或驗證不符均重跑完整 CI。依 [GitHub PR 事件語意](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)，回併比對合併預覽的 `github.sha`，即使來源分支已通過，預覽 SHA 不同仍須重跑。PR 紀錄不能證明來源提交通過。
 
 `main` 的 branch protection required checks 以 GitHub 目前設定與 workflow 實際產生的名稱為準。修改 CI 矩陣或 job 名稱時，必須同步檢查 branch protection，避免 required check 指向不存在的 context。
