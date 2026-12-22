@@ -1,0 +1,54 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EditorialFooter } from "@/components/editorial/footer";
+import { siteSettingsQueries } from "@/lib/server-queries";
+
+const navigation = vi.hoisted(() => ({ pathname: "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
+vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: () => <form aria-label="訂閱" /> }));
+vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getDefault: vi.fn() } }));
+
+/** 以指定設定與路徑顯示頁尾。 */
+async function renderFooter(settings: object | null, pathname = "/") {
+  navigation.pathname = pathname;
+  vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
+  return render(await EditorialFooter());
+}
+
+describe("編輯風頁尾", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("顯示標語、聯絡信箱、社群與版權", async () => {
+    await renderFooter({
+      siteName: "行銷靈感誌", siteTagline: "讓知識成為靈感", contactEmail: "hi@example.com", copyrightText: "Sing",
+      showFacebook: true, facebookUrl: "https://facebook.com/demo",
+    });
+    expect(screen.getByText("讓知識成為靈感")).toBeVisible();
+    expect(screen.getByRole("link", { name: "hi@example.com" })).toHaveAttribute("href", "mailto:hi@example.com");
+    expect(screen.getByRole("link", { name: "Facebook" })).toBeVisible();
+    expect(screen.getByText(/行銷靈感誌｜Sing/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "隱私權說明" })).toHaveAttribute("href", "/privacy");
+  });
+
+  it("欄位留空時不補上程式內的文案或信箱", async () => {
+    const { container } = await renderFooter(null);
+    expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(container).not.toHaveTextContent(/歡迎|社群|內容/);
+    expect(container.querySelector("#footer-contact")).toBeInTheDocument();
+  });
+
+  it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 顯示訂閱表單", async (pathname) => {
+    await renderFooter(null, pathname);
+    expect(screen.getByRole("form", { name: "訂閱" })).toBeInTheDocument();
+  });
+
+  it.each(["/blog/demo", "/cases/demo", "/newsletter/confirm", "/newsletter/manage"])("%s 不顯示訂閱表單", async (pathname) => {
+    await renderFooter(null, pathname);
+    expect(screen.queryByRole("form", { name: "訂閱" })).toBeNull();
+  });
+
+  it("讀取失敗時拋錯，不以預設內容呈現", async () => {
+    vi.mocked(siteSettingsQueries.getDefault).mockRejectedValue(new Error("db down"));
+    await expect(EditorialFooter()).rejects.toThrow("db down");
+  });
+});

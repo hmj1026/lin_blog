@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import HomeView, { generateStaticParams } from "@/app/(frontend)/home/[view]/page";
+import { getActiveLayout } from "@/lib/server/active-layout";
+import { getEditorialHome } from "@/lib/server/editorial-home";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 vi.mock("next/navigation", () => ({
@@ -11,6 +13,9 @@ vi.mock("next/navigation", () => ({
 
 /** 以 rewrite 目的路徑的參數呈現首頁。 */
 const Home = (view = "index") => HomeView({ params: Promise.resolve({ view }) });
+
+vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: vi.fn() }));
+vi.mock("@/lib/server/editorial-home", () => ({ getEditorialHome: vi.fn() }));
 
 // Mock dependencies
 vi.mock("@/lib/server-queries", () => ({
@@ -73,6 +78,7 @@ const mockCategories = [
 describe("Home Page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getActiveLayout).mockResolvedValue({ layout: "CLASSIC", previewing: false });
     (siteSettingsQueries.getOrCreateDefault as any).mockResolvedValue(mockSettings);
     (postsQueries.listPublishedPosts as any).mockResolvedValue(mockPosts);
     (postsQueries.listActiveCategories as any).mockResolvedValue(mockCategories);
@@ -109,6 +115,14 @@ describe("Home Page", () => {
     expect(screen.getByText("Latest")).toBeInTheDocument();
     // PostCard mock renders title
     expect(screen.getAllByText("Post One").length).toBeGreaterThan(0);
+  });
+
+  it("編輯風使用自己的首頁，不讀取經典版的資料", async () => {
+    vi.mocked(getActiveLayout).mockResolvedValue({ layout: "EDITORIAL", previewing: false });
+    vi.mocked(getEditorialHome).mockResolvedValue({ siteName: "行銷靈感誌", sections: [] });
+    render(await Home());
+    expect(screen.getByRole("heading", { level: 1, name: "行銷靈感誌" })).toBeInTheDocument();
+    expect(postsQueries.listPublishedPosts).not.toHaveBeenCalled();
   });
 
   it("renders categories", async () => {

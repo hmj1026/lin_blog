@@ -21,6 +21,7 @@ export default async function CasesPage({ searchParams }: { searchParams?: Promi
   return (
     <section className="section-shell space-y-6 py-12">
       <h1 className="font-display text-4xl text-primary dark:text-amber-100">實戰案例</h1>
+      <h2 className="sr-only">案例列表</h2>
       <div className="grid gap-6 md:grid-cols-2">
         {data.map(post => <PostCard key={post.slug} post={toFrontendPost(post, settings)} />)}
       </div>

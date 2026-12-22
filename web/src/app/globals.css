@@ -58,6 +58,8 @@
   --color-accent-hover: #edc14a;
   --color-purple: #592ea9;            /* 紫色 accent */
   --color-purple-rgb: 89 46 169;
+  --color-amber-400-rgb: 251 191 36;
+  --color-amber-500-rgb: 245 158 11;
 
   /* 中性色 - 背景層次 */
   --color-neutral-50: #f4f0f8;
@@ -122,12 +124,15 @@
   --color-bg: #fdfdfc;
 }
 
-.dark:has([data-site-layout="editorial"]) {
+.dark:has([data-site-layout="editorial"]),
+[data-site-layout="editorial"] .dark {
   --color-primary: #ece6df;
   --color-text-muted: #b5aaa0;
   --color-brand-bg: #5f6959;
   --color-purple: #b4c2aa;
   --color-purple-rgb: 180 194 170;
+  --color-amber-400-rgb: 199 209 191;
+  --color-amber-500-rgb: 180 194 170;
   --color-neutral-50: #2e2823;
   --color-neutral-75: #1c1815;
   --color-neutral-100: #26211d;
