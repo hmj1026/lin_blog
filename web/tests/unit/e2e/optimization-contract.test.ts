@@ -113,3 +113,19 @@ describe("optimized E2E execution contract", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("E2E 必要檢查", () => {
+  const merge = readRepoFile(".github/workflows/e2e.yml").split("\n  merge-reports:")[1];
+
+  it("合併報告使用與分片相同的鎖定版 Playwright", () => {
+    expect(merge).toContain("require('./package-lock.json').packages['node_modules/playwright'].version");
+    expect(merge).toContain('playwright@"$version" merge-reports');
+  });
+
+  it("任一分片未成功時，必要檢查也失敗", () => {
+    expect(merge).toContain("name: Merge Playwright reports");
+    expect(merge).toContain("needs: [e2e]");
+    expect(merge).toContain("if: always()");
+    expect(merge).toMatch(/if: needs\.e2e\.result != 'success'\s+run: \|[^]*?exit 1/);
+  });
+});
