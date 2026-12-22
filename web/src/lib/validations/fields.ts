@@ -1,13 +1,5 @@
 import { z } from "zod";
-
-/** 對外訊息沿用既有型別名稱，避免將輸入值寫入錯誤。 */
-function received(value: unknown) {
-  if (value === null) return "null";
-  if (Array.isArray(value)) return "array";
-  if (Number.isNaN(value)) return "nan";
-  if (value instanceof Date) return "date";
-  return typeof value;
-}
+import { invalidEnumMessage, received } from "./validation-error";
 
 /** 只套用在公開驗證契約，避免改動第三方套件的全域錯誤設定。 */
 export const error: z.core.$ZodErrorMap = issue => {
@@ -16,13 +8,8 @@ export const error: z.core.$ZodErrorMap = issue => {
     case "invalid_type":
       if (issue.expected === "date" && issue.input instanceof Date) return "Invalid date";
       return `Expected ${issue.expected}, received ${received(issue.input)}`;
-    case "invalid_value": {
-      const options = issue.values.map(value => `'${String(value)}'`).join(" | ");
-      if (typeof issue.input !== "string" && typeof issue.input !== "number") {
-        return `Expected ${options}, received ${received(issue.input)}`;
-      }
-      return `Invalid enum value. Expected ${options}, received '${issue.input}'`;
-    }
+    case "invalid_value":
+      return invalidEnumMessage(issue.values, issue.input);
     case "too_small":
       return `Number must be greater than ${issue.inclusive ? "or equal to " : ""}${issue.minimum}`;
     case "too_big":
@@ -48,4 +35,6 @@ export function requiredText(min = 1, message = `String must contain at least ${
 }
 
 /** 導覽順序未設安全整數上限，預算與天數由各自的範圍檢查限制。 */
-export const integer = z.number({ error }).refine(Number.isInteger, "Expected integer, received float");
+const integerMessage = "Expected integer, received float";
+export const integer = z.number({ error: issue => issue.input === Infinity || issue.input === -Infinity ? integerMessage : error(issue) })
+  .refine(Number.isInteger, integerMessage);

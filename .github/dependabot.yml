@@ -25,9 +25,6 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     ignore:
-      # jsdom 31 為主要版本，排在 issue #81 階段 4 單獨評估
-      - dependency-name: jsdom
-        update-types: ["version-update:semver-major"]
       # @google-cloud/storage 9 排在 issue #81 階段 4 單獨評估
       - dependency-name: "@google-cloud/storage"
         update-types: ["version-update:semver-major"]
