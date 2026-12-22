@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
 import { analyticsQueries, postsQueries } from "@/lib/server-queries";
-import { buttonStyles } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button-styles";
 import { formatDateTime } from "@/lib/format";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";

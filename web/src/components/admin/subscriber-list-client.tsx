@@ -8,7 +8,8 @@ import { formatDateTime } from "@/lib/format";
 import { AdminTable } from "@/components/admin/table";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Pagination } from "@/components/pagination";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button-styles";
 import type { SubscriberListItem, SubscriberStatus } from "@/modules/newsletter";
 
 /** 安全名單 DTO 序列化後的形狀，日期以 ISO 字串傳入 client。 */
