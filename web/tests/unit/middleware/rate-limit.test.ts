@@ -1,109 +1,77 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { proxy } from "@/proxy";
 
-// 測試 rate limiting 邏輯
-// 由於 middleware 使用 globalThis 儲存狀態，我們需要模擬這個行為
+vi.mock("@/env.auth", () => ({ authEnv: { NEXTAUTH_SECRET: "test" } }));
 
-describe("Rate Limiting", () => {
-  // 儲存原始的 globalThis 狀態
-  let originalRateLimitStore: Map<string, number[]> | undefined;
-  let originalLastCleanup: number | undefined;
+const LIMIT = 100;
+const WINDOW_MS = 5 * 60 * 1000;
 
-  beforeEach(() => {
-    // 備份並清除 globalThis 上的 rate limit 狀態
-    const globalWithRateLimit = globalThis as {
-      __rateLimitStore?: Map<string, number[]>;
-      __lastCleanup?: number;
-    };
-    originalRateLimitStore = globalWithRateLimit.__rateLimitStore;
-    originalLastCleanup = globalWithRateLimit.__lastCleanup;
-    globalWithRateLimit.__rateLimitStore = new Map();
-    globalWithRateLimit.__lastCleanup = undefined;
-  });
+/** 送出一次請求並回傳狀態碼。 */
+async function send(path: string, headers: Record<string, string>): Promise<number> {
+  return (await proxy(new NextRequest(`http://localhost${path}`, { headers }))).status;
+}
 
+/** 用完額度；每次請求的內容由呼叫端決定。 */
+async function exhaust(request: (index: number) => Promise<number>) {
+  for (let index = 0; index < LIMIT; index++) expect(await request(index)).toBe(200);
+}
+
+// 計數由整個 process 共用，因此每個測試使用不同的訪客 IP
+describe("API 限流", () => {
   afterEach(() => {
-    // 恢復 globalThis 狀態
-    const globalWithRateLimit = globalThis as {
-      __rateLimitStore?: Map<string, number[]>;
-      __lastCleanup?: number;
-    };
-    globalWithRateLimit.__rateLimitStore = originalRateLimitStore;
-    globalWithRateLimit.__lastCleanup = originalLastCleanup;
+    vi.useRealTimers();
   });
 
-  describe("rateLimit function behavior", () => {
-    // 模擬 rate limit 邏輯（與 middleware.ts 相同）
-    const apiRateLimitWindowMs = 5 * 60 * 1000;
-    const apiRateLimitMax = 100;
+  it("同一訪客超過額度後回 429", async () => {
+    const headers = { "x-real-ip": "203.0.113.1" };
+    await exhaust(() => send("/api/posts", headers));
 
-    function getRateLimitStore(): Map<string, number[]> {
-      const globalWithRateLimit = globalThis as {
-        __rateLimitStore?: Map<string, number[]>;
-      };
-      if (!globalWithRateLimit.__rateLimitStore) {
-        globalWithRateLimit.__rateLimitStore = new Map();
-      }
-      return globalWithRateLimit.__rateLimitStore;
-    }
+    expect(await send("/api/posts", headers)).toBe(429);
+  });
 
-    function rateLimit(key: string): boolean {
-      const now = Date.now();
-      const windowStart = now - apiRateLimitWindowMs;
-      const store = getRateLimitStore();
+  it("每次改變自填的 X-Forwarded-For，仍算在同一個訪客", async () => {
+    const request = (index: number) =>
+      send("/api/auth/callback/credentials", {
+        "x-real-ip": "203.0.113.2",
+        "x-forwarded-for": `198.51.100.${index}, 203.0.113.2`,
+      });
+    await exhaust(request);
 
-      const timestamps = (store.get(key) || []).filter((t) => t > windowStart);
-      if (timestamps.length >= apiRateLimitMax) return false;
-      timestamps.push(now);
-      store.set(key, timestamps);
-      return true;
-    }
+    expect(await request(LIMIT)).toBe(429);
+  });
 
-    it("允許少於限制次數的請求", () => {
-      const key = "192.168.1.1:/api/posts";
-      
-      // 模擬 50 次請求（低於 100 限制）
-      for (let i = 0; i < 50; i++) {
-        expect(rateLimit(key)).toBe(true);
-      }
-    });
+  it("沒有 X-Real-IP 時，以代理附加在最後的位址計算", async () => {
+    const request = (index: number) =>
+      send("/api/posts", { "x-forwarded-for": `198.51.100.${index}, 203.0.113.3` });
+    await exhaust(request);
 
-    it("在達到限制後拒絕請求", () => {
-      const key = "192.168.1.2:/api/posts";
-      
-      // 模擬 100 次請求（達到限制）
-      for (let i = 0; i < apiRateLimitMax; i++) {
-        expect(rateLimit(key)).toBe(true);
-      }
-      
-      // 第 101 次應該被拒絕
-      expect(rateLimit(key)).toBe(false);
-    });
+    expect(await request(LIMIT)).toBe(429);
+  });
 
-    it("不同 IP 的計數互不影響", () => {
-      const key1 = "192.168.1.3:/api/posts";
-      const key2 = "192.168.1.4:/api/posts";
-      
-      // IP1 發送 100 次
-      for (let i = 0; i < apiRateLimitMax; i++) {
-        rateLimit(key1);
-      }
-      
-      // IP1 被限制
-      expect(rateLimit(key1)).toBe(false);
-      
-      // IP2 仍可請求
-      expect(rateLimit(key2)).toBe(true);
-    });
+  it("不同訪客的額度互不影響", async () => {
+    await exhaust(() => send("/api/posts", { "x-real-ip": "203.0.113.4" }));
 
-    it("時間窗口過期後重設計數", () => {
-      const key = "192.168.1.5:/api/posts";
-      const store = getRateLimitStore();
-      
-      // 模擬舊的時間戳（超過 5 分鐘）
-      const oldTimestamp = Date.now() - apiRateLimitWindowMs - 1000;
-      store.set(key, Array(apiRateLimitMax).fill(oldTimestamp));
-      
-      // 由於舊記錄已過期，新請求應該被允許
-      expect(rateLimit(key)).toBe(true);
-    });
+    expect(await send("/api/posts", { "x-real-ip": "203.0.113.5" })).toBe(200);
+  });
+
+  it("同一路由的不同 id 共用額度，其他路由不受影響", async () => {
+    const headers = { "x-real-ip": "203.0.113.6" };
+    const ids = ["1", "2", "clv0abcd1234abcd5678efgh9"];
+    await exhaust((index) => send(`/api/posts/${ids[index % ids.length]}`, headers));
+
+    expect(await send("/api/posts/999999", headers)).toBe(429);
+    expect(await send("/api/comments/1", headers)).toBe(200);
+  });
+
+  it("超過時間視窗後恢復額度", async () => {
+    vi.useFakeTimers();
+    const headers = { "x-real-ip": "203.0.113.7" };
+    await exhaust(() => send("/api/posts", headers));
+    expect(await send("/api/posts", headers)).toBe(429);
+
+    vi.setSystemTime(Date.now() + WINDOW_MS + 1);
+
+    expect(await send("/api/posts", headers)).toBe(200);
   });
 });
