@@ -62,11 +62,20 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
       await expect(settingsRegion).toBeVisible();
 
       // 單欄：main 與 settings 應各自佔滿寬度（settings 不應與 main 並排在同一列）
-      const mainBox = await mainRegion.boundingBox();
-      const settingsBox = await settingsRegion.boundingBox();
-      expect(mainBox).not.toBeNull();
-      expect(settingsBox).not.toBeNull();
-      expect(settingsBox!.y).toBeGreaterThanOrEqual(mainBox!.y + mainBox!.height - 1);
+      // 兩個區塊必須取自同一個畫面：編輯器載入期間 main 的高度會變（骨架 → 空 → 編輯器），
+      // 分兩次量測會比較到不同時間點的版面。
+      const { mainBottom, settingsTop } = await page.evaluate(() => {
+        const rect = (testId: string) => {
+          const element = document.querySelector(`[data-testid="${testId}"]`);
+          if (!element) throw new Error(`找不到 ${testId}`);
+          return element.getBoundingClientRect();
+        };
+        return {
+          mainBottom: rect("post-form-main").bottom,
+          settingsTop: rect("post-form-settings").top,
+        };
+      });
+      expect(settingsTop).toBeGreaterThanOrEqual(mainBottom - 1);
 
       // 無水平捲動
       const hasNoHorizontalScroll = await page.evaluate(() => {
