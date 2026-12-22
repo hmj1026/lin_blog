@@ -7,6 +7,8 @@ import { newsletterQueries } from "@/lib/server-queries";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { newsletterBackfillPreview, NewsletterPreviewExpired } from "@/modules/newsletter";
 
+// 公開快取不受影響：補寄預覽只在後台顯示
+
 export const dynamic = "force-dynamic";
 const emptyRequest = z.object({}).strict();
 const previewId = z.string().min(1).max(100);

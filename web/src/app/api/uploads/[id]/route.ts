@@ -2,6 +2,8 @@ import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { mediaUseCases } from "@/modules/media";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
+// 公開快取不受影響：仍被引用的檔案無法刪除
+
 type RouteContext = { params: Promise<{ id: string }> };
 
 export const dynamic = "force-dynamic";

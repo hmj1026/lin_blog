@@ -2,6 +2,8 @@ import { jsonOk } from "@/lib/api-utils";
 import { analyticsUseCases } from "@/modules/analytics";
 import { postsQueries } from "@/lib/server-queries";
 
+// 公開快取不受影響：瀏覽數不直接顯示；熱門文章隨頁面定期更新即可
+
 export const dynamic = "force-dynamic";
 
 function getIp(headers: Headers) {

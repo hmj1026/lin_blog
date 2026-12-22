@@ -5,6 +5,8 @@ import { mediaQueries } from "@/lib/server-queries";
 import { toUploadListItemDto } from "@/modules/media/presentation/dto";
 import { env } from "@/env";
 
+// 公開快取不受影響：新檔案尚未被任何內容引用
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

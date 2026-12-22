@@ -4,6 +4,8 @@ import { securityAdminQueries } from "@/lib/server-queries";
 import { toUserAdminRowDto } from "@/modules/security-admin/presentation/dto";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
+// 公開快取不受影響：公開作者名稱來自站點設定，不是使用者資料
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {

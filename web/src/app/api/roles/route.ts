@@ -4,6 +4,8 @@ import { securityAdminQueries } from "@/lib/server-queries";
 import { toPermissionDto, toRoleDto } from "@/modules/security-admin/presentation/dto";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
+// 公開快取不受影響：角色不顯示在公開頁
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {

@@ -4,6 +4,8 @@ import { jsonError, jsonOk } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
 import { newsletterUseCases } from "@/modules/newsletter";
 
+// 公開快取不受影響：訂閱資料不顯示在公開頁
+
 export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({ token: z.string().trim().min(1).max(512) });
