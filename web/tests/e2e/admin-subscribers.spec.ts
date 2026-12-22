@@ -132,7 +132,7 @@ test.describe("admin-subscribers", () => {
         expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "PENDING" });
         await gotoSettled(page, `/newsletter/confirm#${capturedNewsletterToken(email, "confirm")}`);
         await page.getByRole("button", { name: "確認訂閱" }).click();
-        await expect(page.getByRole("status")).toContainText("訂閱已確認");
+        await expect(page.getByRole("main").getByRole("status")).toContainText("訂閱已確認");
         expect((await page.request.post("/api/newsletter/manage-request", { data: { email, captchaToken: "e2e-pass" } })).status()).toBe(202);
         expect((await cron()).ok()).toBeTruthy();
         await gotoSettled(page, `/newsletter/manage#${capturedNewsletterToken(email, "manage")}`);

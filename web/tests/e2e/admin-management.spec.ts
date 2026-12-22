@@ -196,7 +196,7 @@ test.describe("後台鍵盤與手機導覽", () => {
     const fileName = `keyboard-test-${Date.now()}.pdf`;
     await gotoSettled(page, "/admin/media");
     await page.getByLabel("上傳媒體檔案").setInputFiles({ name: fileName, mimeType: "application/pdf", buffer: Buffer.from("keyboard-media") });
-    await expect(page.getByRole("status")).toContainText("已上傳");
+    await expect(page.getByRole("main").getByRole("status")).toContainText("已上傳");
     await gotoSettled(page, `/admin/media?q=${encodeURIComponent(fileName)}`);
     const actions = page.getByRole("group", { name: `${fileName} 操作` });
 
@@ -204,7 +204,7 @@ test.describe("後台鍵盤與手機導覽", () => {
       const copy = actions.getByRole("button", { name: "複製連結" });
       await copy.focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toContainText("已複製");
+      await expect(page.getByRole("main").getByRole("status")).toContainText("已複製");
 
       const remove = actions.getByRole("button", { name: "刪除" });
       await remove.focus();
@@ -217,7 +217,7 @@ test.describe("後台鍵盤與手機導覽", () => {
     } finally {
       await actions.getByRole("button", { name: "刪除" }).click();
       await page.getByRole("button", { name: "確認刪除" }).click();
-      await expect(page.getByRole("status")).toContainText("已刪除");
+      await expect(page.getByRole("main").getByRole("status")).toContainText("已刪除");
     }
   });
 

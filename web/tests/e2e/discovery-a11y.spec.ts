@@ -190,7 +190,7 @@ test.describe("discovery-a11y", () => {
 
   test("Newsletter 狀態訊息具備 aria-live", async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await expect(page.getByRole("status")).toHaveAttribute("aria-live", "polite");
+    await expect(page.getByRole("main").getByRole("status")).toHaveAttribute("aria-live", "polite");
   });
 
   test("驗證錯誤後焦點移至第一個無效欄位（可存取名稱可辨識）", async ({ page }) => {

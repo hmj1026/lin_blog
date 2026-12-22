@@ -85,14 +85,14 @@ test.describe("newsletter consent lifecycle", () => {
 
     await expect(page.getByText("Email 格式不正確")).toBeVisible();
     await expect(page.getByLabel("Email")).toBeFocused();
-    await expect(page.getByRole("status")).toHaveAttribute("aria-live", "polite");
+    await expect(page.getByRole("main").getByRole("status")).toHaveAttribute("aria-live", "polite");
   });
 
   test("request → explicit confirmation → management request → explicit unsubscribe → re-request", async ({ page }) => {
     await page.getByLabel("Email").fill(lifecycleEmail);
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await page.getByRole("button", { name: "訂閱電子報" }).click();
-    await expect(page.getByRole("status")).toHaveText(/寄信服務可用時會安排確認連結/, {
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/寄信服務可用時會安排確認連結/, {
       timeout: 15_000,
     });
     await expect
@@ -110,7 +110,7 @@ test.describe("newsletter consent lifecycle", () => {
     expectTokenAbsentFromRequests(requestedUrls, confirmationToken);
     await page.getByLabel("姓名（選填）").fill("  E2E Reader  ");
     await page.getByRole("button", { name: "確認訂閱" }).click();
-    await expect(page.getByRole("status")).toHaveText(/訂閱已確認/);
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/訂閱已確認/);
     await expect
       .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "CONFIRMED", name: "E2E Reader" });
@@ -119,7 +119,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByLabel("Email").fill(lifecycleEmail);
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await page.getByRole("button", { name: "寄送管理連結" }).click();
-    await expect(page.getByRole("status")).toHaveText(/查看信箱中的管理連結/);
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/查看信箱中的管理連結/);
 
     const managementDispatch = await page.request.post("/api/cron/publish-scheduled", { headers: { Authorization: "Bearer newsletter-e2e-controlled-cron-secret" } });
     expect(managementDispatch.ok()).toBe(true);
@@ -140,7 +140,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByLabel("Email").fill(lifecycleEmail);
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await page.getByRole("button", { name: "訂閱電子報" }).click();
-    await expect(page.getByRole("status")).toHaveText(/寄信服務可用時會安排確認連結/);
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/寄信服務可用時會安排確認連結/);
     await expect
       .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "PENDING", name: null });
@@ -158,7 +158,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await page.getByRole("button", { name: "訂閱電子報" }).click();
 
-    await expect(page.getByRole("status")).toHaveText(/目前無法使用/);
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/目前無法使用/);
     await expect(page.getByLabel("Email")).toHaveValue(unavailableEmail);
   });
 
