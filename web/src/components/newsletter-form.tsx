@@ -445,7 +445,7 @@ export function NewsletterForm({ compact = false, available = true, deferred = f
           <p className="text-xs text-base-300 dark:text-base-600 leading-relaxed">
             {isManagementRequest
               ? "輸入訂閱 Email，我們會寄出短效管理連結。"
-              : "最多每週一次，收到 Lin Blog 的新文章摘要。"}
+              : "最多每週一次，收到本站的新文章摘要。"}
           </p>
         </div>
 
@@ -510,7 +510,8 @@ export function NewsletterForm({ compact = false, available = true, deferred = f
                 onReset={() => setCaptchaToken(null)}
               />
             ) : (
-              <div ref={widgetContainerRef} data-testid="recaptcha-widget" />
+              // 預留驗證元件的高度，載入後才不會推動版面
+              <div ref={widgetContainerRef} data-testid="recaptcha-widget" className={captchaLoadFailed ? undefined : "min-h-[78px]"} />
             )}
 
             {captchaLoadFailed && !isCaptchaTestDouble && (

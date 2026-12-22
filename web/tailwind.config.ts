@@ -19,6 +19,11 @@ const config: Config = {
         },
         "accent-hover": "var(--color-accent-hover)",
         purple: "var(--color-purple)",
+        // 深色模式的醒目色，由版型決定
+        amber: {
+          400: "rgb(var(--color-amber-400-rgb) / <alpha-value>)",
+          500: "rgb(var(--color-amber-500-rgb) / <alpha-value>)",
+        },
         base: {
           50: "var(--color-neutral-50)",
           75: "var(--color-neutral-75)",

@@ -1,11 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EditorialHome } from "@/components/editorial/home";
 import { PostCard } from "@/components/post-card";
 import { SectionHeader } from "@/components/section-header";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { Badge } from "@/components/ui/badge";
 import { toFrontendPost } from "@/lib/frontend/post";
+import { getActiveLayout } from "@/lib/server/active-layout";
+import { getEditorialHome } from "@/lib/server/editorial-home";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { categoryPath } from "@/lib/utils/url";
 
@@ -24,6 +27,7 @@ export async function generateStaticParams() {
 export default async function Home({ params }: { params: Promise<{ view: string }> }) {
   const { view } = await params;
   if (view !== "index") notFound();
+  if ((await getActiveLayout()).layout === "EDITORIAL") return <EditorialHome {...await getEditorialHome()} />;
 
   // 讀取失敗一律拋錯：回退成空白內容會被快取當成正常結果（ADR-0008）
   const [featuredRaw, latestRaw, categories, settings] = await Promise.all([

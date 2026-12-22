@@ -1,4 +1,5 @@
 import { publicAuthor } from "./site-identity";
+import { contentPath } from "@/lib/utils/url";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
 export type PostWithRelations = {
@@ -74,6 +75,18 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
       description: post.seoDescription || post.excerpt,
       ogImage: post.ogImage || post.coverImage || null,
     },
+  };
+}
+
+/** 編輯風首頁的文章卡片；沒有分類或封面時為 null，由畫面決定如何留白。 */
+export type PostTile = { href: string; title: string; category: string | null; image: string | null };
+
+export function toPostTile(post: Pick<PostWithRelations, "slug" | "type" | "title" | "categories" | "coverImage">): PostTile {
+  return {
+    href: contentPath(post.slug, post.type),
+    title: post.title,
+    category: post.categories[0]?.name ?? null,
+    image: post.coverImage,
   };
 }
 

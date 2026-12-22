@@ -49,8 +49,8 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
         <header className="bg-white/70 dark:bg-[#2a2320]/60">
           <div className="section-shell grid gap-8 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-3 text-xs text-base-300 dark:text-amber-200/50">
-                <Badge variant="accent" className="dark:bg-[#4a3f38] dark:text-amber-200 dark:border dark:border-[#5a4d44]">{postView.category}</Badge>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-base-300 dark:text-amber-200/60">
+                <Badge variant="accent">{postView.category}</Badge>
                 <span>{postView.date}</span>
                 <span aria-hidden>•</span>
                 <span>{postView.readingTime}</span>

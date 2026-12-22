@@ -1,0 +1,204 @@
+import Image from "next/image";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { PostTile } from "@/lib/frontend/post";
+import type { HomeSectionView } from "@/lib/server/editorial-home";
+import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
+
+/** 沒有封面時的底色，依序輪替。 */
+const TINTS = ["bg-[#a9aea7]", "bg-[#e8ccca]", "bg-[#c7b7a7]", "bg-[#eae6dc]", "bg-[#c5bbb8]", "bg-[#d9ded5]"];
+
+const HEADING = "font-display text-2xl font-semibold text-primary lg:text-3xl";
+
+const TILES = {
+  large: {
+    link: "block", cover: "aspect-video w-full lg:aspect-[2/1]", text: "mt-4", title: "text-xl lg:text-2xl",
+    sizes: "(min-width: 768px) 560px, 100vw",
+  },
+  row: {
+    link: "flex items-center gap-5", cover: "aspect-[4/3] w-28 shrink-0 lg:w-44", text: "", title: "text-base lg:text-lg",
+    sizes: "(min-width: 1024px) 176px, 112px",
+  },
+  grid: {
+    link: "flex items-center gap-4 md:block", cover: "aspect-[4/3] w-28 shrink-0 md:aspect-[8/5] md:w-full", text: "md:mt-4", title: "text-base md:text-lg",
+    sizes: "(min-width: 768px) 340px, 112px",
+  },
+} as const;
+
+function Tile({ post, index, variant, category = post.category }: {
+  post: PostTile;
+  index: number;
+  variant: keyof typeof TILES;
+  category?: string | null;
+}) {
+  const style = TILES[variant];
+  return (
+    <Link href={post.href as never} className={`group ${style.link}`}>
+      <div className={`relative overflow-hidden ${style.cover} ${TINTS[index % TINTS.length]} ${post.image ? "" : "dark:opacity-30"}`}>
+        {post.image && (
+          <Image
+            src={post.image}
+            alt=""
+            fill
+            sizes={style.sizes}
+            className="object-cover transition duration-500 motion-safe:group-hover:scale-105"
+          />
+        )}
+      </div>
+      <div className={`min-w-0 space-y-1 ${style.text}`}>
+        {category && <p className="text-sm text-base-300">{category}</p>}
+        <h3 className={`text-balance font-semibold leading-snug text-primary group-hover:underline group-hover:underline-offset-4 ${style.title}`}>
+          {post.title}
+        </h3>
+      </div>
+    </Link>
+  );
+}
+
+function TextLink({ label, href, className = "underline-offset-4 hover:underline" }: { label: string; href: string; className?: string }) {
+  return href.startsWith("/")
+    ? <Link href={href as never} className={className}>{label}</Link>
+    : <a href={href} className={className}>{label}</a>;
+}
+
+/** 區塊外框；沒有標題時改以區塊名稱供輔助科技辨識。 */
+function Section({ section, className = "", heading = true, children }: {
+  section: HomeSectionView;
+  className?: string;
+  heading?: boolean;
+  children: ReactNode;
+}) {
+  const { key, title, description, links } = section;
+  return (
+    <section aria-label={title || HOME_SECTION_LABELS[key]} className={className}>
+      <div className="section-shell py-10">
+        {heading && (title || description || links.length > 0) && (
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <div className="space-y-2">
+              {title && <h2 className={HEADING}>{title}</h2>}
+              {description && <p className="text-base-300">{description}</p>}
+            </div>
+            {links.map((link) => <TextLink key={link.label} {...link} className="py-1 text-sm text-base-300 underline-offset-4 hover:underline" />)}
+          </div>
+        )}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function Hero({ section }: { section: HomeSectionView }) {
+  const { eyebrow, title, description, image, imageAlt, links } = section;
+  return (
+    <Section section={section} heading={false} className="bg-base-100">
+      <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[1.2fr_1fr] lg:gap-14" : "lg:min-h-[320px]"}`}>
+        <div className="space-y-5">
+          {eyebrow && <p className="text-sm tracking-wide text-base-300">{eyebrow}</p>}
+          {title && <h1 className="text-balance font-display text-3xl font-semibold leading-tight text-primary lg:text-5xl lg:leading-tight">{title}</h1>}
+          {description && <p className="max-w-xl whitespace-pre-line text-base-600 lg:text-lg">{description}</p>}
+          {links.map((link) => (
+            <TextLink key={link.label} {...link} className="inline-flex min-h-11 items-center bg-brand px-6 text-sm font-semibold text-white transition hover:opacity-90" />
+          ))}
+        </div>
+        {image && (
+          <div className="relative aspect-[4/3] overflow-hidden bg-[#d9ded5] md:aspect-auto md:h-[320px] lg:h-[420px]">
+            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 480px, 100vw" className="object-cover" preload />
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+/** 一大兩小；不足三篇時改變欄位配置，不留空格。 */
+function Featured({ section }: { section: HomeSectionView }) {
+  const [first, ...rest] = section.posts;
+  const paired = rest.length === 1;
+  return (
+    <Section section={section}>
+      <div className={`grid gap-8 lg:gap-12 ${paired ? "md:grid-cols-2" : rest.length ? "md:grid-cols-[1.15fr_1fr]" : ""}`}>
+        <Tile post={first} index={0} variant="large" />
+        {rest.length > 0 && (
+          <ul className="divide-y divide-line">
+            {rest.map((post, index) => (
+              <li key={post.href} className={paired ? "" : "py-5 first:pt-0"}>
+                <Tile post={post} index={index + 1} variant={paired ? "large" : "row"} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function Topics({ section }: { section: HomeSectionView }) {
+  return (
+    <Section section={section} className="bg-[#eae6dc] dark:bg-base-50">
+      <ul className="flex flex-wrap gap-3">
+        {section.topics.map((topic) => (
+          <li key={topic.href}>
+            <TextLink {...topic} className="inline-flex min-h-10 items-center rounded-full border border-base-300 px-4 text-sm text-primary transition hover:bg-brand hover:text-white" />
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function PostGrid({ section, className, showCategory = true }: { section: HomeSectionView; className?: string; showCategory?: boolean }) {
+  return (
+    <Section section={section} className={className}>
+      <ul className="grid gap-5 md:grid-cols-3 md:gap-x-6 md:gap-y-9">
+        {section.posts.map((post, index) => (
+          <li key={post.href}><Tile post={post} index={index} variant="grid" category={showCategory ? post.category : null} /></li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function About({ section }: { section: HomeSectionView }) {
+  const { title, description, image, imageAlt, links } = section;
+  return (
+    <Section section={section} heading={false} className="bg-base-100">
+      <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[2fr_3fr] md:gap-12" : ""}`}>
+        {image && (
+          <div className="relative aspect-[4/3] overflow-hidden bg-[#c7b7a7] md:aspect-auto md:h-[300px]">
+            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 430px, 100vw" className="object-cover" />
+          </div>
+        )}
+        <div className="space-y-4">
+          {title && <h2 className={HEADING}>{title}</h2>}
+          {description && <p className="max-w-2xl whitespace-pre-line text-base-600">{description}</p>}
+          {links.length > 0 && (
+            <ul className="flex flex-wrap divide-x divide-base-300 text-sm">
+              {links.map((link) => <li key={link.label} className="px-4 first:pl-0"><TextLink {...link} /></li>)}
+            </ul>
+          )}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+function renderSection(section: HomeSectionView) {
+  switch (section.key) {
+    case "hero": return <Hero key={section.key} section={section} />;
+    case "featured": return <Featured key={section.key} section={section} />;
+    case "topics": return <Topics key={section.key} section={section} />;
+    case "latest": return <PostGrid key={section.key} section={section} />;
+    case "about": return <About key={section.key} section={section} />;
+    case "life": return <PostGrid key={section.key} section={section} showCategory={false} className="bg-[#f9f2f2] dark:bg-[#2a2022]" />;
+  }
+}
+
+/** 編輯風首頁；區塊的順序與內容由後台決定。 */
+export function EditorialHome({ siteName, sections }: { siteName: string; sections: HomeSectionView[] }) {
+  return (
+    <div data-editorial-home className="bg-base-75">
+      {!sections.some((section) => section.key === "hero" && section.title) && <h1 className="sr-only">{siteName}</h1>}
+      {sections.map(renderSection)}
+    </div>
+  );
+}
