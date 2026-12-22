@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { buttonStyles } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button-styles";
 
 type PostItem = { id: string; title: string };
 type RankedPost = PostItem & { percentChange: number };

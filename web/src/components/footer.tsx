@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "./logo";
 import { SocialLinks } from "./social-links";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { categoryPath } from "@/lib/utils/url";
 
 /**
  * 公開頁頁尾。
@@ -27,7 +28,7 @@ export async function Footer() {
   quickLinks.push(
     ...categories.map((c) => ({
       label: `分類：${c.name}`,
-      href: `/category/${encodeURIComponent(c.slug)}`,
+      href: categoryPath(c.slug),
     }))
   );
 

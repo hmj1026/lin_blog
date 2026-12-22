@@ -306,6 +306,7 @@ describe("Persistent Newsletter delivery", () => {
     let clock = NOW;
     const sent: string[] = [];
     const worker = createNewsletterDispatcher({
+      warn: () => undefined,
       repo: newsletterDeliveryRepositoryPrisma, now: () => clock, createId: randomUUID,
       sleep: async (ms) => { clock = new Date(clock.getTime() + ms); },
       hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),

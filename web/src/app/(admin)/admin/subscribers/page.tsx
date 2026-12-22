@@ -10,7 +10,6 @@ import { SubscriberListClient } from "@/components/admin/subscriber-list-client"
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
-import { computeTotalPages } from "@/lib/pagination-utils";
 import { DEFAULT_SUBSCRIBER_PAGE_SIZE, normalizeSubscriberStatus } from "@/modules/newsletter/client";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
@@ -96,7 +95,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
         lastUnsubscribedAt: item.lastUnsubscribedAt?.toISOString() ?? null,
       }))}
       filters={{ search: search ?? "", status: data.result.status }}
-      pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: computeTotalPages(data.result.total, data.result.pageSize) }}
+      pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: data.result.totalPages }}
       counts={data.counts}
       growth={data.growth}
     /> : <SubscriberListClient

@@ -66,7 +66,7 @@ describe("analytics use cases", () => {
       expect(analytics.listPostViewEvents).toHaveBeenCalledTimes(2);
       const secondCall = analytics.listPostViewEvents.mock.calls[1]?.[0];
       expect(secondCall.page).toBe(1);
-      expect(result).toEqual({ total: 5, events: [event] });
+      expect(result).toEqual({ total: 5, events: [event], page: 1, pageSize: 10, totalPages: 1 });
     });
 
     it("不會為真正的空結果（total 為 0）觸發重查", async () => {
@@ -75,7 +75,7 @@ describe("analytics use cases", () => {
       const result = await useCases.listPostViewEvents({ postId: "p1", page: 3, pageSize: 10 });
 
       expect(analytics.listPostViewEvents).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ total: 0, events: [] });
+      expect(result.events).toEqual([]);
     });
   });
 

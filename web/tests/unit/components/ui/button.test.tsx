@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Button } from "@/components/ui/button";
 
@@ -19,6 +19,34 @@ describe("Button", () => {
     await userEvent.click(button);
     
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("非同步操作完成前連點只送出一次，且保留鍵盤焦點", async () => {
+    let finish = () => {};
+    const save = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    render(<Button onClick={save}>儲存</Button>);
+    const button = screen.getByRole("button", { name: "儲存" });
+
+    button.focus();
+    // 同一輪事件內連點：第二次點擊時按鈕尚未重新渲染
+    act(() => { button.click(); button.click(); });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
+
+    await act(async () => finish());
+    expect(button).not.toHaveAttribute("aria-disabled");
+    await userEvent.click(button);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("同步操作不停用按鈕", async () => {
+    const toggle = vi.fn();
+    render(<Button onClick={toggle}>切換</Button>);
+    const button = screen.getByRole("button", { name: "切換" });
+    await userEvent.click(button);
+    await userEvent.click(button);
+    expect(toggle).toHaveBeenCalledTimes(2);
   });
 
   it("applies primary variant by default", () => {

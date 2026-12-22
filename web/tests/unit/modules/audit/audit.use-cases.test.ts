@@ -28,9 +28,9 @@ describe("audit use cases", () => {
     const repo = { create: vi.fn(), deleteBefore: vi.fn(), listPage: vi.fn().mockResolvedValue({ total: 0, items: [] }) };
     const useCases = createAuditUseCases({ repo: repo as never });
     const result = await useCases.listAuditEvents({ page: 1_000_000_000, pageSize: 20 }, new Date("2026-07-19T00:00:00.000Z"));
-    // page 被 clamp 到 100000，skip = (100000 - 1) * 20 = 1999980（有界），而非 ~2e10。
-    expect(result.page).toBe(100_000);
-    expect(repo.listPage).toHaveBeenCalledWith(expect.objectContaining({ skip: 1_999_980, take: 20 }));
+    // page 被 clamp 到 10000，skip = (10000 - 1) * 20 = 199980（有界），而非 ~2e10。
+    expect(result.page).toBe(10_000);
+    expect(repo.listPage).toHaveBeenCalledWith(expect.objectContaining({ skip: 199_980, take: 20 }));
   });
 
   it("請求頁碼超過保存期限內縮減的總頁數時，以實際最後一頁重查而非回傳空列表", async () => {

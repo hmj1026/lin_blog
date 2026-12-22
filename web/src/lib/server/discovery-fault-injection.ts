@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { logger } from "@/lib/logger";
 
 /**
  * Discovery 查詢的 E2E fault injection 開關（server-only）。
@@ -24,6 +25,7 @@ export async function isDiscoveryFaultInjected(): Promise<boolean> {
     return cookieStore.get(FAULT_COOKIE_NAME)?.value === "1";
   } catch {
     // request scope 之外（如 build 期）無 cookies 可讀：一律不注入。
+    logger.warn("discovery.fault_cookie_unavailable");
     return false;
   }
 }

@@ -8,8 +8,18 @@ const SUBJECT = new RegExp(`^(${TYPES.join("|")})(\\([^()]+\\))?!?: \\S`);
 const AI_ATTRIBUTION = [
   /^co-authored-by:.*\b(claude|anthropic|codex|openai|chatgpt|copilot|gemini|cursor|devin)\b/im,
   /^claude-session:/im,
+  /\bclaude\.ai\/code\//i,
   /\bgenerated (with|by) \[?(claude|codex|chatgpt|copilot|gemini|cursor|devin)\b/i,
 ];
+
+/**
+ * 檢查提交訊息或 PR 說明是否帶有 AI 工具的署名。
+ * @param {string} text 完整內容
+ * @returns {string[]} 問題說明；空陣列代表通過
+ */
+export function checkAttribution(text) {
+  return AI_ATTRIBUTION.some((pattern) => pattern.test(text)) ? ["不可包含 AI 工具的署名"] : [];
+}
 
 /**
  * 檢查一則提交訊息是否符合 CONTRIBUTING.md 第 4 節。
@@ -21,8 +31,7 @@ export function checkMessage(message) {
   if (!SUBJECT.test(message)) {
     problems.push(`標題須為「<type>(<scope>): <說明>」，使用半形冒號與空格；type 可用 ${TYPES.join("、")}`);
   }
-  if (AI_ATTRIBUTION.some((pattern) => pattern.test(message))) problems.push("不可包含 AI 工具的署名");
-  return problems;
+  return [...problems, ...checkAttribution(message)];
 }
 
 /** 只檢查這個 PR 新增的提交：已在 main 或 develop 的舊提交不重新檢查，合併提交由工具產生也略過。 */
@@ -47,6 +56,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`::error::${hash} ${message.split("\n", 1)[0]} — ${problem}`);
     }
   }
-  console.log(`已檢查 ${commits.length} 個提交${failed ? "，請修改提交訊息後重新推送" : "，全部符合"}`);
+  // PR 說明由 CI 以環境變數傳入；本機沒有 PR 時略過。
+  for (const problem of checkAttribution(process.env.PR_BODY ?? "")) {
+    failed = true;
+    console.log(`::error::PR 說明 — ${problem}；編輯說明後重新執行這個工作`);
+  }
+  console.log(`已檢查 ${commits.length} 個提交${process.env.PR_BODY ? "與 PR 說明" : ""}${failed ? "，請修正後重試" : "，全部符合"}`);
   if (failed) process.exitCode = 1;
 }

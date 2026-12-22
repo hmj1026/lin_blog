@@ -1,4 +1,4 @@
-import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
+import { loadPage } from "@/lib/pagination-utils";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION, normalizeSubscriberStatus } from "../domain";
 import type { SubscriberListItem, SubscriberListPage, SubscriberListRepository, SubscriberStatusCounts } from "./ports";
 
@@ -9,14 +9,6 @@ type SubscriberQueryDependencies = { listRepo?: SubscriberListRepository; now: (
 export const DEFAULT_SUBSCRIBER_PAGE_SIZE = 20;
 /** 後台名單每頁筆數上限。 */
 export const MAX_SUBSCRIBER_PAGE_SIZE = 50;
-/** 後台名單頁碼安全上限。 */
-export const MAX_SUBSCRIBER_PAGE = 10_000;
-
-/** 將不可信頁碼限制在 application 支援範圍。 */
-function clampPage(page: number | undefined): number {
-  if (!Number.isFinite(page)) return 1;
-  return Math.min(MAX_SUBSCRIBER_PAGE, Math.max(1, Math.trunc(page as number)));
-}
 
 /** 將不可信每頁筆數限制在 application 支援範圍。 */
 function clampPageSize(pageSize: number | undefined): number {
@@ -45,20 +37,14 @@ export function createSubscriberQueryActions(deps: SubscriberQueryDependencies) 
     /** 後台有界名單與 URL status query。 */
     async listSubscribers(params: { search?: string; status?: string; page?: number; pageSize?: number }): Promise<SubscriberListPage> {
       if (!deps.listRepo) throw new Error("listRepo is not configured for this NewsletterUseCases instance");
-      const page = clampPage(params.page);
       const pageSize = clampPageSize(params.pageSize);
       const status = normalizeSubscriberStatus(params.status);
-      const trimmedSearch = params.search?.trim();
-      const listParams = { search: trimmedSearch || undefined, status, page, pageSize };
-      let result = await deps.listRepo.list(listParams);
-      let effectivePage = page;
-      const totalPages = computeTotalPages(result.total, pageSize);
-      const overflowPage = resolveOverflowPage({ itemCount: result.items.length, total: result.total, page, totalPages });
-      if (overflowPage !== null) {
-        effectivePage = overflowPage;
-        result = await deps.listRepo.list({ ...listParams, page: effectivePage });
-      }
-      return { items: result.items.map(toSafeListItem), total: result.total, page: effectivePage, pageSize, status };
+      const search = params.search?.trim() || undefined;
+      const { listRepo } = deps;
+      const result = await loadPage({ page: params.page, pageSize }, (page) =>
+        listRepo.list({ search, status, page, pageSize })
+      );
+      return { ...result, items: result.items.map(toSafeListItem), status };
     },
 
     /** 取得所有生命週期狀態的總數。 */

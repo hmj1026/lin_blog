@@ -158,7 +158,7 @@ export type SubscriberListResult = Readonly<{
 
 /** 後台名單 use case 回傳的實際分頁。 */
 export type SubscriberListPage = SubscriberListResult &
-  Readonly<{ page: number; pageSize: number; status: SubscriberStatus }>;
+  Readonly<{ page: number; pageSize: number; totalPages: number; status: SubscriberStatus }>;
 
 /** 各 Subscriber 狀態的 aggregate counts。 */
 export type SubscriberStatusCounts = Readonly<Record<SubscriberStatus, number>>;

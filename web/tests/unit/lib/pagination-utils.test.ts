@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
+import { describe, it, expect, vi } from "vitest";
+import { computeTotalPages, loadPage } from "@/lib/pagination-utils";
 
 describe("computeTotalPages", () => {
   it("ceils total/pageSize", () => {
@@ -11,24 +11,36 @@ describe("computeTotalPages", () => {
   });
 });
 
-describe("resolveOverflowPage", () => {
-  it("returns totalPages when the requested page overshoots an empty result with a non-zero total", () => {
-    const overflow = resolveOverflowPage({ itemCount: 0, total: 25, page: 5, totalPages: 3 });
-    expect(overflow).toBe(3);
+describe("loadPage", () => {
+  /** 模擬共 25 筆、每頁 10 筆的資料來源。 */
+  const source = (total: number) =>
+    vi.fn(async (page: number) => ({ total, items: Array.from({ length: total }, (_, i) => i).slice((page - 1) * 10, page * 10) }));
+
+  it("頁碼超過總頁數時，改讀實際的最後一頁", async () => {
+    const load = source(25);
+    const result = await loadPage({ page: 5, pageSize: 10 }, load);
+    expect(result).toEqual({ total: 25, items: [20, 21, 22, 23, 24], page: 3, pageSize: 10, totalPages: 3 });
   });
 
-  it("returns null for a genuinely empty result (total is 0)", () => {
-    const overflow = resolveOverflowPage({ itemCount: 0, total: 0, page: 5, totalPages: 1 });
-    expect(overflow).toBeNull();
+  it("頁碼在範圍內時只查詢一次", async () => {
+    const load = source(25);
+    await loadPage({ page: 2, pageSize: 10 }, load);
+    expect(load.mock.calls).toEqual([[2]]);
   });
 
-  it("returns null when the requested page is within range", () => {
-    const overflow = resolveOverflowPage({ itemCount: 10, total: 25, page: 1, totalPages: 3 });
-    expect(overflow).toBeNull();
+  it("沒有任何資料時不重複查詢", async () => {
+    const load = source(0);
+    const result = await loadPage({ page: 5, pageSize: 10 }, load);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ total: 0, items: [], page: 5, pageSize: 10, totalPages: 1 });
   });
 
-  it("returns null when items exist even if page happens to be past totalPages", () => {
-    const overflow = resolveOverflowPage({ itemCount: 1, total: 25, page: 5, totalPages: 3 });
-    expect(overflow).toBeNull();
-  });
+  it.each([[0, 1], [-3, 1], [Number.NaN, 1], [2.7, 2], [undefined, 1], [999_999, 10_000]])(
+    "網址帶入的頁碼 %s 以 %s 查詢",
+    async (requested, expected) => {
+      const load = source(0);
+      await loadPage({ page: requested, pageSize: 10 }, load);
+      expect(load).toHaveBeenCalledWith(expected);
+    }
+  );
 });

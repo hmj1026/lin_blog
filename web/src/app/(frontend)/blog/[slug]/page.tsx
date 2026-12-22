@@ -16,7 +16,7 @@ import { toFrontendPost } from "@/lib/frontend/post";
 import { canPreviewDraft } from "@/lib/server/draft-preview";
 import { PostViewTracker } from "@/components/post-view-tracker";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { getSiteUrl } from "@/lib/utils/url";
+import { getSiteUrl, postPath, tagPath } from "@/lib/utils/url";
 
 // ISR：60 秒重新驗證快取，草稿預覽透過 draftMode 繞過快取（見 /api/preview）
 export const revalidate = 60;
@@ -53,7 +53,7 @@ export default async function PostPage({ params }: PostPageProps) {
   const isRawHtmlPost = strategy === "iframe";
   const analyticsSource: "frontend" | "preview" = allowDraft || post.status !== "PUBLISHED" ? "preview" : "frontend";
   const siteUrl = getSiteUrl();
-  const postUrl = `${siteUrl}/blog/${encodeURIComponent(post.slug)}`;
+  const postUrl = `${siteUrl}${postPath(post.slug)}`;
 
   return (
     <>
@@ -122,7 +122,7 @@ export default async function PostPage({ params }: PostPageProps) {
                   {postView.tags.map((tag) => (
                     <Link
                       key={tag}
-                      href={`/tag/${encodeURIComponent(tag)}`}
+                      href={tagPath(tag)}
                       className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
                     >
                       #{tag}
@@ -163,7 +163,7 @@ export default async function PostPage({ params }: PostPageProps) {
                   {postView.tags.map((tag) => (
                     <Link
                       key={tag}
-                      href={`/tag/${encodeURIComponent(tag)}`}
+                      href={tagPath(tag)}
                       className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
                     >
                       #{tag}
@@ -218,7 +218,7 @@ export async function generateMetadata({ params }: PostPageProps) {
 
   const siteName = siteDisplayName(settings?.siteName);
   const siteUrl = getSiteUrl();
-  const postUrl = `${siteUrl}/blog/${encodeURIComponent(postView.slug)}`;
+  const postUrl = `${siteUrl}${postPath(postView.slug)}`;
   const title = postView.seo.title;
   const description = postView.seo.description;
   const image = postView.seo.ogImage || `${siteUrl}/og-default.jpg`;

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { postPath } from "@/lib/utils/url";
 
 type TrendData = { date: string; count: number }[];
 type TopPost = { postId: string; slug: string; title: string; count: number };
@@ -170,7 +171,7 @@ export function DashboardCharts() {
                     {i + 1}
                   </span>
                   <Link 
-                    href={`/blog/${encodeURIComponent(p.slug)}`}
+                    href={postPath(p.slug)}
                     target="_blank"
                     className="flex-1 truncate text-sm text-primary hover:underline hover:text-accent-600 transition-colors"
                   >

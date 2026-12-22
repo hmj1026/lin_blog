@@ -174,11 +174,13 @@ describe("createRecaptchaVerifier", () => {
 
   it("fails closed with a generic 'provider-error' when fetch rejects (timeout/network)", async () => {
     vi.mocked(fetch).mockRejectedValue(new DOMException("The operation was aborted", "AbortError"));
-    const verifier = createRecaptchaVerifier(config);
+    const warn = vi.fn();
+    const verifier = createRecaptchaVerifier(config, { warn });
 
     const result = await verifier.verify("valid-token");
 
     expect(result).toEqual({ ok: false, reason: "provider-error" });
+    expect(warn).toHaveBeenCalledWith("newsletter.captcha.request_failed", { error: "AbortError" });
   });
 
   it("fails closed with a generic 'provider-error' on a 5xx response", async () => {

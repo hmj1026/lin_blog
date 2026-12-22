@@ -2,6 +2,7 @@ import { MetadataRoute } from "next";
 import { publicEnv } from "@/env.public";
 import { postsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
+import { postPath } from "@/lib/utils/url";
 
 // DB-backed metadata route：比照專案「DB-backed 頁面不在 build 連 DB」慣例改為請求時
 // 產生，避免 build 時被靜態化（docker build 期間 DB 不可達）而把僅含基本頁面的清單
@@ -37,7 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       ...base,
       ...posts.map((post) => ({
-        url: `${baseUrl}/blog/${encodeURIComponent(post.slug)}`,
+        url: `${baseUrl}${postPath(post.slug)}`,
         lastModified: (post.publishedAt ?? post.updatedAt).toISOString(),
         priority: 0.8,
         changeFrequency: "monthly" as const,

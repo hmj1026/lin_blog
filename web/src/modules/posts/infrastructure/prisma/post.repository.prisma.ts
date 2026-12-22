@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { publishTimeReached } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
+import { loadPage } from "@/lib/pagination-utils";
 import { mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
 
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
@@ -125,8 +125,7 @@ export const postRepositoryPrisma: PostRepository = {
   },
 
   async listPublishedPaginated(params) {
-    const { page, pageSize, categorySlug, tag } = params;
-    const skip = (page - 1) * pageSize;
+    const { pageSize, categorySlug, tag } = params;
 
     const where = {
       status: PostStatus.PUBLISHED,
@@ -142,26 +141,21 @@ export const postRepositoryPrisma: PostRepository = {
         : undefined,
     };
 
-    const [data, total] = await Promise.all([
-      prisma.post.findMany({
-        where,
-        select: postListItemSelect,
-        orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-        skip,
-        take: pageSize,
-      }),
-      prisma.post.count({ where }),
-    ]);
+    const { posts, ...pagination } = await loadPage({ page: params.page, pageSize }, async (page) => {
+      const [posts, total] = await Promise.all([
+        prisma.post.findMany({
+          where,
+          select: postListItemSelect,
+          orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.post.count({ where }),
+      ]);
+      return { posts, total };
+    });
 
-    return {
-      data: data.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })),
-      pagination: {
-        page,
-        pageSize,
-        total,
-        totalPages: Math.ceil(total / pageSize),
-      },
-    };
+    return { data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })), pagination };
   },
 
   async search(params) {
@@ -190,7 +184,6 @@ export const postRepositoryPrisma: PostRepository = {
     return posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) }));
   },
   async listForAdmin(params) {
-    const page = Math.max(1, Math.min(params.page, 10_000));
     const pageSize = Math.max(1, Math.min(params.pageSize, 100));
     const query = params.query?.trim();
     const where = {
@@ -212,36 +205,20 @@ export const postRepositoryPrisma: PostRepository = {
           ? { publishedAt: { sort: "desc" as const, nulls: "last" as const } }
           : { updatedAt: "desc" as const };
     const orderBy = [primaryOrderBy, { id: "desc" as const }];
-    // eslint-disable-next-line prefer-const -- posts 在頁碼夾限重查時會被重新指派
-    let [posts, total] = await Promise.all([
-      prisma.post.findMany({
-        where,
-        orderBy,
-        select: postListItemSelect,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      prisma.post.count({ where }),
-    ]);
-    // 請求頁碼可能超過刪除後縮減的總頁數（例如第 2 頁唯一一篇被刪），
-    // 此時以實際最後一頁重查，避免回傳空列表且分頁元件無法導回。
-    let effectivePage = page;
-    const totalPages = computeTotalPages(total, pageSize);
-    const overflowPage = resolveOverflowPage({ itemCount: posts.length, total, page, totalPages });
-    if (overflowPage !== null) {
-      effectivePage = overflowPage;
-      posts = await prisma.post.findMany({
-        where,
-        orderBy,
-        select: postListItemSelect,
-        skip: (effectivePage - 1) * pageSize,
-        take: pageSize,
-      });
-    }
-    return {
-      data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })),
-      pagination: { page: effectivePage, pageSize, total, totalPages },
-    };
+    const { posts, ...pagination } = await loadPage({ page: params.page, pageSize }, async (page) => {
+      const [posts, total] = await Promise.all([
+        prisma.post.findMany({
+          where,
+          orderBy,
+          select: postListItemSelect,
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.post.count({ where }),
+      ]);
+      return { posts, total };
+    });
+    return { data: posts.map((p) => ({ ...p, status: mapPostStatusFromPrisma(p.status) })), pagination };
   },
   async countPublished() {
     return prisma.post.count({

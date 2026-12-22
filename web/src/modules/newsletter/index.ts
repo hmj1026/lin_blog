@@ -77,7 +77,7 @@ function getCaptchaVerifier() {
   NODE_ENV: process.env.NODE_ENV,
 })
   ? createCaptchaTestDoubleVerifier()
-  : createRecaptchaVerifier(getRecaptchaConfig());
+  : createRecaptchaVerifier(getRecaptchaConfig(), { warn: (event, context) => logger.warn(event, context) });
 }
 
 /** 原始寄信設定只存在 server 組合根，解析與診斷共用。 */
@@ -188,6 +188,7 @@ export const newsletterDeliveryUseCases = createNewsletterDispatcher({
   sleep: async (milliseconds) => { await delay(milliseconds); },
   getRuntime: getDeliveryRuntime,
   hashPayload: hashDeliveryPayload,
+  warn: (event, context) => logger.warn(event, context),
 });
 
 /** 管理者測試與準備狀態，不將原始配置交給 UI。 */

@@ -1,5 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 /**
@@ -16,14 +17,6 @@ import { gotoSettled } from "./helpers/streaming";
  * - 既有 raw-html-wide-layout / raw-html-post 測試（ToC、preview 等）不退化，
  *   由 9.9 於同一次 `npx playwright test` 執行中一併涵蓋（見 report）。
  */
-
-type Box = { x: number; y: number; width: number; height: number };
-
-async function stableBoundingBox(locator: ReturnType<Page["locator"]>): Promise<Box> {
-  let box: Box | null = null;
-  await expect.poll(async () => (box = await locator.boundingBox()), { timeout: 15000 }).not.toBeNull();
-  return box!;
-}
 
 const RAW_CONTENT = `<h2>探索 Grid 測試章節</h2>
 <p>驗證探索模組不會限縮這段寬版內容的可用寬度。</p>`;
@@ -105,7 +98,7 @@ test.describe("discovery-raw-post", () => {
       const frame = page.locator("iframe[title='post-content']");
       await frame.waitFor({ state: "attached", timeout: 15000 });
       const frameParent = frame.locator("..");
-      const box = await stableBoundingBox(frameParent);
+      const { box } = await readBoxes({ box: frameParent });
       expect(box.width).toBeGreaterThanOrEqual(1871);
     });
 
@@ -146,14 +139,11 @@ test.describe("discovery-raw-post", () => {
       // 但卡片容器仍對齊同一個 grid row，比較容器才能反映實際的欄位排列。
       const newsletterCard = newsletterHeading.locator("xpath=ancestor::div[contains(@class,'rounded')][1]");
       const popularCard = popularHeading.locator("xpath=ancestor::div[contains(@class,'rounded')][1]");
-      const [newsletterBox, popularBox] = await Promise.all([
-        stableBoundingBox(newsletterCard),
-        stableBoundingBox(popularCard),
-      ]);
+      const boxes = await readBoxes({ newsletter: newsletterCard, popular: popularCard });
       // 多欄 grid：訂閱與熱門卡片並排在同一列，y 幾乎相同（同一 grid row），
       // 而非單欄堆疊時 popular 明顯低於 newsletter。
-      expect(Math.abs(newsletterBox.y - popularBox.y)).toBeLessThanOrEqual(4);
-      expect(popularBox.x).toBeGreaterThan(newsletterBox.x);
+      expect(Math.abs(boxes.newsletter.y - boxes.popular.y)).toBeLessThanOrEqual(4);
+      expect(boxes.popular.x).toBeGreaterThan(boxes.newsletter.x);
     });
   });
 
@@ -170,12 +160,9 @@ test.describe("discovery-raw-post", () => {
       await expect(newsletterHeading).toBeVisible();
       await expect(popularHeading).toBeVisible();
 
-      const [newsletterBox, popularBox] = await Promise.all([
-        stableBoundingBox(newsletterHeading),
-        stableBoundingBox(popularHeading),
-      ]);
+      const boxes = await readBoxes({ newsletter: newsletterHeading, popular: popularHeading });
       // 單欄堆疊：popular 在 newsletter 下方（y 更大），x 相近（同一欄）。
-      expect(popularBox.y).toBeGreaterThan(newsletterBox.y);
+      expect(boxes.popular.y).toBeGreaterThan(boxes.newsletter.y);
 
       const hasNoHorizontalScroll = await page.evaluate(() => {
         const el = document.scrollingElement;

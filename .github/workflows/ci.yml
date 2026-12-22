@@ -118,6 +118,14 @@ jobs:
         run: npm run lint
         working-directory: ./web
 
+      - name: 測試文件與 TODO 規則
+        run: node --test scripts/repo-check.test.mjs
+
+      # 文件寫的檔案路徑、script 與框架版本須與程式相符；TODO 須附議題編號。
+      - name: 檢查文件與 TODO
+        run: npm run check:repo
+        working-directory: ./web
+
   type-check:
     name: Type Check (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
@@ -311,8 +319,15 @@ jobs:
       - name: 測試提交訊息規則
         run: node --test scripts/commit-check.test.mjs
 
-      - name: 檢查提交訊息
-        run: node scripts/commit-check.mjs
+      # 向 API 讀取目前的說明，編輯後重新執行即可通過；觸發事件內是舊內容。
+      - name: 檢查提交訊息與 PR 說明
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          PR_BODY=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""')
+          export PR_BODY
+          node scripts/commit-check.mjs
 
   # 公告會隨時間新增，因此不依賴 detect、也不套用 CI 沿用條件，每次都執行。
   # 例外清單見 scripts/audit-exceptions.json（需附理由、追蹤議題與到期日）。

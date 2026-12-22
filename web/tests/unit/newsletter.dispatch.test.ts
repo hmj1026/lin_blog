@@ -29,10 +29,11 @@ function stack(claims: DispatchClaim[], options: { start?: Date; claimCost?: num
   const send = vi.fn(options.send ?? (async (): Promise<TransactionalEmailSendResult> => ({ status: "sent" })));
   const sleep = vi.fn(async (ms: number) => advance(ms));
   const runtime = { fingerprint: "configuration", sender: { send } } as unknown as DeliveryRuntime;
+  const warn = vi.fn();
   const worker = createNewsletterDispatcher({
-    repo, now: () => now, createId: () => "owner", sleep, hashPayload: () => "hash", getRuntime: async () => options.runtime === null ? null : runtime,
+    warn, repo, now: () => now, createId: () => "owner", sleep, hashPayload: () => "hash", getRuntime: async () => options.runtime === null ? null : runtime,
   });
-  return { worker, repo, send, sleep };
+  return { worker, repo, send, sleep, warn };
 }
 
 describe("Newsletter dispatcher", () => {
@@ -57,9 +58,10 @@ describe("Newsletter dispatcher", () => {
   });
 
   it("treats a thrown send as unknown, never as a failure", async () => {
-    const { worker, repo } = stack([ready()], { send: async () => { throw new Error("socket closed"); } });
+    const { worker, repo, warn } = stack([ready()], { send: async () => { throw new Error("socket closed"); } });
     expect(await worker.run()).toMatchObject({ attempts: 1, unknown: 1, failed: 0 });
     expect(repo.finishAttempt).toHaveBeenCalledWith(expect.objectContaining({ result: { status: "unknown", code: "TRANSPORT_ERROR" } }));
+    expect(warn).toHaveBeenCalledWith("newsletter.dispatch.send_threw", { jobId: expect.any(String), error: "Error" });
   });
 
   it("reports why the queue is idle", async () => {

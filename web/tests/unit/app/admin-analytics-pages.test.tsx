@@ -70,6 +70,9 @@ const mockPostSummary = {
 };
 const mockEvents = {
   total: 150,
+  page: 1,
+  pageSize: 50,
+  totalPages: 3,
   events: [
     {
       id: "ev1",

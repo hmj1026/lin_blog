@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 /** Provides time and scroll samples without coupling the algorithm to Playwright. */
 export type ScrollObservationSource = {
   readScrollY: () => Promise<number>;
@@ -80,4 +82,23 @@ export const observeStableScrollWindow = async (
   }
 
   return lastY;
+};
+
+/**
+ * Adapts a Playwright page to the deterministic scroll-observation algorithm.
+ */
+export const pageScrollSource = (page: Page): ScrollObservationSource => ({
+  readScrollY: () => page.evaluate(() => window.scrollY),
+  wait: (milliseconds) => page.waitForTimeout(milliseconds),
+  now: () => Date.now(),
+});
+
+/** Waits for actionability-driven scrolling to stop without requiring new movement. */
+export const waitForCurrentScrollToSettle = async (page: Page): Promise<number> => {
+  const source = pageScrollSource(page);
+  const currentY = await source.readScrollY();
+  return waitForScrollSettled(source, {
+    movedFrom: currentY,
+    movementThreshold: 0,
+  });
 };

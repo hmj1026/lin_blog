@@ -9,6 +9,8 @@ export function createNewsletterDispatcher(deps: {
   sleep: (milliseconds: number) => Promise<void>;
   getRuntime: () => Promise<DeliveryRuntime | null>;
   hashPayload: (message: TransactionalEmailMessage) => string;
+  /** 記錄寄信元件拋出的例外；不得包含 Email 或信件內容。 */
+  warn: (event: string, context: Readonly<Record<string, string>>) => void;
 }) {
   return {
     /** 最近執行結果及工作數量，只回傳不含個資的資料。 */
@@ -53,7 +55,10 @@ export function createNewsletterDispatcher(deps: {
           // 此處是唯一 provider 呼叫；DB startNext 已把工作標成 in-flight 並保存預留。
           let sent;
           try { sent = await runtime.sender.send(claimed.message, { idempotencyKey: claimed.idempotencyKey }); }
-          catch { sent = { status: "unknown" as const, code: "TRANSPORT_ERROR" as const }; }
+          catch (error) {
+            deps.warn("newsletter.dispatch.send_threw", { jobId: claimed.jobId, error: error instanceof Error ? error.name : "UNKNOWN" });
+            sent = { status: "unknown" as const, code: "TRANSPORT_ERROR" as const };
+          }
           await deps.repo.finishAttempt({ owner, jobId: claimed.jobId, now: deps.now(), fingerprint: runtime.fingerprint, result: sent });
           if (sent.status === "sent") result.accepted++;
           else if (sent.status === "unknown") result.unknown++;
