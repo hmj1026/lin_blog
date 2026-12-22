@@ -3,6 +3,14 @@
 ## Purpose
 定義系統測試覆蓋需求，包括 Zod 驗證 schema、API 工具函數、Use Cases、以及 E2E 測試的規格與場景。
 ## Requirements
+### Requirement: Vitest 單元測試環境
+Vitest SHALL 保持檔案隔離，排除整合測試與 E2E 目錄。兩個 project SHALL 共用根設定的 V8 覆蓋率排除清單，合併計算行、函式、分支與敘述覆蓋率，各項至少 70%。
+
+#### Scenario: 依副檔名分流
+- **WHEN** 執行完整單元測試
+- **THEN** 每個測試檔只執行一次，`.test.ts` 與 `.spec.ts` 使用 node，`.test.tsx` 與 `.spec.tsx` 使用 dom（jsdom）
+- **AND** 共用環境變數，只有 dom 載入 jest-dom 與 React Testing Library 的清理程序
+
 ### Requirement: Validation Schema Unit Tests
 The system SHALL have unit tests for all Zod validation schemas in `lib/validations/`.
 
