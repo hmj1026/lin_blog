@@ -1,27 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { LocalStorageAdapter } from "@/modules/media/infrastructure/storage/local.adapter";
 import { StorageError } from "@/modules/media/infrastructure/storage/adapter.interface";
-import fs from "fs";
-import fsp from "fs/promises";
+import * as fs from "fs";
+import * as fsp from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
 
 vi.mock("fs", () => ({
-  default: {
-    createReadStream: vi.fn(),
-    existsSync: vi.fn(),
-  },
   createReadStream: vi.fn(),
   existsSync: vi.fn(),
 }));
 
 vi.mock("fs/promises", () => ({
-  default: {
-    mkdir: vi.fn(),
-    writeFile: vi.fn(),
-    unlink: vi.fn(),
-    stat: vi.fn(),
-  },
   mkdir: vi.fn(),
   writeFile: vi.fn(),
   unlink: vi.fn(),

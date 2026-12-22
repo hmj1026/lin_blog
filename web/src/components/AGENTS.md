@@ -1,7 +1,7 @@
 # COMPONENTS KNOWLEDGE BASE
 
 ## OVERVIEW
-Next.js 15 UI components for Lin Blog.
+Next.js 16 UI components for Lin Blog.
 Tech: Tailwind CSS, CVA, Lucide React.
 Focus: Clean separation of Admin and Public layers.
 

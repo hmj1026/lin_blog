@@ -170,7 +170,7 @@ export function DashboardCharts() {
                     {i + 1}
                   </span>
                   <Link 
-                    href={`/blog/${p.slug}`}
+                    href={`/blog/${encodeURIComponent(p.slug)}`}
                     target="_blank"
                     className="flex-1 truncate text-sm text-primary hover:underline hover:text-accent-600 transition-colors"
                   >

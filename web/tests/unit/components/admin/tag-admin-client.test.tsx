@@ -19,6 +19,51 @@ describe("TagAdminClient", () => {
     fetchMock.mockReset();
   });
 
+  it("顯示既有異常代稱，修正後可儲存", async () => {
+    const row = { ...mockTags[0], slug: "/舊網址/" };
+    render(<TagAdminClient initialTags={[row]} />);
+    expect(screen.getByText(/網址代稱.*斜線/)).toBeVisible();
+    const save = screen.getByRole("button", { name: "儲存" });
+    await userEvent.click(save);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const input = screen.getByDisplayValue(row.slug);
+    await userEvent.clear(input);
+    await userEvent.type(input, "新網址");
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...row, slug: "新網址" } }) });
+    await userEvent.click(save);
+    expect(fetchMock).toHaveBeenCalledWith("/api/tags/1", expect.objectContaining({
+      method: "PUT", body: expect.stringContaining('"slug":"新網址"'),
+    }));
+  });
+
+  it("只有空白的代稱不可新增", async () => {
+    render(<TagAdminClient initialTags={mockTags} />);
+    await userEvent.type(screen.getByPlaceholderText("名稱（例如：Growth）"), "Vue");
+    await userEvent.type(screen.getByPlaceholderText("slug（例如：growth）"), "   ");
+    expect(screen.getByRole("button", { name: "新增" })).toBeDisabled();
+  });
+
+  it("新增時送出去除首尾空白的代稱", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...mockTags[0], id: "4", slug: "vue", name: "Vue" } }) });
+    render(<TagAdminClient initialTags={mockTags} />);
+    await userEvent.type(screen.getByPlaceholderText("名稱（例如：Growth）"), "Vue");
+    await userEvent.type(screen.getByPlaceholderText("slug（例如：growth）"), " vue ");
+    await userEvent.click(screen.getByRole("button", { name: "新增" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/tags", expect.objectContaining({
+      method: "POST", body: expect.stringContaining('"slug":"vue"'),
+    }));
+  });
+
+  it("儲存時送出去除首尾空白的代稱", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: mockTags[0] }) });
+    render(<TagAdminClient initialTags={[{ ...mockTags[0], slug: " react " }]} />);
+    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/tags/1", expect.objectContaining({
+      method: "PUT", body: expect.stringContaining('"slug":"react"'),
+    }));
+  });
+
   it("renders tags", () => {
     render(<TagAdminClient initialTags={mockTags} />);
     expect(screen.getByDisplayValue("React")).toBeInTheDocument();

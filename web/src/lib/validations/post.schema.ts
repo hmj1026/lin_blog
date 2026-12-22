@@ -1,3 +1,4 @@
+import { slugSchema } from "./slug.schema";
 import { PostStatus } from "@prisma/client";
 import { z } from "zod";
 
@@ -6,7 +7,7 @@ import { z } from "zod";
  * 定義了文章的核心欄位與驗證規則
  */
 export const postSchema = z.object({
-  slug: z.string().min(1),
+  slug: slugSchema,
   title: z.string().min(1),
   excerpt: z.string().min(1),
   content: z.string().min(1),
@@ -31,7 +32,7 @@ export const postSchema = z.object({
  * API 專用 schema：publishedAt 接受 ISO 字串或 null
  */
 export const postApiSchema = z.object({
-  slug: z.string().min(1, "Slug 不能為空"),
+  slug: slugSchema,
   title: z.string().min(1, "標題不能為空"),
   excerpt: z.string().min(1, "摘要不能為空"),
   content: z.string().min(1, "內容不能為空"),
@@ -60,7 +61,9 @@ export type PostApiInput = z.infer<typeof postApiSchema>;
  * 非布林值會產生 validation error（而非被 truthy/falsy 靜默 coercion），符合匯入規格。
  */
 export const importPostSchema = z.object({
-  slug: z.string().min(1, "slug 不能為空"),
+  slug: slugSchema,
+  categories: z.array(slugSchema).optional(),
+  tags: z.array(slugSchema).optional(),
   title: z.string().min(1, "標題不能為空"),
   excerpt: z.string().min(1, "摘要不能為空"),
   content: z.string().min(1, "內容不能為空"),

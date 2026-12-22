@@ -47,7 +47,7 @@ export default async function PostPage({ params }: PostPageProps) {
   const isRawHtmlPost = strategy === "iframe";
   const analyticsSource: "frontend" | "preview" = allowDraft || post.status !== "PUBLISHED" ? "preview" : "frontend";
   const siteUrl = getSiteUrl();
-  const postUrl = `${siteUrl}/blog/${post.slug}`;
+  const postUrl = `${siteUrl}/blog/${encodeURIComponent(post.slug)}`;
 
   return (
     <>
@@ -212,7 +212,7 @@ export async function generateMetadata({ params }: PostPageProps) {
 
   const siteName = siteDisplayName(settings?.siteName);
   const siteUrl = getSiteUrl();
-  const postUrl = `${siteUrl}/blog/${postView.slug}`;
+  const postUrl = `${siteUrl}/blog/${encodeURIComponent(postView.slug)}`;
   const title = postView.seo.title;
   const description = postView.seo.description;
   const image = postView.seo.ogImage || `${siteUrl}/og-default.jpg`;

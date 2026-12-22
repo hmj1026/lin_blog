@@ -9,6 +9,8 @@ const nextConfig = {
   typedRoutes: true,
   // 不讓 `next dev` 自動改寫 AGENTS.md：代理規範由本專案自行維護
   agentRules: false,
+  // 開發指示器固定在視窗左下角，會隨捲動位置進入 E2E 的截圖範圍；只在 E2E 隱藏
+  ...(process.env.E2E_HIDE_DEV_INDICATOR === "1" ? { devIndicators: false } : {}),
   // 明確指定 workspace root 為 web/ 目錄本身，避免多 lockfile（例如
   // /home/paul/package-lock.json）造成 Next.js 誤判 root，並確保與 Docker
   // build（context: ./web，容器內僅有單一 lockfile）推斷出的 root 一致，

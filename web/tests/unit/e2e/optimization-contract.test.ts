@@ -17,17 +17,31 @@ describe("optimized E2E execution contract", () => {
   it("uses the Node.js 24 Playwright cache action", () => {
     const workflow = readRepoFile(".github/workflows/e2e.yml");
 
-    expect(workflow).toContain("uses: actions/cache@v5");
-    expect(workflow).not.toContain("uses: actions/cache@v4");
+    // 固定到 commit SHA 後，以版本註記確認仍是 v5（Node.js 24），且沒有其他主版本
+    const cacheUses = workflow.match(/uses: actions\/cache@.*/g) ?? [];
+
+    expect(cacheUses).not.toHaveLength(0);
+    for (const line of cacheUses) {
+      expect(line).toMatch(/@[a-f0-9]{40} # v5\.\d+\.\d+$/);
+    }
   });
 
   it("bounds and retries Chromium OS dependency installation", () => {
     const workflow = readRepoFile(".github/workflows/e2e.yml");
 
-    expect(workflow).toContain("npx playwright install-deps --dry-run chromium");
+    // --dry-run 只列印命令並一律成功，用它當條件會略過安裝，使中文變成空白方框。
+    expect(workflow).not.toContain("install-deps --dry-run");
+    expect(workflow).toContain("fc-list :lang=zh");
     expect(workflow).toContain("for attempt in 1 2");
     expect(workflow).toContain(
       "timeout --kill-after=10s 180s npx playwright install-deps chromium",
+    );
+  });
+
+  it("hides the Next.js dev indicator only in E2E runs", () => {
+    expect(readWebFile("playwright.config.ts")).toContain('E2E_HIDE_DEV_INDICATOR: "1"');
+    expect(readWebFile("next.config.mjs")).toContain(
+      'process.env.E2E_HIDE_DEV_INDICATOR === "1" ? { devIndicators: false } : {}',
     );
   });
 

@@ -1,0 +1,16 @@
+[
+  {
+    "package": "zod",
+    "advisory": "GHSA-mrhx-c7xc-m3w5",
+    "reason": "修補版為 zod 4.6.6（主要版本），排定於 issue #81 階段 4 單獨評估與遷移",
+    "issue": 81,
+    "expires": "2027-03-31"
+  },
+  {
+    "package": "parse5",
+    "advisory": "GHSA-wp8c-jm64-5g84",
+    "reason": "經 cheerio 引入，修補版 parse5 8.1.1 需等待 cheerio 上游更新（issue #81 階段 4）",
+    "issue": 81,
+    "expires": "2027-03-31"
+  }
+]
