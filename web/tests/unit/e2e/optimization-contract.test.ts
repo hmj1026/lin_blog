@@ -29,10 +29,19 @@ describe("optimized E2E execution contract", () => {
   it("bounds and retries Chromium OS dependency installation", () => {
     const workflow = readRepoFile(".github/workflows/e2e.yml");
 
-    expect(workflow).toContain("npx playwright install-deps --dry-run chromium");
+    // --dry-run 只列印命令並一律成功，用它當條件會略過安裝，使中文變成空白方框。
+    expect(workflow).not.toContain("install-deps --dry-run");
+    expect(workflow).toContain("fc-list :lang=zh");
     expect(workflow).toContain("for attempt in 1 2");
     expect(workflow).toContain(
       "timeout --kill-after=10s 180s npx playwright install-deps chromium",
+    );
+  });
+
+  it("hides the Next.js dev indicator only in E2E runs", () => {
+    expect(readWebFile("playwright.config.ts")).toContain('E2E_HIDE_DEV_INDICATOR: "1"');
+    expect(readWebFile("next.config.mjs")).toContain(
+      'process.env.E2E_HIDE_DEV_INDICATOR === "1" ? { devIndicators: false } : {}',
     );
   });
 

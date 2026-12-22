@@ -233,8 +233,8 @@ runner-minutes 比較。
 ### Requirement: E2E Browser Cache and Redundant Build Removal
 
 E2E workflow SHALL 以 lockfile 中實際解析的 Playwright 版本建立 browser binary
-cache key。每個 runner SHALL 準備 Chromium 所需的 OS dependencies；cache miss
-時才下載 Chromium binary。確認 `npm run build` 不為 E2E 的 migration、seed 或
+cache key。每個 runner SHALL 實際安裝 Chromium 所需的 OS dependencies，並確認
+中文字型可用，缺少時 SHALL 失敗；cache miss 時才下載 Chromium binary。確認 `npm run build` 不為 E2E 的 migration、seed 或
 `next dev` 提供必要產物後，E2E job SHALL NOT 保留該步驟；production build
 驗證由 `ci.yml` 的 build job 提供。
 

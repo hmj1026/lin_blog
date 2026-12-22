@@ -85,6 +85,8 @@ export default defineConfig({
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(path.resolve(__dirname, "tests/e2e/helpers/newsletter-provider.cjs"))}`.trim(),
       NEWSLETTER_E2E_CAPTURE_FILE: NEWSLETTER_CAPTURE_PATH,
       CRON_SECRET: "newsletter-e2e-controlled-cron-secret",
+      // 見 next.config.mjs：避免開發指示器進入視覺基準截圖
+      E2E_HIDE_DEV_INDICATOR: "1",
       NEXT_PUBLIC_GA_ID: "G-TEST123",
       NEXT_PUBLIC_GTM_ID: "GTM-TEST123",
       NEXT_PUBLIC_FB_PIXEL_ID: "1234567890",
