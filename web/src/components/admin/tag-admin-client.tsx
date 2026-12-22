@@ -191,7 +191,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                 </td>
                 <td className="px-4 py-3">{row.postCount} 篇文章</td>
                 <td className="px-4 py-3">
-                  {showTrash ? <Button type="button" size="sm" onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="flex flex-wrap items-center gap-2">
+                  {showTrash ? <Button type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
                       儲存
                     </Button>

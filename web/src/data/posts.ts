@@ -52,7 +52,7 @@ export const posts: Post[] = [
     excerpt:
       "從行長、字級到行距，每個細節都影響閱讀節奏。這份指南示範如何運用留白、強調色與圖文節奏，讓文章更耐讀。",
     category: "設計",
-    tags: ["UI/UX", "排版", "Design System"],
+    tags: ["UI-UX", "排版", "Design System"],
     date: "2024-07-03",
     readingTime: "6 分鐘",
     author: { name: "張葳妮", title: "產品設計師", initials: "WN", tone: "teal" },

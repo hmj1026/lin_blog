@@ -8,7 +8,7 @@
 
 ## 1. 開發環境設定
 
-專案採單一 Next.js 15 應用，所有程式碼位於 `web/`（不使用 npm workspaces）。**所有 `npm`／`npx`／`prisma` 指令都必須在 `web/` 目錄下執行。**
+專案採單一 Next.js 16 應用，所有程式碼位於 `web/`（不使用 npm workspaces）。**所有 `npm`／`npx`／`prisma` 指令都必須在 `web/` 目錄下執行。**
 
 ```bash
 # 1. clone 專案
@@ -50,7 +50,7 @@ npm run dev   # http://localhost:3000
 4. **Refactor**：在測試維持綠燈的前提下優化程式碼。
 5. **Commit**：小步提交，訊息需說明「為什麼」（見第 4 節）。
 
-在提交前，於 `web/` 目錄下執行以下指令（等同 CI 的 pre-commit gate）：
+在提交前，於 `web/` 目錄下執行以下指令（沒有 git hook 會自動執行，CI 會再檢查一次）：
 
 ```bash
 cd web

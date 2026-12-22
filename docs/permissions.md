@@ -72,8 +72,8 @@ Lin Blog 採用嚴格的後端權限控制，遵循以下原則：
 
 ## 5. 代碼實作與驗證機制
 
-### A. Next.js 路由層保護 (Middleware)
-在 `web/src/middleware.ts` 中，會解密 JWT Session 並進行路由過濾。如果使用者造訪 `/admin/*` 但其角色不具備 `admin:access`，Middleware 會直接返回 403 錯誤頁面，或跳轉至 `/login`。
+### A. 後台頁面保護
+分成兩層：`web/src/proxy.ts` 只確認 `/admin/*` 的請求已登入，未登入時導向 `/login`；角色是否具備 `admin:access` 由後台版面 `web/src/app/(admin)/layout.tsx` 檢查，不具備時同樣導向 `/login`。
 
 ### B. API 路由層保護 (`requirePermission`)
 後台的 API 路由統一在進入控制器前進行權限校驗。範例如下：
