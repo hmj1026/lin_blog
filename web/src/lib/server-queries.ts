@@ -10,6 +10,8 @@ import { securityAdminUseCases } from "@/modules/security-admin";
 import { discoveryUseCases } from "@/modules/discovery";
 import type { PublicPostSummary } from "@/modules/discovery";
 import {
+  getNewsletterAcquisitionState,
+  getNewsletterManagementState,
   newsletterAdministration,
   newsletterBackfillBatch,
   newsletterBackfillPreview,
@@ -324,11 +326,14 @@ export const discoveryQueries = {
 };
 
 // --- Newsletter read queries (per-request dedupe) ---
+const getAcquisitionState = cacheFn(async () => getNewsletterAcquisitionState(await getNewsletterSettings()));
+const getManagementState = cacheFn(async () => getNewsletterManagementState(await getNewsletterSettings()));
 const listSubscribers = cacheByObject(
   (params: { search?: string; status?: string; page?: number; pageSize?: number }) =>
     newsletterUseCases.listSubscribers(params)
 );
-const countSubscriberSummary = cacheFn(() => newsletterUseCases.countSubscriberSummary());
+const countSubscribersByStatus = cacheFn(() => newsletterUseCases.countSubscribersByStatus());
+const countSubscriberGrowth = cacheFn(() => newsletterUseCases.countSubscriberGrowth());
 const getAdministrationStatus = cacheFn(() => newsletterAdministration.getStatus());
 const getDeliveryStatus = cacheFn(() => newsletterDeliveryUseCases.getStatus());
 const listRecoveryItems = cacheFn(() => newsletterRecovery.list());
@@ -337,12 +342,17 @@ const getBackfillBatch = cacheFn((id: string) => newsletterBackfillBatch.get(id)
 const listBackfillBatches = cacheFn(() => newsletterBackfillBatch.list());
 
 /**
- * Newsletter read queries (per-request dedupe)。後台唯讀訂閱者名單，
- * 只回傳安全 DTO（id/name/email/createdAt），受 `subscribers:view` 權限保護。
+ * Newsletter read queries (per-request dedupe)。
+ *
+ * `getAcquisitionState`／`getManagementState` 供公開頁使用，不含訂閱者資料；
+ * 其餘為後台唯讀查詢，只回傳安全 DTO，呼叫端須先檢查 `subscribers:view` 權限。
  */
 export const newsletterQueries = {
+  getAcquisitionState,
+  getManagementState,
   listSubscribers,
-  countSubscriberSummary,
+  countSubscribersByStatus,
+  countSubscriberGrowth,
   getAdministrationStatus,
   getDeliveryStatus,
   listRecoveryItems,

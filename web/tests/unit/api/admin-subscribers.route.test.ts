@@ -15,7 +15,8 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/server-queries", () => ({
   newsletterQueries: {
     listSubscribers: vi.fn(),
-    countSubscriberSummary: vi.fn(),
+    countSubscribersByStatus: vi.fn(),
+    countSubscriberGrowth: vi.fn(),
   },
 }));
 
@@ -34,10 +35,8 @@ function makeRequest(query = "") {
 describe("GET /api/admin/subscribers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (newsletterQueries.countSubscriberSummary as any).mockResolvedValue({
-      counts: { PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 },
-      growth: { last7Days: 1, last30Days: 2 },
-    });
+    (newsletterQueries.countSubscribersByStatus as any).mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
+    (newsletterQueries.countSubscriberGrowth as any).mockResolvedValue({ last7Days: 1, last30Days: 2 });
   });
 
   it("requires the subscribers:view permission before reading any data", async () => {

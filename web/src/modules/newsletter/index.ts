@@ -104,17 +104,25 @@ async function resolveCurrentAcquisitionRuntime() {
   };
 }
 
-/** 公開收集狀態與保存天數來自同一次設定讀取；可收集時另區分即時寄信與延後確認。 */
-export async function getNewsletterAcquisitionState(): Promise<{ state: "hidden" | "available" | "deferred" | "unavailable"; retentionDays: number }> {
-  const { collectionEnabled, retentionDays, email } = await resolveCurrentAcquisitionRuntime();
-  if (!collectionEnabled) return { state: "hidden", retentionDays };
+/** 判斷公開狀態所需的設定；由 server query 層讀取後傳入，讓同一 request 共用一次讀取。 */
+type NewsletterPublicSettings = Readonly<{
+  showNewsletter: boolean;
+  newsletterEmailEnabled: boolean;
+  newsletterRetentionDays: number;
+}>;
+
+/** 公開收集狀態與保存天數來自同一份設定；可收集時另區分即時寄信與延後確認。 */
+export function getNewsletterAcquisitionState(settings: NewsletterPublicSettings): { state: "hidden" | "available" | "deferred" | "unavailable"; retentionDays: number } {
+  const retentionDays = settings.newsletterRetentionDays;
+  if (!settings.showNewsletter) return { state: "hidden", retentionDays };
   if (!getRecaptchaConfig()) return { state: "unavailable", retentionDays };
+  const email = resolveProductionNewsletterConfig(settings.newsletterEmailEnabled);
   return { state: email.available ? "available" : "deferred", retentionDays };
 }
 
 /** 新管理信申請需要寄信就緒；有效既有憑證不依賴此狀態。 */
-export async function getNewsletterManagementState(): Promise<"hidden" | "available" | "unavailable"> {
-  const { state } = await getNewsletterAcquisitionState();
+export function getNewsletterManagementState(settings: NewsletterPublicSettings): "hidden" | "available" | "unavailable" {
+  const { state } = getNewsletterAcquisitionState(settings);
   return state === "deferred" ? "unavailable" : state;
 }
 

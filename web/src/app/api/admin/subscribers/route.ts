@@ -2,13 +2,13 @@ import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
 import { privateNoStore } from "@/lib/server/private-no-store";
+import { DEFAULT_SUBSCRIBER_PAGE_SIZE } from "@/modules/newsletter/client";
 import { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-/** 後台名單分頁預設值；上限由 newsletter use case 的 clamp 邏輯統一把關（SSOT） */
+/** 後台名單預設頁碼；每頁筆數與上限由 newsletter application 統一定義（SSOT） */
 const DEFAULT_PAGE = 1;
-const DEFAULT_PAGE_SIZE = 20;
 /** 搜尋字串長度上限，避免以超長字串探測/施壓底層查詢 */
 const MAX_SEARCH_LENGTH = 200;
 
@@ -34,11 +34,12 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("q")?.trim().slice(0, MAX_SEARCH_LENGTH) || undefined;
     const status = searchParams.get("status")?.trim() || undefined;
     const page = parsePositiveInt(searchParams.get("page"), DEFAULT_PAGE);
-    const pageSize = parsePositiveInt(searchParams.get("pageSize"), DEFAULT_PAGE_SIZE);
+    const pageSize = parsePositiveInt(searchParams.get("pageSize"), DEFAULT_SUBSCRIBER_PAGE_SIZE);
 
-    const [result, summary] = await Promise.all([
+    const [result, counts, growth] = await Promise.all([
       newsletterQueries.listSubscribers({ search, status, page, pageSize }),
-      newsletterQueries.countSubscriberSummary(),
+      newsletterQueries.countSubscribersByStatus(),
+      newsletterQueries.countSubscriberGrowth(),
     ]);
 
     // 回傳 use case 實際生效（已夾限）的 page / pageSize，而非使用者請求的原始值，
@@ -50,8 +51,8 @@ export async function GET(request: NextRequest) {
         page: result.page,
         pageSize: result.pageSize,
         status: result.status,
-        counts: summary.counts,
-        growth: summary.growth,
+        counts,
+        growth,
       })
     );
   } catch {

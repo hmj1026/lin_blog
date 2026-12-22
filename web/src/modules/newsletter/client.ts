@@ -1,5 +1,5 @@
 /**
- * Newsletter 模組的 client-safe 公開介面：僅限純 domain 驗證邏輯。
+ * Newsletter 模組的 client-safe 公開介面：僅限純 domain 驗證邏輯與共用常數。
  *
  * 「use client」元件需要與伺服器共用同一份驗證規則（SSOT）時，
  * 一律從本 barrel 匯入；本檔案 MUST NOT 匯入 server-only、Prisma
@@ -24,3 +24,5 @@ export type {
 export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "./domain/request-policy";
 
 export { validateNewsletterBudgets } from "./domain/delivery-policy";
+
+export { DEFAULT_SUBSCRIBER_PAGE_SIZE } from "./application/subscriber-query-actions";

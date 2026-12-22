@@ -1,15 +1,10 @@
-import { Buffer } from "node:buffer";
 import { describe, expect, it, vi } from "vitest";
 import { createNewsletterUseCases } from "@/modules/newsletter/application/use-cases";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION, type SubscriberStatus } from "@/modules/newsletter/domain";
-import {
-  createNewsletterCredentialService,
-  type NewsletterCredential,
-  type NewsletterCredentialPurpose,
-} from "@/modules/newsletter/infrastructure/credentials/newsletter-credential";
+import type { NewsletterCredential, NewsletterCredentialPurpose } from "@/modules/newsletter/application/ports";
+import { createFakeNewsletterCredentialService } from "@/test/fakes/newsletter-credential-service";
 
 const NOW = new Date("2026-09-05T12:00:00.000Z");
-const SECRET = "test-secret-with-at-least-32-characters";
 
 type LifecycleRecord = {
   request?: import("@/modules/newsletter/application/ports").SubscriptionRequest | null;
@@ -28,13 +23,8 @@ type LifecycleRecord = {
 
 type Mutation<T> = { record: LifecycleRecord; result: T; deliveryRequest?: { purpose: string; requestedAt: Date } };
 
-function credentialService(now: Date, nonces: readonly number[] = [7]) {
-  let index = 0;
-  return createNewsletterCredentialService({
-    secret: SECRET,
-    now: () => now,
-    randomBytes: () => Buffer.alloc(32, nonces[index++] ?? nonces.at(-1) ?? 7),
-  });
+function credentialService(now: Date) {
+  return createFakeNewsletterCredentialService(() => now);
 }
 
 function record(status: SubscriberStatus, overrides: Partial<LifecycleRecord> = {}): LifecycleRecord {
@@ -111,7 +101,6 @@ function setup(options: {
   available?: boolean;
   emailAvailable?: boolean;
   retentionDays?: number;
-  nonces?: readonly number[];
   listRepo?: Record<string, unknown>;
   retentionRepo?: import("@/modules/newsletter/application/ports").SubscriberRetentionRepository;
   deliveryReady?: boolean;
@@ -119,7 +108,7 @@ function setup(options: {
   const events: string[] = [];
   const now = options.now ?? NOW;
   const repository = createTransactionRepository(options.initial ?? null, events);
-  const credentials = credentialService(now, options.nonces);
+  const credentials = credentialService(now);
   const useCases = createNewsletterUseCases({
     writeRepo: repository as never,
     captchaVerifier: {
@@ -306,7 +295,7 @@ describe("Newsletter subscribe use case", () => {
     const issuedAt = new Date(NOW.getTime() - 25 * 60 * 60 * 1000);
     const issued = credentialService(issuedAt).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
     const initial = record("PENDING", { confirmationCredential: issued.credential });
-    const { useCases, repository } = setup({ initial, nonces: [8] });
+    const { useCases, repository } = setup({ initial });
 
     const result = await useCases.subscribe(REQUEST);
 
@@ -463,17 +452,18 @@ describe("Newsletter admin queries", () => {
     expect(list).toHaveBeenCalledWith({ search: "reader", status: "CONFIRMED", page: 1, pageSize: 50 });
   });
 
-  it("returns per-status counts and confirmedAt growth aggregates", async () => {
+  it("returns totals for every lifecycle status", async () => {
     const countByStatus = vi.fn().mockResolvedValue({ PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 });
-    const countGrowth = vi.fn().mockResolvedValue({ last7Days: 1, last30Days: 2 });
-    const { useCases } = setup({
-      listRepo: { list: vi.fn(), countByStatus, countGrowth },
-    });
+    const { useCases } = setup({ listRepo: { countByStatus } });
 
-    expect(await useCases.countSubscriberSummary(NOW)).toEqual({
-      counts: { PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 },
-      growth: { last7Days: 1, last30Days: 2 },
-    });
+    expect(await useCases.countSubscribersByStatus()).toEqual({ PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 });
+  });
+
+  it("limits growth to 7/30-day windows and the current consent version", async () => {
+    const countGrowth = vi.fn().mockResolvedValue({ last7Days: 1, last30Days: 2 });
+    const { useCases } = setup({ listRepo: { countGrowth } });
+
+    expect(await useCases.countSubscriberGrowth()).toEqual({ last7Days: 1, last30Days: 2 });
     expect(countGrowth).toHaveBeenCalledWith({
       since7Days: new Date("2026-08-29T12:00:00.000Z"),
       since30Days: new Date("2026-08-06T12:00:00.000Z"),

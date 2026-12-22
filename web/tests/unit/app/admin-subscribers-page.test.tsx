@@ -25,7 +25,8 @@ vi.mock("@/components/admin/subscriber-list-client", () => ({
 vi.mock("@/lib/server-queries", () => ({
   newsletterQueries: {
     listSubscribers: vi.fn(),
-    countSubscriberSummary: vi.fn(),
+    countSubscribersByStatus: vi.fn(),
+    countSubscriberGrowth: vi.fn(),
     getAdministrationStatus: vi.fn(async () => null),
     getDeliveryStatus: vi.fn(async () => ({ counts: {}, worker: null })),
     listRecoveryItems: vi.fn(async () => []),
@@ -46,10 +47,8 @@ describe("Admin Subscribers Page (server gate)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (newsletterQueries.listSubscribers as any).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
-    (newsletterQueries.countSubscriberSummary as any).mockResolvedValue({
-      counts: { PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 },
-      growth: { last7Days: 2, last30Days: 5 },
-    });
+    (newsletterQueries.countSubscribersByStatus as any).mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
+    (newsletterQueries.countSubscriberGrowth as any).mockResolvedValue({ last7Days: 2, last30Days: 5 });
   });
 
   it("renders the subscriber list for an authorized ADMIN session", async () => {
@@ -79,7 +78,8 @@ describe("Admin Subscribers Page (server gate)", () => {
       pageSize: 10,
       status: "PENDING",
     });
-    expect(newsletterQueries.countSubscriberSummary).toHaveBeenCalled();
+    expect(newsletterQueries.countSubscribersByStatus).toHaveBeenCalled();
+    expect(newsletterQueries.countSubscriberGrowth).toHaveBeenCalled();
   });
 
   it("缺少或非法 status 時預設查詢 CONFIRMED", async () => {
