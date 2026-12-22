@@ -30,7 +30,6 @@ function installGrecaptchaStub() {
 }
 
 async function fillValidFormAndVerify(grecaptcha: ReturnType<typeof installGrecaptchaStub>) {
-  fireEvent.change(screen.getByLabelText("姓名"), { target: { value: "Ada" } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
   await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
   // React 19 不再保證外部 callback 的 setState 在下一次 fireEvent 前 flush，
@@ -53,11 +52,33 @@ describe("NewsletterForm", () => {
     vi.unstubAllGlobals();
   });
 
-  it("has visible, programmatically associated labels for name and email", () => {
+  it("discloses deferred consent even when rendered online and remains honest if sending is later disabled", async () => {
+    const grecaptcha = installGrecaptchaStub();
+    fetchMock.mockResolvedValue({ ok: true, status: 202, json: async () => ({ success: true, data: { accepted: true } }) });
+    render(<NewsletterForm deferred={false} />);
+    expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
+    await fillValidFormAndVerify(grecaptcha);
+    fireEvent.click(screen.getByRole("button", { name: "訂閱電子報" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時/));
+  });
+
+  it("explains deferred confirmation before submission and never claims a confirmation was sent", async () => {
+    const grecaptcha = installGrecaptchaStub();
+    fetchMock.mockResolvedValue({ ok: true, status: 202, json: async () => ({ success: true }) });
+    render(<NewsletterForm deferred />);
+    expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
+    expect(screen.getByRole("link", { name: "聯絡本站" })).toHaveAttribute("href", "/#footer-contact");
+    await fillValidFormAndVerify(grecaptcha);
+    fireEvent.click(screen.getByRole("button", { name: "訂閱電子報" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/日後.*確認/));
+    expect(screen.getByRole("status")).not.toHaveTextContent("請查看信箱");
+  });
+
+  it("has a visible, programmatically associated Email label and does not collect a name", () => {
     installGrecaptchaStub();
     render(<NewsletterForm />);
-    expect(screen.getByLabelText("姓名")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.queryByLabelText("姓名")).not.toBeInTheDocument();
   });
 
   it("renders the reCAPTCHA widget via window.grecaptcha.render with the public site key", async () => {
@@ -119,20 +140,20 @@ describe("NewsletterForm", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
-    expect(await screen.findByText("姓名為必填欄位")).toBeInTheDocument();
-    expect(screen.getByLabelText("姓名")).toHaveFocus();
+    expect(await screen.findByText("Email 為必填欄位")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("shows a validation error and moves focus to the email field when only email is invalid", async () => {
+  it("shows a validation error and moves focus to the Email field for malformed input", async () => {
     const grecaptcha = installGrecaptchaStub();
     render(<NewsletterForm />);
     await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
 
-    fireEvent.change(screen.getByLabelText("姓名"), { target: { value: "Ada" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "invalid" } });
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
-    expect(await screen.findByText("Email 為必填欄位")).toBeInTheDocument();
+    expect(await screen.findByText("Email 格式不正確")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -141,9 +162,9 @@ describe("NewsletterForm", () => {
     const grecaptcha = installGrecaptchaStub();
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      status: 200,
+      status: 202,
       headers: new Headers(),
-      json: async () => ({ success: true, data: { status: "subscribed" } }),
+      json: async () => ({ success: true, data: { accepted: true } }),
     });
     render(<NewsletterForm />);
     await fillValidFormAndVerify(grecaptcha);
@@ -154,7 +175,29 @@ describe("NewsletterForm", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/newsletter/subscribe");
     const body = JSON.parse((init as RequestInit).body as string);
-    expect(body).toEqual({ name: "Ada", email: "ada@example.com", captchaToken: "captcha-token" });
+    expect(body).toEqual({ email: "ada@example.com", captchaToken: "captcha-token", retentionDays: 180 });
+  });
+
+  it("reuses the same Email/CAPTCHA form for a non-enumerating management-link request", async () => {
+    const grecaptcha = installGrecaptchaStub();
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 202,
+      headers: new Headers(),
+      json: async () => ({ success: true, data: { accepted: true } }),
+    });
+    render(<NewsletterForm mode="manage" compact />);
+    await fillValidFormAndVerify(grecaptcha);
+
+    fireEvent.click(screen.getByRole("button", { name: "寄送管理連結" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/newsletter/manage-request");
+    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({
+      email: "ada@example.com",
+      captchaToken: "captcha-token",
+    });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/查看信箱中的管理連結/));
   });
 
   it("disables the submit button while the request is pending (no double submit)", async () => {
@@ -173,19 +216,19 @@ describe("NewsletterForm", () => {
 
     resolveFetch({
       ok: true,
-      status: 200,
+      status: 202,
       headers: new Headers(),
-      json: async () => ({ success: true, data: { status: "subscribed" } }),
+      json: async () => ({ success: true, data: { accepted: true } }),
     });
   });
 
-  it("shows the same generic success message for both first-time and already-subscribed results", async () => {
+  it("shows a generic conditional confirmation message without claiming the address was subscribed", async () => {
     const grecaptcha = installGrecaptchaStub();
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      status: 200,
+      status: 202,
       headers: new Headers(),
-      json: async () => ({ success: true, data: { status: "already-subscribed" } }),
+      json: async () => ({ success: true, data: { accepted: true } }),
     });
     render(<NewsletterForm />);
     await fillValidFormAndVerify(grecaptcha);
@@ -195,7 +238,8 @@ describe("NewsletterForm", () => {
     // findByRole 一找到 status 元素就 resolve，抓到的會是「訂閱送出中」的暫態
     // live region，而 toHaveTextContent 不會重試；CI 較慢時該暫態尚未被成功訊息
     // 取代就會誤判失敗。改用 waitFor 輪詢文字內容，與本檔其他狀態斷言一致。
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/感謝訂閱/));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時會安排確認連結/));
+    expect(screen.getByRole("status")).not.toHaveTextContent(/已訂閱|訂閱成功/);
   });
 
   it("shows a generic error (not success) when a 2xx response body is not a success envelope", async () => {
@@ -213,7 +257,7 @@ describe("NewsletterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
-    expect(screen.getByRole("status")).not.toHaveTextContent(/感謝訂閱/);
+    expect(screen.getByRole("status")).not.toHaveTextContent(/寄信服務可用時會安排確認連結/);
   });
 
   it("shows a generic error (not success) when a 2xx response body is not valid JSON", async () => {
@@ -232,7 +276,7 @@ describe("NewsletterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
-    expect(screen.getByRole("status")).not.toHaveTextContent(/感謝訂閱/);
+    expect(screen.getByRole("status")).not.toHaveTextContent(/寄信服務可用時會安排確認連結/);
   });
 
   it("shows a generic recoverable error for a 400/500/502 server response and preserves input values", async () => {
@@ -249,7 +293,6 @@ describe("NewsletterForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
-    expect(screen.getByLabelText("姓名")).toHaveValue("Ada");
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
   });
 
@@ -277,8 +320,7 @@ describe("NewsletterForm", () => {
     grecaptcha.expireToken();
 
     const reverify = await screen.findByRole("button", { name: /重新驗證/ });
-    expect(reverify).toHaveFocus();
-    expect(screen.getByLabelText("姓名")).toHaveValue("Ada");
+    await waitFor(() => expect(reverify).toHaveFocus());
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
 
     fireEvent.click(reverify);
@@ -293,8 +335,7 @@ describe("NewsletterForm", () => {
     grecaptcha.errorToken();
 
     const reverify = await screen.findByRole("button", { name: /重新驗證/ });
-    expect(reverify).toHaveFocus();
-    expect(screen.getByLabelText("姓名")).toHaveValue("Ada");
+    await waitFor(() => expect(reverify).toHaveFocus());
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
 
     fireEvent.click(reverify);
@@ -360,9 +401,9 @@ describe("NewsletterForm", () => {
       vi.resetModules();
       fetchMock.mockResolvedValueOnce({
         ok: true,
-        status: 200,
+        status: 202,
         headers: new Headers(),
-        json: async () => ({ success: true, data: { status: "subscribed" } }),
+        json: async () => ({ success: true, data: { accepted: true } }),
       });
       const { NewsletterForm: Form } = await import("@/components/newsletter-form");
       render(<Form />);
@@ -370,7 +411,6 @@ describe("NewsletterForm", () => {
       expect(screen.getByTestId("recaptcha-stub")).toBeInTheDocument();
       expect(screen.queryByTestId("recaptcha-widget")).not.toBeInTheDocument();
 
-      fireEvent.change(screen.getByLabelText("姓名"), { target: { value: "Ada" } });
       fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } });
       fireEvent.click(screen.getByTestId("recaptcha-stub-token-e2e-pass"));
       fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));

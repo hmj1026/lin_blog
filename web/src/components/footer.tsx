@@ -89,10 +89,16 @@ export async function Footer() {
           </div>
         </div>
       </div>
-      <div className="border-t border-line/70 py-4 text-center text-xs text-base-300 dark:text-base-600">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-line/70 py-4 text-center text-xs text-base-300 dark:text-base-600">
         <span suppressHydrationWarning>
           © {new Date().getFullYear()} {siteName} — {copyrightText}。
         </span>
+        <Link
+          href={"/privacy" as never}
+          className="rounded-sm underline decoration-current/40 underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
+        >
+          隱私權說明
+        </Link>
       </div>
     </footer>
   );

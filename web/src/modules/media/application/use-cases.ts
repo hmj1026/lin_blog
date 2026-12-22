@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import path from "path";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
 import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository } from "./ports";
 import type { UploadVisibility } from "../domain";
 

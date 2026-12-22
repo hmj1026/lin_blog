@@ -3,6 +3,8 @@ import { z } from "zod";
 
 // 允許空字串，轉換為 undefined（用於 local storage 使用相對路徑）
 const optionalUrl = z.string().optional().transform((val) => (val === "" ? undefined : val)).pipe(z.string().url().optional());
+const optionalNonEmptyString = z.string().optional().transform((value) => value?.trim() || undefined);
+const optionalEmail = optionalNonEmptyString.pipe(z.string().email().optional());
 
 const envSchema = z.object({
   // 環境識別
@@ -21,6 +23,10 @@ const envSchema = z.object({
   // reCAPTCHA v2（newsletter 訂閱表單，server-only secret；缺任一值時 adapter fail closed，不阻擋開機/建置）
   RECAPTCHA_SECRET_KEY: z.string().optional(),
   RECAPTCHA_ALLOWED_HOSTNAMES: z.string().optional(),
+
+  // 只供公開隱私頁顯示；無效地址不顯示也不中斷全站載入。
+  // 寄信設定（含此欄）由 newsletter 組合根以原始環境變數交 runtime resolver 嚴格驗證。
+  NEWSLETTER_PRIVACY_EMAIL: optionalEmail.catch(undefined),
 
   // Storage
   STORAGE_PROVIDER: z.enum(["local", "memory", "s3", "r2", "gcs"]).default("local"),
@@ -63,6 +69,7 @@ export const env = envSchema.parse({
   UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
   RECAPTCHA_SECRET_KEY: process.env.RECAPTCHA_SECRET_KEY,
   RECAPTCHA_ALLOWED_HOSTNAMES: process.env.RECAPTCHA_ALLOWED_HOSTNAMES,
+  NEWSLETTER_PRIVACY_EMAIL: process.env.NEWSLETTER_PRIVACY_EMAIL,
   // Storage
   STORAGE_PROVIDER: process.env.STORAGE_PROVIDER,
   STORAGE_LOCAL_ROOT_DIR: process.env.STORAGE_LOCAL_ROOT_DIR,

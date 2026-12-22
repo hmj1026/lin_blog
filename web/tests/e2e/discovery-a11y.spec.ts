@@ -31,11 +31,11 @@ import { gotoSettled } from "./helpers/streaming";
 async function gotoAndWaitHydrated(page: Page, path: string) {
   await gotoSettled(page, path);
   if (path.startsWith("/blog/")) {
-    for (const label of ["站內搜尋", "姓名", "Email"]) {
+    for (const label of ["站內搜尋", "Email"]) {
       await expect(page.getByLabel(label)).toBeEnabled();
     }
   } else if (path.startsWith("/admin/subscribers")) {
-    await expect(page.getByText(/共 \d+ 位訂閱者/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/共 \d+ 筆已確認紀錄/)).toBeVisible({ timeout: 15000 });
   }
 }
 
@@ -65,11 +65,20 @@ test.describe("discovery-a11y", () => {
     email: `e2e-a11y-subscriber-b-${runId}@example.com`,
   };
   const seededSubscriberEmails: string[] = [subscriberA.email, subscriberB.email];
+  let originalShowNewsletter = false;
 
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await loginAsAdmin(page);
+
+    const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
+    originalShowNewsletter = settings?.showNewsletter ?? false;
+    await prisma.siteSetting.upsert({
+      where: { key: "default" },
+      create: { key: "default", showNewsletter: true },
+      update: { showNewsletter: true },
+    });
 
     const res = await page.request.post("/api/posts", {
       data: {
@@ -85,7 +94,9 @@ test.describe("discovery-a11y", () => {
     });
     expect(res.ok(), `建立宿主文章失敗：${res.status()}`).toBeTruthy();
     for (const { name, email } of [subscriberA, subscriberB]) {
-      await prisma.subscriber.create({ data: { name, email } });
+      await prisma.subscriber.create({
+        data: { name, email, status: "CONFIRMED", confirmedAt: new Date() },
+      });
     }
     // 預熱路由：避免 dev server 首次命中新路由的即時編譯延後 hydration，
     // 造成第一個鍵盤互動落在 React 接手事件之前（見 discovery-normal-post.spec.ts）。
@@ -95,13 +106,17 @@ test.describe("discovery-a11y", () => {
 
   test.afterAll(async () => {
     await prisma.subscriber.deleteMany({ where: { email: { in: seededSubscriberEmails } } });
+    await prisma.siteSetting.update({
+      where: { key: "default" },
+      data: { showNewsletter: originalShowNewsletter },
+    });
     await prisma.$disconnect();
   });
 
   test("搜尋輸入 label 可透過 getByLabel 取得（可程式化關聯）", async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
     await expect(page.getByLabel("站內搜尋")).toBeVisible();
-    await expect(page.getByLabel("姓名")).toBeVisible();
+    await expect(page.getByLabel("姓名")).toHaveCount(0);
     await expect(page.getByLabel("Email")).toBeVisible();
   });
 
@@ -140,7 +155,7 @@ test.describe("discovery-a11y", () => {
     await expect(page.getByLabel("搜尋關鍵字")).toHaveValue("中文 查詢+plus");
   });
 
-  test("鍵盤 Tab 順序：搜尋輸入 → 搜尋按鈕 → 姓名 → Email，且每一步具備可見焦點樣式", async ({ page }) => {
+  test("鍵盤 Tab 順序會經過同意說明連結再到 Email，且每一步具備可見焦點樣式", async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
 
     const searchInput = page.getByLabel("站內搜尋");
@@ -156,13 +171,19 @@ test.describe("discovery-a11y", () => {
     await expect(searchButton).toBeFocused();
     expect(await hasVisibleFocusStyle(searchButton)).toBe(true);
 
+    const emailInput = page.getByLabel("Email");
+    const newsletterCard = emailInput.locator("xpath=ancestor::div[contains(@class,'rounded')][1]");
     await page.keyboard.press("Tab");
-    const nameInput = page.getByLabel("姓名");
-    await expect(nameInput).toBeFocused();
-    expect(await hasVisibleFocusStyle(nameInput)).toBe(true);
+    const privacyLink = newsletterCard.getByRole("link", { name: "隱私權說明" });
+    await expect(privacyLink).toBeFocused();
+    expect(await hasVisibleFocusStyle(privacyLink)).toBe(true);
 
     await page.keyboard.press("Tab");
-    const emailInput = page.getByLabel("Email");
+    const contactLink = newsletterCard.getByRole("link", { name: "聯絡本站" });
+    await expect(contactLink).toBeFocused();
+    expect(await hasVisibleFocusStyle(contactLink)).toBe(true);
+
+    await page.keyboard.press("Tab");
     await expect(emailInput).toBeFocused();
     expect(await hasVisibleFocusStyle(emailInput)).toBe(true);
   });
@@ -175,12 +196,11 @@ test.describe("discovery-a11y", () => {
   test("驗證錯誤後焦點移至第一個無效欄位（可存取名稱可辨識）", async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
     await page.getByRole("button", { name: /訂閱/ }).click();
-    await expect(page.getByLabel("姓名")).toBeFocused();
+    await expect(page.getByLabel("Email")).toBeFocused();
   });
 
   test("CAPTCHA 測試替身重設後鍵盤焦點不受困，仍可 Tab 離開表單", async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await page.getByLabel("姓名").fill("A11y Reader");
     await page.getByLabel("Email").fill(`e2e-a11y-${runId}@example.com`);
     await page.getByTestId("recaptcha-stub-token-e2e-expired").click();
     const resetButton = page.getByTestId("recaptcha-stub-reset");
@@ -214,7 +234,7 @@ test.describe("discovery-a11y", () => {
     await expect(searchInput).toBeFocused();
     await page.keyboard.type("nonexistent-search-term-for-a11y-check");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("找不到符合的訂閱者")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("找不到符合的訂閱紀錄")).toBeVisible({ timeout: 15000 });
 
     await searchInput.fill("");
     await page.keyboard.press("Enter");

@@ -7,12 +7,20 @@
  */
 export {
   validateSubscriberInput,
+  validateOptionalSubscriberName,
   normalizeSubscriberEmail,
+  normalizeSubscriberStatus,
   MAX_SUBSCRIBER_NAME_LENGTH,
   MAX_SUBSCRIBER_EMAIL_LENGTH,
+  NEWSLETTER_CONSENT_NOTICE_VERSION,
 } from "./domain/subscriber";
 export type {
   ValidatedSubscriberInput,
   SubscriberFieldErrors,
   SubscriberValidationResult,
+  OptionalSubscriberNameValidationResult,
 } from "./domain/subscriber";
+
+export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "./domain/request-policy";
+
+export { validateNewsletterBudgets } from "./domain/delivery-policy";

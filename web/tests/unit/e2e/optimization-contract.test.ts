@@ -43,6 +43,14 @@ describe("optimized E2E execution contract", () => {
     expect(config).toContain('screenshot: "only-on-failure"');
   });
 
+  it("always starts isolated E2E servers with the shared database seed command", () => {
+    const config = readWebFile("playwright.config.ts");
+    const noEmailConfig = readWebFile("playwright.newsletter-no-email.config.ts");
+
+    expect(config).toContain("reuseExistingServer: false");
+    expect(noEmailConfig).not.toContain('command: "npm run dev"');
+  });
+
   it("waits for both discovery search inputs before checking interactivity", () => {
     const spec = readWebFile("tests/e2e/discovery-normal-post.spec.ts");
 
@@ -52,7 +60,7 @@ describe("optimized E2E execution contract", () => {
   it("uses client-loaded subscriber data as the admin hydration signal", () => {
     const spec = readWebFile("tests/e2e/discovery-a11y.spec.ts");
 
-    expect(spec).toContain("page.getByText(/共 \\d+ 位訂閱者/)");
+    expect(spec).toContain("page.getByText(/共 \\d+ 筆已確認紀錄/)");
   });
 
   it("contains no permanently skipped image-upload placeholder", () => {

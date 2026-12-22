@@ -1,4 +1,5 @@
-import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { requireSameOrigin } from "@/lib/server/same-origin";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { recordAuditEventSafely, changedFieldNames } from "@/lib/server/audit-safe";
@@ -14,6 +15,15 @@ export async function PUT(request: Request) {
 
   try {
     const data = await request.json();
+    if (Object.hasOwn(data ?? {}, "newsletterEmailEnabled") || Object.hasOwn(data ?? {}, "newsletterRetentionDays")) {
+      return jsonError("請使用訂閱管理設定寄信開關", 400);
+    }
+    if (Object.hasOwn(data ?? {}, "showNewsletter")) {
+      const configureError = await requirePermission("subscribers:configure");
+      if (configureError) return configureError;
+      const originError = requireSameOrigin(request);
+      if (originError) return originError;
+    }
     const updated = await siteSettingsUseCases.updateDefault(data);
     // partial payload 僅含實際變動的欄位，記錄其欄位名讓稽核可辨識修改範圍（僅欄位名，不含值）。
     await recordAuditEventSafely({ action: "settings.updated", resourceType: "site-settings", resourceId: "default", summary: { changedFields: changedFieldNames(data) } });

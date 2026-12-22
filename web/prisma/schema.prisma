@@ -173,6 +173,11 @@ model SiteSetting {
   communityDesc     String?
   // Newsletter (暫時隱藏)
   showNewsletter    Boolean  @default(false)
+  newsletterEmailEnabled Boolean @default(false)
+  newsletterRetentionDays Int @default(180)
+  newsletterDailyLimit Int @default(80)
+  newsletterMonthlyLimit Int @default(2400)
+  newsletterBackfillDailyLimit Int @default(60)
   newsletterTitle   String?
   newsletterDesc    String?
   // Contact (暫時隱藏)
@@ -244,16 +249,121 @@ model PostViewEvent {
   @@index([deletedAt])
 }
 
-// Newsletter 訂閱者。姓名/Email 為必要最小欄位（見 design.md D3 資料最小化）；
-// Email 唯一約束同時作為併發安全邊界。
+// Newsletter 訂閱 aggregate。Email 唯一約束與 credential hash 唯一約束
+// 共同構成公開狀態轉移的併發安全邊界；token 明文不得持久化。
 model Subscriber {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  backfillPreviewMembers          NewsletterBackfillPreviewMember[]
+  deliveryJobs                    NewsletterDeliveryJob[]
+  id                              String           @id @default(cuid())
+  name                            String?
+  email                           String           @unique
+  status                          SubscriberStatus @default(PENDING)
+  requestedAt                     DateTime         @default(now())
+  confirmedAt                     DateTime?
+  lastUnsubscribedAt              DateTime?
+  consentNoticeVersion            String           @default("2026-09-05-v1")
+  requestId                       String?
+  requestSource                   String?
+  requestNoticeVersion            String?
+  requestRetentionDays            Int?
+  requestExpiresAt                DateTime?
+  requestFirstAcceptedAt          DateTime?
+  requestInitialDeliveryId         String?
+  // 舊申請等待寄信就緒才起算保存期；只由 migration 設為 true。
+  retentionHeld                   Boolean          @default(false)
+  confirmationTokenHash           String?          @unique
+  confirmationNonce               String?
+  confirmationIssuedAt            DateTime?
+  confirmationExpiresAt           DateTime?
+  confirmationDeliveryRequestedAt DateTime?
+  managementTokenHash             String?          @unique
+  managementNonce                 String?
+  managementIssuedAt              DateTime?
+  managementExpiresAt             DateTime?
+  managementDeliveryRequestedAt   DateTime?
+  createdAt                       DateTime         @default(now())
+  updatedAt                       DateTime         @updatedAt
 
   @@index([createdAt])
+  @@index([status, requestedAt])
+  @@index([status, requestExpiresAt])
+  @@index([status, confirmedAt])
+  @@index([confirmationExpiresAt])
+  @@index([managementExpiresAt])
+}
+
+enum SubscriberStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+}
+
+enum NewsletterDeliveryStatus {
+  RETRYABLE
+  QUEUED
+  SENDING
+  ACCEPTED
+  FAILED
+  UNKNOWN
+  CANCELLED
+  EXPIRED
+}
+
+model NewsletterDeliveryJob {
+  batchId                  String?
+  batch                    NewsletterBackfillBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  id                       String @id
+  subscriberId             String?
+  subscriber               Subscriber? @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  purpose                  String
+  requestId                String?
+  confirmedAt              DateTime?
+  initialKey               String? @unique
+  status                   NewsletterDeliveryStatus @default(QUEUED)
+  requestedAt              DateTime @default(now())
+  nextAttemptAt            DateTime? @default(now())
+  attempts                 Int @default(0)
+  uncertain                Boolean @default(false)
+  firstAttemptAt           DateTime?
+  lastAttemptAt            DateTime?
+  leaseOwner               String?
+  leaseExpiresAt           DateTime?
+  idempotencyKey           String @unique
+  configurationFingerprint String?
+  payloadFingerprint       String?
+  credentialNonce          String?
+  credentialIssuedAt       DateTime?
+  credentialExpiresAt      DateTime?
+  credentialTokenHash      String?
+  quotaReservedAt          DateTime?
+  errorCode                String?
+  acceptedAt               DateTime?
+  completedAt              DateTime?
+  @@index([batchId, status])
+  @@index([status, nextAttemptAt, requestedAt])
+  @@index([subscriberId, purpose, requestedAt])
+  @@index([completedAt])
+}
+
+model NewsletterQuotaPeriod {
+  id        String @id
+  used      Int @default(0)
+  expiresAt DateTime
+}
+
+model NewsletterWorkerState {
+  id                String @id
+  leaseOwner        String?
+  leaseExpiresAt    DateTime?
+  nextCallAt        DateTime?
+  pausedUntil       DateTime?
+  pauseCode         String?
+  pausedFingerprint String?
+  lastStartedAt     DateTime?
+  lastFinishedAt    DateTime?
+  lastAttempts      Int @default(0)
+  lastAccepted      Int @default(0)
+  lastErrorCode     String?
 }
 
 enum PostStatus {
@@ -273,4 +383,47 @@ enum DeviceType {
   TABLET
   BOT
   OTHER
+}
+
+// 僅保存伺服器預覽快照，不是可執行批次。
+model NewsletterBackfillPreview {
+  id String @id
+  version String
+  cutoff DateTime
+  expiresAt DateTime
+  counts Json
+  filters Json
+  batch NewsletterBackfillBatch?
+  members NewsletterBackfillPreviewMember[]
+  @@index([expiresAt])
+}
+
+model NewsletterBackfillPreviewMember {
+  previewId String
+  subscriberId String
+  requestId String
+  preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Cascade)
+  subscriber Subscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  @@id([previewId, subscriberId])
+  @@index([subscriberId])
+}
+
+// 批次只保留操作者與 aggregate；候選個資仍由 Subscriber retention 管理。
+model NewsletterBackfillBatch {
+  id String @id
+  previewId String @unique
+  preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Restrict)
+  actorId String
+  lastActorId String
+  status String @default("ACTIVE")
+  configurationFingerprint String
+  createdAt DateTime
+  updatedAt DateTime
+  progressAt DateTime
+  pauseCode String?
+  included Int @default(0)
+  skipped Int @default(0)
+  archivedCounts Json @default("{}")
+  jobs NewsletterDeliveryJob[]
+  @@index([createdAt])
 }

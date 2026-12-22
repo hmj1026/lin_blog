@@ -70,11 +70,21 @@ test.describe("discovery-normal-post", () => {
   const targetSlug = `discovery-normal-e2e-${runId}`;
   const fillerSlugA = `discovery-normal-e2e-filler-a-${runId}`;
   const fillerSlugB = `discovery-normal-e2e-filler-b-${runId}`;
+  let originalShowNewsletter = false;
 
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await loginAsAdmin(page);
+
+    const settingsResponse = await page.request.get("/api/site-settings");
+    const settings = (await settingsResponse.json()).data;
+    originalShowNewsletter = settings.showNewsletter === true;
+    const enableResponse = await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
+      data: { showNewsletter: true },
+    });
+    expect(enableResponse.ok(), `啟用 Newsletter placement 失敗：${enableResponse.status()}`).toBeTruthy();
 
     // 建立兩篇「同批」姊妹文章，確保最新文章模組必定非空，讓熱門模組的
     // fallback-to-latest 斷言不是 vacuous（見 design.md D2）。
@@ -87,6 +97,17 @@ test.describe("discovery-normal-post", () => {
     // 送出時 React 尚未接手 onChange，讀到 SSR 初始空值）。先在 beforeAll 訪問一次，
     // 讓路由與頁面在正式測試開始前完成編譯與 hydration。
     await gotoSettled(page, `/blog/${targetSlug}`);
+    await context.close();
+  });
+
+  test.afterAll(async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await loginAsAdmin(page);
+    await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
+      data: { showNewsletter: originalShowNewsletter },
+    });
     await context.close();
   });
 

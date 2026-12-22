@@ -32,11 +32,21 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("discovery-raw-post", () => {
   let slug = "";
+  let originalShowNewsletter = false;
 
   test.beforeAll(async ({ browser }) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await loginAsAdmin(page);
+
+    const settingsResponse = await page.request.get("/api/site-settings");
+    const settings = (await settingsResponse.json()).data;
+    originalShowNewsletter = settings.showNewsletter === true;
+    const enableResponse = await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
+      data: { showNewsletter: true },
+    });
+    expect(enableResponse.ok(), `啟用 Newsletter placement 失敗：${enableResponse.status()}`).toBeTruthy();
 
     const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
     slug = `discovery-raw-e2e-${runId}`;
@@ -73,6 +83,17 @@ test.describe("discovery-raw-post", () => {
     // 預熱路由：避免 dev server 首次命中新路由的即時編譯延後 hydration，
     // 造成後續測試第一個互動落在 hydration 完成前（見 discovery-normal-post.spec.ts）。
     await gotoSettled(page, `/blog/${slug}`);
+    await context.close();
+  });
+
+  test.afterAll(async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await loginAsAdmin(page);
+    await page.request.put("/api/site-settings", {
+      headers: { Origin: "http://localhost:3000" },
+      data: { showNewsletter: originalShowNewsletter },
+    });
     await context.close();
   });
 

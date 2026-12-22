@@ -1,8 +1,7 @@
-import { postsUseCases } from "@/modules/posts";
-import { auditUseCases } from "@/modules/audit";
 import { NextRequest } from "next/server";
 import { env } from "@/env";
 import { logger } from "@/lib/logger";
+import { maintenanceOrchestrator } from "@/modules/maintenance";
 
 /**
  * 排程發佈檢查 API
@@ -24,34 +23,25 @@ export async function GET(request: NextRequest) {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  const now = new Date();
-
-  // 稽核保留清理與事件寫入解耦：每次排程執行都獨立清除逾期事件，
-  // 即使長期無高風險 mutation 或事件寫入失敗，保留政策仍會生效。失敗不影響排程主流程。
-  try {
-    await auditUseCases.purgeExpiredAuditEvents(now);
-  } catch {
-    logger.warn("Audit retention cleanup failed", { retentionDays: 365 });
-  }
-
-  const { count, published } = await postsUseCases.publishScheduledPosts(now);
-  if (count === 0) {
-    return Response.json({
-      success: true,
-      message: "No scheduled posts to publish",
-      published: [],
-    });
-  }
+  const result = await maintenanceOrchestrator.run();
+  const success = result.failedJobs.length === 0;
+  logger.info("maintenance.run_complete", {
+    success,
+    counts: result.counts,
+    failedJobs: result.failedJobs,
+  });
 
   return Response.json({
-    success: true,
-    message: `Published ${count} scheduled posts`,
-    published: published.map((p) => ({
-      id: p.id,
-      slug: p.slug,
-      scheduledAt: p.publishedAt,
+    success,
+    message: success ? "Maintenance completed" : "Maintenance completed with isolated failures",
+    published: result.published.map((post) => ({
+      id: post.id,
+      slug: post.slug,
+      scheduledAt: post.publishedAt,
     })),
-  });
+    maintenance: result.counts,
+    failedJobs: result.failedJobs,
+  }, { status: success ? 200 : 500 }); // 其餘工作已完成；非 2xx 讓 cron 與監控能察覺失敗。
 }
 
 // 也支援 POST 方法（某些 cron 服務使用 POST）

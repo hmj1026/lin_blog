@@ -51,7 +51,7 @@ describe("SiteSetting table DB contract", () => {
       expect(byName[field].is_nullable, `${field} must be nullable`).toBe("YES");
     }
 
-    for (const field of ["showFacebook", "showInstagram", "showThreads", "showLine"]) {
+    for (const field of ["showFacebook", "showInstagram", "showThreads", "showLine", "newsletterEmailEnabled"]) {
       expect(byName[field], `${field} must exist`).toBeDefined();
       expect(byName[field].data_type, `${field} must be boolean`).toBe("boolean");
       expect(byName[field].is_nullable, `${field} must be required`).toBe("NO");

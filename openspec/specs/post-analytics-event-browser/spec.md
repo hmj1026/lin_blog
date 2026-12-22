@@ -27,3 +27,24 @@
 - **WHEN** 點擊某篇文章的「查看事件」
 - **THEN** 導向事件明細頁且可看到該文章事件列表
 
+### Requirement: Article Performance And Raw Event Separation
+The system SHALL present aggregated article performance as the default single-post analytics experience and SHALL reserve raw event data for sessions with `analytics:view_sensitive`.
+
+#### Scenario: Analytics viewer opens a post report
+- **WHEN** a session has `analytics:view` but not `analytics:view_sensitive`
+- **THEN** the session SHALL see aggregate performance and source information
+- **AND** raw IP, user-agent, fingerprint, and event-level referer values SHALL NOT be rendered
+
+#### Scenario: Sensitive viewer opens advanced audit
+- **WHEN** a session with `analytics:view_sensitive` explicitly opens advanced event audit
+- **THEN** bounded raw events and technical filters SHALL be available
+- **AND** IP addresses SHALL be masked by default
+
+### Requirement: Usable Event Date Filtering
+The event audit SHALL accept accessible date/time controls, preserve valid filters in the URL, and visibly identify active filters.
+
+#### Scenario: Admin applies a date range
+- **WHEN** an authorized admin selects valid from and to values
+- **THEN** the results SHALL be bounded to that range
+- **AND** the active range SHALL be displayed without requiring ISO timestamp knowledge
+

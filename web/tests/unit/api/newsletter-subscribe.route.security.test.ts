@@ -3,9 +3,13 @@ import { POST } from "@/app/api/newsletter/subscribe/route";
 import { newsletterUseCases } from "@/modules/newsletter";
 
 vi.mock("@/modules/newsletter", () => ({
+  getNewsletterClientSource: vi.fn(() => "source-key"),
+  getNewsletterHostname: vi.fn(() => "localhost"),
+  maskNewsletterEmail: vi.fn(() => "masked-email"),
   newsletterUseCases: {
     subscribe: vi.fn(),
   },
+  sendNewsletterDelivery: vi.fn(),
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -16,7 +20,7 @@ const SECRET_EMAIL = "secret-reader@example.com";
 const FORBIDDEN_WORDS = /already|exists|duplicate|已存在|重複|已訂閱/i;
 const MARKER = "SUPER-SECRET-DB-CONNECTION-STRING-MARKER-42";
 
-function makeRequest(body: unknown = { name: "Reader", email: SECRET_EMAIL, captchaToken: "token-123" }) {
+function makeRequest(body: unknown = { email: SECRET_EMAIL, captchaToken: "token-123" }) {
   return new Request("http://localhost/api/newsletter/subscribe", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -95,11 +99,11 @@ describe("POST /api/newsletter/subscribe — security", () => {
   });
 
   it("success and duplicate responses are byte-identical (JSON.stringify equality)", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "subscribed" });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
     const first = await POST(makeRequest());
     const firstJson = await first.json();
 
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "subscribed" });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
     const second = await POST(makeRequest());
     const secondJson = await second.json();
 
@@ -107,7 +111,7 @@ describe("POST /api/newsletter/subscribe — security", () => {
   });
 
   it("Retry-After header is present only on the 429 response, not on 200/400/500", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "subscribed" });
+    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
     const ok = await POST(makeRequest());
     expect(ok.headers.get("Retry-After")).toBeNull();
 

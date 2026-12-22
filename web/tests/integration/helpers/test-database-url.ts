@@ -1,5 +1,5 @@
 /**
- * 整合測試資料庫連線字串解析。
+ * DB-backed 自動化測試的獨立資料庫連線字串解析。
  *
  * 優先使用 `TEST_DATABASE_URL`；未設定時，以開發環境 `DATABASE_URL` 的
  * host/port/帳密為基礎，僅將資料庫名稱換成 `lin_blog_test`，並附加

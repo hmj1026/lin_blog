@@ -72,15 +72,19 @@ The system SHALL display a toolbar when posts are selected.
 ---
 
 ### Requirement: Admin Post Search
-The system SHALL provide search in the admin post list.
+The system SHALL provide bounded server-side search over post title and slug, preserve search state in the URL, and allow the search to be cleared.
 
 #### Scenario: Search by title
-- **WHEN** an admin types in the search box
-- **THEN** the list SHALL filter posts by title
+- **WHEN** an admin enters a title query
+- **THEN** the post list SHALL show matching bounded results and preserve the query in the URL
 
 #### Scenario: Clear search
-- **WHEN** an admin clears the search box
-- **THEN** all posts SHALL be displayed
+- **WHEN** an admin clears the active query
+- **THEN** the list SHALL return to the unfiltered first page
+
+#### Scenario: Search by slug
+- **WHEN** an admin enters a complete or partial slug
+- **THEN** matching posts SHALL be included in the result
 
 ### Requirement: Scheduled Post Publishing
 The system SHALL support scheduling posts for future publication.
@@ -277,22 +281,26 @@ The system SHALL load summary fields for post lists and SHALL NOT fetch full `Po
 - **THEN** 回應資料 SHALL 為經過白名單 DTO 映射後的結果，而非未過濾的 domain/Prisma 物件序列化
 
 ### Requirement: Bounded Post List Queries
-
-Post list queries (admin listing and public listing) SHALL enforce an
-upper bound on the number of records fetched per query, and SHALL NOT
-perform unbounded full-table reads.
+Post list queries SHALL enforce bounded page size and SHALL support server-side status, category, tag, featured, sort, and pagination parameters for authorized admin consumers.
 
 #### Scenario: Admin post list is bounded
-- **GIVEN** an admin requests the post list (`listForAdmin`)
-- **WHEN** the system queries the database
-- **THEN** it SHALL apply a maximum page size (`take`) to the query
-- **AND** it SHALL NOT fetch the entire `Post` table in a single query
+- **WHEN** an admin requests the post list with missing, invalid, or excessive pagination values
+- **THEN** the application layer SHALL apply deterministic defaults and maximum bounds before repository access
+
+#### Scenario: Admin filters and sorts posts
+- **WHEN** an admin applies supported filters or sorting
+- **THEN** the server SHALL return only the matching page and total count
+- **AND** the URL SHALL represent the applied state
 
 #### Scenario: Public post list is bounded
-- **GIVEN** a visitor or the frontend requests published posts
-  (`listPublished`)
-- **WHEN** the system queries the database
-- **THEN** it SHALL apply a maximum page size (`take`) to the query
-- **AND** it SHALL NOT fetch the entire published `Post` set in a single
-  query
+- **WHEN** an anonymous user requests published posts
+- **THEN** the repository SHALL receive a bounded query that cannot expose drafts, scheduled posts, or deleted posts
+
+### Requirement: Recoverable Post Removal
+The admin post workflow SHALL expose soft-deleted posts in a trash view and SHALL allow authorized recovery before permanent retention cleanup.
+
+#### Scenario: Admin moves a post to trash
+- **WHEN** an authorized admin confirms deletion of a post
+- **THEN** the post SHALL disappear from active lists and appear in trash
+- **AND** the operation result SHALL identify success or failure per target
 

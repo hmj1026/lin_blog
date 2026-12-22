@@ -15,6 +15,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/server-queries", () => ({
   newsletterQueries: {
     listSubscribers: vi.fn(),
+    countSubscriberSummary: vi.fn(),
   },
 }));
 
@@ -33,6 +34,10 @@ function makeRequest(query = "") {
 describe("GET /api/admin/subscribers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    (newsletterQueries.countSubscriberSummary as any).mockResolvedValue({
+      counts: { PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 },
+      growth: { last7Days: 1, last30Days: 2 },
+    });
   });
 
   it("requires the subscribers:view permission before reading any data", async () => {
@@ -77,17 +82,34 @@ describe("GET /api/admin/subscribers", () => {
     const createdAt = new Date("2026-01-01T00:00:00Z");
     // use case 現在回傳實際生效（已夾限）的 page / pageSize，route 依此誠實回傳
     (newsletterQueries.listSubscribers as any).mockResolvedValue({
-      items: [{ id: "s1", name: "Reader", email: "reader@example.com", createdAt }],
+      items: [{
+        id: "s1",
+        name: "Reader",
+        email: "reader@example.com",
+        status: "CONFIRMED",
+        consentNoticeVersion: "2026-09-05-v1",
+        createdAt,
+        requestedAt: createdAt,
+        confirmedAt: createdAt,
+        lastUnsubscribedAt: null,
+      }],
       total: 1,
       page: 1,
       pageSize: 10,
+      status: "CONFIRMED",
     });
 
     const res = await GET(makeRequest("?page=1&pageSize=10"));
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json.data.items).toEqual([{ id: "s1", name: "Reader", email: "reader@example.com", createdAt: createdAt.toISOString() }]);
+    expect(json.data.items[0]).toMatchObject({
+      id: "s1",
+      status: "CONFIRMED",
+      consentNoticeVersion: "2026-09-05-v1",
+    });
+    expect(json.data.counts).toEqual({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
+    expect(json.data.growth).toEqual({ last7Days: 1, last30Days: 2 });
     expect(json.data.total).toBe(1);
     expect(json.data.page).toBe(1);
     expect(json.data.pageSize).toBe(10);
@@ -113,6 +135,17 @@ describe("GET /api/admin/subscribers", () => {
     expect(newsletterQueries.listSubscribers).toHaveBeenCalledWith(
       expect.objectContaining({ search: "reader@example.com" })
     );
+  });
+
+  it("passes a lifecycle status query and defaults invalid values to CONFIRMED in the use case", async () => {
+    (requirePermission as any).mockResolvedValue(null);
+    (newsletterQueries.listSubscribers as any).mockResolvedValue({
+      items: [], total: 0, page: 1, pageSize: 20, status: "PENDING",
+    });
+
+    await GET(makeRequest("?status=PENDING"));
+
+    expect(newsletterQueries.listSubscribers).toHaveBeenCalledWith(expect.objectContaining({ status: "PENDING" }));
   });
 
   it("omits the search term entirely when q is blank", async () => {

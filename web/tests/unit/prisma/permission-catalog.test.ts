@@ -2,6 +2,10 @@ import { describe, it, expect } from "vitest";
 import { PERMISSIONS, EDITOR_PERMISSION_KEYS } from "../../../prisma/permission-catalog";
 
 describe("permission catalog: subscribers:view", () => {
+  it("grants Newsletter configuration only to ADMIN by default", () => {
+    expect(PERMISSIONS.some((permission) => permission.key === "subscribers:configure")).toBe(true);
+    expect(EDITOR_PERMISSION_KEYS).not.toContain("subscribers:configure");
+  });
   it("includes subscribers:view in the full permission catalog so ADMIN (which maps over every catalog entry) is granted it", () => {
     expect(PERMISSIONS.some((p) => p.key === "subscribers:view")).toBe(true);
   });

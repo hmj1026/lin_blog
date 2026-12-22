@@ -33,17 +33,16 @@ The system MUST include Facebook Pixel script when a Pixel ID is provided via en
 - **THEN** the Facebook Pixel script with ID "123456789" should be initialized
 
 ### Requirement: View Trend Chart
-The system SHALL display a line chart of page views over time.
+The system SHALL display complete daily local view counts for the selected bounded period, including zero-view days and comparison with the immediately preceding equal-length period.
 
 #### Scenario: 7-day trend
-- **WHEN** an admin views the dashboard
-- **THEN** a 7-day view trend line chart SHALL be displayed
+- **WHEN** an admin views the dashboard with a 7-day range
+- **THEN** exactly seven Asia/Taipei calendar-day points SHALL be displayed
+- **AND** missing-event days SHALL have a count of zero
 
 #### Scenario: 30-day trend
-- **WHEN** an admin selects 30-day range
-- **THEN** the chart SHALL update to show 30-day data
-
----
+- **WHEN** an admin selects a 30-day range
+- **THEN** the chart SHALL update to exactly thirty daily points and a prior-period comparison
 
 ### Requirement: Top Posts Ranking
 The system SHALL display a ranked list of popular posts.
@@ -77,12 +76,18 @@ The system SHALL display device type distribution.
 - **THEN** 系統記錄一次 view event（依去重策略）
 
 ### Requirement: Post Analytics Reporting
-系統 SHALL 在後台提供文章熱度分析頁，並在儀表板顯示統計摘要。
+The system SHALL report complete, database-aggregated post performance for the requested bounded period without truncating the source event set.
 
 #### Scenario: Admin views top posts
-- **GIVEN** 已有 view events
-- **WHEN** 管理者開啟分析頁
-- **THEN** 可看到熱門文章排行與期間統計
+- **GIVEN** valid view events exist in the requested period
+- **WHEN** an admin opens post analytics
+- **THEN** rankings, totals, and unique fingerprint counts SHALL include every matching non-deleted event
+- **AND** no application-layer event cap SHALL alter the result
+
+#### Scenario: Period exceeds five thousand events
+- **GIVEN** more than 5,000 valid events exist in the requested period
+- **WHEN** an admin requests article summaries
+- **THEN** the totals SHALL remain complete and deterministic
 
 ### Requirement: One-year Analytics Range Remains Queryable
 The system SHALL support querying view events over up to one year without requiring pre-aggregated tables.
@@ -113,4 +118,15 @@ unbounded or invalid range.
   clamp the value to the nearest valid bound
 - **AND** it SHALL NOT execute a query for an unbounded or negative date
   range
+
+### Requirement: Local Traffic Source Classification
+The system SHALL classify stored referers into deterministic local source groups without requiring GA4 or GTM reporting.
+
+#### Scenario: Referer belongs to a known search engine
+- **WHEN** a valid event referer matches a configured search-engine host
+- **THEN** the event SHALL contribute to the Organic Search source group
+
+#### Scenario: Referer is absent
+- **WHEN** an event has no usable referer
+- **THEN** the event SHALL contribute to Direct or Unknown according to one documented rule
 

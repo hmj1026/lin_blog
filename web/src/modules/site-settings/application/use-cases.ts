@@ -1,4 +1,6 @@
+import { defaultNewsletterBudgets, newsletterBudgetSchema, newsletterBudgetsSchema } from "@/modules/newsletter/application/delivery-settings";
 import { z } from "zod";
+import { DEFAULT_DEFERRED_RETENTION_DAYS, deferredRetentionDaysSchema } from "@/modules/newsletter/application/retention-policy";
 import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-setting.schema";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { DEFAULT_SITE_SETTING_KEY } from "../domain";
@@ -19,12 +21,23 @@ const safeCache = <T extends (...args: any[]) => any>(fn: T): T => {
   return fn;
 };
 
+/** Newsletter 專用 partial 設定，不讓一般設定入口寫入寄信開關。 */
+const newsletterSettingsSchema = z.object({
+  showNewsletter: z.boolean().optional(),
+  newsletterEmailEnabled: z.boolean().optional(),
+  newsletterRetentionDays: deferredRetentionDaysSchema.optional(),
+  newsletterDailyLimit: newsletterBudgetSchema.optional(),
+  newsletterMonthlyLimit: newsletterBudgetSchema.optional(),
+  newsletterBackfillDailyLimit: newsletterBudgetSchema.optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, "請提供要修改的設定");
+
 export type SiteSettingsUseCases = ReturnType<typeof createSiteSettingsUseCases>;
 
 /**
  * 站點設定預設值
  */
 const defaultRecord: SiteSettingRecord = {
+  ...defaultNewsletterBudgets,
   showBlogLink: true,
   siteName: null,
   siteTagline: null,
@@ -47,6 +60,8 @@ const defaultRecord: SiteSettingRecord = {
   communityTitle: null,
   communityDesc: null,
   showNewsletter: false,
+  newsletterEmailEnabled: false,
+  newsletterRetentionDays: DEFAULT_DEFERRED_RETENTION_DAYS,
   newsletterTitle: null,
   newsletterDesc: null,
   showContact: false,
@@ -68,6 +83,18 @@ const defaultRecord: SiteSettingRecord = {
   aboutShowRawHtmlToc: false,
 };
 
+/** Newsletter 設定讀寫共用的白名單投影。 */
+function toNewsletterSettings(record: SiteSettingRecord) {
+  return {
+    showNewsletter: record.showNewsletter,
+    newsletterEmailEnabled: record.newsletterEmailEnabled,
+    newsletterRetentionDays: record.newsletterRetentionDays,
+    newsletterDailyLimit: record.newsletterDailyLimit,
+    newsletterMonthlyLimit: record.newsletterMonthlyLimit,
+    newsletterBackfillDailyLimit: record.newsletterBackfillDailyLimit,
+  };
+}
+
 export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository }) {
   /**
    * 取得預設站點設定（使用 React.cache 實現請求級去重）
@@ -81,6 +108,24 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
 
   return {
     getDefault,
+
+    /** 每次讀取最新開關，dispatch 不沿用 render/request cache。 */
+    async getNewsletterSettings() {
+      const settings = await deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY);
+      return toNewsletterSettings({ ...defaultRecord, ...settings });
+    },
+
+    /** 只更新 Newsletter 白名單欄位，公開及後台共用同一持久化來源。 */
+    async updateNewsletterSettings(payload: unknown) {
+      const data = newsletterSettingsSchema.parse(payload);
+      const current = await deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY);
+      newsletterBudgetsSchema.parse({ ...defaultNewsletterBudgets, ...current, ...data });
+      const settings = await deps.repo.upsert({
+        key: DEFAULT_SITE_SETTING_KEY,
+        create: { ...defaultRecord, ...current, ...data }, update: data,
+      });
+      return toNewsletterSettings(settings);
+    },
 
     /**
      * 取得預設站點設定，若不存在則建立

@@ -51,6 +51,16 @@ describe("API: /api/site-settings", () => {
   });
 
   describe("PUT", () => {
+    it("requires configure permission to change acquisition through the existing settings API", async () => {
+      vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
+        ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);
+      const response = await PUT(new Request("http://localhost/api/site-settings", {
+        method: "PUT", headers: { origin: "http://localhost" }, body: JSON.stringify({ showNewsletter: true }),
+      }));
+      expect(response.status).toBe(403);
+      expect(siteSettingsUseCases.updateDefault).not.toHaveBeenCalled();
+    });
+
     it("updates settings when authorized", async () => {
       (requirePermission as any).mockResolvedValue(null);
       const mockSettings = { siteName: "Updated Blog" };

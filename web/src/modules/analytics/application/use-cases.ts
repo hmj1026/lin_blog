@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
+import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
 import type { AnalyticsRepository, ListPostViewEventsFilter } from "./ports";
 import {
   buildAnalyticsDateRange,
