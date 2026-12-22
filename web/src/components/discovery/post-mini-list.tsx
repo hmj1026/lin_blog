@@ -26,7 +26,7 @@ export function PostMiniList({ title, state, emptyMessage }: PostMiniListProps) 
           {state.items.slice(0, DISCOVERY_SECTION_MAX_ITEMS).map((item) => (
             <li key={item.slug}>
               <Link
-                href={`/blog/${item.slug}`}
+                href={`/blog/${encodeURIComponent(item.slug)}`}
                 className="block rounded-lg px-2 py-1.5 text-sm text-base-300 transition hover:bg-base-50 hover:text-primary dark:text-base-500 dark:hover:bg-base-150 dark:hover:text-primary"
               >
                 {item.title}

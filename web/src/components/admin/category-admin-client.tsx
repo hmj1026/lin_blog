@@ -1,5 +1,6 @@
 "use client";
 
+import { slugError } from "@/lib/validations/slug.schema";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
@@ -46,6 +47,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
     setSaving(true);
     setMessage(null);
     try {
+      const error = slugError(newSlug);
+      if (error) throw new Error(error);
       const res = await fetch("/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -68,13 +71,15 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
     setSaving(true);
     setMessage(null);
     try {
-      if (!row.slug.trim() || !row.name.trim()) {
+      const error = slugError(row.slug);
+      if (error) throw new Error(error);
+      if (!row.name.trim()) {
         throw new Error("請填寫 slug 與名稱");
       }
       const res = await fetch(`/api/categories/${row.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: row.slug, name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
+        body: JSON.stringify({ slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
@@ -225,6 +230,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                       setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, slug: e.target.value } : r)))
                     }
                   />
+                  <span className="text-sm text-red-600">{slugError(row.slug)}</span>
                 </td>
                 <td className="px-4 py-3">
                   <input

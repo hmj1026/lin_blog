@@ -81,7 +81,7 @@ export function ImportExportClient() {
       });
       const json = await res.json();
       if (json.success) {
-        setResult(json.data.message);
+        setResult([json.data.message, ...(json.data.errors ?? [])].join("\n"));
         setPreview(null);
         router.refresh();
       } else {
@@ -191,7 +191,7 @@ export function ImportExportClient() {
       </div>
 
       {/* 結果訊息 */}
-      {result && <div className="rounded-xl bg-base-100 p-4 text-sm text-primary">{result}</div>}
+      {result && <div className="whitespace-pre-line rounded-xl bg-base-100 p-4 text-sm text-primary">{result}</div>}
     </div>
   );
 }
