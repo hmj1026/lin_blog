@@ -2,15 +2,6 @@
 
 專案領域詞彙表。架構審查與設計討論以此處的名稱為準。
 
-## 內容管線（Content Pipeline）
-
-使用者撰寫的 HTML 從存檔到顯示的完整安全路徑（`web/src/lib/content-pipeline/`）。文章與「關於我」共用。內容模式、消毒方式與顯示方式三者不可分開判斷：旗標與內容不一致時，仍以嚴格規則重新消毒。
-
-## 內容模式（Content Mode）
-
-- **視覺模式**：以編輯器撰寫，只保留少數允許的標籤，直接顯示在頁面中。
-- **原始 HTML 模式**：保留較多標籤，在隔離的 iframe 中顯示；安全邊界是 sandbox 不含 `allow-same-origin`。
-
 ## Newsletter 訂閱
 
 **訂閱關係（Newsletter Subscription）**：
