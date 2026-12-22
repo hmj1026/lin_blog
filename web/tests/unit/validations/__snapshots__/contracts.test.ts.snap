@@ -1,0 +1,254 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`使用者 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "email": "a+b@example.org",
+    "roleId": "c12345678",
+  },
+  "Required",
+  "Required",
+  "Expected string, received null",
+  "Invalid email",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`保留格式、整數與期限邊界 1`] = `
+[
+  {
+    "name": "a",
+    "navOrder": 9007199254740992,
+    "slug": "a",
+  },
+  {
+    "facebookUrl": " https://example.org ",
+  },
+  false,
+  false,
+  false,
+  false,
+  true,
+  false,
+  true,
+  false,
+  undefined,
+  [
+    "Invalid enum value. Expected 'DRAFT' | 'PUBLISHED' | 'SCHEDULED', received 'bad'",
+    "Invalid cuid",
+  ],
+  [
+    "Invalid url",
+  ],
+  [
+    "Invalid input",
+  ],
+  [
+    "String must contain at least 6 character(s)",
+  ],
+]
+`;
+
+exports[`分類 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "name": "a",
+    "slug": "a",
+  },
+  "Required; Required",
+  "Required",
+  "Expected string, received null",
+  "分類名稱不能為空",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`匯入 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "content": "c",
+    "excerpt": "b",
+    "slug": " a ",
+    "title": "a",
+  },
+  "Required; Required; Required; Required",
+  "Required",
+  "Expected string, received null",
+  "標題不能為空",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`建立帳號 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "email": "a+b@example.org",
+    "password": "123456",
+    "roleId": "c12345678",
+  },
+  "Required; Required; Required",
+  "Required",
+  "Expected string, received null",
+  "String must contain at least 6 character(s)",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`文章 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "content": "c",
+    "excerpt": "b",
+    "slug": " a ",
+    "title": "a",
+  },
+  "Required; Required; Required; Required",
+  "Required",
+  "Expected string, received null",
+  "String must contain at least 1 character(s)",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`文章 API > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "content": "c",
+    "excerpt": "b",
+    "slug": " a ",
+    "title": "a",
+  },
+  "Required; Required; Required; Required",
+  "Required",
+  "Expected string, received null",
+  "標題不能為空",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`更新帳號 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "email": "a+b@example.org",
+    "name": null,
+    "roleId": "c12345678",
+  },
+  "Required; Required",
+  {
+    "email": "a+b@example.org",
+    "name": null,
+    "password": undefined,
+    "roleId": "c12345678",
+  },
+  "Expected string, received null",
+  "String must contain at least 6 character(s)",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`標籤 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "name": "a",
+    "slug": "a",
+  },
+  "Required; Required",
+  "Required",
+  "Expected string, received null",
+  "標籤名稱不能為空",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`站點 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "authorName": null,
+    "brandLogo": null,
+  },
+  {},
+  {
+    "authorName": null,
+    "brandLogo": null,
+    "contactEmail": undefined,
+  },
+  {
+    "authorName": null,
+    "brandLogo": null,
+    "contactEmail": null,
+  },
+  "Invalid email",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`角色 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "key": "a",
+    "name": "b",
+    "permissionKeys": [],
+  },
+  "Required; Required",
+  "Required",
+  "Expected string, received null",
+  "String must contain at least 1 character(s)",
+  "Expected string, received number",
+  "Expected string, received array",
+  "Expected string, received boolean",
+]
+`;
+
+exports[`關於 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "aboutAllowRawHtml": true,
+    "aboutShowRawHtmlToc": false,
+  },
+  "Required; Required",
+  "Required",
+  "Expected boolean, received null",
+  "Expected boolean, received string",
+  "Expected boolean, received number",
+  "Expected boolean, received array",
+  {
+    "aboutAllowRawHtml": false,
+    "aboutShowRawHtmlToc": false,
+  },
+]
+`;
+
+exports[`電子報預算 > 保留轉換、預設值、未知欄位處理及錯誤全文 1`] = `
+[
+  {
+    "newsletterBackfillDailyLimit": 60,
+    "newsletterDailyLimit": 80,
+    "newsletterMonthlyLimit": 2400,
+  },
+  "Required; Required; Required",
+  "Required",
+  "Expected number, received null",
+  "Expected number, received string",
+  "Number must be greater than 0; 補寄日預算不得高於全站日預算",
+  "Expected number, received array",
+  "Expected number, received boolean",
+]
+`;
