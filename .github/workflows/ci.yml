@@ -296,6 +296,24 @@ jobs:
       - id: verified
         run: echo "passed=true" >> "$GITHUB_OUTPUT"
 
+  # 規則見 CONTRIBUTING.md 第 4 節。只檢查 PR 新增的提交，已在 main 或 develop 的舊提交不重新檢查。
+  commit-messages:
+    name: Commit Messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: 測試提交訊息規則
+        run: node --test scripts/commit-check.test.mjs
+
+      - name: 檢查提交訊息
+        run: node scripts/commit-check.mjs
+
   # 公告會隨時間新增，因此不依賴 detect、也不套用 CI 沿用條件，每次都執行。
   # 例外清單見 scripts/audit-exceptions.json（需附理由、追蹤議題與到期日）。
   dependency-audit:

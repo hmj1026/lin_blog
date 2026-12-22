@@ -104,18 +104,25 @@ npx playwright test -g "測試名稱"
 <type>(<scope>): <subject>
 ```
 
-依既有 commit 歷史，常見 `type` 包含：
+冒號與空格須為半形。`type` 只能使用下列項目，CI 的 `Commit Messages` 會檢查 PR 新增的每個提交（合併提交除外）：
 
 | type | 說明 | 範例 |
 |------|------|------|
 | `feat` | 新功能 | `feat(admin): 文章表單原始 HTML 模式開關與列表標記` |
 | `fix` | 錯誤修正 | `fix(scripts): 修正 renew-ssl（移除已下線流程）` |
+| `refactor` | 不改變行為的程式調整 | `refactor(newsletter): 收斂重複的鎖定` |
+| `perf` | 效能改善 | `perf(blog): 快取公開頁面` |
 | `test` | 新增或調整測試 | `test(e2e): 新增 raw-html-post 端對端測試` |
 | `docs` | 文件變更 | `docs(spec): 同步 admin-editor/blog-ui 規格` |
 | `chore` | 雜項維護（不影響功能） | `chore: 同步 main（PR 合併）回 develop` |
 | `ci` | CI/CD 設定變更 | `ci(docker): 版本 tag 觸發建置並產生 semver image tags` |
+| `build` | 建置或套件設定 | `build(docker): 縮小正式映像` |
+| `style` | 只調整格式 | `style: 統一縮排` |
+| `revert` | 還原先前的提交 | `revert(admin): 還原批次刪除` |
 
 `scope` 通常對應變更所在的模組或範疇（如 `admin`、`domain`、`frontend`、`e2e`、`spec`、`scripts`），可依實際情況省略。`subject` 使用正體中文，並著重說明**為什麼**做這個變更，而非單純重述程式碼異動。
+
+提交訊息不加 AI 工具的署名（例如 `Co-Authored-By: Claude`、`Generated with Claude Code`）；真人共同作者可照常標示。
 
 ---
 
