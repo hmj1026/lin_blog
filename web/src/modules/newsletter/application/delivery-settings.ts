@@ -1,3 +1,4 @@
+import { error, integer } from "@/lib/validations/fields";
 import { z } from "zod";
 import { DEFAULT_NEWSLETTER_DAILY_LIMIT, DEFAULT_NEWSLETTER_MONTHLY_LIMIT, DEFAULT_NEWSLETTER_BACKFILL_DAILY_LIMIT, validateNewsletterBudgets } from "../domain/delivery-policy";
 
@@ -9,11 +10,11 @@ export const defaultNewsletterBudgets = {
 };
 
 /** PostgreSQL Int 範圍內的正整數。 */
-export const newsletterBudgetSchema = z.number().int().positive().max(2_147_483_647);
+export const newsletterBudgetSchema = integer.positive({ error }).max(2_147_483_647, { error });
 
 /** partial 設定需合併目前值後檢查；DB constraint 同時防止競爭寫入。 */
 export const newsletterBudgetsSchema = z.object({
   newsletterDailyLimit: newsletterBudgetSchema,
   newsletterMonthlyLimit: newsletterBudgetSchema,
   newsletterBackfillDailyLimit: newsletterBudgetSchema,
-}).refine((value) => validateNewsletterBudgets(value) === null, "補寄日預算不得高於全站日預算");
+}, { error }).refine((value) => validateNewsletterBudgets(value) === null, "補寄日預算不得高於全站日預算");

@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
+import { email as emailSchema, url } from "@/lib/validations/fields";
 
-const emailSchema = z.string().email();
-const siteUrlSchema = z.string().url().regex(/^https?:\/\//);
+const siteUrlSchema = url.regex(/^https?:\/\//);
 
 /** Newsletter 可用時的 server-only runtime 設定。 */
 export type NewsletterRuntimeConfig = Readonly<{

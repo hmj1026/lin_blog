@@ -1,7 +1,8 @@
+import { cuid, email, error, text } from "@/lib/validations/fields";
 import { z } from "zod";
 
 export const userSchema = z.object({
-  email: z.string().email(),
-  name: z.string().optional(),
-  roleId: z.string().cuid().optional(),
-});
+  email,
+  name: text.optional(),
+  roleId: cuid.optional(),
+}, { error });

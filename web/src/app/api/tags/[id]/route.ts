@@ -16,7 +16,7 @@ export async function PUT(request: Request, context: Context) {
     const raw = await request.json();
     const parsed = tagSchema.safeParse(raw);
     if (!parsed.success) {
-      return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
+      return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
     const updated = await postsUseCases.updateTag(id, parsed.data);
     revalidatePublicContent("tag.updated");

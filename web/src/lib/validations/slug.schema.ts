@@ -1,8 +1,8 @@
-import { z } from "zod";
+import { text } from "@/lib/validations/fields";
 import { slugError } from "../../../scripts/slug-format";
 
 /** 正式映像的唯讀腳本與應用程式共用同一份檢查。 */
-export const slugSchema = z.string().superRefine((slug, ctx) => {
+export const slugSchema = text.superRefine((slug, ctx) => {
   const message = slugError(slug);
   if (message) ctx.addIssue({ code: "custom", message });
 });

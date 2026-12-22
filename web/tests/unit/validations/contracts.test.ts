@@ -69,7 +69,24 @@ describe("環境變數", () => {
       (await import("@/env.auth")).authEnv]).toStrictEqual([undefined, true, 100, undefined, undefined, { NEXTAUTH_SECRET: "x" }]);
   });
 
+  it("未設定選用欄位時使用預設值，正數上限沿用 Number 轉型", async () => {
+    vi.stubEnv("UPLOAD_MAX_FILE_SIZE_MB", "1e999");
+    vi.stubEnv("UPLOAD_IMAGE_QUALITY", undefined);
+    vi.stubEnv("NEXT_PUBLIC_APP_ENV", undefined);
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", undefined);
+    vi.stubEnv("NEWSLETTER_PRIVACY_EMAIL", " user@example.org ");
+    const { env } = await import("@/env");
+    const { publicEnv } = await import("@/env.public");
+    expect([env.UPLOAD_MAX_FILE_SIZE_MB, env.UPLOAD_IMAGE_QUALITY, env.NEWSLETTER_PRIVACY_EMAIL,
+      publicEnv.NEXT_PUBLIC_APP_ENV, publicEnv.NEXT_PUBLIC_SITE_URL]).toStrictEqual([
+      Infinity, 85, "user@example.org", "local", undefined,
+    ]);
+  });
+
   it.each([
+    ["NEXT_PUBLIC_APP_ENV", "other", "Invalid enum value. Expected 'local' | 'staging' | 'production', received 'other'", () => import("@/env.public")],
+    ["UPLOAD_IMAGE_MAX_WIDTH", "-Infinity", "Number must be greater than 0", () => import("@/env")],
+    ["UPLOAD_IMAGE_QUALITY", "Infinity", "Number must be less than or equal to 100", () => import("@/env")],
     ["NEXTAUTH_SECRET", undefined, "Required", () => import("@/env.auth")],
     ["NEXTAUTH_SECRET", "", "String must contain at least 1 character(s)", () => import("@/env.auth")],
     ["NEXT_PUBLIC_SITE_URL", "bad", "Invalid url", () => import("@/env.public")],

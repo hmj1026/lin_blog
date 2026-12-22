@@ -42,8 +42,8 @@ export function handleApiError(error: unknown) {
     return jsonError(error.message, error.status);
   }
   if (error instanceof ZodError) {
-    const message = error.errors.map((e) => e.message).join("; ") || "輸入驗證失敗";
-    logger.warn("API Validation Error", { issues: error.errors });
+    const message = error.issues.map((e) => e.message).join("; ") || "輸入驗證失敗";
+    logger.warn("API Validation Error", { issues: error.issues });
     return jsonError(message, 400);
   }
   if (error instanceof Error) {
