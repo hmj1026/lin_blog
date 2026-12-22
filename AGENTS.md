@@ -112,8 +112,24 @@ Every commit must:
 -   **Deterministic**: Tests must not be flaky.
 
 ### 3. Critical Rules (NEVER / ALWAYS)
--   ⛔ **NEVER**: Use `--no-verify`, disable tests to fix CI, or leave TODOs without issue numbers.
+-   ⛔ **NEVER**: Use `--no-verify` or disable tests to fix CI.
 -   ✅ **ALWAYS**: Self-review before committing. Stop after **3 failed attempts** to reassess the approach.
+
+## 🔁 重複錯誤規則（Repeat-mistake rules）
+
+被糾正時，在同一個變更修正錯誤並更新這張表。表內已有規則卻再犯，代表機制不夠：改用更高的層級（架構 → 型別 → lint／CI → 測試 → 文件）。錯誤已不可能發生時刪除該列。
+
+| 規則 | 由什麼執行 |
+|------|-----------|
+| 分頁查詢用 `loadPage`，超過總頁數時改讀最後一頁 | `web/src/lib/pagination-utils.ts` 是唯一做法 |
+| 文章、分類、標籤連結用 `postPath`、`categoryPath`、`tagPath` | `web/src/lib/utils/url.ts` 是唯一做法 |
+| 後台操作按鈕用共用 `Button`，`onClick` 回傳該操作的 Promise，不可寫成 `void save()` | `Button` 自行忽略重複點擊；`web/tests/unit/components/ui/button.test.tsx` |
+| E2E 比較多個元素的位置用 `readBoxes` | `web/tests/e2e/helpers/layout.ts` 是唯一做法 |
+| 文件寫的路徑、npm 指令與框架版本須與程式相符；TODO 須附議題編號 | `npm run check:repo`（本機的 `npm run check` 與 CI 相同） |
+| 提交標題依 CONTRIBUTING.md 第 4 節；提交訊息與 PR 說明不加 AI 署名 | CI `Commit Messages`（`scripts/commit-check.mjs`） |
+| 依賴方向（ADR-0003）；公開頁不讀登入狀態（ADR-0008） | `web/eslint.config.mjs` |
+| 會改變公開內容的寫入，須呼叫 `revalidatePublicContent()` | 無自動檢查，審查時確認 |
+| 描述 GitHub Ruleset、Cloudflare 或主機設定的文件，更新前先查詢實際設定 | 無自動檢查，審查時確認 |
 
 # PROJECT KNOWLEDGE BASE
 
@@ -169,7 +185,7 @@ npm run dev              # Dev server
 npm run db:push          # Sync Prisma schema
 npm run test             # Unit tests (Vitest)
 npm run test:e2e         # E2E tests (Playwright)
-npm run check            # Lint + Typecheck
+npm run check            # Lint + Typecheck + 文件與 TODO 檢查
 ```
 
 <!-- gitnexus:start -->
