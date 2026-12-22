@@ -69,6 +69,12 @@ describe("Home Page", () => {
     (postsQueries.listActiveCategories as any).mockResolvedValue(mockCategories);
   });
 
+  it("讀取失敗時拋錯，不呈現空白首頁", async () => {
+    (postsQueries.listPublishedPosts as any).mockRejectedValue(new Error("db down"));
+
+    await expect(Home()).rejects.toThrow("db down");
+  });
+
   it("renders hero section and content", async () => {
     const ui = await Home();
     render(ui);

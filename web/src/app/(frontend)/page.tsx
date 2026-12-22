@@ -7,24 +7,17 @@ import { Badge } from "@/components/ui/badge";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
-// ISR：60 秒重新驗證快取
-export const revalidate = 60;
+// 開啟快取前先維持動態：版面不再讀 session，沒有這行 `/` 會在沒有資料庫的 build 被預先產生
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  let featuredRaw: Awaited<ReturnType<typeof postsQueries.listPublishedPosts>> = [];
-  let latestRaw: typeof featuredRaw = [];
-  let categories: Awaited<ReturnType<typeof postsQueries.listActiveCategories>> = [];
-  let settings = {} as Awaited<ReturnType<typeof siteSettingsQueries.getOrCreateDefault>>;
-  try {
-    [featuredRaw, latestRaw, categories, settings] = await Promise.all([
-      postsQueries.listPublishedPosts({ featured: true, take: 2 }),
-      postsQueries.listPublishedPosts({ take: 6 }),
-      postsQueries.listActiveCategories({ showInNav: true }),
-      siteSettingsQueries.getOrCreateDefault(),
-    ]);
-  } catch {
-    // build 階段無 DB 連線時容錯（CI build 無 postgres）；首個 runtime 請求會 ISR 重新產生真實內容
-  }
+  // 讀取失敗一律拋錯：回退成空白內容會被快取當成正常結果（ADR-0008）
+  const [featuredRaw, latestRaw, categories, settings] = await Promise.all([
+    postsQueries.listPublishedPosts({ featured: true, take: 2 }),
+    postsQueries.listPublishedPosts({ take: 6 }),
+    postsQueries.listActiveCategories({ showInNav: true }),
+    siteSettingsQueries.getOrCreateDefault(),
+  ]);
 
   const featuredPosts = featuredRaw.map((post) => toFrontendPost(post, settings));
   const latestPosts = latestRaw.map((post) => toFrontendPost(post, settings));

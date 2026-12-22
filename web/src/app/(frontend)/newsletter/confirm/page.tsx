@@ -3,6 +3,9 @@ import { NewsletterConfirmationClient } from "@/components/newsletter-confirmati
 
 export const metadata: Metadata = { title: "確認 Newsletter 訂閱" };
 
+// 版面含資料庫讀取，不可在 build 預先產生（ADR-0008）
+export const dynamic = "force-dynamic";
+
 /** Newsletter 確認 GET 頁；只渲染 client shell，不在 server 讀取 fragment。 */
 export default function NewsletterConfirmPage() {
   return (
