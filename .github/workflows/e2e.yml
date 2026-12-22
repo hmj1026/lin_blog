@@ -24,7 +24,8 @@ env:
 jobs:
   e2e:
     name: Playwright E2E Tests (shard ${{ matrix.shard }}/${{ matrix.shardTotal }})
-    runs-on: ubuntu-latest
+    # 固定版本：ubuntu-latest 已指向 26.04，目前鎖定的 Playwright 尚不支援；升級 Playwright 後再一起調整。
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     strategy:

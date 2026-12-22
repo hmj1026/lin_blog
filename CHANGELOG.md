@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.6.1 — 2026-12-22 — 安全修補：Next.js、sharp、next-auth 與 HTML 過濾
+
+本版只更新有公開弱點的套件與執行環境，不含新功能，也沒有資料庫 migration。
+PostgreSQL 映像更新另行部署。
+
+### 安全性 (security)
+
+- **deps**: Next.js 16.2.10 → 16.5.3、sharp 0.34.5 → 0.35.6、next-auth 4.24.14 → 4.24.15、
+  sanitize-html 2.17.0 → 2.19.0、ua-parser-js 2.0.8 → 2.0.11；Next.js 與應用程式共用同一份 sharp
+- **image**: 圖片最佳化端點只接受 `cdn.linstar.win`，不再接受任意 HTTPS 網域。
+  封面與首頁主圖若使用其他網域會無法顯示，請先上傳到媒體庫；文章內文圖片不受影響
+- **docker**: Node.js 映像固定為 `22.24.0-slim`
+
+### 測試與 CI (test / ci)
+
+- **test**: 新增圖片網域、單一 sharp 版本、Node.js 映像版本與實際圖片壓縮的回歸測試
+- **e2e**: 固定 E2E 主機為 `ubuntu-24.04`，修正 Playwright 無法安裝系統套件
+
 ## 1.6.0 — 2026-07-21 — 後台管理能力擴充：活動審計、媒體引用防競態與文章排程發布
 
 本版以後台管理為主軸，補齊營運所需的稽核與分析能力，並針對併行寫入的資料一致性做了系統性強化。

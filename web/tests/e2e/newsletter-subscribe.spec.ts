@@ -104,7 +104,7 @@ test.describe("newsletter-subscribe", () => {
     await page.getByTestId("recaptcha-stub-token-e2e-expired").click();
     await page.getByRole("button", { name: /訂閱/ }).click();
 
-    const status = page.getByRole("status");
+    const status = page.getByRole("main").getByRole("status");
     // 本測試是此 serial 檔案第一個實際命中 /api/newsletter/subscribe 的
     // （前兩個測試皆被 client-side 驗證擋下不送出）；dev server 首次命中
     // API route 的冷編譯可能讓回應超過預設 5s expect 預算，status 會停在
@@ -124,7 +124,7 @@ test.describe("newsletter-subscribe", () => {
     await page.getByLabel("Email").fill(email);
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
 
-    const status = page.getByRole("status");
+    const status = page.getByRole("main").getByRole("status");
     await expect(status).toHaveAttribute("aria-live", "polite");
     await page.getByRole("button", { name: /訂閱/ }).click();
     await expect(status).toHaveText(/感謝訂閱/);
@@ -137,7 +137,7 @@ test.describe("newsletter-subscribe", () => {
     await page.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await page.getByRole("button", { name: /訂閱/ }).click();
 
-    await expect(page.getByRole("status")).toHaveText(/感謝訂閱/);
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(/感謝訂閱/);
   });
 
   test("provider 失敗：e2e-provider-error 顯示可恢復的泛化錯誤，且不顯示成功訊息", async ({ page }) => {
@@ -147,13 +147,13 @@ test.describe("newsletter-subscribe", () => {
     await page.getByTestId("recaptcha-stub-token-e2e-provider-error").click();
     await page.getByRole("button", { name: /訂閱/ }).click();
 
-    const status = page.getByRole("status");
+    const status = page.getByRole("main").getByRole("status");
     await expect(status).toHaveText(/稍後再試/);
     await expect(status).not.toHaveText(/感謝訂閱/);
   });
 
   test("限流：短時間內以不同 Email 連續送出，最終出現 429 與可見的等待訊息", async ({ page }) => {
-    const status = page.getByRole("status");
+    const status = page.getByRole("main").getByRole("status");
     let sawRateLimited = false;
 
     for (let attempt = 1; attempt <= 6 && !sawRateLimited; attempt += 1) {
