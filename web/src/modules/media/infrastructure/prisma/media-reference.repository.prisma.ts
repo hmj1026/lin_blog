@@ -18,7 +18,7 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings] = await Promise.all([
+  const [posts, settings, pages] = await Promise.all([
     client.post.findMany({
       where: {
         OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
@@ -28,6 +28,10 @@ async function collectReferences(
     client.siteSetting.findMany({
       where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutContent: { contains: uploadId } }] },
       select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutContent: true },
+    }),
+    client.sitePage.findMany({
+      where: { content: { contains: uploadId } },
+      select: { key: true, content: true },
     }),
   ]);
 
@@ -71,6 +75,16 @@ async function collectReferences(
         label: exact ? "關於頁面內容" : "關於頁面內容可能引用（需人工檢查）",
       });
     }
+  }
+  for (const page of pages) {
+    const exact = page.content?.includes(src);
+    references.push({
+      resourceType: "site-page",
+      resourceId: page.key,
+      field: "content",
+      certainty: exact ? "exact" : "manual-review",
+      label: exact ? "合作邀約內容" : "合作邀約內容可能引用（需人工檢查）",
+    });
   }
   return references;
 }

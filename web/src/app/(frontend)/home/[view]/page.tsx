@@ -173,14 +173,6 @@ export default async function Home({ params }: { params: Promise<{ view: string 
 
       {/* Newsletter Section - 全站共用開關與 fail-closed availability */}
       <NewsletterAcquisition className="section-shell" />
-
-      {/* Contact Section - 已移至 Footer 顯示社群連結
-      {settings.showContact && (
-        <section className="section-shell">
-          <ContactCard socialLinks={settings} />
-        </section>
-      )}
-      */}
     </div>
   );
 }

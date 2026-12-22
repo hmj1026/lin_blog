@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 type ConfirmationDialogProps = {
   open: boolean;
   title: string;
-  description: string;
+  description: React.ReactNode;
   confirmLabel?: string;
   pending?: boolean;
   returnFocus?: HTMLElement | null;

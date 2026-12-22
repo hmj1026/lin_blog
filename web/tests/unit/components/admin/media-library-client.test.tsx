@@ -147,3 +147,19 @@ describe("MediaLibraryClient", () => {
     expect(screen.queryByRole("button", { name: "確認刪除" })).not.toBeInTheDocument();
   });
 });
+
+it("合作邀約引用提供編輯頁連結", async () => {
+  const references = [{ resourceType: "site-page", resourceId: "collaboration", label: "合作邀約內容", certainty: "exact" }];
+  fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { references } }) });
+  renderLibrary();
+  await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+  expect(await screen.findByRole("link", { name: "編輯合作邀約" })).toHaveAttribute("href", "/admin/collaboration");
+});
+
+it("人工檢查合作邀約引用時也能開啟編輯頁", async () => {
+  const references = [{ resourceType: "site-page", resourceId: "collaboration", label: "可能引用", certainty: "manual-review" }];
+  fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { references } }) });
+  renderLibrary();
+  await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+  expect(await screen.findByRole("link", { name: "編輯合作邀約" })).toHaveAttribute("href", "/admin/collaboration");
+});

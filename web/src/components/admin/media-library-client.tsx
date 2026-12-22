@@ -10,6 +10,7 @@ import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Pagination } from "@/components/pagination";
 import { MEDIA_FILTER_TYPES } from "@/modules/media/presentation/media-filters";
+import type { MediaReference } from "@/modules/media/application/ports";
 
 type Upload = { id: string; originalName: string; mimeType: string; size: number; createdAt: string; src: string };
 type Props = {
@@ -17,7 +18,12 @@ type Props = {
   filters: { search: string; type: string };
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 };
-type MediaReference = { label: string; certainty: "exact" | "manual-review" };
+
+function referencesCollaboration(item: MediaReference) {
+  return item.resourceType === "site-page" && item.resourceId === "collaboration";
+}
+
+const collaborationLink = <Link className="underline" href="/admin/collaboration">編輯合作邀約</Link>;
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -41,7 +47,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Upload | null>(null);
   const [manualReviewRefs, setManualReviewRefs] = useState<MediaReference[]>([]);
-  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; collaboration?: boolean } | null>(null);
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement | null>(null);
 
   const uploadFile = async (file: File) => {
@@ -75,7 +81,11 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       // 低確定性 manual-review 候選（Raw HTML 子字串命中）放行進確認對話框，供管理者審閱後覆寫刪除。
       const blocking = references.filter((item) => item.certainty === "exact");
       if (blocking.length > 0) {
-        setFeedback({ tone: "error", message: `無法刪除，檔案仍被引用：${blocking.map((item) => item.label).join("、")}` });
+        setFeedback({
+          tone: "error",
+          collaboration: blocking.some(referencesCollaboration),
+          message: `無法刪除，檔案仍被引用：${blocking.map((item) => item.label).join("、")}`,
+        });
         return;
       }
       setManualReviewRefs(references.filter((item) => item.certainty === "manual-review"));
@@ -137,6 +147,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       </form>
 
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message} /> : null}
+      {feedback?.collaboration && collaborationLink}
       <p className="text-sm text-base-300">共 {pagination.total} 個檔案</p>
       {uploads.length === 0 ? (
         <div className="flex h-64 items-center justify-center text-base-300">{filters.search || filters.type ? "找不到符合的檔案" : "目前沒有上傳的檔案"}</div>
@@ -157,7 +168,22 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
         </div>
       )}
       <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} baseUrl="/admin/media" queryParams={queryParams} />
-      <ConfirmationDialog open={Boolean(pendingDelete)} title="確認刪除媒體" description={pendingDelete ? `確定刪除「${pendingDelete.originalName}」？已檢查結構化欄位、文章內文與 Raw HTML 引用候選。${manualReviewRefs.length > 0 ? `以下候選需人工確認：${manualReviewRefs.map((item) => item.label).join("、")}` : ""}` : ""} confirmLabel="確認刪除" pending={Boolean(deleting)} returnFocus={deleteTrigger} onConfirm={confirmDelete} onCancel={() => setPendingDelete(null)} />
+      <ConfirmationDialog
+        open={Boolean(pendingDelete)}
+        title="確認刪除媒體"
+        description={pendingDelete && (
+          <>
+            確定刪除「{pendingDelete.originalName}」？已檢查結構化欄位、文章內文與 Raw HTML 引用候選。
+            {manualReviewRefs.length > 0 && `以下候選需人工確認：${manualReviewRefs.map((item) => item.label).join("、")}`}
+            {manualReviewRefs.some(referencesCollaboration) && collaborationLink}
+          </>
+        )}
+        confirmLabel="確認刪除"
+        pending={Boolean(deleting)}
+        returnFocus={deleteTrigger}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

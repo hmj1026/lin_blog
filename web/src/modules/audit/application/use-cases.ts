@@ -14,7 +14,7 @@ export function createAuditUseCases({ repo }: { repo: AuditRepository }) {
       resourceType: string;
       resourceId: string;
       summary?: unknown;
-    }) => repo.create({ ...input, summary: sanitizeAuditSummary(input.summary) }),
+    }) => repo.create({ ...input, summary: sanitizeAuditSummary(input.summary, input.action) }),
 
     /** 清除保存期限之前的 audit events。 */
     purgeExpiredAuditEvents: (now = new Date()) => {

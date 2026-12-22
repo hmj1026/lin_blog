@@ -254,7 +254,24 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   checked={settings.showContact}
                   onChange={(e) => updateSetting("showContact", e.target.checked)}
                 />
-                顯示聯絡區塊
+                發布聯絡我頁面
+              </label>
+              <p className="text-sm text-base-300">啟用後可由 /contact 開啟</p>
+              <label className="grid gap-2 text-sm text-primary">
+                聯絡頁標題
+                <input
+                  className="rounded-xl border border-line px-4 py-3"
+                  value={settings.contactTitle ?? ""}
+                  onChange={(e) => updateSetting("contactTitle", e.target.value)}
+                />
+              </label>
+              <label className="grid gap-2 text-sm text-primary">
+                聯絡頁說明
+                <textarea
+                  className="rounded-xl border border-line px-4 py-3"
+                  value={settings.contactDesc ?? ""}
+                  onChange={(e) => updateSetting("contactDesc", e.target.value)}
+                />
               </label>
             </div>
           </div>
