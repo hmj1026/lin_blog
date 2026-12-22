@@ -127,6 +127,7 @@ export const newsletterUseCases = createNewsletterUseCases({
   writeRepo: subscriberWriteRepositoryPrisma,
   listRepo: subscriberListRepositoryPrisma,
   retentionRepo: subscriberRetentionRepositoryPrisma,
+  isDeliveryReady: async () => (await resolveCurrentAcquisitionRuntime()).email.available,
   captchaVerifier: { verify: (token, context) => getCaptchaVerifier().verify(token, context) },
   rateLimiter: { check: (sourceKey) => getRateLimiter().check(sourceKey) },
   credentialService,

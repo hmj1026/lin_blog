@@ -4,7 +4,7 @@ import { FormEvent, useId, useRef, useState } from "react";
 import { validateOptionalSubscriberName, NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
 import { useNewsletterFragmentToken } from "@/hooks/use-newsletter-fragment-token";
 
-type SubmitState = "idle" | "submitting" | "success" | "error";
+type SubmitState = "idle" | "submitting" | "success" | "invalid" | "failed";
 
 /** Client-only Newsletter 確認表單；GET／SSR 不會讀取或提交 fragment token。 */
 export function NewsletterConfirmationClient() {
@@ -12,7 +12,10 @@ export function NewsletterConfirmationClient() {
   const nameId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  const [state, setState] = useState<SubmitState>("idle");
+  // 狀態綁定 token：同頁收到新連結即重新開始，舊請求的結果也不會套用到新連結。
+  const [progress, setProgress] = useState<{ token: typeof token; state: SubmitState }>({ token, state: "idle" });
+  const state = progress.token === token ? progress.state : "idle";
+  const setState = (next: SubmitState) => setProgress({ token, state: next });
   const [nameError, setNameError] = useState<string | null>(null);
 
   /** 只在讀者按下確認後 POST token 與合法選填姓名。 */
@@ -35,9 +38,9 @@ export function NewsletterConfirmationClient() {
         body: JSON.stringify({ token, ...(validation.value ? { name: validation.value } : {}) }),
       });
       const body = await response.json().catch(() => null);
-      setState(response.ok && body?.success === true ? "success" : "error");
+      setState(response.ok && body?.success === true ? "success" : response.status === 400 ? "invalid" : "failed");
     } catch {
-      setState("error");
+      setState("failed");
     }
   }
 
@@ -78,7 +81,8 @@ export function NewsletterConfirmationClient() {
       </button>
       <p role="status" aria-live="polite" className="text-sm font-semibold">
         {state === "success" ? "訂閱已確認。往後最多每週收到一次新文章摘要。" : null}
-        {state === "error" ? "確認連結無效或已逾期，請重新申請。" : null}
+        {state === "invalid" ? "確認連結無效或已逾期，請重新申請。" : null}
+        {state === "failed" ? "暫時無法完成確認，請稍後再試。" : null}
       </p>
       <p className="text-xs text-base-300">同意聲明版本：{NEWSLETTER_CONSENT_NOTICE_VERSION}</p>
     </form>

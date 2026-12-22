@@ -106,14 +106,17 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await tx.$queryRaw`SELECT "key" FROM "SiteSetting" WHERE "key" = 'default' FOR SHARE`;
       const setting = await tx.siteSetting.findUnique({ where: { key: "default" }, select: { newsletterEmailEnabled: true, newsletterDailyLimit: true, newsletterMonthlyLimit: true, newsletterBackfillDailyLimit: true } });
       if (!setting?.newsletterEmailEnabled) return { kind: "idle", reason: "EMAIL_DISABLED" };
-      if (state.pauseCode && state.pausedFingerprint === input.fingerprint && (!state.pausedUntil || state.pausedUntil > now)) return { kind: "idle", reason: state.pauseCode };
+      const paused = state.pauseCode && state.pausedFingerprint === input.fingerprint && (!state.pausedUntil || state.pausedUntil > now);
+      // 認證暫停沒有期限；只放行管理者測試作為探測，讀者工作不消耗 attempt。
+      const probing = paused && state.pauseCode === "AUTHENTICATION";
+      if (paused && !probing) return { kind: "idle", reason: state.pauseCode };
       if (state.nextCallAt && state.nextCallAt > now) return { kind: "wait", milliseconds: state.nextCallAt.getTime() - now.getTime() };
 
       const candidate = await tx.newsletterDeliveryJob.findFirst({
-        where: { status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] }, nextAttemptAt: { lte: now }, OR: [{ batchId: null }, { batch: { status: "ACTIVE" } }] },
+        where: { status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] }, nextAttemptAt: { lte: now }, ...(probing ? { purpose: "test" } : {}), OR: [{ batchId: null }, { batch: { status: "ACTIVE" } }] },
         orderBy: [{ batchId: { sort: "asc", nulls: "first" } }, { requestedAt: "asc" }, { id: "asc" }],
       });
-      if (!candidate) return { kind: "idle", reason: null };
+      if (!candidate) return { kind: "idle", reason: probing ? state.pauseCode : null };
       if (candidate.batchId) {
         const batch = await tx.newsletterBackfillBatch.findUniqueOrThrow({ where: { id: candidate.batchId } });
         if (batch.configurationFingerprint !== input.fingerprint) {
@@ -162,7 +165,8 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         quotaReservedAt: job.quotaReservedAt ?? now, errorCode: null,
       } });
       await tx.newsletterWorkerState.update({ where: { id: "default" }, data: {
-        nextCallAt: new Date(now.getTime() + DELIVERY_INTERVAL_MS), pauseCode: null, pausedUntil: null, pausedFingerprint: null,
+        nextCallAt: new Date(now.getTime() + DELIVERY_INTERVAL_MS),
+        ...(probing ? {} : { pauseCode: null, pausedUntil: null, pausedFingerprint: null }),
       } });
       if (input.clock().getTime() > input.deadline.getTime() - DELIVERY_TIMEOUT_MS) throw new DeliveryBudgetEnded();
       return { kind: "ready", jobId: job.id, idempotencyKey: job.idempotencyKey, message: prepared.message,
@@ -223,7 +227,10 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         requestId: job.requestId,
         firstPossibleAcceptanceAt: job.purpose === "confirmation" ? firstPossibleAcceptanceAt : null,
       });
-      if (pause) {
+      const probing = state.pauseCode === "AUTHENTICATION" && state.pausedFingerprint === input.fingerprint;
+      if (probing && input.result.status === "sent") {
+        await tx.newsletterWorkerState.update({ where: { id: "default" }, data: { pauseCode: null, pausedUntil: null, pausedFingerprint: null } });
+      } else if (pause && !probing) { // 探測未成功時維持認證暫停，不被較短的限流暫停取代。
         await tx.newsletterWorkerState.update({ where: { id: "default" }, data: {
           pauseCode: pause.code, pausedFingerprint: input.fingerprint,
           pausedUntil: pause.until,

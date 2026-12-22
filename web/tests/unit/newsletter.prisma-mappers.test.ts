@@ -53,6 +53,7 @@ describe("Newsletter Prisma mappers", () => {
         deliveryRequestedAt: REQUESTED_AT,
       },
       managementCredential: null,
+      retentionHeld: false,
       createdAt: REQUESTED_AT,
     });
   });
@@ -86,6 +87,7 @@ describe("Newsletter Prisma mappers", () => {
       managementIssuedAt: null,
       managementExpiresAt: null,
       managementDeliveryRequestedAt: null,
+      retentionHeld: false,
       createdAt: REQUESTED_AT,
     });
   });

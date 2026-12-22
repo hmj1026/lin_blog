@@ -106,7 +106,7 @@ describe("cron maintenance execution", () => {
     });
 
     const res = await GET(req("Bearer test-cron-secret"));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.success).toBe(false);
     expect(body.failedJobs).toEqual(["scheduled-posts"]);

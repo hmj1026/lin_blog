@@ -129,11 +129,13 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
         email: validated.email,
         createId,
         mutate(existing) {
+          // 保存期尚未起算的舊申請沒有可沿用的期限；重提即依本次聲明建立新一輪。
+          const held = existing?.retentionHeld === true;
           const settled = existing?.status === "CONFIRMED"
-            || existing?.status === "PENDING" && getPendingRequestDeadline(existing).getTime() <= now.getTime();
+            || existing?.status === "PENDING" && !held && getPendingRequestDeadline(existing).getTime() <= now.getTime();
           if (settled) return { record: existing, result: null };
 
-          const pending = existing?.status === "PENDING" ? existing : createPendingSubscriber({
+          const pending = existing?.status === "PENDING" && !held ? existing : createPendingSubscriber({
             id: existing?.id ?? createId,
             email: existing?.email ?? validated.email,
             now,

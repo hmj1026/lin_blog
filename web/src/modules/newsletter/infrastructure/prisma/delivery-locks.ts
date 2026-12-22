@@ -13,6 +13,11 @@ export async function lockSubscriber(tx: Prisma.TransactionClient, id: string): 
   await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ${id} FOR UPDATE`;
 }
 
+/** 依 id 順序一次鎖定多個 Subscriber row，避免逐筆往返；鎖順序位置與 lockSubscriber 相同。 */
+export async function lockSubscribers(tx: Prisma.TransactionClient, ids: string[]): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`;
+}
+
 /** 等待並鎖定單一寄送工作 row；鎖順序的最後一層。 */
 export async function lockDeliveryJob(tx: Prisma.TransactionClient, id: string): Promise<void> {
   await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${id} FOR UPDATE`;

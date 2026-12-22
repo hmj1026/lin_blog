@@ -114,6 +114,7 @@ function setup(options: {
   nonces?: readonly number[];
   listRepo?: Record<string, unknown>;
   retentionRepo?: import("@/modules/newsletter/application/ports").SubscriberRetentionRepository;
+  deliveryReady?: boolean;
 } = {}) {
   const events: string[] = [];
   const now = options.now ?? NOW;
@@ -135,6 +136,7 @@ function setup(options: {
     },
     listRepo: options.listRepo as never,
     retentionRepo: options.retentionRepo,
+    isDeliveryReady: async () => options.deliveryReady ?? false,
     credentialService: credentials,
     now: () => now,
     createId: () => "subscriber-new",
@@ -492,6 +494,7 @@ describe("Newsletter admin queries", () => {
 describe("Newsletter retention application boundary", () => {
   it("returns cleanup counts through the application entry points", async () => {
     const retentionRepo = {
+      startHeldRetention: vi.fn(async () => 0),
       purgeExpiredPending: vi.fn(async () => 2),
       clearExpiredCredentials: vi.fn(async () => 3),
     };
@@ -502,8 +505,16 @@ describe("Newsletter retention application boundary", () => {
     expect(retentionRepo.clearExpiredCredentials).toHaveBeenCalledWith({ expiredBefore: NOW, take: 50 });
   });
 
+  it.each([[true, 1], [false, 0]])("starts held retention only when delivery is ready (%s)", async (ready, calls) => {
+    const retentionRepo = { startHeldRetention: vi.fn(async () => 3), purgeExpiredPending: vi.fn(async () => 0), clearExpiredCredentials: vi.fn(async () => 0) };
+    const { useCases } = setup({ retentionRepo, deliveryReady: ready });
+    await useCases.purgeExpiredPending({ now: NOW, take: 50 });
+    expect(retentionRepo.startHeldRetention).toHaveBeenCalledTimes(calls);
+  });
+
   it("propagates retention failures so maintenance can report a failed job", async () => {
     const { useCases } = setup({ retentionRepo: {
+      startHeldRetention: async () => 0,
       purgeExpiredPending: async () => { throw new Error("retention unavailable"); },
       clearExpiredCredentials: async () => { throw new Error("retention unavailable"); },
     } });

@@ -269,6 +269,8 @@ model Subscriber {
   requestExpiresAt                DateTime?
   requestFirstAcceptedAt          DateTime?
   requestInitialDeliveryId         String?
+  // 舊申請等待寄信就緒才起算保存期；只由 migration 設為 true。
+  retentionHeld                   Boolean          @default(false)
   confirmationTokenHash           String?          @unique
   confirmationNonce               String?
   confirmationIssuedAt            DateTime?

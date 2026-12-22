@@ -37,6 +37,7 @@ type NewsletterUseCaseDependencies = {
   createId: () => string;
   listRepo?: SubscriberListRepository;
   retentionRepo?: SubscriberRetentionRepository;
+  isDeliveryReady?: () => Promise<boolean>;
 };
 
 /** 將單一職責 Newsletter actions 組成相容 façade。 */

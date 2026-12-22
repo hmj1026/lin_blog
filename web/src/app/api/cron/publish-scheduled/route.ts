@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     })),
     maintenance: result.counts,
     failedJobs: result.failedJobs,
-  });
+  }, { status: success ? 200 : 500 }); // 其餘工作已完成；非 2xx 讓 cron 與監控能察覺失敗。
 }
 
 // 也支援 POST 方法（某些 cron 服務使用 POST）

@@ -73,7 +73,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
       </label>)}
       <p className="text-sm text-base-300">日／月預算以 UTC 重置。補寄日預算不得超過全站日預算；調高本地限制不代表服務商帳號已升級，也不包含其他應用或服務商後台的用量。</p>
     </fieldset>
-    <p className="text-sm leading-6 text-base-300 dark:text-base-600">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。</p>
+    <p className="text-sm leading-6 text-base-300 dark:text-base-600">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。寄信首次就緒後，改版前的舊申請會開始計算 30 天保存期，之後關閉寄信也不會暫停。</p>
     {canConfigure ? <Button type="button" onClick={save} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}
     {feedback ? <AdminFeedback {...feedback} /> : null}
   </section>;

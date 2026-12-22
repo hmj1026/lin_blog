@@ -184,7 +184,12 @@ SHALL 對具設定管理權限的使用者暴露此開關，儲存後首頁 SHAL
 - **THEN** 系統不開始新的 provider 呼叫；已取得傳輸授權的在途信件依協調規則完成
 
 ### Requirement: Request Retention Snapshot
-延後確認政策 SHALL 為 30–365 天整數，預設 180 天，且只適用新輪次。client 顯示值只能縮短 server 政策。首次 confirmation 工作可能被 provider 接受後，當輪截止 SHALL 取原期限與首次可能接受後 30 天的較早者；重提、重試、暫停及配置改變不得延長。到期 PENDING 與其相依工作 SHALL 由有界 maintenance 清理。
+延後確認政策 SHALL 為 30–365 天整數，預設 180 天，且只適用新輪次。client 顯示值只能縮短 server 政策。首次 confirmation 工作可能被 provider 接受後，當輪截止 SHALL 取原期限與首次可能接受後 30 天的較早者；重提、重試、暫停及配置改變不得延長。到期 PENDING 與其相依工作 SHALL 由有界 maintenance 清理。改版前的 PENDING SHALL 在寄信開關開啟且設定齊備前不清除，就緒後一次起算 30 天，其後開關變更不得重算；本人於起算前重提 SHALL 視為新一輪。
+
+#### Scenario: Legacy retention starts once when delivery becomes ready
+- **GIVEN** 改版前的 PENDING 尚未起算保存期
+- **WHEN** 寄信首次就緒後 maintenance 執行，之後寄信又被關閉並重新開啟
+- **THEN** 保存期只由首次就緒起算 30 天，屆期未確認即清除
 
 #### Scenario: Existing round keeps its original policy
 - **GIVEN** 管理員在 PENDING 當輪建立後修改保存天數
@@ -210,12 +215,17 @@ SHALL 對具設定管理權限的使用者暴露此開關，儲存後首頁 SHAL
 - **THEN** lease 與交易鎖使至多一個呼叫開始該 attempt，且不超額預留
 
 ### Requirement: Bounded Retry And Uncertain Outcome Review
-暫時失敗 SHALL 以 5 分鐘、30 分鐘、2 小時退避，最多四次 attempt，429 同時遵守 Retry-After，401／403 暫停目前配置。UNKNOWN SHALL 保守保留配額，且只在原 key、完全相同 payload、token、輪次與配置於首次 attempt 後 23 小時內重試。超窗或不安全時 SHALL 停止並要求逐筆核對；人工結案不得宣稱 provider 接受、送達或 CONFIRMED。
+暫時失敗 SHALL 以 5 分鐘、30 分鐘、2 小時退避，最多四次 attempt，429 同時遵守 Retry-After，401／403 暫停目前配置，期間 SHALL 只放行管理者測試，且僅在測試被 provider 接受後恢復。UNKNOWN SHALL 保守保留配額，且只在原 key、完全相同 payload、token、輪次與配置於首次 attempt 後 23 小時內重試。超窗或不安全時 SHALL 停止並要求逐筆核對；人工結案不得宣稱 provider 接受、送達或 CONFIRMED。
 
 #### Scenario: Unknown result retries with the original message
 - **GIVEN** provider 結果不明且所有安全條件仍有效
 - **WHEN** 退避後 dispatcher 重試
 - **THEN** 系統使用原 idempotency key 與相同 payload，不重複消耗邏輯寄件配額
+
+#### Scenario: Administrator test resumes an authentication pause
+- **GIVEN** 401／403 已暫停目前配置，且有讀者工作待寄
+- **WHEN** 管理者測試被 provider 接受
+- **THEN** 系統解除暫停並繼續寄送；測試失敗時維持暫停，讀者工作不消耗 attempt
 
 #### Scenario: Unsafe retry remains for review
 - **GIVEN** 結果不明已超過安全視窗或配置／token／輪次改變

@@ -48,6 +48,22 @@ describe("Manual backfill batches", () => {
     expect(new Set(stack.messages.map(x => x.key)).size).toBe(3);
   });
 
+  it("starts and resumes a list spanning many pages within one transaction", async () => {
+    const { batches, previews } = await setup(3_001);
+    const batch = await batches.start({ previewId: (await previews.create()).id, actorId: "admin" });
+    expect(batch).toMatchObject({ included: 3_001, skipped: 0 });
+    const jobs = await prisma.newsletterDeliveryJob.findMany({ where: { batchId: batch.id }, include: { subscriber: true } });
+    expect(new Set(jobs.map(job => job.subscriberId)).size).toBe(3_001);
+    expect(jobs.every(job => job.subscriber?.requestInitialDeliveryId === job.id && job.requestId === job.subscriber.requestId)).toBe(true);
+
+    await batches.control({ id: batch.id, action: "pause", actorId: "admin" });
+    const [expired, uncertain] = jobs;
+    await prisma.newsletterDeliveryJob.update({ where: { id: uncertain.id }, data: { status: "UNKNOWN", uncertain: true } });
+    await prisma.subscriber.updateMany({ where: { id: { in: [expired.subscriberId!, uncertain.subscriberId!] } }, data: { status: "UNSUBSCRIBED" } });
+    const resumed = await batches.control({ id: batch.id, action: "resume", actorId: "admin" });
+    expect(resumed.counts).toMatchObject({ QUEUED: 2_999, EXPIRED: 1, UNKNOWN: 1 });
+  }, 60_000);
+
   it("retains an active snapshot beyond preview expiry and collection shutdown", async () => {
     const { batches, previews, stack, setNow } = await setup();
     const batch = await batches.start({ previewId: (await previews.create()).id, actorId: "admin" });

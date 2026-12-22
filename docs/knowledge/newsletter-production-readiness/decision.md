@@ -68,6 +68,10 @@ Newsletter 模組載入時會建立限流器。非法限流參數或 `APP_REPLIC
 
 舊資料的 `requestedAt` 固定為 **2026-09-05 00:00:00 UTC**，並非實際部署當下。maintenance 刪除 `requestedAt` 早於執行時點 30 天前的 PENDING。若部署晚於 2026-10-05 00:00:00 UTC，首輪 maintenance 就可能刪除尚未確認的這 3 筆。關閉 Newsletter 不會停掉此 retention 工作。
 
+**2026-12-22 決策：保留這些紀錄。** 後續 migration `20261222000000_restart_legacy_newsletter_retention` 只對未曾重提的 legacy `PENDING`，把 `requestedAt` 改為套用當下，重新起算 30 天；不確認、不寄信、不給補寄資格。屆期仍未確認者照常清除，若要保存更久須另做決策。
+
+**同日修訂：寄信就緒後才起算。** 寄信服務暫不接上，舊申請在此之前沒有確認的機會。`20261222010000_hold_legacy_newsletter_retention` 將其標記為 `retentionHeld`，maintenance 不清除；寄信開關開啟且設定齊備後，下一輪 maintenance 一次解除標記並起算 30 天，之後再關閉或重開都不重算。啟用寄信不會自動通知舊申請者，本人須重新填表才會收到確認信；重填視為新一輪，適用當時聲明的期限。寄信一直未啟用時沒有自動清除日，須定期檢視是否仍有保留必要。
+
 決策是遵守既有 [ADR 0004](../../adr/0004-newsletter-double-opt-in.md)：舊紀錄不直接取得可寄送資格、不批次寄送確認信，也不在此次調查中更改保存政策。正式部署前必須確認備份與預期資料變更；若需要改變 migration timestamp 或保存策略，另做可審查的變更，不能在 prod 臨時改 SQL。
 
 既有部署腳本會 `down` 後重啟 app 與 DB，且啟動 app 後才執行 migration，因此存在服務中斷與新程式／舊 schema 短暫不相容的窗口。應安排維護時段，於對外驗收前完成 migration。migration 後若出問題，採關閉入口並向前修正；單純換回舊 image 不等於可安全復原資料語意。

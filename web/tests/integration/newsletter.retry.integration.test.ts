@@ -41,6 +41,27 @@ describe("Newsletter safe retries", () => {
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 1 });
   });
 
+  it("lets only an administrator test probe an authentication pause and resumes after it is accepted", async () => {
+    let authorized = false;
+    const stack = newsletterIntegrationStack({ testRecipient: "admin@example.test", send: async () => authorized ? { status: "sent" } : { status: "failed", code: "AUTHENTICATION" } });
+    const requestTest = (id: string) => newsletterDeliveryRepositoryPrisma.enqueueTest({ id, fingerprint: "controlled-configuration", now: stack.getNow() });
+    await stack.useCases.subscribe({ email: "first@example.test", sourceKey: "source", captchaToken: "ok" });
+    expect((await stack.worker.run()).failed).toBe(1);
+    await stack.useCases.subscribe({ email: "waiting@example.test", sourceKey: "source", captchaToken: "ok" });
+    stack.setNow(new Date(NOW.getTime() + 60_000));
+    expect(await stack.worker.run()).toMatchObject({ attempts: 0, blocked: "AUTHENTICATION" });
+
+    await requestTest("still-broken");
+    expect(await stack.worker.run()).toMatchObject({ attempts: 1, failed: 1, blocked: "AUTHENTICATION" });
+    expect(await prisma.newsletterDeliveryJob.count({ where: { status: "QUEUED", purpose: "confirmation" } })).toBe(1);
+
+    authorized = true;
+    stack.setNow(new Date(NOW.getTime() + 120_000));
+    await requestTest("repaired");
+    expect(await stack.worker.run()).toMatchObject({ attempts: 2, accepted: 2, blocked: null });
+    expect(await prisma.newsletterWorkerState.findUnique({ where: { id: "default" } })).toMatchObject({ pauseCode: null, pausedFingerprint: null });
+  });
+
   it("stops a management retry at its 30-minute token expiry", async () => {
     await prisma.subscriber.create({ data: { id: "management-expiry", email: "management-expiry@example.test", status: "CONFIRMED", confirmedAt: NOW, requestedAt: NOW } });
     const stack = newsletterIntegrationStack({ send: async () => ({ status: "unknown", code: "TRANSPORT_ERROR" }) });

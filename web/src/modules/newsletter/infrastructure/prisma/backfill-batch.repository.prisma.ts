@@ -4,11 +4,21 @@ import { NewsletterBatchConflict, type NewsletterBackfillBatchRepository, type B
 import { NewsletterConfigurationUnavailable, isRecentNewsletterTest } from "../../application/administration";
 import { classifyBackfillSubscriber } from "../../application/backfill-eligibility";
 import { BACKFILL_PREVIEW_VERSION } from "../../domain/backfill-policy";
-import { UNFINISHED_DELIVERY_STATUSES } from "../../domain/delivery-policy";
+import { suppressNewDelivery } from "../../domain/delivery-policy";
 import { findLastTestAcceptance } from "./delivery.repository.prisma";
-import { lockState, lockSubscriber } from "./delivery-locks";
-import { enqueueSubscriberDelivery } from "./delivery-enqueue";
+import { lockState, lockSubscribers } from "./delivery-locks";
+import { enqueueInitialConfirmations } from "./delivery-enqueue";
 import { toSubscriberRecord } from "./mappers";
+
+/** 持有全域鎖時每頁處理的人數；每頁查詢次數固定。 */
+const PAGE_SIZE = 500;
+
+/** 鎖定一頁讀者後讀取最新狀態；已被清除者不在結果中。 */
+async function lockSubscriberPage(tx: Prisma.TransactionClient, ids: string[]) {
+  await lockSubscribers(tx, ids);
+  const rows = await tx.subscriber.findMany({ where: { id: { in: ids } } });
+  return new Map(rows.map(row => [row.id, toSubscriberRecord(row)]));
+}
 
 /** 設定鎖與原子 SENDING 共用；等待鎖後再取時間核對測試證據。 */
 async function requireReadiness(tx: Prisma.TransactionClient, fingerprint: string, clock: () => Date) {
@@ -50,18 +60,26 @@ export const newsletterBackfillBatchRepositoryPrisma: NewsletterBackfillBatchRep
       let included = 0;
       let cursor = "";
       for (;;) {
-        const members = await tx.newsletterBackfillPreviewMember.findMany({ where: { previewId: preview.id, subscriberId: { gt: cursor } }, orderBy: { subscriberId: "asc" }, take: 500 });
+        const members = await tx.newsletterBackfillPreviewMember.findMany({ where: { previewId: preview.id, subscriberId: { gt: cursor } }, orderBy: { subscriberId: "asc" }, take: PAGE_SIZE });
         if (!members.length) break;
-        for (const member of members) {
-          await lockSubscriber(tx, member.subscriberId);
-          const row = await tx.subscriber.findUnique({ where: { id: member.subscriberId } });
-          if (!row) continue;
-          const record = toSubscriberRecord(row);
-          const pending = await tx.newsletterDeliveryJob.count({ where: { subscriberId: row.id, requestId: member.requestId, purpose: "confirmation", OR: [{ initialKey: { not: null } }, { status: { in: [...UNFINISHED_DELIVERY_STATUSES] } }] } });
-          if (classifyBackfillSubscriber(record, { now: input.clock(), expectedRequestId: member.requestId, hasPendingWork: pending > 0 }) !== "ELIGIBLE") continue;
-          await enqueueSubscriberDelivery(tx, { record, result: null, deliveryRequest: { purpose: "confirmation", requestedAt: input.clock(), batchId: input.id } });
-          included++;
-        }
+        const ids = members.map(member => member.subscriberId);
+        const records = await lockSubscriberPage(tx, ids);
+        const jobs = await tx.newsletterDeliveryJob.findMany({
+          where: { subscriberId: { in: ids }, purpose: "confirmation" },
+          select: { subscriberId: true, requestId: true, initialKey: true, status: true, requestedAt: true, lastAttemptAt: true },
+        });
+        const requestedAt = input.clock();
+        // 初次工作、待辦或冷卻中的同輪工作都不再重複建立，也不計入納入數。
+        const blocked = new Set(jobs
+          .filter(job => job.initialKey !== null || suppressNewDelivery(job, requestedAt))
+          .map(job => `${job.subscriberId}:${job.requestId}`));
+        const recipients = members.filter(member => {
+          const record = records.get(member.subscriberId);
+          return record && classifyBackfillSubscriber(record, { now: requestedAt, expectedRequestId: member.requestId,
+            hasPendingWork: blocked.has(`${member.subscriberId}:${member.requestId}`) }) === "ELIGIBLE";
+        });
+        await enqueueInitialConfirmations(tx, { batchId: input.id, requestedAt, recipients });
+        included += recipients.length;
         cursor = members[members.length - 1].subscriberId;
       }
       await requireReadiness(tx, input.fingerprint, input.clock);
@@ -84,12 +102,17 @@ export const newsletterBackfillBatchRepositoryPrisma: NewsletterBackfillBatchRep
       // subscriber → job → batch 的固定順序；狀態改變仍在 HTTP 前重新核對。
       if (input.action === "resume") {
         const jobs = await tx.newsletterDeliveryJob.findMany({ where: { batchId: batch.id, status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] } }, orderBy: { subscriberId: "asc" } });
-        for (const job of jobs) {
-          if (!job.subscriberId) continue;
-          await lockSubscriber(tx, job.subscriberId);
-          const row = await tx.subscriber.findUnique({ where: { id: job.subscriberId } });
-          if (!row || classifyBackfillSubscriber(toSubscriberRecord(row), { now: input.clock(), expectedRequestId: job.requestId ?? undefined, ownedInitialJobId: job.id, hasPendingWork: false }) !== "ELIGIBLE") {
-            await tx.newsletterDeliveryJob.updateMany({ where: { id: job.id, status: { not: "SENDING" } }, data: { status: job.uncertain ? "UNKNOWN" : "EXPIRED", nextAttemptAt: null, completedAt: job.uncertain ? null : now, errorCode: "INELIGIBLE" } });
+        for (let offset = 0; offset < jobs.length; offset += PAGE_SIZE) {
+          const page = jobs.slice(offset, offset + PAGE_SIZE);
+          const records = await lockSubscriberPage(tx, page.flatMap(job => job.subscriberId ?? []));
+          const ineligible = page.filter(job => {
+            if (!job.subscriberId) return false;
+            const record = records.get(job.subscriberId);
+            return !record || classifyBackfillSubscriber(record, { now: input.clock(), expectedRequestId: job.requestId ?? undefined, ownedInitialJobId: job.id, hasPendingWork: false }) !== "ELIGIBLE";
+          });
+          for (const uncertain of [false, true]) {
+            const ids = ineligible.filter(job => job.uncertain === uncertain).map(job => job.id);
+            if (ids.length) await tx.newsletterDeliveryJob.updateMany({ where: { id: { in: ids }, status: { not: "SENDING" } }, data: { status: uncertain ? "UNKNOWN" : "EXPIRED", nextAttemptAt: null, completedAt: uncertain ? null : now, errorCode: "INELIGIBLE" } });
           }
         }
       }

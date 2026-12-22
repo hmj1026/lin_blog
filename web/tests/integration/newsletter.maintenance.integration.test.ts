@@ -4,6 +4,7 @@ import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { createMaintenanceOrchestrator } from "@/modules/maintenance/application/orchestrator";
 import { subscriberRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-retention.repository.prisma";
 
+import { newsletterIntegrationStack } from "./helpers/newsletter";
 import { createNewsletterCredentialService } from "@/modules/newsletter/infrastructure/credentials/newsletter-credential";
 import { toSubscriberPersistenceData, toSubscriberRecord } from "@/modules/newsletter/infrastructure/prisma/mappers";
 
@@ -17,6 +18,28 @@ describe("Newsletter maintenance integration", () => {
   });
   afterAll(async () => prisma.$disconnect());
   beforeEach(async () => truncateAll(prisma));
+
+  it("keeps held legacy requests until delivery starts, then allows one 30-day window", async () => {
+    const day = 86_400_000;
+    const repo = subscriberRetentionRepositoryPrisma;
+    await prisma.subscriber.create({ data: { id: "held", email: "held@example.test", requestedAt: new Date("2025-01-01T00:00:00Z"), retentionHeld: true } });
+    expect(await repo.purgeExpiredPending({ now: NOW, take: 50 })).toBe(0);
+
+    expect(await repo.startHeldRetention(NOW)).toBe(1);
+    expect(await repo.startHeldRetention(new Date(NOW.getTime() + 10 * day))).toBe(0);
+    expect(await repo.purgeExpiredPending({ now: new Date(NOW.getTime() + 30 * day - 1), take: 50 })).toBe(0);
+    expect(await repo.purgeExpiredPending({ now: new Date(NOW.getTime() + 30 * day), take: 50 })).toBe(1);
+  });
+
+  it.each([[true, "DEFERRED", 180], [false, "ONLINE", 30]] as const)("opens a new round when a held reader applies again (deferred %s)", async (deferred, source, days) => {
+    await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: !deferred } });
+    await prisma.subscriber.create({ data: { id: "held", email: "held@example.test", requestedAt: new Date("2025-01-01T00:00:00Z"), retentionHeld: true } });
+    await newsletterIntegrationStack({ deferred, now: NOW }).useCases.subscribe({ email: "held@example.test", sourceKey: "source", captchaToken: "ok" });
+    expect(await prisma.subscriber.findUnique({ where: { id: "held" } })).toMatchObject({
+      status: "PENDING", retentionHeld: false, requestSource: source, requestedAt: NOW, requestExpiresAt: new Date(NOW.getTime() + days * 86_400_000),
+    });
+    expect(await prisma.newsletterDeliveryJob.count()).toBe(deferred ? 0 : 1);
+  });
 
   it("purges at first acceptance plus 30 days even when the stored original deadline is later", async () => {
     await prisma.subscriber.create({ data: {

@@ -4,12 +4,15 @@ import { useState } from "react";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { useNewsletterFragmentToken } from "@/hooks/use-newsletter-fragment-token";
 
-type SubmitState = "idle" | "confirming" | "submitting" | "success" | "error";
+type SubmitState = "idle" | "confirming" | "submitting" | "success" | "invalid" | "failed";
 
 /** Client-only Newsletter 管理頁；取消訂閱需經兩次明確互動才 POST。 */
 export function NewsletterManagementClient({ acquisitionAvailable }: { acquisitionAvailable: boolean }) {
   const token = useNewsletterFragmentToken();
-  const [state, setState] = useState<SubmitState>("idle");
+  // 狀態綁定 token：同頁收到新連結即重新開始，舊請求的結果也不會套用到新連結。
+  const [progress, setProgress] = useState<{ token: typeof token; state: SubmitState }>({ token, state: "idle" });
+  const state = progress.token === token ? progress.state : "idle";
+  const setState = (next: SubmitState) => setProgress({ token, state: next });
 
   /** 提交明確取消動作；GET 與第一次按鈕互動都不會 mutation。 */
   async function unsubscribe() {
@@ -22,9 +25,9 @@ export function NewsletterManagementClient({ acquisitionAvailable }: { acquisiti
         body: JSON.stringify({ token }),
       });
       const body = await response.json().catch(() => null);
-      setState(response.ok && body?.success === true ? "success" : "error");
+      setState(response.ok && body?.success === true ? "success" : response.status === 400 ? "invalid" : "failed");
     } catch {
-      setState("error");
+      setState("failed");
     }
   }
 
@@ -70,7 +73,19 @@ export function NewsletterManagementClient({ acquisitionAvailable }: { acquisiti
         ) : null}
         {state === "submitting" ? <p role="status" className="mt-4 text-sm">取消處理中…</p> : null}
         {state === "success" ? <p role="status" className="mt-4 text-sm font-semibold text-teal-700">已取消訂閱，不會再收到 Newsletter。</p> : null}
-        {state === "error" ? <p role="status" className="mt-4 text-sm font-semibold text-rose-700">管理連結無效或已逾期，請申請新的連結。</p> : null}
+        {state === "invalid" ? <p role="status" className="mt-4 text-sm font-semibold text-rose-700">管理連結無效或已逾期，請申請新的連結。</p> : null}
+        {state === "failed" ? (
+          <div className="mt-4 space-y-3">
+            <p role="alert" className="text-sm font-semibold text-rose-700">暫時無法完成取消，請稍後再試。</p>
+            <button
+              type="button"
+              onClick={unsubscribe}
+              className="min-h-11 rounded-xl bg-rose-700 px-5 py-3 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+            >
+              重試取消訂閱
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section aria-labelledby="new-link-title">

@@ -53,6 +53,8 @@ export interface NewsletterCredentialService {
 export type SubscriberRecord = Readonly<{
   /** 舊資料沒有新版申請中繼資料，不因此取得延後補寄資格。 */
   request?: SubscriptionRequest | null;
+  /** 舊申請尚未起算保存期；寄信就緒後由 maintenance 解除。 */
+  retentionHeld?: boolean;
   id: string;
   name: string | null;
   email: string;
@@ -180,6 +182,8 @@ export interface SubscriberListRepository {
 
 /** Newsletter retention 的 bounded/batched repository。 */
 export interface SubscriberRetentionRepository {
+  /** 寄信就緒時讓暫緩中的舊申請由 now 起算保存期；每筆只會起算一次。 */
+  startHeldRetention(now: Date): Promise<number>;
   purgeExpiredPending(params: { now: Date; take: number }): Promise<number>;
   clearExpiredCredentials(params: { expiredBefore: Date; take: number }): Promise<number>;
 }

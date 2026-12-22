@@ -623,7 +623,7 @@ APP_REPLICA_COUNT=1
    docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
    ```
    migration 會保留 Email aggregate 與唯一索引，把 legacy rows 以固定 timestamp 轉為 `PENDING`、
-   清除舊姓名且不自動寄信；驗證與回復限制依 lifecycle runbook 執行。
+   清除舊姓名且不自動寄信，再由後續 migration 暫緩保存期，寄信就緒後才起算 30 天；驗證與回復限制依 lifecycle runbook 執行。
 
 - [ ] **步驟 5 — RBAC 權限 `subscribers:view`**（後台訂閱者名單的存取權限，預設僅 ADMIN）：
    - **全新安裝**：首次啟動流程執行 `docker exec blog_app node scripts/init-admin.js` 即包含此權限，無需額外動作。

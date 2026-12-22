@@ -43,6 +43,11 @@ async function repairMissingPossibleAcceptanceAnchors(tx: Prisma.TransactionClie
 }
 
 export const subscriberRetentionRepositoryPrisma: SubscriberRetentionRepository = {
+  async startHeldRetention(now) {
+    const { count } = await prisma.subscriber.updateMany({ where: { retentionHeld: true, status: "PENDING" }, data: { retentionHeld: false, requestedAt: now } });
+    return count;
+  },
+
   async purgeExpiredPending(params) {
     const legacyCutoff = new Date(params.now.getTime() - ONLINE_RETENTION_DAYS * REQUEST_DAY_MS);
     return prisma.$transaction(async tx => {
@@ -53,6 +58,7 @@ export const subscriberRetentionRepositoryPrisma: SubscriberRetentionRepository 
         SELECT "id"
         FROM "Subscriber"
         WHERE "status" = 'PENDING'
+          AND NOT "retentionHeld"
           AND NOT EXISTS (SELECT 1 FROM "NewsletterDeliveryJob" AS job WHERE job."subscriberId" = "Subscriber"."id" AND job."status" = 'SENDING' AND job."leaseExpiresAt" > ${params.now})
           AND (("requestExpiresAt" IS NOT NULL AND "requestExpiresAt" <= ${params.now})
             OR ("requestFirstAcceptedAt" IS NOT NULL AND "requestFirstAcceptedAt" <= ${legacyCutoff})

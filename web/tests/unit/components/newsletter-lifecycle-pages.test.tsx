@@ -98,6 +98,52 @@ describe("Newsletter fragment lifecycle pages", () => {
     expect(await screen.findByText("已取消訂閱，不會再收到 Newsletter。")).toBeInTheDocument();
   });
 
+  /** 開啟管理連結並完成兩步取消。 */
+  async function submitUnsubscribe() {
+    window.history.replaceState({}, "", "/newsletter/manage#management-secret");
+    render(<NewsletterManagementClient acquisitionAvailable={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "取消訂閱" }));
+    fireEvent.click(screen.getByRole("button", { name: "確認取消訂閱" }));
+  }
+
+  it.each([
+    ["server error", () => Promise.resolve({ ok: false, status: 500, json: async () => ({ success: false }) })],
+    ["dropped connection", () => Promise.reject(new TypeError("network"))],
+  ])("management offers a retry with the same token after a %s", async (_label, failure) => {
+    fetchMock.mockImplementationOnce(failure);
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ success: true }) });
+    await submitUnsubscribe();
+
+    const retry = await screen.findByRole("button", { name: "重試取消訂閱" });
+    expect(screen.queryByText(/無效或已逾期/)).not.toBeInTheDocument();
+    fireEvent.click(retry);
+
+    expect(await screen.findByText("已取消訂閱，不會再收到 Newsletter。")).toBeInTheDocument();
+    expect(JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string)).toEqual({ token: "management-secret" });
+  });
+
+  it("management treats only a 400 as an invalid link and recovers when a new link arrives", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ success: false }) });
+    await submitUnsubscribe();
+    expect(await screen.findByText(/無效或已逾期/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "重試取消訂閱" })).not.toBeInTheDocument();
+
+    window.history.replaceState({}, "", "/newsletter/manage#fresh-secret");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    expect(await screen.findByRole("button", { name: "取消訂閱" })).toBeEnabled();
+    expect(screen.queryByText(/無效或已逾期/)).not.toBeInTheDocument();
+  });
+
+  it("confirmation keeps a server error distinct from an invalid link", async () => {
+    window.history.replaceState({}, "", "/newsletter/confirm#confirmation-secret");
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({ success: false }) });
+    render(<NewsletterConfirmationClient />);
+    fireEvent.click(await screen.findByRole("button", { name: "確認訂閱" }));
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("暫時無法完成確認"));
+    expect(screen.getByRole("button", { name: "確認訂閱" })).toBeEnabled();
+  });
+
   it("management consumes a fragment received after the page is already mounted", async () => {
     const hashObservedByHistoryWrapper: string[] = [];
     const nativeReplaceState = History.prototype.replaceState;

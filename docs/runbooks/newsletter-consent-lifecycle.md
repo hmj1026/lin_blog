@@ -18,7 +18,7 @@ bounce／complaint webhook。本變更取代 `add-newsletter-integration` 的立
 
 收集需要正常 DB、真實 CAPTCHA 與限流；不要求 Resend key、From、Reply-To、privacy transport 信箱或 token secret。申請仍泛化 202，保存 PENDING；不簽 token、不呼叫 provider。寄信開啟但設定缺漏時仍採延後收集。
 
-在訂閱服務設定輸入 30–365 的整數保存天數（預設 180）。延後新申請鎖定當時政策及絕對期限，重複提交不延長；一般線上／legacy 仍維持 30 天。舊 PENDING 只有讀者依新版說明重提後才記錄延後來源與聲明，原期限不延長；CONFIRMED 不降級。公開表單與 `/privacy` 提供 `/#footer-contact` 聯絡入口；未確認不收文章通知。
+在訂閱服務設定輸入 30–365 的整數保存天數（預設 180）。延後新申請鎖定當時政策及絕對期限，重複提交不延長；一般線上維持 30 天；改版前的 legacy 申請在寄信就緒前不清除，就緒後起算 30 天。舊 PENDING 只有讀者依新版說明重提後才記錄延後來源與聲明；尚未起算保存期者視為新一輪，已起算者原期限不延長；CONFIRMED 不降級。公開表單與 `/privacy` 提供 `/#footer-contact` 聯絡入口；未確認不收文章通知。
 
 新管理信申請在寄信關閉／未就緒時不可用；已有有效確認、管理或取消憑證仍可使用。確認時同時檢查 token 與當輪申請期限。
 
@@ -120,9 +120,17 @@ SELECT count(*) AS delivery_jobs FROM "NewsletterDeliveryJob";
 SELECT count(*) AS backfill_batches FROM "NewsletterBackfillBatch";
 ```
 
+`20261222000000_restart_legacy_newsletter_retention` 接著把未曾重提的 legacy `PENDING` 之 `requestedAt` 改為套用當下（UTC），使 30 天保存期從部署日重新起算；已確認、已取消及新版輪次不變。`20261222010000_hold_legacy_newsletter_retention` 再把這些申請標記為 `retentionHeld=true`，寄信就緒前不清除：
+
+```sql
+SELECT count(*) AS held FROM "Subscriber" WHERE "retentionHeld";
+```
+
+寄信開關開啟且設定齊備後，下一輪 maintenance 會一次解除標記並起算 30 天。**短暫開啟寄信做測試也會觸發起算，關閉後不會停止計時。** 寄信不會自動通知這些申請者，請在 30 天內決定如何處理。
+
 後續 #59 additive migrations 新增可為 NULL 的輪次快照、預設關閉的寄信開關，以及僅 ADMIN 的 configure 權限；不修改原 lifecycle migration、不替 legacy 回填補寄資格。
 
-第一輪 retention 執行前，legacy／一般線上 `PENDING` 會從原始 `requestedAt` 起保存 30 天；延後新申請則依當輪政策快照的絕對期限清理；若 confirmation 工作已有首次可能被 provider 接受的時間，另以該時間後 30 天為上限，取較早者。成功以實際接受時間建立錨點；UNKNOWN 或 lease 到期以最早保存的 attempt 時間建立，仍不代表 provider 接受、讀者收到或已確認，
+第一輪 retention 執行前，一般線上與已解除暫緩的 legacy `PENDING` 會從 `requestedAt` 起保存 30 天；延後新申請則依當輪政策快照的絕對期限清理；若 confirmation 工作已有首次可能被 provider 接受的時間，另以該時間後 30 天為上限，取較早者。成功以實際接受時間建立錨點；UNKNOWN 或 lease 到期以最早保存的 attempt 時間建立，仍不代表 provider 接受、讀者收到或已確認，
 重送確認信不得延長此期限。不得對轉換資料批次寄送確認信。
 
 ## 4. 每 5 分鐘 Maintenance Cron
@@ -153,7 +161,7 @@ sudo /bin/bash -c 'set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/pro
 
 端點以 `Authorization: Bearer <CRON_SECRET>` 驗證，secret 不得放 URL。未設定時回 500，錯誤 secret
 回 401。每次執行以共同 clock 處理排程文章、365 天 audit purge、依當輪期限快照的 pending purge 與過期
-credential cleanup，並執行持久化寄信工作；`deliveryAccepted` 只代表 provider 接受，不是送達或確認。工作互相隔離，response/log 只含 aggregate counts 與固定 failed job 代號。
+credential cleanup，並執行持久化寄信工作；`deliveryAccepted` 只代表 provider 接受，不是送達或確認。工作互相隔離，response/log 只含 aggregate counts 與固定 failed job 代號。任一工作失敗時其餘工作仍會執行，但端點回 500，`run-maintenance.sh` 以非零狀態結束。
 
 監看 `/var/log/lin-blog-maintenance.log` 與 `maintenance.run_complete`；若最近成功時間超過 10 分鐘，
 先檢查 cron service、401／500、容器可達性、runtime secret 是否一致，再檢查個別 failed job。
@@ -164,7 +172,7 @@ credential cleanup，並執行持久化寄信工作；`deliveryAccepted` 只代�
 
 Worker 採 DB lease，預設每日 80／每月 2,400 封，UTC 重置；未知結果保守佔用名額。全域前次 HTTP 完成後至少間隔一秒，單件 timeout 5 秒，每次最多 10 attempt／20 秒。配額不足等待下個允許週期；不自動購買額度，也不涵蓋同帳號其他應用的用量。
 
-在 `/admin/subscribers` 查閱工作 aggregate 與最近 worker 完成時間。`ACCEPTED` 僅指 provider 接受；`UNKNOWN` 可能已寄出，不能直接換 key 重寄。401／403 暫停同配置，429 依 Retry-After 等待。符合原訊息與期限條件時採有限重試；否則保留診斷代號並核對 dashboard，依下方核對流程結案。
+在 `/admin/subscribers` 查閱工作 aggregate 與最近 worker 完成時間。`ACCEPTED` 僅指 provider 接受；`UNKNOWN` 可能已寄出，不能直接換 key 重寄。401／403 暫停同配置，只放行管理者測試；429 依 Retry-After 等待。符合原訊息與期限條件時採有限重試；否則保留診斷代號並核對 dashboard，依下方核對流程結案。
 
 SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉開關及確認／取消在同一資料鎖下協調：已有有效授權先完成，mutation 才回報成功；等待不佔用 DB transaction。送前再檢查 lease、期限與剩餘預算；已確定尚未發送但預算不足者撤回預留、保留待辦。詳見 [ADR 0007](../adr/0007-newsletter-persistent-delivery.md)。
 
@@ -222,7 +230,7 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 
 ## 安全重試與結果核對（#63）
 
-- 暫時失敗以前次失敗後 5 分鐘、30 分鐘、2 小時退避，最多 4 次（含首次）。429 同時遵守 Retry-After；401／403（含寄件網域未通過驗證）暫停目前配置。修正配置會解除原配置暫停，但不會自動為舊失敗工作更換 key。
+- 暫時失敗以前次失敗後 5 分鐘、30 分鐘、2 小時退避，最多 4 次（含首次）。429 同時遵守 Retry-After；401／403（含寄件網域未通過驗證）暫停目前配置。更換 key 等配置變更會解除原配置暫停；若只在服務商端修正（例如完成網域驗證），請提出管理者測試信，測試被接受後自動恢復，測試失敗則維持暫停且不消耗讀者工作。兩者都不會自動為舊失敗工作更換 key。
 - 結果不明可能已被服務商接受；第一次 UNKNOWN 會立即以該 logical job 最早 attempt 鎖定保存期限，並只在首次 attempt 後 23 小時內、原 token／申請未到期且配置／模板／收件人未改變時，以原 key 和完全相同訊息重試。所有 HTTP attempt 仍共用速率控制。先不明後遭拒絕，仍不能證明先前未接受，預算繼續保留。
 - 程序中斷後，lease 到期才回收為結果不明並安排有限重試；逾時不能直接建立新 key。重試取得接受證據時，若先前曾結果不明，保存期限保守採首次 attempt 為最早可能接受時間，不因較晚重試延長。
 - 在「寄送重試與核對」逐筆查看用途、工作識別、首次 attempt、次數與最早重試時間。`subscribers:send` 可安排符合條件的原工作重試；操作仍重新檢查目前狀態，不提前原退避或繞過 provider 暫停。沒有「全部重寄」。
@@ -262,7 +270,7 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 
 - [ ] 在 staging 建立加密備份，保存限制存取的 checksum，實際 restore 到獨立資料庫並執行 aggregate 核對；正式切換前再建立同等級備份。備份不得進 Git、一般 log 或工單附件。
 - [ ] 停止舊 Newsletter 公開寫入後再取得 pre-migration counts；部署期間保持新舊程式都能讀取 additive／nullable schema，完成 migration 與新程式健康檢查後才恢復收集。
-- [ ] 明確記錄 legacy migration 固定把 `requestedAt` 設為 **2026-09-05 00:00:00 UTC**；原始 30 天期限為 **2026-10-05 00:00:00 UTC**。若切換已晚於期限，先取得保留／清除決策，不以修改既有 migration 或延後日期規避。
+- [ ] 明確記錄 legacy migration 固定把 `requestedAt` 設為 **2026-09-05 00:00:00 UTC**；原始 30 天期限為 **2026-10-05 00:00:00 UTC**。2026-12-22 已決策保留：由 `20261222000000_restart_legacy_newsletter_retention` 從套用當下重新起算 30 天，不修改原 migration。再由 `20261222010000_hold_legacy_newsletter_retention` 暫緩至寄信就緒才起算。記錄 `retentionHeld` 筆數，以及寄信首次就緒的時間與其後 30 天的清除日。
 - [ ] migration 後核對 status counts、姓名為零、唯一 `requestedAt` 數及 `confirmedAt` 為零；legacy 沒有延後聲明，不得進補寄預覽或批次。
 
 ### Scheduler、服務準備與啟用
