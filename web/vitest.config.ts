@@ -12,9 +12,27 @@ export default defineConfig({
     jsx: "automatic",
   },
   test: {
-    environment: "jsdom",
-    setupFiles: "./src/test/setup.ts",
-    include: ["tests/**/*.{test,spec}.ts?(x)"],
+    isolate: true,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          setupFiles: "./src/test/setup.ts",
+          include: ["tests/**/*.{test,spec}.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          setupFiles: "./src/test/setup.dom.ts",
+          include: ["tests/**/*.{test,spec}.tsx"],
+        },
+      },
+    ],
     exclude: ["tests/e2e/**", "tests/integration/**"],
     coverage: {
       provider: "v8",
