@@ -65,7 +65,7 @@
     "@types/ua-parser-js": "^0.7.39",
     "@vitest/coverage-v8": "^5.1.2",
     "bcryptjs": "^2.4.3",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-config-next": "^16.5.3",
     "jsdom": "^31.3.0",
     "postcss": "^8",
