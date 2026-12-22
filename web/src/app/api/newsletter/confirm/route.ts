@@ -5,6 +5,8 @@ import { logger } from "@/lib/logger";
 import { newsletterUseCases } from "@/modules/newsletter";
 import { MAX_SUBSCRIBER_NAME_LENGTH } from "@/modules/newsletter/client";
 
+// 公開快取不受影響：訂閱資料不顯示在公開頁
+
 export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({

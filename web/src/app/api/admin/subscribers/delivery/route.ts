@@ -7,6 +7,8 @@ import { newsletterQueries } from "@/lib/server-queries";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { newsletterRecovery, NewsletterRecoveryConflict } from "@/modules/newsletter";
 
+// 公開快取不受影響：寄送工作只在後台顯示
+
 export const dynamic = "force-dynamic";
 const operationSchema = z.discriminatedUnion("action", [
   z.object({ id: z.string().min(1).max(100), action: z.literal("retry") }).strict(),

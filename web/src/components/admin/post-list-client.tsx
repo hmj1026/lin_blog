@@ -108,14 +108,14 @@ export function PostListClient({
       });
       const json = await response.json();
       if (!response.ok || !json.success) throw new Error(json.message || "操作失敗");
-      const results = (json.results ?? []) as Array<{ id: string; ok: boolean; error?: "not-applicable" | "failed" }>;
+      const results = (json.data?.results ?? []) as Array<{ id: string; ok: boolean; error?: "not-applicable" | "failed" }>;
       // 依 API 回傳三分：已達目標狀態（not-applicable）視為「略過」而非失敗，僅真正失敗保留勾選。
       const failed = results.filter((result) => !result.ok && result.error !== "not-applicable").map((result) => result.id);
       const skipped = results.filter((result) => !result.ok && result.error === "not-applicable").length;
       const changed = results.filter((result) => result.ok).length;
       setSelected(new Set(failed));
       if (results.length === 0) {
-        setFeedback({ tone: "success", message: json.message || `已完成 ${json.count ?? selected.size} 篇文章。` });
+        setFeedback({ tone: "success", message: json.data?.message || `已完成 ${json.data?.count ?? selected.size} 篇文章。` });
       } else {
         const parts = [`成功 ${changed} 篇`];
         if (skipped > 0) parts.push(`略過 ${skipped} 篇`);

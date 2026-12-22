@@ -7,6 +7,8 @@ import { newsletterQueries } from "@/lib/server-queries";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { newsletterAdministration, NewsletterConfigurationUnavailable } from "@/modules/newsletter";
 
+// 公開快取不受影響：測試信結果只在後台顯示
+
 export const dynamic = "force-dynamic";
 const requestSchema = z.object({}).strict();
 

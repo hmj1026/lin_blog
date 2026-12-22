@@ -69,6 +69,75 @@ export function checkTodos(text) {
   );
 }
 
+/** #79 完成後搬移 newsletter 測試，並移除這個例外。 */
+const PENDING_MOVE = /^web\/tests\/unit\/newsletter\./;
+
+/**
+ * 檢查測試的位置，以及是否略過測試或以重試掩蓋失敗。
+ * @param {string} file 相對 repo 根目錄的路徑
+ * @param {string} text 檔案內容
+ * @returns {{ line: number, message: string }[]}
+ */
+export function checkTest(file, text) {
+  const problems = [];
+  if (/^web\/tests\/unit\/[^/]+$/.test(file) && !PENDING_MOVE.test(file)) {
+    problems.push({ line: 1, message: "請放在 web/tests/unit/ 的子資料夾，對應受測的 src/ 目錄（lint 與 CI 規則放 ci/）" });
+  }
+  text.split("\n").forEach((content, index) => {
+    if (/\b(?:it|test|describe)\.(?:\w+\.)*(?:skip|only|fixme|todo)\b/.test(content)) {
+      problems.push({ line: index + 1, message: "不可略過或只執行部分測試；請修正原因，或刪除並指出由哪個測試接手" });
+    }
+    if (/\bretr(?:y|ies)\s*:(?!\s*0\b)/.test(content)) {
+      problems.push({ line: index + 1, message: "不可用重試掩蓋不穩定的測試；請改為等待明確訊號" });
+    }
+  });
+  return problems;
+}
+
+/**
+ * 會寫入資料的 API 必須讓公開頁快取失效，或說明為何不受影響（ADR-0008）。
+ * @param {string} file 相對 repo 根目錄的路徑
+ * @param {string} text 檔案內容
+ * @returns {{ line: number, message: string }[]}
+ */
+export function checkRoute(file, text) {
+  if (!/^web\/src\/app\/api\/.*route\.ts$/.test(file)) return [];
+  const index = text.split("\n").findIndex((content) => /\bexport\b.*\b(?:POST|PUT|PATCH|DELETE)\b/.test(content));
+  if (index < 0 || /\brevalidatePublicContent\(/.test(text) || /\/\/ 公開快取不受影響：\S/.test(text)) return [];
+  return [
+    {
+      line: index + 1,
+      message:
+        "寫入後公開頁仍會顯示舊內容：成功後呼叫 revalidatePublicContent()（@/lib/server/public-cache）；若資料不會出現在公開頁，加上「// 公開快取不受影響：原因」",
+    },
+  ];
+}
+
+/** 每次對話都會載入的內容上限；超過代表有規則該改成檢查，或移到用到時才讀的文件。 */
+const ALWAYS_LOADED_BYTES = 4000;
+
+/**
+ * 讓 AGENTS.md 維持為所有代理工具唯一且精簡的入口。
+ * @param {string} file 相對 repo 根目錄的路徑
+ * @param {string} text 檔案內容
+ * @returns {{ line: number, message: string }[]}
+ */
+export function checkAgentDocument(file, text) {
+  if (file === "CLAUDE.md" && text.trim() !== "@AGENTS.md") {
+    return [{ line: 1, message: "只能有一行 @AGENTS.md；其他代理工具讀不到這裡，請把內容移到 AGENTS.md" }];
+  }
+  if (file !== "AGENTS.md") return [];
+  const generated = text.split("\n").findIndex((content) => content.includes("<!-- gitnexus:start -->"));
+  if (generated >= 0) {
+    return [{ line: generated + 1, message: "請刪除 GitNexus 自動產生的區塊，並改用 npx gitnexus analyze --skip-agents-md 更新索引" }];
+  }
+  const size = Buffer.byteLength(text);
+  if (size <= ALWAYS_LOADED_BYTES) return [];
+  return [
+    { line: 1, message: `目前 ${size} 位元組，上限 ${ALWAYS_LOADED_BYTES}；能自動檢查的規則改成 lint 或測試，特定工作才需要的移到該目錄的文件` },
+  ];
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = path.resolve(import.meta.dirname, "..");
   const read = (file) => readFileSync(path.join(root, file), "utf8");
@@ -83,6 +152,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const problems = [
     ...documents.flatMap((file) => checkDocument(file, read(file), repo).map((problem) => ({ file, ...problem }))),
     ...sources.flatMap((file) => checkTodos(read(file)).map((problem) => ({ file, ...problem }))),
+    ...sources.flatMap((file) => checkRoute(file, read(file)).map((problem) => ({ file, ...problem }))),
+    ...sources
+      .filter((file) => /^web\/(?:tests\/|(?:playwright|vitest)[\w.]*config\.ts$)/.test(file))
+      .flatMap((file) => checkTest(file, read(file)).map((problem) => ({ file, ...problem }))),
+    ...["AGENTS.md", "CLAUDE.md"].flatMap((file) => checkAgentDocument(file, read(file)).map((problem) => ({ file, ...problem }))),
   ];
 
   for (const { file, line, message } of problems) console.log(`::error file=${file},line=${line}::${file}:${line} ${message}`);

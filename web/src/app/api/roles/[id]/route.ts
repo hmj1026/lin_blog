@@ -3,6 +3,8 @@ import { securityAdminUseCases } from "@/modules/security-admin";
 import { toRoleDto } from "@/modules/security-admin/presentation/dto";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
+// 公開快取不受影響：角色不顯示在公開頁
+
 type Context = { params: Promise<{ id: string }> };
 
 export const dynamic = "force-dynamic";

@@ -134,26 +134,3 @@ export const posts: Post[] = [
     ],
   },
 ];
-
-export const categories = Array.from(new Set(posts.map((post) => post.category)));
-
-export const tags = Array.from(
-  new Set(
-    posts
-      .map((post) => post.tags)
-      .flat()
-      .sort()
-  )
-);
-
-export function getPost(slug: string) {
-  return posts.find((post) => post.slug === slug);
-}
-
-export function getRelatedPosts(slug: string, take = 3) {
-  const current = getPost(slug);
-  if (!current) return [];
-  return posts
-    .filter((post) => post.slug !== slug && (post.category === current.category || post.tags.some((tag) => current.tags.includes(tag))))
-    .slice(0, take);
-}

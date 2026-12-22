@@ -3,6 +3,8 @@ import { getClientIp } from "@/lib/client-ip";
 import { analyticsUseCases } from "@/modules/analytics";
 import { postsQueries } from "@/lib/server-queries";
 
+// 公開快取不受影響：瀏覽數不直接顯示；熱門文章隨頁面定期更新即可
+
 export const dynamic = "force-dynamic";
 
 type Body = { slug?: string; source?: "frontend" | "preview" };
