@@ -16,9 +16,9 @@ repo root holds only infra/docs (`docker-compose.yml`, `nginx/`, `docs/`, `opens
 
     npm run dev                     # dev server → http://localhost:3000
     npm run build                   # production build
-    npm run lint                    # ESLint (next lint)
+    npm run lint                    # ESLint
     npm run typecheck               # tsc --noEmit
-    npm run check                   # lint + typecheck (the pre-commit gate)
+    npm run check                   # lint + typecheck (run before committing; no git hook runs it, CI does)
 
     npm run test                    # unit tests (Vitest, run once)
     npm run test:ui                 # Vitest watch mode
@@ -53,7 +53,7 @@ Vitest + Playwright. Strict **Clean Architecture / DDD** (see `docs/adr/`, `web/
 - **Writes/mutations** call the `*UseCases` singletons directly (e.g. `postsUseCases.createPost`).
 - Reading via a raw use case in an RSC breaks per-request caching — don't.
 
-**The dependency rule is ESLint-enforced** (`web/.eslintrc.json`, ADR-0003): `@/lib/db` and
+**The dependency rule is ESLint-enforced** (`web/eslint.config.mjs`, ADR-0003): `@/lib/db` and
 `@prisma/client` are banned in `app/`, `components/`, and `domain/`; `next/*` is banned in `domain/`.
 A violation fails the build, not just lint.
 
@@ -67,7 +67,7 @@ A violation fails the build, not just lint.
 - Env is Zod-validated and split: `env.ts` (server, `server-only`), `env.public.ts` (`NEXT_PUBLIC_*`),
   `env.auth.ts` (auth secret). Server env is not importable from client code.
 - Auth: NextAuth v4 credentials + JWT (`lib/auth.ts`); DB-backed RBAC via `lib/rbac.ts` /
-  `lib/api-utils.ts` (`requirePermission("posts:write")`). `middleware.ts` does in-memory API rate
+  `lib/api-utils.ts` (`requirePermission("posts:write")`). `proxy.ts` does in-memory API rate
   limiting + `/admin/*` auth guard.
 - API route handlers return a uniform `ApiResponse<T>` envelope via `jsonOk` / `jsonError` /
   `handleApiError`.
@@ -75,7 +75,7 @@ A violation fails the build, not just lint.
 ## Gotchas
 
 - Run `npx prisma generate` before `typecheck` / `test` / `build`, or they fail on missing client types.
-- `web/src/data/posts.ts` is dead sample data (zero importers) — real content is in Postgres via the posts module.
+- `web/src/data/posts.ts` is sample data used only by `prisma/seed.ts` — real content is in Postgres via the posts module.
 - Soft deletes (`deletedAt`) everywhere; respect `isReadablePost` and category/tag filters in read paths.
 
 ## Agent skills

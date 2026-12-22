@@ -143,7 +143,7 @@ export function createInMemoryNewsletterRateLimiter(
   /**
    * 機會性掃描：每 `SWEEP_INTERVAL_CALLS` 次呼叫執行一次，移除全部時間戳
    * 皆已超出視窗的 entry，避免來源輪換（例如變動 IP）造成 Map 無界成長。
-   * 邏輯比照 `middleware.ts` 的 `cleanupRateLimitStore`；觸發狀態（呼叫計數）
+   * 邏輯比照 `proxy.ts` 的 `cleanupRateLimitStore`；觸發狀態（呼叫計數）
    * 刻意存在 factory 內的 closure，而非模組層級/`globalThis`，避免多個
    * 限流器實例（測試中常見）互相污染彼此的掃描時機。
    */

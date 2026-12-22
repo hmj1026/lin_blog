@@ -52,7 +52,6 @@ export default defineConfig({
         "src/env.public.ts",
         // 環境配置 - 不需單元測試
         "src/env.ts",
-        "src/middleware.ts",
         // 模組匯出入口 - 僅重新匯出
         "src/modules/**/index.ts",
         // Newsletter 資料庫存取 — 鎖定、配額與交易以真實 PostgreSQL 驗證，
