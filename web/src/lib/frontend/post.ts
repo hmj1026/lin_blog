@@ -16,8 +16,8 @@ export type PostWithRelations = {
   showRawHtmlToc?: boolean;
   publishedAt: Date | null;
   createdAt: Date;
-  categories: Array<{ name: string; deletedAt: Date | null }>;
-  tags: Array<{ name: string; deletedAt: Date | null }>;
+  categories: Array<{ name: string }>;
+  tags: Array<{ name: string }>;
   author: { name: string | null } | null;
 };
 
@@ -48,9 +48,8 @@ function formatDate(value: Date | null | undefined) {
 }
 
 export function toFrontendPost(post: PostWithRelations, settings?: Parameters<typeof publicAuthor>[0]): FrontendPost {
-  const categories = post.categories.filter((category) => category.deletedAt == null);
-  const tags = Array.from(new Set(post.tags.filter((tag) => tag.deletedAt == null).map((tag) => tag.name)));
-  const category = categories[0]?.name ?? "未分類";
+  const tags = Array.from(new Set(post.tags.map((tag) => tag.name)));
+  const category = post.categories[0]?.name ?? "未分類";
   const hero = post.coverImage ?? "/images/hero-community.svg";
 
   return {

@@ -85,8 +85,8 @@ const mockPost = {
   publishedAt: new Date(),
   status: "PUBLISHED",
   hero: "/image.jpg",
-  categories: [{name: "Tech", deletedAt: null}],
-  tags: [{name: "React", deletedAt: null}],
+  categories: [{name: "Tech"}],
+  tags: [{name: "React"}],
   author: { name: "Author" },
   readingTime: 5,
 };

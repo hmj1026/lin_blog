@@ -333,7 +333,7 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("update", () => {
-    it("updates post fields and relations", async () => {
+    it("updates post fields", async () => {
       (prisma.post.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "p1" });
       await postRepositoryPrisma.update("p1", {
         slug: "new-slug",
@@ -341,8 +341,6 @@ describe("postRepositoryPrisma", () => {
         excerpt: "new excerpt",
         content: "new content",
         status: "DRAFT",
-        categoryIds: ["c2"],
-        tagIds: [],
         allowRawHtml: false,
         showRawHtmlToc: false,
       });
@@ -351,8 +349,6 @@ describe("postRepositoryPrisma", () => {
           where: { id: "p1" },
           data: expect.objectContaining({
             title: "new",
-            categories: { set: [{ id: "c2" }] },
-            tags: { set: [] },
             allowRawHtml: false,
             showRawHtmlToc: false,
           }),
