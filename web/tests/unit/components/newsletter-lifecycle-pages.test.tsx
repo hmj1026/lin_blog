@@ -174,6 +174,23 @@ describe("Newsletter fragment lifecycle pages", () => {
     expect(screen.getByRole("button", { name: "取消訂閱" })).toBeEnabled();
   });
 
+  it("clears the token on popstate before other listeners and keeps it through the following hashchange", async () => {
+    window.history.replaceState({}, "", "/newsletter/manage");
+    let hashObservedByAnalytics: string | undefined;
+    const observe = () => { hashObservedByAnalytics = window.location.hash; };
+    window.addEventListener("popstate", observe);
+    render(<NewsletterManagementClient acquisitionAvailable={false} />);
+    await screen.findByRole("alert");
+
+    window.history.replaceState({}, "", "/newsletter/manage#management-popstate");
+    fireEvent(window, new PopStateEvent("popstate"));
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    window.removeEventListener("popstate", observe);
+
+    expect(hashObservedByAnalytics).toBe("");
+    expect(await screen.findByRole("button", { name: "取消訂閱" })).toBeEnabled();
+  });
+
   it("management keeps the request-new-link interface visible but unavailable when acquisition is off", async () => {
     window.history.replaceState({}, "", "/newsletter/manage");
     render(<NewsletterManagementClient acquisitionAvailable={false} />);

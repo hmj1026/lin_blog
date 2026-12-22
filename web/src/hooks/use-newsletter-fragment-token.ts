@@ -33,17 +33,23 @@ export function useNewsletterFragmentToken(): string | null | undefined {
       if (active) setToken(capturedTokenRef.current ?? null);
     });
 
-    /** Consumes a token delivered by a same-document fragment navigation. */
-    const handleHashChange = () => {
+    /**
+     * 同頁 fragment 導覽會先觸發 popstate 再觸發 hashchange；兩者都以 capture 處理，
+     * 讓 token 在第三方 analytics 的監聽器讀取網址前移除。已清除時不覆寫現有 token。
+     */
+    const handleFragmentNavigation = () => {
+      if (!window.location.hash) return;
       const nextToken = consumeCurrentFragment();
       capturedTokenRef.current = nextToken;
       if (active) setToken(nextToken);
     };
-    window.addEventListener("hashchange", handleHashChange, { capture: true });
+    window.addEventListener("popstate", handleFragmentNavigation, { capture: true });
+    window.addEventListener("hashchange", handleFragmentNavigation, { capture: true });
 
     return () => {
       active = false;
-      window.removeEventListener("hashchange", handleHashChange, { capture: true });
+      window.removeEventListener("popstate", handleFragmentNavigation, { capture: true });
+      window.removeEventListener("hashchange", handleFragmentNavigation, { capture: true });
     };
   }, []);
 
