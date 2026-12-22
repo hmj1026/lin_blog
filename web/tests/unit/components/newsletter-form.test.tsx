@@ -320,7 +320,7 @@ describe("NewsletterForm", () => {
     grecaptcha.expireToken();
 
     const reverify = await screen.findByRole("button", { name: /重新驗證/ });
-    expect(reverify).toHaveFocus();
+    await waitFor(() => expect(reverify).toHaveFocus());
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
 
     fireEvent.click(reverify);
@@ -335,7 +335,7 @@ describe("NewsletterForm", () => {
     grecaptcha.errorToken();
 
     const reverify = await screen.findByRole("button", { name: /重新驗證/ });
-    expect(reverify).toHaveFocus();
+    await waitFor(() => expect(reverify).toHaveFocus());
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
 
     fireEvent.click(reverify);
