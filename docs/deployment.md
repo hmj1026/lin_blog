@@ -77,6 +77,19 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 > **重新啟用前置條件**：① 建置 staging 主機、② 在 GitHub Environments 設定上述 secrets，
 > 完成後需 `gh workflow enable cd.yml` 並復原本檔頂部的停用註解。
 
+### 依賴與供應鏈檢查（issue #81）
+
+- **依賴弱點**：`ci.yml` 的 `Production Dependency Audit` job 執行 `node scripts/audit-check.mjs`。未列例外的
+  high／critical 公告、過期例外或 `npm audit` 失敗都會使 workflow 失敗（發布建置也會因此停止）；
+  moderate 只列出。此 job 不套用 CI 沿用條件。例外寫在 `scripts/audit-exceptions.json`，需含套件、
+  公告編號、理由、追蹤議題與到期日。
+- **映像掃描**：`docker-build.yml` 在 PR 映像驗證與推送 GHCR 前執行 `scripts/scan-image.sh`。有修補版的
+  CRITICAL 會中止，HIGH 列在 job summary；推送的就是掃描過的本機映像（`docker push`，不附 buildx
+  provenance）。掃描器版本與 digest 寫在該腳本內，需手動更新。
+- **Actions 固定**：第三方 `uses:` 一律固定完整 commit SHA 並以 `# vX.Y.Z` 註記。
+- **版本更新**：`.github/dependabot.yml` 每週對 `develop` 開版本更新 PR（該檔需在預設分支才生效）。
+- 執行階段映像不含 `npm`／`npx`；容器內請以 `node` 執行（例如 `node node_modules/prisma/build/index.js`）。
+
 ---
 
 ## 🔒 Branch Protection / Ruleset 設定

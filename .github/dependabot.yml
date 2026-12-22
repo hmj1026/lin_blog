@@ -1,0 +1,72 @@
+# 版本更新 PR 一律對 develop（git flow）。安全性更新 PR 由 GitHub 固定開在預設分支（main），
+# 不受本檔的 target-branch、groups 影響，且需在儲存庫設定中啟用 Dependabot alerts／security updates。
+# 同一依賴符合多個群組時歸入第一個，故具名群組須排在萬用群組之前。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # 所有 @tiptap/* 必須是相同版本，含主要版本一起更新
+      tiptap:
+        patterns: ["@tiptap/*"]
+      next:
+        patterns: ["next", "eslint-config-next", "@next/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
+      prisma:
+        patterns: ["prisma", "@prisma/client"]
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # zod 4 為主要版本，排在 issue #81 階段 4 單獨評估
+      - dependency-name: zod
+        update-types: ["version-update:semver-major"]
+      # jsdom 31 為主要版本，排在 issue #81 階段 4 單獨評估
+      - dependency-name: jsdom
+        update-types: ["version-update:semver-major"]
+      # @google-cloud/storage 9 排在 issue #81 階段 4 單獨評估
+      - dependency-name: "@google-cloud/storage"
+        update-types: ["version-update:semver-major"]
+      # cheerio／parse5 等待上游更新，排在 issue #81 階段 4
+      - dependency-name: cheerio
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions-minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /web
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    ignore:
+      # Node.js 主版本受 .nvmrc／engines.node／CI 矩陣一致性約束，升級 24 另行規劃（issue #81）
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    ignore:
+      # PostgreSQL 主版本升級需 dump/restore 或 pg_upgrade，不可由版本更新 PR 直接套用
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

@@ -1,7 +1,7 @@
 # TESTS KNOWLEDGE BASE
 
 **Generated:** 2026-01-07
-**Context**: Dual-runner suite (Vitest + Playwright) for Next.js 15.
+**Context**: Dual-runner suite (Vitest + Playwright) for Next.js 16.
 
 ## WHERE TO LOOK
 | Type | Location | Notes |
