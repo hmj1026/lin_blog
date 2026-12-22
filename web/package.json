@@ -76,13 +76,10 @@
     "typescript": "^5",
     "vitest": "^4.0.16"
   },
-  "overrides": {
-    "esbuild": "0.24.2"
-  },
   "allowScripts": {
     "@prisma/client@5.22.0": true,
     "@prisma/engines@5.22.0": true,
-    "esbuild@0.24.2": true,
+    "esbuild@0.28.2": true,
     "prisma@5.22.0": true,
     "unrs-resolver@1.11.1": true
   }
