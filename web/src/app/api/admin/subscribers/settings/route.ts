@@ -5,6 +5,7 @@ import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { logger } from "@/lib/logger";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { privateNoStore } from "@/lib/server/private-no-store";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,7 @@ export async function PATCH(request: Request) {
   try {
     const data = await request.json();
     const settings = await siteSettingsUseCases.updateNewsletterSettings(data);
+    revalidatePublicContent("newsletter.settings_updated");
     await recordAuditEventSafely({
       action: "newsletter.settings_updated", resourceType: "site-settings", resourceId: "default",
       summary: { changedFields: Object.keys(data) },

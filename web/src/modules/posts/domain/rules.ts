@@ -1,6 +1,17 @@
 import type { PostStatus } from "./post-status";
 
 /**
+ * 判斷一次文章異動是否可能改變公開頁內容
+ *
+ * @param before - 異動前狀態
+ * @param after - 異動後狀態
+ * @returns 只有草稿改草稿時為 `false`（編輯器自動儲存不應讓整站快取失效）
+ */
+export function changeAffectsPublicSite(before: PostStatus, after: PostStatus): boolean {
+  return before !== "DRAFT" || after !== "DRAFT";
+}
+
+/**
  * 判斷文章是否可被閱讀
  *
  * @param input - 文章狀態資訊（含 `publishedAt`，用於排除尚未到發佈時間的文章）

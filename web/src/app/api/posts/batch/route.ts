@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/api-utils";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 /**
  * 批次更新文章狀態 API
@@ -53,6 +54,8 @@ export async function POST(request: NextRequest) {
       default:
         return Response.json({ success: false, message: "不支援的操作" }, { status: 400 });
     }
+
+    if (result.count > 0) revalidatePublicContent(`post.batch_${action}`);
 
     await recordAuditEventSafely({
       action: `posts.batch_${action}`,

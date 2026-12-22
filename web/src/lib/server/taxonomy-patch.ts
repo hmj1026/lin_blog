@@ -1,5 +1,6 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -39,10 +40,12 @@ export async function handleTaxonomyPatch(request: Request, context: Context, co
       }
       const targetId = raw.mergeIntoId.trim();
       const result = await config.merge(id, targetId);
+      revalidatePublicContent(`${config.resourceType}.merged`);
       await recordAuditEventSafely({ action: `${config.resourceType}.merged`, resourceType: config.resourceType, resourceId: id, summary: { affectedCount: result.movedPosts, referenceIds: [targetId] } });
       return jsonOk(result);
     }
     const restored = await config.restore(id);
+    revalidatePublicContent(`${config.resourceType}.restored`);
     await recordAuditEventSafely({ action: `${config.resourceType}.restored`, resourceType: config.resourceType, resourceId: id, summary: {} });
     return jsonOk(restored);
   } catch (error: unknown) {

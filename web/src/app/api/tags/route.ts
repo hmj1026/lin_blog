@@ -2,6 +2,7 @@ import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-
 import { tagSchema } from "@/lib/validations/tag.schema";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
   const tags = await postsQueries.listActiveTags();
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
       return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
     }
     const tag = await postsUseCases.createTag(parsed.data);
+    revalidatePublicContent("tag.created");
     return jsonOk(tag, { status: 201 });
   } catch (error: unknown) {
     return handleApiError(error);

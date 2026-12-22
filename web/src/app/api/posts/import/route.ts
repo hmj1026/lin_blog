@@ -1,6 +1,7 @@
 import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type ImportPost = {
   slug: string;
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
     }
 
     const results = await postsUseCases.importPosts({ posts, mode });
+    if (results.created + results.updated > 0) revalidatePublicContent("post.imported");
     if (mode === "overwrite") {
       await recordAuditEventSafely({
         action: "posts.import_overwrite",

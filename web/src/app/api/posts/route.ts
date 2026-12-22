@@ -2,6 +2,7 @@ import { jsonOk, jsonError, handleApiError, requirePermission } from "@/lib/api-
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
   const posts = await postsQueries.listPublishedPosts();
@@ -23,7 +24,10 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
     }
-    const post = await postsUseCases.createPost(parsePostApiInput(parsed.data));
+    const input = parsePostApiInput(parsed.data);
+    const post = await postsUseCases.createPost(input);
+    // createPost 只回傳 id；未指定狀態時建立的是草稿
+    if ((input.status ?? "DRAFT") !== "DRAFT") revalidatePublicContent("post.created");
     return jsonOk(post, { status: 201 });
   } catch (error: unknown) {
     return handleApiError(error);

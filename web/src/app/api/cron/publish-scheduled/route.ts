@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { env } from "@/env";
 import { logger } from "@/lib/logger";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { maintenanceOrchestrator } from "@/modules/maintenance";
 
 /**
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
   }
 
   const result = await maintenanceOrchestrator.run();
+  if (result.published.length > 0) revalidatePublicContent("post.scheduled_published");
   const success = result.failedJobs.length === 0;
   logger.info("maintenance.run_complete", {
     success,
