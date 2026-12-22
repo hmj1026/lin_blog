@@ -1,0 +1,281 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { createPostsFixture } from "./posts.use-cases.fixtures";
+
+describe("posts use cases", () => {
+  const { posts, useCases } = createPostsFixture();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe("importPosts", () => {
+    const importData = [
+        { slug: "s1", title: "t1", excerpt: "e1", content: "c1" },
+        { slug: "s2", title: "t2", excerpt: "e2", content: "c2" }
+    ];
+
+    it("creates new posts", async () => {
+        posts.getBySlug.mockResolvedValue(null); // No existing
+        const result = await useCases.importPosts({ posts: importData });
+
+        expect(result.created).toBe(2);
+        expect(posts.create).toHaveBeenCalledTimes(2);
+    });
+
+    it("skips existing posts by default", async () => {
+        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        const result = await useCases.importPosts({ posts: importData });
+
+        expect(result.created).toBe(0);
+        expect(result.skipped).toBe(2);
+        expect(posts.create).not.toHaveBeenCalled();
+        expect(posts.update).not.toHaveBeenCalled();
+    });
+
+    it("overwrites existing posts if mode=overwrite", async () => {
+        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        const result = await useCases.importPosts({ posts: importData, mode: "overwrite" });
+
+        expect(result.updated).toBe(2);
+        expect(posts.update).toHaveBeenCalledTimes(2);
+    });
+
+    it("handles errors gracefully", async () => {
+        // Missing required field
+        const invalidData = [{ slug: "s3" }];
+        // @ts-ignore
+        const result = await useCases.importPosts({ posts: invalidData });
+
+        expect(result.errors.length).toBe(1);
+    });
+
+    it("rejects a non-boolean allowRawHtml with a validation error instead of coercing", async () => {
+        posts.getBySlug.mockResolvedValue(null);
+        const result = await useCases.importPosts({
+          // @ts-expect-error - deliberately invalid non-boolean flag
+          posts: [{ slug: "bad", title: "t", excerpt: "e", content: "c", allowRawHtml: "yes" }],
+        });
+
+        expect(result.errors.length).toBe(1);
+        expect(result.created).toBe(0);
+        expect(posts.create).not.toHaveBeenCalled();
+        expect(posts.update).not.toHaveBeenCalled();
+    });
+
+    it("preserves raw HTML mode on import", async () => {
+        posts.getBySlug.mockResolvedValue(null);
+        // @ts-ignore
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "raw1",
+              title: "t",
+              excerpt: "e",
+              content: '<div style="color:red">hi</div>',
+              allowRawHtml: true,
+            },
+          ],
+        });
+
+        expect(posts.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            allowRawHtml: true,
+            content: expect.stringContaining('style="color:red"'),
+          })
+        );
+    });
+
+    it("strict sanitize without flag", async () => {
+        posts.getBySlug.mockResolvedValue(null);
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "plain1",
+              title: "t",
+              excerpt: "e",
+              content: '<div style="color:red">hi</div>',
+            },
+          ],
+        });
+
+        expect(posts.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            allowRawHtml: false,
+          })
+        );
+        const callArg = posts.create.mock.calls[0][0];
+        expect(callArg.content).not.toContain("style=");
+        expect(callArg.content).not.toContain("<div");
+    });
+
+    it("preserves showRawHtmlToc on import (create path)", async () => {
+        posts.getBySlug.mockResolvedValue(null);
+        // @ts-ignore - showRawHtmlToc not yet declared on ImportPost input type
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "toc-create",
+              title: "t",
+              excerpt: "e",
+              content: "<p>hi</p>",
+              allowRawHtml: true,
+              showRawHtmlToc: true,
+            },
+          ],
+        });
+
+        expect(posts.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            allowRawHtml: true,
+            showRawHtmlToc: true,
+          })
+        );
+    });
+
+    it("preserves showRawHtmlToc on import (overwrite path)", async () => {
+        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        // @ts-ignore - showRawHtmlToc not yet declared on ImportPost input type
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "toc-overwrite",
+              title: "t",
+              excerpt: "e",
+              content: "<p>hi</p>",
+              allowRawHtml: true,
+              showRawHtmlToc: true,
+            },
+          ],
+          mode: "overwrite",
+        });
+
+        expect(posts.update).toHaveBeenCalledWith(
+          "existing",
+          expect.objectContaining({
+            allowRawHtml: true,
+            showRawHtmlToc: true,
+          })
+        );
+    });
+
+    it("defaults missing showRawHtmlToc to false on import (create path)", async () => {
+        posts.getBySlug.mockResolvedValue(null);
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "toc-default-create",
+              title: "t",
+              excerpt: "e",
+              content: "<p>hi</p>",
+            },
+          ],
+        });
+
+        const callArg = posts.create.mock.calls[0][0];
+        expect(callArg.showRawHtmlToc).toBe(false);
+    });
+
+    it("defaults missing showRawHtmlToc to false on import (overwrite path)", async () => {
+        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "toc-default-overwrite",
+              title: "t",
+              excerpt: "e",
+              content: "<p>hi</p>",
+            },
+          ],
+          mode: "overwrite",
+        });
+
+        const callArg = posts.update.mock.calls[0][1];
+        expect(callArg.showRawHtmlToc).toBe(false);
+    });
+
+    it("normalizes showRawHtmlToc to false on import when allowRawHtml is false (create path)", async () => {
+        posts.getBySlug.mockResolvedValue(null);
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "toc-norm-create",
+              title: "t",
+              excerpt: "e",
+              content: "<p>hi</p>",
+              allowRawHtml: false,
+              showRawHtmlToc: true,
+            },
+          ],
+        });
+
+        const callArg = posts.create.mock.calls[0][0];
+        expect(callArg.showRawHtmlToc).toBe(false);
+    });
+
+    it("normalizes showRawHtmlToc to false on import when allowRawHtml is false (overwrite path)", async () => {
+        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        await useCases.importPosts({
+          posts: [
+            {
+              slug: "toc-norm-overwrite",
+              title: "t",
+              excerpt: "e",
+              content: "<p>hi</p>",
+              allowRawHtml: false,
+              showRawHtmlToc: true,
+            },
+          ],
+          mode: "overwrite",
+        });
+
+        const callArg = posts.update.mock.calls[0][1];
+        expect(callArg.showRawHtmlToc).toBe(false);
+    });
+
+    it("does not truthy-coerce a non-boolean showRawHtmlToc on import", async () => {
+        posts.getBySlug.mockResolvedValue(null);
+        const result = await useCases.importPosts({
+          posts: [
+            {
+              slug: "toc-nonbool",
+              title: "t",
+              excerpt: "e",
+              content: "<p>hi</p>",
+              // @ts-ignore - intentionally non-boolean to assert it is rejected, not truthy-coerced
+              showRawHtmlToc: "yes",
+            },
+          ],
+        });
+
+        // Spec: a non-boolean raw flag SHALL produce a validation error, not be coerced then written.
+        expect(result.errors.length).toBe(1);
+        expect(result.created).toBe(0);
+        expect(posts.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("exportPosts", () => {
+    it("exports all posts when no ids provided", async () => {
+      posts.listForExport.mockResolvedValue([
+        { slug: "p1", title: "Post 1", content: "content1" },
+        { slug: "p2", title: "Post 2", content: "content2" },
+      ]);
+
+      const result = await useCases.exportPosts({});
+
+      expect(posts.listForExport).toHaveBeenCalledWith(expect.objectContaining({ ids: undefined }));
+      expect(result).toHaveLength(2);
+    });
+
+    it("exports specific posts by ids", async () => {
+      posts.listForExport.mockResolvedValue([
+        { slug: "p1", title: "Post 1", content: "content1" },
+      ]);
+
+      const result = await useCases.exportPosts({ ids: ["id1"] });
+
+      expect(posts.listForExport).toHaveBeenCalledWith(expect.objectContaining({ ids: ["id1"] }));
+      expect(result).toHaveLength(1);
+    });
+  });
+});

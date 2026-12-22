@@ -235,6 +235,22 @@ test.describe("後台鍵盤與手機導覽", () => {
     await expect(openNavigation).toBeFocused();
   });
 
+  test("網站設定頁在 375／768／1024px 不造成頁面裁切", async () => {
+    for (const width of [375, 768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoSettled(page, "/admin/settings");
+      await expect(
+        page.getByRole("heading", { name: /站點設定|Settings/ }).filter({ visible: true })
+      ).toBeVisible();
+
+      const layout = await page.evaluate(() => ({
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      }));
+      expect(layout.documentWidth, `${width}px 超出 viewport`).toBeLessThanOrEqual(layout.viewportWidth);
+    }
+  });
+
   test("主要管理資料表在 375／768／1024／1440px 不造成頁面裁切", async () => {
     const viewports = [375, 768, 1024, 1440];
     const pages = [

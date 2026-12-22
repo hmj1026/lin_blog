@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SubscriberListClient } from "@/components/admin/subscriber-list-client";
 
@@ -42,6 +42,13 @@ const commonProps = {
 
 describe("SubscriberListClient", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("訂閱者表格放在可鍵盤捲動的具名區域", () => {
+    render(<SubscriberListClient {...commonProps} />);
+    const region = screen.getByRole("region", { name: "訂閱者名單資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
 
   it("呈現 URL 驅動狀態篩選、搜尋、分頁與 confirmed growth", () => {
     render(

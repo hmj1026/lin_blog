@@ -1,0 +1,184 @@
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
+import { preloadEditor } from "./preload-editor";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AdminPostForm } from "@/components/admin/post-form";
+import { fetchMock, mockCategories, mockInitial, mockTags } from "./fixtures";
+
+vi.mock("next/navigation", async () => (await import("./mocks")).navigationMock);
+vi.mock("@/components/admin/tiptap-editor", async () => (await import("./mocks")).tiptapEditorMock);
+vi.mock("@/components/admin/post-form/cover-uploader", async () => (await import("./mocks")).coverUploaderMock);
+vi.mock("@/components/admin/post-form/preview-modal", async () => (await import("./mocks")).previewModalMock);
+
+describe("AdminPostForm", () => {
+  beforeAll(preloadEditor);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchMock.mockReset();
+  });
+
+  it("renders create form", () => {
+    render(
+      <AdminPostForm
+        mode="create"
+        initial={mockInitial}
+        categories={mockCategories as any}
+        tags={mockTags as any}
+      />
+    );
+    expect(screen.getByText("新增文章")).toBeInTheDocument();
+  });
+
+  it("validates required fields", async () => {
+    render(
+      <AdminPostForm
+        mode="create"
+        initial={mockInitial}
+        categories={mockCategories as any}
+        tags={mockTags as any}
+      />
+    );
+
+    // Button should be disabled initially (canSubmit check)
+    expect(screen.getByRole("button", { name: "儲存" })).toBeDisabled();
+
+    // Fill Title
+    await userEvent.type(screen.getByLabelText("標題"), "My Title");
+    // Verify slug auto-generation
+    expect(screen.getByLabelText("Slug（網址）")).toHaveValue("my-title");
+
+    // Fill Excerpt
+    await userEvent.type(screen.getByLabelText("摘要"), "My Excerpt");
+
+    // Fill Content
+    await userEvent.type(screen.getByTestId("tiptap-editor"), "<p>Content</p>");
+
+    // Check if button enabled
+    await waitFor(() => {
+        expect(screen.getByRole("button", { name: "儲存" })).toBeEnabled();
+    });
+  });
+
+  it("submits create form", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    });
+
+    render(
+      <AdminPostForm
+        mode="create"
+        initial={mockInitial}
+        categories={mockCategories as any}
+        tags={mockTags as any}
+      />
+    );
+
+    // Fill all required
+    await userEvent.type(screen.getByLabelText("標題"), "My Title");
+    await userEvent.type(screen.getByLabelText("摘要"), "My Excerpt");
+    await userEvent.type(screen.getByTestId("tiptap-editor"), "<p>Content</p>");
+
+    const saveButton = screen.getByRole("button", { name: "儲存" });
+    await userEvent.click(saveButton);
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/posts", expect.objectContaining({
+      method: "POST",
+      body: expect.stringContaining("My Title"),
+    }));
+  });
+
+  it("defaults showRawHtmlToc to false in the create submit payload", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    });
+
+    render(
+      <AdminPostForm
+        mode="create"
+        initial={mockInitial}
+        categories={mockCategories as any}
+        tags={mockTags as any}
+      />
+    );
+
+    await userEvent.type(screen.getByLabelText("標題"), "My Title");
+    await userEvent.type(screen.getByLabelText("摘要"), "My Excerpt");
+    await userEvent.type(screen.getByTestId("tiptap-editor"), "<p>Content</p>");
+
+    const saveButton = screen.getByRole("button", { name: "儲存" });
+    await userEvent.click(saveButton);
+
+    const call = fetchMock.mock.calls[0];
+    const body = JSON.parse(call?.[1]?.body as string);
+    expect(body.showRawHtmlToc).toBe(false);
+  });
+
+  it("submits edit form", async () => {
+     fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    });
+
+    const editInitial = { ...mockInitial, title: "Old Title", slug: "old", content: "Old", excerpt: "Old" };
+
+    render(
+      <AdminPostForm
+        mode="edit"
+        postId="123"
+        initial={editInitial}
+        categories={mockCategories as any}
+        tags={mockTags as any}
+      />
+    );
+
+    expect(screen.getByDisplayValue("Old Title")).toBeInTheDocument();
+
+    // Update title
+    const titleInput = screen.getByLabelText("標題");
+    await userEvent.clear(titleInput);
+    await userEvent.type(titleInput, "New Title");
+
+    // Click save
+    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/posts/123", expect.objectContaining({
+      method: "PUT",
+      body: expect.stringContaining("New Title"),
+    }));
+  });
+
+  it("reflects a loaded showRawHtmlToc=true value in the edit submit payload", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    });
+
+    const editInitial = {
+      ...mockInitial,
+      title: "Old Title",
+      slug: "old",
+      content: "Old",
+      excerpt: "Old",
+      showRawHtmlToc: true,
+    };
+
+    render(
+      <AdminPostForm
+        mode="edit"
+        postId="123"
+        initial={editInitial as any}
+        categories={mockCategories as any}
+        tags={mockTags as any}
+      />
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+    const call = fetchMock.mock.calls[0];
+    const body = JSON.parse(call?.[1]?.body as string);
+    expect(body.showRawHtmlToc).toBe(true);
+  });
+});

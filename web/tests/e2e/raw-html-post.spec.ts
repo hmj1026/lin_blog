@@ -95,17 +95,20 @@ test.describe("raw-html-post", () => {
   });
 
   test("8.2 注入的 <script> 不會執行", async ({ page }) => {
-    let dialogFired = false;
-    page.on("dialog", async (dialog) => {
-      dialogFired = true;
-      await dialog.dismiss();
-    });
     await gotoSettled(page, `/blog/${slug}`);
-    // 負向觀察（design D2 允許的例外）：這裡驗證的是「腳本沒有執行」，沒有
-    // 更強的完成訊號可等待。給 iframe 充足時間載入其自寫腳本，若使用者腳本
-    // 殘留，alert 會在此有界觀察視窗內觸發。
-    await page.waitForTimeout(1500);
-    expect(dialogFired).toBe(false);
+    const iframe = page.locator("iframe[title='post-content']");
+    // 系統的高度回報腳本排在文章內容之後：父頁面收到高度（超過預設 600px）時，
+    // 內容中的任何 inline script 都已解析並執行完畢。
+    await expect
+      .poll(async () => parseInt((await iframe.evaluate((el) => el.style.height)) || "0", 10), {
+        timeout: 15000,
+      })
+      .toBeGreaterThan(600);
+
+    // sandbox 沒有 allow-modals，alert 不會產生 dialog 事件，因此直接檢查 iframe 內的狀態。
+    const body = page.frameLocator("iframe[title='post-content']").locator("body");
+    expect(await body.evaluate(() => (window as { __xss_executed?: boolean }).__xss_executed)).toBeUndefined();
+    await expect(body.locator("script")).toHaveCount(1);
   });
 
   test("8.3 文章樣式不外洩到站台其餘部分", async ({ page }) => {

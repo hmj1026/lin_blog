@@ -179,7 +179,18 @@ jobs:
         working-directory: ./web
 
       - name: Run Vitest
-        run: npm run test -- --coverage
+        # shell: bash 會啟用 pipefail，接上 tee 後測試失敗仍會讓工作失敗。
+        shell: bash
+        run: |
+          npm run test -- --coverage --reporter=default --reporter=github-actions --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json" 2>&1 \
+            | tee "$RUNNER_TEMP/vitest.log"
+        working-directory: ./web
+
+      # 參考資訊：列出各階段時間與最慢的測試檔，任何問題都不得讓工作失敗。
+      - name: Summarize unit test timing
+        if: always()
+        continue-on-error: true
+        run: node ../scripts/test-timing-summary.mjs "$RUNNER_TEMP/vitest.json" "$RUNNER_TEMP/vitest.log" >> "$GITHUB_STEP_SUMMARY"
         working-directory: ./web
 
       - name: Upload coverage report

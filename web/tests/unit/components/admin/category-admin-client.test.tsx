@@ -19,6 +19,13 @@ describe("CategoryAdminClient", () => {
     fetchMock.mockReset();
   });
 
+  it("分類表格放在可鍵盤捲動的具名區域", () => {
+    render(<CategoryAdminClient initialCategories={mockCategories} />);
+    const region = screen.getByRole("region", { name: "分類管理資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
   it("顯示既有異常代稱，修正後可儲存", async () => {
     const row = { ...mockCategories[0], slug: "/舊網址/" };
     render(<CategoryAdminClient initialCategories={[row]} />);
