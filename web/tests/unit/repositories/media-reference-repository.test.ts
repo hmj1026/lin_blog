@@ -7,6 +7,7 @@ vi.mock("@/lib/db", () => {
   const client = {
     post: { findMany: vi.fn() },
     siteSetting: { findMany: vi.fn() },
+    siteAppearance: { findUnique: vi.fn().mockResolvedValue(null) },
     sitePage: { findMany: vi.fn().mockResolvedValue([]) },
     upload: { update: vi.fn() },
     $executeRaw: vi.fn(),

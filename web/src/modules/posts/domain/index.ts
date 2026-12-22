@@ -1,3 +1,4 @@
+export * from "./category-purpose";
 export * from "./errors";
 export * from "./post";
 export * from "./post-type";

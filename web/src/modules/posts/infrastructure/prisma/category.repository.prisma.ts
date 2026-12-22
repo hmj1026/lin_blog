@@ -5,7 +5,7 @@ import { badRequest, notFoundError } from "@/lib/errors";
 export const categoryRepositoryPrisma: CategoryRepository = {
   async listActive(params) {
     return prisma.category.findMany({
-      where: { deletedAt: null, showInNav: params?.showInNav ?? undefined },
+      where: { deletedAt: null, showInNav: params?.showInNav ?? undefined, purpose: params?.purpose },
       orderBy: [{ navOrder: "asc" }, { name: "asc" }],
     });
   },

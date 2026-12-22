@@ -4,6 +4,7 @@ import { ApiException } from "@/lib/errors";
 
 describe("categories use cases", () => {
   const posts = {
+    listFeaturedPostMetadata: vi.fn(),
     listPublished: vi.fn(),
     listPublishedPaginated: vi.fn(),
     search: vi.fn(),
@@ -158,6 +159,7 @@ describe("categories use cases", () => {
 
 describe("tags use cases", () => {
   const posts = {
+    listFeaturedPostMetadata: vi.fn(),
     listPublished: vi.fn(),
     listPublishedPaginated: vi.fn(),
     search: vi.fn(),

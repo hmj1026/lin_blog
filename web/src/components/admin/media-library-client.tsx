@@ -47,7 +47,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Upload | null>(null);
   const [manualReviewRefs, setManualReviewRefs] = useState<MediaReference[]>([]);
-  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; collaboration?: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; collaboration?: boolean; homepage?: boolean } | null>(null);
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement | null>(null);
 
   const uploadFile = async (file: File) => {
@@ -83,6 +83,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       if (blocking.length > 0) {
         setFeedback({
           tone: "error",
+          homepage: blocking.some(item => item.resourceType === "site-appearance"),
           collaboration: blocking.some(referencesCollaboration),
           message: `無法刪除，檔案仍被引用：${blocking.map((item) => item.label).join("、")}`,
         });
@@ -147,6 +148,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       </form>
 
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message} /> : null}
+      {feedback?.homepage && <Link className="underline" href="/admin/appearance">編輯首頁區塊</Link>}
       {feedback?.collaboration && collaborationLink}
       <p className="text-sm text-base-300">共 {pagination.total} 個檔案</p>
       {uploads.length === 0 ? (

@@ -9,9 +9,9 @@ const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
 const mockCategories = [
-  { id: "1", slug: "tech", name: "Technology", showInNav: true, navOrder: 1, postCount: 5, deletedAt: null },
-  { id: "2", slug: "life", name: "Life", showInNav: false, navOrder: 2, postCount: 1, deletedAt: null },
-  { id: "3", slug: "old", name: "Old", showInNav: false, navOrder: 3, postCount: 0, deletedAt: "2026-01-01T00:00:00.000Z" },
+  { purpose: "PROFESSIONAL" as const, id: "1", slug: "tech", name: "Technology", showInNav: true, navOrder: 1, postCount: 5, deletedAt: null },
+  { purpose: "PROFESSIONAL" as const, id: "2", slug: "life", name: "Life", showInNav: false, navOrder: 2, postCount: 1, deletedAt: null },
+  { purpose: "PROFESSIONAL" as const, id: "3", slug: "old", name: "Old", showInNav: false, navOrder: 3, postCount: 0, deletedAt: "2026-01-01T00:00:00.000Z" },
 ];
 
 describe("CategoryAdminClient", () => {
@@ -391,4 +391,13 @@ describe("CategoryAdminClient 請求進行中與完成後", () => {
     expect(screen.queryByDisplayValue("Technology")).not.toBeInTheDocument();
     expect(screen.getByText("6 篇文章")).toBeInTheDocument();
   });
+});
+
+it("新增預設專業，跨用途合併說明目標用途", async () => {
+  render(<CategoryAdminClient initialCategories={[mockCategories[0], { ...mockCategories[1], purpose: "LIFE" }]} />);
+  expect(screen.getByLabelText("新分類首頁用途")).toHaveValue("PROFESSIONAL");
+  expect(screen.getByLabelText("Life 首頁用途")).toHaveValue("LIFE");
+  await userEvent.selectOptions(screen.getByLabelText("Technology 合併目標"), "2");
+  await userEvent.click(screen.getByLabelText("合併 Technology"));
+  expect(screen.getByRole("dialog")).toHaveTextContent("文章會改為目標分類的用途（生活）");
 });

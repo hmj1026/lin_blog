@@ -87,6 +87,7 @@ function cacheByObject<P, R>(fn: (params: P) => Promise<R>) {
 }
 
 const listPublishedPosts = cacheByOptionalObject(postsUseCases.listPublishedPosts);
+const listPublishedPostsByIds = cacheByObject(postsUseCases.listPublishedPostsByIds);
 const listPublishedPostsPaginated = cacheByObject(postsUseCases.listPublishedPostsPaginated);
 const searchPosts = cacheByObject(postsUseCases.searchPosts);
 const listAdminPosts = cacheByObject((params: Parameters<typeof postsUseCases.listAdminPosts>[0]) => postsUseCases.listAdminPosts(params));
@@ -152,6 +153,8 @@ const exportPosts = cacheByObject((params: { ids?: string[] }) => postsUseCases.
  * Posts read queries (per-request dedupe).
  */
 export const postsQueries = {
+  listPublishedPostsByIds,
+  listFeaturedPostChoices: cacheByObject(postsUseCases.listFeaturedPostChoices),
   listPublishedPosts,
   listPublishedPostsPaginated,
   searchPosts,
@@ -199,6 +202,7 @@ export const siteSettingsQueries = {
  */
 export const siteAppearanceQueries = {
   getLayout: cacheFn(() => siteAppearanceUseCases.getLayout()),
+  getHomepage: cacheFn(() => siteAppearanceUseCases.getHomepage()),
 };
 
 // --- Analytics read queries (per-request dedupe) ---

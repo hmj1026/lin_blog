@@ -1,8 +1,8 @@
-import type { PostType } from "@/modules/posts";
+import type { CategoryPurpose, PostType } from "@/modules/posts";
 
 export type PostStatus = "DRAFT" | "PUBLISHED" | "SCHEDULED";
 
-export type CategoryOption = { id: string; name: string };
+export type CategoryOption = { purpose?: CategoryPurpose; id: string; name: string };
 export type TagOption = { id: string; name: string };
 
 export type PostFormData = {

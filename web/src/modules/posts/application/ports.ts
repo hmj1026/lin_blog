@@ -1,4 +1,4 @@
-import type { PostStatus, PostType } from "../domain";
+import type { CategoryPurpose, PostStatus, PostType } from "../domain";
 
 export type PostAuthorRecord = {
   id: string;
@@ -19,6 +19,7 @@ export type CategoryRecord = {
   description: string | null;
   showInNav: boolean;
   navOrder: number;
+  purpose: CategoryPurpose;
   deletedAt: Date | null;
   postCount?: number;
 };
@@ -103,8 +104,21 @@ export type AdminPostListParams = {
   pageSize: number;
 };
 
+export type PublishedPostFilter = {
+  categorySlug?: string;
+  tag?: string;
+  featured?: boolean;
+  /** 只取這些文章；不保證回傳順序。 */
+  ids?: string[];
+  /** 屬於任一指定分類；空陣列等於不限制。 */
+  categoryIds?: string[];
+  /** LIFE：屬於任一生活分類；PROFESSIONAL：其餘文章，包含未分類。 */
+  purpose?: CategoryPurpose;
+  take?: number;
+};
+
 export interface PostRepository {
-  listPublished(params?: { categorySlug?: string; tag?: string; featured?: boolean; take?: number }): Promise<PostListItemRecord[]>;
+  listPublished(params?: PublishedPostFilter): Promise<PostListItemRecord[]>;
   listPublishedPaginated(params: {
     type?: PostType;
     page: number;
@@ -118,6 +132,8 @@ export interface PostRepository {
   countActive(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
   getBySlug(slug: string): Promise<PostRecord | null>;
+  /** 僅供後台辨識已選精選，包含軟刪除項目。 */
+  listFeaturedPostMetadata(ids: string[]): Promise<Array<Pick<PostRecord, "id" | "title" | "type" | "status" | "publishedAt" | "deletedAt">>>;
   getById(id: string): Promise<PostRecord | null>;
   listRelated(params: {
     excludeSlug: string;
@@ -255,14 +271,14 @@ export interface PostVersionRepository {
 }
 
 export interface CategoryRepository {
-  listActive(params?: { showInNav?: boolean }): Promise<CategoryRecord[]>;
+  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;
-  create(data: { slug: string; name: string; showInNav?: boolean; navOrder?: number }): Promise<{ id: string }>;
+  create(data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number }): Promise<{ id: string }>;
   update(
     id: string,
-    data: { slug: string; name: string; showInNav?: boolean; navOrder?: number; deletedAt?: Date | null }
+    data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number; deletedAt?: Date | null }
   ): Promise<{ id: string }>;
   softDelete(id: string): Promise<{ id: string }>;
   restore(id: string): Promise<{ id: string }>;

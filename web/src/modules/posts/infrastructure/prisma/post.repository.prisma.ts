@@ -60,7 +60,7 @@ const MAX_LIST_TAKE = 100;
 const activeTaxonomy = {
   categories: {
     where: { deletedAt: null },
-    select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true },
+    select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true, purpose: true },
   },
   tags: {
     where: { deletedAt: null },
@@ -130,8 +130,15 @@ function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postList
 
 export const postRepositoryPrisma: PostRepository = {
   async listPublished(params) {
+    const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
     const posts = await prisma.post.findMany({
       where: {
+        id: params?.ids && { in: params.ids },
+        AND: [
+          params?.categoryIds?.length ? { categories: { some: { id: { in: params.categoryIds }, deletedAt: null } } } : {},
+          params?.purpose === "LIFE" ? { categories: life } : {},
+          params?.purpose === "PROFESSIONAL" ? { NOT: { categories: life } } : {},
+        ],
         featured: params?.featured ?? undefined,
         ...publicPostWhere(new Date()),
         categories: params?.categorySlug ? { some: { slug: params.categorySlug } } : undefined,
@@ -270,6 +277,13 @@ export const postRepositoryPrisma: PostRepository = {
     });
     if (!post || post.deletedAt) return null;
     return mapPostRecord(post);
+  },
+  /** 已選文章可能已移至回收桶，僅讀取辨識與判斷可見性所需的欄位。 */
+  async listFeaturedPostMetadata(ids) {
+    return prisma.post.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, title: true, type: true, status: true, publishedAt: true, deletedAt: true },
+    });
   },
   async getById(id) {
     const post = await prisma.post.findUnique({

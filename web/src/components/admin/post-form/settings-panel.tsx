@@ -76,6 +76,7 @@ export function SettingsPanel({
   previewDescription,
   estimatedReadingMinutes,
 }: SettingsPanelProps) {
+  const purposes = new Set(categories.filter(c => categoryIds.includes(c.id)).map(c => c.purpose));
   return (
     <div data-testid="post-form-settings" className="space-y-6">
       {/* 狀態與發佈時間 */}
@@ -171,6 +172,9 @@ export function SettingsPanel({
         onToggle={onCategoryToggle}
         searchLabel="搜尋分類"
       />
+      {type === "ARTICLE" && purposes.has("PROFESSIONAL") && purposes.has("LIFE") && (
+        <p role="status" className="text-sm text-primary">這篇文章同時屬於專業與生活分類，編輯風首頁只會把它當作生活文章。</p>
+      )}
       <Picker title="標籤（可多選）" options={tags} selected={tagIds} onToggle={onTagToggle} searchLabel="搜尋標籤" />
 
       {/* SEO 設定 */}

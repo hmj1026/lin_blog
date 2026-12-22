@@ -326,3 +326,11 @@ describe("AdminPostForm", () => {
     });
   });
 });
+
+it("文章混用兩種分類時提示，案例不提示", async () => {
+  render(<AdminPostForm mode="create" initial={{ ...mockInitial, categoryIds: ["a", "b"] }}
+    categories={[{ id: "a", name: "工作", purpose: "PROFESSIONAL" }, { id: "b", name: "日常", purpose: "LIFE" }]} tags={[]} />);
+  expect(screen.getByText(/編輯風首頁只會把它當作生活文章/)).toBeVisible();
+  await userEvent.selectOptions(screen.getByLabelText("類型"), "CASE");
+  expect(screen.queryByText(/編輯風首頁只會把它當作生活文章/)).toBeNull();
+});
