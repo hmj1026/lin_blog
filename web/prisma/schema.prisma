@@ -315,7 +315,7 @@ enum NewsletterDeliveryStatus {
 
 model NewsletterDeliveryJob {
   batchId                  String?
-  batch                    NewsletterBackfillBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  batch                    NewsletterBackfillBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   id                       String @id
   subscriberId             String?
   subscriber               Subscriber? @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
@@ -416,7 +416,7 @@ model NewsletterBackfillPreviewMember {
 model NewsletterBackfillBatch {
   id String @id
   previewId String @unique
-  preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Restrict)
+  preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   actorId String
   lastActorId String
   status String @default("ACTIVE")
