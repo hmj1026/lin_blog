@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { afterActiveDelivery } from "@/modules/newsletter/application/delivery-coordination";
-import { assertNoActiveDelivery } from "@/modules/newsletter/infrastructure/prisma/delivery-locks";
+import { assertNoActiveDelivery } from "@/modules/newsletter/delivery-lock";
 import type { SiteSettingsRepository, SiteSettingRecord } from "../../application/ports";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 
