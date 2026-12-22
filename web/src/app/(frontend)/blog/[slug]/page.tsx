@@ -1,3 +1,5 @@
+import { buildArticleJsonLd } from "@/lib/utils/seo";
+import { readPublicSettings, siteDisplayName } from "@/lib/frontend/public-settings";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +15,7 @@ import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { draftMode } from "next/headers";
 import { PostViewTracker } from "@/components/post-view-tracker";
-import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { postsQueries } from "@/lib/server-queries";
 import { getSiteUrl } from "@/lib/utils/url";
 
 // ISR：60 秒重新驗證快取，草稿預覽透過 draftMode 繞過快取（見 /api/preview）
@@ -35,8 +37,9 @@ export default async function PostPage({ params }: PostPageProps) {
 
   const relatedRaw = await postsQueries.listRelatedPublishedPosts({ post });
 
-  const postView = toFrontendPost(post);
-  const related = relatedRaw.map(toFrontendPost);
+  const settings = await readPublicSettings();
+  const postView = toFrontendPost(post, settings);
+  const related = relatedRaw.map((post) => toFrontendPost(post, settings));
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     postView.content,
     postView.allowRawHtml
@@ -48,6 +51,16 @@ export default async function PostPage({ params }: PostPageProps) {
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{
+        __html: JSON.stringify(buildArticleJsonLd({
+          url: postUrl,
+          title: postView.title,
+          description: postView.excerpt,
+          datePublished: post.publishedAt?.toISOString(),
+          authorName: postView.author.name || undefined,
+          image: postView.seo.ogImage ?? undefined,
+        })).replace(/</g, "\\u003c"),
+      }} />
       <ReadingProgress />
       <article className="space-y-16">
         <PostViewTracker slug={post.slug} source={analyticsSource} />
@@ -194,17 +207,10 @@ export async function generateMetadata({ params }: PostPageProps) {
   if (!post || post.status !== "PUBLISHED") {
     return { title: "文章不存在" };
   }
-  const postView = toFrontendPost(post);
+  const settings = await readPublicSettings();
+  const postView = toFrontendPost(post, settings);
 
-  // 取得站點名稱
-  let siteName = "Lin Blog";
-  try {
-    const settings = await siteSettingsQueries.getDefault();
-    if (settings?.siteName) siteName = settings.siteName;
-  } catch {
-    // 使用預設值
-  }
-  
+  const siteName = siteDisplayName(settings?.siteName);
   const siteUrl = getSiteUrl();
   const postUrl = `${siteUrl}/blog/${encodeURIComponent(postView.slug)}`;
   const title = postView.seo.title;

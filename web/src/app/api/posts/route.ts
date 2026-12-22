@@ -5,7 +5,12 @@ import { postsUseCases } from "@/modules/posts";
 
 export async function GET() {
   const posts = await postsQueries.listPublishedPosts();
-  return jsonOk(posts);
+  return jsonOk(posts.map((post) => {
+    const result: Partial<typeof post> & { authorId?: string } = { ...post };
+    delete result.author;
+    delete result.authorId;
+    return result;
+  }));
 }
 
 export async function POST(request: Request) {

@@ -26,8 +26,8 @@ async function collectReferences(
       select: { id: true, title: true, coverImage: true, ogImage: true, content: true, allowRawHtml: true },
     }),
     client.siteSetting.findMany({
-      where: { OR: [{ heroImage: src }, { aboutContent: { contains: uploadId } }] },
-      select: { key: true, heroImage: true, aboutContent: true },
+      where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutContent: { contains: uploadId } }] },
+      select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutContent: true },
     }),
   ]);
 
@@ -53,6 +53,11 @@ async function collectReferences(
     }
   }
   for (const setting of settings) {
+    for (const field of ["authorAvatar", "brandLogo"] as const) {
+      if (setting[field] === src) {
+        references.push({ resourceType: "site-setting", resourceId: setting.key, field, certainty: "exact", label: field === "authorAvatar" ? "作者頭像" : "品牌標誌" });
+      }
+    }
     if (setting.heroImage === src) {
       references.push({ resourceType: "site-setting", resourceId: setting.key, field: "heroImage", certainty: "exact", label: "站點 Hero 圖片" });
     }

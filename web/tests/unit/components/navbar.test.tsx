@@ -27,8 +27,8 @@ vi.mock("@/lib/server-queries", () => ({
 }));
 
 vi.mock("@/components/navbar-client", () => ({
-  NavbarClient: ({ navItems }: { navItems: Array<{ label: string }> }) => (
-    <nav>{navItems.map((item) => <span key={item.label}>{item.label}</span>)}</nav>
+  NavbarClient: ({ navItems, siteInfo }: { siteInfo?: { siteName?: string }; navItems: Array<{ label: string }> }) => (
+    <nav>{siteInfo?.siteName}{navItems.map((item) => <span key={item.label}>{item.label}</span>)}</nav>
   ),
 }));
 
@@ -40,6 +40,13 @@ describe("Navbar", () => {
     });
     mocks.getSettings.mockResolvedValue({ showBlogLink: false, showAbout: true });
     mocks.listActiveCategories.mockResolvedValue([]);
+  });
+
+  it("站名留空時仍可透過網域名稱返回首頁", async () => {
+    mocks.getSession.mockResolvedValue(null);
+    mocks.getSettings.mockResolvedValue(null);
+    render(await Navbar());
+    expect(screen.getByText(new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").hostname)).toBeVisible();
   });
 
   it("falls back to the default navigation when permission evaluation fails", async () => {

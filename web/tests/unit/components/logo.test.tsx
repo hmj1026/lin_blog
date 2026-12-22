@@ -4,14 +4,14 @@ import { Logo } from "@/components/logo";
 
 describe("Logo", () => {
   describe("預設值", () => {
-    it("無 props 時顯示預設 siteName 'Lin Blog'", () => {
+    it("無 props 時不顯示虛構站名", () => {
       render(<Logo />);
-      expect(screen.getByText("Lin Blog")).toBeInTheDocument();
+      expect(screen.queryByText("Lin Blog")).not.toBeInTheDocument();
     });
 
-    it("無 props 時顯示預設 tagline '內容．社群．設計'", () => {
+    it("無 props 時不顯示預設 tagline '內容．社群．設計'", () => {
       render(<Logo />);
-      expect(screen.getByText("內容．社群．設計")).toBeInTheDocument();
+      expect(screen.queryByText("內容．社群．設計")).not.toBeInTheDocument();
     });
   });
 
@@ -42,9 +42,9 @@ describe("Logo", () => {
       expect(screen.queryByText("內容．社群．設計")).not.toBeInTheDocument();
     });
 
-    it("compact 模式下仍顯示 Lin 圖標", () => {
+    it("compact 模式下不顯示 Lin 圖標", () => {
       render(<Logo compact />);
-      expect(screen.getByText("Lin")).toBeInTheDocument();
+      expect(screen.queryByText("Lin")).not.toBeInTheDocument();
     });
   });
 });

@@ -31,6 +31,10 @@ describe("SiteSetting table DB contract", () => {
 
     const byName = Object.fromEntries(rows.map((row) => [row.column_name, row]));
     const textFields = [
+      "authorName",
+      "authorTitle",
+      "authorAvatar",
+      "brandLogo",
       "featuredTitle",
       "featuredDesc",
       "categoriesTitle",

@@ -105,7 +105,7 @@ async function main() {
       key: "default",
       showBlogLink: true,
       // 站點基本資訊
-      siteName: "Lin Blog",
+      siteName: null,
       siteTagline: "內容．社群．設計",
       siteDescription: "以社群為核心的繁體中文部落格，分享內容策略、設計實務、Newsletter 與社群營運心法。",
       contactEmail: "hello@lin.blog",

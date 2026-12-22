@@ -1,7 +1,8 @@
 import { NavbarClient, type NavItem } from "./navbar-client";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
-import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { readPublicSettings, siteDisplayName } from "@/lib/frontend/public-settings";
+import { postsQueries } from "@/lib/server-queries";
 import type { ComponentProps } from "react";
 
 function defaultNavItems(): NavItem[] {
@@ -21,7 +22,7 @@ export async function Navbar() {
   const props = await (async (): Promise<ComponentProps<typeof NavbarClient>> => {
     const session = await getSession();
     const [settings, categories] = await Promise.all([
-      siteSettingsQueries.getDefault(),
+      readPublicSettings(),
       postsQueries.listActiveCategories({ showInNav: true }),
     ]);
 
@@ -43,8 +44,9 @@ export async function Navbar() {
           ? { email: session.user.email, roleName: session.user.roleName ?? session.user.roleKey ?? "" }
           : null,
       siteInfo: {
-        siteName: settings?.siteName ?? undefined,
-        tagline: settings?.siteTagline ?? undefined,
+        brandLogo: settings?.brandLogo,
+        siteName: siteDisplayName(settings?.siteName),
+        tagline: settings?.brandLogo ? settings.siteTagline ?? undefined : undefined,
       },
     };
   })().catch(() => ({ navItems: defaultNavItems(), adminUser: null }));
