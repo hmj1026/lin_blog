@@ -62,7 +62,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
   const post = await analyticsQueries.getPostSummary(postId);
   if (!post || post.deletedAt) redirect("/admin/analytics/posts");
 
-  const { total, events } = await analyticsQueries.listPostViewEvents({
+  const { total, events, page: safePage, totalPages } = await analyticsQueries.listPostViewEvents({
     postId,
     from: derivedFrom,
     to: derivedTo ?? undefined,
@@ -74,9 +74,6 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
     page,
     pageSize,
   });
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const safePage = Math.min(page, totalPages);
 
   const baseParams = new URLSearchParams();
   baseParams.set("days", String(safeDays));

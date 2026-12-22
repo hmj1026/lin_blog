@@ -198,29 +198,14 @@ npm run db:seed
   </AdminTable>
   ```
 
-### 2. 分頁溢位處理 (`pagination-utils`)
-在實作分頁列表查詢時，若因為刪除資料、搜尋條件改變或手動變更 URL 頁碼，導致請求頁碼大於實際最大頁數，應統一使用 `web/src/lib/server/pagination-utils.ts` 進行安全重查。
-- **函數說明**：
-  - `computeTotalPages(total: number, pageSize: number): number` — 計算總頁數（最少回傳 1 頁，適用於 Prisma 分頁計算）。
-  - `resolveOverflowPage(params: { itemCount: number; total: number; page: number; totalPages: number }): number | null` — 判斷是否需要重導向至最後一頁。若需要重查，會回傳應重查的頁碼（如 `totalPages`），否則回傳 `null`。
-- **後台 Use Case 範例**：
-  ```ts
-  import { computeTotalPages, resolveOverflowPage } from "@/lib/server/pagination-utils";
-  
-  // 取得初始查詢結果...
-  const totalPages = computeTotalPages(total, pageSize);
-  const overflowPage = resolveOverflowPage({
-    itemCount: items.length,
-    total,
-    page,
-    totalPages
-  });
-  
-  if (overflowPage !== null) {
-    // 使用 overflowPage 重新查詢資料庫或 API
-    effectivePage = overflowPage;
-  }
-  ```
+### 2. 分頁查詢 (`loadPage`)
+所有分頁查詢一律經由 `web/src/lib/pagination-utils.ts` 的 `loadPage`。它負責收斂網址帶入的頁碼、計算總頁數，並在頁碼超過總頁數時改讀實際的最後一頁（例如最後一頁的資料剛被刪光）。
+```ts
+import { loadPage } from "@/lib/pagination-utils";
+
+// repo.list 回傳 { items, total }；結果另附實際採用的 page、pageSize、totalPages
+const result = await loadPage({ page: params.page, pageSize }, (page) => repo.list({ search, page, pageSize }));
+```
 
 ---
 

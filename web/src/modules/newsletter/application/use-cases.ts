@@ -16,7 +16,6 @@ import { createSubscriberQueryActions } from "./subscriber-query-actions";
 
 export {
   DEFAULT_SUBSCRIBER_PAGE_SIZE,
-  MAX_SUBSCRIBER_PAGE,
   MAX_SUBSCRIBER_PAGE_SIZE,
 } from "./subscriber-query-actions";
 export type {

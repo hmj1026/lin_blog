@@ -122,6 +122,20 @@ describe("postRepositoryPrisma", () => {
     });
   });
 
+  describe("listPublishedPaginated", () => {
+    it("公開列表的頁碼超過總頁數時改讀最後一頁，不誤報找不到文章", async () => {
+      (prisma.post.findMany as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ id: "p-1", status: "PUBLISHED" }]);
+      (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(21);
+
+      const result = await postRepositoryPrisma.listPublishedPaginated({ page: 99, pageSize: 20 });
+
+      expect(result.data).toHaveLength(1);
+      expect(result.pagination).toEqual({ page: 2, pageSize: 20, total: 21, totalPages: 2 });
+    });
+  });
+
   describe("countPublished", () => {
     it("returns count of published posts", async () => {
       (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(42);
