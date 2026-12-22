@@ -1,0 +1,50 @@
+// @vitest-environment node
+import { ESLint } from "eslint";
+import { describe, expect, it } from "vitest";
+
+const eslint = new ESLint();
+
+/** 以專案實際的 ESLint 設定檢查一段程式，只回傳 no-restricted-syntax 的訊息。 */
+async function lint(filePath: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath });
+  return result.messages.filter((item) => item.ruleId === "no-restricted-syntax").map((item) => item.message);
+}
+
+describe("重複錯誤的 lint 規則", () => {
+  // 錯誤寫法皆取自修正前的程式碼；括號內為修正提交
+  it.each([
+    ["讀取失敗只回傳預設值（3125182）", "src/lib/x.ts", "export async function f(q: () => Promise<number>) { try { return await q(); } catch { return 0; } }", "logger.error"],
+    ["匯入失敗一律回報格式錯誤（3125182）", "src/app/api/x/route.ts", "export async function POST(r: Request) { try { const b = await r.json(); return save(b); } catch { return jsonError(\"無效的 JSON\", 400); } }", "handleApiError"],
+    ["忽略 Promise 失敗", "src/components/x.tsx", "void send().catch(() => {});", "logger.error"],
+    ["自行拼接文章連結（0795991）", "src/components/x.tsx", "export const href = (slug: string) => `/blog/${slug}`;", "postPath"],
+    ["自行計算總頁數（93043a4）", "src/modules/x/application/use-cases.ts", "export const f = (total: number, pageSize: number) => Math.max(1, Math.ceil(total / pageSize));", "loadPage"],
+    ["自行選擇消毒函式（3ca92af）", "src/modules/x/application/use-cases.ts", "import { sanitizePostHtml } from \"@/lib/utils/sanitize\";", "sanitizeContentByMode"],
+    ["頁面繞過讀取入口（0643857）", "src/app/(admin)/admin/x/page.tsx", "import { postsUseCases } from \"@/modules/posts\";", "@/lib/server-queries"],
+    ["匯入其他模組的內部檔案", "src/modules/x/infrastructure/prisma/x.ts", "import { lock } from \"@/modules/newsletter/infrastructure/prisma/delivery-locks\";", "index.ts"],
+    ["API 自行組回應格式", "src/app/api/x/route.ts", "export const GET = () => Response.json({ success: true, count: 1 });", "jsonOk"],
+    ["丟掉按鈕操作的 Promise", "src/components/admin/x-client.tsx", "export const X = () => <Button onClick={() => void save()} />;", "onClick={() => save()}"],
+    ["後台自行寫表格（1186b7d）", "src/components/admin/x-client.tsx", "export const X = () => <table className=\"min-w-full\" />;", "AdminTable"],
+    ["快取頁攔截讀取錯誤（55ea93a）", "src/app/(frontend)/blog/[slug]/page.tsx", "async function f() { try { return await load(); } catch (error) { logger.error(\"x\"); return null; } }", "ADR-0008"],
+    ["共用導覽攔截讀取錯誤（55ea93a）", "src/components/navbar.tsx", "async function f() { try { return await load(); } catch (error) { logger.error(\"x\"); return null; } }", "ADR-0008"],
+    ["分開量測元素（6d0055c）", "tests/e2e/x.spec.ts", "const box = await nav.boundingBox();", "readBoxes"],
+    ["固定等待（6876f54）", "tests/e2e/x.spec.ts", "await page.waitForTimeout(500);", "expect.poll"],
+    ["以網路閒置判斷可互動（3187a51）", "tests/e2e/x.spec.ts", "await page.waitForLoadState(\"networkidle\");", "waitForNoPendingRequests"],
+  ])("擋下：%s，並指名該用的做法", async (_name, file, code, instead) => {
+    const messages = await lint(file, code);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain(instead);
+  });
+
+  it.each([
+    ["記錄後回傳預設值", "src/lib/x.ts", "export async function f(q: () => Promise<number>) { try { return await q(); } catch { logger.error(\"x.load_failed\"); return 0; } }"],
+    ["請求內容不是 JSON", "src/app/api/x/route.ts", "export async function POST(r: Request) { let b; try { b = await r.json(); } catch { return jsonError(\"無效的 JSON\", 400); } return save(b); }"],
+    ["在畫面上顯示錯誤", "src/components/x.tsx", "async function f() { try { await send(); } catch { setState(\"failed\"); } }"],
+    ["API route 呼叫 use case 寫入", "src/app/api/x/route.ts", "import { postsUseCases } from \"@/modules/posts\";"],
+    ["排程 API 的固定格式", "src/app/api/cron/publish-scheduled/route.ts", "export const GET = () => Response.json({ success: true });"],
+    ["只給螢幕閱讀器的表格", "src/components/admin/x-chart.tsx", "export const X = () => <table className=\"sr-only\" />;"],
+    ["內容管線使用消毒函式", "src/lib/content-pipeline/index.ts", "import { sanitizePostHtml } from \"@/lib/utils/sanitize\";"],
+    ["其他路徑的字串", "src/components/x.tsx", "export const href = (id: string) => `/admin/posts/${id}`;"],
+  ])("不誤報：%s", async (_name, file, code) => {
+    expect(await lint(file, code)).toEqual([]);
+  });
+});

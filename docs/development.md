@@ -175,40 +175,6 @@ npm run db:seed
 
 ---
 
-## 開發規範與共用元件
-
-### 1. 後台資料表元件 (`AdminTable`)
-後台所有呈現列表資料的表格，必須統一使用 `web/src/components/admin/table.tsx` 中的 `AdminTable` 元件（原 `AdminDataTable` 已棄用並移除）。
-- **特點**：內建響應式包裝容器、無障礙屬性（`role="region"`、`aria-label`）以及窄螢幕下的鍵盤可捲動支援。
-- **範例**：
-  ```tsx
-  import { AdminTable } from "@/components/admin/table";
-  
-  // 在頁面中使用：
-  <AdminTable ariaLabel="使用者列表">
-    <thead>
-      <tr>
-        <th>名稱</th>
-        <th>動作</th>
-      </tr>
-    </thead>
-    <tbody>
-      {/* 資料列 */}
-    </tbody>
-  </AdminTable>
-  ```
-
-### 2. 分頁查詢 (`loadPage`)
-所有分頁查詢一律經由 `web/src/lib/pagination-utils.ts` 的 `loadPage`。它負責收斂網址帶入的頁碼、計算總頁數，並在頁碼超過總頁數時改讀實際的最後一頁（例如最後一頁的資料剛被刪光）。
-```ts
-import { loadPage } from "@/lib/pagination-utils";
-
-// repo.list 回傳 { items, total }；結果另附實際採用的 page、pageSize、totalPages
-const result = await loadPage({ page: params.page, pageSize }, (page) => repo.list({ search, page, pageSize }));
-```
-
----
-
 ## IDE 設定
 
 ### VS Code 推薦擴充套件
