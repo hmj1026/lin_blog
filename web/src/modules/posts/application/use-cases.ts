@@ -33,8 +33,14 @@ export function createPostsUseCases(deps: {
     /**
      * 取得已發布的文章列表
      */
-    listPublishedPosts: (params?: { categorySlug?: string; tag?: string; featured?: boolean; take?: number }) =>
+    listPublishedPosts: (params?: Parameters<PostRepository["listPublished"]>[0]) =>
       deps.posts.listPublished(params),
+    /** 依指定順序取得文章；已下架或尚未發布的略過。 */
+    listPublishedPostsByIds: async (ids: string[]) => {
+      if (!ids.length) return [];
+      const posts = await deps.posts.listPublished({ ids });
+      return ids.flatMap((id) => posts.find((post) => post.id === id) ?? []);
+    },
     /**
      * 取得分頁後的已發布文章列表
      */
@@ -83,7 +89,7 @@ export function createPostsUseCases(deps: {
       }),
       
     /** 取得活躍分類列表（有文章的分類） */
-    listActiveCategories: (params?: { showInNav?: boolean }) => deps.categories.listActive(params),
+    listActiveCategories: (params?: Parameters<CategoryRepository["listActive"]>[0]) => deps.categories.listActive(params),
     /** 取得所有分類列表 */
     listAllCategories: () => deps.categories.listAll(),
     /** 根據 Slug 取得分類 */

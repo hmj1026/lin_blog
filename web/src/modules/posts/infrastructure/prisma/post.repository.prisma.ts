@@ -60,7 +60,7 @@ const MAX_LIST_TAKE = 100;
 const activeTaxonomy = {
   categories: {
     where: { deletedAt: null },
-    select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true },
+    select: { id: true, slug: true, name: true, description: true, showInNav: true, navOrder: true, purpose: true },
   },
   tags: {
     where: { deletedAt: null },
@@ -130,8 +130,15 @@ function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postList
 
 export const postRepositoryPrisma: PostRepository = {
   async listPublished(params) {
+    const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
     const posts = await prisma.post.findMany({
       where: {
+        id: params?.ids && { in: params.ids },
+        AND: [
+          params?.categoryIds?.length ? { categories: { some: { id: { in: params.categoryIds }, deletedAt: null } } } : {},
+          params?.purpose === "LIFE" ? { categories: life } : {},
+          params?.purpose === "PROFESSIONAL" ? { NOT: { categories: life } } : {},
+        ],
         featured: params?.featured ?? undefined,
         ...publicPostWhere(new Date()),
         categories: params?.categorySlug ? { some: { slug: params.categorySlug } } : undefined,

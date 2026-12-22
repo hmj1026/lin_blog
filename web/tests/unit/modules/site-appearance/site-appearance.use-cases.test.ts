@@ -7,6 +7,8 @@ function setup(stored: "CLASSIC" | "EDITORIAL" | null = null) {
   const repo = {
     getLayout: vi.fn(async () => layout),
     setLayout: vi.fn(async (next: "CLASSIC" | "EDITORIAL") => { layout = next; }),
+    getHomepage: vi.fn(async () => null),
+    saveHomepage: vi.fn(async () => undefined),
   };
   return { repo, useCases: createSiteAppearanceUseCases({ repo }) };
 }

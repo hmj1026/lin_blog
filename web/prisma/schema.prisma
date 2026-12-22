@@ -134,12 +134,19 @@ model Category {
   description String?  // 分類描述
   showInNav   Boolean  @default(false)
   navOrder    Int      @default(0)
+  purpose     CategoryPurpose @default(PROFESSIONAL)
   posts       Post[]   @relation("PostCategories")
   deletedAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @default(now()) @updatedAt
 
   @@index([deletedAt])
+}
+
+// 編輯風首頁用來區分專業文章與生活文章；showInNav 只供經典版型使用
+enum CategoryPurpose {
+  PROFESSIONAL
+  LIFE
 }
 
 enum SiteLayout {
@@ -151,6 +158,9 @@ enum SiteLayout {
 model SiteAppearance {
   key       String     @id
   layout    SiteLayout @default(CLASSIC)
+  // 編輯風首頁區塊與導覽；null 表示使用預設，格式見 site-appearance/domain/homepage.ts
+  homeSections Json?
+  navItems     Json?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 }
