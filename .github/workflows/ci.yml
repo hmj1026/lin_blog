@@ -279,3 +279,24 @@ jobs:
 
       - id: verified
         run: echo "passed=true" >> "$GITHUB_OUTPUT"
+
+  # 公告會隨時間新增，因此不依賴 detect、也不套用 CI 沿用條件，每次都執行。
+  # 例外清單見 scripts/audit-exceptions.json（需附理由、追蹤議題與到期日）。
+  dependency-audit:
+    name: Production Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: 測試弱點檢查規則
+        run: node --test scripts/audit-check.test.mjs
+
+      - name: 檢查正式環境依賴的弱點
+        run: node scripts/audit-check.mjs
