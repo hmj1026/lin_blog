@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Readable } from "stream";
+import { jsonError } from "@/lib/api-utils";
 import { mediaUseCases } from "@/modules/media";
 import { mediaQueries } from "@/lib/server-queries";
 
@@ -12,15 +13,15 @@ export async function GET(_req: Request, context: Context) {
   const { id } = await context.params;
   const upload = await mediaQueries.getUploadById(id);
   if (!upload || upload.deletedAt) {
-    return NextResponse.json({ success: false, message: "找不到檔案", data: null }, { status: 404 });
+    return jsonError("找不到檔案", 404);
   }
   if (upload.visibility !== "PUBLIC") {
-    return NextResponse.json({ success: false, message: "禁止存取", data: null }, { status: 403 });
+    return jsonError("禁止存取", 403);
   }
 
   const result = await mediaUseCases.openFileStream(upload.storageKey);
   if (!result.ok) {
-    return NextResponse.json({ success: false, message: "找不到檔案", data: null }, { status: 404 });
+    return jsonError("找不到檔案", 404);
   }
 
   // 將 Node.js Readable 轉為 Web ReadableStream

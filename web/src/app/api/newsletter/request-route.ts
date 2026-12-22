@@ -1,7 +1,6 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
@@ -31,14 +30,6 @@ type AcquisitionRequest = Readonly<{
   sourceKey: string;
   hostname?: string;
 }>;
-
-/** 建立帶 Retry-After 的泛化 429 response。 */
-function rateLimitedResponse(retryAfterSeconds: number) {
-  return NextResponse.json(
-    { success: false, message: GENERIC_RATE_LIMIT_MESSAGE },
-    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
-  );
-}
 
 /** 記錄 acquisition 結果，不記錄 Email、IP、CAPTCHA 或 delivery command。 */
 function logResult(
@@ -95,7 +86,7 @@ export async function handleNewsletterAcquisitionRequest(
       case "captcha-failed":
         return jsonError(GENERIC_INVALID_MESSAGE, 400);
       case "rate-limited":
-        return rateLimitedResponse(result.retryAfterSeconds);
+        return jsonError(GENERIC_RATE_LIMIT_MESSAGE, 429, { "Retry-After": String(result.retryAfterSeconds) });
       case "unavailable":
         return jsonError(GENERIC_UNAVAILABLE_MESSAGE, 503);
     }

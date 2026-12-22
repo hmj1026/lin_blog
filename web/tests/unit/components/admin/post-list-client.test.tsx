@@ -222,8 +222,7 @@ describe("PostListClient", () => {
       ok: true,
       json: async () => ({
         success: true,
-        count: 1,
-        results: [{ id: "1", ok: true }, { id: "2", ok: false }],
+        data: { message: "已發佈 1 篇文章", count: 1, results: [{ id: "1", ok: true }, { id: "2", ok: false }] },
       }),
     });
     render(<PostListClient posts={mockPosts as any} />);
@@ -244,11 +243,14 @@ describe("PostListClient", () => {
       ok: true,
       json: async () => ({
         success: true,
-        count: 1,
-        results: [
-          { id: "1", ok: false, error: "not-applicable" },
-          { id: "2", ok: true },
-        ],
+        data: {
+          message: "已發佈 1 篇文章",
+          count: 1,
+          results: [
+            { id: "1", ok: false, error: "not-applicable" },
+            { id: "2", ok: true },
+          ],
+        },
       }),
     });
     render(<PostListClient posts={mockPosts as any} />);
