@@ -25,6 +25,13 @@ describe("UserAdminClient", () => {
     fetchMock.mockReset();
   });
 
+  it("使用者表格放在可鍵盤捲動的具名區域", () => {
+    render(<UserAdminClient initialUsers={users} roles={roles} />);
+    const region = screen.getByRole("region", { name: "使用者管理資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
   it("依姓名／Email 搜尋並依角色篩選列表", async () => {
     render(<UserAdminClient initialUsers={users} roles={roles} />);
 

@@ -46,6 +46,13 @@ describe("PostListClient", () => {
     fetchMock.mockReset();
   });
 
+  it("文章列表表格放在可鍵盤捲動的具名區域", () => {
+    render(<PostListClient posts={mockPosts as any} />);
+    const region = screen.getByRole("region", { name: "文章列表資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
   it("renders posts", () => {
     render(<PostListClient posts={mockPosts as any} />);
     expect(screen.getByText("Post One")).toBeInTheDocument();

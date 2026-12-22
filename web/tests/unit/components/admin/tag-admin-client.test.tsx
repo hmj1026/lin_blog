@@ -19,6 +19,13 @@ describe("TagAdminClient", () => {
     fetchMock.mockReset();
   });
 
+  it("標籤表格放在可鍵盤捲動的具名區域", () => {
+    render(<TagAdminClient initialTags={mockTags} />);
+    const region = screen.getByRole("region", { name: "標籤管理資料表" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table")).toBeInTheDocument();
+  });
+
   it("顯示既有異常代稱，修正後可儲存", async () => {
     const row = { ...mockTags[0], slug: "/舊網址/" };
     render(<TagAdminClient initialTags={[row]} />);

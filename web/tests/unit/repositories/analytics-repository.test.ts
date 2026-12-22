@@ -20,12 +20,6 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-// Mock mappers
-vi.mock("@/modules/analytics/infrastructure/prisma/mappers", () => ({
-  mapDeviceTypeToPrisma: (t: any) => t,
-  mapDeviceTypeFromPrisma: (t: any) => t,
-}));
-
 // Import after mock
 import { analyticsRepositoryPrisma } from "@/modules/analytics/infrastructure/prisma/analytics.repository.prisma";
 

@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const WEB_ROOT = path.resolve(__dirname, "../../..");
 const REPO_ROOT = path.resolve(WEB_ROOT, "..");
@@ -13,17 +14,39 @@ const readWebFile = (relativePath: string) =>
 const readRepoFile = (relativePath: string) =>
   readFileSync(path.join(REPO_ROOT, relativePath), "utf8");
 
+/** 以本機（非 CI）環境實際載入 Playwright 設定，檢查生效值而非原始碼文字。 */
+async function loadPlaywrightConfigs() {
+  vi.resetModules();
+  vi.stubEnv("CI", "");
+  vi.stubEnv("TEST_DATABASE_URL", "postgresql://contract:contract@localhost:5432/contract");
+  // 設定檔會改寫 DATABASE_URL；先 stub，測試結束時才會還原。
+  vi.stubEnv("DATABASE_URL", "postgresql://contract:contract@localhost:5432/contract");
+  const base = (await import("../../../playwright.config")).default;
+  const noEmail = (await import("../../../playwright.newsletter-no-email.config")).default;
+  const server = (config: typeof base) => [config.webServer].flat()[0]!;
+  return { base, baseServer: server(base), noEmailServer: server(noEmail) };
+}
+
+/** 依指定的 E2E_HIDE_DEV_INDICATOR 值重新載入 Next.js 設定。 */
+async function loadNextConfig(hideDevIndicator: string) {
+  vi.resetModules();
+  vi.stubEnv("E2E_HIDE_DEV_INDICATOR", hideDevIndicator);
+  return (await import("../../../next.config.mjs")).default as { devIndicators?: unknown };
+}
+
 describe("optimized E2E execution contract", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("uses the Node.js 24 Playwright cache action", () => {
     const workflow = readRepoFile(".github/workflows/e2e.yml");
 
-    // 固定到 commit SHA 後，以版本註記確認仍是 v5（Node.js 24），且沒有其他主版本
-    const cacheUses = workflow.match(/uses: actions\/cache@.*/g) ?? [];
+    // SHA 固定由 ci/continuous-checks.test.ts 驗證；這裡只確認版本不低於支援 Node.js 24 的 v5。
+    const majors = [...workflow.matchAll(/uses: actions\/cache@\S+ # v(\d+)\./g)].map((m) => Number(m[1]));
 
-    expect(cacheUses).not.toHaveLength(0);
-    for (const line of cacheUses) {
-      expect(line).toMatch(/@[a-f0-9]{40} # v5\.\d+\.\d+$/);
-    }
+    expect(majors).not.toHaveLength(0);
+    for (const major of majors) expect(major).toBeGreaterThanOrEqual(5);
   });
 
   it("bounds and retries Chromium OS dependency installation", () => {
@@ -38,31 +61,34 @@ describe("optimized E2E execution contract", () => {
     );
   });
 
-  it("hides the Next.js dev indicator only in E2E runs", () => {
-    expect(readWebFile("playwright.config.ts")).toContain('E2E_HIDE_DEV_INDICATOR: "1"');
-    expect(readWebFile("next.config.mjs")).toContain(
-      'process.env.E2E_HIDE_DEV_INDICATOR === "1" ? { devIndicators: false } : {}',
-    );
+  it("hides the Next.js dev indicator only in E2E runs", async () => {
+    const { baseServer } = await loadPlaywrightConfigs();
+
+    expect(baseServer.env?.E2E_HIDE_DEV_INDICATOR).toBe("1");
+    expect((await loadNextConfig("1")).devIndicators).toBe(false);
+    expect((await loadNextConfig("")).devIndicators).toBeUndefined();
   });
 
   it("ignores generated Playwright blob reports", () => {
-    const gitignore = readWebFile(".gitignore");
-
-    expect(gitignore).toContain("/blob-report");
+    // git check-ignore 在路徑未被忽略時以非零結束，execFileSync 會拋錯。
+    expect(() =>
+      execFileSync("git", ["check-ignore", "--quiet", "--no-index", "blob-report/report.zip"], { cwd: WEB_ROOT }),
+    ).not.toThrow();
   });
 
-  it("captures screenshots only when a Playwright test fails", () => {
-    const config = readWebFile("playwright.config.ts");
+  it("captures screenshots only when a Playwright test fails", async () => {
+    const { base } = await loadPlaywrightConfigs();
 
-    expect(config).toContain('screenshot: "only-on-failure"');
+    expect(base.use?.screenshot).toBe("only-on-failure");
   });
 
-  it("always starts isolated E2E servers with the shared database seed command", () => {
-    const config = readWebFile("playwright.config.ts");
-    const noEmailConfig = readWebFile("playwright.newsletter-no-email.config.ts");
+  it("always starts isolated E2E servers with the shared database seed command", async () => {
+    const { baseServer, noEmailServer } = await loadPlaywrightConfigs();
 
-    expect(config).toContain("reuseExistingServer: false");
-    expect(noEmailConfig).not.toContain('command: "npm run dev"');
+    expect(baseServer.reuseExistingServer).toBe(false);
+    expect(noEmailServer.reuseExistingServer).toBe(false);
+    expect(baseServer.command).toContain("npm run db:seed");
+    expect(noEmailServer.command).toBe(baseServer.command);
   });
 
   it("waits for both discovery search inputs before checking interactivity", () => {
@@ -77,10 +103,13 @@ describe("optimized E2E execution contract", () => {
     expect(spec).toContain("page.getByText(/共 \\d+ 筆已確認紀錄/)");
   });
 
-  it("contains no permanently skipped image-upload placeholder", () => {
-    const spec = readWebFile("tests/e2e/admin-posts.spec.ts");
+  it("E2E specs contain no unconditionally skipped or focused tests", () => {
+    // 帶標題字串的 skip／only／fixme 是永久停用或聚焦；執行期條件式 skip 不在此限。
+    const disabled = /\b(?:test|describe)(?:\.describe)?\.(?:skip|only|fixme)\(\s*["'`]/;
+    const offenders = readdirSync(path.join(WEB_ROOT, "tests/e2e"))
+      .filter((name) => name.endsWith(".spec.ts"))
+      .filter((name) => disabled.test(readWebFile(`tests/e2e/${name}`)));
 
-    expect(spec).not.toContain('test.skip("在編輯器中可以上傳圖片"');
-    expect(spec).not.toContain("TODO: 實作圖片上傳測試");
+    expect(offenders).toEqual([]);
   });
 });
