@@ -33,6 +33,13 @@ describe("optimized E2E execution contract", () => {
     );
   });
 
+  it("hides the Next.js dev indicator only in E2E runs", () => {
+    expect(readWebFile("playwright.config.ts")).toContain('E2E_HIDE_DEV_INDICATOR: "1"');
+    expect(readWebFile("next.config.mjs")).toContain(
+      'process.env.E2E_HIDE_DEV_INDICATOR === "1" ? { devIndicators: false } : {}',
+    );
+  });
+
   it("ignores generated Playwright blob reports", () => {
     const gitignore = readWebFile(".gitignore");
 

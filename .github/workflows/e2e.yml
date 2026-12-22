@@ -107,6 +107,8 @@ jobs:
                 echo "::error::Chinese fonts are missing after installing Chromium OS dependencies"
                 exit 1
               fi
+              # 記錄實際選用的字型，視覺基準改變時可據此判斷是否為字型不同
+              fc-match -f '%{family}\n' 'sans-serif:lang=zh-tw'
               exit 0
             fi
             if [ "$attempt" -eq 2 ]; then
