@@ -143,7 +143,7 @@ web/
 npm test
 
 # 執行單一測試檔案
-npm test -- --run tests/unit/your-test.test.ts
+npm test -- --run tests/unit/lib/your-test.test.ts
 
 # TypeScript 類型檢查
 npx tsc --noEmit
