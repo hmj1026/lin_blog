@@ -3,7 +3,7 @@ import { FooterNewsletterSlot } from "@/components/editorial/footer-newsletter-s
 import { Logo } from "@/components/logo";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { SocialLinks } from "@/components/social-links";
-import { siteDisplayName } from "@/lib/frontend/public-settings";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
 /** 編輯風頁尾。輸出會進共用快取：讀取失敗直接拋錯；欄位留空就不顯示該項。 */

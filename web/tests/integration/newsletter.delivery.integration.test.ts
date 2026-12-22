@@ -165,8 +165,11 @@ describe("Persistent Newsletter delivery", () => {
     } });
     await stack.useCases.subscribe({ email: "db-budget@example.test", sourceKey: "source", captchaToken: "ok" });
     expect((await stack.worker.run()).attempts).toBe(0);
-    expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "QUEUED", attempts: 0, quotaReservedAt: null });
+    expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ siteName: null, status: "QUEUED", attempts: 0, quotaReservedAt: null });
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 0 });
+    const resumed = newsletterIntegrationStack({ now: new Date(NOW.getTime() + 60_000), getSiteName: async () => "新站" });
+    expect((await resumed.worker.run()).accepted).toBe(1);
+    expect(resumed.messages[0].message.subject).toContain("新站");
   });
 
   it("rolls back the Subscriber when creating its necessary job fails", async () => {
@@ -310,7 +313,7 @@ describe("Persistent Newsletter delivery", () => {
       repo: newsletterDeliveryRepositoryPrisma, now: () => clock, createId: randomUUID,
       sleep: async (ms) => { clock = new Date(clock.getTime() + ms); },
       hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
-      getRuntime: async () => ({ fingerprint: "controlled-config", context: { siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
+      getRuntime: async () => ({ fingerprint: "controlled-config", context: { siteName: "Lin Blog", siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
         credentialService: createNewsletterCredentialService({ secret: "test-secret-with-at-least-32-characters", now: () => clock }),
         sender: { send: async (message) => { sent.push(message.html); return { status: "sent" as const }; } },
       }),

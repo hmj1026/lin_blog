@@ -160,7 +160,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
         status: "SENDING", attempts: { increment: 1 }, firstAttemptAt: job.firstAttemptAt ?? now, lastAttemptAt: now,
         leaseOwner: input.owner, leaseExpiresAt: state.leaseExpiresAt,
-        configurationFingerprint: input.fingerprint, payloadFingerprint: prepared.payloadFingerprint,
+        configurationFingerprint: input.fingerprint, payloadFingerprint: prepared.payloadFingerprint, siteName: prepared.siteName,
         credentialNonce: credential?.nonce, credentialIssuedAt: credential?.issuedAt, credentialExpiresAt: credential?.expiresAt, credentialTokenHash: credential?.tokenHash,
         quotaReservedAt: job.quotaReservedAt ?? now, errorCode: null,
       } });
@@ -200,7 +200,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         completedAt: canRestore || job.uncertain ? null : input.now, errorCode: canRestore ? input.previousJob.errorCode : "REQUEST_CHANGED",
         attempts: input.previousJob.attempts, firstAttemptAt: input.previousJob.firstAttemptAt, lastAttemptAt: input.previousJob.lastAttemptAt,
         nextAttemptAt: canRestore ? input.previousJob.nextAttemptAt : null, leaseOwner: null, leaseExpiresAt: null,
-        quotaReservedAt: input.previousJob.quotaReservedAt, configurationFingerprint: input.previousJob.configurationFingerprint, payloadFingerprint: input.previousJob.payloadFingerprint,
+        quotaReservedAt: input.previousJob.quotaReservedAt, configurationFingerprint: input.previousJob.configurationFingerprint, payloadFingerprint: input.previousJob.payloadFingerprint, siteName: input.previousJob.siteName,
         credentialNonce: input.previousJob.credentialNonce, credentialIssuedAt: input.previousJob.credentialIssuedAt, credentialExpiresAt: input.previousJob.credentialExpiresAt, credentialTokenHash: input.previousJob.credentialTokenHash,
       } });
     });

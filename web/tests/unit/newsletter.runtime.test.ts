@@ -6,7 +6,7 @@ vi.mock("@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma",
 vi.mock("@/lib/db", () => ({ prisma: {} }));
 vi.mock("@/modules/site-settings", () => ({
   siteSettingsUseCases: {
-    getDefault: vi.fn(async () => ({ showNewsletter: false })),
+    getDefault: vi.fn(async () => ({ showNewsletter: false, newsletterEmailEnabled: false })),
     getNewsletterSettings: vi.fn(async () => ({ showNewsletter: false, newsletterEmailEnabled: false, newsletterRetentionDays: 180, newsletterDailyLimit: 80, newsletterMonthlyLimit: 2400, newsletterBackfillDailyLimit: 60 })),
   },
 }));
@@ -67,4 +67,24 @@ describe("Newsletter runtime isolation", () => {
     expect(newsletter.getNewsletterAcquisitionState(settings)).toEqual({ state: "hidden", retentionDays: 180 });
     expect(newsletter.getNewsletterManagementState(settings)).toBe("hidden");
   });
+});
+
+it("改名不改變寄送設定指紋", async () => {
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("NEWSLETTER_FROM_EMAIL", "newsletter@news.example.com");
+  vi.stubEnv("NEWSLETTER_REPLY_TO_EMAIL", "reply@example.com");
+  vi.stubEnv("NEWSLETTER_PRIVACY_EMAIL", "privacy@example.com");
+  vi.stubEnv("NEWSLETTER_TOKEN_SECRET", "a-test-secret-with-more-than-32-characters");
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.com");
+  const { siteSettingsUseCases: settings } = await import("@/modules/site-settings");
+  const { newsletterDeliveryUseCases } = await import("@/modules/newsletter");
+  const { newsletterDeliveryRepositoryPrisma: repo } = await import("@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma");
+  const start = vi.mocked(repo.startNext).mockResolvedValue({ kind: "idle", reason: null });
+  start.mockClear();
+  for (const siteName of ["舊站", "新站"]) {
+    vi.mocked(settings.getDefault).mockResolvedValueOnce({ siteName, newsletterEmailEnabled: true } as NonNullable<Awaited<ReturnType<typeof settings.getDefault>>>);
+    await newsletterDeliveryUseCases.run();
+  }
+  expect(start).toHaveBeenCalledTimes(2);
+  expect(start.mock.calls[0][0].fingerprint).toBe(start.mock.calls[1][0].fingerprint);
 });

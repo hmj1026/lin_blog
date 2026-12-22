@@ -11,15 +11,16 @@ export function prepareNewsletterDelivery(input: {
   hashPayload: (message: TransactionalEmailMessage) => string;
 }): DispatchPreparation {
   const { job, subscriber, runtime, now } = input;
+  const siteName = job.siteName ?? runtime.context.siteName;
   const retry = job.attempts > 0;
   if (retry && !isWithinDeliveryRetryWindow(job, now)) return { kind: "cancel", code: "RETRY_WINDOW_EXPIRED" };
   if (job.configurationFingerprint && job.configurationFingerprint !== runtime.fingerprint) return { kind: "cancel", code: "PAYLOAD_CHANGED" };
   if (job.purpose === "test") {
     if (!runtime.testRecipient) return { kind: "cancel", code: "INELIGIBLE" };
-    const message = renderNewsletterTestEmail(runtime.testRecipient);
+    const message = renderNewsletterTestEmail(runtime.testRecipient, siteName);
     const payloadFingerprint = input.hashPayload(message);
     if (retry && payloadFingerprint !== job.payloadFingerprint) return { kind: "cancel", code: "PAYLOAD_CHANGED" };
-    return { kind: "ready", message, credential: null, payloadFingerprint };
+    return { kind: "ready", message, siteName, credential: null, payloadFingerprint };
   }
   const purpose = job.purpose;
   if (!subscriber || purpose !== "confirmation" && purpose !== "management") return { kind: "cancel", code: "INELIGIBLE" };
@@ -42,8 +43,8 @@ export function prepareNewsletterDelivery(input: {
     token = prepared.token;
     credential = prepared.credential;
   }
-  const message = renderNewsletterTransactionalEmail({ purpose, to: subscriber.email, actionUrl: buildNewsletterActionUrl({ siteUrl: runtime.context.siteUrl, purpose, token }), privacyEmail: runtime.context.privacyEmail });
+  const message = renderNewsletterTransactionalEmail({ siteName, purpose, to: subscriber.email, actionUrl: buildNewsletterActionUrl({ siteUrl: runtime.context.siteUrl, purpose, token }), privacyEmail: runtime.context.privacyEmail });
   const payloadFingerprint = input.hashPayload(message);
   if (retry && payloadFingerprint !== job.payloadFingerprint) return { kind: "cancel", code: "PAYLOAD_CHANGED" };
-  return { kind: "ready", message, credential, payloadFingerprint };
+  return { kind: "ready", message, siteName, credential, payloadFingerprint };
 }

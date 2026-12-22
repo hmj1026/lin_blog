@@ -7,7 +7,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { validateSubscriberInput, DEFAULT_DEFERRED_RETENTION_DAYS, type SubscriberFieldErrors } from "@/modules/newsletter/client";
 import { RecaptchaTestDoubleWidget } from "@/components/newsletter/recaptcha-test-double-widget";
 
-interface NewsletterFormProps {
+type NewsletterFormProps = {
   /** 使用緊湊版型（適合側邊欄等狹窄空間） */
   compact?: boolean;
   /** Server 已確認站台開關及必要 server-only 設定皆可用。 */
@@ -16,9 +16,8 @@ interface NewsletterFormProps {
   deferred?: boolean;
   /** 伺服器提供的目前延後申請政策。 */
   retentionDays?: number;
-  /** 共用訂閱申請或管理連結申請流程。 */
-  mode?: "subscribe" | "manage";
-}
+  /** 共用訂閱申請或管理連結申請流程；只有訂閱說明會顯示站點名稱。 */
+} & ({ mode?: "subscribe"; siteName: string } | { mode: "manage"; siteName?: never });
 
 const RECAPTCHA_SCRIPT_SRC = "https://www.google.com/recaptcha/api.js";
 const RECAPTCHA_SCRIPT_SELECTOR = `script[src^="${RECAPTCHA_SCRIPT_SRC}"]`;
@@ -131,7 +130,7 @@ function loadRecaptchaScript({ onReady, onError }: LoadRecaptchaHandlers): () =>
  * 送出前先做欄位驗證，再檢查 CAPTCHA token，最後才呼叫伺服器 API；所有狀態轉換透過
  * `aria-live` 宣告，label 不因狀態變化被取代（design.md D5）。
  */
-export function NewsletterForm({ compact = false, available = true, deferred = false, retentionDays = DEFAULT_DEFERRED_RETENTION_DAYS, mode = "subscribe" }: NewsletterFormProps) {
+export function NewsletterForm({ siteName, compact = false, available = true, deferred = false, retentionDays = DEFAULT_DEFERRED_RETENTION_DAYS, mode = "subscribe" }: NewsletterFormProps) {
   // hydration gate：掛載完成前禁用輸入與送出，避免 controlled input 在
   // onChange 附掛前被寫值（值會停留在 SSR 初始 state）或送出走原生表單行為
   const hydrated = useHydrated();
@@ -445,7 +444,7 @@ export function NewsletterForm({ compact = false, available = true, deferred = f
           <p className="text-xs text-base-300 dark:text-base-600 leading-relaxed">
             {isManagementRequest
               ? "輸入訂閱 Email，我們會寄出短效管理連結。"
-              : "最多每週一次，收到本站的新文章摘要。"}
+              : `最多每週一次，收到 ${siteName} 的新文章摘要。`}
           </p>
         </div>
 

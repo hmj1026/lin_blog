@@ -14,7 +14,7 @@ const hashPayload = (message: TransactionalEmailMessage) => createHash("sha256")
 const serviceAt = (now: Date) => createNewsletterCredentialService({ secret: "unit-test-secret-with-at-least-32-characters", now: () => now });
 
 const runtime: DeliveryRuntime = {
-  testRecipient: "admin@example.test", fingerprint: "configuration", context: { siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
+  testRecipient: "admin@example.test", fingerprint: "configuration", context: { siteName: "舊站", siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
   credentialService: serviceAt(NOW), sender: { send: async () => ({ status: "sent" }) },
 };
 const request: SubscriptionRequest = {
@@ -28,7 +28,7 @@ const confirmed: SubscriberRecord = { ...pending, status: "CONFIRMED", confirmed
 const queued: DeliveryJobRecord = {
   batchId: null, id: "job", subscriberId: "subscriber", purpose: "confirmation", requestId: "request", confirmedAt: null, status: "QUEUED",
   firstAttemptAt: null, lastAttemptAt: null, nextAttemptAt: null, quotaReservedAt: null, uncertain: false, errorCode: null, idempotencyKey: "key", attempts: 0,
-  configurationFingerprint: null, payloadFingerprint: null, credentialNonce: null, credentialIssuedAt: null, credentialExpiresAt: null, credentialTokenHash: null,
+  siteName: null, configurationFingerprint: null, payloadFingerprint: null, credentialNonce: null, credentialIssuedAt: null, credentialExpiresAt: null, credentialTokenHash: null,
 };
 
 /** 以固定時間執行寄送準備。 */
@@ -46,7 +46,7 @@ function attempted() {
   });
   if (first.kind !== "ready") throw new Error("fixture must be ready");
   const job: Partial<DeliveryJobRecord> = {
-    status: "RETRYABLE", attempts: 1, firstAttemptAt: at(-5 * MINUTE), configurationFingerprint: "configuration", payloadFingerprint: first.payloadFingerprint,
+    status: "RETRYABLE", attempts: 1, firstAttemptAt: at(-5 * MINUTE), configurationFingerprint: "configuration", siteName: first.siteName, payloadFingerprint: first.payloadFingerprint,
     credentialNonce: issued.credential.nonce, credentialIssuedAt: issued.credential.issuedAt, credentialExpiresAt: issued.credential.expiresAt, credentialTokenHash: issued.credential.tokenHash,
   };
   return { job, subscriber, first, credential: issued.credential };
@@ -97,6 +97,20 @@ describe("First newsletter delivery", () => {
 });
 
 describe("Newsletter delivery retry", () => {
+  it("改名後確認信與測試信重試沿用原名稱，新工作使用新名稱", () => {
+    const change = { context: { ...runtime.context, siteName: "新站" } };
+    const { job, subscriber, first } = attempted();
+    expect(first).toMatchObject({ kind: "ready", siteName: "舊站" });
+    expect(prepare(job, subscriber, change)).toEqual(first);
+    const test = { purpose: "test", subscriberId: null, requestId: null };
+    const original = prepare(test, null);
+    if (original.kind !== "ready") throw new Error("測試信準備失敗");
+    expect(prepare({ ...test, attempts: 1, firstAttemptAt: NOW, siteName: original.siteName, payloadFingerprint: original.payloadFingerprint }, null, change)).toEqual(original);
+    for (const result of [prepare({}, pending, change), prepare(test, null, change)]) {
+      expect(result).toMatchObject({ kind: "ready", siteName: "新站", message: { subject: expect.stringContaining("新站") } });
+    }
+  });
+
   it("reuses the original token and payload", () => {
     const { job, subscriber, first } = attempted();
     expect(prepare(job, subscriber)).toEqual(first);
@@ -143,7 +157,7 @@ describe("Administrator test delivery", () => {
   it("retries only the identical message", () => {
     const first = prepare(test, null);
     if (first.kind !== "ready") throw new Error("fixture must be ready");
-    const retry = { ...test, attempts: 1, firstAttemptAt: at(-5 * MINUTE), payloadFingerprint: first.payloadFingerprint };
+    const retry = { ...test, attempts: 1, firstAttemptAt: at(-5 * MINUTE), siteName: first.siteName, payloadFingerprint: first.payloadFingerprint };
     expect(prepare(retry, null)).toEqual(first);
     expect(prepare(retry, null, { testRecipient: "other@example.test" })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
   });

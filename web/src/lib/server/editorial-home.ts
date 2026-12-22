@@ -1,6 +1,6 @@
 import "server-only";
 import { toPostTile, type PostTile } from "@/lib/frontend/post";
-import { siteDisplayName } from "@/lib/frontend/public-settings";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getPublishedPages, isUnpublishedPage } from "@/lib/server/published-pages";
 import { categoryPath } from "@/lib/utils/url";
