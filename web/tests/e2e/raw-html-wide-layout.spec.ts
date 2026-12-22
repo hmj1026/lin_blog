@@ -58,6 +58,9 @@ const RAW_CONTENT = `<h2>第一章</h2>
   <div style="height: 80px; background: #eee;">卡片 3</div>
 </div>`;
 
+// 實測畫面不變時差異為 0、少一個數字為 18、卡片間距多 2px 為 146。
+const MAX_DIFF_PIXELS = 10;
+
 test.describe.configure({ mode: "serial" });
 
 test.describe("raw-html-wide-layout", () => {
@@ -128,14 +131,16 @@ test.describe("raw-html-wide-layout", () => {
       await gotoSettled(page, `/blog/${slug}`);
       const frame = page.locator("iframe[title='post-content']");
       await frame.waitFor({ state: "attached", timeout: 15000 });
-      const frameBox = await stableBoundingBox(frame);
-
-      // 分享／標籤模組不應與 iframe 並排在同一列（同一 y 範圍內出現在 iframe 右側 280px 附近）
       const shareHeading = page.getByRole("heading", { name: "分享此文" });
       await expect(shareHeading).toBeVisible();
-      const shareBox = await stableBoundingBox(shareHeading);
-      // 分享模組應該在 iframe 下方（y 值更大），而非右側同高並排
-      expect(shareBox.y).toBeGreaterThanOrEqual(frameBox.y + frameBox.height - 1);
+
+      // 分享模組應該在 iframe 下方，而非右側同高並排。iframe 高度會隨內容調整，
+      // 兩個位置必須在同一次版面中量測，分開量會比到調整前後的不同版面。
+      const gap = await shareHeading.evaluate((heading) => {
+        const iframe = document.querySelector("iframe[title='post-content']")!;
+        return heading.getBoundingClientRect().top - iframe.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(-1);
     });
 
     test("分享／標籤模組在 DOM 順序上排在 iframe 之後", async ({ page }) => {
@@ -238,20 +243,19 @@ test.describe("raw-html-wide-layout", () => {
       await expect(frame.locator("h2", { hasText: "第一章" })).toBeVisible();
       await expect(frame.locator("#attachment-grid")).toBeVisible();
 
-      // iframe 內容外框填滿寬版畫布（未被 280px 側欄壓縮）
-      const box = await stableBoundingBox(iframe);
-      expect(box.width).toBeGreaterThanOrEqual(1871);
-
       // 視覺基準：只截取 raw 內容 iframe（內容固定為 RAW_CONTENT），避免把每次執行都變動的
       // 「延伸閱讀」清單納入 baseline。iframe 的 async auto-resize 高度會在 ±2px 抖動，
       // 而 Playwright 對「尺寸不符」是硬性失敗（容差不適用），故以固定尺寸 clip 鎖定截圖範圍，
-      // 讓高度抖動不影響影像尺寸；再以放寬的像素容差吸收寬畫布的字型次像素漂移。
+      // 讓高度抖動不影響影像尺寸。
       // 高度取基準圖的 333px：更大的範圍會被視窗底部截斷，使影像尺寸隨 Header 高度改變。
       await page.evaluate(() => document.fonts.ready);
       await waitForSettledSize(iframe);
+      const box = await stableBoundingBox(iframe);
+      // iframe 內容外框填滿寬版畫布（未被 280px 側欄壓縮）
+      expect(box.width).toBeGreaterThanOrEqual(1871);
       await expect(page).toHaveScreenshot("raw-html-wide-desktop-1903.png", {
         clip: { x: Math.round(box.x), y: Math.round(box.y), width: 1871, height: 333 },
-        maxDiffPixelRatio: 0.05,
+        maxDiffPixels: MAX_DIFF_PIXELS,
       });
     });
 
@@ -281,7 +285,7 @@ test.describe("raw-html-wide-layout", () => {
       const box = await stableBoundingBox(iframe);
       await expect(page).toHaveScreenshot("raw-html-wide-mobile-375.png", {
         clip: { x: Math.round(box.x), y: Math.round(box.y), width: 343, height: 560 },
-        maxDiffPixelRatio: 0.02,
+        maxDiffPixels: MAX_DIFF_PIXELS,
       });
     });
   });
