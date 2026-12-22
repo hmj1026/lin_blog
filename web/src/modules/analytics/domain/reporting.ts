@@ -78,21 +78,18 @@ export function classifyTrafficSource(
   if (!value) return "DIRECT_UNKNOWN";
   if (value.startsWith("/")) return "INTERNAL";
 
-  try {
-    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-    if (!host) return "DIRECT_UNKNOWN";
-    const internalHosts = (options.internalHosts ?? []).map((item) => item.toLowerCase().replace(/^www\./, ""));
-    if (internalHosts.some((item) => host === item || host.endsWith(`.${item}`))) return "INTERNAL";
-    if (isKnownHost(host, ["google.", "bing.com", "search.yahoo.com", "duckduckgo.com", "baidu.com"])) {
-      return "ORGANIC_SEARCH";
-    }
-    if (isKnownHost(host, ["facebook.com", "instagram.com", "linkedin.com", "twitter.com", "x.com", "t.co", "threads.net", "youtube.com"])) {
-      return "SOCIAL";
-    }
-    return "REFERRAL";
-  } catch {
-    return "DIRECT_UNKNOWN";
+  if (!URL.canParse(value)) return "DIRECT_UNKNOWN";
+  const host = new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+  if (!host) return "DIRECT_UNKNOWN";
+  const internalHosts = (options.internalHosts ?? []).map((item) => item.toLowerCase().replace(/^www\./, ""));
+  if (internalHosts.some((item) => host === item || host.endsWith(`.${item}`))) return "INTERNAL";
+  if (isKnownHost(host, ["google.", "bing.com", "search.yahoo.com", "duckduckgo.com", "baidu.com"])) {
+    return "ORGANIC_SEARCH";
   }
+  if (isKnownHost(host, ["facebook.com", "instagram.com", "linkedin.com", "twitter.com", "x.com", "t.co", "threads.net", "youtube.com"])) {
+    return "SOCIAL";
+  }
+  return "REFERRAL";
 }
 
 /** 遮罩事件稽核中的網路位址，避免預設揭露完整識別資訊。 */

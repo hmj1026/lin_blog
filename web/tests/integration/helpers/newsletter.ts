@@ -23,6 +23,7 @@ export function newsletterIntegrationStack(options: {
     getAcquisitionConfig: async () => ({ delivery: options.deferred ? null : context }), now: () => now, createId: randomUUID,
   });
   const worker = createNewsletterDispatcher({
+    warn: () => undefined,
     repo: options.repo ?? newsletterDeliveryRepositoryPrisma, now: () => now, createId: randomUUID,
     sleep: async (ms) => { now = new Date(now.getTime() + ms); },
     hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),

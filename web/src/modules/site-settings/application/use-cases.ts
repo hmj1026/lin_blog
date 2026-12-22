@@ -6,21 +6,6 @@ import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { DEFAULT_SITE_SETTING_KEY } from "../domain";
 import type { SiteSettingRecord, SiteSettingsRepository } from "./ports";
 
-// 安全的 cache 包裝，當 React.cache 不可用時（如測試環境）提供 fallback
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const safeCache = <T extends (...args: any[]) => any>(fn: T): T => {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { cache } = require("react");
-    if (typeof cache === "function") {
-      return cache(fn);
-    }
-  } catch {
-    // React.cache 不可用，返回原函數
-  }
-  return fn;
-};
-
 /** Newsletter 專用 partial 設定，不讓一般設定入口寫入寄信開關。 */
 const newsletterSettingsSchema = z.object({
   showNewsletter: z.boolean().optional(),
@@ -100,18 +85,9 @@ function toNewsletterSettings(record: SiteSettingRecord) {
 }
 
 export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository }) {
-  /**
-   * 取得預設站點設定（使用 React.cache 實現請求級去重）
-   * 同一請求中多次調用只會執行一次實際查詢
-   */
-  const getDefault = safeCache(async (): Promise<SiteSettingRecord | null> => {
-    const setting = await deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY);
-    if (!setting) return null;
-    return setting;
-  });
-
   return {
-    getDefault,
+    /** 取得預設站點設定；同一請求內的去重由 `siteSettingsQueries.getDefault` 負責。 */
+    getDefault: (): Promise<SiteSettingRecord | null> => deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY),
 
     /** 每次讀取最新開關，dispatch 不沿用 render/request cache。 */
     async getNewsletterSettings() {

@@ -25,6 +25,8 @@ export type CreateRecaptchaVerifierOptions = Readonly<{
   verifyUrl?: string;
   /** 可覆寫的逾時毫秒數（測試用），預設 {@link RECAPTCHA_VERIFY_TIMEOUT_MS} */
   timeoutMs?: number;
+  /** 記錄連線失敗的原因；不得包含 token 或 secret。 */
+  warn?: (event: string, context: Readonly<Record<string, string>>) => void;
 }>;
 
 /**
@@ -59,8 +61,9 @@ export function createRecaptchaVerifier(
           body: body.toString(),
           signal: AbortSignal.timeout(timeoutMs),
         });
-      } catch {
-        // 涵蓋逾時（AbortError）與網路層錯誤，一律回傳泛化 provider-error
+      } catch (error) {
+        // 涵蓋逾時（TimeoutError）與網路層錯誤，一律回傳泛化 provider-error
+        options.warn?.("newsletter.captcha.request_failed", { error: error instanceof Error ? error.name : "UNKNOWN" });
         return { ok: false, reason: "provider-error" };
       }
 

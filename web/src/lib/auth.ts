@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { cache } from "react";
 import NextAuth from "next-auth";
 import { getServerSession } from "next-auth/next";
 import Credentials from "next-auth/providers/credentials";
@@ -6,20 +7,6 @@ import { prisma } from "./db";
 import bcrypt from "bcryptjs";
 import { authEnv } from "@/env.auth";
 import { securityAdminUseCases } from "@/modules/security-admin";
-
-// 安全的 cache 包裝，當 React.cache 不可用時（如測試環境）提供 fallback
-const safeCache = <T extends (...args: any[]) => any>(fn: T): T => {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { cache } = require("react");
-    if (typeof cache === "function") {
-      return cache(fn);
-    }
-  } catch {
-    // React.cache 不可用，返回原函數
-  }
-  return fn;
-};
 
 /**
  * NextAuth 的設定選項
@@ -145,6 +132,6 @@ export type AppSession = {
  * 
  * @returns 回傳目前的 Session 物件，若未登入則為 null
  */
-export const getSession = safeCache(async (): Promise<AppSession> => {
+export const getSession = cache(async (): Promise<AppSession> => {
   return getServerSession(authOptions as any);
 });
