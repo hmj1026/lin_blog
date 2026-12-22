@@ -11,7 +11,7 @@ import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
 import { computeTotalPages } from "@/lib/pagination-utils";
-import { normalizeSubscriberStatus } from "@/modules/newsletter/client";
+import { DEFAULT_SUBSCRIBER_PAGE_SIZE, normalizeSubscriberStatus } from "@/modules/newsletter/client";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -55,20 +55,22 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   const search = first(query.q)?.trim().slice(0, 200) || undefined;
   const status = normalizeSubscriberStatus(first(query.status));
   const page = positiveInteger(first(query.page), 1);
-  const pageSize = positiveInteger(first(query.pageSize), 20);
+  const pageSize = positiveInteger(first(query.pageSize), DEFAULT_SUBSCRIBER_PAGE_SIZE);
 
   let data:
     | {
         result: Awaited<ReturnType<typeof newsletterQueries.listSubscribers>>;
-        summary: Awaited<ReturnType<typeof newsletterQueries.countSubscriberSummary>>;
+        counts: Awaited<ReturnType<typeof newsletterQueries.countSubscribersByStatus>>;
+        growth: Awaited<ReturnType<typeof newsletterQueries.countSubscriberGrowth>>;
       }
     | null = null;
   try {
-    const [result, summary] = await Promise.all([
+    const [result, counts, growth] = await Promise.all([
       newsletterQueries.listSubscribers({ search, status, page, pageSize }),
-      newsletterQueries.countSubscriberSummary(),
+      newsletterQueries.countSubscribersByStatus(),
+      newsletterQueries.countSubscriberGrowth(),
     ]);
-    data = { result, summary };
+    data = { result, counts, growth };
   } catch {
     logger.error("admin.subscribers.page_load_failed", { code: "QUERY_FAILED" });
     data = null;
@@ -95,12 +97,12 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
       }))}
       filters={{ search: search ?? "", status: data.result.status }}
       pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: computeTotalPages(data.result.total, data.result.pageSize) }}
-      counts={data.summary.counts}
-      growth={data.summary.growth}
+      counts={data.counts}
+      growth={data.growth}
     /> : <SubscriberListClient
       items={[]}
       filters={{ search: search ?? "", status: "CONFIRMED" }}
-      pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 1 }}
+      pagination={{ page: 1, pageSize: DEFAULT_SUBSCRIBER_PAGE_SIZE, total: 0, totalPages: 1 }}
       counts={{ PENDING: 0, CONFIRMED: 0, UNSUBSCRIBED: 0 }}
       growth={{ last7Days: 0, last30Days: 0 }}
       loadError

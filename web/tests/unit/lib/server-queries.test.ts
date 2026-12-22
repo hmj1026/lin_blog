@@ -28,9 +28,12 @@ const mockSiteSettingsUseCases = {
 
 const mockNewsletterUseCases = {
   listSubscribers: vi.fn(),
-  countSubscriberSummary: vi.fn(),
+  countSubscribersByStatus: vi.fn(),
+  countSubscriberGrowth: vi.fn(),
 };
 
+const mockGetNewsletterAcquisitionState = vi.fn();
+const mockGetNewsletterManagementState = vi.fn();
 const mockNewsletterAdministration = { getStatus: vi.fn() };
 const mockNewsletterDeliveryUseCases = { getStatus: vi.fn() };
 const mockNewsletterRecovery = { list: vi.fn() };
@@ -47,6 +50,8 @@ vi.mock("@/modules/site-settings", () => ({
 
 vi.mock("@/modules/newsletter", () => ({
   newsletterUseCases: mockNewsletterUseCases,
+  getNewsletterAcquisitionState: mockGetNewsletterAcquisitionState,
+  getNewsletterManagementState: mockGetNewsletterManagementState,
   newsletterAdministration: mockNewsletterAdministration,
   newsletterDeliveryUseCases: mockNewsletterDeliveryUseCases,
   newsletterRecovery: mockNewsletterRecovery,
@@ -60,6 +65,10 @@ describe("server-queries", () => {
     mockPostsUseCases.listPublishedPosts.mockReset();
     mockSiteSettingsUseCases.getDefault.mockReset();
     mockSiteSettingsUseCases.getNewsletterSettings.mockReset();
+    mockNewsletterUseCases.countSubscribersByStatus.mockReset();
+    mockNewsletterUseCases.countSubscriberGrowth.mockReset();
+    mockGetNewsletterAcquisitionState.mockReset();
+    mockGetNewsletterManagementState.mockReset();
     mockNewsletterAdministration.getStatus.mockReset();
     mockNewsletterDeliveryUseCases.getStatus.mockReset();
     mockNewsletterRecovery.list.mockReset();
@@ -114,6 +123,46 @@ describe("server-queries", () => {
     expect(mockNewsletterAdministration.getStatus).toHaveBeenCalledTimes(1);
     expect(mockNewsletterDeliveryUseCases.getStatus).toHaveBeenCalledTimes(1);
     expect(mockNewsletterRecovery.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one settings read across public Newsletter states and the privacy policy", async () => {
+    const settings = { showNewsletter: true, newsletterEmailEnabled: false, newsletterRetentionDays: 180 };
+    mockSiteSettingsUseCases.getNewsletterSettings.mockResolvedValue(settings);
+    mockGetNewsletterAcquisitionState.mockReturnValue({ state: "deferred", retentionDays: 180 });
+    mockGetNewsletterManagementState.mockReturnValue("unavailable");
+    const { newsletterQueries, siteSettingsQueries } = await import("@/lib/server-queries");
+
+    await expect(newsletterQueries.getAcquisitionState()).resolves.toEqual({ state: "deferred", retentionDays: 180 });
+    await newsletterQueries.getAcquisitionState();
+    await expect(newsletterQueries.getManagementState()).resolves.toBe("unavailable");
+    await siteSettingsQueries.getNewsletterSettings();
+
+    expect(mockSiteSettingsUseCases.getNewsletterSettings).toHaveBeenCalledTimes(1);
+    expect(mockGetNewsletterAcquisitionState).toHaveBeenCalledTimes(1);
+    expect(mockGetNewsletterAcquisitionState).toHaveBeenCalledWith(settings);
+    expect(mockGetNewsletterManagementState).toHaveBeenCalledWith(settings);
+  });
+
+  it("propagates settings failures so public entry points can fail closed", async () => {
+    mockSiteSettingsUseCases.getNewsletterSettings.mockRejectedValue(new Error("settings unavailable"));
+    const { newsletterQueries } = await import("@/lib/server-queries");
+
+    await expect(newsletterQueries.getAcquisitionState()).rejects.toThrow("settings unavailable");
+    await expect(newsletterQueries.getManagementState()).rejects.toThrow("settings unavailable");
+  });
+
+  it("deduplicates subscriber status counts and growth independently", async () => {
+    mockNewsletterUseCases.countSubscribersByStatus.mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
+    mockNewsletterUseCases.countSubscriberGrowth.mockResolvedValue({ last7Days: 1, last30Days: 2 });
+    const { newsletterQueries } = await import("@/lib/server-queries");
+
+    await newsletterQueries.countSubscribersByStatus();
+    await newsletterQueries.countSubscribersByStatus();
+    await newsletterQueries.countSubscriberGrowth();
+    await newsletterQueries.countSubscriberGrowth();
+
+    expect(mockNewsletterUseCases.countSubscribersByStatus).toHaveBeenCalledTimes(1);
+    expect(mockNewsletterUseCases.countSubscriberGrowth).toHaveBeenCalledTimes(1);
   });
 
   it("deduplicates Newsletter preview, batch, and settings reads", async () => {

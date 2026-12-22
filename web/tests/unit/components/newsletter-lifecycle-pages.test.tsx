@@ -7,8 +7,8 @@ import { NewsletterManagementClient } from "@/components/newsletter-management-c
 import ConfirmPage from "@/app/(frontend)/newsletter/confirm/page";
 import ManagePage from "@/app/(frontend)/newsletter/manage/page";
 
-vi.mock("@/modules/newsletter", () => ({
-  getNewsletterManagementState: vi.fn(async () => "unavailable"),
+vi.mock("@/lib/server-queries", () => ({
+  newsletterQueries: { getManagementState: vi.fn(async () => "unavailable") },
 }));
 
 describe("Newsletter fragment lifecycle pages", () => {

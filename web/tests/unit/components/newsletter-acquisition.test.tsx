@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
-import { getNewsletterAcquisitionState } from "@/modules/newsletter";
+import { newsletterQueries } from "@/lib/server-queries";
 
-
-vi.mock("@/modules/newsletter", () => ({
-  getNewsletterAcquisitionState: vi.fn(),
+vi.mock("@/lib/server-queries", () => ({
+  newsletterQueries: { getAcquisitionState: vi.fn() },
 }));
 
 vi.mock("@/components/newsletter-form", () => ({
@@ -18,7 +17,7 @@ describe("NewsletterAcquisition", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("hides the complete placement when the global switch is off", async () => {
-    vi.mocked(getNewsletterAcquisitionState).mockResolvedValue({ state: "hidden", retentionDays: 365 });
+    vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "hidden", retentionDays: 365 });
 
     const ui = await NewsletterAcquisition({ className: "placement" });
     const { container } = render(ui);
@@ -27,14 +26,14 @@ describe("NewsletterAcquisition", () => {
   });
 
   it("keeps deferred acquisition enabled", async () => {
-    vi.mocked(getNewsletterAcquisitionState).mockResolvedValue({ state: "deferred", retentionDays: 365 });
+    vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "deferred", retentionDays: 365 });
     render(await NewsletterAcquisition({}));
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "true");
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-retention-days", "365");
   });
 
   it("renders the shared form as available when all runtime settings are valid", async () => {
-    vi.mocked(getNewsletterAcquisitionState).mockResolvedValue({ state: "available", retentionDays: 365 });
+    vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "available", retentionDays: 365 });
 
     render(await NewsletterAcquisition({ compact: true }));
 
@@ -43,7 +42,7 @@ describe("NewsletterAcquisition", () => {
   });
 
   it("keeps the placement visible but fail-closed when enabled configuration is unavailable", async () => {
-    vi.mocked(getNewsletterAcquisitionState).mockResolvedValue({ state: "unavailable", retentionDays: 365 });
+    vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "unavailable", retentionDays: 365 });
 
     render(await NewsletterAcquisition({ className: "placement" }));
 
@@ -52,7 +51,7 @@ describe("NewsletterAcquisition", () => {
   });
 
   it("fails closed without hiding an enabled placement when state resolution throws", async () => {
-    vi.mocked(getNewsletterAcquisitionState).mockRejectedValue(new Error("settings unavailable"));
+    vi.mocked(newsletterQueries.getAcquisitionState).mockRejectedValue(new Error("settings unavailable"));
 
     render(await NewsletterAcquisition({}));
 

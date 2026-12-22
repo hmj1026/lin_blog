@@ -50,21 +50,21 @@ describe("Newsletter runtime isolation", () => {
     vi.unstubAllGlobals();
   });
   it.each([false, true])("offers deferred collection without any email configuration (email enabled: %s)", async (enabled) => {
-    vi.mocked(siteSettingsUseCases.getNewsletterSettings).mockResolvedValue({ showNewsletter: true, newsletterEmailEnabled: enabled, newsletterRetentionDays: 180, newsletterDailyLimit: 80, newsletterMonthlyLimit: 2400, newsletterBackfillDailyLimit: 60 });
-    vi.mocked(siteSettingsUseCases.getDefault).mockResolvedValue({ showNewsletter: true } as never);
     for (const key of ["RESEND_API_KEY", "NEWSLETTER_FROM_EMAIL", "NEWSLETTER_REPLY_TO_EMAIL", "NEWSLETTER_PRIVACY_EMAIL", "NEWSLETTER_TOKEN_SECRET"]) vi.stubEnv(key, "");
     vi.stubEnv("RECAPTCHA_SECRET_KEY", "test-secret");
     vi.stubEnv("NEXT_PUBLIC_RECAPTCHA_SITE_KEY", "test-site");
     vi.stubEnv("RECAPTCHA_ALLOWED_HOSTNAMES", "example.com");
     const newsletter = await import("@/modules/newsletter");
-    await expect(newsletter.getNewsletterAcquisitionState()).resolves.toEqual({ state: "deferred", retentionDays: 180 });
+    const settings = { showNewsletter: true, newsletterEmailEnabled: enabled, newsletterRetentionDays: 180 };
+    expect(newsletter.getNewsletterAcquisitionState(settings)).toEqual({ state: "deferred", retentionDays: 180 });
+    expect(newsletter.getNewsletterManagementState(settings)).toBe("unavailable");
   });
 
   it("keeps a disabled public placement usable with an invalid acquisition limiter", async () => {
-    vi.mocked(siteSettingsUseCases.getNewsletterSettings).mockResolvedValue({ showNewsletter: false, newsletterEmailEnabled: false, newsletterRetentionDays: 180, newsletterDailyLimit: 80, newsletterMonthlyLimit: 2400, newsletterBackfillDailyLimit: 60 });
-    vi.mocked(siteSettingsUseCases.getDefault).mockResolvedValue({ showNewsletter: false } as never);
     vi.stubEnv("NEWSLETTER_RATE_LIMIT_MAX", "invalid");
     const newsletter = await import("@/modules/newsletter");
-    await expect(newsletter.getNewsletterAcquisitionState()).resolves.toEqual({ state: "hidden", retentionDays: 180 });
+    const settings = { showNewsletter: false, newsletterEmailEnabled: false, newsletterRetentionDays: 180 };
+    expect(newsletter.getNewsletterAcquisitionState(settings)).toEqual({ state: "hidden", retentionDays: 180 });
+    expect(newsletter.getNewsletterManagementState(settings)).toBe("hidden");
   });
 });
