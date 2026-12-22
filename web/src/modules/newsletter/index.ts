@@ -268,7 +268,6 @@ export type {
   SubscriberStatus,
 } from "./domain";
 export {
-  getNewsletterClientSource,
   getNewsletterHostname,
   maskNewsletterEmail,
 } from "./infrastructure/http/public-request";

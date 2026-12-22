@@ -1,16 +1,9 @@
 import { jsonOk } from "@/lib/api-utils";
+import { getClientIp } from "@/lib/client-ip";
 import { analyticsUseCases } from "@/modules/analytics";
 import { postsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
-
-function getIp(headers: Headers) {
-  const xff = headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]!.trim();
-  const realIp = headers.get("x-real-ip");
-  if (realIp) return realIp.trim();
-  return "unknown";
-}
 
 type Body = { slug?: string; source?: "frontend" | "preview" };
 
@@ -29,7 +22,7 @@ export async function POST(request: Request) {
   const post = await postsQueries.getPostBySlug(slug);
   if (!post || post.deletedAt || post.status !== "PUBLISHED") return jsonOk({ ignored: true });
 
-  const ip = getIp(request.headers);
+  const ip = getClientIp(request.headers);
   const ua = request.headers.get("user-agent") ?? "";
   const referer = request.headers.get("referer") ?? undefined;
   const acceptLanguage = request.headers.get("accept-language") ?? undefined;
