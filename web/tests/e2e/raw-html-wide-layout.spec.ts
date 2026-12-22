@@ -1,5 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 /**
@@ -17,35 +18,6 @@ import { gotoSettled } from "./helpers/streaming";
  * - 作者 inline `grid-template-columns: repeat(auto-fit, minmax(...))` 附件區塊在 iframe 內的欄數符合預期。
  * - 桌面／行動 raw 版面截圖，作為可審查的視覺基準。
  */
-
-type Box = { x: number; y: number; width: number; height: number };
-
-// 開發伺服器偶爾在首次導覽時觸發一次 fast-refresh 重新掛載，導致
-// boundingBox() 讀到已被替換的節點而短暫回傳 null；用 poll 重試讓量測
-// 落在版面穩定之後，而非放寬斷言本身。
-async function stableBoundingBox(locator: ReturnType<Page["locator"]>): Promise<Box> {
-  let box: Box | null = null;
-  await expect.poll(async () => (box = await locator.boundingBox()), { timeout: 15000 }).not.toBeNull();
-  return box!;
-}
-
-// 等待元素尺寸連續穩定（兩次讀值相同），用於 raw 內容 iframe 的 async auto-resize 落定之後再截圖，
-// 避免視覺基準比對讀到 resize/字型載入中間態而 flaky。
-async function waitForSettledSize(locator: ReturnType<Page["locator"]>): Promise<void> {
-  let prev = "";
-  await expect
-    .poll(
-      async () => {
-        const box = await locator.boundingBox();
-        const current = box ? `${Math.round(box.width)}x${Math.round(box.height)}` : "";
-        const settled = current !== "" && current === prev;
-        prev = current;
-        return settled;
-      },
-      { timeout: 15000, intervals: [250, 250, 250] }
-    )
-    .toBe(true);
-}
 
 // 附件情境：兩個 H2（供系統目錄）+ 一個 auto-fit/minmax 網格附件區塊（3 欄，用來驗證寬版畫布
 // 不再被 280px 側欄壓縮到提早換行）。
@@ -117,7 +89,7 @@ test.describe("raw-html-wide-layout", () => {
       await frame.waitFor({ state: "attached", timeout: 15000 });
 
       const frameParent = page.locator("iframe[title='post-content']").locator("..");
-      const box = await stableBoundingBox(frameParent);
+      const { box } = await readBoxes({ box: frameParent });
 
       expect(box.width).toBeGreaterThanOrEqual(1871);
 
@@ -223,7 +195,7 @@ test.describe("raw-html-wide-layout", () => {
       expect(hasNoHorizontalScroll).toBeTruthy();
 
       const frameParent = page.locator("iframe[title='post-content']").locator("..");
-      const box = await stableBoundingBox(frameParent);
+      const { box } = await readBoxes({ box: frameParent });
       expect(box.x + box.width).toBeLessThanOrEqual(375);
     });
   });
@@ -249,8 +221,7 @@ test.describe("raw-html-wide-layout", () => {
       // 讓高度抖動不影響影像尺寸。
       // 高度取基準圖的 333px：更大的範圍會被視窗底部截斷，使影像尺寸隨 Header 高度改變。
       await page.evaluate(() => document.fonts.ready);
-      await waitForSettledSize(iframe);
-      const box = await stableBoundingBox(iframe);
+      const { box } = await readBoxes({ box: iframe });
       // iframe 內容外框填滿寬版畫布（未被 280px 側欄壓縮）
       expect(box.width).toBeGreaterThanOrEqual(1871);
       await expect(page).toHaveScreenshot("raw-html-wide-desktop-1903.png", {
@@ -280,9 +251,8 @@ test.describe("raw-html-wide-layout", () => {
       // 比照桌面測試：先捲入視窗取得座標，再以固定尺寸 clip 鎖定截圖範圍，
       // 讓高度抖動不影響影像尺寸。
       await page.evaluate(() => document.fonts.ready);
-      await waitForSettledSize(iframe);
       await iframe.scrollIntoViewIfNeeded();
-      const box = await stableBoundingBox(iframe);
+      const { box } = await readBoxes({ box: iframe });
       await expect(page).toHaveScreenshot("raw-html-wide-mobile-375.png", {
         clip: { x: Math.round(box.x), y: Math.round(box.y), width: 343, height: 560 },
         maxDiffPixels: MAX_DIFF_PIXELS,

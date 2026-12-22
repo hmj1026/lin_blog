@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 // 輔助函數：登入（沿用 tests/e2e/admin-posts.spec.ts 的慣例）
@@ -23,14 +24,9 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
     await expect(visualOption).toBeChecked();
     await expect(rawOption).not.toBeChecked();
 
-    // 每個選項的 hit target 至少 44px 高（4.1）。boundingBox() 不會等待元素
-    // 可見（不像 click() 有 actionability 等待），在較慢環境下可能於 label
-    // 完成佈局前就量測到 null，讀成 0 而誤判為零高度（見 e2e-runner trap
-    // sheet 診斷順序：先排除工具本身的時機效應，而非誤判為 app 邏輯錯誤）。
-    const visualLabel = visualOption.locator("xpath=ancestor::label[1]");
-    await visualLabel.waitFor({ state: "visible" });
-    const visualBox = await visualLabel.boundingBox();
-    expect(visualBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // 每個選項的 hit target 至少 44px 高（4.1）。
+    const { label } = await readBoxes({ label: visualOption.locator("xpath=ancestor::label[1]") });
+    expect(label.height).toBeGreaterThanOrEqual(44);
 
     // 鍵盤 Tab 到選項，方向鍵在選項間移動並切換
     await visualOption.focus();
@@ -131,8 +127,7 @@ test("貼上圖文後保留連結與對齊，並可拖曳調整圖片寬度", as
   const width = await image.evaluate((element) => element.getBoundingClientRect().width);
   const handle = editor.locator('[style*="nwse-resize"]').last();
   await handle.hover();
-  const box = await handle.boundingBox();
-  if (!box) throw new Error("找不到圖片縮放控制點");
+  const { box } = await readBoxes({ box: handle });
   await page.mouse.down();
   await page.mouse.move(box.x - 40, box.y, { steps: 5 });
   await page.mouse.up();

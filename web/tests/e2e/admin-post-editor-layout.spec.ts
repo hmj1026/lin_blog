@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 // 對應 openspec/changes/improve-post-authoring-and-raw-html-layout 任務 4.6/4.8、6.4/6.5：
@@ -34,10 +35,9 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
 
       // action bar 仍應在可視區域內（top 落在 viewport 高度範圍內）
       await expect(actionBar).toBeVisible();
-      const box = await actionBar.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.y).toBeGreaterThanOrEqual(0);
-      expect(box!.y).toBeLessThan(900);
+      const { box } = await readBoxes({ box: actionBar });
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeLessThan(900);
 
       // 預覽、儲存、狀態指示仍可被找到且可互動
       await expect(actionBar.getByRole("button", { name: "儲存" })).toBeVisible();
