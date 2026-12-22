@@ -3,7 +3,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RawHtmlField } from "@/components/admin/post-form/raw-html-field";
 
-// Mock fetch (uploadImageBlob → POST /api/uploads)
+// Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
+vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
+
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
