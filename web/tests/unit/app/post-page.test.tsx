@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import PostPage, { generateMetadata, generateStaticParams } from "@/app/(frontend)/blog/[slug]/page";
 import { postsQueries, discoveryQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getSession } from "@/lib/auth";
-import { draftMode } from "next/headers";
+import { cookies, draftMode } from "next/headers";
 import { notFound } from "next/navigation";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
@@ -26,6 +26,7 @@ vi.mock("@/lib/server-queries", () => ({
 
 vi.mock("next/headers", () => ({
   draftMode: vi.fn(),
+  cookies: vi.fn(),
 }));
 
 vi.mock("@/lib/content-pipeline", () => ({
@@ -141,6 +142,7 @@ describe("Post Page", () => {
   describe("已啟用草稿預覽", () => {
     beforeEach(() => {
       (draftMode as any).mockResolvedValue({ isEnabled: true });
+      vi.mocked(cookies).mockResolvedValue({ get: (name: string) => ({ name, value: "1" }) } as never);
       (postsQueries.getReadablePostBySlug as any).mockImplementation(
         async ({ allowDraft }: { allowDraft: boolean }) =>
           allowDraft ? { ...mockPost, status: "DRAFT" } : null

@@ -28,6 +28,8 @@ const ORIGIN = process.env.VERIFY_SITE_ORIGIN || "http://localhost:3000";
 const ADMIN_EMAIL = "cache-verify-admin@example.test";
 const ADMIN_PASSWORD = "cache-verify-not-a-secret";
 const CACHE_CONTROL = "s-maxage=60, stale-while-revalidate=240";
+const CLASSIC = 'data-site-layout="classic"';
+const EDITORIAL = 'data-site-layout="editorial"';
 
 /** 執行 docker 指令並回傳輸出。 */
 function docker(...args) {
@@ -196,6 +198,23 @@ async function main() {
   const published = await get(postPath("vp-base"));
   expectContent(published, { has: ["VPBasePost"] }, "預覽後匿名讀取已發佈文章");
   check(published.cache === "HIT", `預覽後已發佈文章應為 HIT，實得 ${published.cache}`);
+
+  // ---- 版型預覽只影響該管理者，且不帶出草稿 ----
+  const layoutPreview = await fetch(`${BASE}/api/preview/layout`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { cookie: session, origin: ORIGIN },
+    body: new URLSearchParams({ layout: "EDITORIAL" }),
+  });
+  check(layoutPreview.status === 303, `開始版型預覽應為 303，實得 ${layoutPreview.status}`);
+  const layoutCookies = layoutPreview.headers.getSetCookie().map((value) => value.split(";")[0]);
+  const withLayout = [session, ...layoutCookies].join("; ");
+  const editorialHome = await get("/", withLayout);
+  expectContent(editorialHome, { has: [EDITORIAL] }, "版型預覽");
+  check(!editorialHome.cacheControl.includes("s-maxage"), `版型預覽不可快取：${editorialHome.cacheControl}`);
+  expectContent(await get(postPath("vp-draft"), withLayout), { status: 404, lacks: ["VPDraftPost"] }, "版型預覽時的草稿文章");
+  expectContent(await get("/", layoutCookies.join("; ")), { has: [CLASSIC] }, "未登入但帶預覽 cookie");
+  expectContent(await prime("/"), { has: [CLASSIC], lacks: [EDITORIAL] }, "預覽後匿名首頁");
 
   // ---- 管理者身分不進快取 ----
   for (const path of ["/", postPath("vp-base"), CAT, TAG]) {
@@ -377,6 +396,13 @@ async function main() {
     })),
     () => api("PUT", "/api/site-settings", { siteName: "VerifySiteTwo" }),
   );
+  for (const [layout, before, after] of [["EDITORIAL", CLASSIC, EDITORIAL], ["CLASSIC", EDITORIAL, CLASSIC]]) {
+    await mutation(
+      `PUT /api/site-appearance（${layout}，所有頁面）`,
+      ["/", postPath("vp-base"), CAT, TAG].map((path) => ({ path, before: { has: [before] }, after: { has: [after], lacks: [before] } })),
+      () => api("PUT", "/api/site-appearance", { layout }),
+    );
+  }
   await mutation(
     "PUT /api/site-settings/about",
     [{ path: "/", before: {}, after: {} }],
