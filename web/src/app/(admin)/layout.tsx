@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
 import { logger } from "@/lib/logger";
-import { siteSettingsQueries } from "@/lib/server-queries";
+import { siteSettingsQueries, sitePagesQueries } from "@/lib/server-queries";
 import { buildAdminNavigation } from "@/lib/admin-navigation";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +27,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     logger.error("admin.layout.settings_load_failed", { code: "QUERY_FAILED" });
   }
 
+  let showCollaboration = false;
+  if (sessionHasPermission(session, "settings:manage")) {
+    try {
+      showCollaboration = (await sitePagesQueries.getCollaboration()).published;
+    } catch {
+      logger.error("admin.layout.collaboration_load_failed", { code: "QUERY_FAILED" });
+    }
+  }
+
   const navigationGroups = buildAdminNavigation({
     permissions: session.user.permissions ?? [],
     showAbout,
+    showCollaboration,
   });
 
   return (

@@ -1,3 +1,4 @@
+import { sitePageSchema } from "@/modules/site-pages/schema";
 import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-setting.schema";
 
 export type AuditSummaryValue = string | number | boolean | null | string[];
@@ -40,8 +41,11 @@ const ALLOWED_CHANGED_FIELDS = new Set([
   ...SITE_SETTING_FIELD_KEYS,
 ]);
 
+const PAGE_FIELDS = new Set(Object.keys(sitePageSchema.shape));
+
 /** 將 audit 摘要縮減為有界且不含密碼、token 或完整內容的白名單資料。 */
-export function sanitizeAuditSummary(value: unknown): AuditSummary {
+export function sanitizeAuditSummary(value: unknown, action?: string): AuditSummary {
+  const allowedFields = action === "page.collaboration_updated" ? PAGE_FIELDS : ALLOWED_CHANGED_FIELDS;
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
 
   const result: AuditSummary = {};
@@ -50,7 +54,7 @@ export function sanitizeAuditSummary(value: unknown): AuditSummary {
     if (key === "changedFields") {
       if (Array.isArray(rawValue)) {
         result[key] = rawValue
-          .filter((item): item is string => typeof item === "string" && ALLOWED_CHANGED_FIELDS.has(item))
+          .filter((item): item is string => typeof item === "string" && allowedFields.has(item))
           .slice(0, 20);
       }
       continue;

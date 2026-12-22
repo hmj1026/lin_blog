@@ -1,6 +1,6 @@
 import { MetadataRoute } from "next";
 import { publicEnv } from "@/env.public";
-import { postsQueries } from "@/lib/server-queries";
+import { postsQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
 import { contentPath } from "@/lib/utils/url";
 
@@ -32,6 +32,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/`, priority: 1, changeFrequency: "weekly" },
     { url: `${baseUrl}/blog`, priority: 0.9, changeFrequency: "weekly" },
   ];
+
+  try {
+    const settings = await siteSettingsQueries.getDefault();
+    if (settings?.showAbout) base.push({ url: `${baseUrl}/about` });
+    if (settings?.showContact) base.push({ url: `${baseUrl}/contact` });
+  } catch {
+    logger.error("sitemap.generate.error", { code: "SETTINGS_QUERY_FAILED" });
+  }
+  try {
+    const page = await sitePagesQueries.getCollaboration();
+    if (page.published) base.push({ url: `${baseUrl}/collaboration` });
+  } catch {
+    logger.error("sitemap.generate.error", { code: "COLLABORATION_QUERY_FAILED" });
+  }
 
   try {
     const posts = await postsQueries.listPublishedForSitemap();

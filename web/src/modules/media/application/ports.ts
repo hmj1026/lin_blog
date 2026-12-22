@@ -28,7 +28,7 @@ export interface UploadRepository {
 }
 
 export type MediaReference = {
-  resourceType: "post" | "site-setting";
+  resourceType: "post" | "site-setting" | "site-page";
   resourceId: string;
   field: "coverImage" | "ogImage" | "heroImage" | "authorAvatar" | "brandLogo" | "content" | "aboutContent";
   certainty: "exact" | "manual-review";

@@ -198,7 +198,7 @@ model SiteSetting {
   newsletterBackfillDailyLimit Int @default(60)
   newsletterTitle   String?
   newsletterDesc    String?
-  // Contact (暫時隱藏)
+  // 聯絡我頁面
   showContact       Boolean  @default(false)
   contactTitle      String?
   contactDesc       String?
@@ -449,4 +449,17 @@ model NewsletterBackfillBatch {
   archivedCounts Json @default("{}")
   jobs NewsletterDeliveryJob[]
   @@index([createdAt])
+}
+
+model SitePage {
+  key            String   @id
+  title          String?
+  content        String?
+  allowRawHtml   Boolean  @default(false)
+  showRawHtmlToc Boolean  @default(false)
+  seoTitle       String?
+  seoDescription String?
+  published      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }

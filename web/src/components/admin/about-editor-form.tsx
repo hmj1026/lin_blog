@@ -7,6 +7,7 @@ import { Field } from "@/components/admin/post-form/field";
 import { ContentEditorField } from "@/components/admin/post-form/content-editor-field";
 import { type AuthoringMode } from "@/components/admin/post-form/mode-selector";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+import type { SitePageRecord } from "@/modules/site-pages";
 
 type AboutInitial = {
   aboutTitle: string | null;
@@ -16,19 +17,44 @@ type AboutInitial = {
 };
 
 export function AboutEditorForm({ initial }: { initial: AboutInitial }) {
+  return (
+    <SitePageEditor
+      page="about"
+      initial={{
+        title: initial.aboutTitle,
+        content: initial.aboutContent,
+        allowRawHtml: initial.aboutAllowRawHtml,
+        showRawHtmlToc: initial.aboutShowRawHtmlToc,
+      }}
+    />
+  );
+}
+
+type Props =
+  | { page: "about"; initial: Pick<SitePageRecord, "title" | "content" | "allowRawHtml" | "showRawHtmlToc"> }
+  | { page: "collaboration"; initial: SitePageRecord };
+
+const inputClass = "w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary";
+
+export function SitePageEditor({ page, initial }: Props) {
+  const collaboration = page === "collaboration";
+  const heading = collaboration ? "合作邀約" : "關於我";
+  const [seoTitle, setSeoTitle] = useState(collaboration ? initial.seoTitle ?? "" : "");
+  const [seoDescription, setSeoDescription] = useState(collaboration ? initial.seoDescription ?? "" : "");
+  const [published, setPublished] = useState(collaboration && initial.published);
   const router = useRouter();
-  const [title, setTitle] = useState(initial.aboutTitle ?? "");
-  const [content, setContent] = useState(initial.aboutContent ?? "");
+  const [title, setTitle] = useState(initial.title ?? "");
+  const [content, setContent] = useState(initial.content ?? "");
   const [authoringMode, setAuthoringMode] = useState<AuthoringMode>(
-    initial.aboutAllowRawHtml ? "raw" : "visual"
+    initial.allowRawHtml ? "raw" : "visual"
   );
   const allowRawHtml = authoringMode === "raw";
   const draftsRef = useRef<{ visual: string | null; raw: string | null }>({
-    visual: initial.aboutAllowRawHtml ? null : (initial.aboutContent ?? ""),
-    raw: initial.aboutAllowRawHtml ? (initial.aboutContent ?? "") : null,
+    visual: initial.allowRawHtml ? null : (initial.content ?? ""),
+    raw: initial.allowRawHtml ? (initial.content ?? "") : null,
   });
   const [pendingSwitchTarget, setPendingSwitchTarget] = useState<AuthoringMode | null>(null);
-  const [showRawHtmlToc, setShowRawHtmlToc] = useState(initial.aboutShowRawHtmlToc ?? false);
+  const [showRawHtmlToc, setShowRawHtmlToc] = useState(initial.showRawHtmlToc ?? false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -74,13 +100,21 @@ export function AboutEditorForm({ initial }: { initial: AboutInitial }) {
           return;
         }
       }
-      const payload = {
+      const payload = collaboration ? {
+        title: title.trim() || null,
+        content,
+        allowRawHtml,
+        showRawHtmlToc,
+        seoTitle: seoTitle.trim() || null,
+        seoDescription: seoDescription.trim() || null,
+        published,
+      } : {
         aboutTitle: title.trim() ? title.trim() : null,
         aboutContent: content,
         aboutAllowRawHtml: allowRawHtml,
         aboutShowRawHtmlToc: showRawHtmlToc,
       };
-      const res = await fetch("/api/site-settings/about", {
+      const res = await fetch(collaboration ? "/api/site-pages/collaboration" : "/api/site-settings/about", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -99,23 +133,37 @@ export function AboutEditorForm({ initial }: { initial: AboutInitial }) {
   }
 
   return (
-    <div className="space-y-6" data-testid="about-editor-form">
+    <div className="space-y-6" data-testid={`${page}-editor-form`}>
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl text-primary">關於我</h1>
+        <h1 className="font-display text-2xl text-primary">{heading}</h1>
         <Button type="button" onClick={save} disabled={saving}>
           {saving ? "儲存中..." : "儲存"}
         </Button>
       </div>
       {message && <p className="text-sm text-base-300">{message}</p>}
-      <Field label="標題" htmlFor="about-title">
+      <Field label="標題" htmlFor={`${page}-title`}>
         <input
-          id="about-title"
-          className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+          id={`${page}-title`}
+          className={inputClass}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="關於我"
+          placeholder={heading}
         />
       </Field>
+      {collaboration && (
+        <>
+          <Field label="SEO 標題" htmlFor="seo-title">
+            <input id="seo-title" className={inputClass} value={seoTitle} onChange={e => setSeoTitle(e.target.value)} />
+          </Field>
+          <Field label="SEO 說明" htmlFor="seo-description">
+            <textarea id="seo-description" className={inputClass} value={seoDescription} onChange={e => setSeoDescription(e.target.value)} />
+          </Field>
+          <label className="flex items-center gap-3">
+            <input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} />
+            發布此頁
+          </label>
+        </>
+      )}
       <ContentEditorField
         authoringMode={authoringMode}
         onModeChange={switchMode}

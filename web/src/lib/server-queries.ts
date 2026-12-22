@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache as reactCache } from "react";
 import { postsUseCases } from "@/modules/posts";
+import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { isReadablePost } from "@/modules/posts/domain";
@@ -174,6 +175,10 @@ export const postsQueries = {
   listPostVersions,
   getPostVersion,
   exportPosts,
+};
+
+export const sitePagesQueries = {
+  getCollaboration: cacheFn(() => sitePagesUseCases.getCollaboration()),
 };
 
 const getDefault = cacheFn(() => siteSettingsUseCases.getDefault());
