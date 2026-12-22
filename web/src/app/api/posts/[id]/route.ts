@@ -36,7 +36,7 @@ export async function PUT(request: Request, context: Context) {
     const raw = await request.json();
     const parsed = postApiSchema.safeParse(raw);
     if (!parsed.success) {
-      return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
+      return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
 
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);

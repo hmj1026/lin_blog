@@ -288,7 +288,7 @@ export function createPostsUseCases(deps: {
           const label = (rawPost as { slug?: string; title?: string }).slug
             || (rawPost as { slug?: string; title?: string }).title
             || "unknown";
-          results.errors.push(`文章驗證失敗: ${label} - ${parsed.error.errors[0]?.message ?? "invalid"}`);
+          results.errors.push(`文章驗證失敗: ${label} - ${parsed.error.issues[0]?.message ?? "invalid"}`);
           continue;
         }
         const p = parsed.data;

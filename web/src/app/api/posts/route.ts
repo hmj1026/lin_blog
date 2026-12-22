@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const raw = await request.json();
     const parsed = postApiSchema.safeParse(raw);
     if (!parsed.success) {
-      return jsonError(parsed.error.errors[0]?.message ?? "輸入驗證失敗");
+      return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
     const input = parsePostApiInput(parsed.data);
     const post = await postsUseCases.createPost(input);

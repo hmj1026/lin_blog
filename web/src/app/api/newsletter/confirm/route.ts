@@ -16,7 +16,7 @@ const GENERIC_INVALID_MESSAGE = "確認連結無效或已逾期，請重新申�
 /** POST /api/newsletter/confirm — 只接受使用者明確送出的 token。 */
 export async function POST(request: Request) {
   const requestId = randomUUID();
-  let parsed: z.SafeParseReturnType<unknown, z.infer<typeof requestSchema>>;
+  let parsed: z.ZodSafeParseResult<z.infer<typeof requestSchema>>;
   try {
     parsed = requestSchema.safeParse(await request.json());
   } catch {

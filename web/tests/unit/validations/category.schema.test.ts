@@ -27,3 +27,10 @@ describe("categorySchema", () => {
     expect(categorySchema.safeParse(valid).success).toBe(true);
   });
 });
+
+it("JSON 導覽順序溢位時保留整數驗證訊息", () => {
+  const input = JSON.parse('{"slug":"tech","name":"Technology","navOrder":1e999}');
+  expect(categorySchema.safeParse(input).error?.issues).toMatchObject([
+    { path: ["navOrder"], message: "Expected integer, received float" },
+  ]);
+});

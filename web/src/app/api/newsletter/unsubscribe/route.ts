@@ -12,7 +12,7 @@ const GENERIC_INVALID_MESSAGE = "管理連結無效或已逾期，請重新申�
 /** POST /api/newsletter/unsubscribe — 只處理使用者明確提交的取消動作。 */
 export async function POST(request: Request) {
   const requestId = randomUUID();
-  let parsed: z.SafeParseReturnType<unknown, z.infer<typeof requestSchema>>;
+  let parsed: z.ZodSafeParseResult<z.infer<typeof requestSchema>>;
   try {
     parsed = requestSchema.safeParse(await request.json());
   } catch {
