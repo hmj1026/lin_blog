@@ -2,6 +2,7 @@ import { AdminSidebar } from "@/components/admin/sidebar";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
+import { logger } from "@/lib/logger";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { buildAdminNavigation } from "@/lib/admin-navigation";
 
@@ -23,6 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     showAbout = settings?.showAbout ?? false;
   } catch {
     // 設定不可用時預設不顯示 About 入口
+    logger.error("admin.layout.settings_load_failed", { code: "QUERY_FAILED" });
   }
 
   const navigationGroups = buildAdminNavigation({

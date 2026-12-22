@@ -17,6 +17,9 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
+const logError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/logger", () => ({ logger: { error: logError } }));
+
 const mockDiscoveryUseCases = {
   searchPublicPosts: vi.fn(),
   listPopularPosts: vi.fn(),
@@ -39,6 +42,7 @@ const publicSummary = Object.freeze({
 describe("discoveryQueries", () => {
   beforeEach(() => {
     vi.resetModules();
+    logError.mockReset();
     mockDiscoveryUseCases.searchPublicPosts.mockReset();
     mockDiscoveryUseCases.listPopularPosts.mockReset();
     mockDiscoveryUseCases.listLatestPosts.mockReset();
@@ -73,6 +77,8 @@ describe("discoveryQueries", () => {
       const result = await discoveryQueries.searchPublicPosts({ query: "hello" });
 
       expect(result).toEqual({ kind: "error", query: "hello" });
+      // 搜尋字詞由訪客輸入，不寫入日誌
+      expect(logError).toHaveBeenCalledWith("discovery.search_failed", { code: "QUERY_FAILED" });
     });
 
     it("deduplicates identical search params within a request", async () => {
@@ -112,6 +118,7 @@ describe("discoveryQueries", () => {
       const result = await discoveryQueries.listPopularPosts();
 
       expect(result).toEqual({ ok: false, items: [] });
+      expect(logError).toHaveBeenCalledWith("discovery.popular_posts_failed", { code: "QUERY_FAILED" });
     });
   });
 
@@ -134,6 +141,7 @@ describe("discoveryQueries", () => {
       const result = await discoveryQueries.listLatestPosts();
 
       expect(result).toEqual({ ok: false, items: [] });
+      expect(logError).toHaveBeenCalledWith("discovery.latest_posts_failed", { code: "QUERY_FAILED" });
     });
   });
 });

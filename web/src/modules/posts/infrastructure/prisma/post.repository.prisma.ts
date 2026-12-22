@@ -1,6 +1,7 @@
 import { PostStatus } from "@prisma/client";
 import type { PostRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import { publishTimeReached } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { computeTotalPages, resolveOverflowPage } from "@/lib/pagination-utils";
@@ -428,7 +429,12 @@ export const postRepositoryPrisma: PostRepository = {
         return result.count > 0
           ? { id, ok: true as const }
           : { id, ok: false as const, error: "not-applicable" as const };
-      } catch {
+      } catch (error) {
+        logger.error("posts.batch_action_failed", {
+          postId: id,
+          action: params.action,
+          message: error instanceof Error ? error.message : String(error),
+        });
         return { id, ok: false as const, error: "failed" as const };
       }
     }));
