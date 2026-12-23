@@ -1,9 +1,9 @@
-import type { NewsletterCredential, NewsletterCredentialService, SubscriberRecord, TransactionalEmailMessage, TransactionalEmailSender, TransactionalEmailSendResult } from "./ports";
+import type { NewsletterCredential, NewsletterCredentialService, NewsletterSubscriptionRecord, TransactionalEmailMessage, TransactionalEmailSender, TransactionalEmailSendResult } from "./ports";
 import type { NewsletterEmailContext } from "./use-cases";
 
 /** 每個工作是一個穩定 provider 冪等識別；不含 Email 或明文憑證。 */
 export type DeliveryJobRecord = Readonly<{
-  batchId?: string | null; id: string; subscriberId: string | null; purpose: string; requestId: string | null; confirmedAt: Date | null;
+  batchId?: string | null; id: string; subscriptionId: string | null; purpose: string; requestId: string | null; confirmedAt: Date | null;
   status: "QUEUED" | "RETRYABLE" | "SENDING" | "ACCEPTED" | "FAILED" | "UNKNOWN" | "CANCELLED" | "EXPIRED";
   firstAttemptAt: Date | null; lastAttemptAt: Date | null; nextAttemptAt: Date | null; quotaReservedAt: Date | null; uncertain: boolean; errorCode: string | null;
   idempotencyKey: string; attempts: number; configurationFingerprint: string | null; payloadFingerprint: string | null; siteName: string | null;
@@ -15,7 +15,7 @@ export type DeliveryRuntime = Readonly<{
   testRecipient?: string; fingerprint: string; context: NewsletterEmailContext & { siteName: string }; credentialService: NewsletterCredentialService; sender: TransactionalEmailSender;
 }>;
 
-/** Application 在持有 Subscriber 鎖時產生的寄送決策。 */
+/** Application 在持有 NewsletterSubscription 鎖時產生的寄送決策。 */
 export type DispatchPreparation =
   | { kind: "ready"; message: TransactionalEmailMessage; credential: NewsletterCredential | null; payloadFingerprint: string; siteName: string }
   | { kind: "defer"; until: Date }
@@ -37,12 +37,12 @@ export type DeliveryStatus = Readonly<{
   worker: { lastStartedAt: Date | null; lastFinishedAt: Date | null; lastAttempts: number; lastAccepted: number; lastErrorCode: string | null; pauseCode: string | null; pausedUntil: Date | null } | null;
 }>;
 
-/** PostgreSQL 負責原子 lease、Subscriber 鎖、配額與工作寫入。 */
+/** PostgreSQL 負責原子 lease、NewsletterSubscription 鎖、配額與工作寫入。 */
 export interface NewsletterDeliveryRepository {
   acquireWorker(input: { owner: string; now: Date; leaseUntil: Date }): Promise<boolean>;
   startNext(input: {
     owner: string; now: Date; clock: () => Date; deadline: Date; fingerprint: string;
-    prepare: (job: DeliveryJobRecord, subscriber: SubscriberRecord | null, now: Date) => DispatchPreparation;
+    prepare: (job: DeliveryJobRecord, subscription: NewsletterSubscriptionRecord | null, now: Date) => DispatchPreparation;
   }): Promise<DispatchClaim>;
   abortUnsent(input: { now: Date; owner: string; jobId: string; previousJob: DeliveryJobRecord; previousCredential: NewsletterCredential | null }): Promise<void>;
   finishAttempt(input: { owner: string; jobId: string; now: Date; fingerprint: string; result: TransactionalEmailSendResult }): Promise<void>;

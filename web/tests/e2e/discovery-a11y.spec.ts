@@ -94,7 +94,7 @@ test.describe("discovery-a11y", () => {
     });
     expect(res.ok(), `建立宿主文章失敗：${res.status()}`).toBeTruthy();
     for (const { name, email } of [subscriberA, subscriberB]) {
-      await prisma.subscriber.create({
+      await prisma.newsletterSubscription.create({
         data: { name, email, status: "CONFIRMED", confirmedAt: new Date() },
       });
     }
@@ -105,7 +105,7 @@ test.describe("discovery-a11y", () => {
   });
 
   test.afterAll(async () => {
-    await prisma.subscriber.deleteMany({ where: { email: { in: seededSubscriberEmails } } });
+    await prisma.newsletterSubscription.deleteMany({ where: { email: { in: seededSubscriberEmails } } });
     await prisma.siteSetting.update({
       where: { key: "default" },
       data: { showNewsletter: originalShowNewsletter },

@@ -3,7 +3,7 @@ import { PostStatus, UploadVisibility, type PrismaClient } from "@prisma/client"
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { postRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/post.repository.prisma";
 import { uploadRepositoryPrisma } from "@/modules/media/infrastructure/prisma/upload.repository.prisma";
-import { subscriberListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-list.repository.prisma";
+import { newsletterSubscriptionListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-list.repository.prisma";
 
 /**
  * P1 管理列表在實際 PostgreSQL 千筆資料量下的有界分頁與操作狀態契約。
@@ -30,7 +30,7 @@ describe("admin management scale fixtures", () => {
         size: 1_024,
         visibility: UploadVisibility.PUBLIC,
       })) }),
-      prisma.subscriber.createMany({ data: Array.from({ length: 65 }, (_, index) => ({
+      prisma.newsletterSubscription.createMany({ data: Array.from({ length: 65 }, (_, index) => ({
         name: `Scale Subscriber ${index.toString().padStart(3, "0")}`,
         email: `scale-subscriber-${index}@example.com`,
         status: "CONFIRMED" as const,
@@ -65,7 +65,7 @@ describe("admin management scale fixtures", () => {
   });
 
   it("多頁訂閱者 fixture 保持 safe DTO、總數與穩定頁面", async () => {
-    const result = await subscriberListRepositoryPrisma.list({
+    const result = await newsletterSubscriptionListRepositoryPrisma.list({
       search: "scale-subscriber", status: "CONFIRMED", page: 2, pageSize: 20,
     });
 

@@ -34,16 +34,16 @@ export type PreparedCredentialDelivery =
 export interface NewsletterCredentialService {
   issue(input: {
     purpose: NewsletterCredentialPurpose;
-    subscriberId: string;
+    subscriptionId: string;
   }): { token: string; credential: NewsletterCredential };
   reconstruct(input: {
     purpose: NewsletterCredentialPurpose;
-    subscriberId: string;
+    subscriptionId: string;
     credential: NewsletterCredential;
   }): string;
   prepareDelivery(input: {
     purpose: NewsletterCredentialPurpose;
-    subscriberId: string;
+    subscriptionId: string;
     existing?: NewsletterCredential | null;
   }): PreparedCredentialDelivery;
   hashToken(token: string): string;

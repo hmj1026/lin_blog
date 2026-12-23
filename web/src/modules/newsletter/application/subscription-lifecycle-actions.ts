@@ -1,6 +1,6 @@
-import { NEWSLETTER_CONSENT_NOTICE_VERSION, validateOptionalSubscriberName } from "../domain";
+import { NEWSLETTER_CONSENT_NOTICE_VERSION, validateOptionalNewsletterSubscriptionName } from "../domain";
 import { getPendingRequestDeadline } from "../domain/request-policy";
-import type { NewsletterCredentialService, SubscriberWriteRepository } from "./ports";
+import type { NewsletterCredentialService, NewsletterSubscriptionWriteRepository } from "./ports";
 
 /** 確認訂閱 action 的泛化結果。 */
 export type ConfirmSubscriptionResult =
@@ -12,7 +12,7 @@ export type UnsubscribeResult = { status: "unsubscribed" } | { status: "invalid-
 
 /** 確認與取消訂閱所需的最小 application ports。 */
 type NewsletterLifecycleDependencies = {
-  writeRepo: SubscriberWriteRepository;
+  writeRepo: NewsletterSubscriptionWriteRepository;
   credentialService: NewsletterCredentialService;
   now: () => Date;
 };
@@ -22,7 +22,7 @@ export function createSubscriptionLifecycleActions(deps: NewsletterLifecycleDepe
   return {
     /** 以 confirmation token 明確確認訂閱；合法重播維持冪等成功。 */
     async confirm(input: { token: string; name?: unknown }): Promise<ConfirmSubscriptionResult> {
-      const name = validateOptionalSubscriberName(input.name);
+      const name = validateOptionalNewsletterSubscriptionName(input.name);
       if (!name.ok) return { status: "invalid-input" };
       if (typeof input.token !== "string" || !input.token.trim()) return { status: "invalid-or-expired" };
       const now = deps.now();

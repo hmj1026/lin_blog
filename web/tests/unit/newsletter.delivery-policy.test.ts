@@ -114,7 +114,7 @@ describe("Delivery budgets", () => {
 
 describe("Backfill eligibility", () => {
   const candidate: BackfillCandidate = {
-    subscriberId: "subscriber", requestId: "request", status: "PENDING", requestedAt: at(-HOUR), retentionDays: 180, source: "DEFERRED",
+    subscriptionId: "subscriber", requestId: "request", status: "PENDING", requestedAt: at(-HOUR), retentionDays: 180, source: "DEFERRED",
     noticeVersion: DEFERRED_NOTICE_VERSION, expiresAt: at(180 * 24 * HOUR), firstAcceptedAt: null, initialDeliveryId: null, hasPendingWork: false,
   };
 

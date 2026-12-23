@@ -267,7 +267,7 @@ describe("Newsletter subscribe use case", () => {
   );
 
   it("does not deliver synchronously during credential cooldown", async () => {
-    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
+    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
     const { useCases, credentials } = setup({
       initial: record("PENDING", { confirmationCredential: issued.credential }),
     });
@@ -279,7 +279,7 @@ describe("Newsletter subscribe use case", () => {
 
   it("keeps the existing token unchanged while requesting dispatch after cooldown", async () => {
     const issuedAt = new Date(NOW.getTime() - 11 * 60 * 1000);
-    const issued = credentialService(issuedAt).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
+    const issued = credentialService(issuedAt).issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
     const { useCases, repository } = setup({
       initial: record("PENDING", { confirmationCredential: issued.credential }),
     });
@@ -293,7 +293,7 @@ describe("Newsletter subscribe use case", () => {
 
   it("defers expired token rotation to dispatch without extending requestedAt", async () => {
     const issuedAt = new Date(NOW.getTime() - 25 * 60 * 60 * 1000);
-    const issued = credentialService(issuedAt).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
+    const issued = credentialService(issuedAt).issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
     const initial = record("PENDING", { confirmationCredential: issued.credential });
     const { useCases, repository } = setup({ initial });
 
@@ -322,14 +322,14 @@ describe("Newsletter subscribe use case", () => {
 
 describe("Newsletter confirmation use case", () => {
   it("rejects confirmation after the request deadline even if the token has not expired", async () => {
-    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
+    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
     const { useCases } = setup({ initial: record("PENDING", {
       requestedAt: new Date("2026-08-01T00:00:00Z"), confirmationCredential: issued.credential,
     }) });
     expect(await useCases.confirm({ token: issued.token })).toEqual({ status: "invalid-or-expired" });
   });
   it("confirms once with a valid token and optional normalized name", async () => {
-    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
+    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
     const { useCases, repository } = setup({
       initial: record("PENDING", { confirmationCredential: issued.credential }),
     });
@@ -339,7 +339,7 @@ describe("Newsletter confirmation use case", () => {
   });
 
   it("treats replay of the same valid confirmation token as idempotent success", async () => {
-    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
+    const issued = credentialService(NOW).issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
     const confirmedAt = new Date(NOW.getTime() - 1_000);
     const { useCases, repository } = setup({
       initial: record("CONFIRMED", { confirmationCredential: issued.credential, confirmedAt }),
@@ -351,8 +351,8 @@ describe("Newsletter confirmation use case", () => {
 
   it("rejects expired, wrong-purpose, and stale confirmation credentials generically", async () => {
     const expiredAt = new Date(NOW.getTime() - 25 * 60 * 60 * 1000);
-    const expired = credentialService(expiredAt).issue({ purpose: "confirmation", subscriberId: "subscriber-1" });
-    const management = credentialService(NOW).issue({ purpose: "management", subscriberId: "subscriber-1" });
+    const expired = credentialService(expiredAt).issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const management = credentialService(NOW).issue({ purpose: "management", subscriptionId: "subscriber-1" });
     const expiredSetup = setup({ initial: record("PENDING", { confirmationCredential: expired.credential }) });
     const wrongPurposeSetup = setup({
       initial: record("PENDING", { managementCredential: management.credential }),
@@ -360,7 +360,7 @@ describe("Newsletter confirmation use case", () => {
     const staleSetup = setup({
       initial: record("UNSUBSCRIBED", { confirmationCredential: credentialService(NOW).issue({
         purpose: "confirmation",
-        subscriberId: "subscriber-1",
+        subscriptionId: "subscriber-1",
       }).credential }),
     });
 
@@ -368,7 +368,7 @@ describe("Newsletter confirmation use case", () => {
     expect((await wrongPurposeSetup.useCases.confirm({ token: management.token })).status).toBe("invalid-or-expired");
     const staleToken = staleSetup.credentials.reconstruct({
       purpose: "confirmation",
-      subscriberId: "subscriber-1",
+      subscriptionId: "subscriber-1",
       credential: staleSetup.repository.current!.confirmationCredential!,
     });
     expect((await staleSetup.useCases.confirm({ token: staleToken })).status).toBe("invalid-or-expired");
@@ -409,7 +409,7 @@ describe("Newsletter management use cases", () => {
   });
 
   it("unsubscribes once, clears name, and treats a valid replay as success", async () => {
-    const issued = credentialService(NOW).issue({ purpose: "management", subscriberId: "subscriber-1" });
+    const issued = credentialService(NOW).issue({ purpose: "management", subscriptionId: "subscriber-1" });
     const confirmedAt = new Date("2026-09-02T00:00:00.000Z");
     const { useCases, repository } = setup({
       initial: record("CONFIRMED", { managementCredential: issued.credential, confirmedAt }),
@@ -428,11 +428,11 @@ describe("Newsletter management use cases", () => {
 
   it("rejects expired and stale management credentials generically", async () => {
     const expiredAt = new Date(NOW.getTime() - 31 * 60 * 1000);
-    const expired = credentialService(expiredAt).issue({ purpose: "management", subscriberId: "subscriber-1" });
+    const expired = credentialService(expiredAt).issue({ purpose: "management", subscriptionId: "subscriber-1" });
     const expiredSetup = setup({
       initial: record("CONFIRMED", { managementCredential: expired.credential }),
     });
-    const stale = credentialService(NOW).issue({ purpose: "management", subscriberId: "subscriber-1" });
+    const stale = credentialService(NOW).issue({ purpose: "management", subscriptionId: "subscriber-1" });
     const staleSetup = setup({
       initial: record("PENDING", { managementCredential: stale.credential }),
     });
@@ -447,7 +447,7 @@ describe("Newsletter admin queries", () => {
     const list = vi.fn().mockResolvedValue({ items: [], total: 0 });
     const { useCases } = setup({ listRepo: { list } });
 
-    await useCases.listSubscribers({ search: " reader ", page: -5, pageSize: 999 });
+    await useCases.listSubscriptions({ search: " reader ", page: -5, pageSize: 999 });
 
     expect(list).toHaveBeenCalledWith({ search: "reader", status: "CONFIRMED", page: 1, pageSize: 50 });
   });
@@ -456,7 +456,7 @@ describe("Newsletter admin queries", () => {
     const countByStatus = vi.fn().mockResolvedValue({ PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 });
     const { useCases } = setup({ listRepo: { countByStatus } });
 
-    expect(await useCases.countSubscribersByStatus()).toEqual({ PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 });
+    expect(await useCases.countSubscriptionsByStatus()).toEqual({ PENDING: 2, CONFIRMED: 3, UNSUBSCRIBED: 4 });
   });
 
   it("limits growth to 7/30-day windows and the current consent version", async () => {
@@ -476,7 +476,7 @@ describe("Newsletter admin queries", () => {
       listRepo: { list: vi.fn().mockRejectedValue(new Error("database unavailable")) },
     });
 
-    await expect(useCases.listSubscribers({})).rejects.toThrow("database unavailable");
+    await expect(useCases.listSubscriptions({})).rejects.toThrow("database unavailable");
   });
 });
 

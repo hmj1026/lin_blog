@@ -12,16 +12,16 @@ const TTL_MS: Record<NewsletterCredentialPurpose, number> = {
 /** 僅供 application 測試注入的決定性憑證服務；實際簽章由 credential adapter 測試驗證。 */
 export function createFakeNewsletterCredentialService(now: () => Date): NewsletterCredentialService {
   let sequence = 0;
-  const tokenFor = (purpose: NewsletterCredentialPurpose, subscriberId: string, nonce: string) =>
-    `fake-token:${purpose}:${subscriberId}:${nonce}`;
+  const tokenFor = (purpose: NewsletterCredentialPurpose, subscriptionId: string, nonce: string) =>
+    `fake-token:${purpose}:${subscriptionId}:${nonce}`;
   const hashToken = (token: string) => `fake-hash:${token}`;
 
   return {
     hashToken,
-    issue({ purpose, subscriberId }) {
+    issue({ purpose, subscriptionId }) {
       const issuedAt = now();
       const nonce = `nonce-${++sequence}`;
-      const token = tokenFor(purpose, subscriberId, nonce);
+      const token = tokenFor(purpose, subscriptionId, nonce);
       const credential: NewsletterCredential = {
         nonce,
         tokenHash: hashToken(token),
@@ -31,7 +31,7 @@ export function createFakeNewsletterCredentialService(now: () => Date): Newslett
       };
       return { token, credential };
     },
-    reconstruct: ({ purpose, subscriberId, credential }) => tokenFor(purpose, subscriberId, credential.nonce),
+    reconstruct: ({ purpose, subscriptionId, credential }) => tokenFor(purpose, subscriptionId, credential.nonce),
     prepareDelivery() {
       throw new Error("prepareDelivery belongs to the delivery dispatcher, not acquisition or lifecycle actions");
     },

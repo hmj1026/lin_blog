@@ -4,8 +4,8 @@ import { createNewsletterDispatcher } from "@/modules/newsletter/application/dis
 import type { NewsletterDeliveryRepository } from "@/modules/newsletter/application/delivery-ports";
 import type { TransactionalEmailMessage, TransactionalEmailSendResult } from "@/modules/newsletter/application/ports";
 import { createNewsletterCredentialService } from "@/modules/newsletter/infrastructure/credentials/newsletter-credential";
-import { subscriberWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-write.repository.prisma";
-import { subscriberListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-list.repository.prisma";
+import { newsletterSubscriptionWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-write.repository.prisma";
+import { newsletterSubscriptionListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-list.repository.prisma";
 import { newsletterDeliveryRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma";
 
 /** 真實交易／配額邊界；只控制 clock 與外部服務，不發出真實 Email。 */
@@ -19,7 +19,7 @@ export function newsletterIntegrationStack(options: {
   const credentials = createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => now });
   const context = { siteUrl: "https://example.test", privacyEmail: "privacy@example.test" };
   const useCases = createNewsletterUseCases({
-    writeRepo: subscriberWriteRepositoryPrisma, listRepo: subscriberListRepositoryPrisma, credentialService: credentials,
+    writeRepo: newsletterSubscriptionWriteRepositoryPrisma, listRepo: newsletterSubscriptionListRepositoryPrisma, credentialService: credentials,
     captchaVerifier: { verify: async () => ({ ok: true }) }, rateLimiter: { check: async () => ({ allowed: true }) },
     getAcquisitionConfig: async () => ({ delivery: options.deferred ? null : context }), now: () => now, createId: randomUUID,
   });

@@ -12,7 +12,7 @@ export type BackfillCounts = Record<BackfillCategory, number>;
 
 /** 判斷資格只需輪次政策與工作證據，不讀取 Email 或憑證。 */
 export type BackfillCandidate = {
-  subscriberId: string; requestId: string | null; status: string; requestedAt: Date;
+  subscriptionId: string; requestId: string | null; status: string; requestedAt: Date;
   retentionDays: number | null; source: string | null; noticeVersion: string | null; expiresAt: Date | null; firstAcceptedAt: Date | null;
   initialDeliveryId?: string | null; hasPendingWork: boolean;
 };

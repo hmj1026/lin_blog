@@ -2,22 +2,22 @@ import type { NewsletterBackfillBatch, NewsletterDeliveryStatus, Prisma } from "
 import { prisma } from "@/lib/db";
 import { NewsletterBatchConflict, type NewsletterBackfillBatchRepository, type BackfillBatchResult } from "../../application/backfill-batch";
 import { NewsletterConfigurationUnavailable, isRecentNewsletterTest } from "../../application/administration";
-import { classifyBackfillSubscriber } from "../../application/backfill-eligibility";
+import { classifyBackfillSubscription } from "../../application/backfill-eligibility";
 import { BACKFILL_PREVIEW_VERSION } from "../../domain/backfill-policy";
 import { suppressNewDelivery } from "../../domain/delivery-policy";
 import { findLastTestAcceptance } from "./delivery.repository.prisma";
-import { lockState, lockSubscribers } from "./delivery-locks";
+import { lockState, lockSubscriptions } from "./delivery-locks";
 import { enqueueInitialConfirmations } from "./delivery-enqueue";
-import { toSubscriberRecord } from "./mappers";
+import { toNewsletterSubscriptionRecord } from "./mappers";
 
 /** 持有全域鎖時每頁處理的人數；每頁查詢次數固定。 */
 const PAGE_SIZE = 500;
 
 /** 鎖定一頁讀者後讀取最新狀態；已被清除者不在結果中。 */
-async function lockSubscriberPage(tx: Prisma.TransactionClient, ids: string[]) {
-  await lockSubscribers(tx, ids);
-  const rows = await tx.subscriber.findMany({ where: { id: { in: ids } } });
-  return new Map(rows.map(row => [row.id, toSubscriberRecord(row)]));
+async function lockSubscriptionPage(tx: Prisma.TransactionClient, ids: string[]) {
+  await lockSubscriptions(tx, ids);
+  const rows = await tx.newsletterSubscription.findMany({ where: { id: { in: ids } } });
+  return new Map(rows.map(row => [row.id, toNewsletterSubscriptionRecord(row)]));
 }
 
 /** 設定鎖與原子 SENDING 共用；等待鎖後再取時間核對測試證據。 */
@@ -60,27 +60,27 @@ export const newsletterBackfillBatchRepositoryPrisma: NewsletterBackfillBatchRep
       let included = 0;
       let cursor = "";
       for (;;) {
-        const members = await tx.newsletterBackfillPreviewMember.findMany({ where: { previewId: preview.id, subscriberId: { gt: cursor } }, orderBy: { subscriberId: "asc" }, take: PAGE_SIZE });
+        const members = await tx.newsletterBackfillPreviewMember.findMany({ where: { previewId: preview.id, subscriptionId: { gt: cursor } }, orderBy: { subscriptionId: "asc" }, take: PAGE_SIZE });
         if (!members.length) break;
-        const ids = members.map(member => member.subscriberId);
-        const records = await lockSubscriberPage(tx, ids);
+        const ids = members.map(member => member.subscriptionId);
+        const records = await lockSubscriptionPage(tx, ids);
         const jobs = await tx.newsletterDeliveryJob.findMany({
-          where: { subscriberId: { in: ids }, purpose: "confirmation" },
-          select: { subscriberId: true, requestId: true, initialKey: true, status: true, requestedAt: true, lastAttemptAt: true },
+          where: { subscriptionId: { in: ids }, purpose: "confirmation" },
+          select: { subscriptionId: true, requestId: true, initialKey: true, status: true, requestedAt: true, lastAttemptAt: true },
         });
         const requestedAt = input.clock();
         // 初次工作、待辦或冷卻中的同輪工作都不再重複建立，也不計入納入數。
         const blocked = new Set(jobs
           .filter(job => job.initialKey !== null || suppressNewDelivery(job, requestedAt))
-          .map(job => `${job.subscriberId}:${job.requestId}`));
+          .map(job => `${job.subscriptionId}:${job.requestId}`));
         const recipients = members.filter(member => {
-          const record = records.get(member.subscriberId);
-          return record && classifyBackfillSubscriber(record, { now: requestedAt, expectedRequestId: member.requestId,
-            hasPendingWork: blocked.has(`${member.subscriberId}:${member.requestId}`) }) === "ELIGIBLE";
+          const record = records.get(member.subscriptionId);
+          return record && classifyBackfillSubscription(record, { now: requestedAt, expectedRequestId: member.requestId,
+            hasPendingWork: blocked.has(`${member.subscriptionId}:${member.requestId}`) }) === "ELIGIBLE";
         });
         await enqueueInitialConfirmations(tx, { batchId: input.id, requestedAt, recipients });
         included += recipients.length;
-        cursor = members[members.length - 1].subscriberId;
+        cursor = members[members.length - 1].subscriptionId;
       }
       await requireReadiness(tx, input.fingerprint, input.clock);
       await tx.newsletterBackfillPreviewMember.deleteMany({ where: { previewId: preview.id } });
@@ -99,16 +99,16 @@ export const newsletterBackfillBatchRepositoryPrisma: NewsletterBackfillBatchRep
       const batch = await tx.newsletterBackfillBatch.findUnique({ where: { id: input.id } });
       if (!batch || batch.status === "CANCELLED" && input.action !== "cancel") throw new NewsletterBatchConflict();
       const now = input.clock();
-      // subscriber → job → batch 的固定順序；狀態改變仍在 HTTP 前重新核對。
+      // subscription → job → batch 的固定順序；狀態改變仍在 HTTP 前重新核對。
       if (input.action === "resume") {
-        const jobs = await tx.newsletterDeliveryJob.findMany({ where: { batchId: batch.id, status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] } }, orderBy: { subscriberId: "asc" } });
+        const jobs = await tx.newsletterDeliveryJob.findMany({ where: { batchId: batch.id, status: { in: ["QUEUED", "RETRYABLE", "UNKNOWN"] } }, orderBy: { subscriptionId: "asc" } });
         for (let offset = 0; offset < jobs.length; offset += PAGE_SIZE) {
           const page = jobs.slice(offset, offset + PAGE_SIZE);
-          const records = await lockSubscriberPage(tx, page.flatMap(job => job.subscriberId ?? []));
+          const records = await lockSubscriptionPage(tx, page.flatMap(job => job.subscriptionId ?? []));
           const ineligible = page.filter(job => {
-            if (!job.subscriberId) return false;
-            const record = records.get(job.subscriberId);
-            return !record || classifyBackfillSubscriber(record, { now: input.clock(), expectedRequestId: job.requestId ?? undefined, ownedInitialJobId: job.id, hasPendingWork: false }) !== "ELIGIBLE";
+            if (!job.subscriptionId) return false;
+            const record = records.get(job.subscriptionId);
+            return !record || classifyBackfillSubscription(record, { now: input.clock(), expectedRequestId: job.requestId ?? undefined, ownedInitialJobId: job.id, hasPendingWork: false }) !== "ELIGIBLE";
           });
           for (const uncertain of [false, true]) {
             const ids = ineligible.filter(job => job.uncertain === uncertain).map(job => job.id);

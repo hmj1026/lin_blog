@@ -26,7 +26,7 @@ export const newsletterBackfillRepositoryPrisma: NewsletterBackfillPreviewReposi
         // 待辦狀態清單須與 domain 的 UNFINISHED_DELIVERY_STATUSES 一致。
         // KEY SHARE 只防止候選在建立引用前被刪除；狀態轉移可照常進行，開始時再核對。
         const candidates = await tx.$queryRaw<BackfillCandidate[]>`
-          SELECT subscriber."id" AS "subscriberId", subscriber."requestId", subscriber."status", subscriber."requestedAt",
+          SELECT subscriber."id" AS "subscriptionId", subscriber."requestId", subscriber."status", subscriber."requestedAt",
             subscriber."requestRetentionDays" AS "retentionDays", subscriber."requestSource" AS "source", subscriber."requestNoticeVersion" AS "noticeVersion", subscriber."requestExpiresAt" AS "expiresAt",
             subscriber."requestFirstAcceptedAt" AS "firstAcceptedAt", subscriber."requestInitialDeliveryId" AS "initialDeliveryId",
             EXISTS (SELECT 1 FROM "NewsletterDeliveryJob" job WHERE job."subscriberId" = subscriber."id"
@@ -37,14 +37,14 @@ export const newsletterBackfillRepositoryPrisma: NewsletterBackfillPreviewReposi
           ORDER BY subscriber."id" LIMIT 500 FOR KEY SHARE OF subscriber
         `;
         if (!candidates.length) break;
-        const members: Array<{ previewId: string; subscriberId: string; requestId: string }> = [];
+        const members: Array<{ previewId: string; subscriptionId: string; requestId: string }> = [];
         for (const candidate of candidates) {
           const category = input.classify(candidate);
           counts[category]++;
-          if (category === "ELIGIBLE" && candidate.requestId) members.push({ previewId: input.id, subscriberId: candidate.subscriberId, requestId: candidate.requestId });
+          if (category === "ELIGIBLE" && candidate.requestId) members.push({ previewId: input.id, subscriptionId: candidate.subscriptionId, requestId: candidate.requestId });
         }
         if (members.length) await tx.newsletterBackfillPreviewMember.createMany({ data: members });
-        cursor = candidates[candidates.length - 1].subscriberId;
+        cursor = candidates[candidates.length - 1].subscriptionId;
       }
       return toSnapshot(await tx.newsletterBackfillPreview.update({ where: { id: input.id }, data: { counts } }));
     }, { isolationLevel: "RepeatableRead", timeout: 20_000 });

@@ -24,9 +24,9 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 import {
   createNewsletterUseCases,
 } from "./application/use-cases";
-import { subscriberWriteRepositoryPrisma } from "./infrastructure/prisma/subscriber-write.repository.prisma";
-import { subscriberListRepositoryPrisma } from "./infrastructure/prisma/subscriber-list.repository.prisma";
-import { subscriberRetentionRepositoryPrisma } from "./infrastructure/prisma/subscriber-retention.repository.prisma";
+import { newsletterSubscriptionWriteRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-write.repository.prisma";
+import { newsletterSubscriptionListRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-list.repository.prisma";
+import { newsletterSubscriptionRetentionRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-retention.repository.prisma";
 import { createRecaptchaVerifier } from "./infrastructure/captcha/recaptcha.adapter";
 import { resolveRecaptchaConfig } from "./infrastructure/captcha/config";
 import { createCaptchaTestDoubleVerifier, isCaptchaTestDoubleEnabled } from "./infrastructure/captcha/test-double";
@@ -133,9 +133,9 @@ const credentialService = createNewsletterCredentialService({
 });
 
 export const newsletterUseCases = createNewsletterUseCases({
-  writeRepo: subscriberWriteRepositoryPrisma,
-  listRepo: subscriberListRepositoryPrisma,
-  retentionRepo: subscriberRetentionRepositoryPrisma,
+  writeRepo: newsletterSubscriptionWriteRepositoryPrisma,
+  listRepo: newsletterSubscriptionListRepositoryPrisma,
+  retentionRepo: newsletterSubscriptionRetentionRepositoryPrisma,
   isDeliveryReady: async () => (await resolveCurrentAcquisitionRuntime()).email.available,
   captchaVerifier: { verify: (token, context) => getCaptchaVerifier().verify(token, context) },
   rateLimiter: { check: (sourceKey) => getRateLimiter().check(sourceKey) },

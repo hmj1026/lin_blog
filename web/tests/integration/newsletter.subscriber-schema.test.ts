@@ -110,13 +110,13 @@ describe("Subscriber lifecycle table DB contract", () => {
   });
 
   it("accepts an Email-only pending row and rejects a duplicate normalized Email", async () => {
-    await prisma.subscriber.create({ data: { email: "dup@example.com" } });
+    await prisma.newsletterSubscription.create({ data: { email: "dup@example.com" } });
 
     await expect(
-      prisma.subscriber.create({ data: { email: "dup@example.com" } })
+      prisma.newsletterSubscription.create({ data: { email: "dup@example.com" } })
     ).rejects.toThrow();
     await expect(
-      prisma.subscriber.findUnique({ where: { email: "dup@example.com" } })
+      prisma.newsletterSubscription.findUnique({ where: { email: "dup@example.com" } })
     ).resolves.toMatchObject({ name: null, status: "PENDING" });
   });
 });

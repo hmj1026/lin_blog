@@ -17,7 +17,7 @@ test.describe("Newsletter without email transport", () => {
     await prisma.siteSetting.update({ where: { key: "default" }, data: { showNewsletter: true, newsletterEmailEnabled: false, newsletterRetentionDays: 180 } });
   });
   test.afterAll(async () => {
-    await prisma.subscriber.deleteMany({ where: { email } });
+    await prisma.newsletterSubscription.deleteMany({ where: { email } });
     if (original) await prisma.siteSetting.update({ where: { key: "default" }, data: original });
     await prisma.$disconnect();
   });
@@ -30,7 +30,7 @@ test.describe("Newsletter without email transport", () => {
     await form.getByTestId("recaptcha-stub-token-e2e-pass").click();
     await form.getByRole("button", { name: "訂閱電子報" }).click();
     await expect(form.getByRole("status")).toHaveText(/日後.*確認/);
-    const saved = await prisma.subscriber.findUniqueOrThrow({ where: { email } });
+    const saved = await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email } });
     expect(saved).toMatchObject({ status: "PENDING", requestSource: "DEFERRED", requestRetentionDays: 180, confirmationTokenHash: null });
     await gotoSettled(page, "/privacy");
     await expect(page.getByRole("link", { name: "聯絡本站", exact: true })).toHaveAttribute("href", "/#footer-contact");
@@ -49,7 +49,7 @@ test.describe("Newsletter without email transport", () => {
     await expect(page.getByRole("region", { name: "Newsletter 訂閱" })).toContainText("365 天");
     await gotoSettled(page, "/privacy");
     await expect(page.locator("article")).toContainText("目前最多保存 365 天");
-    expect((await prisma.subscriber.findUniqueOrThrow({ where: { email } })).requestRetentionDays).toBe(180);
+    expect((await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email } })).requestRetentionDays).toBe(180);
     await gotoSettled(page, "/admin/posts");
     await expect(page.getByRole("heading", { name: /文章/ }).first()).toBeVisible();
   });

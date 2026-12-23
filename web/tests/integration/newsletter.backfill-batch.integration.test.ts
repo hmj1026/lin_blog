@@ -1,4 +1,4 @@
-import { subscriberRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-retention.repository.prisma";
+import { newsletterSubscriptionRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-retention.repository.prisma";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
@@ -30,7 +30,7 @@ describe("Manual backfill batches", () => {
     });
     await admin.requestTest();
     await stack.worker.run();
-    await prisma.subscriber.createMany({ data: Array.from({ length: count }, (_, i) => ({ id: `deferred-${i}`, email: `deferred-${i}@example.test`, requestedAt: NOW,
+    await prisma.newsletterSubscription.createMany({ data: Array.from({ length: count }, (_, i) => ({ id: `deferred-${i}`, email: `deferred-${i}@example.test`, requestedAt: NOW,
       requestId: `round-${i}`, requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION, requestRetentionDays: 180,
       requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000),
     })) });
@@ -52,14 +52,14 @@ describe("Manual backfill batches", () => {
     const { batches, previews } = await setup(3_001);
     const batch = await batches.start({ previewId: (await previews.create()).id, actorId: "admin" });
     expect(batch).toMatchObject({ included: 3_001, skipped: 0 });
-    const jobs = await prisma.newsletterDeliveryJob.findMany({ where: { batchId: batch.id }, include: { subscriber: true } });
-    expect(new Set(jobs.map(job => job.subscriberId)).size).toBe(3_001);
-    expect(jobs.every(job => job.subscriber?.requestInitialDeliveryId === job.id && job.requestId === job.subscriber.requestId)).toBe(true);
+    const jobs = await prisma.newsletterDeliveryJob.findMany({ where: { batchId: batch.id }, include: { subscription: true } });
+    expect(new Set(jobs.map(job => job.subscriptionId)).size).toBe(3_001);
+    expect(jobs.every(job => job.subscription?.requestInitialDeliveryId === job.id && job.requestId === job.subscription.requestId)).toBe(true);
 
     await batches.control({ id: batch.id, action: "pause", actorId: "admin" });
     const [expired, uncertain] = jobs;
     await prisma.newsletterDeliveryJob.update({ where: { id: uncertain.id }, data: { status: "UNKNOWN", uncertain: true } });
-    await prisma.subscriber.updateMany({ where: { id: { in: [expired.subscriberId!, uncertain.subscriberId!] } }, data: { status: "UNSUBSCRIBED" } });
+    await prisma.newsletterSubscription.updateMany({ where: { id: { in: [expired.subscriptionId!, uncertain.subscriptionId!] } }, data: { status: "UNSUBSCRIBED" } });
     const resumed = await batches.control({ id: batch.id, action: "resume", actorId: "admin" });
     expect(resumed.counts).toMatchObject({ QUEUED: 2_999, EXPIRED: 1, UNKNOWN: 1 });
   }, 60_000);
@@ -101,7 +101,7 @@ describe("Manual backfill batches", () => {
     } });
     await worker.worker.run();
     expect((await batches.get(batch.id)).counts).toMatchObject({ ACCEPTED: 1, CANCELLED: 2 });
-    expect(await prisma.subscriber.count({ where: { status: "PENDING" } })).toBe(3);
+    expect(await prisma.newsletterSubscription.count({ where: { status: "PENDING" } })).toBe(3);
   });
 
   it("removes preview recipient references after the jobs take ownership of the fixed scope", async () => {
@@ -145,16 +145,16 @@ describe("Manual backfill batches", () => {
     setNow(later);
     await Promise.all([
       batches.control({ id: batch.id, action: "pause", actorId: "admin" }),
-      subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: later, take: 500 }),
+      newsletterSubscriptionRetentionRepositoryPrisma.purgeExpiredPending({ now: later, take: 500 }),
       newsletterDeliveryRepositoryPrisma.purgeDeliveryMetadata({ now: later, take: 500 }),
     ]);
     expect((await batches.get(batch.id)).counts).toMatchObject({ FAILED: 1, EXPIRED: 2 });
-    expect(await prisma.subscriber.count()).toBe(0);
+    expect(await prisma.newsletterSubscription.count()).toBe(0);
   });
 
   it("withdraws an unsent claim if the 24-hour remaining-time boundary passes before HTTP", async () => {
     const { batches, previews } = await setup(1);
-    await prisma.subscriber.update({ where: { id: "deferred-0" }, data: { requestExpiresAt: new Date(NOW.getTime() + 86_400_000 + 2_000) } });
+    await prisma.newsletterSubscription.update({ where: { id: "deferred-0" }, data: { requestExpiresAt: new Date(NOW.getTime() + 86_400_000 + 2_000) } });
     const batch = await batches.start({ previewId: (await previews.create()).id, actorId: "admin" });
     const stack = newsletterIntegrationStack({ repo: { ...newsletterDeliveryRepositoryPrisma, async startNext(input) {
       const claim = await newsletterDeliveryRepositoryPrisma.startNext(input);
@@ -164,7 +164,7 @@ describe("Manual backfill batches", () => {
     await stack.worker.run();
     expect(stack.messages).toHaveLength(0);
     expect((await batches.get(batch.id)).counts.ACCEPTED).toBe(0);
-    expect(await prisma.subscriber.findUnique({ where: { id: "deferred-0" } })).toMatchObject({ confirmationTokenHash: null });
+    expect(await prisma.newsletterSubscription.findUnique({ where: { id: "deferred-0" } })).toMatchObject({ confirmationTokenHash: null });
   });
 
   it("starts a fixed snapshot once under concurrent starts and a reader request", async () => {
@@ -175,7 +175,7 @@ describe("Manual backfill batches", () => {
     expect(first.id).toBe(second.id);
     expect(await prisma.newsletterBackfillBatch.count()).toBe(1);
     expect(await prisma.newsletterDeliveryJob.count({ where: { purpose: "confirmation" } })).toBe(3);
-    expect(await prisma.subscriber.count({ where: { confirmationTokenHash: { not: null } } })).toBe(0);
+    expect(await prisma.newsletterSubscription.count({ where: { confirmationTokenHash: { not: null } } })).toBe(0);
   });
 
   it("respects two remaining daily slots, prioritizes online mail, and continues tomorrow", async () => {
@@ -198,7 +198,7 @@ describe("Manual backfill batches", () => {
     await batches.control({ id: batch.id, action: "pause", actorId: "admin" });
     await stack.worker.run();
     expect(stack.messages).toHaveLength(1);
-    expect(await prisma.subscriber.count({ where: { status: "PENDING" } })).toBe(3);
+    expect(await prisma.newsletterSubscription.count({ where: { status: "PENDING" } })).toBe(3);
     setNow(new Date(NOW.getTime() + 86_400_000));
     await expect(batches.control({ id: batch.id, action: "resume", actorId: "admin" })).rejects.toThrow();
     await batches.control({ id: batch.id, action: "cancel", actorId: "admin" });
@@ -208,13 +208,13 @@ describe("Manual backfill batches", () => {
   it("rechecks changed rounds and preserves aggregate progress after subscriber deletion", async () => {
     const { batches, previews, stack } = await setup();
     const preview = await previews.create();
-    await prisma.subscriber.update({ where: { id: "deferred-0" }, data: { status: "UNSUBSCRIBED" } });
+    await prisma.newsletterSubscription.update({ where: { id: "deferred-0" }, data: { status: "UNSUBSCRIBED" } });
     const batch = await batches.start({ previewId: preview.id, actorId: "admin" });
     expect(batch.included).toBe(2);
     expect(batch.skipped).toBe(1);
-    await prisma.subscriber.update({ where: { id: "deferred-1" }, data: { requestExpiresAt: new Date(NOW.getTime() + 3_600_000) } });
+    await prisma.newsletterSubscription.update({ where: { id: "deferred-1" }, data: { requestExpiresAt: new Date(NOW.getTime() + 3_600_000) } });
     await stack.worker.run();
-    await prisma.subscriber.deleteMany();
+    await prisma.newsletterSubscription.deleteMany();
     expect((await batches.get(batch.id)).counts).toMatchObject({ ACCEPTED: 1, EXPIRED: 1 });
     expect(await prisma.newsletterBackfillPreviewMember.count()).toBe(0);
   });

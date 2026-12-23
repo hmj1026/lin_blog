@@ -65,13 +65,13 @@ describe("Newsletter administrator delivery", () => {
     });
     const jobs = await Promise.all([admin.requestTest(), admin.requestTest()]);
     expect(jobs[0].id).toBe(jobs[1].id);
-    expect(await prisma.subscriber.count()).toBe(0);
+    expect(await prisma.newsletterSubscription.count()).toBe(0);
     expect((await admin.getStatus()).ready).toBe(false);
     const stack = newsletterIntegrationStack({ testRecipient: "fixed-admin@example.test" });
     expect((await stack.worker.run()).accepted).toBe(1);
     expect(stack.messages[0].message.to).toBe("fixed-admin@example.test");
     expect(stack.messages[0].message.html).not.toContain("/newsletter/confirm");
-    expect(await prisma.subscriber.count()).toBe(0);
+    expect(await prisma.newsletterSubscription.count()).toBe(0);
     expect((await admin.getStatus()).ready).toBe(true);
   });
 });

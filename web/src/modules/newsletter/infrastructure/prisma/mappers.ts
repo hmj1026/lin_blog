@@ -1,15 +1,15 @@
 /**
- * Prisma `Subscriber` row 與 application aggregate 之間的唯一映射。
+ * Prisma `NewsletterSubscription` row 與 application aggregate 之間的唯一映射。
  * Credential 只包含 hash 與重建中繼資料，opaque token 永不進入此邊界。
  */
 import type {
   NewsletterCredential,
-  SubscriberRecord,
+  NewsletterSubscriptionRecord,
 } from "../../application/ports";
-import type { SubscriberStatus } from "../../domain";
+import type { NewsletterSubscriptionStatus } from "../../domain";
 
-/** Prisma read path 使用的完整 Subscriber aggregate 欄位白名單。 */
-export const subscriberRecordSelect = {
+/** Prisma read path 使用的完整 NewsletterSubscription aggregate 欄位白名單。 */
+export const newsletterSubscriptionRecordSelect = {
   id: true,
   name: true,
   email: true,
@@ -39,11 +39,11 @@ export const subscriberRecordSelect = {
   createdAt: true,
 } as const;
 
-type SubscriberRow = {
+type NewsletterSubscriptionRow = {
   id: string;
   name: string | null;
   email: string;
-  status: SubscriberStatus;
+  status: NewsletterSubscriptionStatus;
   requestedAt: Date;
   requestId?: string | null;
   requestSource?: string | null;
@@ -97,7 +97,7 @@ function toCredential(
 }
 
 /** 將新版輪次欄位轉成完整快照；legacy 保持無資格。 */
-function toSubscriptionRequest(row: SubscriberRow): SubscriberRecord["request"] {
+function toSubscriptionRequest(row: NewsletterSubscriptionRow): NewsletterSubscriptionRecord["request"] {
   if (!row.requestId) return null;
   if ((row.requestSource !== "DEFERRED" && row.requestSource !== "ONLINE") ||
       !row.requestNoticeVersion || !row.requestRetentionDays || !row.requestExpiresAt) {
@@ -111,8 +111,8 @@ function toSubscriptionRequest(row: SubscriberRow): SubscriberRecord["request"] 
   };
 }
 
-/** 將 Prisma Subscriber row 轉成 application aggregate。 */
-export function toSubscriberRecord(row: SubscriberRow): SubscriberRecord {
+/** 將 Prisma NewsletterSubscription row 轉成 application aggregate。 */
+export function toNewsletterSubscriptionRecord(row: NewsletterSubscriptionRow): NewsletterSubscriptionRecord {
   return {
     id: row.id,
     request: toSubscriptionRequest(row),
@@ -143,7 +143,7 @@ export function toSubscriberRecord(row: SubscriberRow): SubscriberRecord {
 }
 
 /** 將 application aggregate 攤平成 Prisma create/update 的安全資料。 */
-export function toSubscriberPersistenceData(record: SubscriberRecord) {
+export function toNewsletterSubscriptionPersistenceData(record: NewsletterSubscriptionRecord) {
   return {
     requestId: record.request?.id ?? null,
     requestSource: record.request?.source ?? null,

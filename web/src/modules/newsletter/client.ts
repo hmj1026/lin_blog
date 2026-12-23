@@ -35,4 +35,4 @@ export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_
 
 export { validateNewsletterBudgets } from "./domain/delivery-policy";
 
-export { DEFAULT_SUBSCRIBER_PAGE_SIZE } from "./application/subscriber-query-actions";
+export { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE as DEFAULT_SUBSCRIBER_PAGE_SIZE } from "./application/newsletter-subscription-query-actions";

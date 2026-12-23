@@ -9,7 +9,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/modules/newsletter/infrastructure/prisma/delivery-locks", () => ({ lockState: vi.fn(async () => ({})) }));
 
 import { lockState } from "@/modules/newsletter/infrastructure/prisma/delivery-locks";
-import { subscriberRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-retention.repository.prisma";
+import { newsletterSubscriptionRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-retention.repository.prisma";
 
 describe("subscriberRetentionRepositoryPrisma", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -19,7 +19,7 @@ describe("subscriberRetentionRepositoryPrisma", () => {
     const now = new Date("2026-08-06T00:00:00.000Z");
 
     await expect(
-      subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now, take: 100 })
+      newsletterSubscriptionRetentionRepositoryPrisma.purgeExpiredPending({ now, take: 100 })
     ).resolves.toBe(2);
 
     expect(lockState).toHaveBeenCalledOnce();
@@ -41,7 +41,7 @@ describe("subscriberRetentionRepositoryPrisma", () => {
     const expiredBefore = new Date("2026-09-05T00:00:00.000Z");
 
     await expect(
-      subscriberRetentionRepositoryPrisma.clearExpiredCredentials({ expiredBefore, take: 50 })
+      newsletterSubscriptionRetentionRepositoryPrisma.clearExpiredCredentials({ expiredBefore, take: 50 })
     ).resolves.toBe(1);
 
     const sql = (queryRaw.mock.calls[0][0] as readonly string[]).join("?");
@@ -57,7 +57,7 @@ describe("subscriberRetentionRepositoryPrisma", () => {
     queryRaw.mockRejectedValue(new Error("cleanup failed"));
 
     await expect(
-      subscriberRetentionRepositoryPrisma.purgeExpiredPending({
+      newsletterSubscriptionRetentionRepositoryPrisma.purgeExpiredPending({
         now: new Date(),
         take: 10,
       })

@@ -63,7 +63,7 @@ test.describe("admin-subscribers", () => {
       { name: null, email: unsubscribedEmail, status: "UNSUBSCRIBED" as const, lastUnsubscribedAt: now },
     ];
     for (const row of rows) {
-      await prisma.subscriber.create({ data: row });
+      await prisma.newsletterSubscription.create({ data: row });
       seededEmails.push(row.email);
     }
 
@@ -84,7 +84,7 @@ test.describe("admin-subscribers", () => {
   });
 
   test.afterAll(async ({ browser }) => {
-    await prisma.subscriber.deleteMany({ where: { email: { in: seededEmails } } });
+    await prisma.newsletterSubscription.deleteMany({ where: { email: { in: seededEmails } } });
     await prisma.$disconnect();
 
     if (editorUserId) {
@@ -109,7 +109,7 @@ test.describe("admin-subscribers", () => {
       try {
         await prisma.siteSetting.update({ where: { key: "default" }, data: { showNewsletter: true, newsletterEmailEnabled: false } });
         expect((await page.request.post("/api/newsletter/subscribe", { data: { email, captchaToken: "e2e-pass" } })).status()).toBe(202);
-        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "PENDING", requestSource: "DEFERRED", confirmationTokenHash: null });
+        expect(await prisma.newsletterSubscription.findUnique({ where: { email } })).toMatchObject({ status: "PENDING", requestSource: "DEFERRED", confirmationTokenHash: null });
         expect((await page.request.patch("/api/admin/subscribers/settings", { headers: { Origin: "http://localhost:3000" }, data: { newsletterEmailEnabled: true } })).ok()).toBeTruthy();
         await gotoSettled(page, "/admin/subscribers");
         const testPanel = page.getByRole("region", { name: "管理者寄信測試" });
@@ -129,7 +129,7 @@ test.describe("admin-subscribers", () => {
         expect((await cron()).ok()).toBeTruthy();
         await batches.getByRole("button", { name: "重新整理批次進度" }).click();
         await expect(batches.getByText(/處理完成/)).toBeVisible();
-        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "PENDING" });
+        expect(await prisma.newsletterSubscription.findUnique({ where: { email } })).toMatchObject({ status: "PENDING" });
         await gotoSettled(page, `/newsletter/confirm#${capturedNewsletterToken(email, "confirm")}`);
         await page.getByRole("button", { name: "確認訂閱" }).click();
         await expect(page.getByRole("main").getByRole("status")).toContainText("訂閱已確認");
@@ -139,9 +139,9 @@ test.describe("admin-subscribers", () => {
         await page.getByRole("button", { name: "取消訂閱" }).click();
         await page.getByRole("button", { name: "確認取消訂閱" }).click();
         await expect(page.getByText(/已取消訂閱/)).toBeVisible();
-        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "UNSUBSCRIBED" });
+        expect(await prisma.newsletterSubscription.findUnique({ where: { email } })).toMatchObject({ status: "UNSUBSCRIBED" });
       } finally {
-        await prisma.subscriber.deleteMany({ where: { email } });
+        await prisma.newsletterSubscription.deleteMany({ where: { email } });
         if (batchId) await prisma.newsletterBackfillBatch.deleteMany({ where: { id: batchId } });
         if (previewId) await prisma.newsletterBackfillPreview.deleteMany({ where: { id: previewId } });
         if (testId) await prisma.newsletterDeliveryJob.deleteMany({ where: { id: testId } });
@@ -152,7 +152,7 @@ test.describe("admin-subscribers", () => {
     test("延後確認預覽固定候選且不產生寄送工作", async ({ page }) => {
       const id = `e2e-preview-${runId}`;
       const now = new Date();
-      await prisma.subscriber.create({ data: { id, email: `${id}@example.test`, status: "PENDING", requestedAt: now,
+      await prisma.newsletterSubscription.create({ data: { id, email: `${id}@example.test`, status: "PENDING", requestedAt: now,
         requestId: `${id}-round`, requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION,
         requestRetentionDays: 180, requestExpiresAt: new Date(now.getTime() + 180 * 86_400_000),
       } });
@@ -166,11 +166,11 @@ test.describe("admin-subscribers", () => {
         previewId = result.data.id;
         await expect(panel.getByText("合格申請")).toBeVisible();
         await expect(panel.getByText(/不保證完成日期/)).toBeVisible();
-        expect(await prisma.newsletterBackfillPreviewMember.count({ where: { previewId, subscriberId: id, requestId: `${id}-round` } })).toBe(1);
-        expect(await prisma.newsletterDeliveryJob.count({ where: { subscriberId: id } })).toBe(0);
-        expect(await prisma.subscriber.findUnique({ where: { id } })).toMatchObject({ confirmationTokenHash: null, requestInitialDeliveryId: null });
+        expect(await prisma.newsletterBackfillPreviewMember.count({ where: { previewId, subscriptionId: id, requestId: `${id}-round` } })).toBe(1);
+        expect(await prisma.newsletterDeliveryJob.count({ where: { subscriptionId: id } })).toBe(0);
+        expect(await prisma.newsletterSubscription.findUnique({ where: { id } })).toMatchObject({ confirmationTokenHash: null, requestInitialDeliveryId: null });
       } finally {
-        await prisma.subscriber.deleteMany({ where: { id } });
+        await prisma.newsletterSubscription.deleteMany({ where: { id } });
         if (previewId) await prisma.newsletterBackfillPreview.deleteMany({ where: { id: previewId } });
       }
     });

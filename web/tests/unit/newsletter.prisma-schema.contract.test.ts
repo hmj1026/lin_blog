@@ -16,12 +16,18 @@ function modelBody(name: string): string {
 }
 
 describe("Newsletter Prisma schema contract", () => {
-  it("defines the complete Subscriber lifecycle and nullable optional name", () => {
-    const subscriber = modelBody("Subscriber");
+  it("訂閱關係保留生命週期、可空姓名與實體名稱", () => {
+    const subscriber = modelBody("NewsletterSubscription");
 
-    expect(schema).toMatch(/enum SubscriberStatus\s*\{[\s\S]*PENDING[\s\S]*CONFIRMED[\s\S]*UNSUBSCRIBED/);
+    expect(schema).toMatch(/enum NewsletterSubscriptionStatus\s*\{[\s\S]*PENDING[\s\S]*CONFIRMED[\s\S]*UNSUBSCRIBED/);
+    expect(subscriber).toContain('@@map("Subscriber")');
+    expect(schema).toMatch(/enum NewsletterSubscriptionStatus\s*\{[^}]*@@map\("SubscriberStatus"\)/);
+    for (const model of ["NewsletterDeliveryJob", "NewsletterBackfillPreviewMember"]) {
+      expect(modelBody(model)).toMatch(/subscriptionId\s+String\??\s+@map\("subscriberId"\)/);
+      expect(modelBody(model)).toMatch(/subscription\s+NewsletterSubscription\??\s+@relation\(fields: \[subscriptionId\]/);
+    }
     expect(subscriber).toMatch(/name\s+String\?/);
-    expect(subscriber).toMatch(/status\s+SubscriberStatus\s+@default\(PENDING\)/);
+    expect(subscriber).toMatch(/status\s+NewsletterSubscriptionStatus\s+@default\(PENDING\)/);
     expect(subscriber).toMatch(/requestedAt\s+DateTime\s+@default\(now\(\)\)/);
     expect(subscriber).toMatch(/confirmedAt\s+DateTime\?/);
     expect(subscriber).toMatch(/lastUnsubscribedAt\s+DateTime\?/);
@@ -29,7 +35,7 @@ describe("Newsletter Prisma schema contract", () => {
   });
 
   it("stores only rebuild metadata and hashes for both credential purposes", () => {
-    const subscriber = modelBody("Subscriber");
+    const subscriber = modelBody("NewsletterSubscription");
 
     for (const purpose of ["confirmation", "management"] as const) {
       expect(subscriber).toMatch(new RegExp(`${purpose}TokenHash\\s+String\\?\\s+@unique`));
@@ -43,7 +49,7 @@ describe("Newsletter Prisma schema contract", () => {
   });
 
   it("declares lifecycle and retention query indexes", () => {
-    const subscriber = modelBody("Subscriber");
+    const subscriber = modelBody("NewsletterSubscription");
 
     expect(subscriber).toContain("@@index([status, requestedAt])");
     expect(subscriber).toContain("@@index([status, confirmedAt])");

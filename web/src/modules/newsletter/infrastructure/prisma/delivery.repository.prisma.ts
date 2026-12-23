@@ -8,15 +8,15 @@ import { prisma } from "@/lib/db";
 import type { NewsletterDeliveryRepository } from "../../application/delivery-ports";
 import { DELIVERY_INTERVAL_MS, DELIVERY_TIMEOUT_MS, DELIVERY_RETRY_WINDOW_MS, UNFINISHED_DELIVERY_STATUSES, nextDeliveryRetry, deliveryQuotaPeriods } from "../../domain/delivery-policy";
 import { getPendingRequestDeadline, REQUEST_DAY_MS } from "../../domain/request-policy";
-import { lockDeliveryJob, lockState, lockSubscriber } from "./delivery-locks";
-import { toSubscriberRecord } from "./mappers";
+import { lockDeliveryJob, lockState, lockSubscription } from "./delivery-locks";
+import { toNewsletterSubscriptionRecord } from "./mappers";
 import type { NewsletterCredential } from "../../application/ports";
 
 /** 交易完成前已無剩餘寄送時間；拋出後整筆準備／配額回滾。 */
 class DeliveryBudgetEnded extends Error {}
 
 /** 同一用途的憑證寫入及未發送回滾共用 mapping。 */
-function credentialData(purpose: string, credential: NewsletterCredential | null): Prisma.SubscriberUpdateInput {
+function credentialData(purpose: string, credential: NewsletterCredential | null): Prisma.NewsletterSubscriptionUpdateInput {
   return purpose === "confirmation" ? {
     confirmationTokenHash: credential?.tokenHash ?? null, confirmationNonce: credential?.nonce ?? null, confirmationIssuedAt: credential?.issuedAt ?? null,
     confirmationExpiresAt: credential?.expiresAt ?? null, confirmationDeliveryRequestedAt: credential?.deliveryRequestedAt ?? null,
@@ -45,20 +45,20 @@ async function releaseQuota(tx: Prisma.TransactionClient, reservedAt: Date, back
   await tx.newsletterQuotaPeriod.updateMany({ where: { id: { in: [period.day, period.month, ...(backfill ? [`backfill:${period.day}`] : [])] }, used: { gt: 0 } }, data: { used: { decrement: 1 } } });
 }
 
-/** 呼叫端持有 Subscriber 鎖時，僅第一次可能接受會收緊同一申請輪次的期限。 */
+/** 呼叫端持有 NewsletterSubscription 鎖時，僅第一次可能接受會收緊同一申請輪次的期限。 */
 async function recordFirstPossibleAcceptance(tx: Prisma.TransactionClient, input: {
-  subscriberId: string | null;
+  subscriptionId: string | null;
   requestId: string | null;
   firstPossibleAcceptanceAt: Date | null;
 }): Promise<void> {
-  if (!input.subscriberId || !input.requestId || !input.firstPossibleAcceptanceAt) return;
-  const subscriber = await tx.subscriber.findUnique({ where: { id: input.subscriberId } });
-  if (!subscriber || subscriber.status !== "PENDING" || subscriber.requestId !== input.requestId
-    || !subscriber.requestExpiresAt || subscriber.requestFirstAcceptedAt) return;
-  await tx.subscriber.update({ where: { id: subscriber.id }, data: {
+  if (!input.subscriptionId || !input.requestId || !input.firstPossibleAcceptanceAt) return;
+  const subscription = await tx.newsletterSubscription.findUnique({ where: { id: input.subscriptionId } });
+  if (!subscription || subscription.status !== "PENDING" || subscription.requestId !== input.requestId
+    || !subscription.requestExpiresAt || subscription.requestFirstAcceptedAt) return;
+  await tx.newsletterSubscription.update({ where: { id: subscription.id }, data: {
     requestFirstAcceptedAt: input.firstPossibleAcceptanceAt,
-    requestExpiresAt: getPendingRequestDeadline({ requestedAt: subscriber.requestedAt, request: {
-      expiresAt: subscriber.requestExpiresAt,
+    requestExpiresAt: getPendingRequestDeadline({ requestedAt: subscription.requestedAt, request: {
+      expiresAt: subscription.requestExpiresAt,
       firstAcceptedAt: input.firstPossibleAcceptanceAt,
     } }),
   } });
@@ -78,10 +78,10 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       if (state.leaseOwner && state.leaseExpiresAt && state.leaseExpiresAt > input.now) return false;
       const abandoned = await tx.newsletterDeliveryJob.findMany({ where: { status: "SENDING", leaseExpiresAt: { lte: input.now } } });
       for (const job of abandoned) {
-        if (job.subscriberId) await lockSubscriber(tx, job.subscriberId);
+        if (job.subscriptionId) await lockSubscription(tx, job.subscriptionId);
         await lockDeliveryJob(tx, job.id);
         await recordFirstPossibleAcceptance(tx, {
-          subscriberId: job.subscriberId,
+          subscriptionId: job.subscriptionId,
           requestId: job.requestId,
           firstPossibleAcceptanceAt: job.purpose === "confirmation" ? job.firstAttemptAt : null,
         });
@@ -121,20 +121,20 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         const batch = await tx.newsletterBackfillBatch.findUniqueOrThrow({ where: { id: candidate.batchId } });
         if (batch.configurationFingerprint !== input.fingerprint) {
           await tx.newsletterBackfillBatch.update({ where: { id: batch.id }, data: { status: "PAUSED", pauseCode: "CONFIGURATION_CHANGED", updatedAt: now } });
-          return { kind: "skipped" }; // 取得 batch 鎖後立即結束，不再反向等待 Subscriber/job。
+          return { kind: "skipped" }; // 取得 batch 鎖後立即結束，不再反向等待 NewsletterSubscription/job。
         }
       }
-      if (candidate.subscriberId) {
-        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriberId} FOR UPDATE SKIP LOCKED`;
+      if (candidate.subscriptionId) {
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "Subscriber" WHERE "id" = ${candidate.subscriptionId} FOR UPDATE SKIP LOCKED`;
         if (!locked.length) return { kind: "skipped" };
       }
-      const subscriber = candidate.subscriberId ? await tx.subscriber.findUniqueOrThrow({ where: { id: candidate.subscriberId } }) : null;
+      const subscription = candidate.subscriptionId ? await tx.newsletterSubscription.findUniqueOrThrow({ where: { id: candidate.subscriptionId } }) : null;
       await lockDeliveryJob(tx, candidate.id);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: candidate.id } });
       if (!job || !["QUEUED", "RETRYABLE", "UNKNOWN"].includes(job.status)) return { kind: "skipped" };
       now = input.clock();
       if (now.getTime() > input.deadline.getTime() - DELIVERY_TIMEOUT_MS || state.leaseExpiresAt <= now) return { kind: "idle", reason: "RUN_BUDGET" };
-      const record = subscriber ? toSubscriberRecord(subscriber) : null;
+      const record = subscription ? toNewsletterSubscriptionRecord(subscription) : null;
       const prepared = input.prepare(job, record, now);
       if (prepared.kind === "cancel") {
         await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
@@ -156,7 +156,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         if (quotaError) return { kind: "idle", reason: quotaError };
       }
       const credential = prepared.credential;
-      if (subscriber && credential) await tx.subscriber.update({ where: { id: subscriber.id }, data: credentialData(job.purpose, credential) });
+      if (subscription && credential) await tx.newsletterSubscription.update({ where: { id: subscription.id }, data: credentialData(job.purpose, credential) });
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
         status: "SENDING", attempts: { increment: 1 }, firstAttemptAt: job.firstAttemptAt ?? now, lastAttemptAt: now,
         leaseOwner: input.owner, leaseExpiresAt: state.leaseExpiresAt,
@@ -184,17 +184,17 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await lockState(tx);
       const candidate = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!candidate) return;
-      if (candidate.subscriberId) await lockSubscriber(tx, candidate.subscriberId);
+      if (candidate.subscriptionId) await lockSubscription(tx, candidate.subscriptionId);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.status !== "SENDING" || job.leaseOwner !== input.owner || job.attempts !== input.previousJob.attempts + 1) return;
       if (job.quotaReservedAt && !input.previousJob.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt, Boolean(job.batchId));
-      const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
-      const sameRound = subscriber?.requestId === job.requestId && (job.purpose === "confirmation"
-        ? subscriber?.status === "PENDING"
-        : subscriber?.status === "CONFIRMED" && subscriber.confirmedAt?.getTime() === job.confirmedAt?.getTime());
-      const currentHash = job.purpose === "confirmation" ? subscriber?.confirmationTokenHash : subscriber?.managementTokenHash;
+      const subscription = job.subscriptionId ? await tx.newsletterSubscription.findUnique({ where: { id: job.subscriptionId } }) : null;
+      const sameRound = subscription?.requestId === job.requestId && (job.purpose === "confirmation"
+        ? subscription?.status === "PENDING"
+        : subscription?.status === "CONFIRMED" && subscription.confirmedAt?.getTime() === job.confirmedAt?.getTime());
+      const currentHash = job.purpose === "confirmation" ? subscription?.confirmationTokenHash : subscription?.managementTokenHash;
       const canRestore = job.purpose === "test" || sameRound && currentHash === job.credentialTokenHash;
-      if (canRestore && job.subscriberId) await tx.subscriber.update({ where: { id: job.subscriberId }, data: credentialData(job.purpose, input.previousCredential) });
+      if (canRestore && job.subscriptionId) await tx.newsletterSubscription.update({ where: { id: job.subscriptionId }, data: credentialData(job.purpose, input.previousCredential) });
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: {
         status: canRestore ? input.previousJob.status : job.uncertain ? "UNKNOWN" : "CANCELLED",
         completedAt: canRestore || job.uncertain ? null : input.now, errorCode: canRestore ? input.previousJob.errorCode : "REQUEST_CHANGED",
@@ -215,7 +215,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       } });
       const candidate = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!candidate) return; // 已在傳輸中被 retention 一併清除；aggregate 預留仍保留。
-      if (candidate.subscriberId) await lockSubscriber(tx, candidate.subscriberId);
+      if (candidate.subscriptionId) await lockSubscription(tx, candidate.subscriptionId);
       await lockDeliveryJob(tx, input.jobId);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.jobId } });
       if (!job || job.leaseOwner !== input.owner || job.status !== "SENDING") return;
@@ -223,7 +223,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       if (shouldReleaseQuota && job.quotaReservedAt) await releaseQuota(tx, job.quotaReservedAt, Boolean(job.batchId));
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { ...outcome, leaseOwner: null, leaseExpiresAt: null } });
       await recordFirstPossibleAcceptance(tx, {
-        subscriberId: job.subscriberId,
+        subscriptionId: job.subscriptionId,
         requestId: job.requestId,
         firstPossibleAcceptanceAt: job.purpose === "confirmation" ? firstPossibleAcceptanceAt : null,
       });
@@ -264,9 +264,9 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
 
   async listRecoveryCandidates(take) {
     const jobs = await prisma.newsletterDeliveryJob.findMany({ where: { status: { in: ["UNKNOWN", "RETRYABLE", "FAILED"] } },
-      take: Math.max(1, Math.min(50, take)), orderBy: [{ requestedAt: "asc" }, { id: "asc" }], include: { subscriber: true },
+      take: Math.max(1, Math.min(50, take)), orderBy: [{ requestedAt: "asc" }, { id: "asc" }], include: { subscription: true },
     });
-    return jobs.map(({ subscriber, ...job }) => ({ job, subscriber: subscriber ? toSubscriberRecord(subscriber) : null }));
+    return jobs.map(({ subscription, ...job }) => ({ job, subscription: subscription ? toNewsletterSubscriptionRecord(subscription) : null }));
   },
 
   async operateDelivery(input) {
@@ -274,7 +274,7 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
       await lockState(tx);
       const candidate = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.id } });
       if (!candidate) throw new NewsletterRecoveryConflict();
-      if (candidate.subscriberId) await lockSubscriber(tx, candidate.subscriberId);
+      if (candidate.subscriptionId) await lockSubscription(tx, candidate.subscriptionId);
       await lockDeliveryJob(tx, input.id);
       const job = await tx.newsletterDeliveryJob.findUnique({ where: { id: input.id } });
       if (!job) throw new NewsletterRecoveryConflict();
@@ -284,8 +284,8 @@ export const newsletterDeliveryRepositoryPrisma: NewsletterDeliveryRepository & 
         await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { status: "CANCELLED", completedAt: input.now, nextAttemptAt: null, errorCode: "MANUALLY_CLOSED" } });
         return { id: job.id, status: "CANCELLED" };
       }
-      const subscriber = job.subscriberId ? await tx.subscriber.findUnique({ where: { id: job.subscriberId } }) : null;
-      if (input.prepare(job, subscriber ? toSubscriberRecord(subscriber) : null).kind !== "ready") throw new NewsletterRecoveryConflict();
+      const subscription = job.subscriptionId ? await tx.newsletterSubscription.findUnique({ where: { id: job.subscriptionId } }) : null;
+      if (input.prepare(job, subscription ? toNewsletterSubscriptionRecord(subscription) : null).kind !== "ready") throw new NewsletterRecoveryConflict();
       // 人工排程也不提前既有退避；HTTP 前仍須通過全域 provider pause。
       await tx.newsletterDeliveryJob.update({ where: { id: job.id }, data: { nextAttemptAt: new Date(Math.max(input.now.getTime(), job.nextAttemptAt?.getTime() ?? 0)) } });
       return { id: job.id, status: job.status };

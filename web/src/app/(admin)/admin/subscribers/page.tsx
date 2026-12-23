@@ -58,15 +58,15 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
 
   let data:
     | {
-        result: Awaited<ReturnType<typeof newsletterQueries.listSubscribers>>;
-        counts: Awaited<ReturnType<typeof newsletterQueries.countSubscribersByStatus>>;
+        result: Awaited<ReturnType<typeof newsletterQueries.listSubscriptions>>;
+        counts: Awaited<ReturnType<typeof newsletterQueries.countSubscriptionsByStatus>>;
         growth: Awaited<ReturnType<typeof newsletterQueries.countSubscriberGrowth>>;
       }
     | null = null;
   try {
     const [result, counts, growth] = await Promise.all([
-      newsletterQueries.listSubscribers({ search, status, page, pageSize }),
-      newsletterQueries.countSubscribersByStatus(),
+      newsletterQueries.listSubscriptions({ search, status, page, pageSize }),
+      newsletterQueries.countSubscriptionsByStatus(),
       newsletterQueries.countSubscriberGrowth(),
     ]);
     data = { result, counts, growth };
