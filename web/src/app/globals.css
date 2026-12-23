@@ -223,6 +223,16 @@ a {
   }
 }
 
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(35 37 54 / 0.5);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

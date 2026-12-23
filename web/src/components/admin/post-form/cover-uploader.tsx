@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ConfirmationDialog } from "../confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
 import { Field } from "./field";
@@ -36,6 +37,16 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError }
     onCoverChange(json.data.src);
   }
 
+  const [smallCover, setSmallCover] = useState<{ file: File; width: number; height: number } | null>(null);
+
+  function startCrop(file: File) {
+    const url = URL.createObjectURL(file);
+    cleanupSelectedCoverUrl();
+    setSelectedCoverFile(file);
+    setSelectedCoverUrl(url);
+    setCropOpen(true);
+  }
+
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -44,15 +55,10 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError }
       const { width, height } = await getImageDimensions(file);
       const tooSmall = width < 1200 || height < 630;
       if (!imageLabel && tooSmall) {
-        const ok = window.confirm(`封面建議尺寸至少 1200×630。\n你選的圖片：${width}×${height}\n仍要繼續裁切嗎？`);
-        if (!ok) return;
+        setSmallCover({ file, width, height });
+        return;
       }
-
-      if (selectedCoverUrl) URL.revokeObjectURL(selectedCoverUrl);
-      const url = URL.createObjectURL(file);
-      setSelectedCoverFile(file);
-      setSelectedCoverUrl(url);
-      setCropOpen(true);
+      startCrop(file);
     } catch (error: unknown) {
       onError(error instanceof Error ? error.message : "封面上傳失敗");
     } finally {
@@ -106,6 +112,17 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError }
         )}
       </Field>
 
+      <ConfirmationDialog
+        open={!!smallCover}
+        title="仍要繼續裁切嗎？"
+        description={`封面建議尺寸至少 1200×630。你選的圖片：${smallCover?.width}×${smallCover?.height}`}
+        confirmLabel="繼續裁切"
+        onCancel={() => setSmallCover(null)}
+        onConfirm={() => {
+          if (smallCover) startCrop(smallCover.file);
+          setSmallCover(null);
+        }}
+      />
       <ImageCropperModal
         initialAspect={imageLabel ? 1 : undefined}
         open={cropOpen}

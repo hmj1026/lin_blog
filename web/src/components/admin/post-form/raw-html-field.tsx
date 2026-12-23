@@ -1,6 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { AdminDialog } from "../admin-dialog";
+import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
+import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import type { TocItem } from "@/lib/utils/toc";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
 import { uploadImageBlob } from "@/lib/media/upload-image";
@@ -8,6 +12,7 @@ import { buildImageHtml, insertTextAtSelection, type UploadResult } from "@/lib/
 
 type RawHtmlFieldProps = {
   value: string;
+  showRawHtmlToc?: boolean;
   onChange: (value: string) => void;
 };
 
@@ -16,7 +21,8 @@ type RawHtmlFieldProps = {
  * SSOT upload/crop/insert helpers as the TipTap (visual) editor — no second
  * `/api/uploads` call site and no duplicated crop flow.
  */
-export function RawHtmlField({ value, onChange }: RawHtmlFieldProps) {
+export function RawHtmlField({ value, onChange, showRawHtmlToc = false }: RawHtmlFieldProps) {
+  const [previewOpen, setPreviewOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -115,6 +121,9 @@ export function RawHtmlField({ value, onChange }: RawHtmlFieldProps) {
       />
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-base-50 p-3">
+        <Button type="button" variant="secondary" disabled={!value.trim()} onClick={() => setPreviewOpen(true)}>
+          預覽
+        </Button>
         <Button
           type="button"
           variant="secondary"
@@ -186,6 +195,10 @@ export function RawHtmlField({ value, onChange }: RawHtmlFieldProps) {
         )}
       </div>
 
+      {previewOpen && (
+        <RawPreview html={value} showRawHtmlToc={showRawHtmlToc} onClose={() => setPreviewOpen(false)} />
+      )}
+
       <ImageCropperModal
         open={cropOpen}
         imageUrl={selectedImageUrl}
@@ -197,5 +210,70 @@ export function RawHtmlField({ value, onChange }: RawHtmlFieldProps) {
         onConfirm={handleCropConfirm}
       />
     </div>
+  );
+}
+
+type PreviewContent = { html: string; tocItems: TocItem[] };
+
+function RawPreview({ html, showRawHtmlToc, onClose }: {
+  html: string;
+  showRawHtmlToc: boolean;
+  onClose: () => void;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<PreviewContent | "error" | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      try {
+        const response = await fetch("/api/content/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ html }),
+          signal,
+        });
+        const content = await parseApiResponse<PreviewContent>(response);
+        if (!signal.aborted) setResult(isApiSuccess(response, content) ? content.data : "error");
+      } catch {
+        if (!signal.aborted) setResult("error");
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [html, attempt]);
+
+  return (
+    <AdminDialog
+      open
+      size="large"
+      title="預覽（尚未儲存）"
+      onClose={onClose}
+      actions={<Button type="button" variant="ghost" onClick={onClose}>關閉</Button>}
+    >
+      <div ref={container} className="h-[78dvh] overflow-auto py-4">
+        {!result ? (
+          <p role="status" className="px-4">載入預覽中…</p>
+        ) : result === "error" ? (
+          <div className="space-y-3 px-4">
+            <p role="alert">無法載入預覽，請重試。</p>
+            <Button type="button" onClick={() => {
+              setResult(null);
+              setAttempt(count => count + 1);
+            }}>重試</Button>
+          </div>
+        ) : (
+          <RawHtmlPostFrame
+            html={result.html}
+            tocItems={result.tocItems}
+            showRawHtmlToc={showRawHtmlToc}
+            scrollContainerRef={container}
+            onNavigate={href => window.open(href, "_blank", "noopener,noreferrer")}
+          />
+        )}
+      </div>
+    </AdminDialog>
   );
 }
