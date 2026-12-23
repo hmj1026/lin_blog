@@ -183,25 +183,3 @@ export interface NewsletterSubscriptionRetentionRepository {
   purgeExpiredPending(params: { now: Date; take: number }): Promise<number>;
   clearExpiredCredentials(params: { expiredBefore: Date; take: number }): Promise<number>;
 }
-
-// 別名只供 #76、#77 遷移期間使用。
-export {
-  /** @deprecated 改用 NewsletterSubscriptionRecord。 */
-  type NewsletterSubscriptionRecord as SubscriberRecord,
-  /** @deprecated 改用 NewsletterSubscriptionMutation。 */
-  type NewsletterSubscriptionMutation as SubscriberMutation,
-  /** @deprecated 改用 NewsletterSubscriptionWriteRepository。 */
-  type NewsletterSubscriptionWriteRepository as SubscriberWriteRepository,
-  /** @deprecated 改用 NewsletterSubscriptionListItem。 */
-  type NewsletterSubscriptionListItem as SubscriberListItem,
-  /** @deprecated 改用 NewsletterSubscriptionListResult。 */
-  type NewsletterSubscriptionListResult as SubscriberListResult,
-  /** @deprecated 改用 NewsletterSubscriptionListPage。 */
-  type NewsletterSubscriptionListPage as SubscriberListPage,
-  /** @deprecated 改用 NewsletterSubscriptionStatusCounts。 */
-  type NewsletterSubscriptionStatusCounts as SubscriberStatusCounts,
-  /** @deprecated 改用 NewsletterSubscriptionListRepository。 */
-  type NewsletterSubscriptionListRepository as SubscriberListRepository,
-  /** @deprecated 改用 NewsletterSubscriptionRetentionRepository。 */
-  type NewsletterSubscriptionRetentionRepository as SubscriberRetentionRepository,
-};
