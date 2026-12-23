@@ -1,3 +1,4 @@
+import { SkipLink } from "@/components/skip-link";
 import { EditorialFooter } from "@/components/editorial/footer";
 import { EditorialHeader } from "@/components/editorial/header";
 import { Footer } from "@/components/footer";
@@ -11,8 +12,9 @@ export default async function FrontendLayout({ children }: { children: React.Rea
 
   return (
     <div className="min-h-screen" data-site-layout={layout.toLowerCase()}>
+      <SkipLink />
       {editorial ? <EditorialHeader /> : <Navbar />}
-      <main className="pb-20 has-[[data-editorial-home]]:pb-0">{children}</main>
+      <main id="main-content" tabIndex={-1} className="pb-20 has-[[data-editorial-home]]:pb-0">{children}</main>
       {editorial ? <EditorialFooter /> : <Footer />}
       {previewing && <LayoutPreviewBar layout={layout} />}
     </div>

@@ -53,6 +53,7 @@ function LoginForm() {
           id="email"
           name="email"
           type="email"
+          autoComplete="username"
           placeholder="輸入您的 Email"
           className="w-full rounded-xl border border-line bg-base-50 px-4 py-3 text-sm text-primary outline-none transition placeholder:text-base-300 focus:ring focus:ring-accent/30"
         />
@@ -66,6 +67,7 @@ function LoginForm() {
           id="password"
           name="password"
           type="password"
+          autoComplete="current-password"
           placeholder="輸入您的密碼"
           className="w-full rounded-xl border border-line bg-base-50 px-4 py-3 text-sm text-primary outline-none transition placeholder:text-base-300 focus:ring focus:ring-accent/30"
         />
@@ -87,7 +89,7 @@ export default function LoginPage() {
     <div className="relative min-h-screen overflow-hidden bg-base-75">
       <div className="pointer-events-none absolute inset-0 grid-overlay opacity-30" />
       <div className="pointer-events-none absolute -top-32 right-0 h-72 w-72 rounded-full bg-gradient-to-br from-orange-200 via-amber-100 to-sky-200 blur-3xl dark:from-orange-500/15 dark:via-amber-500/10 dark:to-sky-500/15" />
-      <div className="pointer-events-none absolute -bottom-28 left-0 h-72 w-72 rounded-full bg-gradient-to-tr from-purple-200 via-white to-amber-100 blur-3xl dark:from-purple-500/15 dark:via-slate-500/10 dark:to-amber-500/15" />
+      <div className="pointer-events-none absolute -bottom-28 left-0 h-72 w-72 rounded-full bg-gradient-to-tr from-purple/20 via-white to-amber-100 blur-3xl dark:from-purple/15 dark:via-slate-500/10 dark:to-amber-500/15" />
       <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
         <Suspense fallback={<div className="text-base-300 dark:text-base-600">載入中...</div>}>
           <LoginForm />

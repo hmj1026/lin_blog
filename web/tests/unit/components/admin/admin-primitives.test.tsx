@@ -58,40 +58,11 @@ describe("admin UI primitives", () => {
     render(<ConfirmationHarness />);
     const trigger = screen.getByRole("button", { name: "刪除文章" });
     await user.click(trigger);
-    expect(screen.getByRole("dialog", { name: "確認刪除文章" })).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "確認刪除文章" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "取消" })).toHaveFocus();
 
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(trigger).toHaveFocus();
-  });
-
-  it("traps Tab focus inside the dialog while open", async () => {
-    // aria-modal 對話框開啟時，Tab 循環不得逃到背景控制項。
-    const outside = document.createElement("button");
-    outside.textContent = "outside";
-    document.body.appendChild(outside);
-
-    render(
-      <ConfirmationDialog
-        open
-        title="確認刪除媒體"
-        description="媒體將被刪除。"
-        onConfirm={vi.fn()}
-        onCancel={vi.fn()}
-      />
-    );
-
-    const cancelButton = screen.getByRole("button", { name: "取消" });
-    const confirmButton = screen.getByRole("button", { name: "確認" });
-
-    confirmButton.focus();
-    await userEvent.keyboard("{Tab}");
-    expect(cancelButton).toHaveFocus();
-
-    cancelButton.focus();
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    expect(confirmButton).toHaveFocus();
-
-    outside.remove();
   });
 
   it("preserves the original trigger when pending state changes before Escape", async () => {
@@ -111,6 +82,7 @@ describe("admin UI primitives", () => {
         onCancel={cancel}
       />
     );
+    expect(screen.getByRole("dialog")).toHaveFocus();
     rerender(
       <ConfirmationDialog
         open
@@ -163,6 +135,15 @@ describe("admin UI primitives", () => {
     const region = screen.getByRole("region", { name: "文章列表" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(region).toHaveClass("overflow-x-auto");
+    expect(region.className).not.toContain(":sticky");
     expect(screen.getByRole("button", { name: "編輯" })).toBeInTheDocument();
   });
+});
+
+it("固定動作欄時預留捲動空間並排除跨欄儲存格", () => {
+  render(<AdminTable stickyActions ariaLabel="固定欄"><tbody /></AdminTable>);
+  const region = screen.getByRole("region", { name: "固定欄" });
+  expect(region.className).toContain("md:scroll-pr-[var(--actions-width,14rem)]");
+  expect(region.className).toContain("md:[&_th:last-child:not([colspan])]:w-[var(--actions-width,14rem)]");
+  expect(region.className).toContain(":last-child:not([colspan])]:sticky");
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TiptapEditor } from "@/components/admin/tiptap-editor";
-import { cropImageToBlob } from "@/components/admin/image-cropper-modal";
+import { cropImageToBlob, type ImageCropperModal } from "@/components/admin/image-cropper-modal";
 
 // Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
 vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
@@ -46,11 +46,7 @@ const mockEditor = {
 };
 
 vi.mock("@tiptap/react", () => ({
-  useEditor: ({ onUpdate }: any) => {
-    // Expose onUpdate to trigger changes manually if needed
-    (mockEditor as any)._onUpdate = onUpdate;
-    return mockEditor;
-  },
+  useEditor: () => mockEditor,
   EditorContent: () => <div data-testid="editor-content" />,
 }));
 
@@ -59,11 +55,8 @@ vi.mock("tiptap-extension-resize-image", () => ({ default: { configure: vi.fn() 
 vi.mock("@tiptap/extension-text-align", () => ({ default: { configure: vi.fn() } }));
 
 // Mock ImageCropperModal - 立即調用 onConfirm 模擬裁切確認
-let capturedOnConfirm: any = null;
 vi.mock("@/components/admin/image-cropper-modal", () => ({
-  ImageCropperModal: ({ open, onConfirm, onCancel }: any) => {
-    // 儲存 onConfirm 供測試使用
-    if (open) capturedOnConfirm = onConfirm;
+  ImageCropperModal: ({ open, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
     return open ? <div data-testid="crop-modal"><button data-testid="crop-confirm" onClick={() => onConfirm({ cropAreaPixels: { x: 0, y: 0, width: 100, height: 100 }, outputWidth: 1200, outputHeight: 630, mimeType: "image/jpeg" })}>套用</button><button data-testid="crop-cancel" onClick={onCancel}>取消</button></div> : null;
   },
   cropImageToBlob: vi.fn().mockResolvedValue(new Blob(["cropped"], { type: "image/jpeg" })),
@@ -83,6 +76,9 @@ describe("TiptapEditor", () => {
     // 圖示按鈕應使用 aria-label
     expect(screen.getByRole("button", { name: "粗體" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "視覺內容原始碼" })).toBeInTheDocument();
+    for (const name of ["粗體", "視覺內容原始碼"]) {
+      expect(screen.getByRole("button", { name })).toHaveClass("size-9", "!p-2");
+    }
     expect(screen.getByRole("button", { name: "斜體" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "底線" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "刪除線" })).toBeInTheDocument();

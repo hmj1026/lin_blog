@@ -4,20 +4,35 @@ type AdminTableProps = {
   children: React.ReactNode;
   className?: string;
   ariaLabel: string;
+  stickyActions?: boolean;
+  tableClassName?: string;
 };
 
 /**
  * 後台表格容器；ariaLabel 讓窄螢幕仍可捲動的表格區域維持鍵盤可操作與可辨識的 a11y landmark。
  */
-export function AdminTable({ children, className, ariaLabel }: AdminTableProps) {
+export function AdminTable({ children, className, ariaLabel, stickyActions, tableClassName }: AdminTableProps) {
   return (
     <div
       role="region"
       aria-label={ariaLabel}
       tabIndex={0}
-      className={cn("overflow-x-auto rounded-xl border border-line", className)}
+      className={cn(
+        "overflow-x-auto rounded-xl border border-line",
+        stickyActions && cn(
+          "md:scroll-pr-[var(--actions-width,14rem)]",
+          "md:[&_tr>:last-child:not([colspan])]:sticky",
+          "md:[&_tr>:last-child:not([colspan])]:right-0",
+          "md:[&_tr>:last-child:not([colspan])]:z-10",
+          "md:[&_tr>:last-child:not([colspan])]:shadow-[-1px_0_var(--color-line)]",
+          "md:[&_th:last-child:not([colspan])]:w-[var(--actions-width,14rem)]",
+          "md:[&_th:last-child:not([colspan])]:bg-base-100",
+          "md:[&_td:last-child:not([colspan])]:bg-white"
+        ),
+        className
+      )}
     >
-      <table className="min-w-full text-sm">{children}</table>
+      <table className={cn("text-sm", tableClassName ?? "min-w-full")}>{children}</table>
     </div>
   );
 }

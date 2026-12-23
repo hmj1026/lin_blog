@@ -74,7 +74,7 @@ export function PostCard({ post, layout = "vertical" }: PostCardProps) {
         </div>
         
         {/* 標題 */}
-        <h3 className="font-display text-xl leading-snug text-primary transition group-hover:text-accent-600 dark:text-white dark:group-hover:text-accent-400">
+        <h3 className="font-display text-xl leading-snug text-primary transition group-hover:text-accent-600 dark:text-white dark:group-hover:text-accent">
           {post.title}
         </h3>
         
@@ -84,7 +84,7 @@ export function PostCard({ post, layout = "vertical" }: PostCardProps) {
         {/* 標籤 */}
         <div className="flex flex-wrap gap-2">
           {post.tags.slice(0, 3).map((tag) => (
-            <span key={tag} className="inline-flex items-center gap-1.5 rounded-full bg-base-50 dark:bg-base-200 px-3 py-1 text-xs font-medium text-base-400 dark:text-base-500">
+            <span key={tag} className="inline-flex items-center gap-1.5 rounded-full bg-base-50 dark:bg-base-200 px-3 py-1 text-xs font-medium text-base-300 dark:text-base-500">
               <span className="h-1 w-1 rounded-full bg-accent-500" />
               {tag}
             </span>
@@ -94,7 +94,7 @@ export function PostCard({ post, layout = "vertical" }: PostCardProps) {
         {/* 作者 + 繼續閱讀 */}
         <div className="mt-auto flex items-center justify-between pt-3 border-t border-line dark:border-base-200">
           <AuthorChip author={post.author} />
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-600 dark:text-accent-400 opacity-0 transition group-hover:opacity-100">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-600 dark:text-accent opacity-0 transition group-hover:opacity-100">
             繼續閱讀
             <svg className="h-4 w-4 transition group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />

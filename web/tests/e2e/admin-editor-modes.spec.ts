@@ -134,3 +134,28 @@ test("貼上圖文後保留連結與對齊，並可拖曳調整圖片寬度", as
   await expect.poll(() => image.evaluate((element) => element.getBoundingClientRect().width))
     .toBeLessThan(width - 30);
 });
+
+test("原始 HTML 預覽保留樣式、移除腳本，關閉後保留輸入與焦點", async ({ page }) => {
+  await gotoSettled(page, "/admin/posts/new");
+  await selectMode(page, "原始 HTML");
+  const editor = page.getByTestId("raw-html-editor");
+  const html = '<style>.sample { color: #123456 }</style><a class="sample" href="https://example.org/">範例</a><script>window.previewProbe=true</script>';
+  await editor.fill(html);
+  const trigger = editor.locator("..").getByRole("button", { name: "預覽", exact: true });
+  await trigger.focus();
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "預覽（尚未儲存）" });
+  const frame = dialog.frameLocator('iframe[title="post-content"]');
+  await expect(frame.getByRole("link", { name: "範例" })).toHaveCSS("color", "rgb(18, 52, 86)");
+  await expect(frame.locator("script").filter({ hasText: "previewProbe" })).toHaveCount(0);
+  // iframe 本身不可捲動，否則會吃掉使用者第一次滾動；對話框需垂直置中。
+  await expect.poll(() => frame.locator("html").evaluate((el) => el.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  expect(await dialog.evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return Math.abs(top - (window.innerHeight - bottom));
+  })).toBeLessThanOrEqual(2);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(editor).toHaveValue(html);
+});

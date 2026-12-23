@@ -47,6 +47,7 @@
 }
 
 :root {
+  color-scheme: light;
   /* 文字顏色 */
   --color-primary: #232536;           /* 主要文字 */
   --color-text-muted: #6d6e76;        /* 次要文字 (標籤、說明) */
@@ -78,6 +79,7 @@
 
 /* Dark Mode - 柔和暖色調設計（與 Light mode 同概念） */
 .dark {
+  color-scheme: dark;
   /* 文字顏色 - 暖白色調，柔和不刺眼 */
   --color-primary: #e7e5e4;           /* 主要文字 (stone-200) */
   --color-text-muted: #a8a29e;        /* 次要文字 (stone-400) */
@@ -146,6 +148,10 @@
 }
 
 /* 後台強制使用 Light Mode 樣式 */
+.admin-layout {
+  color-scheme: light;
+}
+
 .admin-layout,
 .admin-layout * {
   --color-primary: #232536;
@@ -214,5 +220,25 @@ a {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(35 37 54 / 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -89,7 +89,7 @@ export function RoleAdminClient({
   const [message, setMessage] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<RoleRow | null>(null);
 
-  const sorted = useMemo(() => [...roles].sort((a, b) => a.name.localeCompare(b.name, "zh-Hant")), [roles]);
+  const sorted = useMemo(() => roles.toSorted((a, b) => a.name.localeCompare(b.name, "zh-Hant")), [roles]);
   const permissionGroups = useMemo(() => groupPermissions(permissions), [permissions]);
 
   async function create(template?: RoleRow) {

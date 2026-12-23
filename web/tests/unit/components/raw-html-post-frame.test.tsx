@@ -77,3 +77,32 @@ describe("RawHtmlPostFrame", () => {
     );
   });
 });
+
+it("預覽只捲動指定容器，僅轉交通過檢查的連結", () => {
+  const current = document.createElement("div");
+  current.scrollTo = vi.fn();
+  current.scrollTop = 30;
+  const onNavigate = vi.fn();
+  render(<RawHtmlPostFrame html="" tocItems={[]} scrollContainerRef={{ current }} onNavigate={onNavigate} />);
+  const source = (screen.getByTitle("post-content") as HTMLIFrameElement).contentWindow;
+  for (const href of ["javascript:alert(1)", "https://example.org/"]) {
+    fireEvent(window, new MessageEvent("message", { source, data: { type: "raw-html-frame:navigate", href } }));
+  }
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith("https://example.org/");
+  fireEvent(window, new MessageEvent("message", { source, data: { type: "raw-html-frame:scrollResult", offset: 90 } }));
+  expect(current.scrollTo).toHaveBeenCalledWith({ top: 120, behavior: "smooth" });
+});
+
+it("使用者偏好減少動態時，目錄跳轉不使用平滑捲動", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  try {
+    const current = document.createElement("div");
+    current.scrollTo = vi.fn();
+    render(<RawHtmlPostFrame html="" tocItems={[]} scrollContainerRef={{ current }} />);
+    const source = (screen.getByTitle("post-content") as HTMLIFrameElement).contentWindow;
+    fireEvent(window, new MessageEvent("message", { source, data: { type: "raw-html-frame:scrollResult", offset: 90 } }));
+    expect(current.scrollTo).toHaveBeenCalledWith({ top: 90, behavior: "auto" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

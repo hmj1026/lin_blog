@@ -136,7 +136,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
 
   return (
     <div className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-card">
-      <section className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+      <section className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新標籤 Slug
           <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：growth）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
@@ -145,68 +145,75 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
           新標籤名稱
           <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：Growth）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
-        <Button type="button" onClick={create} disabled={saving || !newSlug.trim() || !newName.trim()}>
+        <Button className="self-end" type="button" onClick={create} disabled={saving || !newSlug.trim() || !newName.trim()}>
           新增
         </Button>
       </section>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-semibold">搜尋標籤<input type="search" aria-label="搜尋標籤" value={query} onChange={(event) => setQuery(event.target.value)} className="rounded-xl border border-line px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">標籤排序<select aria-label="標籤排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="rounded-xl border border-line px-3 py-2"><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
-        <Button type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>{showTrash ? "返回標籤" : "垃圾桶"}</Button>
+        <label className="grid gap-1 text-sm font-semibold">搜尋標籤<input type="search" aria-label="搜尋標籤" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-line px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm font-semibold">標籤排序<select aria-label="標籤排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-line px-3 py-2"><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
+        <Button className="h-10 !py-2" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>{showTrash ? "返回標籤" : "垃圾桶"}</Button>
       </div>
 
-      <AdminTable ariaLabel="標籤管理資料表">
+      <AdminTable stickyActions className="[--actions-width:15rem]" ariaLabel="標籤管理資料表">
           <thead className="bg-base-100 text-left text-base-300">
             <tr>
-              <th className="px-4 py-3">名稱</th>
-              <th className="px-4 py-3">Slug</th>
-              <th className="px-4 py-3">使用量</th>
-              <th className="px-4 py-3">動作</th>
+              <th className="min-w-[16rem] px-2 py-3">名稱／Slug</th>
+              <th className="w-px whitespace-nowrap px-2 py-3">使用量</th>
+              <th className="w-[var(--actions-width)] px-2 py-3">動作</th>
             </tr>
           </thead>
           <tbody>
             {visibleRows.map((row) => (
               <tr key={row.id} className="border-t border-line">
-                <td className="px-4 py-3">
-                  <input
-                    className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
-                    aria-label={`${row.name} 名稱`}
-                    value={row.name}
-                    onChange={(e) =>
-                      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))
-                    }
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <input
-                    className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
-                    aria-label={`${row.name} Slug`}
-                    value={row.slug}
-                    onChange={(e) =>
-                      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, slug: e.target.value } : r)))
-                    }
-                  />
+                <td className="min-w-[16rem] space-y-2 px-2 py-3">
+                  <label className="grid gap-1 text-xs text-base-300">
+                    名稱
+                    <input
+                      className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
+                      aria-label={`${row.name} 名稱`}
+                      value={row.name}
+                      onChange={(e) =>
+                        setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))
+                      }
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs text-base-300">
+                    Slug
+                    <input
+                      className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
+                      aria-label={`${row.name} Slug`}
+                      value={row.slug}
+                      onChange={(e) =>
+                        setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, slug: e.target.value } : r)))
+                      }
+                    />
+                  </label>
                   <span className="text-sm text-red-600">{slugError(row.slug)}</span>
                 </td>
-                <td className="px-4 py-3">{row.postCount} 篇文章</td>
-                <td className="px-4 py-3">
-                  {showTrash ? <Button type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
-                      儲存
-                    </Button>
-                    <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => setPendingDelete(row)}>
-                      刪除
-                    </Button>
-                    <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="rounded-lg border border-line px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
-                    <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
+                <td className="w-px whitespace-nowrap px-2 py-3">{row.postCount} 篇文章</td>
+                <td className="px-2 py-3">
+                  {showTrash ? <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="grid w-52 gap-2">
+                    <div className="flex gap-2">
+                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
+                        儲存
+                      </Button>
+                      <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => setPendingDelete(row)}>
+                        刪除
+                      </Button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-line px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
+                      <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
+                    </div>
                   </div>}
                 </td>
               </tr>
             ))}
             {visibleRows.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-base-300">
+                <td colSpan={3} className="px-4 py-6 text-center text-base-300">
                   目前沒有標籤
                 </td>
               </tr>

@@ -19,8 +19,8 @@ function NavLink({ href, label }: NavItem) {
       href={href as never}
       className={`text-sm font-medium transition-colors ${
         active 
-          ? "text-accent-600 dark:text-accent-400 font-semibold" 
-          : "text-base-300 hover:text-accent-600 dark:text-base-500 dark:hover:text-accent-400"
+          ? "text-accent-600 dark:text-accent font-semibold"
+          : "text-base-300 hover:text-accent-600 dark:text-base-500 dark:hover:text-accent"
       }`}
     >
       {label}
@@ -97,7 +97,7 @@ export function NavbarClient({
         <Link href="/" aria-label="返回首頁">
           <Logo brandLogo={siteInfo?.brandLogo} siteName={siteInfo?.siteName} tagline={siteInfo?.tagline} />
         </Link>
-        <nav className={`hidden items-center ${navGap} lg:flex`}>
+        <nav aria-label="主要導覽" className={`hidden items-center ${navGap} lg:flex`}>
           {navItems.map((item) => (
             <NavLink key={item.href} {...item} />
           ))}

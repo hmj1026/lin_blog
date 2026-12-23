@@ -69,13 +69,13 @@ export function ContentEditorField({
         </div>
       )}
       {allowRawHtml ? (
-        <RawHtmlField value={content} onChange={onContentChange} />
+        <RawHtmlField showRawHtmlToc={showRawHtmlToc} value={content} onChange={onContentChange} />
       ) : (
         <TiptapEditor value={content} onChange={onContentChange} />
       )}
       {allowRawHtml ? (
         <>
-          <p className="text-xs text-amber-600">
+          <p className="text-xs text-amber-800">
             原始 HTML 模式：內容以純文字 HTML 儲存並保留自訂樣式，僅移除 &lt;script&gt;、事件屬性與危險 CSS；
             前台以隔離 iframe 呈現，站台全域樣式不影響本文、本文樣式也不外洩；目錄僅支援點擊跳轉（無捲動高亮）。
           </p>
@@ -104,7 +104,7 @@ export function ContentEditorField({
       {!allowRawHtml && showRichHtmlWarning && (
         <div
           data-testid="rich-html-warning"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-700"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800"
         >
           <p>
             偵測到內容含有區塊結構或自訂樣式（例如 &lt;div&gt;、style=、&lt;style&gt;）；

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 import { RawHtmlField } from "@/components/admin/post-form/raw-html-field";
 
 // Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
@@ -18,7 +19,7 @@ Object.assign(navigator, {
 // Mock ImageCropperModal - immediately exposes a confirm button that calls
 // onConfirm with a fixed crop payload, same pattern as tiptap-editor.test.tsx.
 vi.mock("@/components/admin/image-cropper-modal", () => ({
-  ImageCropperModal: ({ open, onConfirm, onCancel }: any) => {
+  ImageCropperModal: ({ open, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
     return open ? (
       <div data-testid="crop-modal">
         <button
@@ -201,4 +202,43 @@ describe("RawHtmlField", () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+});
+
+it("空白不能預覽，失敗可重試並使用目前目錄設定，不變更原文", async () => {
+  const onChange = vi.fn();
+  const view = render(<RawHtmlField value=" " onChange={onChange} />);
+  const trigger = screen.getByRole("button", { name: "預覽" });
+  expect(trigger).toBeDisabled();
+  view.rerender(<RawHtmlField value="原文" onChange={onChange} showRawHtmlToc />);
+  fetchMock.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(Response.json({
+    success: true,
+    data: { html: "處理後", tocItems: ["甲", "乙"].map(id => ({ id, text: id, level: 2 })) },
+  }));
+  await userEvent.click(trigger);
+  expect(await screen.findByRole("alert")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "重試" }));
+  expect(fetchMock).toHaveBeenCalledWith("/api/content/preview", expect.objectContaining({
+    method: "POST", body: JSON.stringify({ html: "原文" }),
+  }));
+  expect(await screen.findByRole("navigation", { name: "目錄" })).toBeVisible();
+  expect(screen.getByTitle("post-content").getAttribute("srcdoc")).toContain("處理後");
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it("關閉後忽略晚到的回應，不影響下次預覽", async () => {
+  let finish!: (response: Response) => void;
+  const late = new Promise<Response>(resolve => { finish = resolve; });
+  const response = (html: string) => Response.json({ success: true, data: { html, tocItems: [] } });
+  fetchMock.mockReturnValueOnce(late).mockResolvedValueOnce(response("新內容"));
+  render(<RawHtmlField value="內容" onChange={vi.fn()} />);
+  const trigger = screen.getByRole("button", { name: "預覽" });
+  await userEvent.click(trigger);
+  expect(screen.getByRole("status")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  await userEvent.click(trigger);
+  const frame = await screen.findByTitle("post-content");
+  finish(response("舊內容"));
+  await late;
+  expect(frame.getAttribute("srcdoc")).toContain("新內容");
 });

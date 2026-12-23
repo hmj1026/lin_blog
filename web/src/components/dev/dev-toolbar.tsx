@@ -26,6 +26,7 @@ export function DevToolbar() {
       <button
         onClick={() => setIsMinimized(false)}
         className="fixed bottom-4 right-4 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-yellow-400 text-lg shadow-lg transition hover:bg-yellow-300"
+        aria-label="展開開發工具列"
         title="展開開發工具列"
       >
         🛠️
@@ -40,6 +41,7 @@ export function DevToolbar() {
         <button
           onClick={() => setIsMinimized(true)}
           className="text-yellow-600 hover:text-yellow-800"
+          aria-label="最小化開發工具列"
           title="最小化"
         >
           ✕

@@ -52,7 +52,7 @@ function ToolbarButton({ icon, label, onClick, disabled, active }: ToolbarButton
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="p-2"
+      className="size-9 !p-2"
     >
       {icon}
     </Button>
@@ -161,7 +161,7 @@ export function TiptapEditor({ value, onChange }: Props) {
   if (!editor) return null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 rounded-2xl focus-within:outline focus-within:outline-2 focus-within:outline-offset-4">
       <div className="flex flex-wrap items-center gap-1">
         {/* 視覺內容原始碼：僅檢視/編輯目前視覺內容的 HTML 原始碼，仍會在儲存時嚴格 sanitize；
             並非文章層級的「原始 HTML 模式」（後者在文章表單的模式選擇器中設定）。 */}
@@ -181,7 +181,7 @@ export function TiptapEditor({ value, onChange }: Props) {
           }}
           aria-label="視覺內容原始碼"
           title="視覺內容原始碼（仍會嚴格 sanitize，非文章層級原始 HTML 模式）"
-          className="px-2"
+          className="size-9 !p-2"
         >
           <Code className="h-4 w-4" />
         </Button>
