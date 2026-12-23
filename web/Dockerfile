@@ -16,6 +16,16 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 # ---------------------------------------------------
+# 階段 1b: 只留下 Prisma 指令與它的依賴，供執行階段套用 migration
+# ---------------------------------------------------
+FROM deps AS prisma-cli
+RUN version="$(node -p 'require("prisma/package.json").version')" && \
+    npm pkg delete dependencies devDependencies && \
+    npm pkg set "dependencies.prisma=$version" && \
+    npm prune --omit=dev --omit=optional --omit=peer --ignore-scripts && \
+    rm -rf node_modules/.prisma && find node_modules -type d -empty -delete
+
+# ---------------------------------------------------
 # 階段 2: 建置應用程式
 # ---------------------------------------------------
 FROM base AS builder
@@ -84,8 +94,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # 初始化: docker exec blog_app node scripts/init-admin.js
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
+COPY --from=prisma-cli --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 # 複製 bcryptjs（用於密碼驗證）
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/bcryptjs ./node_modules/bcryptjs
