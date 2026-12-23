@@ -134,9 +134,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
      * 更新 About 內容（僅寫入內容四欄，與主設定表單分離避免互相覆寫）。
      * 依 aboutAllowRawHtml 用對應 sanitizer 做 server 端淨化。
      */
-    async updateAboutContent(
-      payload: z.infer<typeof aboutContentSchema>
-    ): Promise<SiteSettingRecord> {
+    async updateAboutContent(payload: unknown): Promise<SiteSettingRecord> {
       const data = aboutContentSchema.parse(payload);
       const rawContent = data.aboutContent ?? null;
       const sanitizedContent =

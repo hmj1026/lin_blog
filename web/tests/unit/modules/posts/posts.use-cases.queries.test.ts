@@ -64,12 +64,10 @@ describe("posts use cases", () => {
   });
 
   it("count methods delegate to repo", async () => {
-    posts.countPublished.mockResolvedValue(10);
     posts.countActive.mockResolvedValue(15);
     categories.countActive.mockResolvedValue(3);
     tags.countActive.mockResolvedValue(5);
 
-    expect(await useCases.countPublishedPosts()).toBe(10);
     expect(await useCases.countActivePosts()).toBe(15);
     expect(await useCases.countActiveCategories()).toBe(3);
     expect(await useCases.countActiveTags()).toBe(5);
@@ -80,12 +78,6 @@ describe("posts use cases", () => {
       posts.listPublishedPaginated.mockResolvedValue({ posts: [], total: 0 });
       await useCases.listPublishedPostsPaginated({ page: 1, pageSize: 10 });
       expect(posts.listPublishedPaginated).toHaveBeenCalled();
-    });
-
-    it("searchPosts calls repo", async () => {
-      posts.search.mockResolvedValue([]);
-      await useCases.searchPosts({ query: "test" });
-      expect(posts.search).toHaveBeenCalledWith({ query: "test", take: undefined });
     });
 
     it("listAdminPosts calls repo", async () => {

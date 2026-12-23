@@ -41,7 +41,6 @@ describe("文章的已刪除分類與標籤", () => {
   const reads: Array<[string, () => Promise<unknown>]> = [
     ["公開列表（含 RSS）", async () => (await postRepositoryPrisma.listPublished())[0]],
     ["分頁列表", async () => (await postRepositoryPrisma.listPublishedPaginated({ page: 1, pageSize: 10 })).data[0]],
-    ["搜尋", async () => (await postRepositoryPrisma.search({ query: "文章" }))[0]],
     ["後台列表", async () => (await postRepositoryPrisma.listForAdmin({ deleted: false, sort: "created-desc", page: 1, pageSize: 10 })).data[0]],
     ["以代稱讀取", () => postRepositoryPrisma.getBySlug("hello")],
     ["以 id 讀取", () => postRepositoryPrisma.getById(postId)],

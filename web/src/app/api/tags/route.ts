@@ -1,4 +1,5 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { tagSchema } from "@/lib/validations/tag.schema";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
   if (authError) return authError;
 
   try {
-    const raw = await request.json();
+    const raw = await readJsonObject(request);
     const parsed = tagSchema.safeParse(raw);
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");

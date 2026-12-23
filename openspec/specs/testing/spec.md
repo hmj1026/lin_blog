@@ -154,13 +154,6 @@ The system SHALL have unit tests for `api/analytics/views/route.ts` covering vie
 - **WHEN** a POST request with a malformed or missing required field is made
 - **THEN** the route returns a validation error response and does not record a view event
 
-### Requirement: Uploadthing Stub Route Unit Tests
-The system SHALL have a unit test for `api/uploadthing/route.ts` covering its current not-implemented stub behavior.
-
-#### Scenario: Route returns not-implemented response
-- **WHEN** any request is made to the uploadthing route in its current stub state
-- **THEN** the route returns the fixed 501 not-implemented response without side effects
-
 ### Requirement: Test Coverage Gap Evaluation Record
 The system SHALL maintain a documented evaluation of remaining test-coverage gaps not addressed by this change, specifically the vitest coverage threshold scope, cross-referencing the change that owns each gap. Visual regression is covered by the Playwright screenshot comparisons in `web/tests/e2e/raw-html-wide-layout.spec.ts`.
 

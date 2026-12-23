@@ -126,9 +126,7 @@ export interface PostRepository {
     categorySlug?: string;
     tag?: string;
   }): Promise<PaginatedResult<PostListItemRecord>>;
-  search(params: { query: string; take?: number }): Promise<PostListItemRecord[]>;
   listForAdmin(params: AdminPostListParams): Promise<PaginatedResult<PostListItemRecord>>;
-  countPublished(): Promise<number>;
   countActive(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
   getBySlug(slug: string): Promise<PostRecord | null>;

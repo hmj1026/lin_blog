@@ -21,7 +21,6 @@ const envSchema = z.object({
 
   // 外部服務
   FIGMA_TOKEN: text.optional(),
-  UPLOADTHING_TOKEN: text.optional(),
 
   // reCAPTCHA v2（newsletter 訂閱表單，server-only secret；缺任一值時 adapter fail closed，不阻擋開機/建置）
   RECAPTCHA_SECRET_KEY: text.optional(),
@@ -69,7 +68,6 @@ export const env = envSchema.parse({
   NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
   CRON_SECRET: process.env.CRON_SECRET,
   FIGMA_TOKEN: process.env.FIGMA_TOKEN,
-  UPLOADTHING_TOKEN: process.env.UPLOADTHING_TOKEN,
   RECAPTCHA_SECRET_KEY: process.env.RECAPTCHA_SECRET_KEY,
   RECAPTCHA_ALLOWED_HOSTNAMES: process.env.RECAPTCHA_ALLOWED_HOSTNAMES,
   NEWSLETTER_PRIVACY_EMAIL: process.env.NEWSLETTER_PRIVACY_EMAIL,

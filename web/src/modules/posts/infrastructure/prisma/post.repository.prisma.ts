@@ -189,31 +189,6 @@ export const postRepositoryPrisma: PostRepository = {
     return { data: posts.map(mapPostRecord), pagination };
   },
 
-  async search(params) {
-    const { query, take = 20 } = params;
-    const trimmed = query.trim();
-    if (!trimmed) return [];
-
-    const { OR, ...visibility } = publicPostWhere(new Date(), "ALL");
-    const posts = await prisma.post.findMany({
-      where: {
-        ...visibility,
-        AND: [
-          { OR },
-          {
-            OR: [
-              { title: { contains: trimmed, mode: "insensitive" } },
-              { excerpt: { contains: trimmed, mode: "insensitive" } },
-            ],
-          },
-        ],
-      },
-      select: postListItemSelect,
-      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
-      take,
-    });
-    return posts.map(mapPostRecord);
-  },
   async listForAdmin(params) {
     const pageSize = Math.max(1, Math.min(params.pageSize, 100));
     const query = params.query?.trim();
@@ -251,11 +226,6 @@ export const postRepositoryPrisma: PostRepository = {
       return { posts, total };
     });
     return { data: posts.map(mapPostRecord), pagination };
-  },
-  async countPublished() {
-    return prisma.post.count({
-      where: publicPostWhere(new Date()),
-    });
   },
   async countActive() {
     return prisma.post.count({ where: { deletedAt: null } });
