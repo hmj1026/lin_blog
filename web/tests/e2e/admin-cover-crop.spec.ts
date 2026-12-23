@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 const RED = [255, 0, 0];
@@ -53,6 +54,16 @@ test.describe("封面裁切", () => {
   test("直接套用時保留整張圖片", async ({ page }) => {
     const cover = await uploadCover(page);
     expect(cover.size).toEqual([1200, 630]);
+    expectColors(cover.corners, [RED, GREEN, BLUE, BLACK]);
+  });
+
+  test("「自由」比例依裁切框輸出，不會拉伸圖片", async ({ page }) => {
+    const cover = await uploadCover(page, async () => {
+      await page.getByRole("button", { name: "自由" }).click();
+      const { frame } = await readBoxes({ frame: page.getByTestId("cropper") });
+      expect(frame.width / frame.height).toBeCloseTo(4 / 3, 1);
+    });
+    expect(cover.size).toEqual([1200, 900]);
     expectColors(cover.corners, [RED, GREEN, BLUE, BLACK]);
   });
 
