@@ -73,7 +73,6 @@
 | POST | `/api/uploads` | 上傳檔案 | `uploads:write` |
 | DELETE | `/api/uploads/[id]` | 刪除檔案 | `uploads:write` |
 | GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403） | Public |
-| POST | `/api/uploadthing` | UploadThing 供應商端點（尚未串接，目前為佔位實作，固定回傳 `501` 並提示需設定 `UPLOADTHING_TOKEN`） | Public（佔位） |
 
 ---
 

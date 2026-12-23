@@ -136,19 +136,6 @@ describe("postRepositoryPrisma", () => {
     });
   });
 
-  describe("countPublished", () => {
-    it("returns count of published posts", async () => {
-      (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(42);
-      const result = await postRepositoryPrisma.countPublished();
-      expect(result).toBe(42);
-      expect(prisma.post.count).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ status: "PUBLISHED", deletedAt: null }),
-        })
-      );
-    });
-  });
-
   describe("countActive", () => {
     it("returns count of non-deleted posts", async () => {
       (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(100);
@@ -429,29 +416,6 @@ describe("postRepositoryPrisma", () => {
 
       expect(result).toEqual({ ok: false, reason: "not-found" });
       expect(prisma.postVersion.create).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("search", () => {
-    it("searches title and excerpt", async () => {
-      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-      await postRepositoryPrisma.search({ query: "keyword" });
-      expect(prisma.post.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            status: "PUBLISHED",
-            deletedAt: null,
-            AND: expect.arrayContaining([
-              expect.objectContaining({
-                OR: expect.arrayContaining([
-                  { title: { contains: "keyword", mode: "insensitive" } },
-                  { excerpt: { contains: "keyword", mode: "insensitive" } },
-                ]),
-              }),
-            ]),
-          }),
-        })
-      );
     });
   });
 

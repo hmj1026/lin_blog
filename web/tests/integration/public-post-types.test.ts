@@ -35,7 +35,6 @@ it("同分類同標籤下，文章與案例分列，搜尋與網站地圖只合�
   expect(slugs(await posts.listPublished(filters))).toEqual(["article"]);
   expect(slugs((await posts.listPublishedPaginated({ ...page, ...filters })).data)).toEqual(["article"]);
   expect(slugs((await posts.listPublishedPaginated({ ...page, type: "CASE" })).data)).toEqual(["case"]);
-  expect(await posts.countPublished()).toBe(1);
   expect(slugs(await posts.listRelated({
     excludeSlug: "other", categoryIds: [category.id], tagIds: [tag.id], take: 10,
   }))).toEqual(["article"]);
@@ -43,7 +42,7 @@ it("同分類同標籤下，文章與案例分列，搜尋與網站地圖只合�
   expect(slugs(await analytics.listPopularPublishedSince({ since: now, until: now, take: 1 }))).toEqual(["article"]);
   const query = "共同";
   for (const rows of [
-    await posts.search({ query }), await posts.listPublishedForSitemap(),
+    await posts.listPublishedForSitemap(),
     (await discovery.searchPublished({ query, ...page })).items,
   ]) {
     expect(slugs(rows)).toEqual(["article", "case"]);

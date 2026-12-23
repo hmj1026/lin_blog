@@ -58,14 +58,12 @@ export function createPostsUseCases(deps: {
     /**
      * 搜尋文章
      */
-    searchPosts: (params: { query: string; take?: number }) => deps.posts.search(params),
     /**
      * 取得後台管理用的文章列表
      */
     listAdminPosts: (params: AdminPostListParams) => deps.posts.listForAdmin(params),
     
     /** 計算已發布文章總數 */
-    countPublishedPosts: () => deps.posts.countPublished(),
     /** 計算活躍文章總數（含草稿） */
     countActivePosts: () => deps.posts.countActive(),
     /** 計算活躍分類總數 */
