@@ -2,7 +2,7 @@ import { newsletterSubscriptionRetentionRepositoryPrisma } from "@/modules/newsl
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { createTestPrismaClient, truncateAll, waitUntilBlocking } from "./helpers/db";
 import { newsletterIntegrationStack } from "./helpers/newsletter";
 import { createNewsletterBackfillPreview } from "@/modules/newsletter/application/backfill-preview";
 import { createNewsletterAdministration } from "@/modules/newsletter/application/administration";
@@ -117,16 +117,9 @@ describe("Manual backfill batches", () => {
     await prisma.newsletterDeliveryJob.update({ where: { id: jobs[1].id }, data: { status: "UNKNOWN", uncertain: true } });
     let cancel: Promise<unknown> | undefined;
     const cleanup = await prisma.$transaction(async tx => {
-      const [{ pid }] = await tx.$queryRaw<Array<{ pid: number }>>`SELECT pg_backend_pid() AS pid`;
       await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${jobs[1].id} FOR UPDATE`;
       cancel = batches.control({ id: batch.id, action: "cancel", actorId: "admin" }).catch(error => error);
-      let blocked = false;
-      for (let i = 0; i < 200; i++) {
-        const [row] = await tx.$queryRaw<Array<{ blocked: boolean }>>`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ${pid} = ANY(pg_blocking_pids(pid))) AS blocked`;
-        if (row.blocked) { blocked = true; break; }
-        await new Promise(resolve => setTimeout(resolve, 5));
-      }
-      if (!blocked) throw new Error("Cancellation never reached the controlled lock barrier");
+      await waitUntilBlocking(tx);
       await tx.newsletterDeliveryJob.delete({ where: { id: jobs[1].id } });
       return "cleaned";
     }, { timeout: 10_000 }).catch(error => error);

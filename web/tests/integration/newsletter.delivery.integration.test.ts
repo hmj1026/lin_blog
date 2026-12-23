@@ -14,6 +14,23 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 
 const NOW = new Date("2026-09-05T12:00:00Z");
 
+const deliveryBusy = vi.hoisted(() => ({ notify: () => {} }));
+vi.mock("@/modules/newsletter/infrastructure/prisma/delivery-locks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/newsletter/infrastructure/prisma/delivery-locks")>();
+  return {
+    ...actual,
+    assertNoActiveDelivery: (...args: Parameters<typeof actual.assertNoActiveDelivery>) =>
+      actual.assertNoActiveDelivery(...args).catch((error: unknown) => { deliveryBusy.notify(); throw error; }),
+  };
+});
+
+/** 等到操作確實因信件寄送中而被擋下；沒有被擋下時，操作會先完成而使後續斷言失敗。 */
+function blockedByDelivery(start: () => Promise<unknown>) {
+  const blocked = new Promise<void>((resolve) => { deliveryBusy.notify = resolve; });
+  const operation = start();
+  return { operation, settled: Promise.race([blocked, operation]) };
+}
+
 /** 真實交易邊界，外部驗證與 clock 可控。 */
 function acquisition() {
   return createNewsletterUseCases({
@@ -75,9 +92,10 @@ describe("Persistent Newsletter delivery", () => {
     const run = stack.worker.run();
     await started;
     let disabled = false;
-    const disabling = siteSettingsUseCases.updateNewsletterSettings({ newsletterEmailEnabled: false }).then(() => { disabled = true; });
+    const { operation: disabling, settled } = blockedByDelivery(() =>
+      siteSettingsUseCases.updateNewsletterSettings({ newsletterEmailEnabled: false }).then(() => { disabled = true; }));
     try {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await settled;
       expect(disabled).toBe(false);
       expect(await prisma.siteSetting.findUnique({ where: { key: "default" } })).toMatchObject({ newsletterEmailEnabled: true });
     } finally { resume(); await Promise.allSettled([run, disabling]); vi.useRealTimers(); }
@@ -108,9 +126,10 @@ describe("Persistent Newsletter delivery", () => {
     const run = stack.worker.run();
     await started;
     let cancelled = false;
-    const cancelling = stack.useCases.unsubscribe({ token: issued.token }).then(() => { cancelled = true; });
+    const { operation: cancelling, settled } = blockedByDelivery(() =>
+      stack.useCases.unsubscribe({ token: issued.token }).then(() => { cancelled = true; }));
     try {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await settled;
       expect(cancelled).toBe(false);
     } finally { resume(); await Promise.allSettled([run, cancelling]); vi.useRealTimers(); }
     expect(cancelled).toBe(true);

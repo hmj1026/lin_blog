@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Prisma } from "@prisma/client";
 import { resolveTestDatabaseUrl } from "./test-database-url";
 
 /**
@@ -12,6 +12,22 @@ export function createTestPrismaClient(): PrismaClient {
   return new PrismaClient({
     datasources: { db: { url: resolveTestDatabaseUrl() } },
   });
+}
+
+/**
+ * 等到另一個連線被這個交易的鎖擋住。
+ *
+ * PostgreSQL 沒有「開始等待鎖」的通知，只能查詢；最多查 200 次、每次間隔 5 毫秒，
+ * 仍沒有連線在等待就失敗。
+ */
+export async function waitUntilBlocking(tx: Prisma.TransactionClient): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const [row] = await tx.$queryRaw<Array<{ blocking: boolean }>>`
+      SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS blocking`;
+    if (row.blocking) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error("沒有其他連線在等待這個交易的鎖");
 }
 
 /**
