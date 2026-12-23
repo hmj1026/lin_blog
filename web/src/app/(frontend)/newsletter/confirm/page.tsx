@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** Newsletter 確認 GET 頁；只渲染 client shell，不在 server 讀取 fragment。 */
 export default function NewsletterConfirmPage() {
   return (
-    <main className="section-shell py-12 sm:py-20">
+    <div className="section-shell py-12 sm:py-20">
       <div className="mx-auto max-w-xl rounded-3xl border border-line bg-base-50 p-6 shadow-card sm:p-10">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">Newsletter</p>
         <h1 className="mt-2 font-display text-3xl text-primary sm:text-4xl">確認你的訂閱</h1>
@@ -17,6 +17,6 @@ export default function NewsletterConfirmPage() {
         <div className="mt-8"><NewsletterConfirmationClient /></div>
         <noscript><p className="mt-5 text-sm text-rose-700">請啟用 JavaScript，才能從安全連結讀取 token 並明確送出確認。</p></noscript>
       </div>
-    </main>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html>
+    <html lang="zh-Hant">
       <body className="flex min-h-screen items-center justify-center bg-neutral-50">
         <div className="mx-auto max-w-md space-y-6 rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-lg">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100">

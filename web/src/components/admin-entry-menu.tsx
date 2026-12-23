@@ -21,7 +21,7 @@ export function AdminEntryMenu({ adminUser }: { adminUser: AdminEntry }) {
           <div className="hidden max-w-[160px] truncate text-xs font-semibold text-primary 2xl:block" title={adminUser.email}>
             {adminUser.email}
           </div>
-          <div className="text-[11px] text-base-300 dark:text-base-600">{roleLabel}</div>
+          <div className="max-w-[160px] truncate text-xs text-base-300 dark:text-base-600">{roleLabel}</div>
         </div>
         <svg
           className="h-3 w-3 text-base-300 transition group-open:rotate-180 dark:text-base-600"

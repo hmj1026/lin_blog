@@ -132,9 +132,9 @@ export function DashboardCharts() {
               <span>{Math.round(maxCount / 2)}</span>
               <span>0</span>
             </div>
-            <div className="flex flex-1 items-end gap-1 border-l border-b border-line pl-2 pb-2">
+            <div className="flex min-w-0 flex-1 items-end gap-1 border-l border-b border-line pl-2 pb-2">
               {data.trend.map((t, i) => (
-                <div key={i} className="flex-1 flex flex-col items-center gap-1 group relative">
+                <div key={i} className="min-w-0 flex-1 flex flex-col items-center gap-1 group relative">
                   <div className="absolute bottom-full mb-1 hidden group-hover:block bg-gray-800 text-white text-xs rounded px-1 py-0.5 whitespace-nowrap z-10">
                     {t.count} 次
                   </div>
@@ -142,8 +142,11 @@ export function DashboardCharts() {
                     className="w-full rounded-t bg-accent-500 transition-all group-hover:bg-accent-600"
                     style={{ height: `${(t.count / maxCount) * 100}%`, minHeight: t.count > 0 ? "4px" : "0" }}
                   />
-                  <span className="text-[10px] text-base-300 truncate w-full text-center">
-                    {new Date(t.date).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })}
+                  {/* 天數多時每欄放不下完整日期，只標示約 7 個；完整資料在下方的 sr-only 表格。 */}
+                  <span className="h-4 whitespace-nowrap text-xs text-base-300">
+                    {i % Math.ceil(data.trend.length / 7) === 0
+                      ? new Date(t.date).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })
+                      : null}
                   </span>
                 </div>
               ))}
@@ -173,6 +176,7 @@ export function DashboardCharts() {
                   <Link 
                     href={postPath(p.slug)}
                     target="_blank"
+                    rel="noopener noreferrer"
                     className="flex-1 truncate text-sm text-primary hover:underline hover:text-accent-600 transition-colors"
                   >
                     {p.title}

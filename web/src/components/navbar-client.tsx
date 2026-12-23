@@ -97,7 +97,7 @@ export function NavbarClient({
         <Link href="/" aria-label="返回首頁">
           <Logo brandLogo={siteInfo?.brandLogo} siteName={siteInfo?.siteName} tagline={siteInfo?.tagline} />
         </Link>
-        <nav className={`hidden items-center ${navGap} lg:flex`}>
+        <nav aria-label="主要導覽" className={`hidden items-center ${navGap} lg:flex`}>
           {navItems.map((item) => (
             <NavLink key={item.href} {...item} />
           ))}

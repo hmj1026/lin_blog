@@ -161,7 +161,7 @@ export function TiptapEditor({ value, onChange }: Props) {
   if (!editor) return null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 rounded-2xl focus-within:outline focus-within:outline-2 focus-within:outline-offset-4">
       <div className="flex flex-wrap items-center gap-1">
         {/* 視覺內容原始碼：僅檢視/編輯目前視覺內容的 HTML 原始碼，仍會在儲存時嚴格 sanitize；
             並非文章層級的「原始 HTML 模式」（後者在文章表單的模式選擇器中設定）。 */}
