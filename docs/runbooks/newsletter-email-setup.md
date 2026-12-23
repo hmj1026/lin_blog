@@ -79,7 +79,7 @@ Reply-To 與隱私聯絡地址可以使用同一個既有信箱。
 bash scripts/setup-newsletter.sh
 ```
 
-需要專案支援的 Node.js 22–24、Git 與互動終端機。精靈會開啟相關網頁、引導輸入並產生
+需要 Node.js 22 以上、Git 與互動終端機。精靈會開啟相關網頁、引導輸入並產生
 被 Git 忽略的 `.env.newsletter-setup` 設定片段，也可在詢問後更新兩項 GitHub 建置 secrets。
 它不會部署、執行 migration、寄出 Newsletter 或自動開啟功能。此片段不是完整 prod `.env`。
 

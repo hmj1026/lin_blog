@@ -205,7 +205,7 @@ for prerequisite in node git; do
   command -v "$prerequisite" >/dev/null 2>&1 || { warn "需要 ${prerequisite}，請先安裝再執行。"; exit 1; }
 done
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' || {
-  warn "請使用專案要求的 Node.js 22 或更新版本。"; exit 1;
+  warn "請使用 Node.js 22 或更新版本。"; exit 1;
 }
 [[ -t 0 ]] || { warn "請直接在互動式終端機執行。"; exit 1; }
 [[ ! -L "$ENV_FILE" ]] || { warn "ENV_FILE 必須是一般檔案，避免替換既有 symlink。"; exit 1; }

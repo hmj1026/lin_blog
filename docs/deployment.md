@@ -22,8 +22,7 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 | `hotfix/<topic>` | `main` | PR → `main`，release 後 sync 回 `develop` | 正式環境緊急修補 |
 | `release/vX.Y.Z` | `develop`（版本 bump） | PR → `main` | 發版分支 |
 
-- `feature/*`、`fix/*` 從 `develop` 切出，經 PR 回 `develop`(走 PR→develop 功能閘門:單一
-  Node 22 CI + E2E)。
+- `feature/*`、`fix/*` 從 `develop` 切出，經 PR 回 `develop`(走 PR→develop 功能閘門:CI + E2E)。
 - `hotfix/*` 從 `main` 切出、PR→`main`(走 release 閘門),合併並發布後需 sync 回 `develop`
   (與現行 release 後 `main → develop` 同步流程一致),避免修補在 `develop` 遺失。
 - 完整 release／版本／tag 流程見根目錄 [release.md](../release.md)。
@@ -62,7 +61,7 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 
 | Workflow | 檔案 | 觸發條件 | 功能 |
 |----------|------|----------|------|
-| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、PostgreSQL 整合測試、Build（單一 Node 22 矩陣） |
+| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、PostgreSQL 整合測試、Build（Node.js 版本讀自 `web/.nvmrc`） |
 | **E2E** | `e2e.yml` | PR to `main`·`develop`／手動觸發（`workflow_dispatch`）（**無** `push:[main]`：release PR 已跑過 E2E，push→main 重跑屬冗餘） | Playwright 端對端測試（PR→develop 功能閘門、PR→main release 閘門） |
 | **Docker Build** | `docker-build.yml` | PR（依路徑驗證建置及啟動）／Push to `main`（paths 過濾：限 `web/**` 與相關 workflow 檔變更）／tag `v*.*.*`（tag push 不受 paths 過濾，release 必建置）／手動觸發（`workflow_dispatch`） | PR 僅驗證，其他事件須經 CI 通過才建置並推送映像 |
 | **CD**（⚠️ 已停用） | `cd.yml` | `workflow_dispatch` only；且 deploy jobs（staging／production）以 `if: false` 擋下，並已於 GitHub 執行 `gh workflow disable cd.yml`，故 `workflow_dispatch` 目前實際上也無法觸發 | 原設計為自動部署 Staging/Production，現階段完全停用 |
@@ -76,9 +75,9 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 > - **PR E2E**：`e2e.yml` 只在 PR→develop（功能閘門）與 PR→main（release 閘門）各跑一次；
 >   merge 到 `main` 後**不再**重跑 E2E。
 > - **path-matched main Docker CI**：符合 `web/**`／workflow paths 的 `main` push 觸發
->   `docker-build.yml`，其內部先以 `workflow_call` 呼叫 `ci.yml`（單一 Node 22，**無 E2E**）再建置一次 image。
+>   `docker-build.yml`，其內部先以 `workflow_call` 呼叫 `ci.yml`（**無 E2E**）再建置一次 image。
 >   僅改文件（未符 path filter）的 main push 會被略過，不重建、不重跑 CI，且此 skipped 不是失敗。
-> - **tag Docker CI**：`v*.*.*` tag push **不評估 paths**，一定觸發一次 CI 查驗（單一 Node 22，**無 E2E**）＋ image build。
+> - **tag Docker CI**：`v*.*.*` tag push **不評估 paths**，一定觸發一次 CI 查驗（**無 E2E**）＋ image build。
 >   因此一次 release 可能同時有 main push 與 tag push 各建置一次 image，這是既有發布語意、非本變更移除的重複。
 
 > [!NOTE]
@@ -117,18 +116,12 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 
 > [!IMPORTANT]
 > **踩雷重點：必要 status checks 的名稱必須與 CI 實際跑出來的一致。**
-> CI 矩陣已收斂為單一 Node 22，必要 check 共 6 個：`Lint (Node 22)`、
-> `Type Check (Node 22)`、`Unit Tests (Node 22)`、`Build (Node 22)`、
-> `Integration Tests (PostgreSQL)`、`Merge Playwright reports`。
-> 若 ruleset 裡仍填舊的 4 個 `(Node 20)` 名稱（或無 `(Node XX)` 後綴的舊名），
-> GitHub 會永遠等這些不再產生的 check → PR 卡在
+> 必要 check 共 6 個（2026-12-23 查詢 Ruleset 確認）：`Lint`、`Type Check`、`Unit Tests`、`Build`、
+> `Integration Tests (PostgreSQL)`、`Merge Playwright reports`。名稱不含 Node.js 版本，
+> 升級 Node.js 時不必改 Ruleset。名稱不符時，GitHub 會永遠等不再產生的 check，PR 卡在
 > `"required status checks are expected"`、`mergeStateStatus: BLOCKED`，看起來像「一直在檢查」。
-> **時序**：CI 矩陣變更 merge 進 develop 後、**下一個 release PR 建立之前**，必須把 Ruleset 的
-> 必要 check 更新為上述六項。原則：required checks 恆與 CI
-> 矩陣同步。**2026-07-14 事後補記**：這次時序實際上沒守住——`streamline-ci-workflow-stages`
-> 的 workflow 變更早已生效，但 ruleset 因 `gh api` 對 private repo 回 403 而一直無法查驗/更新，
-> 直到 v1.4.5～v1.4.7 三次 release PR 都靠 `gh pr merge --admin` 繞過卡住的 Node 20 checks
-> 合併，repo 轉 public 後才補修正。
+> **時序**：改了 job 名稱並合併進 `develop` 後，**下一個 release PR 建立時**必須同步更新 Ruleset。
+> v1.4.5～v1.4.7 就是漏了這一步，三次 release PR 都只能以 `gh pr merge --admin` 合併。
 
 檢查 / 修正 ruleset 必要 check（需 admin）：
 
@@ -160,8 +153,7 @@ gh api repos/hmj1026/lin_blog/rulesets/<id> \
 3. **匯出 ruleset JSON**：於 UI 匯出 ruleset 設定為 JSON，作為可比對、可留存的紀錄。
 
 無論用哪一種方式取得結果，都必須將取得的必要 status check 名稱與 CI 實際 job 名比對，
-確認為上方列出的 6 個 `Lint (Node 22)`、`Type Check (Node 22)`、`Unit Tests (Node 22)`、
-`Build (Node 22)`、`Integration Tests (PostgreSQL)`、`Merge Playwright reports`，避免沿用舊的 `(Node 20)` 名稱造成 PR 卡在 `BLOCKED`。API 因方案限制回傳
+確認為上方列出的六項，避免沿用舊名稱造成 PR 卡在 `BLOCKED`。API 因方案限制回傳
 403 時不得視為驗證通過，必須改以 UI/export 由具權限者補齊證據。
 
 ---
@@ -738,8 +730,7 @@ NEXT_PUBLIC_UPLOAD_BASE_URL=https://uploads.yourdomain.com
 以下為 2026-07-05 Linode 資源整併 + 上線時實際遇到並解決的問題，日後部署可對照。
 
 ### PR 卡在「一直檢查中」/ `BLOCKED`
-必要 status check 名稱與 CI 矩陣不符（見上方 Branch Protection 段）。修正 ruleset 的
-check 名須涵蓋四個 Node 22 矩陣名稱、整合測試及 E2E 合併報告。個人 repo 無人 approve 時 `gh pr merge <PR> --admin --merge`。
+必要 status check 名稱與 CI 的 job 名稱不符。依上方 Branch Protection 段列出的六項修正 ruleset。個人 repo 無人 approve 時 `gh pr merge <PR> --admin --merge`。
 
 ### `deploy.sh` 報 `network ... has active endpoints`
 `docker-compose down` 移不掉網路，因為有**孤兒容器**（早期手動建立、缺 compose 標籤，

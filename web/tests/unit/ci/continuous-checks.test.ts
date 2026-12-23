@@ -26,6 +26,21 @@ describe("GitHub Actions 版本固定", () => {
   );
 });
 
+describe("Node.js 版本只由 web/.nvmrc 決定", () => {
+  it.each(["ci.yml", "e2e.yml"])("%s 的每個 setup-node 都讀 .nvmrc", (name) => {
+    const workflow = readWorkflow(name);
+    const setups = workflow.match(/uses: actions\/setup-node@/g) ?? [];
+
+    expect(setups).not.toHaveLength(0);
+    expect(workflow.match(/^ +node-version-file: web\/\.nvmrc$/gm)).toHaveLength(setups.length);
+    expect(workflow).not.toMatch(/^ +node-version:/m);
+  });
+
+  it("main 的必要檢查名稱不含 Node 版本，升級時不必改 Ruleset", () => {
+    expect(readWorkflow("ci.yml")).not.toMatch(/^    name: .*(Node \d|node-version)/m);
+  });
+});
+
 describe("映像檔弱點掃描", () => {
   const workflow = readWorkflow("docker-build.yml");
   const scan = "bash scripts/scan-image.sh";
@@ -45,6 +60,10 @@ describe("映像檔弱點掃描", () => {
     expect(job).toContain("load: true");
     expect(job.indexOf(scan)).toBeLessThan(job.indexOf("docker push"));
     expect(job.match(/uses: docker\/build-push-action@/g)).toHaveLength(1);
+  });
+
+  it("不上傳建置紀錄：內含建置參數的值，而公開儲存庫的附件任何人都能下載", () => {
+    expect(workflow).toMatch(/^  DOCKER_BUILD_RECORD_UPLOAD: "false"$/m);
   });
 
   it("掃描器映像以 digest 固定", () => {

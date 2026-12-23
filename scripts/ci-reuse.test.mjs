@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canReuse } from "./ci-reuse.mjs";
+import { readFileSync } from "node:fs";
+import { canReuse, required } from "./ci-reuse.mjs";
 
 const repo = "owner/repo";
 const sha = "a".repeat(40);
@@ -10,10 +11,16 @@ const run = {
   status: "completed", conclusion: "success",
   referenced_workflows: [{ path: repo + "/.github/workflows/ci.yml@" + sha, sha }],
 };
-const jobs = ["Lint (Node 22)", "Type Check (Node 22)", "Unit Tests (Node 22)",
-  "Build (Node 22)", "Integration Tests (PostgreSQL)"].map(name => ({
+const jobs = ["Lint", "Type Check", "Unit Tests", "Build", "Integration Tests (PostgreSQL)"].map(name => ({
   name: "ci / " + name, conclusion: "success", status: "completed", head_sha: sha,
 }));
+
+// 名稱對不上時不會報錯，只會每次都重跑完整 CI
+test("比對的名稱都是 ci.yml 的 job 名稱", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const names = [...workflow.matchAll(/^    name: (.+)$/gm)].map(match => match[1]);
+  assert.deepEqual(required.filter(name => !names.includes(name)), []);
+});
 
 for (const [label, runs, results, expected] of [
   ["完整成功", [run], jobs, true],
