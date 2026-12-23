@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getScrollBehavior } from "@/lib/scroll-behavior";
 import type { TocItem } from "@/lib/utils/toc";
 import {
   buildRawPostSrcDoc,
@@ -53,7 +54,7 @@ export function RawHtmlPostFrame({
           : window.scrollY - SCROLL_HEADER_OFFSET;
         (container ?? window).scrollTo({
           top: Math.max(0, origin + iframeTop + data.offset),
-          behavior: "smooth",
+          behavior: getScrollBehavior(),
         });
       } else if (data && data.type === NAVIGATE_MESSAGE && typeof data.href === "string") {
         // 連結來自已消毒內容（限 http/https/mailto）；父頁面於此代為導覽（sandbox 內被擋）。
