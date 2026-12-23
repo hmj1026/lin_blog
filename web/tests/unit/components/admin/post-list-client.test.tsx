@@ -38,7 +38,7 @@ const mockPosts = [
     categories: [],
     tags: [],
   },
-];
+].map(post => ({ ...post, type: "ARTICLE" as const, deletedAt: null, allowRawHtml: false, showRawHtmlToc: false }));
 
 describe("PostListClient", () => {
   beforeEach(() => {
@@ -59,14 +59,14 @@ describe("PostListClient", () => {
   });
 
   it("文章列表表格放在可鍵盤捲動的具名區域", () => {
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
     const region = screen.getByRole("region", { name: "文章列表資料表" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(within(region).getByRole("table")).toBeInTheDocument();
   });
 
   it("renders posts", () => {
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
     expect(screen.getByText("Post One")).toBeInTheDocument();
     expect(screen.getByText("Post Two")).toBeInTheDocument();
     expect(screen.getAllByText("已發佈").length).toBeGreaterThan(0);
@@ -74,9 +74,9 @@ describe("PostListClient", () => {
   });
 
   it("displays published date for published posts and '未發布' for drafts", () => {
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
     // 已發布文章應顯示發布時間
-    expect(screen.getByText("發布時間")).toBeInTheDocument(); // 欄位標題
+    expect(screen.getByText("時間")).toBeInTheDocument(); // 欄位標題
     // 發布和更新時間都會顯示日期，用 getAllByText 匹配
     // 避免時區差異問題 (CI 使用 UTC，本地可能用 UTC+8)
     const dateElements = screen.getAllByText(/2023-01-0[12] \d{2}:00:\d{2}/);
@@ -86,7 +86,7 @@ describe("PostListClient", () => {
   });
 
   it("uses a GET form so search and filters remain URL-driven", async () => {
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     const searchInput = screen.getByRole("searchbox", { name: "搜尋文章" });
     await userEvent.type(searchInput, "One");
@@ -99,7 +99,7 @@ describe("PostListClient", () => {
   it("offers category, tag, featured and sort filters", () => {
     render(
       <PostListClient
-        posts={mockPosts as any}
+        posts={mockPosts}
         categories={[{ id: "category-1", name: "產品" }]}
         tags={[{ id: "tag-1", name: "UX" }]}
       />
@@ -112,7 +112,7 @@ describe("PostListClient", () => {
   });
 
   it("handles selection", async () => {
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     // Select all
     // First checkbox in thead
@@ -132,11 +132,11 @@ describe("PostListClient", () => {
   });
 
   it("clears selection when the URL-driven result set changes", async () => {
-    const { rerender } = render(<PostListClient posts={mockPosts as any} selectionKey="page-1" />);
+    const { rerender } = render(<PostListClient posts={mockPosts} selectionKey="page-1" />);
     await userEvent.click(screen.getAllByRole("checkbox")[1]);
     expect(screen.getByText("已選取 1 篇文章")).toBeInTheDocument();
 
-    rerender(<PostListClient posts={mockPosts as any} selectionKey="page-2" />);
+    rerender(<PostListClient posts={mockPosts} selectionKey="page-2" />);
 
     expect(screen.queryByText("已選取 1 篇文章")).not.toBeInTheDocument();
   });
@@ -147,7 +147,7 @@ describe("PostListClient", () => {
       json: async () => ({ success: true }),
     });
 
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     // Select Post Two
     const checkboxes = screen.getAllByRole("checkbox");
@@ -177,7 +177,7 @@ describe("PostListClient", () => {
       json: async () => ({ success: true }),
     });
 
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     // Select Post One
     const checkboxes = screen.getAllByRole("checkbox");
@@ -205,7 +205,7 @@ describe("PostListClient", () => {
       json: async () => ({ success: false, message: "刪除失敗，請稍後再試" }),
     });
 
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     const deleteButtons = screen.getAllByRole("button", { name: "刪除" });
     await userEvent.click(deleteButtons[0]);
@@ -221,7 +221,7 @@ describe("PostListClient", () => {
       json: async () => ({ success: false, message: "批次操作被拒絕" }),
     });
 
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     await userEvent.click(screen.getAllByRole("checkbox")[1]);
     await userEvent.click(screen.getByText("批次發佈"));
@@ -237,7 +237,7 @@ describe("PostListClient", () => {
         data: { message: "已發佈 1 篇文章", count: 1, results: [{ id: "1", ok: true }, { id: "2", ok: false }] },
       }),
     });
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     await userEvent.click(screen.getByRole("checkbox", { name: "選取本頁全部文章" }));
     await userEvent.click(screen.getByText("批次發佈"));
@@ -265,7 +265,7 @@ describe("PostListClient", () => {
         },
       }),
     });
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     await userEvent.click(screen.getByRole("checkbox", { name: "選取文章「Post One」" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "選取文章「Post Two」" }));
@@ -282,7 +282,7 @@ describe("PostListClient", () => {
   it("labels the select-all checkbox with current-page scope (C8)", () => {
     // 表頭全選僅作用於本頁（toggleAll 只選 posts），accessible name 需描述「本頁」範圍，
     // 不得宣稱涵蓋目前篩選的全部結果。
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
     const selectAll = screen.getAllByRole("checkbox")[0];
     expect(selectAll).toHaveAccessibleName(/本頁/);
   });
@@ -291,7 +291,7 @@ describe("PostListClient", () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
     render(
       <PostListClient
-        posts={[{ ...mockPosts[0], deletedAt: "2026-01-01T00:00:00.000Z" }] as any}
+        posts={[{ ...mockPosts[0], deletedAt: "2026-01-01T00:00:00.000Z" }]}
         filters={{ deleted: true, sort: "updated-desc", page: 1, pageSize: 20 }}
       />
     );
@@ -308,11 +308,14 @@ describe("PostListClient", () => {
     // 軟刪除文章的 PATCH 會因 getPostById 回傳 null 而 404，垃圾桶不應提供精選操作。
     render(
       <PostListClient
-        posts={[{ ...mockPosts[0], deletedAt: "2026-01-01T00:00:00.000Z" }] as any}
+        posts={[{ ...mockPosts[0], deletedAt: "2026-01-01T00:00:00.000Z" }]}
         filters={{ deleted: true, sort: "updated-desc", page: 1, pageSize: 20 }}
       />
     );
 
+    expect(screen.queryByRole("link", { name: "Post One" })).not.toBeInTheDocument();
+    expect(screen.getByTitle("Post One")).toHaveClass("line-clamp-2");
+    expect(screen.getByRole("button", { name: "復原" })).toHaveClass("border-base-300");
     expect(screen.queryByRole("button", { name: /精選「Post One」/ })).not.toBeInTheDocument();
   });
 
@@ -322,7 +325,7 @@ describe("PostListClient", () => {
       json: async () => ({ success: true }),
     });
 
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     // Post One is featured (btn text ★, title "取消精選")
     // Use title to find button
@@ -336,7 +339,7 @@ describe("PostListClient", () => {
   });
 
   it("renders preview button for each post", () => {
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     // Each post should have a preview button
     const previewButtons = screen.getAllByText("預覽");
@@ -347,7 +350,7 @@ describe("PostListClient", () => {
     const openMock = vi.fn();
     vi.stubGlobal("open", openMock);
 
-    render(<PostListClient posts={mockPosts as any} />);
+    render(<PostListClient posts={mockPosts} />);
 
     const previewButtons = screen.getAllByText("預覽");
     await userEvent.click(previewButtons[0]);
@@ -358,4 +361,27 @@ describe("PostListClient", () => {
       "noopener,noreferrer"
     );
   });
+});
+
+it("標題連到編輯頁，中文網址保留編碼連結，星號表達精選狀態", () => {
+  const posts = mockPosts.map(post => ({ ...post, slug: "中文" }));
+  render(<PostListClient posts={posts} />);
+  const title = screen.getByRole("link", { name: "Post One" });
+  expect(title).toHaveAttribute("href", "/admin/posts/1");
+  expect(title).toHaveAttribute("title", "Post One");
+  expect(title).toHaveClass("line-clamp-2");
+  const view = screen.getByRole("link", { name: /檢視/ });
+  expect(view).toHaveAttribute("title", "/blog/中文");
+  expect(view).toHaveAttribute("href", "/blog/" + encodeURIComponent("中文"));
+  expect(view).toHaveClass("truncate");
+  expect(screen.getByRole("button", { name: /取消精選/, pressed: true })).toHaveTextContent("★");
+  expect(screen.getByRole("button", { name: /設為精選/, pressed: false })).toHaveTextContent("☆");
+  expect(screen.getByRole("table")).toHaveClass("table-fixed");
+  expect(screen.getByRole("form", { name: "文章篩選" })).toHaveClass("sm:grid-cols-2", "lg:grid-cols-4");
+});
+
+it("合併時間後空狀態橫跨全部七欄", () => {
+  render(<PostListClient posts={[]} />);
+  expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+  expect(screen.getByRole("cell")).toHaveAttribute("colspan", "7");
 });

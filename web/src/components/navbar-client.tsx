@@ -19,8 +19,8 @@ function NavLink({ href, label }: NavItem) {
       href={href as never}
       className={`text-sm font-medium transition-colors ${
         active 
-          ? "text-accent-600 dark:text-accent-400 font-semibold" 
-          : "text-base-300 hover:text-accent-600 dark:text-base-500 dark:hover:text-accent-400"
+          ? "text-accent-600 dark:text-accent font-semibold"
+          : "text-base-300 hover:text-accent-600 dark:text-base-500 dark:hover:text-accent"
       }`}
     >
       {label}

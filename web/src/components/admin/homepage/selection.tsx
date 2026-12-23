@@ -101,8 +101,8 @@ export function Featured({ posts, ids, onChange }: Selection & { posts: Post[] }
             </Button>
           </div>
         ))}
-        {result.page > 1 && <Button type="button" onClick={() => search(result.page - 1)}>上一頁</Button>}
-        {result.page < result.totalPages && <Button type="button" onClick={() => search(result.page + 1)}>下一頁</Button>}
+        {result.page > 1 && <Button variant="secondary" type="button" onClick={() => search(result.page - 1)}>上一頁</Button>}
+        {result.page < result.totalPages && <Button variant="secondary" type="button" onClick={() => search(result.page + 1)}>下一頁</Button>}
       </div>}
     </fieldset>
   );

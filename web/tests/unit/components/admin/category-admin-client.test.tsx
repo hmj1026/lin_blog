@@ -401,3 +401,12 @@ it("新增預設專業，跨用途合併說明目標用途", async () => {
   await userEvent.click(screen.getByLabelText("合併 Technology"));
   expect(screen.getByRole("dialog")).toHaveTextContent("文章會改為目標分類的用途（生活）");
 });
+
+it("名稱與 Slug 同欄，合併選單固定寬度", () => {
+  render(<CategoryAdminClient initialCategories={mockCategories} />);
+  expect(screen.getByRole("columnheader", { name: "名稱／Slug" })).toBeInTheDocument();
+  const name = mockCategories[0].name;
+  expect(screen.getByLabelText(name + " 名稱").closest("td")).toContainElement(screen.getByLabelText(name + " Slug"));
+  expect(screen.getByLabelText(name + " 合併目標")).toHaveClass("w-36");
+  expect(screen.getByRole("button", { name: "新增" })).toHaveClass("self-end");
+});

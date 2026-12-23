@@ -303,3 +303,32 @@ test.describe("後台鍵盤與手機導覽", () => {
     }
   });
 });
+
+test("1280 寬度下長標題與中文網址不會擠出編輯和刪除按鈕", async () => {
+  const fixture = await adminContext.newPage();
+  const key = String(Date.now());
+  const title = key + "長標題測試".repeat(16);
+  let id: string | undefined;
+  try {
+    await fixture.setViewportSize({ width: 1280, height: 900 });
+    const response = await fixture.request.post("/api/posts", {
+      data: {
+        title, slug: "中文文章網址".repeat(10) + key, status: "DRAFT",
+        content: "<p>文章列表測試</p>", excerpt: "文章列表測試",
+        allowRawHtml: false, categoryIds: [], tagIds: [],
+      },
+    });
+    expect(response.ok()).toBeTruthy();
+    id = (await response.json()).data.id;
+    await gotoSettled(fixture, `/admin/posts?q=${key}`);
+    const region = fixture.getByRole("region", { name: "文章列表資料表" });
+    const row = region.getByRole("row").filter({ hasText: title });
+    await expect(row).toBeVisible();
+    expect(await region.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(row.getByRole("link", { name: "編輯" })).toBeInViewport({ ratio: 1 });
+    await expect(row.getByRole("button", { name: "刪除" })).toBeInViewport({ ratio: 1 });
+  } finally {
+    if (id) await fixture.request.delete(`/api/posts/${id}`);
+    await fixture.close();
+  }
+});
