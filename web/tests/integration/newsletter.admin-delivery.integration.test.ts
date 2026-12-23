@@ -58,20 +58,20 @@ describe("Newsletter administrator delivery", () => {
     expect(await prisma.newsletterDeliveryJob.count()).toBe(0);
   });
 
-  it("deduplicates pending tests and uses the worker to send only to the configured mailbox without Subscriber data", async () => {
+  it("合併待處理的測試寄送，背景工作只寄到設定的信箱且不使用訂閱關係資料", async () => {
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
     const admin = createNewsletterAdministration({ repo: newsletterDeliveryRepositoryPrisma, now: () => NOW, createId: randomUUID,
       getConfiguration: async () => ({ emailEnabled: true, missingKeys: [], fingerprint: "controlled-configuration" }),
     });
     const jobs = await Promise.all([admin.requestTest(), admin.requestTest()]);
     expect(jobs[0].id).toBe(jobs[1].id);
-    expect(await prisma.subscriber.count()).toBe(0);
+    expect(await prisma.newsletterSubscription.count()).toBe(0);
     expect((await admin.getStatus()).ready).toBe(false);
     const stack = newsletterIntegrationStack({ testRecipient: "fixed-admin@example.test" });
     expect((await stack.worker.run()).accepted).toBe(1);
     expect(stack.messages[0].message.to).toBe("fixed-admin@example.test");
     expect(stack.messages[0].message.html).not.toContain("/newsletter/confirm");
-    expect(await prisma.subscriber.count()).toBe(0);
+    expect(await prisma.newsletterSubscription.count()).toBe(0);
     expect((await admin.getStatus()).ready).toBe(true);
   });
 });

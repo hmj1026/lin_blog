@@ -1,4 +1,5 @@
 import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toUserAdminRowDto } from "@/modules/security-admin/presentation/dto";
 import { getSession } from "@/lib/auth";
@@ -16,7 +17,7 @@ export async function PUT(request: Request, context: Context) {
 
   try {
     const { id } = await context.params;
-    const payload = await request.json() as Record<string, unknown>;
+    const payload = await readJsonObject(request);
     const previous = await securityAdminUseCases.getUserAuthSnapshot(id);
     const user = await securityAdminUseCases.updateUser(id, payload);
     // 與更新前快照實際比對，避免稽核永遠宣稱三個欄位皆變更；密碼重設只記錄事實、不記錄值。

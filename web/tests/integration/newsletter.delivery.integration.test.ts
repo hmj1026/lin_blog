@@ -3,21 +3,38 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { PrismaClient } from "@prisma/client";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { createNewsletterUseCases } from "@/modules/newsletter/application/use-cases";
-import { subscriberWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-write.repository.prisma";
+import { newsletterSubscriptionWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-write.repository.prisma";
 import { createNewsletterCredentialService } from "@/modules/newsletter/infrastructure/credentials/newsletter-credential";
 import { createNewsletterDispatcher } from "@/modules/newsletter/application/dispatch";
 import { newsletterDeliveryRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/delivery.repository.prisma";
 import { createHash } from "node:crypto";
 import { newsletterIntegrationStack } from "./helpers/newsletter";
-import { subscriberRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-retention.repository.prisma";
+import { newsletterSubscriptionRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-retention.repository.prisma";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 
 const NOW = new Date("2026-09-05T12:00:00Z");
 
+const deliveryBusy = vi.hoisted(() => ({ notify: () => {} }));
+vi.mock("@/modules/newsletter/infrastructure/prisma/delivery-locks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/newsletter/infrastructure/prisma/delivery-locks")>();
+  return {
+    ...actual,
+    assertNoActiveDelivery: (...args: Parameters<typeof actual.assertNoActiveDelivery>) =>
+      actual.assertNoActiveDelivery(...args).catch((error: unknown) => { deliveryBusy.notify(); throw error; }),
+  };
+});
+
+/** 等到操作確實因信件寄送中而被擋下；沒有被擋下時，操作會先完成而使後續斷言失敗。 */
+function blockedByDelivery(start: () => Promise<unknown>) {
+  const blocked = new Promise<void>((resolve) => { deliveryBusy.notify = resolve; });
+  const operation = start();
+  return { operation, settled: Promise.race([blocked, operation]) };
+}
+
 /** 真實交易邊界，外部驗證與 clock 可控。 */
 function acquisition() {
   return createNewsletterUseCases({
-    writeRepo: subscriberWriteRepositoryPrisma,
+    writeRepo: newsletterSubscriptionWriteRepositoryPrisma,
     credentialService: createNewsletterCredentialService({ secret: "test-secret-with-at-least-32-characters", now: () => NOW }),
     captchaVerifier: { verify: async () => ({ ok: true }) }, rateLimiter: { check: async () => ({ allowed: true }) },
     getAcquisitionConfig: async () => ({ delivery: { siteUrl: "https://example.test", privacyEmail: "privacy@example.test" } }),
@@ -29,13 +46,13 @@ function acquisition() {
 async function deferredUnknownScenario(prisma: PrismaClient) {
   const deadline = new Date(NOW.getTime() + 30 * 86_400_000);
   await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
-  await prisma.subscriber.create({ data: {
+  await prisma.newsletterSubscription.create({ data: {
     id: "deferred-unknown", email: "deferred-unknown@example.test", requestedAt: NOW,
     requestId: "deferred-unknown-round", requestSource: "DEFERRED", requestNoticeVersion: "2026-09-05-deferred-v1",
     requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000),
   } });
   await prisma.newsletterDeliveryJob.create({ data: {
-    id: "deferred-unknown-job", subscriberId: "deferred-unknown", requestId: "deferred-unknown-round",
+    id: "deferred-unknown-job", subscriptionId: "deferred-unknown", requestId: "deferred-unknown-round",
     purpose: "confirmation", idempotencyKey: "deferred-unknown-job", nextAttemptAt: NOW,
   } });
   const stack = newsletterIntegrationStack({ send: async () => ({ status: "unknown" as const, code: "TRANSPORT_ERROR" as const }) });
@@ -75,9 +92,10 @@ describe("Persistent Newsletter delivery", () => {
     const run = stack.worker.run();
     await started;
     let disabled = false;
-    const disabling = siteSettingsUseCases.updateNewsletterSettings({ newsletterEmailEnabled: false }).then(() => { disabled = true; });
+    const { operation: disabling, settled } = blockedByDelivery(() =>
+      siteSettingsUseCases.updateNewsletterSettings({ newsletterEmailEnabled: false }).then(() => { disabled = true; }));
     try {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await settled;
       expect(disabled).toBe(false);
       expect(await prisma.siteSetting.findUnique({ where: { key: "default" } })).toMatchObject({ newsletterEmailEnabled: true });
     } finally { resume(); await Promise.allSettled([run, disabling]); vi.useRealTimers(); }
@@ -90,8 +108,8 @@ describe("Persistent Newsletter delivery", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
-    const issued = createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => new Date(NOW.getTime() - 660_000) }).issue({ purpose: "management", subscriberId: "cancel-race" });
-    await prisma.subscriber.create({ data: { id: "cancel-race", email: "cancel-race@example.test", status: "CONFIRMED", confirmedAt: NOW, requestedAt: NOW,
+    const issued = createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => new Date(NOW.getTime() - 660_000) }).issue({ purpose: "management", subscriptionId: "cancel-race" });
+    await prisma.newsletterSubscription.create({ data: { id: "cancel-race", email: "cancel-race@example.test", status: "CONFIRMED", confirmedAt: NOW, requestedAt: NOW,
       managementTokenHash: issued.credential.tokenHash, managementNonce: issued.credential.nonce, managementIssuedAt: issued.credential.issuedAt,
       managementExpiresAt: issued.credential.expiresAt, managementDeliveryRequestedAt: issued.credential.deliveryRequestedAt,
     } });
@@ -108,13 +126,14 @@ describe("Persistent Newsletter delivery", () => {
     const run = stack.worker.run();
     await started;
     let cancelled = false;
-    const cancelling = stack.useCases.unsubscribe({ token: issued.token }).then(() => { cancelled = true; });
+    const { operation: cancelling, settled } = blockedByDelivery(() =>
+      stack.useCases.unsubscribe({ token: issued.token }).then(() => { cancelled = true; }));
     try {
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await settled;
       expect(cancelled).toBe(false);
     } finally { resume(); await Promise.allSettled([run, cancelling]); vi.useRealTimers(); }
     expect(cancelled).toBe(true);
-    expect(await prisma.subscriber.findUnique({ where: { id: "cancel-race" } })).toMatchObject({ status: "UNSUBSCRIBED" });
+    expect(await prisma.newsletterSubscription.findUnique({ where: { id: "cancel-race" } })).toMatchObject({ status: "UNSUBSCRIBED" });
   });
 
   it("does not restore an old management credential into a new round after lease expiry", async () => {
@@ -124,7 +143,7 @@ describe("Persistent Newsletter delivery", () => {
     let notifyStarted!: () => void;
     const started = new Promise<void>((resolve) => { notifyStarted = resolve; });
     const paused = new Promise<void>((resolve) => { resume = resolve; });
-    const issued = createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => new Date(NOW.getTime() - 660_000) }).issue({ purpose: "management", subscriberId: "new-round" });
+    const issued = createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => new Date(NOW.getTime() - 660_000) }).issue({ purpose: "management", subscriptionId: "new-round" });
     const stack = newsletterIntegrationStack({ repo: { ...newsletterDeliveryRepositoryPrisma, startNext: async (input) => {
       const result = await newsletterDeliveryRepositoryPrisma.startNext(input);
       if (result.kind === "ready") { notifyStarted(); await paused; }
@@ -133,7 +152,7 @@ describe("Persistent Newsletter delivery", () => {
     let run: Promise<unknown> | undefined;
     try {
       await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
-      await prisma.subscriber.create({ data: { id: "new-round", email: "new-round@example.test", status: "CONFIRMED", confirmedAt: NOW, requestedAt: NOW,
+      await prisma.newsletterSubscription.create({ data: { id: "new-round", email: "new-round@example.test", status: "CONFIRMED", confirmedAt: NOW, requestedAt: NOW,
         managementTokenHash: issued.credential.tokenHash, managementNonce: issued.credential.nonce, managementIssuedAt: issued.credential.issuedAt,
         managementExpiresAt: issued.credential.expiresAt, managementDeliveryRequestedAt: issued.credential.deliveryRequestedAt,
       } });
@@ -148,7 +167,7 @@ describe("Persistent Newsletter delivery", () => {
       await stack.useCases.subscribe(input);
       resume();
       await run;
-      expect(await prisma.subscriber.findUnique({ where: { id: "new-round" } })).toMatchObject({ status: "PENDING", managementTokenHash: null });
+      expect(await prisma.newsletterSubscription.findUnique({ where: { id: "new-round" } })).toMatchObject({ status: "PENDING", managementTokenHash: null });
       expect(await prisma.newsletterDeliveryJob.findFirst({ where: { purpose: "management" } })).toMatchObject({ status: "CANCELLED", quotaReservedAt: null });
       expect(stack.messages).toHaveLength(0);
     } finally { resume(); await run; vi.useRealTimers(); }
@@ -172,15 +191,15 @@ describe("Persistent Newsletter delivery", () => {
     expect(resumed.messages[0].message.subject).toContain("新站");
   });
 
-  it("rolls back the Subscriber when creating its necessary job fails", async () => {
-    await expect(subscriberWriteRepositoryPrisma.transactByEmail({
+  it("建立必要寄送工作失敗時回滾訂閱申請", async () => {
+    await expect(newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "rollback@example.test", createId: "rollback",
       mutate: () => ({ record: { id: "rollback", email: "rollback@example.test", name: null, status: "PENDING", requestedAt: NOW, createdAt: NOW,
         confirmedAt: null, lastUnsubscribedAt: null, consentNoticeVersion: "2026-09-05-v1", confirmationCredential: null, managementCredential: null },
         result: null, deliveryRequest: { purpose: "confirmation", requestedAt: new Date(NaN) },
       }),
     })).rejects.toThrow();
-    expect(await prisma.subscriber.count()).toBe(0);
+    expect(await prisma.newsletterSubscription.count()).toBe(0);
   });
 
   it("reserves only the last two available UTC slots across overlapping workers", async () => {
@@ -212,7 +231,7 @@ describe("Persistent Newsletter delivery", () => {
     const restarted = newsletterIntegrationStack({ now: new Date(NOW.getTime() + 61_000) });
     expect((await restarted.worker.run()).attempts).toBe(0);
     expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "UNKNOWN", attempts: 1, quotaReservedAt: NOW });
-    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
+    expect(await prisma.newsletterSubscription.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 1 });
   });
 
@@ -225,19 +244,19 @@ describe("Persistent Newsletter delivery", () => {
 
     expect(runs.reduce((count, run) => count + run.unknown, 0)).toBe(1);
     expect(await prisma.newsletterDeliveryJob.findFirst()).toMatchObject({ status: "UNKNOWN", attempts: 1, acceptedAt: null, quotaReservedAt: NOW });
-    expect(await prisma.subscriber.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
+    expect(await prisma.newsletterSubscription.findFirst()).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
   });
 
   it("stops a dispatchable deferred confirmation exactly at the UNKNOWN 30-day deadline", async () => {
     const { deadline, stack, result } = await deferredUnknownScenario(prisma);
     expect(result.unknown).toBe(1);
-    expect(await prisma.subscriber.findUnique({ where: { id: "deferred-unknown" } })).toMatchObject({
+    expect(await prisma.newsletterSubscription.findUnique({ where: { id: "deferred-unknown" } })).toMatchObject({
       requestFirstAcceptedAt: NOW,
       requestExpiresAt: deadline,
     });
     await prisma.newsletterDeliveryJob.update({ where: { id: "deferred-unknown-job" }, data: { nextAttemptAt: null } });
     await prisma.newsletterDeliveryJob.create({ data: {
-      id: "deferred-unknown-deadline-job", subscriberId: "deferred-unknown", requestId: "deferred-unknown-round",
+      id: "deferred-unknown-deadline-job", subscriptionId: "deferred-unknown", requestId: "deferred-unknown-round",
       purpose: "confirmation", idempotencyKey: "deferred-unknown-deadline-job", nextAttemptAt: deadline,
     } });
     stack.setNow(deadline);
@@ -252,10 +271,10 @@ describe("Persistent Newsletter delivery", () => {
   it("purges a deferred request exactly 30 days after an UNKNOWN attempt", async () => {
     const { deadline, stack, result } = await deferredUnknownScenario(prisma);
     expect(result.unknown).toBe(1);
-    expect(await prisma.subscriber.findUnique({ where: { id: "deferred-unknown" } })).toMatchObject({ requestExpiresAt: deadline });
+    expect(await prisma.newsletterSubscription.findUnique({ where: { id: "deferred-unknown" } })).toMatchObject({ requestExpiresAt: deadline });
     stack.setNow(deadline);
-    expect(await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: deadline, take: 50 })).toBe(1);
-    await expect(prisma.subscriber.findUnique({ where: { id: "deferred-unknown" } })).resolves.toBeNull();
+    expect(await newsletterSubscriptionRetentionRepositoryPrisma.purgeExpiredPending({ now: deadline, take: 50 })).toBe(1);
+    await expect(prisma.newsletterSubscription.findUnique({ where: { id: "deferred-unknown" } })).resolves.toBeNull();
   });
 
   it.each([0, 5000])("bounds a run with %s ms provider calls", async (latency) => {
@@ -272,7 +291,7 @@ describe("Persistent Newsletter delivery", () => {
     const stack = newsletterIntegrationStack();
     await stack.useCases.subscribe({ email: "expiry@example.test", sourceKey: "source", captchaToken: "ok" });
     expect((await stack.worker.run()).attempts).toBe(0);
-    await subscriberRetentionRepositoryPrisma.purgeExpiredPending({ now: new Date("2026-10-05T12:00:00Z"), take: 50 });
+    await newsletterSubscriptionRetentionRepositoryPrisma.purgeExpiredPending({ now: new Date("2026-10-05T12:00:00Z"), take: 50 });
     await prisma.siteSetting.update({ where: { key: "default" }, data: { newsletterEmailEnabled: true } });
     expect((await stack.worker.run()).attempts).toBe(0);
     expect(await prisma.newsletterDeliveryJob.count()).toBe(0);
@@ -297,13 +316,13 @@ describe("Persistent Newsletter delivery", () => {
   it("atomically persists one initial job across overlapping submissions without issuing tokens", async () => {
     const useCases = acquisition();
     await Promise.all(Array.from({ length: 3 }, () => useCases.subscribe({ email: "reader@example.test", sourceKey: "source", captchaToken: "ok" })));
-    const subscriber = await prisma.subscriber.findUniqueOrThrow({ where: { email: "reader@example.test" } });
-    expect(subscriber.confirmationTokenHash).toBeNull();
+    const subscription = await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email: "reader@example.test" } });
+    expect(subscription.confirmationTokenHash).toBeNull();
     const jobs = await prisma.$queryRaw<Array<{ requestId: string; status: string }>>`SELECT "requestId", "status" FROM "NewsletterDeliveryJob"`;
-    expect(jobs).toEqual([{ requestId: subscriber.requestId, status: "QUEUED" }]);
+    expect(jobs).toEqual([{ requestId: subscription.requestId, status: "QUEUED" }]);
   });
 
-  it("dispatches after restarting the application and records acceptance without confirming the subscriber", async () => {
+  it("應用程式重啟後寄信並記錄受理結果，訂閱申請仍待確認", async () => {
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
     await acquisition().subscribe({ email: "restart@example.test", sourceKey: "source", captchaToken: "ok" });
     let clock = NOW;
@@ -320,7 +339,7 @@ describe("Persistent Newsletter delivery", () => {
     });
     expect((await worker.run()).accepted).toBe(1);
     expect(sent[0]).toContain("/newsletter/confirm#");
-    expect(await prisma.subscriber.findUniqueOrThrow({ where: { email: "restart@example.test" } })).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
+    expect(await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email: "restart@example.test" } })).toMatchObject({ status: "PENDING", requestFirstAcceptedAt: NOW });
     expect((await worker.run()).attempts).toBe(0);
   });
 });

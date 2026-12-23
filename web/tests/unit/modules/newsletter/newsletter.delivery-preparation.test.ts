@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { DeliveryJobRecord, DeliveryRuntime } from "@/modules/newsletter/application/delivery-ports";
 import { prepareNewsletterDelivery } from "@/modules/newsletter/application/delivery-preparation";
-import type { NewsletterCredential, SubscriberRecord, SubscriptionRequest, TransactionalEmailMessage } from "@/modules/newsletter/application/ports";
+import type { NewsletterCredential, NewsletterSubscriptionRecord, SubscriptionRequest, TransactionalEmailMessage } from "@/modules/newsletter/application/ports";
 import { DEFERRED_NOTICE_VERSION } from "@/modules/newsletter/domain/request-policy";
 import { createNewsletterCredentialService } from "@/modules/newsletter/infrastructure/credentials/newsletter-credential";
 
@@ -20,28 +20,28 @@ const runtime: DeliveryRuntime = {
 const request: SubscriptionRequest = {
   id: "request", source: "DEFERRED", noticeVersion: DEFERRED_NOTICE_VERSION, retentionDays: 180, expiresAt: at(180 * DAY), firstAcceptedAt: null, initialDeliveryId: "job",
 };
-const pending: SubscriberRecord = {
-  request, id: "subscriber", name: null, email: "reader@example.test", status: "PENDING", createdAt: at(-DAY), requestedAt: at(-DAY), confirmedAt: null,
+const pending: NewsletterSubscriptionRecord = {
+  request, id: "subscription", name: null, email: "reader@example.test", status: "PENDING", createdAt: at(-DAY), requestedAt: at(-DAY), confirmedAt: null,
   lastUnsubscribedAt: null, consentNoticeVersion: DEFERRED_NOTICE_VERSION, confirmationCredential: null, managementCredential: null,
 };
-const confirmed: SubscriberRecord = { ...pending, status: "CONFIRMED", confirmedAt: at(-DAY) };
+const confirmed: NewsletterSubscriptionRecord = { ...pending, status: "CONFIRMED", confirmedAt: at(-DAY) };
 const queued: DeliveryJobRecord = {
-  batchId: null, id: "job", subscriberId: "subscriber", purpose: "confirmation", requestId: "request", confirmedAt: null, status: "QUEUED",
+  batchId: null, id: "job", subscriptionId: "subscription", purpose: "confirmation", requestId: "request", confirmedAt: null, status: "QUEUED",
   firstAttemptAt: null, lastAttemptAt: null, nextAttemptAt: null, quotaReservedAt: null, uncertain: false, errorCode: null, idempotencyKey: "key", attempts: 0,
   siteName: null, configurationFingerprint: null, payloadFingerprint: null, credentialNonce: null, credentialIssuedAt: null, credentialExpiresAt: null, credentialTokenHash: null,
 };
 
 /** 以固定時間執行寄送準備。 */
-function prepare(job: Partial<DeliveryJobRecord> = {}, subscriber: SubscriberRecord | null = pending, change: Partial<DeliveryRuntime> = {}) {
-  return prepareNewsletterDelivery({ job: { ...queued, ...job }, subscriber, runtime: { ...runtime, ...change }, now: NOW, hashPayload });
+function prepare(job: Partial<DeliveryJobRecord> = {}, subscription: NewsletterSubscriptionRecord | null = pending, change: Partial<DeliveryRuntime> = {}) {
+  return prepareNewsletterDelivery({ job: { ...queued, ...job }, subscription, runtime: { ...runtime, ...change }, now: NOW, hashPayload });
 }
 
 /** 模擬首次嘗試已簽發憑證並記錄 payload 的重試工作。 */
 function attempted() {
-  const issued = serviceAt(at(-5 * MINUTE)).issue({ purpose: "confirmation", subscriberId: pending.id });
-  const subscriber = { ...pending, confirmationCredential: issued.credential };
+  const issued = serviceAt(at(-5 * MINUTE)).issue({ purpose: "confirmation", subscriptionId: pending.id });
+  const subscription = { ...pending, confirmationCredential: issued.credential };
   const first = prepareNewsletterDelivery({
-    job: queued, subscriber: pending, now: at(-5 * MINUTE), hashPayload,
+    job: queued, subscription: pending, now: at(-5 * MINUTE), hashPayload,
     runtime: { ...runtime, credentialService: { ...runtime.credentialService, prepareDelivery: () => ({ action: "issued", ...issued }) } },
   });
   if (first.kind !== "ready") throw new Error("fixture must be ready");
@@ -49,7 +49,7 @@ function attempted() {
     status: "RETRYABLE", attempts: 1, firstAttemptAt: at(-5 * MINUTE), configurationFingerprint: "configuration", siteName: first.siteName, payloadFingerprint: first.payloadFingerprint,
     credentialNonce: issued.credential.nonce, credentialIssuedAt: issued.credential.issuedAt, credentialExpiresAt: issued.credential.expiresAt, credentialTokenHash: issued.credential.tokenHash,
   };
-  return { job, subscriber, first, credential: issued.credential };
+  return { job, subscription, first, credential: issued.credential };
 }
 
 describe("First newsletter delivery", () => {
@@ -68,11 +68,11 @@ describe("First newsletter delivery", () => {
   });
 
   it("defers until the cooldown of a recent credential ends", () => {
-    const { credential } = serviceAt(at(-MINUTE)).issue({ purpose: "confirmation", subscriberId: pending.id });
+    const { credential } = serviceAt(at(-MINUTE)).issue({ purpose: "confirmation", subscriptionId: pending.id });
     expect(prepare({}, { ...pending, confirmationCredential: credential })).toEqual({ kind: "defer", until: at(9 * MINUTE) });
   });
 
-  it.each<[string, Partial<DeliveryJobRecord>, SubscriberRecord | null]>([
+  it.each<[string, Partial<DeliveryJobRecord>, NewsletterSubscriptionRecord | null]>([
     ["a removed reader", {}, null],
     ["an unsupported purpose", { purpose: "digest" }, pending],
     ["a replaced request", { requestId: "older" }, pending],
@@ -80,8 +80,8 @@ describe("First newsletter delivery", () => {
     ["a confirmation for a confirmed reader", {}, confirmed],
     ["a management link for a pending reader", { purpose: "management" }, pending],
     ["a management link for an earlier confirmation", { purpose: "management", confirmedAt: at(-2 * DAY) }, confirmed],
-  ])("cancels %s", (_label, job, subscriber) => {
-    expect(prepare(job, subscriber)).toEqual({ kind: "cancel", code: "INELIGIBLE" });
+  ])("cancels %s", (_label, job, subscription) => {
+    expect(prepare(job, subscription)).toEqual({ kind: "cancel", code: "INELIGIBLE" });
   });
 
   it("cancels an expired request and a batch request with under 24 hours left", () => {
@@ -99,10 +99,10 @@ describe("First newsletter delivery", () => {
 describe("Newsletter delivery retry", () => {
   it("改名後確認信與測試信重試沿用原名稱，新工作使用新名稱", () => {
     const change = { context: { ...runtime.context, siteName: "新站" } };
-    const { job, subscriber, first } = attempted();
+    const { job, subscription, first } = attempted();
     expect(first).toMatchObject({ kind: "ready", siteName: "舊站" });
-    expect(prepare(job, subscriber, change)).toEqual(first);
-    const test = { purpose: "test", subscriberId: null, requestId: null };
+    expect(prepare(job, subscription, change)).toEqual(first);
+    const test = { purpose: "test", subscriptionId: null, requestId: null };
     const original = prepare(test, null);
     if (original.kind !== "ready") throw new Error("測試信準備失敗");
     expect(prepare({ ...test, attempts: 1, firstAttemptAt: NOW, siteName: original.siteName, payloadFingerprint: original.payloadFingerprint }, null, change)).toEqual(original);
@@ -112,42 +112,42 @@ describe("Newsletter delivery retry", () => {
   });
 
   it("reuses the original token and payload", () => {
-    const { job, subscriber, first } = attempted();
-    expect(prepare(job, subscriber)).toEqual(first);
+    const { job, subscription, first } = attempted();
+    expect(prepare(job, subscription)).toEqual(first);
   });
 
   it("cancels outside the retry window", () => {
-    const { job, subscriber } = attempted();
-    expect(prepare({ ...job, firstAttemptAt: at(-23 * 60 * MINUTE) }, subscriber)).toEqual({ kind: "cancel", code: "RETRY_WINDOW_EXPIRED" });
+    const { job, subscription } = attempted();
+    expect(prepare({ ...job, firstAttemptAt: at(-23 * 60 * MINUTE) }, subscription)).toEqual({ kind: "cancel", code: "RETRY_WINDOW_EXPIRED" });
   });
 
   it("cancels when the credential is missing or expired", () => {
-    const { job, subscriber, credential } = attempted();
+    const { job, subscription, credential } = attempted();
     expect(prepare(job, pending)).toEqual({ kind: "cancel", code: "TOKEN_EXPIRED" });
-    expect(prepare(job, { ...subscriber, confirmationCredential: { ...credential, expiresAt: NOW } })).toEqual({ kind: "cancel", code: "TOKEN_EXPIRED" });
+    expect(prepare(job, { ...subscription, confirmationCredential: { ...credential, expiresAt: NOW } })).toEqual({ kind: "cancel", code: "TOKEN_EXPIRED" });
   });
 
   it.each<[string, Partial<NewsletterCredential>]>([
     ["hash", { tokenHash: "other" }], ["nonce", { nonce: "other" }], ["issue time", { issuedAt: at(-6 * MINUTE) }], ["expiry", { expiresAt: at(DAY * 2) }],
   ])("cancels when the stored credential has another %s", (_label, change) => {
-    const { job, subscriber, credential } = attempted();
-    expect(prepare(job, { ...subscriber, confirmationCredential: { ...credential, ...change } })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
+    const { job, subscription, credential } = attempted();
+    expect(prepare(job, { ...subscription, confirmationCredential: { ...credential, ...change } })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
   });
 
   it("cancels when the signing secret no longer rebuilds the same token", () => {
-    const { job, subscriber } = attempted();
+    const { job, subscription } = attempted();
     const credentialService = createNewsletterCredentialService({ secret: "rotated-secret-with-at-least-32-characters", now: () => NOW });
-    expect(prepare(job, subscriber, { credentialService })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
+    expect(prepare(job, subscription, { credentialService })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
   });
 
   it("cancels when the rendered message changed", () => {
-    const { job, subscriber } = attempted();
-    expect(prepare(job, subscriber, { context: { ...runtime.context, privacyEmail: "changed@example.test" } })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
+    const { job, subscription } = attempted();
+    expect(prepare(job, subscription, { context: { ...runtime.context, privacyEmail: "changed@example.test" } })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
   });
 });
 
 describe("Administrator test delivery", () => {
-  const test = { purpose: "test", subscriberId: null, requestId: null };
+  const test = { purpose: "test", subscriptionId: null, requestId: null };
 
   it("sends only to the configured recipient, without a credential", () => {
     expect(prepare(test, null)).toMatchObject({ kind: "ready", credential: null, message: { to: "admin@example.test" } });

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
 import { newsletterUseCases } from "@/modules/newsletter";
-import { MAX_SUBSCRIBER_NAME_LENGTH } from "@/modules/newsletter/client";
+import { MAX_NEWSLETTER_SUBSCRIPTION_NAME_LENGTH } from "@/modules/newsletter/client";
 
 // 公開快取不受影響：訂閱資料不顯示在公開頁
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 const requestSchema = z.object({
   token: z.string().trim().min(1).max(512),
-  name: z.string().max(MAX_SUBSCRIBER_NAME_LENGTH).optional(),
+  name: z.string().max(MAX_NEWSLETTER_SUBSCRIPTION_NAME_LENGTH).optional(),
 });
 const GENERIC_INVALID_MESSAGE = "確認連結無效或已逾期，請重新申請";
 

@@ -10,11 +10,11 @@ import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
-import type { SubscriberListItem, SubscriberStatus } from "@/modules/newsletter";
+import type { NewsletterSubscriptionListItem, NewsletterSubscriptionStatus } from "@/modules/newsletter";
 
 /** 安全名單 DTO 序列化後的形狀，日期以 ISO 字串傳入 client。 */
-type Subscriber = Readonly<
-  Omit<SubscriberListItem, "createdAt" | "requestedAt" | "confirmedAt" | "lastUnsubscribedAt"> & {
+type SubscriptionRow = Readonly<
+  Omit<NewsletterSubscriptionListItem, "createdAt" | "requestedAt" | "confirmedAt" | "lastUnsubscribedAt"> & {
     createdAt: string;
     requestedAt: string;
     confirmedAt: string | null;
@@ -22,16 +22,16 @@ type Subscriber = Readonly<
   }
 >;
 type Props = Readonly<{
-  items: readonly Subscriber[];
-  filters: { search: string; status: SubscriberStatus };
+  items: readonly SubscriptionRow[];
+  filters: { search: string; status: NewsletterSubscriptionStatus };
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
-  counts: Record<SubscriberStatus, number>;
+  counts: Record<NewsletterSubscriptionStatus, number>;
   growth: { last7Days: number; last30Days: number };
   loadError?: boolean;
 }>;
 
 const STATUS_META: ReadonlyArray<{
-  value: SubscriberStatus;
+  value: NewsletterSubscriptionStatus;
   label: string;
   badgeClass: string;
 }> = [
@@ -41,12 +41,12 @@ const STATUS_META: ReadonlyArray<{
 ];
 
 /** 取得狀態的可見名稱與不只靠顏色辨識的 badge 樣式。 */
-function statusMeta(status: SubscriberStatus) {
+function statusMeta(status: NewsletterSubscriptionStatus) {
   return STATUS_META.find((item) => item.value === status) ?? STATUS_META[0];
 }
 
 /** 建立保留搜尋與 pageSize、重設 page 的狀態篩選 URL。 */
-function statusHref(status: SubscriberStatus, search: string, pageSize: number): UrlObject {
+function statusHref(status: NewsletterSubscriptionStatus, search: string, pageSize: number): UrlObject {
   return {
     pathname: "/admin/subscribers",
     query: { status, pageSize: String(pageSize), ...(search ? { q: search } : {}) },
@@ -59,7 +59,7 @@ function displayDate(value: string | null): string {
 }
 
 /** 唯讀生命週期名單：URL filters、aggregate counts、複製與可重試錯誤。 */
-export function SubscriberListClient({
+export function NewsletterSubscriptionListClient({
   items,
   filters,
   pagination,

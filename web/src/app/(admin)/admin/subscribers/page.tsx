@@ -6,11 +6,11 @@ import { NewsletterWorkStatus } from "@/components/admin/newsletter-work-status"
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
-import { SubscriberListClient } from "@/components/admin/subscriber-list-client";
+import { NewsletterSubscriptionListClient } from "@/components/admin/newsletter-subscription-list-client";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
-import { DEFAULT_SUBSCRIBER_PAGE_SIZE, normalizeSubscriberStatus } from "@/modules/newsletter/client";
+import { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, normalizeNewsletterSubscriptionStatus } from "@/modules/newsletter/client";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -26,7 +26,7 @@ function positiveInteger(value: string | undefined, fallback: number) {
  * 後台訂閱管理頁（名單唯讀、設定依權限修改）。
  *
  * 受 `subscribers:view` 權限保護（預設僅 ADMIN）；缺少權限時顯示拒絕狀態，
- * 且不得渲染任何訂閱者資料。
+ * 且不得渲染任何訂閱關係資料。
  */
 export default async function AdminSubscribersPage({ searchParams }: Props) {
   const session = await getSession();
@@ -52,21 +52,21 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   });
   const query = (await searchParams) ?? {};
   const search = first(query.q)?.trim().slice(0, 200) || undefined;
-  const status = normalizeSubscriberStatus(first(query.status));
+  const status = normalizeNewsletterSubscriptionStatus(first(query.status));
   const page = positiveInteger(first(query.page), 1);
-  const pageSize = positiveInteger(first(query.pageSize), DEFAULT_SUBSCRIBER_PAGE_SIZE);
+  const pageSize = positiveInteger(first(query.pageSize), DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE);
 
   let data:
     | {
-        result: Awaited<ReturnType<typeof newsletterQueries.listSubscribers>>;
-        counts: Awaited<ReturnType<typeof newsletterQueries.countSubscribersByStatus>>;
+        result: Awaited<ReturnType<typeof newsletterQueries.listSubscriptions>>;
+        counts: Awaited<ReturnType<typeof newsletterQueries.countSubscriptionsByStatus>>;
         growth: Awaited<ReturnType<typeof newsletterQueries.countSubscriberGrowth>>;
       }
     | null = null;
   try {
     const [result, counts, growth] = await Promise.all([
-      newsletterQueries.listSubscribers({ search, status, page, pageSize }),
-      newsletterQueries.countSubscribersByStatus(),
+      newsletterQueries.listSubscriptions({ search, status, page, pageSize }),
+      newsletterQueries.countSubscriptionsByStatus(),
       newsletterQueries.countSubscriberGrowth(),
     ]);
     data = { result, counts, growth };
@@ -86,7 +86,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
     <NewsletterWorkStatus status={await workStatusPromise} />
     <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={canSend} />
     <NewsletterBackfillPreviewClient canSend={canSend} />
-    {data ? <SubscriberListClient
+    {data ? <NewsletterSubscriptionListClient
       items={data.result.items.map((item) => ({
         ...item,
         createdAt: item.createdAt.toISOString(),
@@ -98,10 +98,10 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
       pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: data.result.totalPages }}
       counts={data.counts}
       growth={data.growth}
-    /> : <SubscriberListClient
+    /> : <NewsletterSubscriptionListClient
       items={[]}
       filters={{ search: search ?? "", status: "CONFIRMED" }}
-      pagination={{ page: 1, pageSize: DEFAULT_SUBSCRIBER_PAGE_SIZE, total: 0, totalPages: 1 }}
+      pagination={{ page: 1, pageSize: DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, total: 0, totalPages: 1 }}
       counts={{ PENDING: 0, CONFIRMED: 0, UNSUBSCRIBED: 0 }}
       growth={{ last7Days: 0, last30Days: 0 }}
       loadError

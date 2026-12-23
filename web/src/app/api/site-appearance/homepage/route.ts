@@ -1,4 +1,5 @@
 import { handleApiError, jsonOk } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -11,7 +12,7 @@ export async function PUT(request: Request) {
   if (denied) return denied;
 
   try {
-    const payload = await request.json();
+    const payload = await readJsonObject(request);
     const before = await siteAppearanceQueries.getHomepage();
     const updated = await siteAppearanceUseCases.updateHomepage(payload);
     const changedFields = (["sections", "navItems"] as const).filter(

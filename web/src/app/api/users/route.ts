@@ -1,4 +1,5 @@
 import { jsonOk, handleApiError, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { securityAdminQueries } from "@/lib/server-queries";
 import { toUserAdminRowDto } from "@/modules/security-admin/presentation/dto";
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   if (authError) return authError;
 
   try {
-    const user = await securityAdminUseCases.createUser(await request.json());
+    const user = await securityAdminUseCases.createUser(await readJsonObject(request));
     await recordAuditEventSafely({
       action: "user.created",
       resourceType: "user",

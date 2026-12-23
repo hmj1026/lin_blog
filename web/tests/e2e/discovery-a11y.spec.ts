@@ -15,7 +15,7 @@ import { gotoSettled } from "./helpers/streaming";
  * - label 透過 `getByLabel` 可程式化取得（等同有正確 `for`/`aria-label` 關聯）。
  * - Newsletter 狀態訊息具備 `aria-live`。
  * - CAPTCHA 測試替身重設後鍵盤焦點不會被困住（可繼續 Tab 離開表單）。
- * - 後台訂閱者名單可純鍵盤操作（搜尋輸入、Enter 送出、分頁按鈕可聚焦）。
+ * - 後台訂閱關係名單可純鍵盤操作（搜尋輸入、Enter 送出、分頁按鈕可聚焦）。
  *
  * 本檔案只讀取/聚焦表單，不送出 Newsletter 訂閱請求，因此不消耗
  * newsletter 專用限流額度（不影響 newsletter-subscribe.spec.ts 的預算假設）。
@@ -56,15 +56,15 @@ test.describe("discovery-a11y", () => {
   const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const slug = `discovery-a11y-e2e-${runId}`;
   const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
-  const subscriberA = {
-    name: `E2E A11y Subscriber A ${runId}`,
-    email: `e2e-a11y-subscriber-a-${runId}@example.com`,
+  const subscriptionA = {
+    name: `E2E A11y Subscription A ${runId}`,
+    email: `e2e-a11y-subscription-a-${runId}@example.com`,
   };
-  const subscriberB = {
-    name: `E2E A11y Subscriber B ${runId}`,
-    email: `e2e-a11y-subscriber-b-${runId}@example.com`,
+  const subscriptionB = {
+    name: `E2E A11y Subscription B ${runId}`,
+    email: `e2e-a11y-subscription-b-${runId}@example.com`,
   };
-  const seededSubscriberEmails: string[] = [subscriberA.email, subscriberB.email];
+  const seededSubscriptionEmails: string[] = [subscriptionA.email, subscriptionB.email];
   let originalShowNewsletter = false;
 
   test.beforeAll(async ({ browser }) => {
@@ -93,8 +93,8 @@ test.describe("discovery-a11y", () => {
       },
     });
     expect(res.ok(), `建立宿主文章失敗：${res.status()}`).toBeTruthy();
-    for (const { name, email } of [subscriberA, subscriberB]) {
-      await prisma.subscriber.create({
+    for (const { name, email } of [subscriptionA, subscriptionB]) {
+      await prisma.newsletterSubscription.create({
         data: { name, email, status: "CONFIRMED", confirmedAt: new Date() },
       });
     }
@@ -105,7 +105,7 @@ test.describe("discovery-a11y", () => {
   });
 
   test.afterAll(async () => {
-    await prisma.subscriber.deleteMany({ where: { email: { in: seededSubscriberEmails } } });
+    await prisma.newsletterSubscription.deleteMany({ where: { email: { in: seededSubscriptionEmails } } });
     await prisma.siteSetting.update({
       where: { key: "default" },
       data: { showNewsletter: originalShowNewsletter },
@@ -224,7 +224,7 @@ test.describe("discovery-a11y", () => {
     expect(escaped).toBe(true);
   });
 
-  test("後台訂閱者名單：搜尋輸入可用鍵盤聚焦與 Enter 送出，分頁按鈕可聚焦", async ({ page }) => {
+  test("後台訂閱關係名單：搜尋輸入可用鍵盤聚焦與 Enter 送出，分頁按鈕可聚焦", async ({ page }) => {
     await loginAsAdmin(page);
     await gotoAndWaitHydrated(page, "/admin/subscribers?pageSize=1");
 
@@ -239,7 +239,7 @@ test.describe("discovery-a11y", () => {
     await searchInput.fill("");
     await page.keyboard.press("Enter");
 
-    // 本 spec 在 beforeAll 自行種入 2 筆訂閱者並強制使用 `?pageSize=1`，
+    // 本 spec 在 beforeAll 自行種入 2 筆訂閱關係並強制使用 `?pageSize=1`，
     // 因此保證 totalPages >= 2，下一頁一定存在，並驗證其可用鍵盤聚焦且具可見樣式。
     const prevControl = page.getByText("上一頁", { exact: true });
     await expect(prevControl).toBeVisible();

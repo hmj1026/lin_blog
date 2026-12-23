@@ -3,7 +3,7 @@
 ## 技術棧
 
 - **Database**: PostgreSQL 15+
-- **ORM**: Prisma 5.x
+- **ORM**: Prisma 6.x
 - **Schema**: `prisma/schema.prisma`
 
 ---

@@ -46,10 +46,11 @@ sudo crontab -e
 
 # 開機自動啟動 lin_blog
 @reboot sleep 30 && /var/www/products/start-all-services.sh >> /var/log/startup.log 2>&1
-
-# 每 5 分鐘執行維護；完整 root-only env 設定見 docs/runbooks/newsletter-consent-lifecycle.md
-*/5 * * * * set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/products/lin_blog/scripts/run-maintenance.sh >> /var/log/lin-blog-maintenance.log 2>&1
 ```
+
+每 5 分鐘的維護排程放在部署帳號的 crontab，不使用 root；內容見
+[`ops/cron/lin-blog-maintenance.cron.example`](../ops/cron/lin-blog-maintenance.cron.example)，設定步驟見
+[電子報手冊第 4 節](../docs/runbooks/newsletter-consent-lifecycle.md#4-每-5-分鐘-maintenance-cron)。
 
 ## 資料庫還原
 

@@ -136,12 +136,13 @@ SELECT count(*) AS held FROM "Subscriber" WHERE "retentionHeld";
 ## 4. 每 5 分鐘 Maintenance Cron
 
 正式主機使用版控內的 `scripts/run-maintenance.sh` 與
-`ops/cron/lin-blog-maintenance.cron.example`。先建立不進版控、root-only 的設定：
+`ops/cron/lin-blog-maintenance.cron.example`。以部署帳號執行，不需要 root。
+先建立不進版控、只有部署帳號可讀的設定：
 
 ```bash
-sudo install -d -m 700 /etc/lin-blog
-sudo install -m 600 /dev/null /etc/lin-blog/maintenance.env
-sudoedit /etc/lin-blog/maintenance.env
+install -d -m 700 ~/.config/lin-blog
+install -m 600 /dev/null ~/.config/lin-blog/maintenance.env
+nano ~/.config/lin-blog/maintenance.env
 ```
 
 內容只放在主機：
@@ -151,19 +152,18 @@ CRON_SECRET="replace-with-runtime-secret"
 LIN_BLOG_BASE_URL="http://127.0.0.1:3100"
 ```
 
-安裝並確認排程：
+先手動執行一次，成功後才把範例檔的內容加入部署帳號的 crontab：
 
 ```bash
-sudo install -m 644 ops/cron/lin-blog-maintenance.cron.example /etc/cron.d/lin-blog-maintenance
-sudo systemctl reload cron
-sudo /bin/bash -c 'set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/products/lin_blog/scripts/run-maintenance.sh'
+( set -a; . ~/.config/lin-blog/maintenance.env; exec /var/www/products/lin_blog/scripts/run-maintenance.sh )
+crontab -e
 ```
 
 端點以 `Authorization: Bearer <CRON_SECRET>` 驗證，secret 不得放 URL。未設定時回 500，錯誤 secret
 回 401。每次執行以共同 clock 處理排程文章、365 天 audit purge、依當輪期限快照的 pending purge 與過期
 credential cleanup，並執行持久化寄信工作；`deliveryAccepted` 只代表 provider 接受，不是送達或確認。工作互相隔離，response/log 只含 aggregate counts 與固定 failed job 代號。任一工作失敗時其餘工作仍會執行，但端點回 500，`run-maintenance.sh` 以非零狀態結束。
 
-監看 `/var/log/lin-blog-maintenance.log` 與 `maintenance.run_complete`；若最近成功時間超過 10 分鐘，
+以 `journalctl -t lin-blog-maintenance` 查看每次結果與時間，並監看 `maintenance.run_complete`；若最近成功時間超過 10 分鐘，
 先檢查 cron service、401／500、容器可達性、runtime secret 是否一致，再檢查個別 failed job。
 
 ### 持久化寄信執行
@@ -224,7 +224,7 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 1. 在正式主機環境設定 `NEWSLETTER_TEST_EMAIL` 為管理者可人工核對的固定測試信箱，依部署程序重建容器使環境生效；不在 API 或畫面輸入收件人。缺少此設定只阻擋測試與補寄準備，不阻擋已配置的讀者服務信。
 2. 進入「訂閱管理」，確認 KEY 齊備、寄信開啟、最近背景執行時間。設定只顯示缺少／無效的 KEY 名稱，不顯示秘密或完整配置。
 3. `subscribers:configure` 可設定本地正整數日／月／補寄日預算，預設 80／2,400／60，補寄日預算不得高於全站日預算。UTC 日／月重置；修改預算不重置目前用量，也不會升級 provider 帳號。本地數字不包含同 provider 帳號的其他應用或 dashboard 寄件，須另核對帳號限制。
-4. `subscribers:send` 才能提出管理者測試；新增權限預設僅授 ADMIN。測試使用同一持久化 worker、速率與配額，不建立 Subscriber，也不含訂閱 token。重複點擊沿用同配置尚未結束的測試工作。
+4. `subscribers:send` 才能提出管理者測試；新增權限預設僅授 ADMIN。測試使用同一持久化 worker、速率與配額，不建立訂閱關係，也不含訂閱 token。重複點擊沿用同配置尚未結束的測試工作。
 5. 提出後先顯示待寄送；等待每 5 分鐘 maintenance 後按「重新整理測試狀態」。服務商接受不是到信證明，必須人工查看收件與垃圾郵件，實際回覆測試信確認 Reply-To。
 6. 補寄開始／恢復的準備條件為寄信開啟、配置完整，且相同配置／模板在最近 24 小時內有服務商接受紀錄。更換金鑰、From、Reply-To、測試信箱或模板後舊證據立即失效。這項時間條件不會讓已開始的多日批次每天失效；批次操作見下方 #65。
 
@@ -245,7 +245,7 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 - 快照固定伺服器截止時間、規則版本與當輪候選，效期 30 分鐘。只接受新版延後確認聲明、仍待確認且至少剩餘 24 小時的申請；舊來源、不足期限、已確認／取消、已有初次寄送或待辦工作均分列排除。初次寄送證據保留於當輪，工作中繼資料清理不會使同輪重新取得補寄資格。
 - 預覽不簽 token、不消耗名額、不建立可執行批次。`POST /api/admin/subscribers/backfill/preview` 僅接受空物件；`GET` 以伺服器預覽 id 讀取，逾期回傳 409。開始時仍須重新核對，候選可減少，不會加入截止後的新輪次。
 - 預估以每日補寄預算計算最低有額度日：500 筆／60 封需至少 9 日。畫面顯示 UTC 日／月剩餘額度及重置時間；其他服務信、月額度與申請到期均可能影響，不能視為完成日期承諾。
-- 過期快照由獨立 maintenance 每次最多清理 500 筆，失敗不阻擋排程文章；Subscriber 刪除會同步移除候選引用。
+- 過期快照由獨立 maintenance 每次最多清理 500 筆，失敗不阻擋排程文章；刪除訂閱關係會同步移除候選引用。
 
 ## 管理員手動批次（#65）
 
@@ -253,7 +253,7 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 2. 批次工作與讀者服務信使用相同 Cron、lease、token、idempotency key 及重試規則。即時確認／管理信優先；補寄另受日預算（預設 60）及全站日／月剩餘額度限制，UTC 重置後由下一次 Cron 繼續。關閉收集不撤銷已授權批次。
 3. 查看待寄、處理中、Provider 已接受、可重試、結果不明、失敗、取消與到期。Provider 接受不等於送達或 CONFIRMED，讀者必須明確確認。最近進度超過 15 分鐘未推進會提示核對 Cron、配額及設定；按「重新整理批次進度」讀取最新狀態。
 4. 「暫停批次」停止未開始工作；「恢復批次」須重新通過目前配置最近 24 小時的測試證據，並重查期限與輪次。執行中的批次不因證據自然滿 24 小時每天停止；配置改變時，在下次準備該批次工作時暫停，需重新測試及恢復。
-5. 「取消批次」須勾選理解在途信件不可撤回。取消不改寫 Subscriber，不取消已發出的有效連結，不恢復未知名額。關閉寄信總開關停止所有後續呼叫；已在途傳輸依原協調規則完成。
+5. 「取消批次」須勾選理解在途信件不可撤回。取消不改寫訂閱關係，不取消已發出的有效連結，不恢復未知名額。關閉寄信總開關停止所有後續呼叫；已在途傳輸依原協調規則完成。
 6. 需要重試時在「寄送重試與核對」逐筆沿用 #63，不能換 key 全部重寄。暫停／取消不延後個資或工作清理。工作建立後立即移除預覽的讀者引用；清理工作時只留下批次狀態計數，沒有 Email、token 或輪次識別。
 
 `GET /api/admin/subscribers/backfill/batches` 需 view 權限，回傳最近 20 個 aggregate；帶 `id` 讀單筆。`POST` 需 send 與同源：`{"action":"start","previewId":"…"}` 或 `{"action":"pause|resume|cancel","id":"…"}`（action 必須擇一）。操作者由 session 取得。409 表示預覽／狀態或準備條件已改變，應重新整理，不以改 DB 的方式繞過。
@@ -277,7 +277,7 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 
 ### Scheduler、服務準備與啟用
 
-- [ ] 將 app 與 `/etc/lin-blog/maintenance.env` 的 `CRON_SECRET` 設為同一個實際隨機值，限制檔案權限；確認 root crontab、`/etc/cron.d`、systemd timer 及外部 scheduler 沒有重複呼叫者。
+- [ ] 將 app 與 `~/.config/lin-blog/maintenance.env` 的 `CRON_SECRET` 設為同一個實際隨機值，限制檔案權限；確認各帳號的 crontab、`/etc/cron.d`、systemd timer 及外部 scheduler 沒有重複呼叫者。
 - [ ] 手動執行一次 maintenance，再觀察至少兩次每 5 分鐘排程；最近成功不得超過 10 分鐘，文章排程、保留清理及寄信工作須各自隔離。
 - [ ] 先在無寄信模式驗證主站、登入、文章、排程與後台，再依第 5 節完成受控 provider failure；實際寄送只用固定 `NEWSLETTER_TEST_EMAIL`。
 - [ ] 驗證 Resend 網域、DKIM／SPF／DMARC 與追蹤關閉。暫停公開 acquisition，確認沒有可執行的讀者／批次工作後，在**目標環境**受控開啟寄信，只建立固定 `NEWSLETTER_TEST_EMAIL` 測試工作；staging 證據不得代替 production 證據。

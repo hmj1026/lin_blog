@@ -7,8 +7,8 @@ function normalizeIndexDefinition(definition: string): string {
   return definition.replaceAll('"', "");
 }
 
-/** Subscriber lifecycle 的實際 PostgreSQL schema／constraint contract。 */
-describe("Subscriber lifecycle table DB contract", () => {
+/** 訂閱關係在 PostgreSQL 的結構與限制。 */
+describe("訂閱關係資料表契約", () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {
@@ -62,6 +62,8 @@ describe("Subscriber lifecycle table DB contract", () => {
     ]) {
       expect(byName[nullable]?.is_nullable).toBe("YES");
     }
+    // 只存雜湊；不得有存放明文 token 的欄位
+    expect(rows.map((row) => row.column_name).filter((name) => /token$/i.test(name))).toEqual([]);
     expect(byName.status).toMatchObject({
       data_type: "USER-DEFINED",
       udt_name: "SubscriberStatus",
@@ -110,13 +112,13 @@ describe("Subscriber lifecycle table DB contract", () => {
   });
 
   it("accepts an Email-only pending row and rejects a duplicate normalized Email", async () => {
-    await prisma.subscriber.create({ data: { email: "dup@example.com" } });
+    await prisma.newsletterSubscription.create({ data: { email: "dup@example.com" } });
 
     await expect(
-      prisma.subscriber.create({ data: { email: "dup@example.com" } })
+      prisma.newsletterSubscription.create({ data: { email: "dup@example.com" } })
     ).rejects.toThrow();
     await expect(
-      prisma.subscriber.findUnique({ where: { email: "dup@example.com" } })
+      prisma.newsletterSubscription.findUnique({ where: { email: "dup@example.com" } })
     ).resolves.toMatchObject({ name: null, status: "PENDING" });
   });
 });

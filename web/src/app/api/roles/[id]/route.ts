@@ -1,4 +1,5 @@
 import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toRoleDto } from "@/modules/security-admin/presentation/dto";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -15,7 +16,7 @@ export async function PUT(request: Request, context: Context) {
 
   try {
     const { id } = await context.params;
-    const payload = await request.json() as { key?: unknown; name?: unknown; permissionKeys?: string[] };
+    const payload = await readJsonObject(request) as { key?: unknown; name?: unknown; permissionKeys?: string[] };
     // 先取更新前 key/name/權限快照，才能只在欄位實際變動時記錄，而非無條件宣稱。
     const before = await securityAdminUseCases.getRoleAuditState(id);
     const beforePermissions = new Set(before?.permissionKeys ?? []);

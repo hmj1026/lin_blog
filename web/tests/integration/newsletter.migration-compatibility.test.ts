@@ -1,9 +1,19 @@
+import { execFileSync } from "node:child_process";
+import { resolveTestDatabaseUrl } from "./helpers/test-database-url";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { createTestPrismaClient } from "./helpers/db";
 
 describe("Newsletter additive migration compatibility", () => {
+  it("schema 使用新名稱後，電子報的資料表仍與 migration 一致", () => {
+    const diff = execFileSync(process.execPath, [
+      "node_modules/prisma/build/index.js", "migrate", "diff",
+      "--from-url", resolveTestDatabaseUrl(), "--to-schema-datamodel", "prisma/schema.prisma", "--script",
+    ], { encoding: "utf8" });
+    expect(diff).not.toMatch(/Subscriber|Newsletter/);
+  });
+
   let prisma: PrismaClient;
   beforeAll(() => { prisma = createTestPrismaClient(); });
   afterAll(async () => prisma.$disconnect());

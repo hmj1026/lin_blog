@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
     const authError = await requirePermission("posts:write");
     if (authError) return authError;
 
-    const body = await request.json();
+    const body = await readJsonObject(request);
     const { action, postIds } = body as {
       action: "publish" | "draft" | "delete";
       postIds: string[];
@@ -70,7 +71,6 @@ export async function POST(request: NextRequest) {
       results: result.results,
     });
   } catch (error) {
-    console.error("Batch operation error:", error);
-    return jsonError("操作失敗", 500);
+    return handleApiError(error);
   }
 }

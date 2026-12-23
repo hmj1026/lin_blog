@@ -89,9 +89,7 @@ function cacheByObject<P, R>(fn: (params: P) => Promise<R>) {
 const listPublishedPosts = cacheByOptionalObject(postsUseCases.listPublishedPosts);
 const listPublishedPostsByIds = cacheByObject(postsUseCases.listPublishedPostsByIds);
 const listPublishedPostsPaginated = cacheByObject(postsUseCases.listPublishedPostsPaginated);
-const searchPosts = cacheByObject(postsUseCases.searchPosts);
 const listAdminPosts = cacheByObject((params: Parameters<typeof postsUseCases.listAdminPosts>[0]) => postsUseCases.listAdminPosts(params));
-const countPublishedPosts = cacheFn(() => postsUseCases.countPublishedPosts());
 const countActivePosts = cacheFn(() => postsUseCases.countActivePosts());
 const countActiveCategories = cacheFn(() => postsUseCases.countActiveCategories());
 const countActiveTags = cacheFn(() => postsUseCases.countActiveTags());
@@ -157,9 +155,7 @@ export const postsQueries = {
   listFeaturedPostChoices: cacheByObject(postsUseCases.listFeaturedPostChoices),
   listPublishedPosts,
   listPublishedPostsPaginated,
-  searchPosts,
   listAdminPosts,
-  countPublishedPosts,
   countActivePosts,
   countActiveCategories,
   countActiveTags,
@@ -349,11 +345,11 @@ export const discoveryQueries = {
 // --- Newsletter read queries (per-request dedupe) ---
 const getAcquisitionState = cacheFn(async () => getNewsletterAcquisitionState(await getNewsletterSettings()));
 const getManagementState = cacheFn(async () => getNewsletterManagementState(await getNewsletterSettings()));
-const listSubscribers = cacheByObject(
+const listSubscriptions = cacheByObject(
   (params: { search?: string; status?: string; page?: number; pageSize?: number }) =>
-    newsletterUseCases.listSubscribers(params)
+    newsletterUseCases.listSubscriptions(params)
 );
-const countSubscribersByStatus = cacheFn(() => newsletterUseCases.countSubscribersByStatus());
+const countSubscriptionsByStatus = cacheFn(() => newsletterUseCases.countSubscriptionsByStatus());
 const countSubscriberGrowth = cacheFn(() => newsletterUseCases.countSubscriberGrowth());
 const getAdministrationStatus = cacheFn(() => newsletterAdministration.getStatus());
 const getDeliveryStatus = cacheFn(() => newsletterDeliveryUseCases.getStatus());
@@ -365,14 +361,14 @@ const listBackfillBatches = cacheFn(() => newsletterBackfillBatch.list());
 /**
  * Newsletter read queries (per-request dedupe)。
  *
- * `getAcquisitionState`／`getManagementState` 供公開頁使用，不含訂閱者資料；
+ * `getAcquisitionState`／`getManagementState` 供公開頁使用，不含訂閱關係資料；
  * 其餘為後台唯讀查詢，只回傳安全 DTO，呼叫端須先檢查 `subscribers:view` 權限。
  */
 export const newsletterQueries = {
   getAcquisitionState,
   getManagementState,
-  listSubscribers,
-  countSubscribersByStatus,
+  listSubscriptions,
+  countSubscriptionsByStatus,
   countSubscriberGrowth,
   getAdministrationStatus,
   getDeliveryStatus,

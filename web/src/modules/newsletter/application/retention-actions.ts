@@ -1,8 +1,8 @@
-import type { SubscriberRetentionRepository } from "./ports";
+import type { NewsletterSubscriptionRetentionRepository } from "./ports";
 
 /** 保存期限維護所需的最小 application port。 */
 type RetentionDependencies = {
-  retentionRepo?: SubscriberRetentionRepository;
+  retentionRepo?: NewsletterSubscriptionRetentionRepository;
   /** 寄信開關開啟且設定齊備；舊申請以此作為保存期起點。 */
   isDeliveryReady?: () => Promise<boolean>;
 };

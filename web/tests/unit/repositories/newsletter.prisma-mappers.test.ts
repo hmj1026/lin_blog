@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  toSubscriberPersistenceData,
-  toSubscriberRecord,
+  toNewsletterSubscriptionPersistenceData,
+  toNewsletterSubscriptionRecord,
 } from "@/modules/newsletter/infrastructure/prisma/mappers";
 
 const REQUESTED_AT = new Date("2026-09-05T00:00:00.000Z");
@@ -11,7 +11,7 @@ const EXPIRES_AT = new Date("2026-09-06T00:00:00.000Z");
 /** 建立具完整生命週期欄位的 Prisma-like row。 */
 function completeRow() {
   return {
-    id: "subscriber-1",
+    id: "subscription-1",
     name: "讀者",
     email: "reader@example.com",
     status: "CONFIRMED" as const,
@@ -35,9 +35,9 @@ function completeRow() {
 
 describe("Newsletter Prisma mappers", () => {
   it("maps lifecycle and complete confirmation credential metadata", () => {
-    expect(toSubscriberRecord(completeRow())).toEqual({
+    expect(toNewsletterSubscriptionRecord(completeRow())).toEqual({
       request: null,
-      id: "subscriber-1",
+      id: "subscription-1",
       name: "讀者",
       email: "reader@example.com",
       status: "CONFIRMED",
@@ -60,14 +60,14 @@ describe("Newsletter Prisma mappers", () => {
 
   it("fails fast instead of constructing a partial credential", () => {
     expect(() =>
-      toSubscriberRecord({ ...completeRow(), confirmationExpiresAt: null })
+      toNewsletterSubscriptionRecord({ ...completeRow(), confirmationExpiresAt: null })
     ).toThrow(/confirmation credential metadata/i);
   });
 
   it("flattens the application aggregate without persisting opaque tokens", () => {
-    const record = toSubscriberRecord(completeRow());
+    const record = toNewsletterSubscriptionRecord(completeRow());
 
-    expect(toSubscriberPersistenceData(record)).toEqual({
+    expect(toNewsletterSubscriptionPersistenceData(record)).toEqual({
       requestId: null, requestSource: null, requestNoticeVersion: null,
       requestRetentionDays: null, requestExpiresAt: null, requestFirstAcceptedAt: null, requestInitialDeliveryId: null,
       name: "讀者",

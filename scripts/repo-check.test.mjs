@@ -15,6 +15,7 @@ for (const [label, text] of [
   ["存在的 script", "執行 `npm run test:e2e`"],
   ["git 忽略的本機文件", "見 `docs/private/runbook.md`"],
   ["檔名樣式與網址", "`*.test.ts`、`tests/unit/**/*.test.ts`、`/api/posts`、`vX.Y.Z`、`application/json`"],
+  ["金鑰的填寫範例", "`RESEND_API_KEY=re_xxxxxxxx`"],
   ["其他產品的版本", "PostgreSQL 16、Node.js 22、Next.js 16.5"],
 ]) {
   test(`通過：${label}`, () => assert.deepEqual(check(text), []));
@@ -29,6 +30,7 @@ for (const [label, text, expected] of [
   ["舊版 Next.js", "a standalone Next.js 15 app", /Next\.js 目前是 16，文件寫 15/],
   ["舊版 React", "TypeScript · React 18 · Prisma 5", /React 目前是 19，文件寫 18/],
   ["不存在的 script", "執行 `npm run verify`", /「verify」/],
+  ["寄信服務的金鑰", `RESEND_API_KEY=re_${"a1B2".repeat(2)}_${"c3D4".repeat(6)}`, /Resend API 金鑰/],
 ]) {
   test(`擋下：${label}`, () => {
     const problems = check(text);
@@ -72,7 +74,6 @@ for (const [label, file, text, expected] of [
 
 for (const [label, file, text] of [
   ["對應 src/ 的子資料夾", "web/tests/unit/lib/x.test.ts", "it(\"x\", () => {});"],
-  ["待 #79 搬移的 newsletter 測試", "web/tests/unit/newsletter.domain.test.ts", ""],
   ["關閉重試", "web/playwright.config.ts", "  retries: 0,"],
   ["陣列與查詢方法", "web/tests/unit/lib/x.test.ts", "const only = rows.skip; prisma.post.findMany({ skip: 1 });"],
 ]) {

@@ -18,9 +18,6 @@ vi.mock("@/lib/api-utils", async (importOriginal) => ({
 }));
 
 vi.mock("@/lib/server-queries", () => ({
-  postsQueries: {
-    searchPosts: vi.fn(),
-  },
   discoveryQueries: {
     searchPublicPosts: vi.fn(),
   },
@@ -201,9 +198,7 @@ describe("Search API", () => {
       const req = new NextRequest("http://localhost/api/search?q=test&page=2");
       await GET(req);
 
-      // The bug this regresses: the route must consume the bounded-pagination use case, not the old fixed take:20 query.
       expect(discoveryQueries.searchPublicPosts).toHaveBeenCalledWith({ query: "test", page: 2 });
-      expect(postsQueries.searchPosts).not.toHaveBeenCalled();
       expect(jsonOk).toHaveBeenCalledWith({
         items: [{ slug: "test", title: "Test Post", excerpt: "Excerpt", coverImage: null, publishedAt: null, category: "Tech" }],
         total: 21,

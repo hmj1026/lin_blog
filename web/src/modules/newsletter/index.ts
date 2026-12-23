@@ -24,9 +24,9 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 import {
   createNewsletterUseCases,
 } from "./application/use-cases";
-import { subscriberWriteRepositoryPrisma } from "./infrastructure/prisma/subscriber-write.repository.prisma";
-import { subscriberListRepositoryPrisma } from "./infrastructure/prisma/subscriber-list.repository.prisma";
-import { subscriberRetentionRepositoryPrisma } from "./infrastructure/prisma/subscriber-retention.repository.prisma";
+import { newsletterSubscriptionWriteRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-write.repository.prisma";
+import { newsletterSubscriptionListRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-list.repository.prisma";
+import { newsletterSubscriptionRetentionRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-retention.repository.prisma";
 import { createRecaptchaVerifier } from "./infrastructure/captcha/recaptcha.adapter";
 import { resolveRecaptchaConfig } from "./infrastructure/captcha/config";
 import { createCaptchaTestDoubleVerifier, isCaptchaTestDoubleEnabled } from "./infrastructure/captcha/test-double";
@@ -133,9 +133,9 @@ const credentialService = createNewsletterCredentialService({
 });
 
 export const newsletterUseCases = createNewsletterUseCases({
-  writeRepo: subscriberWriteRepositoryPrisma,
-  listRepo: subscriberListRepositoryPrisma,
-  retentionRepo: subscriberRetentionRepositoryPrisma,
+  writeRepo: newsletterSubscriptionWriteRepositoryPrisma,
+  listRepo: newsletterSubscriptionListRepositoryPrisma,
+  retentionRepo: newsletterSubscriptionRetentionRepositoryPrisma,
   isDeliveryReady: async () => (await resolveCurrentAcquisitionRuntime()).email.available,
   captchaVerifier: { verify: (token, context) => getCaptchaVerifier().verify(token, context) },
   rateLimiter: { check: (sourceKey) => getRateLimiter().check(sourceKey) },
@@ -205,6 +205,7 @@ export const newsletterAdministration = createNewsletterAdministration({
   },
 });
 export { NewsletterConfigurationUnavailable } from "./application/administration";
+/** 後台判斷能否寄信的狀態：設定、額度與最近一次測試結果。 */
 export type NewsletterAdministrationStatus = Awaited<ReturnType<typeof newsletterAdministration.getStatus>>;
 
 /** 只保存預覽快照，不建立可執行寄送工作。 */
@@ -212,6 +213,7 @@ export const newsletterBackfillPreview = createNewsletterBackfillPreview({
   repo: newsletterBackfillRepositoryPrisma, now: () => new Date(), createId: randomUUID, getReadiness: newsletterAdministration.getStatus,
 });
 export { NewsletterPreviewExpired } from "./application/backfill-preview";
+/** 後台顯示的補寄預覽；只含統計，不含收件人。 */
 export type NewsletterBackfillPreviewResult = Awaited<ReturnType<typeof newsletterBackfillPreview.create>>;
 
 /** 手動批次共用原工作表，沒有獨立 sender。 */
@@ -226,6 +228,7 @@ export const newsletterRecovery = createNewsletterRecovery({
   repo: newsletterDeliveryRepositoryPrisma, now: () => new Date(), getRuntime: getDeliveryRuntime, hashPayload: hashDeliveryPayload,
 });
 export { NewsletterRecoveryConflict } from "./application/recovery";
+/** 後台需要處理的寄送工作，以及是否可以安全重試。 */
 export type NewsletterRecoveryItem = Awaited<ReturnType<typeof newsletterRecovery.list>>[number];
 
 export { createNewsletterUseCases } from "./application/use-cases";
@@ -241,37 +244,20 @@ export type {
   CaptchaFailureReason,
   NewsletterRateLimiter,
   RateLimitCheckResult,
-  SubscriberListItem,
-  SubscriberListPage,
-  SubscriberListRepository,
-  SubscriberListResult,
-  SubscriberRetentionRepository,
-  SubscriberRecord,
-  SubscriberStatusCounts,
-  SubscriberWriteRepository,
+  NewsletterSubscriptionMutation,
+  NewsletterSubscriptionListItem,
+  NewsletterSubscriptionListPage,
+  NewsletterSubscriptionListRepository,
+  NewsletterSubscriptionListResult,
+  NewsletterSubscriptionRetentionRepository,
+  NewsletterSubscriptionRecord,
+  NewsletterSubscriptionStatusCounts,
+  NewsletterSubscriptionWriteRepository,
   TransactionalEmailMessage,
   TransactionalEmailSender,
   TransactionalEmailSendResult,
 } from "./application/ports";
-export {
-  validateSubscriberInput,
-  validateOptionalSubscriberName,
-  canTransitionSubscriberStatus,
-  isSubscriberDeliverable,
-  normalizeSubscriberEmail,
-  normalizeSubscriberStatus,
-  MAX_SUBSCRIBER_NAME_LENGTH,
-  MAX_SUBSCRIBER_EMAIL_LENGTH,
-  NEWSLETTER_CONSENT_NOTICE_VERSION,
-} from "./domain";
-export type {
-  ValidatedSubscriberInput,
-  SubscriberFieldErrors,
-  SubscriberValidationResult,
-  OptionalSubscriberNameValidationResult,
-  SubscriberLifecycle,
-  SubscriberStatus,
-} from "./domain";
+export * from "./domain";
 export {
   getNewsletterHostname,
   maskNewsletterEmail,

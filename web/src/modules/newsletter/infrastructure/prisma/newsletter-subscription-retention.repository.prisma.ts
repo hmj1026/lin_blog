@@ -4,7 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { ONLINE_RETENTION_DAYS, REQUEST_DAY_MS } from "../../domain/request-policy";
 import { prisma } from "@/lib/db";
 import { CREDENTIAL_DELIVERY_COOLDOWN_MS } from "../credentials/newsletter-credential";
-import type { SubscriberRetentionRepository } from "../../application/ports";
+import type { NewsletterSubscriptionRetentionRepository } from "../../application/ports";
 
 /** 將批次大小收斂至可預測的安全範圍。 */
 function boundedTake(take: number): number {
@@ -42,9 +42,9 @@ async function repairMissingPossibleAcceptanceAnchors(tx: Prisma.TransactionClie
   `;
 }
 
-export const subscriberRetentionRepositoryPrisma: SubscriberRetentionRepository = {
+export const newsletterSubscriptionRetentionRepositoryPrisma: NewsletterSubscriptionRetentionRepository = {
   async startHeldRetention(now) {
-    const { count } = await prisma.subscriber.updateMany({ where: { retentionHeld: true, status: "PENDING" }, data: { retentionHeld: false, requestedAt: now } });
+    const { count } = await prisma.newsletterSubscription.updateMany({ where: { retentionHeld: true, status: "PENDING" }, data: { retentionHeld: false, requestedAt: now } });
     return count;
   },
 

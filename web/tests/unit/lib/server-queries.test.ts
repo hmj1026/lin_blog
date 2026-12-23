@@ -27,8 +27,8 @@ const mockSiteSettingsUseCases = {
 };
 
 const mockNewsletterUseCases = {
-  listSubscribers: vi.fn(),
-  countSubscribersByStatus: vi.fn(),
+  listSubscriptions: vi.fn(),
+  countSubscriptionsByStatus: vi.fn(),
   countSubscriberGrowth: vi.fn(),
 };
 
@@ -65,7 +65,7 @@ describe("server-queries", () => {
     mockPostsUseCases.listPublishedPosts.mockReset();
     mockSiteSettingsUseCases.getDefault.mockReset();
     mockSiteSettingsUseCases.getNewsletterSettings.mockReset();
-    mockNewsletterUseCases.countSubscribersByStatus.mockReset();
+    mockNewsletterUseCases.countSubscriptionsByStatus.mockReset();
     mockNewsletterUseCases.countSubscriberGrowth.mockReset();
     mockGetNewsletterAcquisitionState.mockReset();
     mockGetNewsletterManagementState.mockReset();
@@ -151,17 +151,17 @@ describe("server-queries", () => {
     await expect(newsletterQueries.getManagementState()).rejects.toThrow("settings unavailable");
   });
 
-  it("deduplicates subscriber status counts and growth independently", async () => {
-    mockNewsletterUseCases.countSubscribersByStatus.mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
+  it("分別去除重複的訂閱關係狀態統計與訂閱者成長查詢", async () => {
+    mockNewsletterUseCases.countSubscriptionsByStatus.mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
     mockNewsletterUseCases.countSubscriberGrowth.mockResolvedValue({ last7Days: 1, last30Days: 2 });
     const { newsletterQueries } = await import("@/lib/server-queries");
 
-    await newsletterQueries.countSubscribersByStatus();
-    await newsletterQueries.countSubscribersByStatus();
+    await newsletterQueries.countSubscriptionsByStatus();
+    await newsletterQueries.countSubscriptionsByStatus();
     await newsletterQueries.countSubscriberGrowth();
     await newsletterQueries.countSubscriberGrowth();
 
-    expect(mockNewsletterUseCases.countSubscribersByStatus).toHaveBeenCalledTimes(1);
+    expect(mockNewsletterUseCases.countSubscriptionsByStatus).toHaveBeenCalledTimes(1);
     expect(mockNewsletterUseCases.countSubscriberGrowth).toHaveBeenCalledTimes(1);
   });
 

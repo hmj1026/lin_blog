@@ -114,7 +114,7 @@ describe("Delivery budgets", () => {
 
 describe("Backfill eligibility", () => {
   const candidate: BackfillCandidate = {
-    subscriberId: "subscriber", requestId: "request", status: "PENDING", requestedAt: at(-HOUR), retentionDays: 180, source: "DEFERRED",
+    subscriptionId: "subscription", requestId: "request", status: "PENDING", requestedAt: at(-HOUR), retentionDays: 180, source: "DEFERRED",
     noticeVersion: DEFERRED_NOTICE_VERSION, expiresAt: at(180 * 24 * HOUR), firstAcceptedAt: null, initialDeliveryId: null, hasPendingWork: false,
   };
 
@@ -123,7 +123,7 @@ describe("Backfill eligibility", () => {
     ["exactly 24 hours left", { expiresAt: at(24 * HOUR) }, "ELIGIBLE"],
     ["under 24 hours left", { expiresAt: at(24 * HOUR - 1) }, "INSUFFICIENT_TIME"],
     ["the deadline reached", { expiresAt: NOW }, "EXPIRED"],
-    ["a confirmed subscriber", { status: "CONFIRMED" }, "INACTIVE"],
+    ["a confirmed subscription", { status: "CONFIRMED" }, "INACTIVE"],
     ["no request record", { requestId: null }, "LEGACY"],
     ["an online request", { source: "ONLINE" }, "LEGACY"],
     ["another notice version", { noticeVersion: "old" }, "LEGACY"],

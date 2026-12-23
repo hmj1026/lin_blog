@@ -277,15 +277,15 @@ model PostViewEvent {
   @@index([deletedAt])
 }
 
-// Newsletter 訂閱 aggregate。Email 唯一約束與 credential hash 唯一約束
+// 電子報訂閱關係。Email 唯一約束與 credential hash 唯一約束
 // 共同構成公開狀態轉移的併發安全邊界；token 明文不得持久化。
-model Subscriber {
+model NewsletterSubscription {
   backfillPreviewMembers          NewsletterBackfillPreviewMember[]
   deliveryJobs                    NewsletterDeliveryJob[]
   id                              String           @id @default(cuid())
   name                            String?
   email                           String           @unique
-  status                          SubscriberStatus @default(PENDING)
+  status                          NewsletterSubscriptionStatus @default(PENDING)
   requestedAt                     DateTime         @default(now())
   confirmedAt                     DateTime?
   lastUnsubscribedAt              DateTime?
@@ -318,12 +318,15 @@ model Subscriber {
   @@index([status, confirmedAt])
   @@index([confirmationExpiresAt])
   @@index([managementExpiresAt])
+  @@map("Subscriber")
 }
 
-enum SubscriberStatus {
+enum NewsletterSubscriptionStatus {
   PENDING
   CONFIRMED
   UNSUBSCRIBED
+
+  @@map("SubscriberStatus")
 }
 
 enum NewsletterDeliveryStatus {
@@ -341,8 +344,8 @@ model NewsletterDeliveryJob {
   batchId                  String?
   batch                    NewsletterBackfillBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   id                       String @id
-  subscriberId             String?
-  subscriber               Subscriber? @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  subscriptionId           String? @map("subscriberId")
+  subscription             NewsletterSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   purpose                  String
   requestId                String?
   confirmedAt              DateTime?
@@ -370,7 +373,7 @@ model NewsletterDeliveryJob {
   completedAt              DateTime?
   @@index([batchId, status])
   @@index([status, nextAttemptAt, requestedAt])
-  @@index([subscriberId, purpose, requestedAt])
+  @@index([subscriptionId, purpose, requestedAt])
   @@index([completedAt])
 }
 
@@ -434,15 +437,15 @@ model NewsletterBackfillPreview {
 
 model NewsletterBackfillPreviewMember {
   previewId String
-  subscriberId String
+  subscriptionId String @map("subscriberId")
   requestId String
   preview NewsletterBackfillPreview @relation(fields: [previewId], references: [id], onDelete: Cascade)
-  subscriber Subscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
-  @@id([previewId, subscriberId])
-  @@index([subscriberId])
+  subscription NewsletterSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  @@id([previewId, subscriptionId])
+  @@index([subscriptionId])
 }
 
-// 批次只保留操作者與 aggregate；候選個資仍由 Subscriber retention 管理。
+// 批次只保留操作者與 aggregate；候選人的個資仍依訂閱關係保存政策管理。
 model NewsletterBackfillBatch {
   id String @id
   previewId String @unique

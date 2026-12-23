@@ -2,8 +2,9 @@
 export const DEFERRED_NOTICE_VERSION = "2026-09-05-deferred-v1";
 /** 延後申請預設保存上限（日）。 */
 export const DEFAULT_DEFERRED_RETENTION_DAYS = 180;
-/** 管理員可設定的延後申請保存範圍（日）。 */
+/** 管理員可設定的延後申請保存下限（日）。 */
 export const MIN_DEFERRED_RETENTION_DAYS = 30;
+/** 管理員可設定的延後申請保存上限（日）。 */
 export const MAX_DEFERRED_RETENTION_DAYS = 365;
 /** 舊申請及一般線上申請的保存上限（日）。 */
 export const ONLINE_RETENTION_DAYS = 30;

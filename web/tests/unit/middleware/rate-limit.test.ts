@@ -55,6 +55,14 @@ describe("API 限流", () => {
     expect(await send("/api/posts", { "x-real-ip": "203.0.113.5" })).toBe(200);
   });
 
+  it("在同一個 IPv6 /64 網段內更換位址，仍算在同一個訪客", async () => {
+    const request = (index: number) => send("/api/posts", { "x-real-ip": `2001:db8:0:1::${index.toString(16)}` });
+    await exhaust(request);
+
+    expect(await request(LIMIT)).toBe(429);
+    expect(await send("/api/posts", { "x-real-ip": "2001:db8:0:2::1" })).toBe(200);
+  });
+
   it("同一路由的不同 id 共用額度，其他路由不受影響", async () => {
     const headers = { "x-real-ip": "203.0.113.6" };
     const ids = ["1", "2", "clv0abcd1234abcd5678efgh9"];

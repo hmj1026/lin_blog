@@ -49,6 +49,7 @@ describe("NewsletterForm", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -104,11 +105,13 @@ describe("NewsletterForm", () => {
         unobserve = vi.fn();
       }
     );
+    vi.useFakeTimers();
     const grecaptcha = installGrecaptchaStub();
     render(<NewsletterForm siteName="晴天" />);
 
     expect(observe).toHaveBeenCalled();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // 超過元件等待 CAPTCHA 就緒的 10 秒期限，輪詢也不會再發生
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
     expect(grecaptcha.render).not.toHaveBeenCalled();
   });
 

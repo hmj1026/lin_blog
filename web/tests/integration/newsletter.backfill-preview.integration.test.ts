@@ -18,7 +18,7 @@ describe("Deferred confirmation preview", () => {
   afterAll(async () => prisma.$disconnect());
 
   it("keeps a fixed 500-round snapshot and estimates at least nine quota days", async () => {
-    await prisma.subscriber.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ id: `candidate-${i}`, email: `candidate-${i}@example.test`, requestedAt: NOW,
+    await prisma.newsletterSubscription.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ id: `candidate-${i}`, email: `candidate-${i}@example.test`, requestedAt: NOW,
       requestId: `round-${i}`, requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION, requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000),
     })) });
     let clock = NOW;
@@ -28,7 +28,7 @@ describe("Deferred confirmation preview", () => {
     const preview = createNewsletterBackfillPreview({ repo: newsletterBackfillRepositoryPrisma, now: () => clock, createId: randomUUID, getReadiness: admin.getStatus });
     const first = await preview.create();
     expect(first.minimumQuotaDays).toBe(9);
-    await prisma.subscriber.create({ data: { id: "later", email: "later@example.test", requestedAt: new Date(NOW.getTime() + 1), requestId: "later-round", requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION, requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000) } });
+    await prisma.newsletterSubscription.create({ data: { id: "later", email: "later@example.test", requestedAt: new Date(NOW.getTime() + 1), requestId: "later-round", requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION, requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000) } });
     expect((await preview.get(first.id)).counts.ELIGIBLE).toBe(500);
     expect(await prisma.newsletterBackfillPreviewMember.count({ where: { previewId: first.id } })).toBe(500);
     expect((await preview.create()).counts.ELIGIBLE).toBe(500);
@@ -40,7 +40,7 @@ describe("Deferred confirmation preview", () => {
   });
 
   it("does not grant eligibility to an unrecognized notice version", async () => {
-    await prisma.subscriber.create({ data: { id: "incomplete", email: "incomplete@example.test", requestedAt: NOW, requestId: "incomplete-round", requestSource: "DEFERRED", requestNoticeVersion: "unrecognized-notice", requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000) } });
+    await prisma.newsletterSubscription.create({ data: { id: "incomplete", email: "incomplete@example.test", requestedAt: NOW, requestId: "incomplete-round", requestSource: "DEFERRED", requestNoticeVersion: "unrecognized-notice", requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000) } });
     const admin = createNewsletterAdministration({ repo: newsletterDeliveryRepositoryPrisma, now: () => NOW, createId: randomUUID, getConfiguration: async () => ({ emailEnabled: false, missingKeys: [], fingerprint: null }) });
     const preview = createNewsletterBackfillPreview({ repo: newsletterBackfillRepositoryPrisma, now: () => NOW, createId: randomUUID, getReadiness: admin.getStatus });
     expect((await preview.create()).counts).toMatchObject({ ELIGIBLE: 0, LEGACY: 1 });
@@ -48,7 +48,7 @@ describe("Deferred confirmation preview", () => {
 
   it("does not requalify an initial delivery after its completed job metadata is purged", async () => {
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
-    await prisma.subscriber.create({ data: { id: "processed-round", email: "processed-round@example.test", requestedAt: NOW, requestId: "round",
+    await prisma.newsletterSubscription.create({ data: { id: "processed-round", email: "processed-round@example.test", requestedAt: NOW, requestId: "round",
       requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION, requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 180 * 86_400_000),
     } });
     const stack = newsletterIntegrationStack({ send: async () => ({ status: "failed", code: "INVALID_REQUEST" }) });
@@ -66,7 +66,7 @@ describe("Deferred confirmation preview", () => {
 
   it("classifies current rounds with an inclusive 24-hour boundary without sending or exposing recipients", async () => {
     const base = { status: "PENDING" as const, requestedAt: new Date(NOW.getTime() - 1000), requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION, requestRetentionDays: 180, requestExpiresAt: new Date(NOW.getTime() + 86_400_000) };
-    await prisma.subscriber.createMany({ data: [
+    await prisma.newsletterSubscription.createMany({ data: [
       { ...base, id: "eligible", email: "eligible@example.test", requestId: "eligible-round" },
       { ...base, id: "short", email: "short@example.test", requestId: "short-round", requestExpiresAt: new Date(NOW.getTime() + 86_400_000 - 1) },
       { ...base, id: "expired", email: "expired@example.test", requestId: "expired-round", requestExpiresAt: NOW },
@@ -84,6 +84,6 @@ describe("Deferred confirmation preview", () => {
     expect(JSON.stringify(result)).not.toContain("@example.test");
     expect(await prisma.newsletterDeliveryJob.count()).toBe(0);
     expect(await prisma.newsletterQuotaPeriod.count()).toBe(0);
-    expect(await prisma.subscriber.count({ where: { confirmationTokenHash: { not: null } } })).toBe(0);
+    expect(await prisma.newsletterSubscription.count({ where: { confirmationTokenHash: { not: null } } })).toBe(0);
   });
 });

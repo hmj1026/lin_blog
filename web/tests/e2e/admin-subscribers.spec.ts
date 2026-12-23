@@ -7,21 +7,21 @@ import { DEFERRED_NOTICE_VERSION } from "../../src/modules/newsletter/domain/req
 import { gotoSettled } from "./helpers/streaming";
 
 /**
- * E2E：後台訂閱者名單（唯讀）RBAC 與功能
+ * E2E：後台訂閱關係名單（唯讀）RBAC 與功能
  *
  * 對應 openspec/changes/add-reader-discovery-and-subscriptions 任務 9.6。
  *
  * 涵蓋：
  * - ADMIN：預設 confirmed、狀態 counts/filter、confirmed growth、搜尋/分頁 URL，且無 mutation/export。
- * - EDITOR：頁面重導向（`/admin/subscribers` → `/admin`），畫面不得閃現訂閱者資料；
+ * - EDITOR：頁面重導向（`/admin/subscribers` → `/admin`），畫面不得閃現訂閱關係資料；
  *   直接 GET `/api/admin/subscribers` 回傳 403，body 不含姓名/Email/total。
  * - 匿名：頁面重導向至 `/login`；直接 GET API 回傳 401，body 不含姓名/Email/total。
  *
- * 資料種子策略：訂閱者建立會經過 newsletter 專用限流（design.md D4，process-local，
+ * 資料種子策略：提出訂閱申請會經過 newsletter 專用限流（design.md D4，process-local，
  * 每來源 10 分鐘 5 次），與 `newsletter-subscribe.spec.ts` 共用同一個
  * sourceKey（本地測試請求無 `x-forwarded-for`，一律正規化為 `"unknown"`）。
  * 為了不消耗該限流額度、避免跨檔案互相干擾，這裡改以 Prisma 直連同一顆
- * dev DB（web/.env 指向的 `DATABASE_URL`）建立/清理 `Subscriber` 列，
+ * dev DB（web/.env 指向的 `DATABASE_URL`）建立/清理 `NewsletterSubscription` 列，
  * 完全繞過公開訂閱 API，符合「唯讀後台名單」的測試意圖。
  */
 
@@ -38,11 +38,11 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("admin-subscribers", () => {
   const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const searchableName = `E2E Subscriber Findable ${runId}`;
-  const searchableEmail = `e2e-subscriber-findable-${runId}@example.com`;
-  const otherBEmail = `e2e-subscriber-other-b-${runId}@example.com`;
-  const pendingEmail = `e2e-subscriber-pending-${runId}@example.com`;
-  const unsubscribedEmail = `e2e-subscriber-unsubscribed-${runId}@example.com`;
+  const searchableName = `E2E Subscription Findable ${runId}`;
+  const searchableEmail = `e2e-subscription-findable-${runId}@example.com`;
+  const otherBEmail = `e2e-subscription-other-b-${runId}@example.com`;
+  const pendingEmail = `e2e-subscription-pending-${runId}@example.com`;
+  const unsubscribedEmail = `e2e-subscription-unsubscribed-${runId}@example.com`;
   const seededEmails: string[] = [];
   let editorUserId = "";
   let editorEmail = "";
@@ -57,13 +57,13 @@ test.describe("admin-subscribers", () => {
     const now = new Date();
     const rows = [
       { name: searchableName, email: searchableEmail, status: "CONFIRMED" as const, confirmedAt: now },
-      { name: `E2E Subscriber Other A ${runId}`, email: `e2e-subscriber-other-a-${runId}@example.com`, status: "CONFIRMED" as const, confirmedAt: now },
-      { name: `E2E Subscriber Other B ${runId}`, email: otherBEmail, status: "CONFIRMED" as const, confirmedAt: now },
+      { name: `E2E Subscription Other A ${runId}`, email: `e2e-subscription-other-a-${runId}@example.com`, status: "CONFIRMED" as const, confirmedAt: now },
+      { name: `E2E Subscription Other B ${runId}`, email: otherBEmail, status: "CONFIRMED" as const, confirmedAt: now },
       { name: null, email: pendingEmail, status: "PENDING" as const },
       { name: null, email: unsubscribedEmail, status: "UNSUBSCRIBED" as const, lastUnsubscribedAt: now },
     ];
     for (const row of rows) {
-      await prisma.subscriber.create({ data: row });
+      await prisma.newsletterSubscription.create({ data: row });
       seededEmails.push(row.email);
     }
 
@@ -84,7 +84,7 @@ test.describe("admin-subscribers", () => {
   });
 
   test.afterAll(async ({ browser }) => {
-    await prisma.subscriber.deleteMany({ where: { email: { in: seededEmails } } });
+    await prisma.newsletterSubscription.deleteMany({ where: { email: { in: seededEmails } } });
     await prisma.$disconnect();
 
     if (editorUserId) {
@@ -109,7 +109,7 @@ test.describe("admin-subscribers", () => {
       try {
         await prisma.siteSetting.update({ where: { key: "default" }, data: { showNewsletter: true, newsletterEmailEnabled: false } });
         expect((await page.request.post("/api/newsletter/subscribe", { data: { email, captchaToken: "e2e-pass" } })).status()).toBe(202);
-        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "PENDING", requestSource: "DEFERRED", confirmationTokenHash: null });
+        expect(await prisma.newsletterSubscription.findUnique({ where: { email } })).toMatchObject({ status: "PENDING", requestSource: "DEFERRED", confirmationTokenHash: null });
         expect((await page.request.patch("/api/admin/subscribers/settings", { headers: { Origin: "http://localhost:3000" }, data: { newsletterEmailEnabled: true } })).ok()).toBeTruthy();
         await gotoSettled(page, "/admin/subscribers");
         const testPanel = page.getByRole("region", { name: "管理者寄信測試" });
@@ -129,7 +129,7 @@ test.describe("admin-subscribers", () => {
         expect((await cron()).ok()).toBeTruthy();
         await batches.getByRole("button", { name: "重新整理批次進度" }).click();
         await expect(batches.getByText(/處理完成/)).toBeVisible();
-        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "PENDING" });
+        expect(await prisma.newsletterSubscription.findUnique({ where: { email } })).toMatchObject({ status: "PENDING" });
         await gotoSettled(page, `/newsletter/confirm#${capturedNewsletterToken(email, "confirm")}`);
         await page.getByRole("button", { name: "確認訂閱" }).click();
         await expect(page.getByRole("main").getByRole("status")).toContainText("訂閱已確認");
@@ -139,9 +139,9 @@ test.describe("admin-subscribers", () => {
         await page.getByRole("button", { name: "取消訂閱" }).click();
         await page.getByRole("button", { name: "確認取消訂閱" }).click();
         await expect(page.getByText(/已取消訂閱/)).toBeVisible();
-        expect(await prisma.subscriber.findUnique({ where: { email } })).toMatchObject({ status: "UNSUBSCRIBED" });
+        expect(await prisma.newsletterSubscription.findUnique({ where: { email } })).toMatchObject({ status: "UNSUBSCRIBED" });
       } finally {
-        await prisma.subscriber.deleteMany({ where: { email } });
+        await prisma.newsletterSubscription.deleteMany({ where: { email } });
         if (batchId) await prisma.newsletterBackfillBatch.deleteMany({ where: { id: batchId } });
         if (previewId) await prisma.newsletterBackfillPreview.deleteMany({ where: { id: previewId } });
         if (testId) await prisma.newsletterDeliveryJob.deleteMany({ where: { id: testId } });
@@ -152,7 +152,7 @@ test.describe("admin-subscribers", () => {
     test("延後確認預覽固定候選且不產生寄送工作", async ({ page }) => {
       const id = `e2e-preview-${runId}`;
       const now = new Date();
-      await prisma.subscriber.create({ data: { id, email: `${id}@example.test`, status: "PENDING", requestedAt: now,
+      await prisma.newsletterSubscription.create({ data: { id, email: `${id}@example.test`, status: "PENDING", requestedAt: now,
         requestId: `${id}-round`, requestSource: "DEFERRED", requestNoticeVersion: DEFERRED_NOTICE_VERSION,
         requestRetentionDays: 180, requestExpiresAt: new Date(now.getTime() + 180 * 86_400_000),
       } });
@@ -166,11 +166,11 @@ test.describe("admin-subscribers", () => {
         previewId = result.data.id;
         await expect(panel.getByText("合格申請")).toBeVisible();
         await expect(panel.getByText(/不保證完成日期/)).toBeVisible();
-        expect(await prisma.newsletterBackfillPreviewMember.count({ where: { previewId, subscriberId: id, requestId: `${id}-round` } })).toBe(1);
-        expect(await prisma.newsletterDeliveryJob.count({ where: { subscriberId: id } })).toBe(0);
-        expect(await prisma.subscriber.findUnique({ where: { id } })).toMatchObject({ confirmationTokenHash: null, requestInitialDeliveryId: null });
+        expect(await prisma.newsletterBackfillPreviewMember.count({ where: { previewId, subscriptionId: id, requestId: `${id}-round` } })).toBe(1);
+        expect(await prisma.newsletterDeliveryJob.count({ where: { subscriptionId: id } })).toBe(0);
+        expect(await prisma.newsletterSubscription.findUnique({ where: { id } })).toMatchObject({ confirmationTokenHash: null, requestInitialDeliveryId: null });
       } finally {
-        await prisma.subscriber.deleteMany({ where: { id } });
+        await prisma.newsletterSubscription.deleteMany({ where: { id } });
         if (previewId) await prisma.newsletterBackfillPreview.deleteMany({ where: { id: previewId } });
       }
     });
@@ -244,7 +244,7 @@ test.describe("admin-subscribers", () => {
       }
     });
 
-    test("狀態篩選寫入 URL，且 pending 不混入 confirmed 成長語意", async ({ page }) => {
+    test("狀態篩選寫入 URL，且訂閱申請不計入訂閱者成長", async ({ page }) => {
       await gotoSettled(page, "/admin/subscribers");
       await page.getByRole("link", { name: /待確認 \d+ 位/ }).click();
 
@@ -277,7 +277,7 @@ test.describe("admin-subscribers", () => {
     // admin storageState，再各自用 EDITOR 帳號登入，避免沿用 admin 身分。
     test.use({ storageState: { cookies: [], origins: [] } });
 
-    test("開啟後台訂閱者頁面顯示 403 安全狀態，畫面不閃現訂閱者資料", async ({ page }) => {
+    test("開啟後台訂閱關係頁面顯示 403 安全狀態，畫面不閃現訂閱關係資料", async ({ page }) => {
       await login(page, editorEmail, editorPassword);
 
       await gotoSettled(page, "/admin/subscribers");
@@ -315,7 +315,7 @@ test.describe("admin-subscribers", () => {
     // admin storageState，才能驗證真正未登入的匿名行為。
     test.use({ storageState: { cookies: [], origins: [] } });
 
-    test("開啟後台訂閱者頁面被導向登入頁", async ({ page }) => {
+    test("開啟後台訂閱關係頁面被導向登入頁", async ({ page }) => {
       await gotoSettled(page, "/admin/subscribers");
       await page.waitForURL(/\/login/, { timeout: 15000 });
       await expect(page.getByText(searchableEmail)).toHaveCount(0);

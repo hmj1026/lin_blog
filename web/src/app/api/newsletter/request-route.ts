@@ -3,14 +3,14 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api-utils";
-import { getClientIp } from "@/lib/client-ip";
+import { getRateLimitSource } from "@/lib/client-ip";
 import { logger } from "@/lib/logger";
 import {
   getNewsletterHostname,
   maskNewsletterEmail,
   type NewsletterRequestResult,
 } from "@/modules/newsletter";
-import { MAX_SUBSCRIBER_EMAIL_LENGTH, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "@/modules/newsletter/client";
+import { MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "@/modules/newsletter/client";
 
 const GENERIC_INVALID_MESSAGE = "輸入內容有誤，請確認後再試";
 const GENERIC_RATE_LIMIT_MESSAGE = "請求過於頻繁，請稍後再試";
@@ -18,7 +18,7 @@ const GENERIC_UNAVAILABLE_MESSAGE = "訂閱服務目前無法使用，請稍後�
 const GENERIC_SERVER_ERROR_MESSAGE = "系統發生錯誤，請稍後再試";
 
 const requestSchema = z.object({
-  email: z.string().max(MAX_SUBSCRIBER_EMAIL_LENGTH),
+  email: z.string().max(MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH),
   captchaToken: z.string().max(4096),
   retentionDays: z.number().int().min(MIN_DEFERRED_RETENTION_DAYS).max(MAX_DEFERRED_RETENTION_DAYS).optional(),
 });
@@ -75,7 +75,7 @@ export async function handleNewsletterAcquisitionRequest(
       captchaToken: parsed.data.captchaToken,
       ...(parsed.data.retentionDays === undefined ? {} : { retentionDays: parsed.data.retentionDays }),
       // 原始 IP 只傳入限流器，不得寫入日誌或資料庫
-      sourceKey: getClientIp(request.headers),
+      sourceKey: getRateLimitSource(request.headers),
       hostname: getNewsletterHostname(request.headers),
     });
     logResult(eventPrefix, requestId, emailHash, result);

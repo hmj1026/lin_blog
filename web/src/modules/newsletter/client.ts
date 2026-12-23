@@ -6,23 +6,23 @@
  * 或模組組合根（index.ts）。伺服器端請改用 `@/modules/newsletter`。
  */
 export {
-  validateSubscriberInput,
-  validateOptionalSubscriberName,
-  normalizeSubscriberEmail,
-  normalizeSubscriberStatus,
-  MAX_SUBSCRIBER_NAME_LENGTH,
-  MAX_SUBSCRIBER_EMAIL_LENGTH,
+  validateNewsletterSubscriptionInput,
+  validateOptionalNewsletterSubscriptionName,
+  normalizeNewsletterSubscriptionEmail,
+  normalizeNewsletterSubscriptionStatus,
+  MAX_NEWSLETTER_SUBSCRIPTION_NAME_LENGTH,
+  MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH,
   NEWSLETTER_CONSENT_NOTICE_VERSION,
-} from "./domain/subscriber";
+} from "./domain";
 export type {
-  ValidatedSubscriberInput,
-  SubscriberFieldErrors,
-  SubscriberValidationResult,
-  OptionalSubscriberNameValidationResult,
-} from "./domain/subscriber";
+  ValidatedNewsletterSubscriptionInput,
+  NewsletterSubscriptionFieldErrors,
+  NewsletterSubscriptionValidationResult,
+  OptionalNewsletterSubscriptionNameValidationResult,
+} from "./domain";
 
 export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "./domain/request-policy";
 
 export { validateNewsletterBudgets } from "./domain/delivery-policy";
 
-export { DEFAULT_SUBSCRIBER_PAGE_SIZE } from "./application/subscriber-query-actions";
+export { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE } from "./application/newsletter-subscription-query-actions";

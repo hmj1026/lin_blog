@@ -2,9 +2,9 @@ import type {
   CaptchaVerifier,
   NewsletterCredentialService,
   NewsletterRateLimiter,
-  SubscriberListRepository,
-  SubscriberRetentionRepository,
-  SubscriberWriteRepository,
+  NewsletterSubscriptionListRepository,
+  NewsletterSubscriptionRetentionRepository,
+  NewsletterSubscriptionWriteRepository,
 } from "./ports";
 import {
   createSubscriptionAcquisitionActions,
@@ -12,12 +12,12 @@ import {
 } from "./subscription-acquisition-actions";
 import { createSubscriptionLifecycleActions } from "./subscription-lifecycle-actions";
 import { createRetentionActions } from "./retention-actions";
-import { createSubscriberQueryActions } from "./subscriber-query-actions";
+import { createNewsletterSubscriptionQueryActions } from "./newsletter-subscription-query-actions";
 
 export {
-  DEFAULT_SUBSCRIBER_PAGE_SIZE,
-  MAX_SUBSCRIBER_PAGE_SIZE,
-} from "./subscriber-query-actions";
+  DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE,
+  MAX_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE,
+} from "./newsletter-subscription-query-actions";
 export type {
   NewsletterAcquisitionConfig,
   NewsletterEmailContext,
@@ -27,15 +27,15 @@ export type { ConfirmSubscriptionResult, UnsubscribeResult } from "./subscriptio
 
 /** 組成完整 Newsletter façade 所需的 application ports。 */
 type NewsletterUseCaseDependencies = {
-  writeRepo: SubscriberWriteRepository;
+  writeRepo: NewsletterSubscriptionWriteRepository;
   captchaVerifier: CaptchaVerifier;
   rateLimiter: NewsletterRateLimiter;
   credentialService: NewsletterCredentialService;
   getAcquisitionConfig: () => Promise<NewsletterAcquisitionConfig | null>;
   now: () => Date;
   createId: () => string;
-  listRepo?: SubscriberListRepository;
-  retentionRepo?: SubscriberRetentionRepository;
+  listRepo?: NewsletterSubscriptionListRepository;
+  retentionRepo?: NewsletterSubscriptionRetentionRepository;
   isDeliveryReady?: () => Promise<boolean>;
 };
 
@@ -45,7 +45,7 @@ export function createNewsletterUseCases(deps: NewsletterUseCaseDependencies) {
     ...createSubscriptionAcquisitionActions(deps),
     ...createSubscriptionLifecycleActions(deps),
     ...createRetentionActions(deps),
-    ...createSubscriberQueryActions(deps),
+    ...createNewsletterSubscriptionQueryActions(deps),
   };
 }
 

@@ -39,11 +39,11 @@ function credentialTtl(purpose: NewsletterCredentialPurpose): number {
 function deriveToken(input: {
   secret: string;
   purpose: NewsletterCredentialPurpose;
-  subscriberId: string;
+  subscriptionId: string;
   nonce: string;
   issuedAt: Date;
 }): string {
-  const payload = [input.purpose, input.subscriberId, input.nonce, input.issuedAt.toISOString()].join("|");
+  const payload = [input.purpose, input.subscriptionId, input.nonce, input.issuedAt.toISOString()].join("|");
   return createHmac("sha256", input.secret).update(payload).digest("base64url");
 }
 
@@ -64,14 +64,14 @@ export function createNewsletterCredentialService(deps: {
 
   function issueAt(input: {
     purpose: NewsletterCredentialPurpose;
-    subscriberId: string;
+    subscriptionId: string;
     now: Date;
   }): { token: string; credential: NewsletterCredential } {
     const nonce = randomBytes(CREDENTIAL_NONCE_BYTES).toString("base64url");
     const token = deriveToken({
       secret: requireSigningSecret(),
       purpose: input.purpose,
-      subscriberId: input.subscriberId,
+      subscriptionId: input.subscriptionId,
       nonce,
       issuedAt: input.now,
     });
@@ -90,7 +90,7 @@ export function createNewsletterCredentialService(deps: {
   return {
     hashToken: hashNewsletterCredentialToken,
     /** 簽發新用途憑證。 */
-    issue(input: { purpose: NewsletterCredentialPurpose; subscriberId: string }): {
+    issue(input: { purpose: NewsletterCredentialPurpose; subscriptionId: string }): {
       token: string;
       credential: NewsletterCredential;
     } {
@@ -100,13 +100,13 @@ export function createNewsletterCredentialService(deps: {
     /** 從非秘密中繼資料重建同一枚未過期 token。 */
     reconstruct(input: {
       purpose: NewsletterCredentialPurpose;
-      subscriberId: string;
+      subscriptionId: string;
       credential: NewsletterCredential;
     }): string {
       return deriveToken({
         secret: requireSigningSecret(),
         purpose: input.purpose,
-        subscriberId: input.subscriberId,
+        subscriptionId: input.subscriptionId,
         nonce: input.credential.nonce,
         issuedAt: input.credential.issuedAt,
       });
@@ -115,7 +115,7 @@ export function createNewsletterCredentialService(deps: {
     /** 依冷卻與期限決定抑制、重用或輪替。 */
     prepareDelivery(input: {
       purpose: NewsletterCredentialPurpose;
-      subscriberId: string;
+      subscriptionId: string;
       existing?: NewsletterCredential | null;
     }): PreparedCredentialDelivery {
       const now = deps.now();
@@ -132,7 +132,7 @@ export function createNewsletterCredentialService(deps: {
       const token = deriveToken({
         secret: requireSigningSecret(),
         purpose: input.purpose,
-        subscriberId: input.subscriberId,
+        subscriptionId: input.subscriptionId,
         nonce: existing.nonce,
         issuedAt: existing.issuedAt,
       });
