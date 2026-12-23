@@ -62,6 +62,10 @@ describe("映像檔弱點掃描", () => {
     expect(job.match(/uses: docker\/build-push-action@/g)).toHaveLength(1);
   });
 
+  it("不上傳建置紀錄：內含建置參數的值，而公開儲存庫的附件任何人都能下載", () => {
+    expect(workflow).toMatch(/^  DOCKER_BUILD_RECORD_UPLOAD: "false"$/m);
+  });
+
   it("掃描器映像以 digest 固定", () => {
     const script = readFileSync(path.join(REPOSITORY_ROOT, "scripts/scan-image.sh"), "utf8");
 
