@@ -205,6 +205,7 @@ export const newsletterAdministration = createNewsletterAdministration({
   },
 });
 export { NewsletterConfigurationUnavailable } from "./application/administration";
+/** 後台判斷能否寄信的狀態：設定、額度與最近一次測試結果。 */
 export type NewsletterAdministrationStatus = Awaited<ReturnType<typeof newsletterAdministration.getStatus>>;
 
 /** 只保存預覽快照，不建立可執行寄送工作。 */
@@ -212,6 +213,7 @@ export const newsletterBackfillPreview = createNewsletterBackfillPreview({
   repo: newsletterBackfillRepositoryPrisma, now: () => new Date(), createId: randomUUID, getReadiness: newsletterAdministration.getStatus,
 });
 export { NewsletterPreviewExpired } from "./application/backfill-preview";
+/** 後台顯示的補寄預覽；只含統計，不含收件人。 */
 export type NewsletterBackfillPreviewResult = Awaited<ReturnType<typeof newsletterBackfillPreview.create>>;
 
 /** 手動批次共用原工作表，沒有獨立 sender。 */
@@ -226,6 +228,7 @@ export const newsletterRecovery = createNewsletterRecovery({
   repo: newsletterDeliveryRepositoryPrisma, now: () => new Date(), getRuntime: getDeliveryRuntime, hashPayload: hashDeliveryPayload,
 });
 export { NewsletterRecoveryConflict } from "./application/recovery";
+/** 後台需要處理的寄送工作，以及是否可以安全重試。 */
 export type NewsletterRecoveryItem = Awaited<ReturnType<typeof newsletterRecovery.list>>[number];
 
 export { createNewsletterUseCases } from "./application/use-cases";

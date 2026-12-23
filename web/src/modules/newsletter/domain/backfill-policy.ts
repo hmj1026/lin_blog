@@ -2,12 +2,17 @@ import { DEFERRED_NOTICE_VERSION, getPendingRequestDeadline, MIN_DEFERRED_RETENT
 
 /** 伺服器生成的預覽規則版本及期限。 */
 export const BACKFILL_PREVIEW_VERSION = "deferred-confirmation-v1";
+/** 可補寄的條件；資格判斷與後台顯示的篩選說明共用。 */
 export const BACKFILL_FILTERS = { status: "PENDING", source: "DEFERRED", noticeVersion: DEFERRED_NOTICE_VERSION, minimumRemainingHours: 24 } as const;
 /** 24 小時門檻與畫面篩選聲明共用同一數值。 */
 export const BACKFILL_MINIMUM_REMAINING_MS = BACKFILL_FILTERS.minimumRemainingHours * 60 * 60 * 1000;
+/** 預覽的有效時間；過期後須重新預覽才能開始批次。 */
 export const BACKFILL_PREVIEW_TTL_MS = 30 * 60 * 1000;
+/** 補寄資格的所有分類；每筆訂閱關係只屬於其中一類。 */
 export const BACKFILL_CATEGORIES = ["ELIGIBLE", "PROCESSED", "INACTIVE", "EXPIRED", "INSUFFICIENT_TIME", "LEGACY"] as const;
+/** 單筆訂閱關係的補寄資格。 */
 export type BackfillCategory = typeof BACKFILL_CATEGORIES[number];
+/** 各補寄資格的筆數。 */
 export type BackfillCounts = Record<BackfillCategory, number>;
 
 /** 判斷資格只需輪次政策與工作證據，不讀取 Email 或憑證。 */
