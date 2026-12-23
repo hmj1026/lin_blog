@@ -41,6 +41,35 @@ describe("Newsletter maintenance integration", () => {
     expect(await prisma.newsletterDeliveryJob.count()).toBe(deferred ? 0 : 1);
   });
 
+  it("limits each cleanup to the requested batch and leaves the rest for the next run", async () => {
+    const repo = newsletterSubscriptionRetentionRepositoryPrisma;
+    const expired = new Date("2026-01-01T00:00:00Z");
+    await prisma.newsletterSubscription.createMany({ data: [1, 2, 3].flatMap((index) => [
+      { id: `pending-${index}`, email: `pending-${index}@example.test`, requestedAt: expired },
+      { id: `confirmed-${index}`, email: `confirmed-${index}@example.test`, status: "CONFIRMED" as const,
+        managementTokenHash: `hash-${index}`, managementNonce: "nonce", managementIssuedAt: expired, managementExpiresAt: expired, managementDeliveryRequestedAt: expired },
+    ]) });
+
+    expect([await repo.purgeExpiredPending({ now: NOW, take: 2 }), await repo.purgeExpiredPending({ now: NOW, take: 2 })]).toEqual([2, 1]);
+    expect([await repo.clearExpiredCredentials({ expiredBefore: NOW, take: 2 }), await repo.clearExpiredCredentials({ expiredBefore: NOW, take: 2 })]).toEqual([2, 1]);
+  });
+
+  it("skips rows locked by another transaction instead of waiting for them", async () => {
+    const repo = newsletterSubscriptionRetentionRepositoryPrisma;
+    const expired = new Date("2026-01-01T00:00:00Z");
+    await prisma.newsletterSubscription.createMany({ data: ["locked", "free"].map((id) => ({
+      id, email: `${id}@example.test`, requestedAt: expired,
+      confirmationTokenHash: `hash-${id}`, confirmationNonce: "nonce", confirmationIssuedAt: expired, confirmationExpiresAt: expired, confirmationDeliveryRequestedAt: expired,
+    })) });
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = 'locked' FOR UPDATE`;
+      expect(await repo.clearExpiredCredentials({ expiredBefore: NOW, take: 50 })).toBe(1);
+      expect(await repo.purgeExpiredPending({ now: NOW, take: 50 })).toBe(1);
+    });
+    expect(await prisma.newsletterSubscription.findMany({ select: { id: true } })).toEqual([{ id: "locked" }]);
+  });
+
   it("purges at first acceptance plus 30 days even when the stored original deadline is later", async () => {
     await prisma.newsletterSubscription.create({ data: {
       id: "accepted", email: "accepted@example.test", requestedAt: new Date("2026-03-09T12:00:00Z"),

@@ -62,6 +62,8 @@ describe("訂閱關係資料表契約", () => {
     ]) {
       expect(byName[nullable]?.is_nullable).toBe("YES");
     }
+    // 只存雜湊；不得有存放明文 token 的欄位
+    expect(rows.map((row) => row.column_name).filter((name) => /token$/i.test(name))).toEqual([]);
     expect(byName.status).toMatchObject({
       data_type: "USER-DEFINED",
       udt_name: "SubscriberStatus",

@@ -12,10 +12,10 @@ Vitest SHALL 保持檔案隔離，排除整合測試與 E2E 目錄。兩個 proj
 - **AND** 共用環境變數，只有 dom 載入 jest-dom 與 React Testing Library 的清理程序
 
 ### Requirement: 測試類型與放置位置
-`web/tests/AGENTS.md` SHALL 說明 unit、integration、E2E 各類測試的用途、位置、環境選擇方式與撰寫檢查清單。unit test SHALL 放在 `web/tests/unit/` 下對應 `src/` 的資料夾；根目錄僅保留尚待搬移的 `newsletter.*` 測試。
+`web/tests/AGENTS.md` SHALL 說明 unit、integration、E2E 各類測試的用途、位置、環境選擇方式與撰寫檢查清單。unit test SHALL 放在 `web/tests/unit/` 下對應 `src/` 的資料夾，根目錄 SHALL NOT 直接放置測試；`scripts/repo-check.mjs` 於 CI 檢查。
 
 #### Scenario: 新增 unit test
-- **WHEN** 新增非 newsletter 的 unit test
+- **WHEN** 新增 unit test
 - **THEN** 檔案位於對應模組或層級的子資料夾，而非 `tests/unit/` 根目錄
 
 ### Requirement: 以行為驗證且結果確定
@@ -24,6 +24,14 @@ Vitest SHALL 保持檔案隔離，排除整合測試與 E2E 目錄。兩個 proj
 #### Scenario: 管理列表的資料量測試
 - **WHEN** integration test 以千筆資料驗證管理列表
 - **THEN** 以回傳筆數、總數與頁面不重疊判定，不設查詢耗時上限
+
+#### Scenario: 驗證並行操作的鎖定
+- **WHEN** integration test 驗證兩個操作不會互相覆寫
+- **THEN** 測試先持有鎖並確認操作都在等待，再放行；測試資料庫允許多條連線，使操作實際重疊
+
+#### Scenario: 固定等待
+- **WHEN** unit 或 integration test 需要等待非同步結果
+- **THEN** 等待明確訊號或控制時鐘；只能輪詢時，註明原因與次數上限
 
 ### Requirement: CI 列出 unit test 耗時
 CI 的 unit test 工作 SHALL 在工作摘要列出 Vitest 各階段時間與最慢的測試檔。摘要僅供參考，產生失敗或耗時偏高 SHALL NOT 使工作失敗；測試本身失敗仍 SHALL 使工作失敗。
