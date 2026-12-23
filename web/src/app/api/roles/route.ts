@@ -1,4 +1,5 @@
 import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { securityAdminQueries } from "@/lib/server-queries";
 import { toPermissionDto, toRoleDto } from "@/modules/security-admin/presentation/dto";
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
   if (authError) return authError;
 
   try {
-    const role = await securityAdminUseCases.createRole(await request.json());
+    const role = await securityAdminUseCases.createRole(await readJsonObject(request));
     await recordAuditEventSafely({ action: "role.created", resourceType: "role", resourceId: role.id, summary: { affectedCount: role.permissionKeys?.length ?? 0 } });
     return jsonOk(toRoleDto(role));
   } catch (error: unknown) {

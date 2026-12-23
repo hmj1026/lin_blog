@@ -1,4 +1,5 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
@@ -33,7 +34,7 @@ export async function PUT(request: Request, context: Context) {
   try {
     const session = await getSession();
     const { id } = await context.params;
-    const raw = await request.json();
+    const raw = await readJsonObject(request);
     const parsed = postApiSchema.safeParse(raw);
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
@@ -59,7 +60,7 @@ export async function PATCH(request: Request, context: Context) {
 
   try {
       const { id } = await context.params;
-      const raw = await request.json();
+      const raw = await readJsonObject(request);
     
     // 支援局部更新（如切換 featured）
     if (raw.restore === true) {

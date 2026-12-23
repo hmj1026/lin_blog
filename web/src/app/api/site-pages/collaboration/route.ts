@@ -1,4 +1,5 @@
 import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { sitePagesQueries } from "@/lib/server-queries";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { changedFieldNames, recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -18,7 +19,7 @@ export async function PUT(request: Request) {
   const authError = await requirePermission("settings:manage");
   if (authError) return authError;
   try {
-    const data = await request.json();
+    const data = await readJsonObject(request);
     const updated = await sitePagesUseCases.updateCollaboration(data);
     const action = "page.collaboration_updated";
     revalidatePublicContent(action);

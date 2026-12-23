@@ -1,4 +1,5 @@
 import { handleApiError, jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { requireSameOrigin } from "@/lib/server/same-origin";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
@@ -15,7 +16,7 @@ export async function PUT(request: Request) {
   if (authError) return authError;
 
   try {
-    const data = await request.json();
+    const data = await readJsonObject(request);
     if (Object.hasOwn(data ?? {}, "newsletterEmailEnabled") || Object.hasOwn(data ?? {}, "newsletterRetentionDays")) {
       return jsonError("請使用訂閱管理設定寄信開關", 400);
     }
