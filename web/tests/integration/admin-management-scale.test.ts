@@ -31,8 +31,8 @@ describe("admin management scale fixtures", () => {
         visibility: UploadVisibility.PUBLIC,
       })) }),
       prisma.newsletterSubscription.createMany({ data: Array.from({ length: 65 }, (_, index) => ({
-        name: `Scale Subscriber ${index.toString().padStart(3, "0")}`,
-        email: `scale-subscriber-${index}@example.com`,
+        name: `Scale Subscription ${index.toString().padStart(3, "0")}`,
+        email: `scale-subscription-${index}@example.com`,
         status: "CONFIRMED" as const,
         confirmedAt: new Date("2026-09-05T00:00:00.000Z"),
       })) }),
@@ -64,9 +64,9 @@ describe("admin management scale fixtures", () => {
     expect(second.items.every((item) => !firstIds.has(item.id))).toBe(true);
   });
 
-  it("多頁訂閱者 fixture 保持 safe DTO、總數與穩定頁面", async () => {
+  it("多頁訂閱關係僅回傳安全欄位，總數與分頁保持穩定", async () => {
     const result = await newsletterSubscriptionListRepositoryPrisma.list({
-      search: "scale-subscriber", status: "CONFIRMED", page: 2, pageSize: 20,
+      search: "scale-subscription", status: "CONFIRMED", page: 2, pageSize: 20,
     });
 
     expect(result.total).toBe(65);

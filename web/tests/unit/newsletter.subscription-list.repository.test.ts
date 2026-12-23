@@ -20,7 +20,7 @@ const CONFIRMED_AT = new Date("2026-09-02T00:00:00.000Z");
 /** 建立後台安全名單 query 的 Prisma-like row。 */
 function listRow() {
   return {
-    id: "subscriber-1",
+    id: "subscription-1",
     name: "讀者",
     email: "reader@example.com",
     status: "CONFIRMED",
@@ -32,7 +32,7 @@ function listRow() {
   };
 }
 
-describe("subscriberListRepositoryPrisma", () => {
+describe("newsletterSubscriptionListRepositoryPrisma", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("filters one lifecycle status with bounded search and returns only the safe DTO", async () => {

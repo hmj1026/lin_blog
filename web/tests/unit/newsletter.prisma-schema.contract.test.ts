@@ -17,44 +17,44 @@ function modelBody(name: string): string {
 
 describe("Newsletter Prisma schema contract", () => {
   it("訂閱關係保留生命週期、可空姓名與實體名稱", () => {
-    const subscriber = modelBody("NewsletterSubscription");
+    const subscription = modelBody("NewsletterSubscription");
 
     expect(schema).toMatch(/enum NewsletterSubscriptionStatus\s*\{[\s\S]*PENDING[\s\S]*CONFIRMED[\s\S]*UNSUBSCRIBED/);
-    expect(subscriber).toContain('@@map("Subscriber")');
+    expect(subscription).toContain('@@map("Subscriber")');
     expect(schema).toMatch(/enum NewsletterSubscriptionStatus\s*\{[^}]*@@map\("SubscriberStatus"\)/);
     for (const model of ["NewsletterDeliveryJob", "NewsletterBackfillPreviewMember"]) {
       expect(modelBody(model)).toMatch(/subscriptionId\s+String\??\s+@map\("subscriberId"\)/);
       expect(modelBody(model)).toMatch(/subscription\s+NewsletterSubscription\??\s+@relation\(fields: \[subscriptionId\]/);
     }
-    expect(subscriber).toMatch(/name\s+String\?/);
-    expect(subscriber).toMatch(/status\s+NewsletterSubscriptionStatus\s+@default\(PENDING\)/);
-    expect(subscriber).toMatch(/requestedAt\s+DateTime\s+@default\(now\(\)\)/);
-    expect(subscriber).toMatch(/confirmedAt\s+DateTime\?/);
-    expect(subscriber).toMatch(/lastUnsubscribedAt\s+DateTime\?/);
-    expect(subscriber).toMatch(/consentNoticeVersion\s+String/);
+    expect(subscription).toMatch(/name\s+String\?/);
+    expect(subscription).toMatch(/status\s+NewsletterSubscriptionStatus\s+@default\(PENDING\)/);
+    expect(subscription).toMatch(/requestedAt\s+DateTime\s+@default\(now\(\)\)/);
+    expect(subscription).toMatch(/confirmedAt\s+DateTime\?/);
+    expect(subscription).toMatch(/lastUnsubscribedAt\s+DateTime\?/);
+    expect(subscription).toMatch(/consentNoticeVersion\s+String/);
   });
 
   it("stores only rebuild metadata and hashes for both credential purposes", () => {
-    const subscriber = modelBody("NewsletterSubscription");
+    const subscription = modelBody("NewsletterSubscription");
 
     for (const purpose of ["confirmation", "management"] as const) {
-      expect(subscriber).toMatch(new RegExp(`${purpose}TokenHash\\s+String\\?\\s+@unique`));
-      expect(subscriber).toMatch(new RegExp(`${purpose}Nonce\\s+String\\?`));
-      expect(subscriber).toMatch(new RegExp(`${purpose}IssuedAt\\s+DateTime\\?`));
-      expect(subscriber).toMatch(new RegExp(`${purpose}ExpiresAt\\s+DateTime\\?`));
-      expect(subscriber).toMatch(new RegExp(`${purpose}DeliveryRequestedAt\\s+DateTime\\?`));
+      expect(subscription).toMatch(new RegExp(`${purpose}TokenHash\\s+String\\?\\s+@unique`));
+      expect(subscription).toMatch(new RegExp(`${purpose}Nonce\\s+String\\?`));
+      expect(subscription).toMatch(new RegExp(`${purpose}IssuedAt\\s+DateTime\\?`));
+      expect(subscription).toMatch(new RegExp(`${purpose}ExpiresAt\\s+DateTime\\?`));
+      expect(subscription).toMatch(new RegExp(`${purpose}DeliveryRequestedAt\\s+DateTime\\?`));
     }
 
-    expect(subscriber).not.toMatch(/Token\s+String/);
+    expect(subscription).not.toMatch(/Token\s+String/);
   });
 
   it("declares lifecycle and retention query indexes", () => {
-    const subscriber = modelBody("NewsletterSubscription");
+    const subscription = modelBody("NewsletterSubscription");
 
-    expect(subscriber).toContain("@@index([status, requestedAt])");
-    expect(subscriber).toContain("@@index([status, confirmedAt])");
-    expect(subscriber).toContain("@@index([confirmationExpiresAt])");
-    expect(subscriber).toContain("@@index([managementExpiresAt])");
+    expect(subscription).toContain("@@index([status, requestedAt])");
+    expect(subscription).toContain("@@index([status, confirmedAt])");
+    expect(subscription).toContain("@@index([confirmationExpiresAt])");
+    expect(subscription).toContain("@@index([managementExpiresAt])");
   });
 
   it("migrates every legacy row at one fixed timestamp without confirming or mailing it", () => {

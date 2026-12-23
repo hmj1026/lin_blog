@@ -98,7 +98,7 @@ describe("optimized E2E execution contract", () => {
     expect(spec).toContain("await expect(searchInputs).toHaveCount(2)");
   });
 
-  it("uses client-loaded subscriber data as the admin hydration signal", () => {
+  it("以用戶端載入的訂閱關係資料判斷後台是否完成水合", () => {
     const spec = readWebFile("tests/e2e/discovery-a11y.spec.ts");
 
     expect(spec).toContain("page.getByText(/共 \\d+ 筆已確認紀錄/)");

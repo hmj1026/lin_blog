@@ -7,8 +7,8 @@ function normalizeIndexDefinition(definition: string): string {
   return definition.replaceAll('"', "");
 }
 
-/** Subscriber lifecycle 的實際 PostgreSQL schema／constraint contract。 */
-describe("Subscriber lifecycle table DB contract", () => {
+/** 訂閱關係在 PostgreSQL 的結構與限制。 */
+describe("訂閱關係資料表契約", () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {

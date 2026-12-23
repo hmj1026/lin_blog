@@ -11,7 +11,7 @@ const EXPIRES_AT = new Date("2026-09-06T00:00:00.000Z");
 /** 建立具完整生命週期欄位的 Prisma-like row。 */
 function completeRow() {
   return {
-    id: "subscriber-1",
+    id: "subscription-1",
     name: "讀者",
     email: "reader@example.com",
     status: "CONFIRMED" as const,
@@ -37,7 +37,7 @@ describe("Newsletter Prisma mappers", () => {
   it("maps lifecycle and complete confirmation credential metadata", () => {
     expect(toNewsletterSubscriptionRecord(completeRow())).toEqual({
       request: null,
-      id: "subscriber-1",
+      id: "subscription-1",
       name: "讀者",
       email: "reader@example.com",
       status: "CONFIRMED",

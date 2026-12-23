@@ -4,7 +4,7 @@
 定義 Newsletter 從公開申請、Double Opt-in、保存期限、交易信投遞與重試，到受權限保護的後台管理及隱私安全邊界。
 ## Requirements
 ### Requirement: Persistent Newsletter Subscription
-系統 SHALL 以正規化 Email 唯一的 `Subscriber` aggregate 保存 `PENDING → CONFIRMED → UNSUBSCRIBED` 目前狀態。公開申請只要求 Email；姓名 SHALL 只在持有效 confirmation token 的明確確認時選填。每輪申請 SHALL 保存 server 產生的識別、來源、聲明版本、當時保存政策與絕對期限；不得保存 CAPTCHA token、secret、原始 IP 或任意 client 名單。
+系統 SHALL 以正規化 Email 唯一的 `NewsletterSubscription` aggregate 保存 `PENDING → CONFIRMED → UNSUBSCRIBED` 目前狀態。公開申請只要求 Email；姓名 SHALL 只在持有效 confirmation token 的明確確認時選填。每輪申請 SHALL 保存 server 產生的識別、來源、聲明版本、當時保存政策與絕對期限；不得保存 CAPTCHA token、secret、原始 IP 或任意 client 名單。
 
 #### Scenario: Valid Email-only request is persisted pending
 - **GIVEN** 訪客提供有效 Email 並通過 CAPTCHA 與限流
@@ -258,7 +258,7 @@ SHALL 對具設定管理權限的使用者暴露此開關，儲存後首頁 SHAL
 - **THEN** 系統顯示至少 9 個有額度日，並說明月額度、其他寄件及期限會影響且不保證日期
 
 ### Requirement: Idempotent Controlled Backfill Batch
-具 `subscribers:send` 的管理員 SHALL 只能由有效 server preview 冪等建立持久化批次，保存操作者、規則與 aggregate；開始交易重新核對當輪，回傳實際納入與略過。批次工作 SHALL 沿用原 dispatcher，補寄每日預設最多 60 並受全站每日 80、每月 2,400 限制；即時 confirmation、management 與 test 優先。暫停／取消只阻止未開始工作，不修改 Subscriber；恢復重查 readiness、輪次與期限。在途信不可撤回，安全重試沿用原工作。
+具 `subscribers:send` 的管理員 SHALL 只能由有效 server preview 冪等建立持久化批次，保存操作者、規則與 aggregate；開始交易重新核對當輪，回傳實際納入與略過。批次工作 SHALL 沿用原 dispatcher，補寄每日預設最多 60 並受全站每日 80、每月 2,400 限制；即時 confirmation、management 與 test 優先。暫停／取消只阻止未開始工作，不修改訂閱關係；恢復重查 readiness、輪次與期限。在途信不可撤回，安全重試沿用原工作。
 
 #### Scenario: Concurrent starts create one batch and initial job per round
 - **GIVEN** 同一預覽被雙擊開始且讀者同時重提
@@ -273,7 +273,7 @@ SHALL 對具設定管理權限的使用者暴露此開關，儲存後首頁 SHAL
 #### Scenario: Cancellation preserves in-flight semantics
 - **GIVEN** 一件工作已取得 SENDING 授權，其他工作仍未開始
 - **WHEN** 管理員確認取消批次
-- **THEN** 未開始工作停止，在途工作依原傳輸完成，Subscriber 狀態不被批次控制改寫
+- **THEN** 未開始工作停止，在途工作依原傳輸完成，訂閱關係狀態不被批次控制改寫
 
 ### Requirement: Aggregate-Only Administration And RBAC
 系統 SHALL 以 `subscribers:view` 保護名單、預覽與批次 aggregate 讀取，並以 `subscribers:configure` 保護收集／寄信／保存／預算設定，以 `subscribers:send` 保護測試、開始、控制及安全重試。新增權限 SHALL 由 migration 冪等授予 ADMIN。API SHALL 使用同源 mutation、server session 操作者、安全稽核及 no-store 回應，不得洩漏 secret、任意收件人或 provider payload。

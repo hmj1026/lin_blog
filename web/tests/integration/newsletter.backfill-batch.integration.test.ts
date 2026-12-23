@@ -192,7 +192,7 @@ describe("Manual backfill batches", () => {
     expect((await batches.get(batch.id)).counts).toMatchObject({ ACCEPTED: 3, QUEUED: 0 });
   });
 
-  it("pauses without changing subscribers and requires new evidence only on resume", async () => {
+  it("暫停不改動訂閱關係，恢復時才要求新證據", async () => {
     const { batches, previews, stack, setNow } = await setup();
     const batch = await batches.start({ previewId: (await previews.create()).id, actorId: "admin" });
     await batches.control({ id: batch.id, action: "pause", actorId: "admin" });
@@ -205,7 +205,7 @@ describe("Manual backfill batches", () => {
     expect((await batches.get(batch.id)).counts.CANCELLED).toBe(3);
   });
 
-  it("rechecks changed rounds and preserves aggregate progress after subscriber deletion", async () => {
+  it("重新檢查已變更的申請輪次，刪除訂閱關係後仍保留彙總進度", async () => {
     const { batches, previews, stack } = await setup();
     const preview = await previews.create();
     await prisma.newsletterSubscription.update({ where: { id: "deferred-0" }, data: { status: "UNSUBSCRIBED" } });

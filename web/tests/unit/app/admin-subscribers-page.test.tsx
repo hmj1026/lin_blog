@@ -18,8 +18,8 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/components/admin/subscriber-list-client", () => ({
-  SubscriberListClient: (props: unknown) => <div data-testid="subscriber-list-client" data-props={JSON.stringify(props)}>subscriber list</div>,
+vi.mock("@/components/admin/newsletter-subscription-list-client", () => ({
+  NewsletterSubscriptionListClient: (props: unknown) => <div data-testid="newsletter-subscription-list-client" data-props={JSON.stringify(props)}>訂閱關係清單</div>,
 }));
 
 vi.mock("@/lib/server-queries", () => ({
@@ -43,7 +43,7 @@ const editorSession = {
   user: { roleId: "editor", email: "editor@example.com", permissions: ["admin:access", "posts:write"] },
 };
 
-describe("Admin Subscribers Page (server gate)", () => {
+describe("後台訂閱關係頁面的伺服器端權限檢查", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (newsletterQueries.listSubscriptions as any).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
@@ -51,13 +51,13 @@ describe("Admin Subscribers Page (server gate)", () => {
     (newsletterQueries.countSubscriberGrowth as any).mockResolvedValue({ last7Days: 2, last30Days: 5 });
   });
 
-  it("renders the subscriber list for an authorized ADMIN session", async () => {
+  it("有權限的 ADMIN 可查看訂閱關係清單", async () => {
     (getSession as any).mockResolvedValue(authorizedSession);
 
     const ui = await AdminSubscribersPage({});
     render(ui);
 
-    expect(screen.getByTestId("subscriber-list-client")).toBeInTheDocument();
+    expect(screen.getByTestId("newsletter-subscription-list-client")).toBeInTheDocument();
     expect(screen.getByTestId("newsletter-settings")).toHaveAttribute("data-configure", "false");
     expect(siteSettingsQueries.getNewsletterSettings).toHaveBeenCalledTimes(1);
     expect(newsletterQueries.getDeliveryStatus).toHaveBeenCalledTimes(1);
@@ -90,14 +90,14 @@ describe("Admin Subscribers Page (server gate)", () => {
     expect(newsletterQueries.listSubscriptions).toHaveBeenCalledWith(expect.objectContaining({ status: "CONFIRMED" }));
   });
 
-  it("renders access denied for an EDITOR without rendering subscriber data", async () => {
+  it("EDITOR 看到拒絕存取提示且看不到訂閱關係資料", async () => {
     (getSession as any).mockResolvedValue(editorSession);
 
     const ui = await AdminSubscribersPage({});
     render(ui);
 
     expect(screen.getByRole("heading", { name: "無法存取此頁面" })).toBeInTheDocument();
-    expect(screen.queryByTestId("subscriber-list-client")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("newsletter-subscription-list-client")).not.toBeInTheDocument();
   });
 
   it("redirects an unauthenticated visitor to login", async () => {
