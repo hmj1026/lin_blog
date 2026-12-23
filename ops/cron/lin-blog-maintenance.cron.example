@@ -1,1 +1,2 @@
-*/5 * * * * root set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/products/lin_blog/scripts/run-maintenance.sh >> /var/log/lin-blog-maintenance.log 2>&1
+# 加入部署帳號的 crontab（crontab -e），不要用 root：腳本位於部署帳號可寫入的目錄。
+*/5 * * * * ( set -a; . "$HOME/.config/lin-blog/maintenance.env"; exec /var/www/products/lin_blog/scripts/run-maintenance.sh ) 2>&1 | logger -t lin-blog-maintenance

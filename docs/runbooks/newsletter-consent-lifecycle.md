@@ -136,12 +136,13 @@ SELECT count(*) AS held FROM "Subscriber" WHERE "retentionHeld";
 ## 4. 每 5 分鐘 Maintenance Cron
 
 正式主機使用版控內的 `scripts/run-maintenance.sh` 與
-`ops/cron/lin-blog-maintenance.cron.example`。先建立不進版控、root-only 的設定：
+`ops/cron/lin-blog-maintenance.cron.example`。以部署帳號執行，不需要 root。
+先建立不進版控、只有部署帳號可讀的設定：
 
 ```bash
-sudo install -d -m 700 /etc/lin-blog
-sudo install -m 600 /dev/null /etc/lin-blog/maintenance.env
-sudoedit /etc/lin-blog/maintenance.env
+install -d -m 700 ~/.config/lin-blog
+install -m 600 /dev/null ~/.config/lin-blog/maintenance.env
+nano ~/.config/lin-blog/maintenance.env
 ```
 
 內容只放在主機：
@@ -151,19 +152,18 @@ CRON_SECRET="replace-with-runtime-secret"
 LIN_BLOG_BASE_URL="http://127.0.0.1:3100"
 ```
 
-安裝並確認排程：
+先手動執行一次，成功後才把範例檔的內容加入部署帳號的 crontab：
 
 ```bash
-sudo install -m 644 ops/cron/lin-blog-maintenance.cron.example /etc/cron.d/lin-blog-maintenance
-sudo systemctl reload cron
-sudo /bin/bash -c 'set -a; . /etc/lin-blog/maintenance.env; set +a; /var/www/products/lin_blog/scripts/run-maintenance.sh'
+( set -a; . ~/.config/lin-blog/maintenance.env; exec /var/www/products/lin_blog/scripts/run-maintenance.sh )
+crontab -e
 ```
 
 端點以 `Authorization: Bearer <CRON_SECRET>` 驗證，secret 不得放 URL。未設定時回 500，錯誤 secret
 回 401。每次執行以共同 clock 處理排程文章、365 天 audit purge、依當輪期限快照的 pending purge 與過期
 credential cleanup，並執行持久化寄信工作；`deliveryAccepted` 只代表 provider 接受，不是送達或確認。工作互相隔離，response/log 只含 aggregate counts 與固定 failed job 代號。任一工作失敗時其餘工作仍會執行，但端點回 500，`run-maintenance.sh` 以非零狀態結束。
 
-監看 `/var/log/lin-blog-maintenance.log` 與 `maintenance.run_complete`；若最近成功時間超過 10 分鐘，
+以 `journalctl -t lin-blog-maintenance` 查看每次結果與時間，並監看 `maintenance.run_complete`；若最近成功時間超過 10 分鐘，
 先檢查 cron service、401／500、容器可達性、runtime secret 是否一致，再檢查個別 failed job。
 
 ### 持久化寄信執行
@@ -277,7 +277,7 @@ SENDING 表示已取得寄送開始授權，可能即將或正在傳輸。關閉
 
 ### Scheduler、服務準備與啟用
 
-- [ ] 將 app 與 `/etc/lin-blog/maintenance.env` 的 `CRON_SECRET` 設為同一個實際隨機值，限制檔案權限；確認 root crontab、`/etc/cron.d`、systemd timer 及外部 scheduler 沒有重複呼叫者。
+- [ ] 將 app 與 `~/.config/lin-blog/maintenance.env` 的 `CRON_SECRET` 設為同一個實際隨機值，限制檔案權限；確認各帳號的 crontab、`/etc/cron.d`、systemd timer 及外部 scheduler 沒有重複呼叫者。
 - [ ] 手動執行一次 maintenance，再觀察至少兩次每 5 分鐘排程；最近成功不得超過 10 分鐘，文章排程、保留清理及寄信工作須各自隔離。
 - [ ] 先在無寄信模式驗證主站、登入、文章、排程與後台，再依第 5 節完成受控 provider failure；實際寄送只用固定 `NEWSLETTER_TEST_EMAIL`。
 - [ ] 驗證 Resend 網域、DKIM／SPF／DMARC 與追蹤關閉。暫停公開 acquisition，確認沒有可執行的讀者／批次工作後，在**目標環境**受控開啟寄信，只建立固定 `NEWSLETTER_TEST_EMAIL` 測試工作；staging 證據不得代替 production 證據。
