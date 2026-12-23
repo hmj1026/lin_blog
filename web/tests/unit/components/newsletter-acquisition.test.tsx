@@ -7,12 +7,13 @@ import { newsletterQueries } from "@/lib/server-queries";
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
 vi.mock("@/lib/server-queries", () => ({
+  siteSettingsQueries: { getDefault: vi.fn(async () => ({ siteName: "晴天" })) },
   newsletterQueries: { getAcquisitionState: vi.fn() },
 }));
 
 vi.mock("@/components/newsletter-form", () => ({
-  NewsletterForm: ({ available, compact, retentionDays }: { available: boolean; compact: boolean; retentionDays?: number }) => (
-    <div data-testid="newsletter-form" data-available={String(available)} data-compact={String(compact)} data-retention-days={String(retentionDays)} />
+  NewsletterForm: ({ siteName, available, compact, retentionDays }: { siteName: string; available: boolean; compact: boolean; retentionDays?: number }) => (
+    <div data-name={siteName} data-testid="newsletter-form" data-available={String(available)} data-compact={String(compact)} data-retention-days={String(retentionDays)} />
   ),
 }));
 
@@ -31,6 +32,7 @@ describe("NewsletterAcquisition", () => {
   it("keeps deferred acquisition enabled", async () => {
     vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "deferred", retentionDays: 365 });
     render(await NewsletterAcquisition({}));
+    expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-name", "晴天");
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "true");
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-retention-days", "365");
   });

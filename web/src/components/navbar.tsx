@@ -1,5 +1,5 @@
 import { NavbarClient, type NavItem } from "./navbar-client";
-import { siteDisplayName } from "@/lib/frontend/public-settings";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { categoryPath } from "@/lib/utils/url";
 

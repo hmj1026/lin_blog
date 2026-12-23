@@ -8,9 +8,6 @@ export default defineConfig({
       "server-only": path.resolve(__dirname, "./src/test/mocks/server-only.ts"),
     },
   },
-  esbuild: {
-    jsx: "automatic",
-  },
   test: {
     isolate: true,
     projects: [

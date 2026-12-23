@@ -6,18 +6,18 @@ export type DeliveryJobRecord = Readonly<{
   batchId?: string | null; id: string; subscriberId: string | null; purpose: string; requestId: string | null; confirmedAt: Date | null;
   status: "QUEUED" | "RETRYABLE" | "SENDING" | "ACCEPTED" | "FAILED" | "UNKNOWN" | "CANCELLED" | "EXPIRED";
   firstAttemptAt: Date | null; lastAttemptAt: Date | null; nextAttemptAt: Date | null; quotaReservedAt: Date | null; uncertain: boolean; errorCode: string | null;
-  idempotencyKey: string; attempts: number; configurationFingerprint: string | null; payloadFingerprint: string | null;
+  idempotencyKey: string; attempts: number; configurationFingerprint: string | null; payloadFingerprint: string | null; siteName: string | null;
   credentialNonce: string | null; credentialIssuedAt: Date | null; credentialExpiresAt: Date | null; credentialTokenHash: string | null;
 }>;
 
 /** 只存在 worker 記憶體的已驗證依賴。 */
 export type DeliveryRuntime = Readonly<{
-  testRecipient?: string; fingerprint: string; context: NewsletterEmailContext; credentialService: NewsletterCredentialService; sender: TransactionalEmailSender;
+  testRecipient?: string; fingerprint: string; context: NewsletterEmailContext & { siteName: string }; credentialService: NewsletterCredentialService; sender: TransactionalEmailSender;
 }>;
 
 /** Application 在持有 Subscriber 鎖時產生的寄送決策。 */
 export type DispatchPreparation =
-  | { kind: "ready"; message: TransactionalEmailMessage; credential: NewsletterCredential | null; payloadFingerprint: string }
+  | { kind: "ready"; message: TransactionalEmailMessage; credential: NewsletterCredential | null; payloadFingerprint: string; siteName: string }
   | { kind: "defer"; until: Date }
   | { kind: "cancel"; code: "INELIGIBLE" | "REQUEST_EXPIRED" | "PAYLOAD_CHANGED" | "RETRY_WINDOW_EXPIRED" | "TOKEN_EXPIRED" };
 

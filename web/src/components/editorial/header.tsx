@@ -1,5 +1,5 @@
 import { EditorialHeaderClient } from "@/components/editorial/header-client";
-import { siteDisplayName } from "@/lib/frontend/public-settings";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { getPublishedPages } from "@/lib/server/published-pages";
 import { siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { NAV_ITEM_PATHS } from "@/modules/site-appearance/client";

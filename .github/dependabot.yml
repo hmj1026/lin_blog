@@ -32,8 +32,13 @@ updates:
       # @google-cloud/storage 9 排在 issue #81 階段 4 單獨評估
       - dependency-name: "@google-cloud/storage"
         update-types: ["version-update:semver-major"]
-      # cheerio／parse5 等待上游更新，排在 issue #81 階段 4
-      - dependency-name: cheerio
+      # Prisma 7 須改用 prisma.config.ts 與資料庫 adapter，且 7.10.1 的依賴有高風險弱點（issue #81）
+      - dependency-name: prisma
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/client"
+        update-types: ["version-update:semver-major"]
+      # Tailwind CSS 4 須改寫 PostCSS 與主題設定，並重新比對全站畫面（issue #81）
+      - dependency-name: tailwindcss
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions

@@ -1,5 +1,5 @@
 import { sanitizePostHtml, sanitizeRawPostHtml } from "@/lib/utils/sanitize";
-import { prepareContent, prepareRawHtmlContent } from "@/lib/utils/content";
+import { prepareContent } from "@/lib/utils/content";
 import type { TocItem } from "@/lib/utils/toc";
 
 /**
@@ -28,7 +28,7 @@ export function prepareForRender(
   mode: boolean
 ): { html: string; tocItems: TocItem[]; strategy: RenderStrategy } {
   if (mode) {
-    return { ...prepareRawHtmlContent(html), strategy: "iframe" };
+    return { ...prepareContent(html), strategy: "iframe" };
   }
   const strict = html ? sanitizePostHtml(html) : html;
   return { ...prepareContent(strict), strategy: "inline" };

@@ -19,6 +19,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { logger } from "@/lib/logger";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import {
   createNewsletterUseCases,
@@ -155,21 +156,24 @@ export const newsletterUseCases = createNewsletterUseCases({
 
 /** 寄送依賴按需建立，設定與模板內容指紋只存雜湊，不暴露秘密。 */
 async function getDeliveryRuntime() {
-  return buildDeliveryRuntime(await siteSettingsUseCases.getNewsletterSettings());
+  const settings = await siteSettingsUseCases.getDefault();
+  return settings && buildDeliveryRuntime(settings);
 }
 
 /** 由呼叫端已讀取的設定組成寄送依賴，避免同一操作重複查詢設定。 */
-function buildDeliveryRuntime(settings: { newsletterEmailEnabled: boolean }) {
+function buildDeliveryRuntime(settings: { newsletterEmailEnabled: boolean; siteName?: string | null }) {
   const runtime = resolveProductionNewsletterConfig(settings.newsletterEmailEnabled);
   if (!runtime.available) return null;
+  // 指紋只反映設定與範本文字：固定名稱，後台改名才不會取消重試或暫停批次
+  const fingerprintName = "Lin Blog";
   const templates = (["confirmation", "management"] as const).map((purpose) => renderNewsletterTransactionalEmail({
-    purpose, to: "fingerprint@example.test", actionUrl: "https://example.test/#fingerprint", privacyEmail: "privacy@example.test",
+    purpose, siteName: fingerprintName, to: "fingerprint@example.test", actionUrl: "https://example.test/#fingerprint", privacyEmail: "privacy@example.test",
   }));
   const diagnostics = inspectNewsletterConfiguration(productionNewsletterInput());
   return {
     testRecipient: diagnostics.testRecipient ?? undefined,
-    fingerprint: createHash("sha256").update(JSON.stringify({ config: runtime.config, testRecipient: diagnostics.testRecipient, templates, testTemplate: renderNewsletterTestEmail("fingerprint@example.test") })).digest("hex"),
-    context: { siteUrl: runtime.config.siteUrl, privacyEmail: runtime.config.privacyEmail },
+    fingerprint: createHash("sha256").update(JSON.stringify({ config: runtime.config, testRecipient: diagnostics.testRecipient, templates, testTemplate: renderNewsletterTestEmail("fingerprint@example.test", fingerprintName) })).digest("hex"),
+    context: { siteName: siteDisplayName(settings.siteName), siteUrl: runtime.config.siteUrl, privacyEmail: runtime.config.privacyEmail },
     credentialService,
     sender: createResendTransactionalEmailSender(runtime.config.resend, {
       warn: (_event, context) => logger.warn("newsletter.email.provider_failure", context),

@@ -1,6 +1,7 @@
 import { NewsletterForm } from "@/components/newsletter-form";
 import { logger } from "@/lib/logger";
-import { newsletterQueries } from "@/lib/server-queries";
+import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 
 type NewsletterAcquisitionProps = {
   /** 使用適合文章側欄的緊湊版型。 */
@@ -21,15 +22,18 @@ export async function NewsletterAcquisition({
 }: NewsletterAcquisitionProps) {
   let state: Awaited<ReturnType<typeof newsletterQueries.getAcquisitionState>>["state"] = "unavailable";
   let retentionDays: number | undefined;
+  let siteName = siteDisplayName();
   try {
-    ({ state, retentionDays } = await newsletterQueries.getAcquisitionState());
+    const [acquisition, settings] = await Promise.all([newsletterQueries.getAcquisitionState(), siteSettingsQueries.getDefault()]);
+    ({ state, retentionDays } = acquisition);
+    siteName = siteDisplayName(settings?.siteName);
   } catch {
     logger.error("newsletter.acquisition_state_failed", { code: "QUERY_FAILED" });
   }
 
   if (state === "hidden") return null;
 
-  const form = <NewsletterForm compact={compact} available={state === "available" || state === "deferred"} deferred={state === "deferred"} retentionDays={retentionDays} />;
+  const form = <NewsletterForm siteName={siteName} compact={compact} available={state === "available" || state === "deferred"} deferred={state === "deferred"} retentionDays={retentionDays} />;
   return className ? (
     <section className={className} aria-label="Newsletter 訂閱">
       {form}
