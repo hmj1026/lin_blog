@@ -1,3 +1,4 @@
+import { SkipLink } from "@/components/skip-link";
 import { AdminSidebar } from "@/components/admin/sidebar";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -44,6 +45,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="admin-layout flex min-h-screen bg-base-50">
+      <SkipLink />
       <AdminSidebar
         navigationGroups={navigationGroups}
         account={{
@@ -51,7 +53,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           roleName: session.user.roleName ?? "後台使用者",
         }}
       />
-      <main className="min-w-0 flex-1 px-4 pb-4 pt-16 md:p-8">{children}</main>
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-4 pt-16 md:p-8">{children}</main>
     </div>
   );
 }

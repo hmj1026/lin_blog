@@ -1,5 +1,6 @@
 "use client";
 
+import { getScrollBehavior } from "@/lib/scroll-behavior";
 import { useEffect, useState } from "react";
 
 type TocItem = {
@@ -92,7 +93,7 @@ export function Toc({ contentSelector = "article" }: TocProps) {
               onClick={(e) => {
                 e.preventDefault();
                 document.getElementById(item.id)?.scrollIntoView({
-                  behavior: "smooth",
+                  behavior: getScrollBehavior(),
                   block: "start",
                 });
               }}
