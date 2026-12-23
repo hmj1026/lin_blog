@@ -18,7 +18,7 @@ export default async function NewsletterManagePage() {
   }
 
   return (
-    <main className="section-shell py-12 sm:py-20">
+    <div className="section-shell py-12 sm:py-20">
       <div className="mx-auto max-w-xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">Newsletter</p>
         <h1 className="mt-2 font-display text-3xl text-primary sm:text-4xl">管理你的訂閱</h1>
@@ -26,6 +26,6 @@ export default async function NewsletterManagePage() {
         <NewsletterManagementClient acquisitionAvailable={acquisitionAvailable} />
         <noscript><p className="mt-5 text-sm text-rose-700">請啟用 JavaScript，才能從安全連結讀取 token 並明確送出取消。</p></noscript>
       </div>
-    </main>
+    </div>
   );
 }
