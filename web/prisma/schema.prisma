@@ -359,6 +359,7 @@ model NewsletterDeliveryJob {
   idempotencyKey           String @unique
   configurationFingerprint String?
   payloadFingerprint       String?
+  siteName                 String?
   credentialNonce          String?
   credentialIssuedAt       DateTime?
   credentialExpiresAt      DateTime?

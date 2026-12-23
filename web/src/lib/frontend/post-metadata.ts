@@ -1,7 +1,7 @@
 import { isReadablePost } from "@/modules/posts/domain/rules";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { contentPath, getSiteUrl } from "@/lib/utils/url";
-import { siteDisplayName } from "./public-settings";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { toFrontendPost } from "./post";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {

@@ -29,6 +29,28 @@ describe("Newsletter safe retries", () => {
     expect(await prisma.newsletterQuotaPeriod.findUnique({ where: { id: "day:2026-09-05" } })).toMatchObject({ used: 1 });
   });
 
+  it("改名後重試保留原信件與冪等鍵，新申請使用新站名", async () => {
+    await prisma.siteSetting.update({ where: { key: "default" }, data: { siteName: "舊站" } });
+    const stack = newsletterIntegrationStack({
+      getSiteName: async () => (await prisma.siteSetting.findFirstOrThrow()).siteName ?? "example.test",
+      send: async () => stack.messages.length === 1 ? { status: "failed", code: "RATE_LIMITED", retryAfterSeconds: 600 } : { status: "sent" },
+    });
+    const subscribe = (email: string) => stack.useCases.subscribe({ email, sourceKey: email, captchaToken: "ok" });
+    await subscribe("before@example.test");
+    await stack.worker.run();
+    const { message, key } = stack.messages[0];
+    expect(message.subject).toContain("舊站");
+    await prisma.siteSetting.update({ where: { key: "default" }, data: { siteName: "新站" } });
+    stack.setNow(new Date(NOW.getTime() + 600_000));
+    expect((await stack.worker.run()).accepted).toBe(1);
+    expect(stack.messages[1]).toMatchObject({ key });
+    expect(stack.messages[1].message).toEqual(message);
+    await subscribe("after@example.test");
+    stack.setNow(new Date(NOW.getTime() + 660_000));
+    expect((await stack.worker.run()).accepted).toBe(1);
+    expect(stack.messages[2].message.subject).toContain("新站");
+  });
+
   it("honors provider Retry-After beyond local backoff", async () => {
     let calls = 0;
     const stack = newsletterIntegrationStack({ send: async () => ++calls === 1 ? { status: "failed", code: "RATE_LIMITED", retryAfterSeconds: 600 } : { status: "sent" } });
@@ -104,7 +126,7 @@ describe("Newsletter safe retries", () => {
     await stack.worker.run();
     const recovery = createNewsletterRecovery({ repo: newsletterDeliveryRepositoryPrisma, now: () => NOW,
       hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
-      getRuntime: async () => ({ fingerprint: "controlled-configuration", context: { siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
+      getRuntime: async () => ({ fingerprint: "controlled-configuration", context: { siteName: "Lin Blog", siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
         credentialService: createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => NOW }),
         sender: { send: async () => { throw new Error("Recovery must never send directly"); } },
       }),

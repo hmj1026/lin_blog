@@ -1,4 +1,4 @@
-import { siteDisplayName } from "@/lib/frontend/public-settings";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import Link from "next/link";
 import { Logo } from "./logo";
 import { SocialLinks } from "./social-links";

@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { env } from "@/env";
+import { readPublicSettings } from "@/lib/frontend/public-settings";
 import { siteSettingsQueries } from "@/lib/server-queries";
+import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { logger } from "@/lib/logger";
 import { PRIVACY_NOTICE } from "@/content/privacy-notice";
 
-export const metadata: Metadata = {
-  title: "隱私權說明",
-  description: "Lin Blog 對 Newsletter、站內分析、Cookie 與安全紀錄的資料處理說明。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const siteName = siteDisplayName((await readPublicSettings())?.siteName);
+  return {
+    title: "隱私權說明",
+    description: `${siteName} 對 Newsletter、站內分析、Cookie 與安全紀錄的資料處理說明。`,
+  };
+}
 
 // build 時不連資料庫，也不可把回退內容預先產生進映像（ADR-0008）
 export const dynamic = "force-dynamic";
@@ -17,6 +22,7 @@ const SECTION_CLASS = "space-y-3 rounded-2xl border border-line bg-white p-5 sha
 
 /** 無須登入即可閱讀的正體中文全站隱私說明。 */
 export default async function PrivacyPage() {
+  const siteName = siteDisplayName((await readPublicSettings())?.siteName);
   let retentionDays: number | null = null;
   try {
     retentionDays = (await siteSettingsQueries.getNewsletterSettings()).newsletterRetentionDays;
@@ -38,7 +44,7 @@ export default async function PrivacyPage() {
           隱私權說明
         </h1>
         <p className="mt-4 text-base leading-7 text-base-300 dark:text-base-600">
-          Lin Blog 說明本站在提供文章、Newsletter、站內分析與管理功能時如何處理資料，以及你可以採取的選擇。
+          {siteName} 說明本站在提供文章、Newsletter、站內分析與管理功能時如何處理資料，以及你可以採取的選擇。
         </p>
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-base-300 dark:text-base-600">
           <span>版本：{PRIVACY_NOTICE.version}</span>
@@ -57,7 +63,7 @@ export default async function PrivacyPage() {
             寄信啟用後，Resend 是 Newsletter 確認信與管理信的交易 Email 處理者。目前尚未啟用或未設定寄信時，先收集 Email，日後才安排確認；未確認不會收到文章通知。{retentionDays === null ? "目前保存政策暫時無法讀取，申請前請重新整理確認表單說明。" : `延後確認的新申請目前最多保存 ${retentionDays} 天；`}一般線上申請維持 30 天。改版前的舊申請會保留到寄信功能啟用，並從啟用後起算 30 天；期間可透過聯絡方式要求刪除。每輪鎖定當時政策與絕對期限，重複提交及設定變更不延長期限；confirmation 工作首次可能被服務商接受後，另以 30 天為上限，與原期限取較早者；結果不明時以最早嘗試時間保守計算，並不代表已確認或已送達。已確認資料保存到取消為止。取消時會清除姓名，保留最少量的 Email、狀態與必要時間作為抑制紀錄，以防止誤寄。這不是一般個資刪除申請流程。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
-            Newsletter 只提供 Lin Blog 新文章摘要，最多每週一次；不含廣告、第三方推廣或資料販售，也不使用開信、點擊追蹤或追蹤像素。確認與管理通知屬必要的交易信，不計入上述頻率。
+            Newsletter 只提供 {siteName} 新文章摘要，最多每週一次；不含廣告、第三方推廣或資料販售，也不使用開信、點擊追蹤或追蹤像素。確認與管理通知屬必要的交易信，不計入上述頻率。
           </p>
           <Link
             href={"/newsletter/manage" as never}

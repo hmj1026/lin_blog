@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import PrivacyPage from "@/app/(frontend)/privacy/page";
+import PrivacyPage, { generateMetadata } from "@/app/(frontend)/privacy/page";
 import { PRIVACY_NOTICE } from "@/content/privacy-notice";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
 import { env } from "@/env";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
-vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
+vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getDefault: vi.fn(async () => ({ siteName: "晴天" })), getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
 
 vi.mock("@/env", () => ({
   env: {
@@ -18,6 +18,27 @@ vi.mock("@/env", () => ({
 }));
 
 describe("Privacy page", () => {
+  it("頁面和摘要使用站名", async () => {
+    expect((await generateMetadata()).description).toContain("晴天");
+    render(await PrivacyPage());
+    expect(screen.getByText(/晴天 說明本站/)).toBeInTheDocument();
+    expect(screen.getByText(/只提供 晴天 新文章摘要/)).toBeInTheDocument();
+  });
+
+  it("設定讀取失敗仍顯示網域及保存政策提示", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://fallback.example.test");
+    try {
+      vi.mocked(siteSettingsQueries.getDefault).mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error());
+      vi.mocked(siteSettingsQueries.getNewsletterSettings).mockRejectedValueOnce(new Error());
+      expect((await generateMetadata()).description).toContain("fallback.example.test");
+      const { container } = render(await PrivacyPage());
+      expect(container).toHaveTextContent("fallback.example.test");
+      expect(container).toHaveTextContent("目前保存政策暫時無法讀取");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   beforeEach(async () => {
     env.NEWSLETTER_PRIVACY_EMAIL = "privacy@example.test";
     env.NEXT_PUBLIC_GA_ID = undefined;

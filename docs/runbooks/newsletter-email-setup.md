@@ -56,7 +56,7 @@ TXT，例如從 `v=DMARC1; p=none` 開始觀察。這不是強制阻擋冒用的
 
 | 設定 | 用途 | 範例／選擇方式 |
 |---|---|---|
-| `NEWSLETTER_FROM_EMAIL` | 讀者看到的寄件者 | `Lin Blog <newsletter@news.linstar.win>`；網域必須已驗證 |
+| `NEWSLETTER_FROM_EMAIL` | 讀者看到的寄件者；名稱只由這裡決定，不會跟著後台站點名稱改變 | `Lin Blog <newsletter@news.linstar.win>`；網域必須已驗證 |
 | `NEWSLETTER_REPLY_TO_EMAIL` | 讀者按回覆時的目的地 | 既有且有人監看的信箱 |
 | `NEWSLETTER_PRIVACY_EMAIL` | 隱私說明與信件中的聯絡地址 | 既有且有人監看的信箱，須與 From 不同 |
 | `NEWSLETTER_TEST_EMAIL` | 管理者測試信的固定收件人 | 預先核准、可實際收信且有人監看的信箱 |
