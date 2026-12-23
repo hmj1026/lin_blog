@@ -116,15 +116,12 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 
 > [!IMPORTANT]
 > **踩雷重點：必要 status checks 的名稱必須與 CI 實際跑出來的一致。**
-> 必要 check 共 6 個：`Lint`、`Type Check`、`Unit Tests`、`Build`、
+> 必要 check 共 6 個（2026-12-23 查詢 Ruleset 確認）：`Lint`、`Type Check`、`Unit Tests`、`Build`、
 > `Integration Tests (PostgreSQL)`、`Merge Playwright reports`。名稱不含 Node.js 版本，
 > 升級 Node.js 時不必改 Ruleset。名稱不符時，GitHub 會永遠等不再產生的 check，PR 卡在
 > `"required status checks are expected"`、`mergeStateStatus: BLOCKED`，看起來像「一直在檢查」。
 > **時序**：改了 job 名稱並合併進 `develop` 後，**下一個 release PR 建立時**必須同步更新 Ruleset。
 > v1.4.5～v1.4.7 就是漏了這一步，三次 release PR 都只能以 `gh pr merge --admin` 合併。
->
-> **待辦（issue #81）**：2026-12-23 查詢時，Ruleset 前四項仍是 v1.8.1 以前的名稱
-> （例如 `Lint (Node 22)`）。v1.8.1 之後的第一個 release PR 建立時改成上述名稱，再刪除這一段。
 
 檢查 / 修正 ruleset 必要 check（需 admin）：
 
