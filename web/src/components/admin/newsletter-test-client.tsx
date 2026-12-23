@@ -54,7 +54,7 @@ export function NewsletterTestClient({ initialStatus, canSend }: { initialStatus
     <p className="text-sm leading-6 text-base-300">只寄到預先設定的管理者測試信箱，不會建立訂閱。服務商接受不代表實際到信，請人工核對收件、垃圾郵件及 Reply-To。更換配置後需重新測試；24 小時條件只用於開始或恢復補寄。</p>
     <div className="flex flex-wrap gap-3">
       {canSend ? <Button type="button" disabled={busy || !status?.emailEnabled || !!status.missingKeys.length} onClick={() => operate(true)}>提出管理者測試信</Button> : <p className="text-sm">測試寄信需要訂閱服務寄送權限。</p>}
-      <Button type="button" disabled={busy} onClick={() => operate(false)}>重新整理測試狀態</Button>
+      <Button variant="secondary" type="button" disabled={busy} onClick={() => operate(false)}>重新整理測試狀態</Button>
     </div>
     {feedback ? <AdminFeedback {...feedback} /> : null}
   </section>;

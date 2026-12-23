@@ -55,7 +55,7 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
       {!item.canRetry ? <p className="text-sm">目前不符合安全重試條件；請先核對服務商紀錄，不要以新識別重送此工作。</p> : null}
       {canSend ? <div className="flex flex-wrap gap-3">
         <Button type="button" disabled={busy || !item.canRetry} onClick={() => operate(item.id, "retry")}>排程安全重試</Button>
-        <Button type="button" disabled={busy} onClick={() => { setReviewId(item.id); setChecked(false); }}>核對後結案</Button>
+        <Button variant="secondary" type="button" disabled={busy} onClick={() => { setReviewId(item.id); setChecked(false); }}>核對後結案</Button>
       </div> : null}
     </li>)}</ul>}
     {items && items.length >= 50 ? <p className="text-sm">最多顯示 50 筆；處理後請重新整理查看後續工作。</p> : null}
@@ -63,9 +63,9 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
       <legend className="px-2">工作核對：{reviewId}</legend>
       <p className="text-sm">請先查核服務商紀錄。停止重試不代表收件或訂閱確認；結果不明的預算不會恢復。</p>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />我已核對服務商紀錄，並理解結案不代表送達。</label>
-      <div className="flex gap-3"><Button type="button" disabled={!checked} onClick={() => operate(reviewId, "close")}>停止此工作重試</Button><Button type="button" onClick={() => { setReviewId(null); setChecked(false); }}>返回</Button></div>
+      <div className="flex gap-3"><Button variant="danger" type="button" disabled={!checked} onClick={() => operate(reviewId, "close")}>停止此工作重試</Button><Button variant="secondary" type="button" onClick={() => { setReviewId(null); setChecked(false); }}>返回</Button></div>
     </fieldset> : null}
-    <Button type="button" disabled={busy} onClick={() => operate()}>重新整理寄送工作</Button>
+    <Button variant="secondary" type="button" disabled={busy} onClick={() => operate()}>重新整理寄送工作</Button>
     {feedback ? <AdminFeedback {...feedback} /> : null}
   </section>;
 }

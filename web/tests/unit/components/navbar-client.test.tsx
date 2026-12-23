@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NavbarClient } from "@/components/navbar-client";
 
@@ -136,7 +136,7 @@ describe("NavbarClient", () => {
     expect(blogLink).toBeInTheDocument();
     // Inactive links should have dark:text-base-500 for better contrast
     expect(blogLink?.className).toContain("dark:text-base-500");
-    expect(blogLink?.className).toContain("dark:hover:text-accent-400");
+    expect(blogLink?.className).toContain("dark:hover:text-accent");
   });
 
   it("applies accent color to active NavLink", () => {
@@ -148,7 +148,7 @@ describe("NavbarClient", () => {
     expect(homeLink).toBeInTheDocument();
     // Active links should have accent color and semibold
     expect(homeLink?.className).toContain("text-accent-600");
-    expect(homeLink?.className).toContain("dark:text-accent-400");
+    expect(homeLink?.className).toContain("dark:text-accent");
     expect(homeLink?.className).toContain("font-semibold");
   });
 

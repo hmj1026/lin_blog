@@ -155,7 +155,7 @@ export function NewsletterSubscriptionListClient({
             {filters.search ? "找不到符合的訂閱紀錄" : `目前沒有${statusMeta(filters.status).label}的紀錄`}
           </div>
         ) : (
-          <AdminTable ariaLabel="訂閱者名單資料表">
+          <AdminTable stickyActions className="[--actions-width:10rem]" ariaLabel="訂閱者名單資料表">
             <thead className="bg-base-100 text-left text-base-300">
               <tr>
                 <th className="px-4 py-3">狀態</th>

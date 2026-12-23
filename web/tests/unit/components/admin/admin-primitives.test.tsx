@@ -135,6 +135,15 @@ describe("admin UI primitives", () => {
     const region = screen.getByRole("region", { name: "文章列表" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(region).toHaveClass("overflow-x-auto");
+    expect(region.className).not.toContain(":sticky");
     expect(screen.getByRole("button", { name: "編輯" })).toBeInTheDocument();
   });
+});
+
+it("固定動作欄時預留捲動空間並排除跨欄儲存格", () => {
+  render(<AdminTable stickyActions ariaLabel="固定欄"><tbody /></AdminTable>);
+  const region = screen.getByRole("region", { name: "固定欄" });
+  expect(region.className).toContain("md:scroll-pr-[var(--actions-width,14rem)]");
+  expect(region.className).toContain("md:[&_th:last-child:not([colspan])]:w-[var(--actions-width,14rem)]");
+  expect(region.className).toContain(":last-child:not([colspan])]:sticky");
 });
