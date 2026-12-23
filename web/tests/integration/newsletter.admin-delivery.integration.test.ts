@@ -58,7 +58,7 @@ describe("Newsletter administrator delivery", () => {
     expect(await prisma.newsletterDeliveryJob.count()).toBe(0);
   });
 
-  it("deduplicates pending tests and uses the worker to send only to the configured mailbox without Subscriber data", async () => {
+  it("合併待處理的測試寄送，背景工作只寄到設定的信箱且不使用訂閱關係資料", async () => {
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
     const admin = createNewsletterAdministration({ repo: newsletterDeliveryRepositoryPrisma, now: () => NOW, createId: randomUUID,
       getConfiguration: async () => ({ emailEnabled: true, missingKeys: [], fingerprint: "controlled-configuration" }),

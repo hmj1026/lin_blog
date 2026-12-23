@@ -11,7 +11,7 @@ vi.mock("@/modules/newsletter/infrastructure/prisma/delivery-locks", () => ({ lo
 import { lockState } from "@/modules/newsletter/infrastructure/prisma/delivery-locks";
 import { newsletterSubscriptionRetentionRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-retention.repository.prisma";
 
-describe("subscriberRetentionRepositoryPrisma", () => {
+describe("newsletterSubscriptionRetentionRepositoryPrisma", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("purges only bounded pending rows older than the request cutoff", async () => {

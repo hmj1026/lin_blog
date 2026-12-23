@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient, NewsletterSubscriptionStatus } from "@prisma/client";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
-import { isSubscriberDeliverable, NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/domain";
+import { isDeliverableSubscriber, NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/domain";
 import { newsletterSubscriptionListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-list.repository.prisma";
 
 const NOW = new Date("2026-09-05T12:00:00.000Z");
 
-/** 建立指定狀態的 Subscriber integration fixture。 */
+/** 建立指定狀態的訂閱關係測試資料。 */
 function fixture(
   email: string,
   status: NewsletterSubscriptionStatus,
@@ -25,7 +25,7 @@ function fixture(
   };
 }
 
-describe("subscriberListRepositoryPrisma", () => {
+describe("newsletterSubscriptionListRepositoryPrisma", () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {
@@ -116,7 +116,7 @@ describe("subscriberListRepositoryPrisma", () => {
     });
 
     expect(growth).toEqual({ last7Days: 1, last30Days: 2 });
-    const deliverableConfirmations = fixtures.filter((item) => item.confirmedAt && isSubscriberDeliverable(item));
+    const deliverableConfirmations = fixtures.filter((item) => item.confirmedAt && isDeliverableSubscriber(item));
     expect(deliverableConfirmations.filter((item) => item.confirmedAt! >= since7Days)).toHaveLength(growth.last7Days);
     expect(deliverableConfirmations.filter((item) => item.confirmedAt! >= since30Days)).toHaveLength(growth.last30Days);
   });

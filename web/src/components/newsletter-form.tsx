@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { publicEnv } from "@/env.public";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { validateSubscriberInput, DEFAULT_DEFERRED_RETENTION_DAYS, type SubscriberFieldErrors } from "@/modules/newsletter/client";
+import { validateNewsletterSubscriptionInput, DEFAULT_DEFERRED_RETENTION_DAYS, type NewsletterSubscriptionFieldErrors } from "@/modules/newsletter/client";
 import { RecaptchaTestDoubleWidget } from "@/components/newsletter/recaptcha-test-double-widget";
 
 type NewsletterFormProps = {
@@ -139,7 +139,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
   const statusId = useId();
 
   const [email, setEmail] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<SubscriberFieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<NewsletterSubscriptionFieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
   const [errorKind, setErrorKind] = useState<ErrorKind>(null);
   const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
@@ -327,7 +327,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
     event.preventDefault();
     if (status === "submitting") return;
 
-    const validation = validateSubscriberInput({ email });
+    const validation = validateNewsletterSubscriptionInput({ email });
     if (!validation.ok) {
       setFieldErrors(validation.errors);
       setStatus("error");

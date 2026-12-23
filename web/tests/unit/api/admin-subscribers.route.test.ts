@@ -181,7 +181,7 @@ describe("GET /api/admin/subscribers", () => {
     );
   });
 
-  it("returns an empty result shape when there are no matching subscribers", async () => {
+  it("沒有符合的訂閱關係時回傳空清單", async () => {
     (requirePermission as any).mockResolvedValue(null);
     (newsletterQueries.listSubscriptions as any).mockResolvedValue({ items: [], total: 0 });
 

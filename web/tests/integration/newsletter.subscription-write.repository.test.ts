@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
-import type { NewsletterCredential, SubscriberRecord } from "@/modules/newsletter/application/ports";
+import type { NewsletterCredential, NewsletterSubscriptionRecord } from "@/modules/newsletter/application/ports";
 import { newsletterSubscriptionWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-write.repository.prisma";
 
 const NOW = new Date("2026-09-05T12:00:00.000Z");
 
 /** 建立 integration test 使用的 PENDING aggregate。 */
-function pending(id: string, email: string, credential: NewsletterCredential | null = null): SubscriberRecord {
+function pending(id: string, email: string, credential: NewsletterCredential | null = null): NewsletterSubscriptionRecord {
   return {
     id,
     name: null,
@@ -34,7 +34,7 @@ function credential(tokenHash: string): NewsletterCredential {
   };
 }
 
-describe("subscriberWriteRepositoryPrisma", () => {
+describe("newsletterSubscriptionWriteRepositoryPrisma", () => {
   let prisma: PrismaClient;
 
   beforeAll(() => {
@@ -63,8 +63,8 @@ describe("subscriberWriteRepositoryPrisma", () => {
   it("creates a complete Email-only pending aggregate", async () => {
     const result = await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "reader@example.com",
-      createId: "subscriber-one",
-      mutate: (existing) => ({ record: existing ?? pending("subscriber-one", "reader@example.com"), result: "ok" }),
+      createId: "subscription-one",
+      mutate: (existing) => ({ record: existing ?? pending("subscription-one", "reader@example.com"), result: "ok" }),
     });
 
     expect(result).toBe("ok");
@@ -95,9 +95,9 @@ describe("subscriberWriteRepositoryPrisma", () => {
     const confirmation = credential("confirmation-hash");
     await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "confirm@example.com",
-      createId: "subscriber-confirm",
+      createId: "subscription-confirm",
       mutate: () => ({
-        record: pending("subscriber-confirm", "confirm@example.com", confirmation),
+        record: pending("subscription-confirm", "confirm@example.com", confirmation),
         result: null,
       }),
     });
@@ -119,7 +119,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
 
     await expect(Promise.all([confirm(), confirm()])).resolves.toEqual(["confirmed", "confirmed"]);
     expect(transitionCount).toBe(1);
-    await expect(prisma.newsletterSubscription.findUnique({ where: { id: "subscriber-confirm" } })).resolves.toMatchObject({
+    await expect(prisma.newsletterSubscription.findUnique({ where: { id: "subscription-confirm" } })).resolves.toMatchObject({
       status: "CONFIRMED",
       confirmedAt: NOW,
     });
@@ -130,9 +130,9 @@ describe("subscriberWriteRepositoryPrisma", () => {
     const newCredential = credential("new-hash");
     await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "rotate@example.com",
-      createId: "subscriber-rotate",
+      createId: "subscription-rotate",
       mutate: () => ({
-        record: pending("subscriber-rotate", "rotate@example.com", oldCredential),
+        record: pending("subscription-rotate", "rotate@example.com", oldCredential),
         result: null,
       }),
     });
@@ -159,10 +159,10 @@ describe("subscriberWriteRepositoryPrisma", () => {
     const newCredential = credential("new-management-hash");
     await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "manage-rotate@example.com",
-      createId: "subscriber-manage-rotate",
+      createId: "subscription-manage-rotate",
       mutate: () => ({
         record: {
-          ...pending("subscriber-manage-rotate", "manage-rotate@example.com"),
+          ...pending("subscription-manage-rotate", "manage-rotate@example.com"),
           status: "CONFIRMED" as const,
           confirmedAt: NOW,
           managementCredential: oldCredential,

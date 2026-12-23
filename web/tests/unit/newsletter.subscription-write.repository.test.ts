@@ -22,10 +22,10 @@ import { newsletterSubscriptionWriteRepositoryPrisma } from "@/modules/newslette
 
 const NOW = new Date("2026-09-05T02:00:00.000Z");
 
-/** 建立沒有 credential 的 Prisma Subscriber row。 */
+/** 建立沒有 credential 的 NewsletterSubscription 資料列。 */
 function row(overrides: Record<string, unknown> = {}) {
   return {
-    id: "subscriber-1",
+    id: "subscription-1",
     name: null,
     email: "reader@example.com",
     status: "PENDING",
@@ -48,7 +48,7 @@ function row(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("subscriberWriteRepositoryPrisma", () => {
+describe("newsletterSubscriptionWriteRepositoryPrisma", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     transactionClient.$queryRaw.mockResolvedValue([]);
@@ -60,10 +60,10 @@ describe("subscriberWriteRepositoryPrisma", () => {
 
     const result = await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "reader@example.com",
-      createId: "subscriber-1",
+      createId: "subscription-1",
       mutate: () => ({
         record: {
-          id: "subscriber-1",
+          id: "subscription-1",
           name: null,
           email: "reader@example.com",
           status: "PENDING",
@@ -88,12 +88,12 @@ describe("subscriberWriteRepositoryPrisma", () => {
     );
     expect(transactionClient.newsletterSubscription.findUnique).not.toHaveBeenCalled();
     expect(transactionClient.newsletterSubscription.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ id: "subscriber-1", status: "PENDING" }) })
+      expect.objectContaining({ data: expect.objectContaining({ id: "subscription-1", status: "PENDING" }) })
     );
   });
 
   it("locks and updates an existing aggregate from the mutation callback", async () => {
-    transactionClient.$queryRaw.mockResolvedValue([{ id: "subscriber-1" }]);
+    transactionClient.$queryRaw.mockResolvedValue([{ id: "subscription-1" }]);
     transactionClient.newsletterSubscription.findUnique.mockResolvedValue(row());
     transactionClient.newsletterSubscription.update.mockResolvedValue(row({ status: "CONFIRMED", confirmedAt: NOW }));
 
@@ -115,7 +115,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
     );
     expect(transactionClient.newsletterSubscription.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "subscriber-1" },
+        where: { id: "subscription-1" },
         data: expect.objectContaining({ status: "CONFIRMED", confirmedAt: NOW }),
       })
     );
@@ -137,7 +137,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
   });
 
   it("locks a credential match and updates the same row atomically", async () => {
-    transactionClient.$queryRaw.mockResolvedValue([{ id: "subscriber-1" }]);
+    transactionClient.$queryRaw.mockResolvedValue([{ id: "subscription-1" }]);
     transactionClient.newsletterSubscription.findUnique.mockResolvedValue(
       row({
         confirmationTokenHash: "token-hash",
@@ -188,7 +188,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
     await expect(
       newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
         email: "reader@example.com",
-        createId: "subscriber-1",
+        createId: "subscription-1",
         mutate: () => {
           throw new Error("must not run");
         },

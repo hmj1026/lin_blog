@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useId, useRef, useState } from "react";
-import { validateOptionalSubscriberName, NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
+import { validateOptionalNewsletterSubscriptionName, NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
 import { useNewsletterFragmentToken } from "@/hooks/use-newsletter-fragment-token";
 
 type SubmitState = "idle" | "submitting" | "success" | "invalid" | "failed";
@@ -22,7 +22,7 @@ export function NewsletterConfirmationClient() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token || state === "submitting") return;
-    const validation = validateOptionalSubscriberName(name);
+    const validation = validateOptionalNewsletterSubscriptionName(name);
     if (!validation.ok) {
       setNameError(validation.error);
       nameRef.current?.focus();

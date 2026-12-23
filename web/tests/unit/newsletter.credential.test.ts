@@ -31,52 +31,52 @@ describe("newsletter credentials", () => {
       randomBytes: () => Buffer.alloc(32, 7),
     });
 
-    expect(() => credentialService.issue({ purpose: "confirmation", subscriptionId: "subscriber-1" })).toThrow(
+    expect(() => credentialService.issue({ purpose: "confirmation", subscriptionId: "subscription-1" })).toThrow(
       /secret/i
     );
   });
 
   it("issues a 32-byte base64url opaque confirmation token", () => {
-    const issued = service().issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const issued = service().issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
 
     expect(Buffer.from(issued.token, "base64url")).toHaveLength(32);
     expect(issued.token).toMatch(/^[A-Za-z0-9_-]+$/);
   });
 
   it("derives different tokens for confirmation and management purposes", () => {
-    const confirmation = service().issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
-    const management = service().issue({ purpose: "management", subscriptionId: "subscriber-1" });
+    const confirmation = service().issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
+    const management = service().issue({ purpose: "management", subscriptionId: "subscription-1" });
 
     expect(confirmation.token).not.toBe(management.token);
   });
 
   it("keeps only a SHA-256 hash and non-secret reconstruction metadata", () => {
-    const issued = service().issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const issued = service().issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
 
     expect(issued.credential).not.toHaveProperty("token");
     expect(issued.credential.tokenHash).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it("expires confirmation credentials after 24 hours", () => {
-    const issued = service().issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const issued = service().issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
 
     expect(issued.credential.expiresAt.getTime() - NOW.getTime()).toBe(CONFIRMATION_CREDENTIAL_TTL_MS);
   });
 
   it("expires management credentials after 30 minutes", () => {
-    const issued = service().issue({ purpose: "management", subscriptionId: "subscriber-1" });
+    const issued = service().issue({ purpose: "management", subscriptionId: "subscription-1" });
 
     expect(issued.credential.expiresAt.getTime() - NOW.getTime()).toBe(MANAGEMENT_CREDENTIAL_TTL_MS);
   });
 
   it("reconstructs the same unexpired token from stored metadata", () => {
     const credentialService = service();
-    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
 
     expect(
       credentialService.reconstruct({
         purpose: "confirmation",
-        subscriptionId: "subscriber-1",
+        subscriptionId: "subscription-1",
         credential: issued.credential,
       })
     ).toBe(issued.token);
@@ -84,12 +84,12 @@ describe("newsletter credentials", () => {
 
   it("suppresses another delivery request during the 10-minute cooldown", () => {
     const credentialService = service();
-    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
 
     expect(
       credentialService.prepareDelivery({
         purpose: "confirmation",
-        subscriptionId: "subscriber-1",
+        subscriptionId: "subscription-1",
         existing: { ...issued.credential, deliveryRequestedAt: new Date(NOW.getTime() - CREDENTIAL_DELIVERY_COOLDOWN_MS + 1) },
       })
     ).toEqual({ action: "suppressed" });
@@ -97,10 +97,10 @@ describe("newsletter credentials", () => {
 
   it("reuses an unexpired token after the cooldown without extending expiry", () => {
     const credentialService = service();
-    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
     const result = credentialService.prepareDelivery({
       purpose: "confirmation",
-      subscriptionId: "subscriber-1",
+      subscriptionId: "subscription-1",
       existing: { ...issued.credential, deliveryRequestedAt: new Date(NOW.getTime() - CREDENTIAL_DELIVERY_COOLDOWN_MS) },
     });
 
@@ -111,10 +111,10 @@ describe("newsletter credentials", () => {
 
   it("rotates an expired credential after cooldown", () => {
     const credentialService = service([Buffer.alloc(32, 7), Buffer.alloc(32, 8)]);
-    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscriber-1" });
+    const issued = credentialService.issue({ purpose: "confirmation", subscriptionId: "subscription-1" });
     const result = credentialService.prepareDelivery({
       purpose: "confirmation",
-      subscriptionId: "subscriber-1",
+      subscriptionId: "subscription-1",
       existing: {
         ...issued.credential,
         expiresAt: new Date(NOW.getTime() - 1),
@@ -127,12 +127,12 @@ describe("newsletter credentials", () => {
     expect(result.action !== "suppressed" && result.credential.nonce).not.toBe(issued.credential.nonce);
   });
   it.each(["confirmation", "management"] as const)("rotates an unexpired %s credential after a signing secret change", (purpose) => {
-    const issued = service().issue({ purpose, subscriptionId: "subscriber-1" });
+    const issued = service().issue({ purpose, subscriptionId: "subscription-1" });
     const current = createNewsletterCredentialService({
       secret: "replacement-secret-with-at-least-32-characters",
       now: () => new Date(NOW.getTime() + CREDENTIAL_DELIVERY_COOLDOWN_MS),
     });
-    const result = current.prepareDelivery({ purpose, subscriptionId: "subscriber-1", existing: issued.credential });
+    const result = current.prepareDelivery({ purpose, subscriptionId: "subscription-1", existing: issued.credential });
 
     expect(result.action).toBe("rotated");
     if (result.action === "suppressed") throw new Error("Expected an eligible delivery");

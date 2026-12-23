@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SubscriberListClient } from "@/components/admin/subscriber-list-client";
+import { NewsletterSubscriptionListClient } from "@/components/admin/newsletter-subscription-list-client";
 
 const refreshMock = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: refreshMock }) }));
@@ -40,11 +40,11 @@ const commonProps = {
   growth: { last7Days: 3, last30Days: 9 },
 };
 
-describe("SubscriberListClient", () => {
+describe("NewsletterSubscriptionListClient", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("訂閱者表格放在可鍵盤捲動的具名區域", () => {
-    render(<SubscriberListClient {...commonProps} />);
+  it("訂閱關係表格放在可鍵盤捲動的具名區域", () => {
+    render(<NewsletterSubscriptionListClient {...commonProps} />);
     const region = screen.getByRole("region", { name: "訂閱者名單資料表" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(within(region).getByRole("table")).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("SubscriberListClient", () => {
 
   it("呈現 URL 驅動狀態篩選、搜尋、分頁與 confirmed growth", () => {
     render(
-      <SubscriberListClient
+      <NewsletterSubscriptionListClient
         {...commonProps}
         filters={{ search: "reader", status: "CONFIRMED" }}
         pagination={{ page: 2, pageSize: 20, total: 40, totalPages: 2 }}
@@ -74,14 +74,14 @@ describe("SubscriberListClient", () => {
   });
 
   it("以文字顯示狀態與未提供姓名，不只依賴顏色", () => {
-    render(<SubscriberListClient {...commonProps} />);
+    render(<NewsletterSubscriptionListClient {...commonProps} />);
 
     expect(screen.getAllByText("已確認").length).toBeGreaterThan(0);
     expect(screen.getByText("未提供")).toBeInTheDocument();
   });
 
   it("可單筆複製 Email 並顯示成功回饋", async () => {
-    render(<SubscriberListClient {...commonProps} />);
+    render(<NewsletterSubscriptionListClient {...commonProps} />);
 
     await userEvent.click(screen.getAllByRole("button", { name: /複製.*Email/ })[0]);
 
@@ -91,7 +91,7 @@ describe("SubscriberListClient", () => {
 
   it("載入失敗時提供 retry 且不顯示 PII 或偽造零統計", async () => {
     render(
-      <SubscriberListClient
+      <NewsletterSubscriptionListClient
         {...commonProps}
         items={[]}
         counts={{ PENDING: 0, CONFIRMED: 0, UNSUBSCRIBED: 0 }}
@@ -108,7 +108,7 @@ describe("SubscriberListClient", () => {
   });
 
   it("不提供人工確認、復訂、取消、刪除、匯出、批次或寄信操作", () => {
-    render(<SubscriberListClient {...commonProps} />);
+    render(<NewsletterSubscriptionListClient {...commonProps} />);
 
     expect(screen.queryByText(/人工確認|復訂|取消訂閱|批次複製|匯出|刪除|群發|寄信/)).not.toBeInTheDocument();
   });

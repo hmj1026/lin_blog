@@ -1,46 +1,46 @@
 import { describe, expect, it } from "vitest";
 import {
   NEWSLETTER_CONSENT_NOTICE_VERSION,
-  canTransitionSubscriberStatus,
-  isSubscriberDeliverable,
-  normalizeSubscriberStatus,
-  validateOptionalSubscriberName,
-  validateSubscriberInput,
+  canTransitionNewsletterSubscriptionStatus,
+  isDeliverableSubscriber,
+  normalizeNewsletterSubscriptionStatus,
+  validateOptionalNewsletterSubscriptionName,
+  validateNewsletterSubscriptionInput,
 } from "@/modules/newsletter/domain";
 
-describe("newsletter domain: validateSubscriberInput()", () => {
+describe("訂閱申請驗證 validateNewsletterSubscriptionInput()", () => {
   it("accepts Email-only input and normalizes it", () => {
-    const result = validateSubscriberInput({ email: " Reader@Example.COM " });
+    const result = validateNewsletterSubscriptionInput({ email: " Reader@Example.COM " });
 
     expect(result).toEqual({ ok: true, value: { email: "reader@example.com" } });
   });
 
   it("rejects an empty Email", () => {
-    const result = validateSubscriberInput({ email: "" });
+    const result = validateNewsletterSubscriptionInput({ email: "" });
 
     expect(result).toEqual({ ok: false, errors: { email: "Email 為必填欄位" } });
   });
 
   it("rejects a malformed Email", () => {
-    const result = validateSubscriberInput({ email: "not-an-email" });
+    const result = validateNewsletterSubscriptionInput({ email: "not-an-email" });
 
     expect(result.ok).toBe(false);
   });
 
   it("rejects an Email longer than the supported maximum", () => {
-    const result = validateSubscriberInput({ email: `${"a".repeat(250)}@example.com` });
+    const result = validateNewsletterSubscriptionInput({ email: `${"a".repeat(250)}@example.com` });
 
     expect(result.ok).toBe(false);
   });
 
   it("returns a typed invalid result for non-string runtime input", () => {
-    const result = validateSubscriberInput({ email: null as unknown as string });
+    const result = validateNewsletterSubscriptionInput({ email: null as unknown as string });
 
     expect(result).toEqual({ ok: false, errors: { email: "Email 為必填欄位" } });
   });
 
   it("returns an immutable normalized value", () => {
-    const result = validateSubscriberInput({ email: "reader@example.com" });
+    const result = validateNewsletterSubscriptionInput({ email: "reader@example.com" });
 
     expect(result.ok && Object.isFrozen(result.value)).toBe(true);
   });
@@ -48,23 +48,23 @@ describe("newsletter domain: validateSubscriberInput()", () => {
 
 describe("newsletter domain: optional confirmation name", () => {
   it("normalizes an omitted or blank name to null", () => {
-    expect(validateOptionalSubscriberName("   ")).toEqual({ ok: true, value: null });
+    expect(validateOptionalNewsletterSubscriptionName("   ")).toEqual({ ok: true, value: null });
   });
 
   it("trims a supplied name", () => {
-    expect(validateOptionalSubscriberName("  Reader  ")).toEqual({ ok: true, value: "Reader" });
+    expect(validateOptionalNewsletterSubscriptionName("  Reader  ")).toEqual({ ok: true, value: "Reader" });
   });
 
   it("rejects a supplied name longer than the supported maximum", () => {
-    expect(validateOptionalSubscriberName("a".repeat(101)).ok).toBe(false);
+    expect(validateOptionalNewsletterSubscriptionName("a".repeat(101)).ok).toBe(false);
   });
 });
 
 describe("newsletter domain: lifecycle", () => {
   it("normalizes unknown or missing status filters to CONFIRMED", () => {
-    expect(normalizeSubscriberStatus("PENDING")).toBe("PENDING");
-    expect(normalizeSubscriberStatus("UNKNOWN")).toBe("CONFIRMED");
-    expect(normalizeSubscriberStatus(undefined)).toBe("CONFIRMED");
+    expect(normalizeNewsletterSubscriptionStatus("PENDING")).toBe("PENDING");
+    expect(normalizeNewsletterSubscriptionStatus("UNKNOWN")).toBe("CONFIRMED");
+    expect(normalizeNewsletterSubscriptionStatus(undefined)).toBe("CONFIRMED");
   });
 
   it.each([
@@ -72,7 +72,7 @@ describe("newsletter domain: lifecycle", () => {
     ["CONFIRMED", "UNSUBSCRIBED"],
     ["UNSUBSCRIBED", "PENDING"],
   ] as const)("allows %s → %s", (current, next) => {
-    expect(canTransitionSubscriberStatus(current, next)).toBe(true);
+    expect(canTransitionNewsletterSubscriptionStatus(current, next)).toBe(true);
   });
 
   it.each([
@@ -80,20 +80,20 @@ describe("newsletter domain: lifecycle", () => {
     ["CONFIRMED", "PENDING"],
     ["UNSUBSCRIBED", "CONFIRMED"],
   ] as const)("rejects stale overwrite %s → %s", (current, next) => {
-    expect(canTransitionSubscriberStatus(current, next)).toBe(false);
+    expect(canTransitionNewsletterSubscriptionStatus(current, next)).toBe(false);
   });
 
-  it("treats only a currently confirmed subscriber on the current consent version as deliverable", () => {
+  it("只有已確認且同意版本有效的訂閱關係才可寄送", () => {
     expect(
-      isSubscriberDeliverable({ status: "CONFIRMED", consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION })
+      isDeliverableSubscriber({ status: "CONFIRMED", consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION })
     ).toBe(true);
   });
 
   it.each(["PENDING", "UNSUBSCRIBED"] as const)("does not treat %s as deliverable", (status) => {
-    expect(isSubscriberDeliverable({ status, consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION })).toBe(false);
+    expect(isDeliverableSubscriber({ status, consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION })).toBe(false);
   });
 
   it("does not treat an outdated consent version as deliverable", () => {
-    expect(isSubscriberDeliverable({ status: "CONFIRMED", consentNoticeVersion: "outdated" })).toBe(false);
+    expect(isDeliverableSubscriber({ status: "CONFIRMED", consentNoticeVersion: "outdated" })).toBe(false);
   });
 });

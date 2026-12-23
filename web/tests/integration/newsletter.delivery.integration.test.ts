@@ -172,7 +172,7 @@ describe("Persistent Newsletter delivery", () => {
     expect(resumed.messages[0].message.subject).toContain("新站");
   });
 
-  it("rolls back the Subscriber when creating its necessary job fails", async () => {
+  it("建立必要寄送工作失敗時回滾訂閱申請", async () => {
     await expect(newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "rollback@example.test", createId: "rollback",
       mutate: () => ({ record: { id: "rollback", email: "rollback@example.test", name: null, status: "PENDING", requestedAt: NOW, createdAt: NOW,
@@ -297,13 +297,13 @@ describe("Persistent Newsletter delivery", () => {
   it("atomically persists one initial job across overlapping submissions without issuing tokens", async () => {
     const useCases = acquisition();
     await Promise.all(Array.from({ length: 3 }, () => useCases.subscribe({ email: "reader@example.test", sourceKey: "source", captchaToken: "ok" })));
-    const subscriber = await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email: "reader@example.test" } });
-    expect(subscriber.confirmationTokenHash).toBeNull();
+    const subscription = await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email: "reader@example.test" } });
+    expect(subscription.confirmationTokenHash).toBeNull();
     const jobs = await prisma.$queryRaw<Array<{ requestId: string; status: string }>>`SELECT "requestId", "status" FROM "NewsletterDeliveryJob"`;
-    expect(jobs).toEqual([{ requestId: subscriber.requestId, status: "QUEUED" }]);
+    expect(jobs).toEqual([{ requestId: subscription.requestId, status: "QUEUED" }]);
   });
 
-  it("dispatches after restarting the application and records acceptance without confirming the subscriber", async () => {
+  it("應用程式重啟後寄信並記錄受理結果，訂閱申請仍待確認", async () => {
     await prisma.siteSetting.create({ data: { key: "default", newsletterEmailEnabled: true } });
     await acquisition().subscribe({ email: "restart@example.test", sourceKey: "source", captchaToken: "ok" });
     let clock = NOW;

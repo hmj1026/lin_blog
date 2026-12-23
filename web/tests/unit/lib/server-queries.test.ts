@@ -151,7 +151,7 @@ describe("server-queries", () => {
     await expect(newsletterQueries.getManagementState()).rejects.toThrow("settings unavailable");
   });
 
-  it("deduplicates subscriber status counts and growth independently", async () => {
+  it("分別去除重複的訂閱關係狀態統計與訂閱者成長查詢", async () => {
     mockNewsletterUseCases.countSubscriptionsByStatus.mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
     mockNewsletterUseCases.countSubscriberGrowth.mockResolvedValue({ last7Days: 1, last30Days: 2 });
     const { newsletterQueries } = await import("@/lib/server-queries");
