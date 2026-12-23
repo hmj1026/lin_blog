@@ -613,7 +613,7 @@ APP_REPLICA_COUNT=1
 
 為防止濫用公開訂閱端點，系統實作 process-local 限流：
 
-- **限流粒度**：依來源識別（HMAC-SHA256 雜湊，基於請求 IP 等訊息），每個時間視窗內允許最多 N 次訂閱請求。
+- **限流粒度**：依來源識別（HMAC-SHA256 雜湊，基於請求 IP；IPv6 以 /64 網段計算），每個時間視窗內允許最多 N 次訂閱請求。
 - **預設設定**：視窗 600 秒、每視窗 5 次；可由 `NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS` 與 `NEWSLETTER_RATE_LIMIT_MAX` 調整。
 - **限流回應**：超過限制回傳 429 Too Many Requests + `Retry-After` header，且在呼叫 Google 與資料庫之前即短路（無網路成本）。
 - **限流位置**：Process-local 實作，僅適用單一 replica；`APP_REPLICA_COUNT > 1` 時應用啟動會直接 fail fast 拒絕啟動，水平擴展前必須先改用共享 store（例如 Redis）。

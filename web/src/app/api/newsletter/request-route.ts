@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api-utils";
-import { getClientIp } from "@/lib/client-ip";
+import { getRateLimitSource } from "@/lib/client-ip";
 import { logger } from "@/lib/logger";
 import {
   getNewsletterHostname,
@@ -75,7 +75,7 @@ export async function handleNewsletterAcquisitionRequest(
       captchaToken: parsed.data.captchaToken,
       ...(parsed.data.retentionDays === undefined ? {} : { retentionDays: parsed.data.retentionDays }),
       // 原始 IP 只傳入限流器，不得寫入日誌或資料庫
-      sourceKey: getClientIp(request.headers),
+      sourceKey: getRateLimitSource(request.headers),
       hostname: getNewsletterHostname(request.headers),
     });
     logResult(eventPrefix, requestId, emailHash, result);
