@@ -38,34 +38,38 @@ describe("newsletterSubscriptionListRepositoryPrisma", () => {
     await prisma.newsletterSubscription.createMany({
       data: [
         fixture("alice@example.com", "CONFIRMED"),
+        { ...fixture("carol@example.com", "CONFIRMED"), name: "Alice Wang" },
         fixture("pending-alice@example.com", "PENDING"),
         fixture("bob@example.com", "CONFIRMED"),
       ],
     });
 
     const result = await newsletterSubscriptionListRepositoryPrisma.list({
-      search: "alice",
+      search: "ALICE",
       status: "CONFIRMED",
       page: 1,
       pageSize: 20,
     });
 
-    expect(result.items.map((item) => item.email)).toEqual(["alice@example.com"]);
+    expect(result.items.map((item) => item.email).sort()).toEqual(["alice@example.com", "carol@example.com"]);
+    expect(result.total).toBe(2);
   });
 
   it("returns bounded pages with stable createdAt/id ordering and safe lifecycle DTO fields", async () => {
     await prisma.newsletterSubscription.createMany({
-      data: Array.from({ length: 5 }, (_, index) => fixture(`reader-${index}@example.com`, "CONFIRMED")),
+      data: ["b", "e", "a", "d", "c"].map((id) => ({
+        ...fixture(`${id}@example.com`, "CONFIRMED"),
+        id,
+        createdAt: id === "a" ? new Date(NOW.getTime() + 1) : NOW,
+      })),
     });
 
-    const page = await newsletterSubscriptionListRepositoryPrisma.list({
-      status: "CONFIRMED",
-      page: 2,
-      pageSize: 2,
-    });
+    const list = (page: number) => newsletterSubscriptionListRepositoryPrisma.list({ status: "CONFIRMED", page, pageSize: 2 });
+    const page = await list(2);
 
     expect(page.total).toBe(5);
-    expect(page.items).toHaveLength(2);
+    // a 最新；其餘建立時間相同，依 id 由大到小
+    expect([...(await list(1)).items, ...page.items, ...(await list(3)).items].map((item) => item.id)).toEqual(["a", "e", "d", "c", "b"]);
     expect(Object.keys(page.items[0]).sort()).toEqual([
       "confirmedAt",
       "consentNoticeVersion",
@@ -84,14 +88,14 @@ describe("newsletterSubscriptionListRepositoryPrisma", () => {
       data: [
         fixture("pending@example.com", "PENDING"),
         fixture("confirmed@example.com", "CONFIRMED"),
-        fixture("unsubscribed@example.com", "UNSUBSCRIBED"),
+        fixture("confirmed-too@example.com", "CONFIRMED"),
       ],
     });
 
     await expect(newsletterSubscriptionListRepositoryPrisma.countByStatus()).resolves.toEqual({
       PENDING: 1,
-      CONFIRMED: 1,
-      UNSUBSCRIBED: 1,
+      CONFIRMED: 2,
+      UNSUBSCRIBED: 0,
     });
   });
 

@@ -15,19 +15,22 @@ export function createTestPrismaClient(): PrismaClient {
 }
 
 /**
- * 等到另一個連線被這個交易的鎖擋住。
+ * 等到指定數量的連線正在等待鎖；由持有鎖的交易呼叫，確保其他操作已走到鎖的位置。
  *
  * PostgreSQL 沒有「開始等待鎖」的通知，只能查詢；最多查 200 次、每次間隔 5 毫秒，
- * 仍沒有連線在等待就失敗。
+ * 數量不足就失敗。
  */
-export async function waitUntilBlocking(tx: Prisma.TransactionClient): Promise<void> {
+export async function waitUntilBlocked(tx: Prisma.TransactionClient, connections = 1): Promise<void> {
   for (let attempt = 0; attempt < 200; attempt++) {
-    const [row] = await tx.$queryRaw<Array<{ blocking: boolean }>>`
-      SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS blocking`;
-    if (row.blocking) return;
+    // 連線清單在同一交易內會被快取，不清除就看不到之後才建立的連線
+    await tx.$executeRaw`SELECT pg_stat_clear_snapshot()`;
+    const [{ waiting }] = await tx.$queryRaw<Array<{ waiting: number }>>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`;
+    if (waiting >= connections) return;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error("沒有其他連線在等待這個交易的鎖");
+  throw new Error(`等待鎖的連線不足 ${connections} 個`);
 }
 
 /**

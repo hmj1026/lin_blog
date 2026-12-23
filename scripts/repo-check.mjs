@@ -41,6 +41,8 @@ export function checkDocument(file, text, { files, manifest }) {
       if (!candidates.some((candidate) => paths.has(candidate))) report(`找不到 ${code}；請改為目前的檔案路徑，或刪除這段敘述`);
     }
 
+    if (/\bre_(?=\w*\d)\w{20,}/.test(content)) report("疑似 Resend API 金鑰；請移除並立即撤銷該金鑰");
+
     for (const [, script] of content.matchAll(/\bnpm run ([\w:-]+)/g)) {
       if (!(script in manifest.scripts)) report(`web/package.json 沒有「${script}」這個 script`);
     }

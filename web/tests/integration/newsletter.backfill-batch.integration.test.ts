@@ -2,7 +2,7 @@ import { newsletterSubscriptionRetentionRepositoryPrisma } from "@/modules/newsl
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { createTestPrismaClient, truncateAll, waitUntilBlocking } from "./helpers/db";
+import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 import { newsletterIntegrationStack } from "./helpers/newsletter";
 import { createNewsletterBackfillPreview } from "@/modules/newsletter/application/backfill-preview";
 import { createNewsletterAdministration } from "@/modules/newsletter/application/administration";
@@ -119,7 +119,7 @@ describe("Manual backfill batches", () => {
     const cleanup = await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "NewsletterDeliveryJob" WHERE "id" = ${jobs[1].id} FOR UPDATE`;
       cancel = batches.control({ id: batch.id, action: "cancel", actorId: "admin" }).catch(error => error);
-      await waitUntilBlocking(tx);
+      await waitUntilBlocked(tx);
       await tx.newsletterDeliveryJob.delete({ where: { id: jobs[1].id } });
       return "cleaned";
     }, { timeout: 10_000 }).catch(error => error);

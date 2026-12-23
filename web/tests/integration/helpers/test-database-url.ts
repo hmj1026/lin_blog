@@ -3,8 +3,8 @@
  *
  * 優先使用 `TEST_DATABASE_URL`；未設定時，以開發環境 `DATABASE_URL` 的
  * host/port/帳密為基礎，僅將資料庫名稱換成 `lin_blog_test`，並附加
- * `connection_limit=1`（整合測試序列執行，單一連線足夠且可避免連線池
- * 在多個測試檔之間互搶連線）。
+ * `connection_limit=5`。只有一條連線時，同時送出的操作會排隊執行，
+ * 鎖定與並行測試即使少了鎖也會通過。
  *
  * 刻意不重用開發用資料庫名稱，避免任何整合測試意外寫入/清空 `lin_blog`
  * 開發資料。
@@ -24,7 +24,7 @@ export function resolveTestDatabaseUrl(): string {
 
   const url = new URL(devUrl);
   url.pathname = `/${TEST_DATABASE_NAME}`;
-  url.searchParams.set("connection_limit", "1");
+  url.searchParams.set("connection_limit", "5");
   return url.toString();
 }
 

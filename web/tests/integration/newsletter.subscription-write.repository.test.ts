@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
-import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 import type { NewsletterCredential, NewsletterSubscriptionRecord } from "@/modules/newsletter/application/ports";
 import { newsletterSubscriptionWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-write.repository.prisma";
 
@@ -84,11 +84,48 @@ describe("newsletterSubscriptionWriteRepositoryPrisma", () => {
         mutate: (existing) => ({ record: existing ?? pending(id, "same@example.com"), result: "accepted" }),
       });
 
-    await expect(Promise.all([mutate("first"), mutate("second")])).resolves.toEqual([
-      "accepted",
-      "accepted",
-    ]);
+    // 暫時擋住新增，讓兩個請求必定重疊
+    let requests: Promise<string[]> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`LOCK TABLE "Subscriber" IN SHARE MODE`;
+      requests = Promise.all([mutate("first"), mutate("second")]);
+      await waitUntilBlocked(tx, 2);
+    });
+
+    await expect(requests).resolves.toEqual(["accepted", "accepted"]);
     await expect(prisma.newsletterSubscription.count({ where: { email: "same@example.com" } })).resolves.toBe(1);
+  });
+
+  it("does not create or change anything when an existing-Email transaction finds no row", async () => {
+    await expect(
+      newsletterSubscriptionWriteRepositoryPrisma.transactExistingByEmail({
+        email: "missing@example.com",
+        mutate: (existing) => ({ record: existing, result: "must-not-run" }),
+      })
+    ).resolves.toBeNull();
+    await expect(prisma.newsletterSubscription.count()).resolves.toBe(0);
+  });
+
+  it("waits for an uncommitted confirmation instead of overwriting it with stale state", async () => {
+    await prisma.newsletterSubscription.create({ data: { id: "racing", email: "racing@example.com" } });
+    let seenStatus: string | undefined;
+    let write: Promise<unknown> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.newsletterSubscription.update({ where: { id: "racing" }, data: { status: "CONFIRMED", confirmedAt: NOW } });
+      write = newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
+        email: "racing@example.com",
+        createId: "unused",
+        mutate: (existing) => {
+          seenStatus = existing?.status;
+          return { record: existing!, result: null };
+        },
+      });
+      await waitUntilBlocked(tx);
+    });
+    await write;
+
+    expect(seenStatus).toBe("CONFIRMED");
+    await expect(prisma.newsletterSubscription.findUnique({ where: { id: "racing" } })).resolves.toMatchObject({ status: "CONFIRMED" });
   });
 
   it("serializes concurrent use of one confirmation hash and transitions only once", async () => {
@@ -117,7 +154,14 @@ describe("newsletterSubscriptionWriteRepositoryPrisma", () => {
         },
       });
 
-    await expect(Promise.all([confirm(), confirm()])).resolves.toEqual(["confirmed", "confirmed"]);
+    let confirmations: Promise<string[]> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Subscriber" WHERE "id" = 'subscription-confirm' FOR UPDATE`;
+      confirmations = Promise.all([confirm(), confirm()]).then((results) => results.map(String));
+      await waitUntilBlocked(tx, 2);
+    });
+
+    await expect(confirmations).resolves.toEqual(["confirmed", "confirmed"]);
     expect(transitionCount).toBe(1);
     await expect(prisma.newsletterSubscription.findUnique({ where: { id: "subscription-confirm" } })).resolves.toMatchObject({
       status: "CONFIRMED",
