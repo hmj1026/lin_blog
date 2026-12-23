@@ -17,6 +17,9 @@ async function loadImage(src: string): Promise<HTMLImageElement> {
   return img;
 }
 
+/** 縮得比裁切框還小時，框內會留白，但存檔只能裁到圖片範圍內，結果會與畫面不同。 */
+const MIN_ZOOM = 1;
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -82,14 +85,14 @@ export function ImageCropperModal({
       { label: "封面 1200×630", aspect: 1200 / 630, w: 1200, h: 630 },
       { label: "16:9", aspect: 16 / 9, w: 1280, h: 720 },
       { label: "1:1", aspect: 1, w: 1080, h: 1080 },
-      { label: "自由", aspect: 0, w: 1200, h: 630 },
+      { label: "自由", aspect: 4 / 3, w: 1200, h: 900 },
     ],
     []
   );
 
   if (!open || !imageUrl) return null;
 
-  const selected = preset.find((p) => (aspect === 0 ? p.aspect === 0 : Math.abs(p.aspect - aspect) < 0.0001)) ?? preset[0];
+  const selected = preset.find((p) => Math.abs(p.aspect - aspect) < 0.0001) ?? preset[0];
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 p-4" onClick={onCancel}>
@@ -128,7 +131,7 @@ export function ImageCropperModal({
               image={imageUrl}
               crop={crop}
               zoom={zoom}
-              aspect={aspect === 0 ? undefined : aspect}
+              aspect={aspect}
               onCropChange={setCrop}
               onZoomChange={setZoom}
               onCropComplete={(_cropped, croppedAreaPixels) => setArea(croppedAreaPixels as Area)}
@@ -144,7 +147,7 @@ export function ImageCropperModal({
                     key={p.label}
                     type="button"
                     className={`rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${
-                      (aspect === 0 && p.aspect === 0) || Math.abs(p.aspect - aspect) < 0.0001
+                      Math.abs(p.aspect - aspect) < 0.0001
                         ? "border-primary bg-white text-primary shadow-card"
                         : "border-line bg-white text-primary hover:border-primary/40"
                     }`}
@@ -164,11 +167,11 @@ export function ImageCropperModal({
               </div>
               <input
                 type="range"
-                min={0.5}
+                min={MIN_ZOOM}
                 max={3}
                 step={0.01}
                 value={zoom}
-                onChange={(e) => setZoom(clamp(Number(e.target.value), 0.5, 3))}
+                onChange={(e) => setZoom(clamp(Number(e.target.value), MIN_ZOOM, 3))}
                 className="mt-3 w-full"
               />
             </div>

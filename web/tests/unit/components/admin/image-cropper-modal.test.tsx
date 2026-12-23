@@ -1,18 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 
 // Mock react-easy-crop
 // It renders a container with images. It calls onCropComplete on mount or change.
 vi.mock("react-easy-crop", () => ({
-  default: ({ onCropComplete, onZoomChange }: any) => {
+  // 沒有傳入 aspect 時，套件預設使用 4:3
+  default: ({ onCropComplete, onZoomChange, aspect = 4 / 3 }: any) => {
     // Simulate initial crop complete
     setTimeout(() => {
         onCropComplete({ x: 0, y: 0, width: 100, height: 100 }, { x: 0, y: 0, width: 100, height: 100 });
     }, 0);
     return (
-      <div data-testid="cropper">
+      <div data-testid="cropper" data-aspect={aspect}>
         <button onClick={() => onZoomChange(2)}>Zoom In Mock</button>
       </div>
     );
@@ -93,6 +94,26 @@ describe("ImageCropperModal", () => {
       cropAreaPixels: expect.anything(),
       outputWidth: 1200, // Default preset w
     }));
+  });
+
+  it.each(["封面 1200×630", "16:9", "1:1", "自由"])("「%s」的輸出比例與裁切框一致，圖片不會變形", async (label) => {
+    render(<ImageCropperModal open imageUrl="test.jpg" onCancel={onCancel} onConfirm={onConfirm} />);
+
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    await waitFor(() => expect(screen.getByText("套用並上傳")).toBeEnabled());
+    await userEvent.click(screen.getByText("套用並上傳"));
+
+    const { outputWidth, outputHeight } = onConfirm.mock.calls[0][0];
+    expect(outputWidth / outputHeight).toBeCloseTo(Number(screen.getByTestId("cropper").dataset.aspect), 2);
+  });
+
+  it("不能縮到小於裁切框，否則存檔的範圍會與畫面不同", () => {
+    render(<ImageCropperModal open imageUrl="test.jpg" onCancel={onCancel} onConfirm={onConfirm} />);
+
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "2" } });
+    expect(screen.getByText("2.00x")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "0.5" } });
+    expect(screen.getByText("1.00x")).toBeInTheDocument();
   });
 
   it("changes aspect ratio preset", async () => {
