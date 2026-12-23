@@ -97,11 +97,11 @@ docker compose exec blog node scripts/init-admin.js                             
 
 ### CI / CD
 
-- **CI**（`.github/workflows/ci.yml`）：對 `main`／`develop` 的 PR 執行品質閘門（單一 Node 22 矩陣）；`main` 的合併後驗證由 `docker-build.yml` 透過 `workflow_call` 重用 CI。
+- **CI**（`.github/workflows/ci.yml`）：對 `main`／`develop` 的 PR 執行品質閘門（Node.js 版本讀自 `web/.nvmrc`）；`main` 的合併後驗證由 `docker-build.yml` 透過 `workflow_call` 重用 CI。
 - **E2E**（`.github/workflows/e2e.yml`）：僅對 `main`／`develop` 的 PR 與手動觸發（`workflow_dispatch`）執行 Playwright 端對端測試（PR→develop 功能閘門、PR→main release 閘門）；已移除 push 到 `main` 的冗餘重跑。
-- **映像建置**（`.github/workflows/docker-build.yml`）：符合 paths 的 push 到 `main` 或 `vX.Y.Z` tag 時，在 CI（單一 Node 22）通過後建置並推送映像至 GHCR（`ghcr.io/<repo>`）；tag push 不受 paths 過濾。
+- **映像建置**（`.github/workflows/docker-build.yml`）：符合 paths 的 push 到 `main` 或 `vX.Y.Z` tag 時，在 CI 通過後建置並推送映像至 GHCR（`ghcr.io/<repo>`）；tag push 不受 paths 過濾。
 - **CD**（`.github/workflows/cd.yml`）：目前停用；正式環境依 [release 流程](release.md) 使用 immutable tag 或 SHA 人工部署。
-- **Branch protection**：`main` 必須要求已配置的 CI checks 與 Code Review；E2E 是 release gate，實際 required status context 需與 GitHub Actions 目前 job 名稱同步（CI 矩陣為單一 Node 22 時為 4 個 `(Node 22)` checks）。分支慣例：`feature/*`、`fix/*` 從 `develop` 切出；`hotfix/*` 從 `main` 切出、PR→`main`、release 後 sync 回 `develop`。
+- **Branch protection**：`main` 必須要求已配置的 CI checks 與 Code Review；E2E 是 release gate，實際 required status context 需與 GitHub Actions 目前 job 名稱同步。分支慣例：`feature/*`、`fix/*` 從 `develop` 切出；`hotfix/*` 從 `main` 切出、PR→`main`、release 後 sync 回 `develop`。
 
 ---
 

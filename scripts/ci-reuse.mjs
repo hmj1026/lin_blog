@@ -1,10 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const required = [
-  "Lint (Node 22)", "Type Check (Node 22)", "Unit Tests (Node 22)",
-  "Integration Tests (PostgreSQL)", "Build (Node 22)",
-];
+export const required = ["Lint", "Type Check", "Unit Tests", "Integration Tests (PostgreSQL)", "Build"];
 
 /** 查詢 GitHub，逾時或格式錯誤交由呼叫端改跑完整 CI。 */
 function github(path) {
