@@ -71,7 +71,7 @@ export async function Footer() {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-line/70 py-4 text-center text-xs text-base-300 dark:text-base-600">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-line py-4 text-center text-xs text-base-300 dark:text-base-600">
         <span suppressHydrationWarning>
           © {new Date().getFullYear()} {siteName} — {copyrightText}。
         </span>

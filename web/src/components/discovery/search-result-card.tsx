@@ -46,7 +46,7 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
           {post.publishedAt && <span>{formatDate(new Date(post.publishedAt))}</span>}
         </div>
 
-        <h3 className="font-display text-xl leading-snug text-primary transition group-hover:text-accent-600 dark:text-white dark:group-hover:text-accent-400">
+        <h3 className="font-display text-xl leading-snug text-primary transition group-hover:text-accent-600 dark:text-white dark:group-hover:text-accent">
           {post.title}
         </h3>
 

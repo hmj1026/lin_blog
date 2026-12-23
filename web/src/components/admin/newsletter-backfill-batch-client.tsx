@@ -68,8 +68,8 @@ export function NewsletterBackfillBatchClient({ canSend, preview }: { canSend: b
         {stale ? <p role="status">Cron 尚未前進超過 15 分鐘；請核對背景工作、UTC 配額與寄信設定。</p> : null}
         {batch.pauseCode === "CONFIGURATION_CHANGED" ? <p>配置已改變，請重新測試後手動恢復。</p> : null}
         {canSend && batch.status !== "CANCELLED" ? <div className="flex flex-wrap gap-3">
-          <Button type="button" disabled={busy} onClick={() => operate(batch.status === "PAUSED" ? "resume" : "pause", batch.id)}>{batch.status === "PAUSED" ? "恢復批次" : "暫停批次"}</Button>
-          <Button type="button" disabled={busy} onClick={() => { setCancelId(batch.id); setChecked(false); }}>取消批次</Button>
+          <Button variant="secondary" type="button" disabled={busy} onClick={() => operate(batch.status === "PAUSED" ? "resume" : "pause", batch.id)}>{batch.status === "PAUSED" ? "恢復批次" : "暫停批次"}</Button>
+          <Button variant="danger" type="button" disabled={busy} onClick={() => { setCancelId(batch.id); setChecked(false); }}>取消批次</Button>
         </div> : null}
       </li>;
     })}</ul>}
@@ -77,10 +77,10 @@ export function NewsletterBackfillBatchClient({ canSend, preview }: { canSend: b
     {cancelId ? <fieldset disabled={busy} className="space-y-3 rounded-lg border border-line p-4">
       <legend>取消批次</legend>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />我了解在途信件無法撤回，且取消不修改訂閱狀態。</label>
-      <Button type="button" disabled={!checked} onClick={() => operate("cancel", cancelId)}>確認停止未開始工作</Button>
-      <Button type="button" onClick={() => setCancelId(null)}>返回</Button>
+      <Button variant="danger" type="button" disabled={!checked} onClick={() => operate("cancel", cancelId)}>確認停止未開始工作</Button>
+      <Button variant="secondary" type="button" onClick={() => setCancelId(null)}>返回</Button>
     </fieldset> : null}
-    <Button type="button" disabled={busy} onClick={() => operate()}>重新整理批次進度</Button>
+    <Button variant="secondary" type="button" disabled={busy} onClick={() => operate()}>重新整理批次進度</Button>
     {feedback ? <AdminFeedback {...feedback} /> : null}
   </section>;
 }

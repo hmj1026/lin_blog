@@ -15,6 +15,15 @@ import { AdminTable } from "@/components/admin/table";
 import { Pagination } from "@/components/pagination";
 import type { AdminPostListParams } from "@/modules/posts";
 
+function displayPath(path: string) {
+  try {
+    return decodeURIComponent(path);
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    return path;
+  }
+}
+
 type Post = {
   id: string;
   slug: string;
@@ -191,22 +200,22 @@ export function PostListClient({
         </div>
       </div>
 
-      <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-3 lg:grid-cols-8" aria-label="文章篩選">
-        <label className="grid gap-1 text-sm font-semibold">搜尋文章<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="rounded-xl border border-line px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">類型
-          <select name="type" defaultValue={filters.type ?? ""} className="rounded-xl border border-line px-3 py-2">
+      <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="文章篩選">
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">搜尋文章<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="w-full min-w-0 rounded-xl border border-line px-3 py-2" /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">類型
+          <select name="type" defaultValue={filters.type ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2">
             <option value="">全部</option>
             <option value="ARTICLE">文章</option>
             <option value="CASE">實戰案例</option>
           </select>
         </label>
-        <label className="grid gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
-        <label className="grid gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="rounded-xl border border-line px-3 py-2"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
-        <label className="grid gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="rounded-xl border border-line px-3 py-2"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
         <input type="hidden" name="view" value={filters.deleted ? "trash" : ""} />
-        <div className="flex items-end gap-2"><Button type="submit">套用</Button><Link href={filters.deleted ? "/admin/posts?view=trash" : "/admin/posts"} className={buttonStyles({ variant: "ghost" })}>清除</Link></div>
+        <div className="flex items-end gap-2 self-end"><Button type="submit">套用</Button><Link href={filters.deleted ? "/admin/posts?view=trash" : "/admin/posts"} className={buttonStyles({ variant: "ghost" })}>清除</Link></div>
       </form>
 
       {selected.size > 0 ? (
@@ -218,26 +227,62 @@ export function PostListClient({
       ) : null}
 
       <p className="text-sm text-base-300">共 {pagination.total} 篇</p>
-      <AdminTable ariaLabel="文章列表資料表" className="rounded-2xl bg-white shadow-card">
-        <thead className="bg-base-100 text-left text-base-300"><tr><th className="w-10 px-4 py-3"><input type="checkbox" aria-label="選取本頁全部文章" checked={allSelected} onChange={toggleAll} /></th><th className="px-4 py-3">精選</th><th className="px-4 py-3">標題</th><th className="px-4 py-3">分類 / 標籤</th><th className="px-4 py-3">狀態</th><th className="px-4 py-3">發布時間</th><th className="px-4 py-3">更新時間</th><th className="px-4 py-3">動作</th></tr></thead>
+      <AdminTable stickyActions ariaLabel="文章列表資料表"
+        className="rounded-2xl bg-white shadow-card [--actions-width:13rem]"
+        tableClassName="w-full table-fixed min-w-[59rem] [&_th]:px-2 [&_th]:py-3">
+        <thead className="bg-base-100 text-left text-base-300">
+          <tr>
+            <th className="w-9"><input type="checkbox" aria-label="選取本頁全部文章" checked={allSelected} onChange={toggleAll} /></th>
+            <th className="w-12">精選</th>
+            <th className="min-w-[16rem]">標題</th>
+            <th className="w-28">分類 / 標籤</th>
+            <th className="w-[5.25rem]">狀態</th>
+            <th className="w-48">時間</th>
+            <th className="w-[var(--actions-width)]">動作</th>
+          </tr>
+        </thead>
         <tbody>
-          {posts.map((post) => (
-            <tr key={post.id} className={`border-t border-line ${selected.has(post.id) ? "bg-accent-500/5" : ""}`}>
-              <td className="px-4 py-3"><input type="checkbox" aria-label={`選取文章「${post.title}」`} checked={selected.has(post.id)} onChange={() => toggleOne(post.id)} /></td>
-              <td className="px-4 py-3">{filters.deleted ? <span aria-hidden="true" className={post.featured ? "text-xl text-yellow-500" : "text-xl text-base-200"}>★</span> : <button type="button" aria-label={post.featured ? `取消精選「${post.title}」` : `設為精選「${post.title}」`} onClick={() => patchPost(post, { featured: !post.featured }, "精選狀態已更新")} disabled={loading} className={post.featured ? "text-xl text-yellow-500" : "text-xl text-base-200"}>★</button>}</td>
-              <td className="px-4 py-3 font-semibold text-primary"><span className="inline-flex items-center gap-2">{post.title}{post.type === "CASE" && <Badge>實戰案例</Badge>}{post.allowRawHtml ? <Badge>Raw HTML</Badge> : null}</span><div className="text-xs font-normal text-base-300">
-                {post.status === "PUBLISHED" && !filters.deleted
-                  ? <Link href={contentPath(post.slug, post.type)}>檢視 {contentPath(post.slug, post.type)}</Link>
-                  : contentPath(post.slug, post.type)}
-              </div></td>
-              <td className="px-4 py-3 text-base-300">{post.categories.map((item) => item.name).join("、")} / {post.tags.map((item) => item.name).join("、")}</td>
-              <td className="px-4 py-3"><Badge variant={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "default"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</Badge></td>
-              <td className="px-4 py-3 text-base-300">{post.publishedAt ? formatDateTime(new Date(post.publishedAt)) : "未發布"}</td>
-              <td className="px-4 py-3 text-base-300">{formatDateTime(new Date(post.updatedAt))}</td>
-              <td className="px-4 py-3"><div className="flex items-center gap-2">{filters.deleted ? <Button size="sm" onClick={() => patchPost(post, { restore: true }, `已復原「${post.title}」。`)}>復原</Button> : <><Button variant="outline" size="sm" onClick={() => window.open(`/api/preview?slug=${encodeURIComponent(post.slug)}`, "_blank", "noopener,noreferrer")}>預覽</Button><Link href={`/admin/posts/${post.id}`} className={buttonStyles({ variant: "secondary", size: "sm" })}>編輯</Link><Button variant="danger" size="sm" onClick={() => setPendingSingleDelete(post)}>刪除</Button></>}</div></td>
-            </tr>
-          ))}
-          {posts.length === 0 ? <tr><td colSpan={8} className="px-4 py-6 text-center text-base-300">{filters.deleted ? "垃圾桶目前是空的。" : "找不到符合的文章。"}</td></tr> : null}
+          {posts.map((post) => {
+            const href = contentPath(post.slug, post.type);
+            const path = displayPath(href);
+            const star = post.featured ? "★" : "☆";
+            const starClass = post.featured ? "text-xl text-amber-700" : "text-xl text-base-300";
+            return (
+              <tr key={post.id} className={`border-t border-line ${selected.has(post.id) ? "bg-accent-500/5" : ""}`}>
+                <td className="px-2 py-3"><input type="checkbox" aria-label={`選取文章「${post.title}」`} checked={selected.has(post.id)} onChange={() => toggleOne(post.id)} /></td>
+                <td className="px-2 py-3">
+                  {filters.deleted ? <span aria-hidden="true" className={starClass}>{star}</span> : (
+                    <button type="button" aria-pressed={post.featured} className={starClass}
+                      aria-label={post.featured ? `取消精選「${post.title}」` : `設為精選「${post.title}」`}
+                      onClick={() => patchPost(post, { featured: !post.featured }, "精選狀態已更新")}
+                      disabled={loading}>{star}</button>
+                  )}
+                </td>
+                <td className="min-w-[16rem] px-2 py-3 font-semibold text-primary">
+                  {filters.deleted
+                    ? <span title={post.title} className="line-clamp-2 break-words">{post.title}</span>
+                    : <Link title={post.title} className="line-clamp-2 break-words hover:underline" href={`/admin/posts/${post.id}`}>{post.title}</Link>}
+                  <div className="flex flex-wrap gap-2">
+                    {post.type === "CASE" && <Badge>實戰案例</Badge>}
+                    {post.allowRawHtml ? <Badge>Raw HTML</Badge> : null}
+                  </div>
+                  <div className="text-xs font-normal text-base-300">
+                    {post.status === "PUBLISHED" && !filters.deleted
+                      ? <Link className="block truncate hover:underline" title={path} href={href}>檢視 {path}</Link>
+                      : <span className="block truncate" title={path}>{path}</span>}
+                  </div>
+                </td>
+                <td className="break-words px-2 py-3 text-base-300">{post.categories.map((item) => item.name).join("、")} / {post.tags.map((item) => item.name).join("、")}</td>
+                <td className="px-2 py-3"><Badge variant={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "default"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</Badge></td>
+                <td className="whitespace-nowrap px-2 py-3 text-xs text-base-300">
+                  <div>發布 <span>{post.publishedAt ? formatDateTime(new Date(post.publishedAt)) : "未發布"}</span></div>
+                  <div>更新 <span>{formatDateTime(new Date(post.updatedAt))}</span></div>
+                </td>
+                <td className="px-2 py-3"><div className="flex items-center gap-2">{filters.deleted ? <Button variant="secondary" size="sm" onClick={() => patchPost(post, { restore: true }, `已復原「${post.title}」。`)}>復原</Button> : <><Button variant="outline" size="sm" onClick={() => window.open(`/api/preview?slug=${encodeURIComponent(post.slug)}`, "_blank", "noopener,noreferrer")}>預覽</Button><Link href={`/admin/posts/${post.id}`} className={buttonStyles({ variant: "secondary", size: "sm" })}>編輯</Link><Button variant="danger" size="sm" onClick={() => setPendingSingleDelete(post)}>刪除</Button></>}</div></td>
+              </tr>
+            );
+          })}
+          {posts.length === 0 ? <tr><td colSpan={7} className="px-4 py-6 text-center text-base-300">{filters.deleted ? "垃圾桶目前是空的。" : "找不到符合的文章。"}</td></tr> : null}
         </tbody>
       </AdminTable>
 

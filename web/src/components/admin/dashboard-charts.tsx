@@ -222,7 +222,7 @@ export function DashboardCharts() {
                     </div>
                     <div className="mt-1 h-2 w-full rounded-full bg-base-100">
                       <div
-                        className="h-full rounded-full bg-purple-500"
+                        className="h-full rounded-full bg-purple"
                         style={{ width: `${percent}%` }}
                       />
                     </div>

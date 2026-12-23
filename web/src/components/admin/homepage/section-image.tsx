@@ -48,8 +48,8 @@ export function SectionImage({ name, value, onChange }: { name: string; value: s
               </button>
             ))}
           </div>
-          {library.page > 1 && <Button type="button" onClick={() => load(library.page - 1)}>上一頁</Button>}
-          {library.page < library.totalPages && <Button type="button" onClick={() => load(library.page + 1)}>下一頁</Button>}
+          {library.page > 1 && <Button variant="secondary" type="button" onClick={() => load(library.page - 1)}>上一頁</Button>}
+          {library.page < library.totalPages && <Button variant="secondary" type="button" onClick={() => load(library.page + 1)}>下一頁</Button>}
         </>}
       </fieldset>
       {error && <p role="alert">{error}</p>}
