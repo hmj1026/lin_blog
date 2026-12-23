@@ -1,6 +1,6 @@
 import type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 export type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
-import type { SubscriberStatus } from "../domain";
+import type { NewsletterSubscriptionStatus } from "../domain";
 
 /** 每輪申請的伺服器來源與不可追溯延長的保存承諾。 */
 export type SubscriptionRequest = Readonly<{
@@ -49,8 +49,8 @@ export interface NewsletterCredentialService {
   hashToken(token: string): string;
 }
 
-/** 儲存層的 Subscriber aggregate；只在 application/infrastructure 邊界內流動。 */
-export type SubscriberRecord = Readonly<{
+/** 訂閱關係含憑證中繼資料，僅供應用層與儲存層交換。 */
+export type NewsletterSubscriptionRecord = Readonly<{
   /** 舊資料沒有新版申請中繼資料，不因此取得延後補寄資格。 */
   request?: SubscriptionRequest | null;
   /** 舊申請尚未起算保存期；寄信就緒後由 maintenance 解除。 */
@@ -58,7 +58,7 @@ export type SubscriberRecord = Readonly<{
   id: string;
   name: string | null;
   email: string;
-  status: SubscriberStatus;
+  status: NewsletterSubscriptionStatus;
   createdAt: Date;
   requestedAt: Date;
   confirmedAt: Date | null;
@@ -69,31 +69,27 @@ export type SubscriberRecord = Readonly<{
 }>;
 
 /** Application 在 repository transaction 內產生的下一狀態與安全結果。 */
-export type SubscriberMutation<Result> = Readonly<{
-  record: SubscriberRecord;
+export type NewsletterSubscriptionMutation<Result> = Readonly<{
+  record: NewsletterSubscriptionRecord;
   result: Result;
   deliveryRequest?: Readonly<{ batchId?: string; purpose: NewsletterCredentialPurpose; requestedAt: Date }>;
 }>;
 
-/**
- * Subscriber 原子寫入 port。
- * Mutation callback 由 application 定義狀態機，具體 repository 負責 transaction、
- * 唯一 Email 與 credential hash 的併發邊界。
- */
-export interface SubscriberWriteRepository {
+/** 應用層決定狀態轉移，儲存層在同一交易內保障信箱唯一性與憑證驗證。 */
+export interface NewsletterSubscriptionWriteRepository {
   transactByEmail<Result>(params: {
     email: string;
     createId: string;
-    mutate: (existing: SubscriberRecord | null) => SubscriberMutation<Result>;
+    mutate: (existing: NewsletterSubscriptionRecord | null) => NewsletterSubscriptionMutation<Result>;
   }): Promise<Result>;
   transactExistingByEmail<Result>(params: {
     email: string;
-    mutate: (existing: SubscriberRecord) => SubscriberMutation<Result>;
+    mutate: (existing: NewsletterSubscriptionRecord) => NewsletterSubscriptionMutation<Result>;
   }): Promise<Result | null>;
   transactByCredential<Result>(params: {
     purpose: NewsletterCredentialPurpose;
     tokenHash: string;
-    mutate: (existing: SubscriberRecord) => SubscriberMutation<Result>;
+    mutate: (existing: NewsletterSubscriptionRecord) => NewsletterSubscriptionMutation<Result>;
   }): Promise<Result | null>;
 }
 
@@ -138,11 +134,11 @@ export interface TransactionalEmailSender {
 }
 
 /** 後台名單安全 DTO。 */
-export type SubscriberListItem = Readonly<{
+export type NewsletterSubscriptionListItem = Readonly<{
   id: string;
   name: string | null;
   email: string;
-  status: SubscriberStatus;
+  status: NewsletterSubscriptionStatus;
   consentNoticeVersion: string;
   createdAt: Date;
   requestedAt: Date;
@@ -151,27 +147,27 @@ export type SubscriberListItem = Readonly<{
 }>;
 
 /** 後台名單查詢結果。 */
-export type SubscriberListResult = Readonly<{
-  items: readonly SubscriberListItem[];
+export type NewsletterSubscriptionListResult = Readonly<{
+  items: readonly NewsletterSubscriptionListItem[];
   total: number;
 }>;
 
 /** 後台名單 use case 回傳的實際分頁。 */
-export type SubscriberListPage = SubscriberListResult &
-  Readonly<{ page: number; pageSize: number; totalPages: number; status: SubscriberStatus }>;
+export type NewsletterSubscriptionListPage = NewsletterSubscriptionListResult &
+  Readonly<{ page: number; pageSize: number; totalPages: number; status: NewsletterSubscriptionStatus }>;
 
-/** 各 Subscriber 狀態的 aggregate counts。 */
-export type SubscriberStatusCounts = Readonly<Record<SubscriberStatus, number>>;
+/** 後台依訂閱狀態統計的筆數。 */
+export type NewsletterSubscriptionStatusCounts = Readonly<Record<NewsletterSubscriptionStatus, number>>;
 
 /** 後台唯讀名單 repository。 */
-export interface SubscriberListRepository {
+export interface NewsletterSubscriptionListRepository {
   list(params: {
     search?: string;
-    status: SubscriberStatus;
+    status: NewsletterSubscriptionStatus;
     page: number;
     pageSize: number;
-  }): Promise<SubscriberListResult>;
-  countByStatus(): Promise<SubscriberStatusCounts>;
+  }): Promise<NewsletterSubscriptionListResult>;
+  countByStatus(): Promise<NewsletterSubscriptionStatusCounts>;
   countGrowth(params: {
     since7Days: Date;
     since30Days: Date;
@@ -181,9 +177,31 @@ export interface SubscriberListRepository {
 }
 
 /** Newsletter retention 的 bounded/batched repository。 */
-export interface SubscriberRetentionRepository {
+export interface NewsletterSubscriptionRetentionRepository {
   /** 寄信就緒時讓暫緩中的舊申請由 now 起算保存期；每筆只會起算一次。 */
   startHeldRetention(now: Date): Promise<number>;
   purgeExpiredPending(params: { now: Date; take: number }): Promise<number>;
   clearExpiredCredentials(params: { expiredBefore: Date; take: number }): Promise<number>;
 }
+
+// 別名只供 #76、#77 遷移期間使用。
+export {
+  /** @deprecated 改用 NewsletterSubscriptionRecord。 */
+  type NewsletterSubscriptionRecord as SubscriberRecord,
+  /** @deprecated 改用 NewsletterSubscriptionMutation。 */
+  type NewsletterSubscriptionMutation as SubscriberMutation,
+  /** @deprecated 改用 NewsletterSubscriptionWriteRepository。 */
+  type NewsletterSubscriptionWriteRepository as SubscriberWriteRepository,
+  /** @deprecated 改用 NewsletterSubscriptionListItem。 */
+  type NewsletterSubscriptionListItem as SubscriberListItem,
+  /** @deprecated 改用 NewsletterSubscriptionListResult。 */
+  type NewsletterSubscriptionListResult as SubscriberListResult,
+  /** @deprecated 改用 NewsletterSubscriptionListPage。 */
+  type NewsletterSubscriptionListPage as SubscriberListPage,
+  /** @deprecated 改用 NewsletterSubscriptionStatusCounts。 */
+  type NewsletterSubscriptionStatusCounts as SubscriberStatusCounts,
+  /** @deprecated 改用 NewsletterSubscriptionListRepository。 */
+  type NewsletterSubscriptionListRepository as SubscriberListRepository,
+  /** @deprecated 改用 NewsletterSubscriptionRetentionRepository。 */
+  type NewsletterSubscriptionRetentionRepository as SubscriberRetentionRepository,
+};

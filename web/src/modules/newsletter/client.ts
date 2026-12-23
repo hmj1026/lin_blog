@@ -6,20 +6,30 @@
  * 或模組組合根（index.ts）。伺服器端請改用 `@/modules/newsletter`。
  */
 export {
+  validateNewsletterSubscriptionInput,
   validateSubscriberInput,
+  validateOptionalNewsletterSubscriptionName,
   validateOptionalSubscriberName,
+  normalizeNewsletterSubscriptionEmail,
   normalizeSubscriberEmail,
+  normalizeNewsletterSubscriptionStatus,
   normalizeSubscriberStatus,
+  MAX_NEWSLETTER_SUBSCRIPTION_NAME_LENGTH,
   MAX_SUBSCRIBER_NAME_LENGTH,
+  MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH,
   MAX_SUBSCRIBER_EMAIL_LENGTH,
   NEWSLETTER_CONSENT_NOTICE_VERSION,
-} from "./domain/subscriber";
+} from "./domain";
 export type {
+  ValidatedNewsletterSubscriptionInput,
   ValidatedSubscriberInput,
+  NewsletterSubscriptionFieldErrors,
   SubscriberFieldErrors,
+  NewsletterSubscriptionValidationResult,
   SubscriberValidationResult,
+  OptionalNewsletterSubscriptionNameValidationResult,
   OptionalSubscriberNameValidationResult,
-} from "./domain/subscriber";
+} from "./domain";
 
 export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "./domain/request-policy";
 
