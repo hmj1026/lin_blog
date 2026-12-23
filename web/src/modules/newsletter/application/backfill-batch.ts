@@ -1,5 +1,6 @@
 /** 批次控制只處理排程授權，不修改訂閱關係。 */
 export type BackfillBatchAction = "pause" | "resume" | "cancel";
+/** 補寄批次的進度與暫停原因；只含統計，不含收件人。 */
 export type BackfillBatchResult = {
   id: string; status: string; included: number; skipped: number; counts: Record<string, number>;
   createdAt: Date; updatedAt: Date; progressAt: Date; pauseCode: string | null;
