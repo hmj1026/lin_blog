@@ -14,6 +14,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { requirePermission } from "@/lib/api-utils";
 import { getSession } from "@/lib/auth";
@@ -110,5 +111,31 @@ describe("authOptions.callbacks", () => {
       const sessionResult = await (authOptions.callbacks.session as any)({ session, token: result });
       expect(sessionResult.user).toBeUndefined();
     });
+  });
+});
+
+describe("以密碼登入", () => {
+  // bcryptjs 2 產生的 $2a$ 雜湊；正式站既有使用者的密碼都是這種格式
+  const LEGACY_HASH = "$2a$04$Y3hqUYAFJz9uI6vGFfl4bOD7DqXI8ytziMhDnnfDUVgexvL4hTNe6";
+  const login = (password: string) =>
+    (authOptions.providers[0] as any).options.authorize({ email: "a@example.com", password });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: "u1",
+      email: "a@example.com",
+      password: LEGACY_HASH,
+      deletedAt: null,
+      role: { key: "ADMIN", name: "管理員", deletedAt: null, perms: [{ permissionKey: "posts:write" }] },
+    } as any);
+  });
+
+  it("既有的 $2a$ 雜湊可以登入", async () => {
+    await expect(login("既有密碼 old-2a")).resolves.toMatchObject({ id: "u1", permissions: ["posts:write"] });
+  });
+
+  it("密碼錯誤時拒絕", async () => {
+    await expect(login("既有密碼 old-2b")).resolves.toBeNull();
   });
 });
