@@ -40,8 +40,11 @@ describe("AdminPostForm", () => {
       />
     );
 
-    // Button should be disabled initially (canSubmit check)
-    expect(screen.getByRole("button", { name: "儲存" })).toBeDisabled();
+    // 空白時仍可按下，改為指出第一個缺漏的欄位且不送出請求
+    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+    expect(screen.getByLabelText("標題")).toHaveFocus();
+    expect(screen.getByLabelText("標題")).toHaveAttribute("aria-invalid", "true");
+    expect(fetchMock).not.toHaveBeenCalled();
 
     // Fill Title
     await userEvent.type(screen.getByLabelText("標題"), "My Title");

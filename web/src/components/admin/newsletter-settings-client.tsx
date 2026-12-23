@@ -64,12 +64,12 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
       </label>
       <label className="block space-y-2 text-sm text-primary">
         <span>延後申請保存天數</span>
-        <input type="number" min={MIN_DEFERRED_RETENTION_DAYS} max={MAX_DEFERRED_RETENTION_DAYS} step={1} value={Number.isNaN(settings.newsletterRetentionDays) ? "" : settings.newsletterRetentionDays} onChange={(event) => setSettings({ ...settings, newsletterRetentionDays: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-line bg-transparent px-3" />
+        <input type="number" min={MIN_DEFERRED_RETENTION_DAYS} max={MAX_DEFERRED_RETENTION_DAYS} step={1} value={Number.isNaN(settings.newsletterRetentionDays) ? "" : settings.newsletterRetentionDays} onChange={(event) => setSettings({ ...settings, newsletterRetentionDays: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-control bg-transparent px-3" />
       </label>
       <p className="text-sm text-base-300">30–365 天，只影響新申請；不會延長既有輪次的保存期限。</p>
       {([["newsletterDailyLimit", "全站每日預算"], ["newsletterMonthlyLimit", "全站每月預算"], ["newsletterBackfillDailyLimit", "補寄每日預算"]] as const).map(([key, label]) => <label key={key} className="block space-y-2 text-sm text-primary">
         <span>{label}</span>
-        <input type="number" min={1} max={2147483647} step={1} value={Number.isNaN(settings[key]) ? "" : settings[key]} onChange={(event) => setSettings({ ...settings, [key]: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-line bg-transparent px-3" />
+        <input type="number" min={1} max={2147483647} step={1} value={Number.isNaN(settings[key]) ? "" : settings[key]} onChange={(event) => setSettings({ ...settings, [key]: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-control bg-transparent px-3" />
       </label>)}
       <p className="text-sm text-base-300">日／月預算以 UTC 重置。補寄日預算不得超過全站日預算；調高本地限制不代表服務商帳號已升級，也不包含其他應用或服務商後台的用量。</p>
     </fieldset>

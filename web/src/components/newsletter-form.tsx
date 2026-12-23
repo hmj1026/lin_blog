@@ -491,7 +491,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? `${emailId}-error` : undefined}
                 placeholder="你的 Email"
-                className="min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:border-base-200 dark:text-primary dark:placeholder:text-base-500"
+                className="min-h-11 w-full rounded-lg border border-control bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:text-primary dark:placeholder:text-base-500"
               />
               {fieldErrors.email && (
                 <p id={`${emailId}-error`} className="text-xs font-semibold text-rose-600 dark:text-rose-400">

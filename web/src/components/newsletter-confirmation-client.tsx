@@ -67,7 +67,7 @@ export function NewsletterConfirmationClient() {
           aria-invalid={Boolean(nameError)}
           aria-describedby={nameError ? `${nameId}-error` : `${nameId}-hint`}
           autoComplete="name"
-          className="min-h-11 w-full rounded-xl border border-line bg-white px-4 py-3 text-base text-primary outline-none ring-accent/30 focus:ring"
+          className="min-h-11 w-full rounded-xl border border-control bg-white px-4 py-3 text-base text-primary outline-none ring-accent/30 focus:ring"
         />
         <p id={`${nameId}-hint`} className="text-sm text-base-300">只會在信箱確認後保存，可留白。</p>
         {nameError ? <p id={`${nameId}-error`} className="text-sm font-semibold text-rose-600">{nameError}</p> : null}

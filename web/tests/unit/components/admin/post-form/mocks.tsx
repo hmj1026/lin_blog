@@ -12,9 +12,12 @@ export const navigationMock = {
 };
 
 export const tiptapEditorMock = {
-  TiptapEditor: ({ value, onChange }: any) => (
+  TiptapEditor: ({ value, onChange, id, invalid, describedBy }: any) => (
     <textarea
       data-testid="tiptap-editor"
+      id={id}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />

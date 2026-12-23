@@ -38,6 +38,7 @@ const config: Config = {
           600: color("neutral-600"),
         },
         line: "var(--color-line)",
+        control: color("control"),
       },
       fontFamily: {
         sans: ["var(--font-sans)", "Inter", "system-ui", "sans-serif"],

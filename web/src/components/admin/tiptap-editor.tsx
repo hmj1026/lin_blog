@@ -31,6 +31,9 @@ import {
 type Props = {
   value: string;
   onChange: (html: string) => void;
+  id?: string;
+  invalid?: boolean;
+  describedBy?: string;
 };
 
 // 工具欄按鈕包裝元件（含 Tooltip）
@@ -59,7 +62,7 @@ function ToolbarButton({ icon, label, onClick, disabled, active }: ToolbarButton
   );
 }
 
-export function TiptapEditor({ value, onChange }: Props) {
+export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Props) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [mode, setMode] = useState<"visual" | "html">("visual");
@@ -94,7 +97,7 @@ export function TiptapEditor({ value, onChange }: Props) {
       attributes: {
         "aria-label": "文章內容編輯器",
         class:
-          "min-h-[360px] rounded-2xl border border-line bg-white p-6 shadow-card focus:outline-none wysiwyg",
+          "min-h-[360px] rounded-2xl border border-control bg-white p-6 shadow-card focus:outline-none wysiwyg",
       },
     },
     onUpdate({ editor }) {
@@ -107,6 +110,17 @@ export function TiptapEditor({ value, onChange }: Props) {
     if (editor.getHTML() === value) return;
     editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
+
+  // editorProps 只在建立時決定屬性，驗證狀態要直接寫到 contenteditable 元素上。
+  useEffect(() => {
+    const element = editor?.view?.dom;
+    if (!element) return;
+    const attributes = { id, "aria-invalid": invalid ? "true" : undefined, "aria-describedby": describedBy };
+    for (const [name, attribute] of Object.entries(attributes)) {
+      if (attribute) element.setAttribute(name, attribute);
+      else element.removeAttribute(name);
+    }
+  }, [editor, id, invalid, describedBy]);
 
   // mode／value 變更時同步 HTML 草稿：以 render 期 reset（React 官方
   // adjusting-state-when-props-change 模式）取代 effect 內 setState；
@@ -349,7 +363,10 @@ export function TiptapEditor({ value, onChange }: Props) {
         <div className="space-y-2">
           <textarea
             aria-label="文章內容 HTML 原始碼"
-            className="min-h-[360px] w-full rounded-2xl border border-line bg-white p-6 text-sm text-primary shadow-card focus:outline-none font-mono"
+            id={id}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            className="min-h-[360px] w-full rounded-2xl border border-control bg-white p-6 text-sm text-primary shadow-card focus:outline-none font-mono"
             value={htmlDraft}
             onChange={(e) => setHtmlDraft(e.target.value)}
           />

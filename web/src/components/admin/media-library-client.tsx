@@ -140,8 +140,8 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       </div>
 
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4" aria-label="媒體篩選">
-        <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱" className="rounded-xl border border-line bg-white px-4 py-2 text-sm" /></label>
-        <label className="grid gap-1 text-sm font-semibold text-primary">媒體類型<select name="type" defaultValue={filters.type} className="rounded-xl border border-line bg-white px-4 py-2 text-sm"><option value="">所有類型</option>{MEDIA_FILTER_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱" className="rounded-xl border border-control bg-white px-4 py-2 text-sm" /></label>
+        <label className="grid gap-1 text-sm font-semibold text-primary">媒體類型<select name="type" defaultValue={filters.type} className="rounded-xl border border-control bg-white px-4 py-2 text-sm"><option value="">所有類型</option>{MEDIA_FILTER_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <input type="hidden" name="pageSize" value={pagination.pageSize} />
         <Button type="submit">套用</Button>
         <Link href="/admin/media" className={buttonStyles({ variant: "ghost" })}>清除</Link>

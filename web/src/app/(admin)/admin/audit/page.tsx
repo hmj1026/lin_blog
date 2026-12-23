@@ -39,10 +39,10 @@ export default async function AdminAuditPage({ searchParams }: Props) {
     <h1 className="font-display text-3xl text-primary">活動紀錄</h1>
     <p className="text-sm text-base-300">僅顯示最近 365 天的高風險管理操作；摘要不保存密碼、token 或完整內容。</p>
     <form method="get" aria-label="活動紀錄篩選" className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-5">
-      <label className="grid gap-1 text-sm font-semibold">起日<input type="date" name="from" defaultValue={from ?? ""} className="rounded-xl border border-line px-3 py-2" /></label>
-      <label className="grid gap-1 text-sm font-semibold">迄日<input type="date" name="to" defaultValue={to ?? ""} className="rounded-xl border border-line px-3 py-2" /></label>
-      <label className="grid gap-1 text-sm font-semibold">Actor<input name="actor" defaultValue={actor ?? ""} className="rounded-xl border border-line px-3 py-2" /></label>
-      <label className="grid gap-1 text-sm font-semibold">Resource<input name="resource" defaultValue={resource ?? ""} className="rounded-xl border border-line px-3 py-2" /></label>
+      <label className="grid gap-1 text-sm font-semibold">起日<input type="date" name="from" defaultValue={from ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
+      <label className="grid gap-1 text-sm font-semibold">迄日<input type="date" name="to" defaultValue={to ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
+      <label className="grid gap-1 text-sm font-semibold">Actor<input name="actor" defaultValue={actor ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
+      <label className="grid gap-1 text-sm font-semibold">Resource<input name="resource" defaultValue={resource ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
       <div className="flex items-end"><button type="submit" className={buttonStyles({ variant: "primary" })}>套用篩選</button></div>
     </form>
     <section className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-card">

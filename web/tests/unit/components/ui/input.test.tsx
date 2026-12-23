@@ -8,7 +8,7 @@ describe("Input", () => {
     render(<Input placeholder="Enter text" />);
     const input = screen.getByPlaceholderText("Enter text");
     expect(input).toBeInTheDocument();
-    expect(input).toHaveClass("border-line");
+    expect(input).toHaveClass("border-control");
   });
 
   it("handles text input", async () => {

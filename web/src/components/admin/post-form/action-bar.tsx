@@ -9,7 +9,6 @@ type ActionBarProps = {
   onPreviewClick: () => void;
   message: string | null;
   saving: boolean;
-  canSubmit: boolean;
   onSubmit: () => void;
   onBackClick?: () => void;
 };
@@ -24,7 +23,6 @@ export function ActionBar({
   onPreviewClick,
   message,
   saving,
-  canSubmit,
   onSubmit,
   onBackClick,
 }: ActionBarProps) {
@@ -57,7 +55,7 @@ export function ActionBar({
         >
           返回列表
         </Link>
-        <Button type="button" onClick={onSubmit} disabled={!canSubmit || saving}>
+        <Button type="button" onClick={onSubmit} disabled={saving}>
           {saving ? "儲存中..." : "儲存"}
         </Button>
       </div>

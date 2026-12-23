@@ -16,7 +16,7 @@ function PurposeSelect({ label, value, onChange }: {
   label: string; value: CategoryPurpose; onChange: (purpose: CategoryPurpose) => void;
 }) {
   return (
-    <select aria-label={label} className="rounded-lg border border-line bg-white px-3 py-2"
+    <select aria-label={label} className="rounded-lg border border-control bg-white px-3 py-2"
       value={value} onChange={event => onChange(event.target.value as CategoryPurpose)}>
       {Object.entries(purposeLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
     </select>
@@ -190,11 +190,11 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       <section className="grid gap-3 lg:grid-cols-[1fr_1fr_auto_auto]">
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新分類 Slug
-          <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：策略）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
+          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：策略）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新分類名稱
-          <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           首頁用途
@@ -207,8 +207,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       <p className="text-sm text-base-300">生活分類的文章只出現在編輯風首頁的「生活靈感」。</p>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-line px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">分類排序<select aria-label="分類排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-line px-3 py-2"><option value="nav-order">導覽排序</option><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-control px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm font-semibold">分類排序<select aria-label="分類排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-control px-3 py-2"><option value="nav-order">導覽排序</option><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
         <Button className="h-10 !py-2" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>{showTrash ? "返回分類" : "垃圾桶"}</Button>
       </div>
 
@@ -241,7 +241,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                   <label className="grid gap-1 text-xs text-base-300">
                     名稱
                     <input
-                      className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
                       aria-label={`${row.name} 名稱`}
                       value={row.name}
                       onChange={(e) =>
@@ -252,7 +252,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                   <label className="grid gap-1 text-xs text-base-300">
                     Slug
                     <input
-                      className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
                       aria-label={`${row.name} Slug`}
                       value={row.slug}
                       onChange={(e) =>
@@ -266,7 +266,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                   <input
                     type="number"
                     aria-label={`${row.name} 導覽排序`}
-                    className="w-20 rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
+                    className="w-20 rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
                     value={row.navOrder}
                     onChange={(e) =>
                       setRows((prev) =>
@@ -297,7 +297,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                       </Button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-line px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
+                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-control px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
                       <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
                     </div>
                   </div>}

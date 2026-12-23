@@ -6,7 +6,7 @@ import config from "../../../tailwind.config";
 
 it("所有使用專案顏色的工具類別都能編譯", async () => {
   const uses = new Map<string, string[]>();
-  const pattern = /(?<![\w-])(?:[\w-]+:|\[(?:[^\s\[\]]|\[[^\s\]]+\])+\]:)*!?(?:bg|text|border(?:-[xytrblse])?|ring(?:-offset)?|outline|shadow|divide|from|via|to|decoration|accent|caret|fill|stroke|placeholder)-(?:primary|brand|accent|purple|amber|base|line)(?:-[\w-]+)?(?:\/(?:[\d.]+|\[[^\]]+\]))?(?![\w-])/g;
+  const pattern = /(?<![\w-])(?:[\w-]+:|\[(?:[^\s\[\]]|\[[^\s\]]+\])+\]:)*!?(?:bg|text|border(?:-[xytrblse])?|ring(?:-offset)?|outline|shadow|divide|from|via|to|decoration|accent|caret|fill|stroke|placeholder)-(?:primary|brand|accent|purple|amber|base|line|control)(?:-[\w-]+)?(?:\/(?:[\d.]+|\[[^\]]+\]))?(?![\w-])/g;
   for (const path of readdirSync("src", { recursive: true, encoding: "utf8" })) {
     if (!/\.tsx?$/.test(path)) continue;
     for (const [name] of readFileSync(`src/${path}`, "utf8").matchAll(pattern)) {
