@@ -77,3 +77,18 @@ describe("RawHtmlPostFrame", () => {
     );
   });
 });
+
+it("預覽只捲動指定容器，僅轉交通過檢查的連結", () => {
+  const current = document.createElement("div");
+  current.scrollTo = vi.fn();
+  current.scrollTop = 30;
+  const onNavigate = vi.fn();
+  render(<RawHtmlPostFrame html="" tocItems={[]} scrollContainerRef={{ current }} onNavigate={onNavigate} />);
+  const source = (screen.getByTitle("post-content") as HTMLIFrameElement).contentWindow;
+  for (const href of ["javascript:alert(1)", "https://example.org/"]) {
+    fireEvent(window, new MessageEvent("message", { source, data: { type: "raw-html-frame:navigate", href } }));
+  }
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith("https://example.org/");
+  fireEvent(window, new MessageEvent("message", { source, data: { type: "raw-html-frame:scrollResult", offset: 90 } }));
+  expect(current.scrollTo).toHaveBeenCalledWith({ top: 120, behavior: "smooth" });
+});

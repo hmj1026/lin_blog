@@ -211,6 +211,15 @@ test.describe("後台鍵盤與手機導覽", () => {
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog", { name: "確認刪除媒體" });
       await expect(dialog).toBeVisible();
+      for (const key of ["Tab", "Shift+Tab"]) {
+        for (let i = 0; i < 5; i++) {
+          await page.keyboard.press(key);
+          // 瀏覽器工具列取得焦點時，文件的 activeElement 可能是 body。
+          expect(await dialog.evaluate(el =>
+            document.activeElement === document.body || el.contains(document.activeElement)
+          )).toBe(true);
+        }
+      }
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
       await expect(remove).toBeFocused();

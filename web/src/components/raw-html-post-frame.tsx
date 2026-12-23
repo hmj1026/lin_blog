@@ -15,6 +15,8 @@ type RawHtmlPostFrameProps = {
   html: string;
   tocItems: TocItem[];
   showRawHtmlToc?: boolean;
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
+  onNavigate?: (href: string) => void;
 };
 
 // 捲動時預留給站台 sticky header 的高度（px）
@@ -26,7 +28,9 @@ const SCROLL_HEADER_OFFSET = 80;
  * - 不啟用 allow-same-origin / allow-top-navigation
  * - 監聽 iframe postMessage 回報的高度以自動調整；ToC 點擊改以 postMessage 通知 iframe 捲動
  */
-export function RawHtmlPostFrame({ html, tocItems, showRawHtmlToc = false }: RawHtmlPostFrameProps) {
+export function RawHtmlPostFrame({
+  html, tocItems, showRawHtmlToc = false, scrollContainerRef, onNavigate,
+}: RawHtmlPostFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(600);
   const srcDoc = useMemo(() => buildRawPostSrcDoc(html), [html]);
@@ -41,12 +45,21 @@ export function RawHtmlPostFrame({ html, tocItems, showRawHtmlToc = false }: Raw
       if (data && data.type === HEIGHT_MESSAGE && typeof data.height === "number") {
         setHeight(Math.max(200, Math.ceil(data.height)));
       } else if (data && data.type === SCROLL_RESULT_MESSAGE && typeof data.offset === "number") {
-        const iframeTop = iframeRef.current.getBoundingClientRect().top + window.scrollY;
-        window.scrollTo({ top: Math.max(0, iframeTop + data.offset - SCROLL_HEADER_OFFSET), behavior: "smooth" });
+        const iframeTop = iframeRef.current.getBoundingClientRect().top;
+        const container = scrollContainerRef?.current;
+        if (scrollContainerRef && !container) return;
+        const origin = container
+          ? container.scrollTop - container.getBoundingClientRect().top - container.clientTop
+          : window.scrollY - SCROLL_HEADER_OFFSET;
+        (container ?? window).scrollTo({
+          top: Math.max(0, origin + iframeTop + data.offset),
+          behavior: "smooth",
+        });
       } else if (data && data.type === NAVIGATE_MESSAGE && typeof data.href === "string") {
         // 連結來自已消毒內容（限 http/https/mailto）；父頁面於此代為導覽（sandbox 內被擋）。
         if (/^(https?:|mailto:)/i.test(data.href)) {
-          window.location.href = data.href;
+          if (onNavigate) onNavigate(data.href);
+          else window.location.href = data.href;
         }
       }
     }
@@ -57,7 +70,7 @@ export function RawHtmlPostFrame({ html, tocItems, showRawHtmlToc = false }: Raw
     // 會抵達已附掛的 listener，兩種順序皆有涵蓋。
     iframeRef.current?.contentWindow?.postMessage({ type: HEIGHT_REQUEST_MESSAGE }, "*");
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [scrollContainerRef, onNavigate]);
 
   function scrollToHeading(id: string) {
     iframeRef.current?.contentWindow?.postMessage({ type: SCROLL_MESSAGE, id }, "*");
@@ -97,7 +110,8 @@ export function RawHtmlPostFrame({ html, tocItems, showRawHtmlToc = false }: Raw
           sandbox="allow-scripts"
           srcDoc={srcDoc}
           className="w-full rounded-3xl border border-line bg-white shadow-card"
-          style={{ height }}
+          // 上下邊框各 1px 計入高度；少算時 iframe 會多出 2px 可捲動，吃掉使用者第一次滾動。
+          style={{ height: height + 2 }}
         />
       </div>
     </div>
