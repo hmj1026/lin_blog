@@ -71,9 +71,6 @@ export function checkTodos(text) {
   );
 }
 
-/** #79 完成後搬移 newsletter 測試，並移除這個例外。 */
-const PENDING_MOVE = /^web\/tests\/unit\/newsletter\./;
-
 /**
  * 檢查測試的位置，以及是否略過測試或以重試掩蓋失敗。
  * @param {string} file 相對 repo 根目錄的路徑
@@ -82,7 +79,7 @@ const PENDING_MOVE = /^web\/tests\/unit\/newsletter\./;
  */
 export function checkTest(file, text) {
   const problems = [];
-  if (/^web\/tests\/unit\/[^/]+$/.test(file) && !PENDING_MOVE.test(file)) {
+  if (/^web\/tests\/unit\/[^/]+$/.test(file)) {
     problems.push({ line: 1, message: "請放在 web/tests/unit/ 的子資料夾，對應受測的 src/ 目錄（lint 與 CI 規則放 ci/）" });
   }
   text.split("\n").forEach((content, index) => {

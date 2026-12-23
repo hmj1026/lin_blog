@@ -74,7 +74,6 @@ for (const [label, file, text, expected] of [
 
 for (const [label, file, text] of [
   ["對應 src/ 的子資料夾", "web/tests/unit/lib/x.test.ts", "it(\"x\", () => {});"],
-  ["待 #79 搬移的 newsletter 測試", "web/tests/unit/newsletter.domain.test.ts", ""],
   ["關閉重試", "web/playwright.config.ts", "  retries: 0,"],
   ["陣列與查詢方法", "web/tests/unit/lib/x.test.ts", "const only = rows.skip; prisma.post.findMany({ skip: 1 });"],
 ]) {
