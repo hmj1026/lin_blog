@@ -2,11 +2,13 @@ type FieldProps = {
   label: string;
   htmlFor?: string;
   children: React.ReactNode;
+  error?: string;
+  errorId?: string;
 };
 
-export function Field({ label, htmlFor, children }: FieldProps) {
+export function Field({ label, htmlFor, children, error, errorId }: FieldProps) {
   return (
-    <div className="grid gap-2">
+    <div className="grid content-start gap-2">
       {htmlFor ? (
         <label htmlFor={htmlFor} className="text-sm font-semibold text-primary">
           {label}
@@ -15,6 +17,11 @@ export function Field({ label, htmlFor, children }: FieldProps) {
         <div className="text-sm font-semibold text-primary">{label}</div>
       )}
       {children}
+      {error ? (
+        <p id={errorId} className="text-sm text-red-600">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

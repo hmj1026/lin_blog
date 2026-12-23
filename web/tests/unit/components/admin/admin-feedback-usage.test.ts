@@ -10,10 +10,7 @@ type UsageCounts = {
 
 const sourceRoot = join(process.cwd(), "src/components/admin");
 
-const allowedUsage: Record<string, UsageCounts> = {
-  "src/components/admin/about-editor-form.tsx": { alert: 0, confirm: 1, consoleError: 0 },
-  "src/components/admin/post-form.tsx": { alert: 0, confirm: 1, consoleError: 0 },
-};
+const allowedUsage: Record<string, UsageCounts> = {};
 
 /** 遞迴列出後台元件中的 TypeScript 原始檔。 */
 function listSourceFiles(directory: string): string[] {

@@ -119,17 +119,15 @@ describe("AdminPostForm", () => {
 
     it("自動儲存偵測到會被剝除的 HTML 時暫停並提示，不觸發阻塞式確認", async () => {
       vi.useFakeTimers();
-      const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
       try {
         renderDraft({ content: '<div style="color:red">rich</div>' });
         fireEvent.change(screen.getByLabelText("標題"), { target: { value: "Trigger autosave" } });
         await act(() => vi.advanceTimersByTimeAsync(1100));
 
-        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         expect(fetchMock).not.toHaveBeenCalled();
         expect(screen.getByTestId("post-form-status")).toHaveTextContent("已暫停自動儲存");
       } finally {
-        confirmSpy.mockRestore();
         vi.useRealTimers();
       }
     });

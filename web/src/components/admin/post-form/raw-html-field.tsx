@@ -14,6 +14,8 @@ type RawHtmlFieldProps = {
   value: string;
   showRawHtmlToc?: boolean;
   onChange: (value: string) => void;
+  invalid?: boolean;
+  describedBy?: string;
 };
 
 /**
@@ -21,7 +23,7 @@ type RawHtmlFieldProps = {
  * SSOT upload/crop/insert helpers as the TipTap (visual) editor — no second
  * `/api/uploads` call site and no duplicated crop flow.
  */
-export function RawHtmlField({ value, onChange, showRawHtmlToc = false }: RawHtmlFieldProps) {
+export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid, describedBy }: RawHtmlFieldProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -114,7 +116,9 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false }: RawHtm
         id="raw-html-editor"
         data-testid="raw-html-editor"
         aria-label="原始 HTML 內容"
-        className="min-h-[360px] w-full rounded-2xl border border-line bg-white p-4 font-mono text-sm text-primary"
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className="min-h-[360px] w-full rounded-2xl border border-control bg-white p-4 font-mono text-sm text-primary"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="直接輸入 HTML（可含 <style>）；儲存時仍會移除 <script>、事件屬性與危險 CSS。"
@@ -162,7 +166,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false }: RawHtm
               替代文字（alt）
               <input
                 type="text"
-                className="rounded-lg border border-line bg-white px-2 py-1 text-sm"
+                className="rounded-lg border border-control bg-white px-2 py-1 text-sm"
                 value={alt}
                 onChange={(e) => setAlt(e.target.value)}
               />

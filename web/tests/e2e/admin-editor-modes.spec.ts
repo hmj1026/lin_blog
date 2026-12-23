@@ -159,3 +159,19 @@ test("原始 HTML 預覽保留樣式、移除腳本，關閉後保留輸入與�
   await expect(trigger).toBeFocused();
   await expect(editor).toHaveValue(html);
 });
+
+test("缺少標題時按儲存會移到標題欄，補上後錯誤消失", async ({ page }) => {
+  await gotoSettled(page, "/admin/posts/new");
+  await page.getByRole("button", { name: "儲存", exact: true }).click();
+  const title = page.getByLabel("標題", { exact: true });
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute("aria-invalid", "true");
+  await expect(title).toHaveAccessibleDescription("請輸入標題");
+  // 錯誤訊息不可讓同列的欄位變形或錯位。
+  const boxes = await readBoxes({ title, slug: page.getByLabel("Slug（網址）") });
+  expect(boxes.slug.height).toBe(boxes.title.height);
+  expect(boxes.slug.y).toBe(boxes.title.y);
+  await title.fill("補上標題");
+  await expect(title).not.toHaveAttribute("aria-invalid");
+  await expect(page).toHaveURL(/\/admin\/posts\/new$/);
+});

@@ -201,19 +201,19 @@ export function PostListClient({
       </div>
 
       <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="文章篩選">
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">搜尋文章<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="w-full min-w-0 rounded-xl border border-line px-3 py-2" /></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">搜尋文章<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="w-full min-w-0 rounded-xl border border-control px-3 py-2" /></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">類型
-          <select name="type" defaultValue={filters.type ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2">
+          <select name="type" defaultValue={filters.type ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2">
             <option value="">全部</option>
             <option value="ARTICLE">文章</option>
             <option value="CASE">實戰案例</option>
           </select>
         </label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 rounded-xl border border-line px-3 py-2"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
         <input type="hidden" name="view" value={filters.deleted ? "trash" : ""} />
         <div className="flex items-end gap-2 self-end"><Button type="submit">套用</Button><Link href={filters.deleted ? "/admin/posts?view=trash" : "/admin/posts"} className={buttonStyles({ variant: "ghost" })}>清除</Link></div>
       </form>

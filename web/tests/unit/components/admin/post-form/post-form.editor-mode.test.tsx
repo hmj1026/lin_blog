@@ -101,8 +101,6 @@ describe("AdminPostForm", () => {
   });
 
   it("submitting rich HTML in normal mode prompts confirm and cancel aborts save", async () => {
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
-
     render(
       <AdminPostForm
         mode="create"
@@ -125,10 +123,15 @@ describe("AdminPostForm", () => {
     });
     await userEvent.click(saveButton);
 
-    expect(confirmSpy).toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "以一般模式儲存？" });
+    expect(dialog).toHaveTextContent("一般模式將不可逆地剝除區塊結構與 inline 樣式");
     expect(fetchMock).not.toHaveBeenCalled();
 
-    confirmSpy.mockRestore();
+    await userEvent.click(screen.getByRole("button", { name: "取消" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("tiptap-editor")).toHaveValue('<div style="color:red">x</div>');
   });
 
   describe("authoring mode selector (4.1)", () => {

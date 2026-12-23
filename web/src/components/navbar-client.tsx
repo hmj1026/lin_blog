@@ -63,7 +63,7 @@ function SearchInput() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="搜尋..."
-        className="w-32 rounded-full border border-line bg-white/80 px-4 py-2 text-sm text-primary placeholder:text-base-300 focus:w-48 focus:border-primary focus:outline-none transition-all dark:bg-base-100 dark:border-base-200 dark:placeholder:text-base-500"
+        className="w-32 rounded-full border border-control bg-white/80 px-4 py-2 text-sm text-primary placeholder:text-base-300 focus:w-48 focus:border-primary focus:outline-none transition-all dark:bg-base-100 dark:placeholder:text-base-500"
       />
       <button
         type="submit"
