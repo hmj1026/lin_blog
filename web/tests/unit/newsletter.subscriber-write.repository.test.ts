@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 
 const transactionClient = {
   newsletterDeliveryJob: { count: vi.fn(async () => 0) },
-  subscriber: {
+  newsletterSubscription: {
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-import { subscriberWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-write.repository.prisma";
+import { newsletterSubscriptionWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-write.repository.prisma";
 
 const NOW = new Date("2026-09-05T02:00:00.000Z");
 
@@ -55,10 +55,10 @@ describe("subscriberWriteRepositoryPrisma", () => {
   });
 
   it("serializes one normalized email before reading and creating its aggregate", async () => {
-    transactionClient.subscriber.findUnique.mockResolvedValue(null);
-    transactionClient.subscriber.create.mockResolvedValue(row());
+    transactionClient.newsletterSubscription.findUnique.mockResolvedValue(null);
+    transactionClient.newsletterSubscription.create.mockResolvedValue(row());
 
-    const result = await subscriberWriteRepositoryPrisma.transactByEmail({
+    const result = await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "reader@example.com",
       createId: "subscriber-1",
       mutate: () => ({
@@ -86,18 +86,18 @@ describe("subscriberWriteRepositoryPrisma", () => {
     expect(raw.mock.invocationCallOrder[0]).toBeLessThan(
       transactionClient.$queryRaw.mock.invocationCallOrder[0]
     );
-    expect(transactionClient.subscriber.findUnique).not.toHaveBeenCalled();
-    expect(transactionClient.subscriber.create).toHaveBeenCalledWith(
+    expect(transactionClient.newsletterSubscription.findUnique).not.toHaveBeenCalled();
+    expect(transactionClient.newsletterSubscription.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ id: "subscriber-1", status: "PENDING" }) })
     );
   });
 
   it("locks and updates an existing aggregate from the mutation callback", async () => {
     transactionClient.$queryRaw.mockResolvedValue([{ id: "subscriber-1" }]);
-    transactionClient.subscriber.findUnique.mockResolvedValue(row());
-    transactionClient.subscriber.update.mockResolvedValue(row({ status: "CONFIRMED", confirmedAt: NOW }));
+    transactionClient.newsletterSubscription.findUnique.mockResolvedValue(row());
+    transactionClient.newsletterSubscription.update.mockResolvedValue(row({ status: "CONFIRMED", confirmedAt: NOW }));
 
-    const result = await subscriberWriteRepositoryPrisma.transactByEmail({
+    const result = await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "reader@example.com",
       createId: "unused",
       mutate: (existing) => ({
@@ -111,9 +111,9 @@ describe("subscriberWriteRepositoryPrisma", () => {
     expect(rowLockSql).toContain('WHERE "email" =');
     expect(rowLockSql).toContain("FOR UPDATE");
     expect(transactionClient.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      transactionClient.subscriber.findUnique.mock.invocationCallOrder[0]
+      transactionClient.newsletterSubscription.findUnique.mock.invocationCallOrder[0]
     );
-    expect(transactionClient.subscriber.update).toHaveBeenCalledWith(
+    expect(transactionClient.newsletterSubscription.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "subscriber-1" },
         data: expect.objectContaining({ status: "CONFIRMED", confirmedAt: NOW }),
@@ -122,23 +122,23 @@ describe("subscriberWriteRepositoryPrisma", () => {
   });
 
   it("does not invoke the callback when an existing-email transaction has no row", async () => {
-    transactionClient.subscriber.findUnique.mockResolvedValue(null);
+    transactionClient.newsletterSubscription.findUnique.mockResolvedValue(null);
     const mutate = vi.fn();
 
     await expect(
-      subscriberWriteRepositoryPrisma.transactExistingByEmail({
+      newsletterSubscriptionWriteRepositoryPrisma.transactExistingByEmail({
         email: "missing@example.com",
         mutate,
       })
     ).resolves.toBeNull();
 
     expect(mutate).not.toHaveBeenCalled();
-    expect(transactionClient.subscriber.update).not.toHaveBeenCalled();
+    expect(transactionClient.newsletterSubscription.update).not.toHaveBeenCalled();
   });
 
   it("locks a credential match and updates the same row atomically", async () => {
     transactionClient.$queryRaw.mockResolvedValue([{ id: "subscriber-1" }]);
-    transactionClient.subscriber.findUnique.mockResolvedValue(
+    transactionClient.newsletterSubscription.findUnique.mockResolvedValue(
       row({
         confirmationTokenHash: "token-hash",
         confirmationNonce: "nonce",
@@ -147,9 +147,9 @@ describe("subscriberWriteRepositoryPrisma", () => {
         confirmationDeliveryRequestedAt: NOW,
       })
     );
-    transactionClient.subscriber.update.mockResolvedValue(row({ status: "CONFIRMED" }));
+    transactionClient.newsletterSubscription.update.mockResolvedValue(row({ status: "CONFIRMED" }));
 
-    const result = await subscriberWriteRepositoryPrisma.transactByCredential({
+    const result = await newsletterSubscriptionWriteRepositoryPrisma.transactByCredential({
       purpose: "confirmation",
       tokenHash: "token-hash",
       mutate: (existing) => ({
@@ -162,7 +162,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
     const sql = (transactionClient.$queryRaw.mock.calls[0][0] as readonly string[]).join("?");
     expect(sql).toContain('"confirmationTokenHash"');
     expect(transactionClient.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-      transactionClient.subscriber.update.mock.invocationCallOrder[0]
+      transactionClient.newsletterSubscription.update.mock.invocationCallOrder[0]
     );
   });
 
@@ -171,7 +171,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
     const mutate = vi.fn();
 
     await expect(
-      subscriberWriteRepositoryPrisma.transactByCredential({
+      newsletterSubscriptionWriteRepositoryPrisma.transactByCredential({
         purpose: "management",
         tokenHash: "unknown",
         mutate,
@@ -179,14 +179,14 @@ describe("subscriberWriteRepositoryPrisma", () => {
     ).resolves.toBeNull();
 
     expect(mutate).not.toHaveBeenCalled();
-    expect(transactionClient.subscriber.update).not.toHaveBeenCalled();
+    expect(transactionClient.newsletterSubscription.update).not.toHaveBeenCalled();
   });
 
   it("propagates unexpected transaction failures", async () => {
     (prisma.$transaction as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("database unavailable"));
 
     await expect(
-      subscriberWriteRepositoryPrisma.transactByEmail({
+      newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
         email: "reader@example.com",
         createId: "subscriber-1",
         mutate: () => {

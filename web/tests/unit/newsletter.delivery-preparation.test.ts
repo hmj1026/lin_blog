@@ -26,22 +26,22 @@ const pending: SubscriberRecord = {
 };
 const confirmed: SubscriberRecord = { ...pending, status: "CONFIRMED", confirmedAt: at(-DAY) };
 const queued: DeliveryJobRecord = {
-  batchId: null, id: "job", subscriberId: "subscriber", purpose: "confirmation", requestId: "request", confirmedAt: null, status: "QUEUED",
+  batchId: null, id: "job", subscriptionId: "subscriber", purpose: "confirmation", requestId: "request", confirmedAt: null, status: "QUEUED",
   firstAttemptAt: null, lastAttemptAt: null, nextAttemptAt: null, quotaReservedAt: null, uncertain: false, errorCode: null, idempotencyKey: "key", attempts: 0,
   siteName: null, configurationFingerprint: null, payloadFingerprint: null, credentialNonce: null, credentialIssuedAt: null, credentialExpiresAt: null, credentialTokenHash: null,
 };
 
 /** 以固定時間執行寄送準備。 */
 function prepare(job: Partial<DeliveryJobRecord> = {}, subscriber: SubscriberRecord | null = pending, change: Partial<DeliveryRuntime> = {}) {
-  return prepareNewsletterDelivery({ job: { ...queued, ...job }, subscriber, runtime: { ...runtime, ...change }, now: NOW, hashPayload });
+  return prepareNewsletterDelivery({ job: { ...queued, ...job }, subscription: subscriber, runtime: { ...runtime, ...change }, now: NOW, hashPayload });
 }
 
 /** 模擬首次嘗試已簽發憑證並記錄 payload 的重試工作。 */
 function attempted() {
-  const issued = serviceAt(at(-5 * MINUTE)).issue({ purpose: "confirmation", subscriberId: pending.id });
+  const issued = serviceAt(at(-5 * MINUTE)).issue({ purpose: "confirmation", subscriptionId: pending.id });
   const subscriber = { ...pending, confirmationCredential: issued.credential };
   const first = prepareNewsletterDelivery({
-    job: queued, subscriber: pending, now: at(-5 * MINUTE), hashPayload,
+    job: queued, subscription: pending, now: at(-5 * MINUTE), hashPayload,
     runtime: { ...runtime, credentialService: { ...runtime.credentialService, prepareDelivery: () => ({ action: "issued", ...issued }) } },
   });
   if (first.kind !== "ready") throw new Error("fixture must be ready");
@@ -68,7 +68,7 @@ describe("First newsletter delivery", () => {
   });
 
   it("defers until the cooldown of a recent credential ends", () => {
-    const { credential } = serviceAt(at(-MINUTE)).issue({ purpose: "confirmation", subscriberId: pending.id });
+    const { credential } = serviceAt(at(-MINUTE)).issue({ purpose: "confirmation", subscriptionId: pending.id });
     expect(prepare({}, { ...pending, confirmationCredential: credential })).toEqual({ kind: "defer", until: at(9 * MINUTE) });
   });
 
@@ -102,7 +102,7 @@ describe("Newsletter delivery retry", () => {
     const { job, subscriber, first } = attempted();
     expect(first).toMatchObject({ kind: "ready", siteName: "舊站" });
     expect(prepare(job, subscriber, change)).toEqual(first);
-    const test = { purpose: "test", subscriberId: null, requestId: null };
+    const test = { purpose: "test", subscriptionId: null, requestId: null };
     const original = prepare(test, null);
     if (original.kind !== "ready") throw new Error("測試信準備失敗");
     expect(prepare({ ...test, attempts: 1, firstAttemptAt: NOW, siteName: original.siteName, payloadFingerprint: original.payloadFingerprint }, null, change)).toEqual(original);
@@ -147,7 +147,7 @@ describe("Newsletter delivery retry", () => {
 });
 
 describe("Administrator test delivery", () => {
-  const test = { purpose: "test", subscriberId: null, requestId: null };
+  const test = { purpose: "test", subscriptionId: null, requestId: null };
 
   it("sends only to the configured recipient, without a credential", () => {
     expect(prepare(test, null)).toMatchObject({ kind: "ready", credential: null, message: { to: "admin@example.test" } });

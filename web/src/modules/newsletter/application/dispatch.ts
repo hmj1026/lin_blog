@@ -35,7 +35,7 @@ export function createNewsletterDispatcher(deps: {
           if (now.getTime() - startedAt.getTime() > DELIVERY_RUN_BUDGET_MS - DELIVERY_TIMEOUT_MS) break;
           const claimed = await deps.repo.startNext({
             owner, now, clock: deps.now, deadline, fingerprint: runtime.fingerprint,
-            prepare: (job, subscriber, now) => prepareNewsletterDelivery({ job, subscriber, now, runtime, hashPayload: deps.hashPayload }),
+            prepare: (job, subscription, now) => prepareNewsletterDelivery({ job, subscription, now, runtime, hashPayload: deps.hashPayload }),
           });
           if (claimed.kind === "idle") { result.blocked = claimed.reason; break; }
           if (claimed.kind === "skipped") { result.skipped++; continue; }

@@ -2,7 +2,7 @@ import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
 import { privateNoStore } from "@/lib/server/private-no-store";
-import { DEFAULT_SUBSCRIBER_PAGE_SIZE } from "@/modules/newsletter/client";
+import { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE } from "@/modules/newsletter/client";
 import { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
 }
 
 /**
- * GET /api/admin/subscribers - 取得後台訂閱者名單（有界分頁 + 姓名/Email 搜尋）
+ * GET /api/admin/subscribers - 取得後台訂閱關係名單（有界分頁 + 姓名/Email 搜尋）
  *
  * 僅 `subscribers:view` 權限（預設僅 ADMIN）可存取；回應只包含安全 DTO 欄位，
  * 未授權時不得回傳任何訂閱者資料或總筆數。
@@ -34,11 +34,11 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("q")?.trim().slice(0, MAX_SEARCH_LENGTH) || undefined;
     const status = searchParams.get("status")?.trim() || undefined;
     const page = parsePositiveInt(searchParams.get("page"), DEFAULT_PAGE);
-    const pageSize = parsePositiveInt(searchParams.get("pageSize"), DEFAULT_SUBSCRIBER_PAGE_SIZE);
+    const pageSize = parsePositiveInt(searchParams.get("pageSize"), DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE);
 
     const [result, counts, growth] = await Promise.all([
-      newsletterQueries.listSubscribers({ search, status, page, pageSize }),
-      newsletterQueries.countSubscribersByStatus(),
+      newsletterQueries.listSubscriptions({ search, status, page, pageSize }),
+      newsletterQueries.countSubscriptionsByStatus(),
       newsletterQueries.countSubscriberGrowth(),
     ]);
 

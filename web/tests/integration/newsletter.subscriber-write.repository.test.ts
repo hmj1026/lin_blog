@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import type { NewsletterCredential, SubscriberRecord } from "@/modules/newsletter/application/ports";
-import { subscriberWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-write.repository.prisma";
+import { newsletterSubscriptionWriteRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-write.repository.prisma";
 
 const NOW = new Date("2026-09-05T12:00:00.000Z");
 
@@ -49,11 +49,11 @@ describe("subscriberWriteRepositoryPrisma", () => {
       noticeVersion: "2026-09-05-deferred-v1", retentionDays: 180,
       expiresAt: new Date("2027-03-04T12:00:00Z"), firstAcceptedAt: null, initialDeliveryId: "initial-job-evidence",
     };
-    await subscriberWriteRepositoryPrisma.transactByEmail({
+    await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "deferred@example.test", createId: "deferred",
       mutate: () => ({ record: { ...pending("deferred", "deferred@example.test"), request }, result: null }),
     });
-    const saved = await subscriberWriteRepositoryPrisma.transactExistingByEmail({
+    const saved = await newsletterSubscriptionWriteRepositoryPrisma.transactExistingByEmail({
       email: "deferred@example.test",
       mutate: (existing) => ({ record: existing, result: existing.request }),
     });
@@ -61,14 +61,14 @@ describe("subscriberWriteRepositoryPrisma", () => {
   });
 
   it("creates a complete Email-only pending aggregate", async () => {
-    const result = await subscriberWriteRepositoryPrisma.transactByEmail({
+    const result = await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "reader@example.com",
       createId: "subscriber-one",
       mutate: (existing) => ({ record: existing ?? pending("subscriber-one", "reader@example.com"), result: "ok" }),
     });
 
     expect(result).toBe("ok");
-    await expect(prisma.subscriber.findUnique({ where: { email: "reader@example.com" } })).resolves.toMatchObject({
+    await expect(prisma.newsletterSubscription.findUnique({ where: { email: "reader@example.com" } })).resolves.toMatchObject({
       name: null,
       status: "PENDING",
       requestedAt: NOW,
@@ -78,7 +78,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
 
   it("serializes concurrent requests for one normalized Email into one aggregate", async () => {
     const mutate = (id: string) =>
-      subscriberWriteRepositoryPrisma.transactByEmail({
+      newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
         email: "same@example.com",
         createId: id,
         mutate: (existing) => ({ record: existing ?? pending(id, "same@example.com"), result: "accepted" }),
@@ -88,12 +88,12 @@ describe("subscriberWriteRepositoryPrisma", () => {
       "accepted",
       "accepted",
     ]);
-    await expect(prisma.subscriber.count({ where: { email: "same@example.com" } })).resolves.toBe(1);
+    await expect(prisma.newsletterSubscription.count({ where: { email: "same@example.com" } })).resolves.toBe(1);
   });
 
   it("serializes concurrent use of one confirmation hash and transitions only once", async () => {
     const confirmation = credential("confirmation-hash");
-    await subscriberWriteRepositoryPrisma.transactByEmail({
+    await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "confirm@example.com",
       createId: "subscriber-confirm",
       mutate: () => ({
@@ -104,7 +104,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
 
     let transitionCount = 0;
     const confirm = () =>
-      subscriberWriteRepositoryPrisma.transactByCredential({
+      newsletterSubscriptionWriteRepositoryPrisma.transactByCredential({
         purpose: "confirmation",
         tokenHash: confirmation.tokenHash,
         mutate: (existing) => {
@@ -119,7 +119,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
 
     await expect(Promise.all([confirm(), confirm()])).resolves.toEqual(["confirmed", "confirmed"]);
     expect(transitionCount).toBe(1);
-    await expect(prisma.subscriber.findUnique({ where: { id: "subscriber-confirm" } })).resolves.toMatchObject({
+    await expect(prisma.newsletterSubscription.findUnique({ where: { id: "subscriber-confirm" } })).resolves.toMatchObject({
       status: "CONFIRMED",
       confirmedAt: NOW,
     });
@@ -128,7 +128,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
   it("rejects an old credential hash after atomic rotation", async () => {
     const oldCredential = credential("old-hash");
     const newCredential = credential("new-hash");
-    await subscriberWriteRepositoryPrisma.transactByEmail({
+    await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "rotate@example.com",
       createId: "subscriber-rotate",
       mutate: () => ({
@@ -136,7 +136,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
         result: null,
       }),
     });
-    await subscriberWriteRepositoryPrisma.transactByEmail({
+    await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "rotate@example.com",
       createId: "unused",
       mutate: (existing) => ({
@@ -146,7 +146,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
     });
 
     await expect(
-      subscriberWriteRepositoryPrisma.transactByCredential({
+      newsletterSubscriptionWriteRepositoryPrisma.transactByCredential({
         purpose: "confirmation",
         tokenHash: oldCredential.tokenHash,
         mutate: (existing) => ({ record: existing, result: "must-not-run" }),
@@ -157,7 +157,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
   it("rejects an old management hash after a newer management credential replaces it", async () => {
     const oldCredential = credential("old-management-hash");
     const newCredential = credential("new-management-hash");
-    await subscriberWriteRepositoryPrisma.transactByEmail({
+    await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "manage-rotate@example.com",
       createId: "subscriber-manage-rotate",
       mutate: () => ({
@@ -170,7 +170,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
         result: null,
       }),
     });
-    await subscriberWriteRepositoryPrisma.transactByEmail({
+    await newsletterSubscriptionWriteRepositoryPrisma.transactByEmail({
       email: "manage-rotate@example.com",
       createId: "unused",
       mutate: (existing) => ({
@@ -180,7 +180,7 @@ describe("subscriberWriteRepositoryPrisma", () => {
     });
 
     await expect(
-      subscriberWriteRepositoryPrisma.transactByCredential({
+      newsletterSubscriptionWriteRepositoryPrisma.transactByCredential({
         purpose: "management",
         tokenHash: oldCredential.tokenHash,
         mutate: (existing) => ({ record: existing, result: "must-not-run" }),

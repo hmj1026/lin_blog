@@ -24,8 +24,8 @@ vi.mock("@/components/admin/subscriber-list-client", () => ({
 
 vi.mock("@/lib/server-queries", () => ({
   newsletterQueries: {
-    listSubscribers: vi.fn(),
-    countSubscribersByStatus: vi.fn(),
+    listSubscriptions: vi.fn(),
+    countSubscriptionsByStatus: vi.fn(),
     countSubscriberGrowth: vi.fn(),
     getAdministrationStatus: vi.fn(async () => null),
     getDeliveryStatus: vi.fn(async () => ({ counts: {}, worker: null })),
@@ -46,8 +46,8 @@ const editorSession = {
 describe("Admin Subscribers Page (server gate)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (newsletterQueries.listSubscribers as any).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
-    (newsletterQueries.countSubscribersByStatus as any).mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
+    (newsletterQueries.listSubscriptions as any).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+    (newsletterQueries.countSubscriptionsByStatus as any).mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
     (newsletterQueries.countSubscriberGrowth as any).mockResolvedValue({ last7Days: 2, last30Days: 5 });
   });
 
@@ -72,13 +72,13 @@ describe("Admin Subscribers Page (server gate)", () => {
       searchParams: Promise.resolve({ q: " reader ", page: "2", pageSize: "10", status: "PENDING" }),
     });
 
-    expect(newsletterQueries.listSubscribers).toHaveBeenCalledWith({
+    expect(newsletterQueries.listSubscriptions).toHaveBeenCalledWith({
       search: "reader",
       page: 2,
       pageSize: 10,
       status: "PENDING",
     });
-    expect(newsletterQueries.countSubscribersByStatus).toHaveBeenCalled();
+    expect(newsletterQueries.countSubscriptionsByStatus).toHaveBeenCalled();
     expect(newsletterQueries.countSubscriberGrowth).toHaveBeenCalled();
   });
 
@@ -87,7 +87,7 @@ describe("Admin Subscribers Page (server gate)", () => {
 
     await AdminSubscribersPage({ searchParams: Promise.resolve({ status: "UNKNOWN" }) });
 
-    expect(newsletterQueries.listSubscribers).toHaveBeenCalledWith(expect.objectContaining({ status: "CONFIRMED" }));
+    expect(newsletterQueries.listSubscriptions).toHaveBeenCalledWith(expect.objectContaining({ status: "CONFIRMED" }));
   });
 
   it("renders access denied for an EDITOR without rendering subscriber data", async () => {

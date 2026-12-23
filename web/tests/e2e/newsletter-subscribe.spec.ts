@@ -59,7 +59,7 @@ test.describe("newsletter consent lifecycle", () => {
   });
 
   test.afterAll(async () => {
-    await prisma.subscriber.deleteMany({ where: { email: { in: seededEmails } } });
+    await prisma.newsletterSubscription.deleteMany({ where: { email: { in: seededEmails } } });
     if (hostPostId) {
       await prisma.postViewEvent.deleteMany({ where: { postId: hostPostId } });
       await prisma.post.deleteMany({ where: { id: hostPostId } });
@@ -96,7 +96,7 @@ test.describe("newsletter consent lifecycle", () => {
       timeout: 15_000,
     });
     await expect
-      .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
+      .poll(async () => prisma.newsletterSubscription.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "PENDING", name: null });
 
     const confirmationDispatch = await page.request.post("/api/cron/publish-scheduled", { headers: { Authorization: "Bearer newsletter-e2e-controlled-cron-secret" } });
@@ -112,7 +112,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByRole("button", { name: "確認訂閱" }).click();
     await expect(page.getByRole("main").getByRole("status")).toHaveText(/訂閱已確認/);
     await expect
-      .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
+      .poll(async () => prisma.newsletterSubscription.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "CONFIRMED", name: "E2E Reader" });
 
     await gotoSettled(page, "/newsletter/manage");
@@ -133,7 +133,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByRole("button", { name: "確認取消訂閱" }).click();
     await expect(page.getByText(/已取消訂閱/)).toBeVisible();
     await expect
-      .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
+      .poll(async () => prisma.newsletterSubscription.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "UNSUBSCRIBED", name: null });
 
     await gotoSettled(page, `/blog/${slug}`);
@@ -142,7 +142,7 @@ test.describe("newsletter consent lifecycle", () => {
     await page.getByRole("button", { name: "訂閱電子報" }).click();
     await expect(page.getByRole("main").getByRole("status")).toHaveText(/寄信服務可用時會安排確認連結/);
     await expect
-      .poll(async () => prisma.subscriber.findUnique({ where: { email: lifecycleEmail } }))
+      .poll(async () => prisma.newsletterSubscription.findUnique({ where: { email: lifecycleEmail } }))
       .toMatchObject({ status: "PENDING", name: null });
   });
 

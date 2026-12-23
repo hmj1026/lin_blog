@@ -54,21 +54,21 @@ describe("Newsletter lifecycle integration (real Prisma stack)", () => {
     const resubscription = await useCases.subscribe(request);
     expect(resubscription.status).toBe("accepted");
     await expect(
-      prisma.subscriber.findUnique({ where: { email: "reader@newsletter-e2e.test" } })
+      prisma.newsletterSubscription.findUnique({ where: { email: "reader@newsletter-e2e.test" } })
     ).resolves.toMatchObject({ status: "PENDING", name: null, lastUnsubscribedAt: stack.getNow() });
     expect(stack.messages).toHaveLength(2);
   });
 
   it("lists only confirmed rows by default through the application query", async () => {
     const { useCases } = newsletterIntegrationStack();
-    await prisma.subscriber.createMany({
+    await prisma.newsletterSubscription.createMany({
       data: [
         { email: "pending@newsletter-e2e.test", status: "PENDING" },
         { email: "confirmed@newsletter-e2e.test", status: "CONFIRMED", confirmedAt: NOW },
       ],
     });
 
-    const result = await useCases.listSubscribers({ page: 1, pageSize: 20 });
+    const result = await useCases.listSubscriptions({ page: 1, pageSize: 20 });
 
     expect(result.status).toBe("CONFIRMED");
     expect(result.items.map((item) => item.email)).toEqual(["confirmed@newsletter-e2e.test"]);

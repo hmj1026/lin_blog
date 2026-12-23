@@ -1,21 +1,21 @@
 import {
   NEWSLETTER_CONSENT_NOTICE_VERSION,
-  validateSubscriberInput,
-  type SubscriberFieldErrors,
+  validateNewsletterSubscriptionInput,
+  type NewsletterSubscriptionFieldErrors,
 } from "../domain";
 import { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, ONLINE_RETENTION_DAYS, REQUEST_DAY_MS, getPendingRequestDeadline } from "../domain/request-policy";
 import type {
   CaptchaFailureReason,
   CaptchaVerifier,
   NewsletterRateLimiter,
-  SubscriberRecord,
-  SubscriberWriteRepository,
+  NewsletterSubscriptionRecord,
+  NewsletterSubscriptionWriteRepository,
 } from "./ports";
 
 /** Subscribe／manage-request 的泛化 application 結果。 */
 export type NewsletterRequestResult =
   | { status: "accepted" }
-  | { status: "invalid"; errors: SubscriberFieldErrors }
+  | { status: "invalid"; errors: NewsletterSubscriptionFieldErrors }
   | { status: "rate-limited"; retryAfterSeconds: number }
   | { status: "captcha-failed"; reason: CaptchaFailureReason }
   | { status: "unavailable" };
@@ -26,7 +26,7 @@ export type NewsletterEmailContext = Readonly<{ siteUrl: string; privacyEmail: s
 export type NewsletterAcquisitionConfig = Readonly<{ delivery: NewsletterEmailContext | null; deferredRetentionDays?: number }>;
 
 /** 建立新 Email aggregate 的最小 PENDING 狀態。 */
-function createPendingSubscriber(input: {
+function createPendingSubscription(input: {
   id: string;
   email: string;
   now: Date;
@@ -35,7 +35,7 @@ function createPendingSubscriber(input: {
   retentionDays: number;
   lastUnsubscribedAt?: Date | null;
   createdAt?: Date;
-}): SubscriberRecord {
+}): NewsletterSubscriptionRecord {
   return {
     id: input.id,
     name: null,
@@ -61,7 +61,7 @@ function createPendingSubscriber(input: {
 
 /** 建立 Newsletter application use cases。 */
 export type NewsletterAcquisitionDependencies = {
-  writeRepo: SubscriberWriteRepository;
+  writeRepo: NewsletterSubscriptionWriteRepository;
   captchaVerifier: CaptchaVerifier;
   rateLimiter: NewsletterRateLimiter;
   getAcquisitionConfig: () => Promise<NewsletterAcquisitionConfig | null>;
@@ -84,7 +84,7 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
     | { ok: true; email: string; config: NewsletterAcquisitionConfig }
     | { ok: false; result: Exclude<NewsletterRequestResult, { status: "accepted" }> }
   > {
-    const validation = validateSubscriberInput({ email: input.email });
+    const validation = validateNewsletterSubscriptionInput({ email: input.email });
     if (!validation.ok) return { ok: false, result: { status: "invalid", errors: validation.errors } };
 
     const rateLimit = await deps.rateLimiter.check(input.sourceKey);
@@ -135,7 +135,7 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
             || existing?.status === "PENDING" && !held && getPendingRequestDeadline(existing).getTime() <= now.getTime();
           if (settled) return { record: existing, result: null };
 
-          const pending = existing?.status === "PENDING" && !held ? existing : createPendingSubscriber({
+          const pending = existing?.status === "PENDING" && !held ? existing : createPendingSubscription({
             id: existing?.id ?? createId,
             email: existing?.email ?? validated.email,
             now,

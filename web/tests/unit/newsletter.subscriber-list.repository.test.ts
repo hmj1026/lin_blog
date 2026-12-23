@@ -4,7 +4,7 @@ import { NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/domain";
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    subscriber: {
+    newsletterSubscription: {
       findMany: vi.fn(),
       count: vi.fn(),
       groupBy: vi.fn(),
@@ -12,7 +12,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-import { subscriberListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/subscriber-list.repository.prisma";
+import { newsletterSubscriptionListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-list.repository.prisma";
 
 const REQUESTED_AT = new Date("2026-09-01T00:00:00.000Z");
 const CONFIRMED_AT = new Date("2026-09-02T00:00:00.000Z");
@@ -36,10 +36,10 @@ describe("subscriberListRepositoryPrisma", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("filters one lifecycle status with bounded search and returns only the safe DTO", async () => {
-    (prisma.subscriber.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([listRow()]);
-    (prisma.subscriber.count as ReturnType<typeof vi.fn>).mockResolvedValue(1);
+    (prisma.newsletterSubscription.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([listRow()]);
+    (prisma.newsletterSubscription.count as ReturnType<typeof vi.fn>).mockResolvedValue(1);
 
-    const result = await subscriberListRepositoryPrisma.list({
+    const result = await newsletterSubscriptionListRepositoryPrisma.list({
       search: "reader",
       status: "CONFIRMED",
       page: 2,
@@ -47,7 +47,7 @@ describe("subscriberListRepositoryPrisma", () => {
     });
 
     expect(result).toEqual({ items: [listRow()], total: 1 });
-    expect(prisma.subscriber.findMany).toHaveBeenCalledWith({
+    expect(prisma.newsletterSubscription.findMany).toHaveBeenCalledWith({
       where: {
         status: "CONFIRMED",
         OR: [
@@ -74,12 +74,12 @@ describe("subscriberListRepositoryPrisma", () => {
   });
 
   it("fills missing lifecycle groups with zero", async () => {
-    (prisma.subscriber.groupBy as ReturnType<typeof vi.fn>).mockResolvedValue([
+    (prisma.newsletterSubscription.groupBy as ReturnType<typeof vi.fn>).mockResolvedValue([
       { status: "PENDING", _count: { _all: 4 } },
       { status: "CONFIRMED", _count: { _all: 7 } },
     ]);
 
-    await expect(subscriberListRepositoryPrisma.countByStatus()).resolves.toEqual({
+    await expect(newsletterSubscriptionListRepositoryPrisma.countByStatus()).resolves.toEqual({
       PENDING: 4,
       CONFIRMED: 7,
       UNSUBSCRIBED: 0,
@@ -87,28 +87,28 @@ describe("subscriberListRepositoryPrisma", () => {
   });
 
   it("counts growth only from currently confirmed rows and confirmedAt", async () => {
-    (prisma.subscriber.count as ReturnType<typeof vi.fn>)
+    (prisma.newsletterSubscription.count as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(5);
     const since7Days = new Date("2026-08-29T00:00:00.000Z");
     const since30Days = new Date("2026-08-06T00:00:00.000Z");
 
     await expect(
-      subscriberListRepositoryPrisma.countGrowth({
+      newsletterSubscriptionListRepositoryPrisma.countGrowth({
         since7Days,
         since30Days,
         currentConsentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
       })
     ).resolves.toEqual({ last7Days: 2, last30Days: 5 });
 
-    expect(prisma.subscriber.count).toHaveBeenNthCalledWith(1, {
+    expect(prisma.newsletterSubscription.count).toHaveBeenNthCalledWith(1, {
       where: {
         status: "CONFIRMED",
         confirmedAt: { gte: since7Days },
         consentNoticeVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
       },
     });
-    expect(prisma.subscriber.count).toHaveBeenNthCalledWith(2, {
+    expect(prisma.newsletterSubscription.count).toHaveBeenNthCalledWith(2, {
       where: {
         status: "CONFIRMED",
         confirmedAt: { gte: since30Days },
@@ -118,8 +118,8 @@ describe("subscriberListRepositoryPrisma", () => {
   });
 
   it("propagates aggregate query failures", async () => {
-    (prisma.subscriber.groupBy as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("query failed"));
+    (prisma.newsletterSubscription.groupBy as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("query failed"));
 
-    await expect(subscriberListRepositoryPrisma.countByStatus()).rejects.toThrow("query failed");
+    await expect(newsletterSubscriptionListRepositoryPrisma.countByStatus()).rejects.toThrow("query failed");
   });
 });
