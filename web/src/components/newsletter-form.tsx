@@ -484,6 +484,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
                 id={emailId}
                 ref={emailInputRef}
                 type="email"
+                autoComplete="email"
                 disabled={!hydrated}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}

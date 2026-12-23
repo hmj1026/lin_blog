@@ -53,6 +53,7 @@ function LoginForm() {
           id="email"
           name="email"
           type="email"
+          autoComplete="username"
           placeholder="輸入您的 Email"
           className="w-full rounded-xl border border-line bg-base-50 px-4 py-3 text-sm text-primary outline-none transition placeholder:text-base-300 focus:ring focus:ring-accent/30"
         />
@@ -66,6 +67,7 @@ function LoginForm() {
           id="password"
           name="password"
           type="password"
+          autoComplete="current-password"
           placeholder="輸入您的密碼"
           className="w-full rounded-xl border border-line bg-base-50 px-4 py-3 text-sm text-primary outline-none transition placeholder:text-base-300 focus:ring focus:ring-accent/30"
         />
