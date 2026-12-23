@@ -23,14 +23,13 @@ permissions:
 
 jobs:
   detect:
-    name: Detect Node matrix
+    name: CI Preflight
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     outputs:
       reuse: ${{ steps.history.outputs.reuse }}
-      versions: ${{ steps.set-matrix.outputs.versions }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,15 +45,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci-reuse.mjs >> "$GITHUB_OUTPUT"
 
-      - name: Determine Node version matrix
-        id: set-matrix
-        # 所有觸發情境（PR→main / PR→develop / workflow_call）一律單一 Node 22
-        # （Jod，支援至 2027-04-30，對齊 production 基準）。Node 20 已於 2026-04-30 EOL
-        # 且 engines.node（">=22 <25"）已排除其使用，故自矩陣移除（design D2）。
-        # 保留 detect job 與單點矩陣輸出，未來新增版本（如 Node 24）只需改此處。
-        run: |
-          echo 'versions=["22"]' >> "$GITHUB_OUTPUT"
-
       - name: Assert runtime baseline consistency
         # runtime 基準契約（task 7.5）：Node 主版本在 web/.nvmrc、web/Dockerfile、
         # web/package.json 的 engines.node 三處必須一致；Postgres 主版本在 e2e.yml 與
@@ -63,10 +53,10 @@ jobs:
           # GitHub Actions 預設 shell 為 `bash -eo pipefail`；grep 無匹配會回傳非零並提前中止
           # 整個 step、跳過下方的錯誤彙整。故每個擷取都以 `|| true` 收斂為空字串，交由 -z 檢查處理。
           fail=0
-          # 各擷取皆錨定行首並只取主版本，避免註解/嵌入文字誤匹配；.nvmrc 容許 v 前綴與 semver（v22 / 22.11.0 → 22）。
+          # 各擷取皆錨定行首並只取主版本，避免註解/嵌入文字誤匹配；.nvmrc 容許 v 前綴與 semver（v26 / 26.15.1 → 26）。
           nvmrc="$(grep -oP '^\s*v?\K[0-9]+' web/.nvmrc | head -1 || true)"
           docker_node="$(grep -oP '^\s*FROM\s+(--\S+\s+)*node:\K[0-9]+' web/Dockerfile | head -1 || true)"
-          # engines.node 下界主版本：要求值以 >= 開頭（避免複合 range 誤取錯誤邊界），例如 ">=22 <25" → 22
+          # engines.node 下界主版本：要求值以 >= 開頭（避免複合 range 誤取錯誤邊界），例如 ">=26 <27" → 26
           engines_node="$(grep -oP '"node"\s*:\s*"\s*>=\s*\K[0-9]+' web/package.json | head -1 || true)"
           echo "Node major → .nvmrc=${nvmrc:-<none>}  Dockerfile=${docker_node:-<none>}  engines.node(lower)=${engines_node:-<none>}"
           for pair in "web/.nvmrc:${nvmrc}" "web/Dockerfile:${docker_node}" "engines.node:${engines_node}"; do
@@ -91,14 +81,10 @@ jobs:
         run: bash scripts/verify-runtime-contract.sh
 
   lint:
-    name: Lint (Node ${{ matrix.node-version }})
+    name: Lint
     runs-on: ubuntu-latest
     needs: [detect]
     if: needs.detect.outputs.reuse != 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ${{ fromJSON(needs.detect.outputs.versions) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,7 +92,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: web/.nvmrc
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
@@ -127,14 +113,10 @@ jobs:
         working-directory: ./web
 
   type-check:
-    name: Type Check (Node ${{ matrix.node-version }})
+    name: Type Check
     runs-on: ubuntu-latest
     needs: [detect]
     if: needs.detect.outputs.reuse != 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ${{ fromJSON(needs.detect.outputs.versions) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,7 +124,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: web/.nvmrc
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
@@ -159,14 +141,10 @@ jobs:
         working-directory: ./web
 
   test:
-    name: Unit Tests (Node ${{ matrix.node-version }})
+    name: Unit Tests
     runs-on: ubuntu-latest
     needs: [detect]
     if: needs.detect.outputs.reuse != 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ${{ fromJSON(needs.detect.outputs.versions) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -174,7 +152,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: web/.nvmrc
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
@@ -205,7 +183,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: coverage-report-node${{ matrix.node-version }}
+          name: coverage-report
           path: web/coverage/
           retention-days: 7
 
@@ -242,7 +220,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 22
+          node-version-file: web/.nvmrc
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
@@ -259,15 +237,11 @@ jobs:
         working-directory: ./web
 
   build:
-    name: Build (Node ${{ matrix.node-version }})
+    name: Build
     runs-on: ubuntu-latest
     needs: [detect, lint, type-check, test, integration-test]
     outputs:
       passed: ${{ steps.verified.outputs.passed }}
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ${{ fromJSON(needs.detect.outputs.versions) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -275,7 +249,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: web/.nvmrc
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
@@ -342,7 +316,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: 22
+          node-version-file: web/.nvmrc
 
       - name: 測試弱點檢查規則
         run: node --test scripts/audit-check.test.mjs

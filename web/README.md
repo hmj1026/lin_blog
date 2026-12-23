@@ -67,7 +67,7 @@ lin_blog/
 
 ### 系統需求
 
-- Node.js 22.12+
+- Node.js 26
 - PostgreSQL 15+
 - npm / yarn / pnpm
 

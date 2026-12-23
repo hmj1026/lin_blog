@@ -26,6 +26,21 @@ describe("GitHub Actions 版本固定", () => {
   );
 });
 
+describe("Node.js 版本只由 web/.nvmrc 決定", () => {
+  it.each(["ci.yml", "e2e.yml"])("%s 的每個 setup-node 都讀 .nvmrc", (name) => {
+    const workflow = readWorkflow(name);
+    const setups = workflow.match(/uses: actions\/setup-node@/g) ?? [];
+
+    expect(setups).not.toHaveLength(0);
+    expect(workflow.match(/^ +node-version-file: web\/\.nvmrc$/gm)).toHaveLength(setups.length);
+    expect(workflow).not.toMatch(/^ +node-version:/m);
+  });
+
+  it("main 的必要檢查名稱不含 Node 版本，升級時不必改 Ruleset", () => {
+    expect(readWorkflow("ci.yml")).not.toMatch(/^    name: .*(Node \d|node-version)/m);
+  });
+});
+
 describe("映像檔弱點掃描", () => {
   const workflow = readWorkflow("docker-build.yml");
   const scan = "bash scripts/scan-image.sh";

@@ -4,7 +4,7 @@
 # 使用 Debian-based 映像以確保 Prisma OpenSSL 相容性
 
 # 固定完整版本，避免重新建置時無意換版；更新時需同時確認 Node.js 安全公告
-FROM node:22.24.0-slim AS base
+FROM node:26.15.1-slim AS base
 RUN apt-get update && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # ---------------------------------------------------
