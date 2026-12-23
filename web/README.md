@@ -229,8 +229,8 @@ npx vitest run --coverage
 # 建置並啟動
 docker-compose up -d --build
 
-# 資料庫同步
-docker exec blog_app node node_modules/prisma/build/index.js db push --accept-data-loss
+# 套用 migration；不可使用 db push，它會繞過 migration 並可能刪除資料
+docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
 
 # 初始化站點設定
 docker exec blog_app node scripts/init-admin.js

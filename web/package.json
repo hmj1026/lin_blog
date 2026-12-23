@@ -29,7 +29,7 @@
     "@floating-ui/dom": "^1.8.1",
     "@google-cloud/storage": "^7.22.0",
     "@next/third-parties": "^16.5.3",
-    "@prisma/client": "^5.22.0",
+    "@prisma/client": "^6.19.3",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-text-align": "^3.35.3",
     "@tiptap/react": "^3.35.3",
@@ -67,16 +67,22 @@
     "eslint-config-next": "^16.5.3",
     "jsdom": "^31.3.0",
     "postcss": "^8",
-    "prisma": "^5.22.0",
+    "prisma": "^6.19.3",
     "tailwindcss": "^3.4.1",
     "ts-node": "^10.9.2",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "@prisma/client@5.22.0": true,
-    "@prisma/engines@5.22.0": true,
-    "prisma@5.22.0": true,
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true,
     "unrs-resolver@1.11.1": true
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6",
+      "deepmerge-ts": "^8.0.0"
+    }
   }
 }

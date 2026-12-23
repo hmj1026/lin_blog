@@ -122,6 +122,10 @@ jobs:
           CRON_SECRET=pr-verify-cron-not-secret \
             node web/scripts/verify-public-cache.mjs \
             || { docker logs --tail 100 lin-blog-pr-verify_app; exit 1; }
+          # 初始化腳本使用映像內的 Prisma Client 與 bcryptjs，不屬於應用程式本身的執行路徑。
+          docker exec lin-blog-pr-verify_app node scripts/init-admin.js
+          docker exec -e ADMIN_PASSWORD=pr-verify-not-secret lin-blog-pr-verify_app \
+            node scripts/create-user.js --email=verify@example.test --role=ADMIN
           $COMPOSE down -v
 
   build-and-push:

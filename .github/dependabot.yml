@@ -33,6 +33,7 @@ updates:
       - dependency-name: "@google-cloud/storage"
         update-types: ["version-update:semver-major"]
       # Prisma 7 須改用 prisma.config.ts 與資料庫 adapter，且 7.10.1 的依賴有高風險弱點（issue #81）
+      # Prisma 6 固定使用有弱點的 effect、deepmerge-ts，由 package.json 的 overrides 換成修補版；更新 Prisma 時確認是否仍需要
       - dependency-name: prisma
         update-types: ["version-update:semver-major"]
       - dependency-name: "@prisma/client"
