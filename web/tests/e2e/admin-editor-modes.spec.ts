@@ -150,9 +150,10 @@ test("原始 HTML 預覽保留樣式、移除腳本，關閉後保留輸入與�
   await expect(frame.locator("script").filter({ hasText: "previewProbe" })).toHaveCount(0);
   // iframe 本身不可捲動，否則會吃掉使用者第一次滾動；對話框需垂直置中。
   await expect.poll(() => frame.locator("html").evaluate((el) => el.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
-  const box = (await dialog.boundingBox())!;
-  const viewport = page.viewportSize()!;
-  expect(Math.abs(box.y * 2 + box.height - viewport.height)).toBeLessThanOrEqual(2);
+  expect(await dialog.evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    return Math.abs(top - (window.innerHeight - bottom));
+  })).toBeLessThanOrEqual(2);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
