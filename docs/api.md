@@ -84,12 +84,12 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
-| POST | `/api/uploads` | 上傳檔案 | `uploads:write` |
+| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415 | `uploads:write` |
 | GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；已刪除回 404 | `uploads:write` |
 | PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
 | DELETE | `/api/uploads/[id]` | 刪除檔案（原檔保留，可復原） | `uploads:write` |
-| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403） | Public |
+| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403）。常見圖片、影片、MP3 與 PDF 可直接開啟，其他類型以附件下載；PDF 以外的回應帶沙箱 CSP | Public |
 
 ---
 

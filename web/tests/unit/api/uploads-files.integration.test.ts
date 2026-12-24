@@ -61,7 +61,7 @@ describe("uploads/files integration (real LocalStorageAdapter)", () => {
 
   it("round-trips a non-image file's exact bytes through POST /api/uploads and GET /api/files/[id]", async () => {
     const content = "hello storage adapter";
-    const file = new File([content], "hello.txt", { type: "text/plain" });
+    const file = new File([content], "hello.pdf", { type: "application/pdf" });
     // jsdom's File does not implement arrayBuffer(); polyfill it with the real bytes.
     Object.defineProperty(file, "arrayBuffer", {
       value: async () => new TextEncoder().encode(content).buffer,
@@ -88,12 +88,12 @@ describe("uploads/files integration (real LocalStorageAdapter)", () => {
       visibility: "PUBLIC",
       deletedAt: null,
       storageKey,
-      mimeType: "text/plain",
+      mimeType: "application/pdf",
     });
 
     const getRes = await GET({} as any, { params: Promise.resolve({ id: "test-upload-id" }) });
     expect(getRes.status).toBe(200);
-    expect(getRes.headers.get("Content-Type")).toContain("text/plain");
+    expect(getRes.headers.get("Content-Type")).toBe("application/pdf");
     const body = await getRes.text();
     expect(body).toBe(content);
   });

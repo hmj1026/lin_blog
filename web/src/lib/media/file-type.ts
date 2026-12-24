@@ -1,0 +1,38 @@
+/**
+ * 上傳檔案的類型規則。檔案由本站來源提供，能被瀏覽器當成網頁解讀的類型
+ * 不可直接開啟。
+ */
+
+const MIME_TOKEN = /^[!#$%&'*+.^_`|~0-9a-z-]+\/[!#$%&'*+.^_`|~0-9a-z-]+$/;
+
+/** 可由瀏覽器直接開啟的類型。 */
+const INLINE_TYPES = new Set([
+  "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif",
+  "video/mp4", "video/webm", "video/quicktime", "audio/mpeg", "application/pdf",
+]);
+
+/** 轉小寫並去掉參數；格式不符時回傳 null。 */
+export function normalizeMimeType(value: string | null | undefined): string | null {
+  const type = (value ?? "").split(";")[0].trim().toLowerCase();
+  return MIME_TOKEN.test(type) ? type : null;
+}
+
+export function isAcceptedUploadType(type: string) {
+  return /^(image|video|audio)\//.test(type) || type === "application/pdf";
+}
+
+/** 依實際送出的類型決定回應標頭。 */
+export function fileResponseHeaders(rawType: string | null | undefined): Record<string, string> {
+  const type = normalizeMimeType(rawType);
+  const inline = type !== null && INLINE_TYPES.has(type);
+  // SVG 保留類型讓 <img> 仍能顯示；其他 XML 類與非媒體類型一律當成位元組
+  const keepType = inline || type === "image/svg+xml"
+    || (type !== null && /^(image|video|audio)\//.test(type) && !/[/+]xml$/.test(type));
+  return {
+    "Content-Type": keepType ? type! : "application/octet-stream",
+    "X-Content-Type-Options": "nosniff",
+    ...(inline ? {} : { "Content-Disposition": 'attachment; filename="download"' }),
+    // 內建 PDF 檢視器在沙箱中無法運作
+    ...(type === "application/pdf" ? {} : { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" }),
+  };
+}

@@ -4,6 +4,7 @@ import { mediaUseCases } from "@/modules/media";
 import { mediaQueries } from "@/lib/server-queries";
 import { toUploadListItemDto } from "@/modules/media/presentation/dto";
 import { env } from "@/env";
+import { isAcceptedUploadType, normalizeMimeType } from "@/lib/media/file-type";
 
 // 公開快取不受影響：新檔案尚未被任何內容引用
 
@@ -51,9 +52,13 @@ export async function POST(request: Request) {
     return jsonError(`檔案過大，上限為 ${env.UPLOAD_MAX_FILE_SIZE_MB}MB`, 413);
   }
 
+  const mimeType = normalizeMimeType(file.type);
+  if (!mimeType || !isAcceptedUploadType(mimeType)) {
+    return jsonError("只接受圖片、影片、音訊與 PDF 檔案", 415);
+  }
+
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
-  const mimeType = file.type || "application/octet-stream";
 
   const result = await mediaUseCases.uploadFile({ buffer, mimeType, originalName: file.name });
   if (!result.ok) {
