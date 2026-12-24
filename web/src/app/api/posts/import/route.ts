@@ -24,6 +24,10 @@ type ImportPost = {
   showRawHtmlToc?: boolean;
   categories?: string[];
   tags?: string[];
+  industry?: string | null;
+  metrics?: unknown;
+  brandName?: string | null;
+  brandPublic?: boolean;
 };
 
 /**

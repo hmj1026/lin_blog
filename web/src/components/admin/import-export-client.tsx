@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { IrreversibleNotice } from "@/components/admin/irreversible-notice";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,10 @@ export function ImportExportClient() {
       {/* 匯出區塊 */}
       <div className="admin-card p-6">
         <h2 className="mb-4 font-semibold text-primary">匯出文章</h2>
-        <p className="mb-4 text-sm text-base-300">將所有文章匯出為備份檔案（Markdown 匯出為可再匯入的 ZIP）。</p>
+        <p className="mb-4 text-sm text-base-300">將所有文章與實戰案例匯出為備份檔案（Markdown 匯出為可再匯入的 ZIP）。</p>
+        <div className="mb-4">
+          <IrreversibleNotice>匯出檔含未公開的成果指標、來源備註與品牌名稱，下載後無法收回，請自行妥善保管。</IrreversibleNotice>
+        </div>
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => handleExport("json")} disabled={exporting} variant="primary">
             {exporting ? "匯出中..." : "匯出為 JSON"}

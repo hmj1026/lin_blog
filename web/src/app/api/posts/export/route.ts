@@ -36,6 +36,10 @@ export async function GET(request: NextRequest) {
     ogImage: p.ogImage,
     categories: p.categories.map((c) => c.slug),
     tags: p.tags.map((t) => t.slug),
+    industry: p.industry,
+    metrics: p.metrics,
+    brandName: p.brandName,
+    brandPublic: p.brandPublic,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
   }));
@@ -69,6 +73,10 @@ export async function GET(request: NextRequest) {
     ogImage: p.ogImage,
     categories: p.categories,
     tags: p.tags,
+    industry: p.industry,
+    metrics: p.metrics,
+    brandName: p.brandName,
+    brandPublic: p.brandPublic,
   }));
 
   const zip = await packZip(archivePosts);

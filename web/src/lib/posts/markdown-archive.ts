@@ -31,6 +31,11 @@ export interface ArchivePost {
   ogImage?: string | null;
   categories?: string[];
   tags?: string[];
+  /** 案例欄位；匯出檔含不公開的指標、來源備註與品牌名稱。 */
+  industry?: string | null;
+  metrics?: unknown[];
+  brandName?: string | null;
+  brandPublic?: boolean;
 }
 
 // Frontmatter keys, in stable output order. `content` is the Markdown body, not frontmatter.
@@ -52,6 +57,10 @@ const FRONTMATTER_KEYS: Array<keyof ArchivePost> = [
   "ogImage",
   "categories",
   "tags",
+  "industry",
+  "metrics",
+  "brandName",
+  "brandPublic",
 ];
 
 const FENCE = "---";
@@ -132,6 +141,11 @@ export function parseMarkdown(text: string): ArchivePost {
     ogImage: frontmatter.ogImage as string | null | undefined,
     categories: Array.isArray(frontmatter.categories) ? (frontmatter.categories as string[]) : undefined,
     tags: Array.isArray(frontmatter.tags) ? (frontmatter.tags as string[]) : undefined,
+    // 原樣交給匯入驗證，格式不符時回報該篇錯誤
+    industry: frontmatter.industry as string | null | undefined,
+    metrics: frontmatter.metrics as unknown[] | undefined,
+    brandName: frontmatter.brandName as string | null | undefined,
+    brandPublic: frontmatter.brandPublic as boolean | undefined,
   };
 }
 
