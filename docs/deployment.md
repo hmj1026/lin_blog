@@ -186,9 +186,14 @@ BLOG_IMAGE_TAG=v1.4.0 /var/www/products/deploy.sh
 
 這會完成：
 1. 拉取指定 immutable Docker image
-2. 停止並更新容器
-3. 執行資料庫遷移（如有）
-4. 健康檢查（`curl http://localhost:3100`）
+2. 備份資料庫到 `~/backups/lin_blog`（保留 14 天）；失敗就中止，現有服務不受影響
+3. 停止服務，以新版 image 執行資料庫遷移
+4. 遷移成功後啟動新版；失敗則不啟動，並顯示恢復舊版的指令
+5. 健康檢查（`curl http://localhost:3100`）
+
+停機時間從第 3 步到新版啟動完成。資料庫未啟動、無法備份時，可加上 `SKIP_BACKUP=1` 重新部署。
+
+> 主機上的腳本不會隨 image 更新。`scripts/deploy.sh` 或 `scripts/backup-db.sh` 有變更時，須依[安裝維運腳本](#4-安裝維運腳本)重新複製，兩者放在同一目錄。
 
 ### Newsletter 訂閱功能先決條件（v1.4.x+）
 
@@ -282,12 +287,15 @@ cd /var/www/products/lin_blog
 # 若 docker-compose.yml 有變更（如新增 environment 變數），先同步：
 git pull origin main
 
-# 重啟容器（主機僅安裝 docker-compose v1）
+# 備份後停止服務，只先啟動資料庫（主機僅安裝 docker-compose v1）
+BACKUP_DIR="$HOME/backups/lin_blog" bash /var/www/products/backup-db.sh
 docker-compose down
-BLOG_IMAGE_TAG="${BLOG_IMAGE_TAG}" docker-compose up -d
+docker-compose up -d postgres
+docker-compose exec -T postgres pg_isready   # 顯示 accepting connections 才繼續
 
-# 執行資料庫遷移（如有 schema 變更）
-docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
+# 先執行資料庫遷移，成功後才啟動新版
+docker-compose run --rm --no-deps -T blog node node_modules/prisma/build/index.js migrate deploy
+docker-compose up -d --remove-orphans
 ```
 
 ### 3. 驗證部署
@@ -414,7 +422,7 @@ sudo chmod +x /var/www/products/{deploy,backup-db,start-all-services,check-servi
 # 查看本機已有的 image 版本
 docker images ghcr.io/hmj1026/lin_blog
 
-# 回滾 / 部署到指定版本（版本 tag 或裸短 sha）——deploy.sh 會 pull + readiness + migrate + 健檢
+# 回滾 / 部署到指定版本（版本 tag 或裸短 sha）——deploy.sh 會 pull + 備份 + migrate + 啟動 + 健檢
 BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 # 或指定 commit：BLOG_IMAGE_TAG=f08e7b7 /var/www/products/deploy.sh
 ```

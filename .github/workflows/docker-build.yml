@@ -96,11 +96,10 @@ jobs:
               image: lin-blog-pr-verify:${BLOG_IMAGE_TAG}
           EOF
           COMPOSE="docker compose -p lin-blog-pr-verify -f docker-compose.yml -f docker-compose.verify.yml -f /tmp/image-override.yml --env-file /tmp/verify-env.txt"
+          # 比照 deploy.sh：先以一次性容器套用 migration，成功才啟動 app。
+          $COMPOSE up -d --wait postgres
+          $COMPOSE run --rm --no-deps -T blog node node_modules/prisma/build/index.js migrate deploy
           $COMPOSE up -d
-          # 比照 deploy.sh：容器先啟動、稍後才 migrate。此時首頁可能回 500，最後仍須 healthy。
-          sleep 5
-          echo "migration 前 / → $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3200/ || true)"
-          docker exec lin-blog-pr-verify_app node node_modules/prisma/build/index.js migrate deploy
           for _ in $(seq 1 40); do
             st=$(docker inspect --format '{{.State.Health.Status}}' lin-blog-pr-verify_app)
             [ "$st" = "healthy" ] && break
