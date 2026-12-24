@@ -68,6 +68,41 @@ describe("編輯風首頁資料", () => {
     ]);
   });
 
+  describe("精選與最新文章", () => {
+    const featured = (slug: string) => ({ ...(post(slug) as object), id: `id-${slug}`, coverImage: "/own.png", coverImageAlt: "原封面" }) as never;
+    const latestCall = () => vi.mocked(postsQueries.listPublishedPosts).mock.calls.map(([params]) => params)
+      .find((params) => params?.purpose === "PROFESSIONAL");
+
+    beforeEach(() => vi.mocked(postsQueries.listPublishedPostsByIds).mockResolvedValue([featured("a"), featured("b")]));
+
+    it("最新文章在查詢時排除顯示中的精選", async () => {
+      await getEditorialHome();
+      expect(latestCall()).toMatchObject({ excludeIds: ["id-a", "id-b"], take: 6 });
+    });
+
+    it.each([
+      ["關閉排除", { latest: { excludeFeatured: false } }],
+      ["精選區未顯示", { featured: { enabled: false } }],
+    ])("%s時不排除", async (_name, patches) => {
+      configure(patches);
+      await getEditorialHome();
+      expect(latestCall()?.excludeIds).toBeUndefined();
+    });
+
+    it("精選使用首頁專用封面與替代文字，其他文章維持原封面", async () => {
+      configure({ featured: { coverOverrides: [{ postId: "id-b", image: "/api/files/x", imageAlt: "首頁封面" }] } });
+      expect((await section("featured"))?.posts).toMatchObject([
+        { image: "/own.png", imageAlt: "原封面" },
+        { image: "/api/files/x", imageAlt: "首頁封面" },
+      ]);
+    });
+
+    it("知識主題只查有公開文章的分類", async () => {
+      await getEditorialHome();
+      expect(postsQueries.listActiveCategories).toHaveBeenCalledWith({ purpose: "PROFESSIONAL", withPublicPosts: true });
+    });
+  });
+
   it("知識主題依指定順序，略過已停用的分類；未指定時全部列出", async () => {
     vi.mocked(postsQueries.listActiveCategories).mockImplementation(async (params) => (params?.purpose === "PROFESSIONAL" ? [category("1"), category("2"), category("3")] : []));
     expect((await section("topics"))?.topics.map((topic) => topic.label)).toEqual(["分類 1", "分類 2", "分類 3"]);

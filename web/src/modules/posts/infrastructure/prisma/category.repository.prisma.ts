@@ -1,5 +1,7 @@
 import type { CategoryRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
+import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
+import { purposeWhere } from "./post.repository.prisma";
 import { badRequest, notFoundError } from "@/lib/errors";
 import { findUndoableMerges, lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
 import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, planUndo } from "./taxonomy-merge";
@@ -12,6 +14,10 @@ export const categoryRepositoryPrisma: CategoryRepository = {
         deletedAt: null,
         showInNav: params?.showInNav ?? undefined,
         purpose: params?.purpose ?? (params?.visibleOnly ? { not: "HIDDEN" } : undefined),
+        // 與分類頁相同的範圍：公開的文章，且不屬於任何生活分類
+        posts: params?.withPublicPosts
+          ? { some: { AND: [publicPostWhere(new Date()), purposeWhere("PROFESSIONAL")] } }
+          : undefined,
       },
       orderBy: [{ navOrder: "asc" }, { name: "asc" }],
     });
