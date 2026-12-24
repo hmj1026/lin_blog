@@ -98,8 +98,8 @@ gh pr checks <PR> --watch
 
 | 事件 | Workflow | 主要驗證 |
 |---|---|---|
-| PR → `develop` | `ci.yml`、`e2e.yml` | Node 22 品質檢查、整合測試、build、Playwright E2E |
-| PR → `main` | `ci.yml`、`e2e.yml` | Node 22 品質檢查、整合測試、build、Playwright E2E |
+| PR → `develop` | `ci.yml`、`e2e.yml` | 品質檢查、整合測試、build、Playwright E2E |
+| PR → `main` | `ci.yml`、`e2e.yml` | 品質檢查、整合測試、build、Playwright E2E |
 | 符合 paths 的 push → `main` | `docker-build.yml` | reusable CI、Docker image 建置與 GHCR 推送 |
 | push `vX.Y.Z` tag | `docker-build.yml` | release tag 的 reusable CI、版本化 Docker image 建置與 GHCR 推送 |
 | `cd.yml` | 已停用 | 目前不提供自動 staging 或 production deploy |
@@ -112,7 +112,7 @@ PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-bui
 
 `main` 的 branch protection required checks 以 GitHub 目前設定與 workflow 實際產生的名稱為準。修改 CI 矩陣或 job 名稱時，必須同步檢查 branch protection，避免 required check 指向不存在的 context。
 
-上表的 Node 版本以 `ci.yml` 的 `detect` job 實際輸出為準（目前所有觸發情境一律單一 Node 22；Node 20 已於 2026-04-30 EOL 並自矩陣移除）。**調整 Node 矩陣時，`.github/workflows/ci.yml`、本文件上表與 `main` 的 branch protection required checks 三處必須一併檢查**：required check 綁定的是 workflow 實際產生的 check 名稱，文件若殘留已移除的版本，會誤導維護者把 required check 指向永不存在的 context，使 PR 永久停在 pending 而無法合併。此約束的規格層依據為 `openspec/specs/project-documentation/spec.md` 的 `Deployment Documentation Accuracy` 要求；該要求原僅涵蓋 [`docs/deployment.md`](docs/deployment.md) 的 CI/CD 章節，其涵蓋範圍由 change `fix-release-gate-and-ci-cost` 擴充至本文件，並於該 change 歸檔後生效。
+各 workflow 的 Node.js 版本讀自 `web/.nvmrc`；`ci.yml` 的 `detect` job 會檢查它與 `web/Dockerfile`、`engines.node` 的主版本一致，升級時三處一起改。必要 check 的名稱不含 Node 版本，升級 Node 不必改 Ruleset。
 
 ## Release 前置條件
 
@@ -370,6 +370,6 @@ gh run rerun <run-id>
 ## 相關文件
 
 - [貢獻指南](CONTRIBUTING.md)：本地開發、TDD、PR 與 commit 規範
-- [開發到部署流程](docs/workflow.md)：開發流程摘要與環境操作
+- [本地開發指南](docs/development.md)：環境、資料庫與管理腳本
 - [部署指南](docs/deployment.md)：伺服器、secret、image 與部署細節
 - [README](README.md)：專案概覽與快速開始

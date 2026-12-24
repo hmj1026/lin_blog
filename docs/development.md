@@ -1,185 +1,102 @@
-# 本地開發環境指南
+# 本地開發指南
 
-本文件說明如何在本機建立開發環境。
-
----
+開發環境、常用指令、資料庫與應用管理腳本。分支、PR 與 commit 規範見 [CONTRIBUTING.md](../CONTRIBUTING.md)，發布見 [release.md](../release.md)。
 
 ## 系統需求
 
-- **Node.js** 22.12+
-- **PostgreSQL** 15+
-- **Git**
-
----
+- Node.js：版本以 `web/.nvmrc` 為準
+- PostgreSQL 15+
+- Git
 
 ## 快速開始
 
-### 1. Clone 專案
+所有 `npm`、`npx` 指令都在 `web/` 執行。
 
 ```bash
-git clone <repository-url>
-cd lin_blog/web
-```
+git clone https://github.com/hmj1026/lin_blog.git
+cd lin_blog
 
-### 2. 安裝依賴
-
-```bash
-npm install
-```
-
-### 3. 環境設定
-
-複製並編輯環境變數：
-
-```bash
-cd ..
+# 環境變數統一放在根目錄，web/ 用 symlink 讀取
 cp .env.example .env
 cd web && ln -sf ../.env .env
+
+npm install
+npx prisma generate
+npm run db:push
+npm run db:seed
+npm run dev            # http://localhost:3000
 ```
 
-編輯 `.env` 填入以下必要設定：
+`.env` 至少要設定：
 
 ```bash
-# 資料庫連線（必填）
 DATABASE_URL="postgresql://postgres:password@localhost:5432/lin_blog"
-
-# NextAuth 設定（必填）
-NEXTAUTH_SECRET="your-random-secret-at-least-32-chars"
+NEXTAUTH_SECRET="your-random-secret-at-least-32-chars"   # npm run key:generate
 NEXTAUTH_URL="http://localhost:3000"
 ```
 
-### 4. 建立資料庫
+`db:seed` 建立的本機管理員為 `admin@lin.blog`／`admin`；可用 `ADMIN_EMAIL`、`ADMIN_PASSWORD` 覆寫。
+
+### 用 Docker 啟動 PostgreSQL
 
 ```bash
-# 建立 PostgreSQL 資料庫
-createdb lin_blog
-
-# 同步 Schema
-npm run db:push
-
-# 建立初始資料
-npm run db:seed
+docker run -d --name postgres \
+  -e POSTGRES_PASSWORD=password -e POSTGRES_DB=lin_blog \
+  -p 5432:5432 postgres:15-alpine
 ```
-
-### 5. 啟動開發伺服器
-
-```bash
-npm run dev
-```
-
-開啟 http://localhost:3000 即可看到前台。
-
----
-
-## 預設帳號
-
-| 角色 | Email | Password |
-|-----|-------|----------|
-| 管理員 | admin@lin.blog | admin |
-
----
 
 ## 常用指令
 
 | 指令 | 說明 |
-|-----|------|
+|---|---|
 | `npm run dev` | 啟動開發伺服器 |
 | `npm run build` | 建置正式版本 |
-| `npm run lint` | 執行 ESLint 檢查 |
-| `npm run test` | 執行單元測試 |
-| `npm run test:integration` | 執行整合測試（真實 PostgreSQL，需本機 docker postgres；自動建立 `lin_blog_test` 資料庫） |
-| `npm run test:e2e` | 執行 E2E 測試 |
-| `npm run db:push` | 同步 Schema 到資料庫 |
-| `npm run db:migrate:dev` | 建立 Migration |
-| `npm run db:seed` | 執行 Seed |
-| `npm run key:generate` | 產生 NEXTAUTH_SECRET |
+| `npm run check` | ESLint、型別檢查與文件檢查 |
+| `npm run test` | 單元測試 |
+| `npm run test:integration` | 整合測試（真實 PostgreSQL，自動建立 `lin_blog_test`） |
+| `npm run test:e2e` | E2E 測試 |
 
----
+測試類型與位置見 [測試規範](../web/tests/AGENTS.md)。
 
-## PostgreSQL 安裝指南
+## 資料庫
 
-### Windows
+Prisma schema 在 `web/prisma/schema.prisma`。
 
-1. 下載 [PostgreSQL Installer](https://www.postgresql.org/download/windows/)
-2. 執行安裝程式，記住設定的密碼
-3. 將 `C:\Program Files\PostgreSQL\15\bin` 加入 PATH
+| 指令 | 用途 |
+|---|---|
+| `npm run db:push` | 同步 schema，不建立 migration（僅限開發） |
+| `npm run db:migrate:dev -- --name <名稱>` | 建立並套用 migration |
+| `npm run db:migrate:deploy` | 套用未執行的 migration（正式環境唯一方式） |
+| `npm run db:migrate:status` | 檢查 migration 狀態 |
+| `npm run db:seed` | 建立初始資料 |
+| `npx prisma studio` | 以 GUI 管理資料 |
 
-### macOS
+- 不要修改已套用的 `migrations/` 內容。
+- 重置本機資料庫：`npm run db:push -- --force-reset` 後重新 seed。**這會刪除所有資料。**
+- 刪除一律用 `deletedAt` 軟刪除，讀取時排除。
+- 常用查詢欄位要建索引。
 
-```bash
-brew install postgresql@15
-brew services start postgresql@15
-```
+## 應用管理腳本（`web/scripts/`）
 
-### Docker（推薦）
+本機在 `web/` 執行 `node scripts/<檔名>`；正式環境執行 `docker exec blog_app node scripts/<檔名>`。伺服器維運腳本見 [scripts/README.md](../scripts/README.md)。
 
-```bash
-docker run -d \
-  --name postgres \
-  -e POSTGRES_PASSWORD=password \
-  -e POSTGRES_DB=lin_blog \
-  -p 5432:5432 \
-  postgres:15-alpine
-```
+| 腳本 | 用途 |
+|---|---|
+| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值** |
+| `create-user.js` | 建立使用者 |
+| `migrate-storage.js` | 把本機媒體搬到 R2／S3／GCS，見 [Storage 指南](storage.md#遷移既有檔案) |
+| `generate-secret.js` | 產生 `NEXTAUTH_SECRET` |
+| `check-users.ts` | 列出使用者的 Email、角色與密碼雜湊長度（`npx ts-node scripts/check-users.ts`） |
+| `check-slugs.js` | 列出格式異常的文章、分類與標籤代稱 |
 
----
-
-## 常見問題
-
-### Q: `prisma db push` 失敗
-
-確認 PostgreSQL 服務已啟動：
+建立使用者時，密碼由 `ADMIN_PASSWORD` 傳入（至少 6 字元）；`--email` 必填，`--name` 選填，`--role` 預設 `ADMIN`。
 
 ```bash
-# Windows
-net start postgresql-x64-15
+# 本機
+ADMIN_PASSWORD=your-password node scripts/create-user.js \
+  --email=admin@example.com --name="Admin" --role=ADMIN
 
-# macOS
-brew services start postgresql@15
-
-# Docker
-docker start postgres
+# 容器內
+ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
+  node scripts/create-user.js --email=admin@example.com --name="Admin" --role=ADMIN
 ```
-
-### Q: `NEXTAUTH_SECRET` 如何產生
-
-使用內建指令（推薦）：
-
-```bash
-npm run key:generate
-```
-
-輸出範例：
-```
-✨ Generated Secret Key:
-   N6sXo/IuGUgSy2MUmscb3z/iu2OmMbc0OlWDbpr03A0=
-
-📋 Copy to .env file:
-   NEXTAUTH_SECRET="N6sXo/IuGUgSy2MUmscb3z/iu2OmMbc0OlWDbpr03A0="
-```
-
-或使用 openssl：
-
-```bash
-openssl rand -base64 32
-```
-
-### Q: 如何重置資料庫
-
-```bash
-npm run db:push -- --force-reset
-npm run db:seed
-```
-
-> ⚠️ 這會刪除所有資料
-
----
-
-## IDE 設定
-
-### VS Code 推薦擴充套件
-
-- **Prisma** - Prisma Schema 語法高亮
-- **ESLint** - 程式碼檢查
-- **Tailwind CSS IntelliSense** - CSS 自動補全
-

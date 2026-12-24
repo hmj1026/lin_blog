@@ -1,0 +1,30 @@
+# 文件索引
+
+## 使用與開發
+
+| 文件 | 內容 |
+|---|---|
+| [本地開發指南](development.md) | 環境設定、常用指令、資料庫、應用管理腳本 |
+| [前台功能](frontend-features.md) | 公開頁面與後台設定的對照 |
+| [後台指南](admin-guide.md) | 後台頁面、權限模型、統計定義、活動紀錄 |
+| [API 文件](api.md) | API 端點 |
+
+## 部署與維運
+
+| 文件 | 內容 |
+|---|---|
+| [部署指南](deployment.md) | CI/CD、部署、回滾、環境變數、疑難排解 |
+| [Storage 與 CDN](storage.md) | R2／S3／GCS 與快取設定 |
+| [電子報寄信設定](runbooks/newsletter-email-setup.md) | Resend 帳號與 DNS |
+| [電子報 Runbook](runbooks/newsletter-consent-lifecycle.md) | 上線、維護排程與故障處理 |
+| [Sitemap 可運維性](runbooks/sitemap-operability.md) | 收錄範圍與檢查 |
+| [伺服器維運腳本](../scripts/README.md) | 部署、備份、憑證與健檢腳本 |
+
+## 決策與紀錄
+
+| 位置 | 內容 |
+|---|---|
+| [ADR](adr/README.md) | 架構決策 |
+| [領域詞彙表](../GLOSSARY.md) | 命名以此為準 |
+| `knowledge/` | 調查與評估紀錄，是當時的快照，不隨程式更新 |
+| `agents/` | 代理工具使用的議題與標籤約定 |
