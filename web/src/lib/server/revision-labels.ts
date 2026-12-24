@@ -41,15 +41,15 @@ export function formatRevisionValue(field: string, value: unknown, names: Names 
   if (!Array.isArray(value)) return names.get(String(value)) ?? String(value);
   if (value.length === 0) return EMPTY;
   if (field === "links") return value.map(({ label, href }) => `${label}（${href || "預設網址"}）`).join("、");
-  if (field === "categoryIds" || field === "postIds") return `${value.length} 個`;
+  if (field === "categoryIds" || field === "postIds") return value.map((id) => names.get(String(id)) ?? "已刪除的項目").join("、");
   return value.map((item) => names.get(String(item)) ?? String(item)).join("、");
 }
 
 export type RevisionChange = { label: string; revision: string; current: string };
 type KeyedItem = { key: string } & Record<string, unknown>;
 
-/** 首頁區塊與導覽逐項比較，只列出不同的欄位；順序不同時另外列出。 */
-export function describeKeyedItems(label: string, revision: KeyedItem[], current: KeyedItem[], names: Names): RevisionChange[] {
+/** 首頁區塊與導覽逐項比較，只列出不同的欄位；順序不同時另外列出。`names` 是區塊名稱，`references` 是指定分類與文章的名稱。 */
+export function describeKeyedItems(label: string, revision: KeyedItem[], current: KeyedItem[], names: Names, references: Names): RevisionChange[] {
   const nameOf = (key: string) => names.get(key) ?? key;
   const changes: RevisionChange[] = [];
   const order = (items: KeyedItem[]) => items.map(({ key }) => nameOf(key)).join("、");
@@ -60,7 +60,7 @@ export function describeKeyedItems(label: string, revision: KeyedItem[], current
       if (!(field in item) || isDeepStrictEqual(item[field], now?.[field])) continue;
       changes.push({
         label: `${nameOf(item.key)}：${fieldLabel}`,
-        revision: formatRevisionValue(field, item[field]), current: formatRevisionValue(field, now?.[field]),
+        revision: formatRevisionValue(field, item[field], references), current: formatRevisionValue(field, now?.[field], references),
       });
     }
   }

@@ -128,7 +128,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
       return role && { key: role.key, name: role.name, permissionKeys: role.perms.map((p) => p.permissionKey).sort() };
     };
     const body = (tx: Prisma.TransactionClient) => withRevision(tx, { resource: "role", id: params.id, ...params.revision }, () => read(tx), async () => {
-      const role = await tx.role.update({ where: { id: params.id }, data: { key: params.key, name: params.name, deletedAt: null } });
+      const role = await tx.role.update({ where: { id: params.id, deletedAt: null }, data: { key: params.key, name: params.name } });
 
       await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
       if (params.permissionKeys.length) {
@@ -289,8 +289,8 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
       if (!user) return { ok: false as const, reason: "not-found" as const };
       const [role] = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>`SELECT "deletedAt" FROM "Role" WHERE "id" = ${user.roleId} FOR UPDATE`;
       if (!role || role.deletedAt) return { ok: false as const, reason: "role-deleted" as const };
-      // 遞增權限版本，停用前核發的登入狀態須重新檢查
-      const restored = await tx.user.update({ where: { id }, data: { deletedAt: null }, include: { role: true } });
+      // 停用前的登入不隨帳號恢復，須重新輸入密碼；遞增權限版本讓舊登入在下一次請求時重新檢查
+      const restored = await tx.user.update({ where: { id }, data: { deletedAt: null, sessionsValidFrom: new Date() }, include: { role: true } });
       await bumpVersion(tx);
       return { ok: true as const, user: {
         id: restored.id, email: restored.email, name: restored.name, roleId: restored.roleId,
@@ -340,6 +340,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
         email: true,
         name: true,
         deletedAt: true,
+        sessionsValidFrom: true,
         roleId: true,
         role: { select: { key: true, name: true, deletedAt: true, perms: { select: { permissionKey: true } } } },
       },
@@ -352,6 +353,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
       roleKey: user.role.key,
       roleName: user.role.name,
       permissionKeys: user.role.perms.map((p) => p.permissionKey),
+      sessionsValidFrom: user.sessionsValidFrom,
     };
   },
 };

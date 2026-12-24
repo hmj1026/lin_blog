@@ -111,7 +111,7 @@ export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, uns
                       <span className="font-semibold">{KIND_LABELS[revision.kind]}</span>
                       {" · "}{formatDateTime(new Date(revision.createdAt))}{" · "}{revision.actor ?? "未知操作者"}
                     </p>
-                    {revision.kind === "MERGE" ? <p className="text-sm text-base-300">請在垃圾桶撤銷合併</p> : (
+                    {revision.kind === "MERGE" ? null : (
                       <Button type="button" size="sm" variant="secondary" disabled={busy} aria-expanded={detail?.id === revision.id}
                         aria-label={`檢視 ${formatDateTime(new Date(revision.createdAt))} 的內容`} onClick={() => toggle(revision.id)}>
                         {detail?.id === revision.id ? "收合" : "檢視"}

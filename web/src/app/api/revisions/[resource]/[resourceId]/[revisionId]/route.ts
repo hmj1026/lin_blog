@@ -42,7 +42,7 @@ export async function POST(request: Request, context: Context) {
     if (target.handler.affectsPublic) revalidatePublicContent("revision.restored");
     await recordAuditEventSafely({
       action: "revision.restored", resourceType: target.handler.audit, resourceId: target.resourceId,
-      summary: { changedFields: restored.fields, scope: target.resource },
+      summary: { changedFields: restored.fields, scope: target.resource, referenceIds: [String(target.revisionId)], ...restored.audit },
     });
     return jsonOk({ restored: true });
   } catch (error) {

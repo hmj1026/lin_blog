@@ -125,7 +125,8 @@ export type PublishedPostFilter = {
   take?: number;
 };
 
-export type MergeUndoResult = { id: string; movedPosts: number; skippedPosts: number };
+/** 篇數不含垃圾桶中的文章；分類另回傳復原後是否顯示於導覽。 */
+export type MergeUndoResult = { id: string; movedPosts: number; skippedPosts: number; showInNav?: boolean };
 
 export interface PostRepository {
   listPublished(params?: PublishedPostFilter): Promise<PostListItemRecord[]>;

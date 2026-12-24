@@ -197,6 +197,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       setRows((previous) => previous.map((row) => row.id === pendingMerge.source.id
         ? { ...row, deletedAt: new Date().toISOString(), showInNav: false, mergedInto: pendingMerge.target.name }
         : row.id === pendingMerge.target.id ? { ...row, postCount: row.postCount + json.data.movedPosts } : row));
+      markNavSaved(pendingMerge.source.id, false);
       setFeedback({ tone: "success", message: `已合併 ${json.data.movedPosts} 篇文章關聯` });
     } catch (error) {
       setFeedback({ tone: "error", message: error instanceof Error ? error.message : "合併失敗" });
@@ -206,16 +207,23 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
     }
   }
 
-  /** 撤銷合併會改變多個項目的文章數，完成後由伺服器重新提供清單。 */
+  /** 合併與撤銷會改變伺服器上的導覽顯示，同步更新「上次儲存的內容」。 */
+  function markNavSaved(id: string, showInNav: boolean) {
+    const original = savedRows.original(id);
+    if (original) savedRows.markSaved({ ...original, showInNav });
+  }
+
+  /** 撤銷後以伺服器回傳的導覽設定更新該列，避免之後儲存時寫回舊值。 */
   async function undoMerge() {
     if (!pendingUndo) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/categories/${pendingUndo.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ undoMerge: true }) });
-      const json = await parseApiResponse<{ movedPosts: number; skippedPosts: number }>(res);
+      const json = await parseApiResponse<{ movedPosts: number; skippedPosts: number; showInNav?: boolean }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "撤銷合併失敗"));
-      const { movedPosts, skippedPosts } = json.data;
-      setRows((previous) => previous.map((row) => row.id === pendingUndo.id ? { ...row, deletedAt: null, mergedInto: undefined } : row));
+      const { movedPosts, skippedPosts, showInNav = false } = json.data;
+      markNavSaved(pendingUndo.id, showInNav);
+      setRows((previous) => previous.map((row) => row.id === pendingUndo.id ? { ...row, deletedAt: null, mergedInto: undefined, showInNav } : row));
       setFeedback({
         tone: "success",
         message: `已撤銷合併，搬回 ${movedPosts} 篇文章${skippedPosts ? `；${skippedPosts} 篇在合併後調整過，維持目前分類` : ""}。使用量會在重新整理後更新。`,

@@ -73,7 +73,15 @@ async function loadRevision(resource: RevisionResource, id: string, revisionId: 
 }
 
 /** 識別碼對應的名稱，讓畫面不直接顯示內部代碼。 */
-async function loadNames(resource: RevisionResource): Promise<Map<string, string>> {
+async function loadNames(resource: RevisionResource, contents: Snapshot[]): Promise<Map<string, string>> {
+  if (resource === "homepage") {
+    const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[] }>);
+    const [categories, posts] = await Promise.all([
+      postsUseCases.listAllCategories(),
+      postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds }) => postIds ?? []))]),
+    ]);
+    return new Map([...categories.map(({ id, name }) => [id, name] as const), ...posts.map(({ id, title }) => [id, title] as const)]);
+  }
   if (resource === "role") return new Map((await securityAdminUseCases.listRolesAndPermissions()).permissions.map(({ key, name }) => [key, name]));
   if (resource !== "user") return new Map();
   const [active, deleted] = await Promise.all([securityAdminUseCases.listActiveRoles(), securityAdminUseCases.listDeletedRoles()]);
@@ -82,15 +90,14 @@ async function loadNames(resource: RevisionResource): Promise<Map<string, string
 
 /** 列出還原後會改變的欄位，以及目前的內容。 */
 export async function describeRevision(resource: RevisionResource, id: string, revisionId: number) {
-  const [{ snapshot, ...revision }, current, names] = await Promise.all([
-    loadRevision(resource, id, revisionId), loadCurrent(resource, id), loadNames(resource),
-  ]);
+  const [{ snapshot, ...revision }, current] = await Promise.all([loadRevision(resource, id, revisionId), loadCurrent(resource, id)]);
+  const names = await loadNames(resource, [snapshot, current]);
   const changes = changedFields(resource, snapshot, current).flatMap((field): RevisionChange[] => {
     const label = REVISION_FIELD_LABELS[field] ?? field;
     if (field === "sections" || field === "navItems") {
       // 區塊與導覽有相同的識別鍵（about），名稱須分開查
       const labels = new Map<string, string>(Object.entries(field === "sections" ? HOME_SECTION_LABELS : NAV_ITEM_PATHS));
-      return describeKeyedItems(label, snapshot[field] as never, current[field] as never, labels);
+      return describeKeyedItems(label, snapshot[field] as never, current[field] as never, labels, names);
     }
     return [{ label, revision: formatRevisionValue(field, snapshot[field], names), current: formatRevisionValue(field, current[field], names) }];
   });
@@ -106,8 +113,17 @@ function toConflict(error: unknown, snapshot: Snapshot): unknown {
   return conflict(`${REVISION_FIELD_LABELS[field]}「${String(snapshot[field])}」已被其他項目（含已刪除的項目）使用，請先修改該項目再還原`);
 }
 
+/** 權限相關的還原須能從稽核看出改成什麼，與平常更新時的紀錄一致。 */
+function describeForAudit(resource: RevisionResource, from: Snapshot, to: Snapshot) {
+  if (resource === "user") return { fromRoleId: from.roleId, toRoleId: to.roleId };
+  if (resource === "role") return { affectedCount: (to.permissionKeys as string[]).length };
+  return {};
+}
+
+type Restored = { fields: string[]; audit: Record<string, unknown> };
+
 /** 還原並回傳改變的欄位；還原前的內容會另存一筆紀錄。無權限時回傳拒絕的回應。 */
-export async function restoreRevision(resource: RevisionResource, id: string, revisionId: number): Promise<{ denied: Response } | { fields: string[] }> {
+export async function restoreRevision(resource: RevisionResource, id: string, revisionId: number): Promise<{ denied: Response } | Restored> {
   const { snapshot } = await loadRevision(resource, id, revisionId);
   const current = await loadCurrent(resource, id);
   const fields = changedFields(resource, snapshot, current);
@@ -116,10 +132,14 @@ export async function restoreRevision(resource: RevisionResource, id: string, re
     const denied = await requirePermission("subscribers:configure");
     if (denied) return { denied };
   }
+  const restored: Snapshot = { ...current, ...snapshot };
+  // 沒有改變的訂閱區塊不送出，避免蓋掉剛被有權限者切換的設定
+  const payload = fields.includes("showNewsletter") ? restored
+    : Object.fromEntries(Object.entries(restored).filter(([field]) => field !== "showNewsletter"));
   try {
-    await HANDLERS[resource].update(id, { ...current, ...snapshot } as never, await revisionContext("RESTORE"));
+    await HANDLERS[resource].update(id, payload as never, await revisionContext("RESTORE"));
   } catch (error) {
     throw toConflict(error, snapshot);
   }
-  return { fields };
+  return { fields, audit: describeForAudit(resource, current, restored) };
 }

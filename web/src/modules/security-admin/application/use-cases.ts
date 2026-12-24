@@ -74,6 +74,7 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
       const data = roleUpsertSchema.parse(payload);
       assertPermissionDependencies(data.permissionKeys);
       const current = await deps.repo.getRoleAccessState(id);
+      if (current?.deletedAt) throw conflict("角色已刪除，請先復原角色");
       const removesAdminAccess =
         roleHasPermissionRule(current, ADMIN_ACCESS_PERMISSION) &&
         !data.permissionKeys.includes(ADMIN_ACCESS_PERMISSION);

@@ -76,5 +76,5 @@ export interface SecurityAdminRepository {
   countActiveUsersWithPermission(permissionKey: string): Promise<number>;
 
   getPermissionsVersion(): Promise<number>;
-  getUserAuthSnapshot(userId: string): Promise<{ email: string; name: string | null; roleId: string; roleKey: string; roleName: string; permissionKeys: string[] } | null>;
+  getUserAuthSnapshot(userId: string): Promise<{ email: string; name: string | null; roleId: string; roleKey: string; roleName: string; permissionKeys: string[]; sessionsValidFrom?: Date | null } | null>;
 }

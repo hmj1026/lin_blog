@@ -68,7 +68,7 @@ export async function PATCH(request: Request, context: Context) {
   try {
     const { id } = await context.params;
     const user = await securityAdminUseCases.restoreUser(id);
-    await recordAuditEventSafely({ action: "user.restored", resourceType: "user", resourceId: id, summary: { fromStatus: "disabled", toStatus: "active" } });
+    await recordAuditEventSafely({ action: "user.restored", resourceType: "user", resourceId: id, summary: { fromStatus: "disabled", toStatus: "active", toRoleId: user.roleId } });
     return jsonOk(toUserAdminRowDto(user));
   } catch (error: unknown) {
     return handleApiError(error);

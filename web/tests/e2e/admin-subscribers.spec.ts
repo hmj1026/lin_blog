@@ -114,6 +114,7 @@ test.describe("admin-subscribers", () => {
         await gotoSettled(page, "/admin/subscribers");
         const testPanel = page.getByRole("region", { name: "管理者寄信測試" });
         await testPanel.getByRole("button", { name: "提出管理者測試信" }).click();
+        await page.getByRole("button", { name: "確認寄出" }).click();
         await expect(testPanel.getByRole("status")).toContainText("測試工作已建立");
         testId = (await (await page.request.get("/api/admin/subscribers/test")).json()).data.latestTest.id;
         expect((await cron()).ok()).toBeTruthy();
@@ -123,6 +124,7 @@ test.describe("admin-subscribers", () => {
         previewId = (await (await previewResponse).json()).data.id;
         const batchResponse = page.waitForResponse(r => r.url().endsWith("/backfill/batches") && r.request().method() === "POST");
         await preview.getByRole("button", { name: "開始補寄" }).click();
+        await page.getByRole("button", { name: "確認開始" }).click();
         batchId = (await (await batchResponse).json()).data.id;
         const batches = page.getByRole("region", { name: "補寄批次進度" });
         await expect(batches.getByRole("status")).toContainText("已建立批次");
@@ -206,6 +208,7 @@ test.describe("admin-subscribers", () => {
         const panel = page.getByRole("region", { name: "管理者寄信測試" });
         await expect(panel.getByText(/設定齊備/)).toBeVisible();
         await panel.getByRole("button", { name: "提出管理者測試信" }).click();
+        await page.getByRole("button", { name: "確認寄出" }).click();
         await expect(panel.getByRole("status")).toContainText("測試工作已建立");
         await expect(panel.getByText("最近測試：待寄送")).toBeVisible();
         const pending = (await (await page.request.get("/api/admin/subscribers/test")).json()).data;

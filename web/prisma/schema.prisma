@@ -16,6 +16,8 @@ model User {
   roleId       String
   posts        Post[]
   postVersions PostVersion[]
+  /// 早於此時間的登入一律失效；帳號復原時更新，避免停用前的登入恢復
+  sessionsValidFrom DateTime?
   deletedAt    DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt

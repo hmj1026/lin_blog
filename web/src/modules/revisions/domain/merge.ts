@@ -23,6 +23,6 @@ export function planMergeUndo(sourceId: string, merge: MergeSnapshot, current: R
     moveBack: untouched.map(({ id }) => id),
     /** 合併前就屬於目標的文章，兩邊都要保留。 */
     leaveTarget: untouched.filter(({ before }) => !before.includes(merge.targetId)).map(({ id }) => id),
-    skipped: merge.posts.length - untouched.length,
+    skipped: merge.posts.filter((post) => !untouched.includes(post)).map(({ id }) => id),
   };
 }

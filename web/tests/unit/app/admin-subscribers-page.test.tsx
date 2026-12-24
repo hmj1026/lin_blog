@@ -32,7 +32,7 @@ vi.mock("@/lib/server-queries", () => ({
     listRecoveryItems: vi.fn(async () => []),
   },
   siteSettingsQueries: {
-    getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false })),
+    getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false, newsletterRetentionDays: 120 })),
   },
 }));
 
@@ -59,6 +59,7 @@ describe("後台訂閱關係頁面的伺服器端權限檢查", () => {
 
     expect(screen.getByTestId("newsletter-subscription-list-client")).toBeInTheDocument();
     expect(screen.getByTestId("newsletter-settings")).toHaveAttribute("data-configure", "false");
+    expect(screen.getByRole("note")).toHaveTextContent(/寄信開啟時的新申請保存 30 天，寄信關閉時最長保存 120 天/);
     expect(siteSettingsQueries.getNewsletterSettings).toHaveBeenCalledTimes(1);
     expect(newsletterQueries.getDeliveryStatus).toHaveBeenCalledTimes(1);
     expect(newsletterQueries.getAdministrationStatus).toHaveBeenCalledTimes(1);

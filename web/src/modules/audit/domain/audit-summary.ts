@@ -61,7 +61,7 @@ export function sanitizeAuditSummary(value: unknown, action?: string): AuditSumm
       if (Array.isArray(rawValue)) {
         result[key] = rawValue
           .filter((item): item is string => typeof item === "string" && allowedFields.has(item))
-          .slice(0, 20);
+          .slice(0, action === "revision.restored" ? REVISION_FIELD_KEYS.size : 20);
       }
       continue;
     }

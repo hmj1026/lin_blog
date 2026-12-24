@@ -2,7 +2,7 @@ import type { CategoryRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
 import { badRequest, notFoundError } from "@/lib/errors";
 import { lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
-import { assertMergeUndoable, listMergeTargets, planUndo } from "./taxonomy-merge";
+import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, planUndo } from "./taxonomy-merge";
 
 export const categoryRepositoryPrisma: CategoryRepository = {
   async listActive(params) {
@@ -49,6 +49,9 @@ export const categoryRepositoryPrisma: CategoryRepository = {
     return prisma.$transaction(async (tx) => {
       if (sourceId === targetId) throw badRequest("分類不能合併到自身");
       await lockRevisions(tx, { resource: "category", id: sourceId });
+      await lockItems(tx, "category", [sourceId, targetId]);
+      const attached = await tx.post.findMany({ where: { categories: { some: { id: sourceId } } }, select: { id: true } });
+      await lockPosts(tx, attached.map(({ id }) => id));
       const [source, target] = await Promise.all([
         tx.category.findUnique({
           where: { id: sourceId },
@@ -75,20 +78,20 @@ export const categoryRepositoryPrisma: CategoryRepository = {
       // movedPosts 僅計「未刪除且尚未連結目標」的來源文章：垃圾桶文章與重複關聯不得灌水目標的 active postCount。
       const movedPosts = source.posts.filter((post) => !post.deletedAt && !post.categories.some(({ id }) => id === targetId)).length;
       return { id: sourceId, movedPosts };
-    });
+    }, MERGE_TRANSACTION);
   },
   async undoMerge(sourceId) {
     return prisma.$transaction(async (tx) => {
       await lockRevisions(tx, { resource: "category", id: sourceId });
       const source = await tx.category.findUnique({ where: { id: sourceId }, select: { id: true, deletedAt: true } });
       const merge = await assertMergeUndoable(tx, "category", source);
-      const plan = await planUndo(tx, "categories", sourceId, merge);
+      const plan = await planUndo(tx, "category", sourceId, merge);
       await tx.category.update({
         where: { id: sourceId },
         data: { deletedAt: null, showInNav: merge.showInNav, posts: { connect: plan.moveBack.map((id) => ({ id })) } },
       });
       await tx.category.update({ where: { id: merge.targetId }, data: { posts: { disconnect: plan.leaveTarget.map((id) => ({ id })) } } });
-      return { id: sourceId, movedPosts: plan.moveBack.length, skippedPosts: plan.skipped };
-    });
+      return { id: sourceId, movedPosts: plan.movedPosts, skippedPosts: plan.skippedPosts, showInNav: merge.showInNav };
+    }, MERGE_TRANSACTION);
   },
 };

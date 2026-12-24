@@ -33,7 +33,7 @@ describe("變更紀錄 API", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
     vi.spyOn(revisionsUseCases, "listRevisions").mockResolvedValue([]);
     vi.mocked(describeRevision).mockResolvedValue({ changes: [] } as never);
-    vi.mocked(restoreRevision).mockResolvedValue({ fields: ["sections"] });
+    vi.mocked(restoreRevision).mockResolvedValue({ fields: ["sections"], audit: {} });
   });
 
   it.each(Object.entries(PERMISSIONS))("%s 需要 %s 才能檢視與還原", async (resource, permission) => {
@@ -69,12 +69,21 @@ describe("變更紀錄 API", () => {
     signIn("settings:manage", "users:manage");
     await restore(request(), params("homepage"));
     expect(revalidatePublicContent).toHaveBeenCalledWith("revision.restored");
-    const summary = { changedFields: ["sections"], scope: "homepage" };
+    const summary = { changedFields: ["sections"], scope: "homepage", referenceIds: ["7"] };
     expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "revision.restored", resourceType: "site-appearance", resourceId: "default", summary });
     expect(sanitizeAuditSummary(summary, "revision.restored")).toEqual(summary);
     vi.mocked(revalidatePublicContent).mockClear();
+    vi.mocked(restoreRevision).mockResolvedValue({ fields: ["roleId"], audit: { fromRoleId: "editor", toRoleId: "admin" } });
     await restore(request(), params("user"));
     expect(revalidatePublicContent).not.toHaveBeenCalled();
+    const userSummary = { changedFields: ["roleId"], scope: "user", referenceIds: ["7"], fromRoleId: "editor", toRoleId: "admin" };
+    expect(recordAuditEventSafely).toHaveBeenLastCalledWith(expect.objectContaining({ summary: userSummary }));
+    expect(sanitizeAuditSummary(userSummary, "revision.restored")).toEqual(userSummary);
+  });
+
+  it("一次還原大量欄位時，稽核列出全部欄位", () => {
+    const changedFields = [...REVISION_FIELDS["site-settings"]];
+    expect(sanitizeAuditSummary({ changedFields }, "revision.restored")).toEqual({ changedFields });
   });
 
   it("可保存的欄位都有名稱，且不含憑證", () => {

@@ -6,7 +6,7 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
-import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 
 const prisma = createTestPrismaClient();
 const by = { actorId: "actor" };
@@ -128,6 +128,23 @@ describe("變更紀錄（資料庫）", () => {
     await expect(securityAdminUseCases.restoreRole(role.id)).rejects.toThrow("找不到");
   });
 
+  it("更新已刪除的角色時拒絕，角色不會因此復原", async () => {
+    await createAdmin("admin");
+    const role = await prisma.role.create({ data: { key: "old", name: "舊角色", deletedAt: new Date() } });
+    await expect(securityAdminUseCases.updateRole(role.id, { key: "old", name: "新名稱", permissionKeys: [] }, by)).rejects.toThrow("請先復原角色");
+    expect((await prisma.role.findUniqueOrThrow({ where: { id: role.id } })).deletedAt).not.toBeNull();
+  });
+
+  it("復原使用者時記錄時間，讓停用前的登入失效", async () => {
+    await createAdmin("admin");
+    const { user } = await createAdmin("writer");
+    const before = Date.now();
+    expect((await securityAdminUseCases.getUserAuthSnapshot(user.id))?.sessionsValidFrom).toBeNull();
+    await securityAdminUseCases.softDeleteUser(user.id, {});
+    await securityAdminUseCases.restoreUser(user.id);
+    expect((await securityAdminUseCases.getUserAuthSnapshot(user.id))!.sessionsValidFrom!.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
   it("不可把使用者改派到已刪除的角色", async () => {
     await createAdmin("admin");
     const { role } = await createAdmin("writer");
@@ -143,7 +160,7 @@ describe.each([
     merge: postsUseCases.mergeCategory, undo: postsUseCases.undoCategoryMerge, list: postsUseCases.listAllCategories, remove: postsUseCases.removeCategory, restore: postsUseCases.restoreCategory },
   { name: "標籤", relation: "tags" as const, model: "tag" as const,
     merge: postsUseCases.mergeTag, undo: postsUseCases.undoTagMerge, list: postsUseCases.listAllTags, remove: postsUseCases.removeTag, restore: postsUseCases.restoreTag },
-])("撤銷$name合併", ({ relation, model, merge, undo, list, remove, restore }) => {
+])("撤銷 $name 合併", ({ relation, model, merge, undo, list, remove, restore }) => {
   let ids: Record<"a" | "b" | "c", string>;
   beforeEach(async () => {
     await truncateAll(prisma);
@@ -165,7 +182,7 @@ describe.each([
     await merge(ids.a, ids.b);
     expect(await relationsOf()).toEqual({ only: "b", both: "b", other: "bc" });
     expect((await list()).find(({ id }) => id === ids.a)).toMatchObject({ mergedInto: "b" });
-    expect(await undo(ids.a)).toEqual({ id: ids.a, movedPosts: 3, skippedPosts: 0 });
+    expect(await undo(ids.a)).toMatchObject({ id: ids.a, movedPosts: 3, skippedPosts: 0 });
     expect(await relationsOf()).toEqual({ only: "a", both: "ab", other: "ac" });
     expect((await list()).find(({ id }) => id === ids.a)?.deletedAt).toBeNull();
   });
@@ -192,6 +209,49 @@ describe.each([
     await undo(ids.b);
     expect(await undo(ids.a)).toMatchObject({ skippedPosts: 0 });
     expect(await relationsOf()).toEqual({ only: "a", both: "ab", other: "ac" });
+  });
+
+  it("較晚的合併動過相同文章時，須先撤銷較晚的合併", async () => {
+    const other = { slug: "d", name: "d" };
+    const { id: d } = model === "category" ? await prisma.category.create({ data: other }) : await prisma.tag.create({ data: other });
+    await merge(ids.a, ids.b);
+    await merge(ids.c, d);
+    await expect(undo(ids.a)).rejects.toThrow("請先撤銷該次合併");
+    await undo(ids.c);
+    expect(await undo(ids.a)).toMatchObject({ skippedPosts: 0 });
+    expect(await relationsOf()).toEqual({ only: "a", both: "ab", other: "ac" });
+  });
+
+  it("回報的篇數不含垃圾桶中的文章，但仍會搬回", async () => {
+    await prisma.post.update({ where: { slug: "only" }, data: { deletedAt: new Date() } });
+    await merge(ids.a, ids.b);
+    expect(await undo(ids.a)).toMatchObject({ movedPosts: 2, skippedPosts: 0 });
+    expect(await relationsOf()).toEqual({ only: "a", both: "ab", other: "ac" });
+  });
+
+  it("沒有文章的項目也可撤銷", async () => {
+    await prisma.post.deleteMany();
+    await merge(ids.a, ids.b);
+    expect(await undo(ids.a)).toMatchObject({ movedPosts: 0, skippedPosts: 0 });
+  });
+
+  /** 鎖住兩個項目後同時送出操作，確認都在等待才放行。 */
+  async function overlap(...operations: Array<() => Promise<unknown>>) {
+    let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    await prisma.$transaction(async (tx) => {
+      const held = { where: { id: { in: [ids.a, ids.b] } }, data: { name: "鎖定" } };
+      await (model === "category" ? tx.category.updateMany(held) : tx.tag.updateMany(held));
+      pending = Promise.allSettled(operations.map((operation) => operation()));
+      await waitUntilBlocked(tx, operations.length);
+    });
+    return (await pending!).map(({ status }) => status).sort();
+  }
+
+  it("同時互相合併只成功一次，文章仍屬於啟用中的項目", async () => {
+    expect(await overlap(() => merge(ids.a, ids.b), () => merge(ids.b, ids.a))).toEqual(["fulfilled", "rejected"]);
+    const active = (await list()).filter(({ deletedAt }) => !deletedAt).map(({ slug }) => slug);
+    expect(active).toHaveLength(2);
+    for (const relations of Object.values(await relationsOf())) expect(active).toEqual(expect.arrayContaining([...relations]));
   });
 
   it("撤銷過或另行復原的合併不能再撤銷，同時撤銷只成功一次", async () => {

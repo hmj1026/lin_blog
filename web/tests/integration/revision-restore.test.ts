@@ -40,7 +40,7 @@ describe("還原變更紀錄（資料庫）", () => {
       { label: "最新文章：連結", revision: "所有文章（預設網址）", current: "全部（/blog）" },
     ]);
 
-    expect(await restoreNewest("homepage")).toEqual({ fields: ["sections"] });
+    expect(await restoreNewest("homepage")).toEqual({ fields: ["sections"], audit: {} });
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(DEFAULT_HOMEPAGE);
     expect(await newest("homepage")).toMatchObject({ kind: "RESTORE" });
     await restoreNewest("homepage");
@@ -76,6 +76,32 @@ describe("還原變更紀錄（資料庫）", () => {
     await prisma.upload.update({ where: { id: upload.id }, data: { deletedAt: new Date() } });
     await expect(restoreNewest("collaboration")).rejects.toThrow("媒體已被刪除");
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ content: "<p>新內容</p>" });
+  });
+
+  it("首頁指定的文章以標題比較，已刪除的以文字說明", async () => {
+    const post = await prisma.post.create({ data: { slug: "p", title: "精選文章", excerpt: "摘要", content: "內文" } });
+    const withPosts = (postIds: string[]) => {
+      const homepage = structuredClone(DEFAULT_HOMEPAGE);
+      homepage.sections.find(({ key }) => key === "featured")!.postIds = postIds;
+      return homepage;
+    };
+    const { id } = await prisma.contentRevision.create({ data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: withPosts([post.id, "missing"]) } });
+    expect((await describeRevision("homepage", SINGLETON_ID, id)).changes)
+      .toEqual([expect.objectContaining({ revision: "精選文章、已刪除的項目", current: "（空白）" })]);
+  });
+
+  it("還原期間訂閱區塊被切換時，不會改回舊值", async () => {
+    await siteSettingsUseCases.getOrCreateDefault();
+    await siteSettingsUseCases.updateDefault({ siteName: "甲" });
+    signIn("settings:manage");
+    const update = siteSettingsUseCases.updateDefault;
+    const spy = vi.spyOn(siteSettingsUseCases, "updateDefault").mockImplementationOnce(async (...args) => {
+      await update({ showNewsletter: true });
+      return update(...args);
+    });
+    await restoreNewest("site-settings");
+    spy.mockRestore();
+    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: null, showNewsletter: true });
   });
 
   it("沒有訂閱設定權限時，不能藉由還原切換訂閱區塊", async () => {
@@ -122,7 +148,7 @@ describe("還原變更紀錄（資料庫）", () => {
     await expect(restoreNewest("user", user.id)).rejects.toThrow("至少需要保留一位");
 
     await prisma.user.create({ data: { email: "b@example.com", password: "hash", roleId: admin.id } });
-    await restoreNewest("user", user.id);
+    expect(await restoreNewest("user", user.id)).toEqual({ fields: ["roleId"], audit: { fromRoleId: admin.id, toRoleId: plain.id } });
     expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ roleId: plain.id, password });
   });
 });

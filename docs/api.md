@@ -36,10 +36,10 @@
 | DELETE | `/api/posts/[id]` | 刪除文章 | `posts:write` |
 | POST | `/api/posts/batch` | 批次操作 | `posts:write` |
 | GET | `/api/posts/export` | 匯出文章（JSON/Markdown） | `posts:write` |
-| POST | `/api/posts/import` | 匯入文章 | `posts:write` |
+| POST | `/api/posts/import` | 匯入文章；覆寫既有文章前先保留版本 | `posts:write` |
 | GET | `/api/posts/[id]/versions` | 取得版本歷史 | `posts:write` |
-| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本 | `posts:write` |
-| POST | `/api/posts/[id]/versions/[vId]` | 還原版本 | `posts:write` |
+| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本；`snapshot` 為封面、閱讀時間、精選、SEO、分類與標籤，舊版本為 `null` | `posts:write` |
+| POST | `/api/posts/[id]/versions/[vId]` | 還原版本，網址與發布狀態不變；回傳因已刪除而略過的 `skippedCategories`、`skippedTags` 名稱 | `posts:write` |
 
 ---
 
@@ -50,7 +50,8 @@
 | GET | `/api/categories` | 取得分類列表 | Public |
 | POST | `/api/categories` | 新增分類 | `categories:manage` |
 | PUT | `/api/categories/[id]` | 更新分類 | `categories:manage` |
-| DELETE | `/api/categories/[id]` | 刪除分類 | `categories:manage` |
+| PATCH | `/api/categories/[id]` | 復原、合併或撤銷合併，見下方說明 | `categories:manage` |
+| DELETE | `/api/categories/[id]` | 刪除分類（可復原） | `categories:manage` |
 
 ---
 
@@ -61,7 +62,18 @@
 | GET | `/api/tags` | 取得標籤列表 | Public |
 | POST | `/api/tags` | 新增標籤 | `tags:manage` |
 | PUT | `/api/tags/[id]` | 更新標籤 | `tags:manage` |
-| DELETE | `/api/tags/[id]` | 刪除標籤 | `tags:manage` |
+| PATCH | `/api/tags/[id]` | 復原、合併或撤銷合併，見下方說明 | `tags:manage` |
+| DELETE | `/api/tags/[id]` | 刪除標籤（可復原） | `tags:manage` |
+
+分類與標籤的 `PATCH` 依 body 決定動作：
+
+| Body | 動作 | 回傳 |
+|------|------|------|
+| 無 | 復原已刪除的項目，不搬動文章 | 復原的項目 |
+| `{ "mergeIntoId": "<id>" }` | 合併到另一個項目 | `movedPosts` |
+| `{ "undoMerge": true }` | 撤銷合併並把文章搬回；合併後調整過的文章不動。需同源 | `movedPosts`、`skippedPosts` |
+
+合併後來源已另行復原，或合併紀錄已超過保留筆數時，無法撤銷。目標已被刪除或再次合併，或較晚的合併動過相同文章時回 409，須先處理較晚的操作。篇數不含垃圾桶中的文章。
 
 ---
 
@@ -69,9 +81,10 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/uploads` | 取得上傳列表 | `uploads:write` |
+| GET | `/api/uploads` | 取得上傳列表；`deleted=true` 改列已刪除的檔案 | `uploads:write` |
 | POST | `/api/uploads` | 上傳檔案 | `uploads:write` |
-| DELETE | `/api/uploads/[id]` | 刪除檔案 | `uploads:write` |
+| PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
+| DELETE | `/api/uploads/[id]` | 刪除檔案（原檔保留，可復原） | `uploads:write` |
 | GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403） | Public |
 
 ---
@@ -83,7 +96,8 @@
 | GET | `/api/users` | 取得使用者列表 | `users:manage` |
 | POST | `/api/users` | 新增使用者 | `users:manage` |
 | PUT | `/api/users/[id]` | 更新使用者 | `users:manage` |
-| DELETE | `/api/users/[id]` | 刪除使用者 | `users:manage` |
+| PATCH | `/api/users/[id]` | 復原已停用的使用者，停用前的登入不會恢復；所屬角色已刪除時拒絕。需同源 | `users:manage` |
+| DELETE | `/api/users/[id]` | 停用使用者（可復原） | `users:manage` |
 
 ---
 
@@ -94,7 +108,32 @@
 | GET | `/api/roles` | 取得角色列表 | `roles:manage` |
 | POST | `/api/roles` | 新增角色 | `roles:manage` |
 | PUT | `/api/roles/[id]` | 更新角色 | `roles:manage` |
-| DELETE | `/api/roles/[id]` | 刪除角色 | `roles:manage` |
+| PATCH | `/api/roles/[id]` | 復原已刪除的角色，權限與刪除前相同。需同源 | `roles:manage` |
+| DELETE | `/api/roles/[id]` | 刪除角色（可復原） | `roles:manage` |
+
+---
+
+## 變更紀錄 Revisions
+
+| 方法 | 端點 | 說明 |
+|------|------|------|
+| GET | `/api/revisions/[resource]/[resourceId]` | 列出變更紀錄的時間、操作者與類型（`UPDATE`、`RESTORE`、`MERGE`），不含內容 |
+| GET | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 列出還原後會改變的欄位，以及該筆紀錄與目前的內容 |
+| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源 |
+
+| `resource` | `resourceId` | 權限 |
+|------|------|------|
+| `homepage`、`site-settings`、`about`、`collaboration` | `default` | `settings:manage` |
+| `category` | 分類 ID | `categories:manage` |
+| `tag` | 標籤 ID | `tags:manage` |
+| `role` | 角色 ID | `roles:manage` |
+| `user` | 使用者 ID | `users:manage` |
+
+- 每個項目保留最近 50 筆。密碼與寄信設定不會保存，還原也不會改變它們。
+- 還原會重新執行欄位驗證、媒體引用檢查與最後一位管理員保護。
+- 稽核紀錄 `revision.restored` 記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
+- 還原會改變訂閱區塊開關時，另需 `subscribers:configure`。
+- 項目已刪除、紀錄不存在或 `resource` 不支援時回 404；`MERGE` 紀錄須以 `undoMerge` 撤銷。
 
 ---
 

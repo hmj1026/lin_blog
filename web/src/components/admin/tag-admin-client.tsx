@@ -153,7 +153,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
     }
   }
 
-  /** 撤銷合併會改變多個項目的文章數，完成後由伺服器重新提供清單。 */
+  /** 撤銷合併並回報搬回與略過的篇數。 */
   async function undoMerge() {
     if (!pendingUndo) return;
     setSaving(true);

@@ -9,9 +9,10 @@ export const IRREVERSIBLE_NOTICES = {
   startBackfill: (count: number) => `將寄信給 ${count} 位申請者，已寄出的信件無法收回；取消批次只會停止尚未寄出的部分。`,
   resumeBackfill: "恢復後會繼續寄信，已寄出的信件無法收回。",
   resetPassword: "舊密碼無法復原，只能再次重設。",
-  pendingRetention: (days: number) => `新申請若未在 ${days} 天內確認，姓名與 Email 會永久刪除，無法復原。既有申請沿用提出時的期限。`,
+  pendingRetention: (onlineDays: number, deferredDays: number) =>
+    `未確認的申請到期後，姓名與 Email 會永久刪除，無法復原。寄信開啟時的新申請保存 ${onlineDays} 天，寄信關閉時最長保存 ${deferredDays} 天；既有申請沿用提出時的期限。`,
   shortenRetention: (from: number, to: number) =>
-    `保存期限由 ${from} 天縮短為 ${to} 天，適用於之後的新申請。到期仍未確認的申請會永久刪除，無法復原。`,
+    `保存期限由 ${from} 天縮短為 ${to} 天，適用於之後寄信關閉時的新申請。到期仍未確認的申請會永久刪除，無法復原。`,
   auditRetention: (days: number) => `活動紀錄保存 ${days} 天，到期後永久刪除，無法復原。`,
   revisionLimit: (limit: number) => `每個項目保留最近 ${limit} 筆，更早的紀錄會永久移除。`,
 } as const;

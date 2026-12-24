@@ -45,7 +45,8 @@ describe("taxonomy repositories", () => {
           .mockResolvedValueOnce({ deletedAt: null }),
         update: vi.fn().mockResolvedValue({ id: "c1" }),
       },
-      post: { update: vi.fn() },
+      post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
 
@@ -74,7 +75,8 @@ describe("taxonomy repositories", () => {
           .mockResolvedValueOnce({ deletedAt: null }),
         update: vi.fn().mockResolvedValue({ id: "c1" }),
       },
-      post: { update: vi.fn() },
+      post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
 
@@ -90,7 +92,8 @@ describe("taxonomy repositories", () => {
           .mockResolvedValueOnce({ deletedAt: new Date() }),
         update: vi.fn(),
       },
-      post: { update: vi.fn() },
+      post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
 

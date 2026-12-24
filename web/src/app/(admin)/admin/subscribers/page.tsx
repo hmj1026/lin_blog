@@ -12,7 +12,7 @@ import { NewsletterSubscriptionListClient } from "@/components/admin/newsletter-
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
-import { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, normalizeNewsletterSubscriptionStatus } from "@/modules/newsletter/client";
+import { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, normalizeNewsletterSubscriptionStatus, ONLINE_RETENTION_DAYS } from "@/modules/newsletter/client";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -89,7 +89,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
     <NewsletterWorkStatus status={await workStatusPromise} />
     <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={canSend} />
     <NewsletterBackfillPreviewClient canSend={canSend} />
-    {settings ? <IrreversibleNotice>{IRREVERSIBLE_NOTICES.pendingRetention(settings.newsletterRetentionDays)}</IrreversibleNotice> : null}
+    {settings ? <IrreversibleNotice>{IRREVERSIBLE_NOTICES.pendingRetention(ONLINE_RETENTION_DAYS, settings.newsletterRetentionDays)}</IrreversibleNotice> : null}
     {data ? <NewsletterSubscriptionListClient
       items={data.result.items.map((item) => ({
         ...item,

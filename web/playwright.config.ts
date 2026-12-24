@@ -24,6 +24,7 @@ const AUTHED_SPECS = [
   "admin-posts.spec.ts",
   "admin-post-editor-layout.spec.ts",
   "admin-raw-media.spec.ts",
+  "admin-reversible.spec.ts",
   "admin-subscribers.spec.ts",
   "admin-visual.spec.ts",
 ];

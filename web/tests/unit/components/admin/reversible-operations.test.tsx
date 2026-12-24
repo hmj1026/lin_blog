@@ -119,6 +119,20 @@ describe.each([
   });
 });
 
+it("撤銷分類合併後保留伺服器復原的導覽設定，再次儲存不會改掉", async () => {
+  fetchMock.mockResolvedValueOnce(succeed({ movedPosts: 0, skippedPosts: 0, showInNav: true })).mockResolvedValueOnce(succeed({}));
+  render(<CategoryAdminClient initialCategories={[{ id: "a", slug: "a", name: "甲", postCount: 0, purpose: "PROFESSIONAL", showInNav: false, navOrder: 0, deletedAt: "2026-01-01", mergedInto: "乙" }]} />);
+  await click("垃圾桶");
+  await click("撤銷合併 甲");
+  await click("確認撤銷");
+  await screen.findByRole("status");
+  await click("返回分類");
+  expect(screen.getByRole("checkbox", { name: "甲 顯示於導覽" })).toBeChecked();
+  expect(screen.queryByRole("button", { name: "取消編輯 甲" })).not.toBeInTheDocument();
+  await click("儲存");
+  expect(JSON.parse(fetchMock.mock.lastCall![1].body)).toMatchObject({ showInNav: true });
+});
+
 describe("已刪除項目的復原入口", () => {
   const upload = { id: "u", originalName: "圖.png", mimeType: "image/png", size: 1, createdAt: "2026-01-01", src: "/api/files/u" };
   const pagination = { page: 1, pageSize: 20, total: 1, totalPages: 1 };
