@@ -23,6 +23,7 @@ import {
   newsletterUseCases,
 } from "@/modules/newsletter";
 import { auditUseCases } from "@/modules/audit";
+import { inquiryHandling, inquiryNotification, inquirySettings, inquirySubmission, inquiryTypes } from "@/modules/inquiries";
 import { logger } from "@/lib/logger";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
 
@@ -385,6 +386,22 @@ export const newsletterQueries = {
   getBackfillPreview,
   getBackfillBatch,
   listBackfillBatches,
+};
+
+// --- Inquiry read queries (per-request dedupe) ---
+/**
+ * 合作聯絡讀取。`getFormAvailability` 供公開頁使用，不含聯絡資料與通知信箱；
+ * 其餘為後台查詢，呼叫端須先檢查 `inquiries:manage`（類型與設定為 `settings:manage`）。
+ */
+export const inquiryQueries = {
+  getFormAvailability: cacheFn(() => inquirySubmission.availability()),
+  list: cacheByObject((params: Parameters<typeof inquiryHandling.list>[0]) => inquiryHandling.list(params)),
+  detail: cacheFn((id: string) => inquiryHandling.detail(id)),
+  unreadSummary: cacheFn(() => inquiryHandling.unreadSummary()),
+  lastPurgedAt: cacheFn(() => inquiryHandling.lastPurgedAt()),
+  listTypes: cacheFn(() => inquiryTypes.list()),
+  getSettings: cacheFn(() => inquirySettings.get()),
+  notificationStatus: cacheFn(() => inquiryNotification.status()),
 };
 
 // --- Audit read queries (per-request dedupe) ---

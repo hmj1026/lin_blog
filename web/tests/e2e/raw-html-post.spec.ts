@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import {
   observeStableScrollWindow,
   pageScrollSource,
@@ -49,6 +49,7 @@ test.describe("raw-html-post", () => {
 
     slug = `raw-html-e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
     const res = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug,
         title: "Raw HTML E2E",

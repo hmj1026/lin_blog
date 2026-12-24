@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { NextRequest, Request } from "./helpers/same-origin-request";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { mediaUseCases } from "@/modules/media";

@@ -1,3 +1,4 @@
+import type { RateLimitCheckResult, RateLimiter } from "@/lib/rate-limit/types";
 import type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 export type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 import type { NewsletterSubscriptionStatus } from "../domain";
@@ -93,29 +94,11 @@ export interface NewsletterSubscriptionWriteRepository {
   }): Promise<Result | null>;
 }
 
-/** CAPTCHA 驗證失敗原因；只供內部判斷，不得原樣回傳。 */
-export type CaptchaFailureReason =
-  | "missing-token"
-  | "invalid-token"
-  | "hostname-mismatch"
-  | "provider-error"
-  | "not-configured";
-
-/** CAPTCHA 驗證結果。 */
-export type CaptchaVerifyResult = { ok: true } | { ok: false; reason: CaptchaFailureReason };
-
-/** CAPTCHA 驗證 port。 */
-export interface CaptchaVerifier {
-  verify(token: string | null | undefined, context?: { hostname?: string }): Promise<CaptchaVerifyResult>;
-}
-
-/** 限流檢查結果。 */
-export type RateLimitCheckResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
+export type { CaptchaFailureReason, CaptchaVerifyResult, CaptchaVerifier } from "@/lib/captcha/types";
+export type { RateLimitCheckResult };
 
 /** Newsletter 專用限流 port；`sourceKey` 不得是可記錄的原始 IP。 */
-export interface NewsletterRateLimiter {
-  check(sourceKey: string): Promise<RateLimitCheckResult>;
-}
+export type NewsletterRateLimiter = RateLimiter;
 
 /** 可交給交易信 provider 的完整訊息；不得包含 provider-specific 欄位。 */
 export type TransactionalEmailMessage = Readonly<{

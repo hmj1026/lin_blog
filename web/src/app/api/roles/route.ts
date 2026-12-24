@@ -1,5 +1,6 @@
 import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { securityAdminQueries } from "@/lib/server-queries";
 import { toPermissionDto, toRoleDto } from "@/modules/security-admin/presentation/dto";
@@ -22,7 +23,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const authError = await requirePermission("roles:manage");
+  const authError = await requireAdminMutation(request, "roles:manage");
   if (authError) return authError;
 
   try {

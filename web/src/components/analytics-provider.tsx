@@ -1,10 +1,18 @@
 "use client";
 
 import { publicEnv } from "@/env.public";
+import { markTrackingLoaded } from "@/lib/tracking-marker";
+import { useEffect } from "react";
 import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import Script from "next/script";
 
 export function AnalyticsProvider() {
+  const { NEXT_PUBLIC_GA_ID: ga, NEXT_PUBLIC_GTM_ID: gtm, NEXT_PUBLIC_FB_PIXEL_ID: pixel } = publicEnv;
+  // 有任何追蹤腳本會載入時留下標記，個資頁據此整頁重新載入
+  useEffect(() => {
+    if (ga || gtm || pixel) markTrackingLoaded();
+  }, [ga, gtm, pixel]);
+
   return (
     <>
       {publicEnv.NEXT_PUBLIC_GA_ID && <GoogleAnalytics gaId={publicEnv.NEXT_PUBLIC_GA_ID} />}

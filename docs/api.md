@@ -16,6 +16,8 @@
 
 需登入的 API 使用 NextAuth.js Session Cookie 認證。未授權請求回傳 `401`。
 
+後台的寫入端點（POST、PUT、PATCH、DELETE）另需同源 `Origin`，缺少或不符回 `403`。瀏覽器的 `fetch` 會自動帶上；指令稿等其他用戶端需自行帶入站台網址。
+
 登入/登出/Session 交握由 NextAuth 內建路由處理：
 
 | 方法 | 端點 | 說明 | 權限 |
@@ -225,13 +227,34 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 
 ---
 
+## 合作聯絡
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| POST | `/api/contact` | body `{submissionId,name,email,typeId,message,consent,captchaToken}`；`submissionId` 由瀏覽器產生（16–64 字元英數與連字號），重送回成功且不新增。上限：稱呼 100、Email 254、內容 5000 字 | Public（限流 + CAPTCHA） |
+| GET | `/api/admin/inquiries` | query `status`、`type`、`deleted=1`、`page`；每頁 20 筆，只回傳遮蔽後的 Email，不含內容與備註 | `inquiries:manage` |
+| GET | `/api/admin/inquiries/[id]` | 詳情，含完整 Email、內容與內部備註 | `inquiries:manage` |
+| PATCH | `/api/admin/inquiries/[id]` | `{status?,note?,updatedAt}`（只送有變動的欄位；狀態 `UNREAD`、`READ`、`REPLIED`、`CLOSED`、`ARCHIVED`）、`{markRead:true,updatedAt}`（限目前未讀），或 `{restore:true}`。`updatedAt` 取自詳情，版本不符回 409 | `inquiries:manage` |
+| DELETE | `/api/admin/inquiries/[id]` | 軟刪除；封存的資料回 409 | `inquiries:manage` |
+| POST | `/api/admin/inquiries/[id]/notify` | 重寄管理通知；通知未啟用回 400，60 秒內重複寄送回 429 | `inquiries:manage` |
+| GET | `/api/admin/inquiries/export` | query `status`、`type`；串流 CSV（台北時間）。先寫入稽核紀錄，失敗時回 500 且不輸出；`type` 格式不符回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `inquiries:manage` 與 `exports:download` |
+| PUT | `/api/admin/inquiries/settings` | partial：`showContact`、`contactTitle`、`contactDesc`、`showContactForm`、`contactSuccessMessage`、`inquiryNotifyEnabled`、`inquiryNotifyEmail` | `settings:manage` |
+| GET/POST/PUT | `/api/admin/inquiry-types` | 清單（含已刪除）、新增 `{name,slug,hint,enabled}`、以 `{ids}` 重新排序 | `settings:manage` |
+| PUT/DELETE/PATCH | `/api/admin/inquiry-types/[id]` | 更新、軟刪除、`{restore:true}` 還原；網址參數重複回 409 | `settings:manage` |
+
+`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用、`413` 內容超過 64KB、`415` 不是 `application/json`、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。
+合作聯絡與邀約類型的後台寫入另需同源 `Origin`，不符回 403。
+管理通知信箱不出現在 `/api/site-settings`。到期（收件滿 180 天）的聯絡在所有後台端點視為不存在。
+
+---
+
 ## 其他
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/search` | 全站搜尋 | Public |
 | GET | `/api/nav` | 取得導覽列分類 | Public |
-| GET/POST | `/api/cron/publish-scheduled` | 單一 maintenance orchestrator：排程文章、audit retention、逾期 pending、credential cleanup 與持久化寄信工作（`deliveryAccepted` 為 provider 接受數，非送達數）。需 `Authorization: Bearer <CRON_SECRET>`；回應只含 aggregate counts 與固定 failed job 代號；任一工作失敗回 500，其餘工作仍會執行 | Cron Secret |
+| GET/POST | `/api/cron/publish-scheduled` | 單一 maintenance orchestrator：排程文章、audit retention、逾期 pending、credential cleanup、到期合作聯絡清除與持久化寄信工作（`deliveryAccepted` 為 provider 接受數，非送達數）。需 `Authorization: Bearer <CRON_SECRET>`；回應只含 aggregate counts 與固定 failed job 代號；任一工作失敗回 500，其餘工作仍會執行 | Cron Secret |
 
 ---
 

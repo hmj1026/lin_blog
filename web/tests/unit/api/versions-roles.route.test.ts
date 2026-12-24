@@ -5,6 +5,7 @@ import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-
 import { postsQueries, securityAdminQueries } from "@/lib/server-queries";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toPermissionDto, toRoleDto } from "@/modules/security-admin/presentation/dto";
+import { Request } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 

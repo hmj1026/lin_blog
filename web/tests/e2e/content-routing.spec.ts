@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 建立測試資料，回傳識別碼並登記清理。 */
@@ -6,17 +7,17 @@ function fixtures(request: APIRequestContext) {
   const cleanup: string[] = [];
   return {
     async create(path: string, data: object): Promise<string> {
-      const response = await request.post(path, { data });
+      const response = await request.post(path, { headers: SAME_ORIGIN, data });
       expect(response.ok()).toBeTruthy();
       const { id } = (await response.json()).data;
       cleanup.unshift(`${path}/${id}`);
       return id;
     },
     async update(path: string, data: object) {
-      expect((await request.put(path, { data })).ok()).toBeTruthy();
+      expect((await request.put(path, { headers: SAME_ORIGIN, data })).ok()).toBeTruthy();
     },
     async dispose() {
-      for (const path of cleanup) await request.delete(path);
+      for (const path of cleanup) await request.delete(path, { headers: SAME_ORIGIN });
     },
   };
 }
@@ -73,7 +74,7 @@ test("目的內容改為草稿或刪除後，舊網址回應 404", async ({ page
     expect(await open(page.request, `/blog/${before}`)).toMatchObject({ status: 404, location: null });
 
     await data.update(`/api/posts/${id}`, postData(after, `下架文章${key}`));
-    expect((await page.request.delete(`/api/posts/${id}`)).ok()).toBeTruthy();
+    expect((await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN })).ok()).toBeTruthy();
     expect(await open(page.request, `/blog/${before}`)).toMatchObject({ status: 404, location: null });
   } finally {
     await data.dispose();

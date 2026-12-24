@@ -1,0 +1,183 @@
+"use client";
+
+import Link from "next/link";
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { RecaptchaField } from "@/components/captcha/recaptcha-field";
+import { useRecaptcha } from "@/components/captcha/use-recaptcha";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { useTrackedDocument } from "@/lib/tracking-marker";
+import {
+  INQUIRY_LIMITS,
+  INQUIRY_RETENTION_DAYS,
+  preselectTypeId,
+  validateContactInput,
+  type ContactFieldErrors,
+  type ContactInput,
+  type PublicInquiryType,
+} from "@/modules/inquiries/client";
+
+const inputClass = "min-h-11 w-full rounded-lg border border-control bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:text-primary";
+const errorClass = "text-sm font-semibold text-rose-600 dark:text-rose-400";
+const FIELD_ORDER: Array<keyof ContactInput> = ["name", "email", "typeId", "message", "consent"];
+const GENERIC_FAILURE = "暫時無法送出，請稍後再試；你填寫的內容仍保留。";
+
+/** 只在瀏覽器送出時產生，不會進入可快取的頁面；非安全環境沒有 randomUUID。 */
+function createSubmissionId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type Status = { kind: "idle" } | { kind: "submitting" } | { kind: "success" | "error"; message: string };
+
+function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string | null; children: ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-semibold text-primary">{label}</label>
+      {children}
+      {hint && <p id={`${id}-hint`} className="whitespace-pre-line text-sm text-base-300 dark:text-base-600">{hint}</p>}
+      {error && <p id={`${id}-error`} className={errorClass}>{error}</p>}
+    </div>
+  );
+}
+
+/** 公開的合作聯絡表單；失敗時保留已填內容。 */
+export function ContactForm({ types, typeParam = null }: { types: PublicInquiryType[]; typeParam?: string | null }) {
+  const mounted = useHydrated();
+  // 帶著第三方腳本的文件即將重新載入，期間與 hydration 前一樣停用
+  const tracked = useTrackedDocument();
+  const hydrated = mounted && !tracked;
+  const id = useId();
+  const [values, setValues] = useState<ContactInput>(() => ({
+    name: "", email: "", typeId: preselectTypeId(typeParam, types), message: "", consent: false,
+  }));
+  const [errors, setErrors] = useState<ContactFieldErrors>({});
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const focusFieldRef = useRef<keyof ContactInput | null>(null);
+  // 識別碼與它送出的內容成對：原樣重試沿用，改過任何欄位就換新
+  const submissionRef = useRef<{ id: string; content: string } | null>(null);
+  const submittingRef = useRef(false);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const captcha = useRecaptcha();
+
+  const hint = types.find((type) => type.id === values.typeId)?.hint;
+  const fieldId = (field: keyof ContactInput) => `${id}-${field}`;
+  const describedBy = (field: keyof ContactInput, withHint = false) => [
+    withHint ? `${fieldId(field)}-hint` : "",
+    errors[field] ? `${fieldId(field)}-error` : "",
+  ].filter(Boolean).join(" ") || undefined;
+  const update = <K extends keyof ContactInput>(field: K, value: ContactInput[K]) => setValues((previous) => ({ ...previous, [field]: value }));
+  const control = (field: keyof ContactInput) => ({
+    id: fieldId(field), name: field, disabled: !hydrated, "aria-invalid": Boolean(errors[field]), "aria-describedby": describedBy(field),
+  });
+
+  // 錯誤欄位要等畫面更新（aria-describedby 就緒）後才移動焦點
+  useLayoutEffect(() => {
+    if (!focusFieldRef.current) return;
+    formRef.current?.querySelector<HTMLElement>(`[name="${focusFieldRef.current}"]`)?.focus();
+    focusFieldRef.current = null;
+  }, [errors]);
+
+  useLayoutEffect(() => {
+    if (status.kind === "success") statusRef.current?.focus();
+  }, [status.kind]);
+
+  function showFieldErrors(next: ContactFieldErrors, message: string) {
+    setErrors(next);
+    setStatus({ kind: "error", message });
+    focusFieldRef.current = FIELD_ORDER.find((field) => next[field]) ?? null;
+  }
+
+  async function submit() {
+    const content = JSON.stringify(values);
+    if (submissionRef.current?.content !== content) submissionRef.current = { id: createSubmissionId(), content };
+    const response = await fetch("/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...values, submissionId: submissionRef.current.id, captchaToken: captcha.captchaToken }),
+    });
+    const body = await response.json() as { success?: boolean; message?: string; data?: { message?: string } };
+    if (response.ok && body.success && body.data?.message) {
+      setStatus({ kind: "success", message: body.data.message });
+      return;
+    }
+    captcha.resetCaptcha();
+    const message = body.message || GENERIC_FAILURE;
+    if (response.status === 409) showFieldErrors({ typeId: message }, message);
+    else setStatus({ kind: "error", message });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submittingRef.current) return;
+    const validation = validateContactInput(values);
+    if (Object.keys(validation.errors).length > 0) return showFieldErrors(validation.errors, "請確認標示的欄位後再送出。");
+    setErrors({});
+    if (!captcha.captchaToken) return setStatus({ kind: "error", message: "請完成驗證後再送出。" });
+
+    submittingRef.current = true;
+    setStatus({ kind: "submitting" });
+    try {
+      await submit();
+    } catch {
+      captcha.resetCaptcha();
+      setStatus({ kind: "error", message: GENERIC_FAILURE });
+    } finally {
+      submittingRef.current = false;
+    }
+  }
+
+  const statusText = status.kind === "submitting" ? "送出中，請稍候。" : status.kind === "idle" ? "" : status.message;
+
+  return (
+    <div className="space-y-4">
+      {status.kind !== "success" && (
+        <form ref={formRef} className="space-y-4" onSubmit={handleSubmit} noValidate>
+          <Field id={fieldId("name")} label="稱呼" error={errors.name}>
+            <input {...control("name")} type="text" autoComplete="name" maxLength={INQUIRY_LIMITS.name} required
+              value={values.name} onChange={(event) => update("name", event.target.value)} className={inputClass} />
+          </Field>
+          <Field id={fieldId("email")} label="Email" error={errors.email}>
+            <input {...control("email")} type="email" autoComplete="email" maxLength={INQUIRY_LIMITS.email} required
+              value={values.email} onChange={(event) => update("email", event.target.value)} className={inputClass} />
+          </Field>
+          <Field id={fieldId("typeId")} label="邀約類型" error={errors.typeId} hint={hint}>
+            <select {...control("typeId")} aria-describedby={describedBy("typeId", Boolean(hint))} required
+              value={values.typeId} onChange={(event) => update("typeId", event.target.value)} className={inputClass}>
+              <option value="">請選擇</option>
+              {types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+            </select>
+          </Field>
+          <Field id={fieldId("message")} label="內容" error={errors.message}>
+            <textarea {...control("message")} rows={7} maxLength={INQUIRY_LIMITS.message} required
+              value={values.message} onChange={(event) => update("message", event.target.value)} className={inputClass} />
+          </Field>
+
+          <p className="text-sm leading-6 text-base-300 dark:text-base-600">
+            本站收集稱呼、Email、邀約類型與內容，只用於回覆這次合作聯絡，由本站管理者處理；送出時以 Google reCAPTCHA
+            防止自動送出。資料保存 {INQUIRY_RETENTION_DAYS} 天後永久清除，詳見
+            <Link href="/privacy" className="underline underline-offset-4">隱私權說明</Link>。
+          </p>
+          <div className="space-y-1.5">
+            <label className="flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">
+              <input {...control("consent")} type="checkbox" className="h-4 w-4" checked={values.consent}
+                onChange={(event) => update("consent", event.target.checked)} />
+              我同意本站依上述說明處理我的聯絡資料
+            </label>
+            {errors.consent && <p id={`${fieldId("consent")}-error`} className={errorClass}>{errors.consent}</p>}
+          </div>
+
+          <RecaptchaField captcha={captcha} disabled={!hydrated} failureHint="也可以改用下方的其他聯絡方式。" />
+
+          <button type="submit" disabled={!hydrated} aria-disabled={status.kind === "submitting" || undefined}
+            className="min-h-11 w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:opacity-60 dark:bg-amber-500 dark:text-stone-900 sm:w-auto sm:px-8">
+            {status.kind === "submitting" ? "送出中..." : "送出"}
+          </button>
+        </form>
+      )}
+      <p ref={statusRef} role="status" aria-live="polite" tabIndex={-1}
+        className={`whitespace-pre-line text-sm font-semibold ${status.kind === "success" ? "text-teal-700 dark:text-teal-400" : status.kind === "error" ? "text-rose-600 dark:text-rose-400" : "text-base-300 dark:text-base-600"}`}>
+        {statusText}
+      </p>
+    </div>
+  );
+}

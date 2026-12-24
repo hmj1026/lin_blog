@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 test("後台發布實戰案例後只列於案例頁，文章網址轉到案例內頁", async ({ page }) => {
@@ -30,6 +30,6 @@ test("後台發布實戰案例後只列於案例頁，文章網址轉到案例�
     await expect(page).toHaveURL(new RegExp(`/cases/${slug}$`));
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
   } finally {
-    await page.request.delete(`/api/posts/${data.id}`);
+    await page.request.delete(`/api/posts/${data.id}`, { headers: SAME_ORIGIN });
   }
 });

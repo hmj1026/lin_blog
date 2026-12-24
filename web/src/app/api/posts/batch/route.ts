@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { handleApiError, jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { readJsonObject } from "@/lib/server/read-json";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
-    const authError = await requirePermission("posts:write");
+    const authError = await requireAdminMutation(request, "posts:write");
     if (authError) return authError;
 
     const body = await readJsonObject(request);

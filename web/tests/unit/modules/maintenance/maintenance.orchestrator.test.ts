@@ -15,13 +15,29 @@ describe("maintenance orchestrator", () => {
   const purgeExpiredPending = vi.fn(async () => 4);
   const clearExpiredCredentials = vi.fn(async () => 5);
   const warn = vi.fn();
+  const purgeExpiredInquiries = vi.fn(async () => 0);
   const newsletterJobs = {
+    purgeExpiredInquiries,
     purgeNewsletterDeliveryMetadata: async () => 0,
     purgeNewsletterPreviews: async () => 0,
     dispatchNewsletter: async () => ({ accepted: 0 }),
   };
 
   beforeEach(() => vi.clearAllMocks());
+
+  it("以同一時鐘清除到期聯絡；清除失敗不影響其他工作", async () => {
+    const deps = { ...newsletterJobs, publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials, now: () => now, warn };
+    expect((await createMaintenanceOrchestrator(deps).run()).failedJobs).toEqual([]);
+    expect(purgeExpiredInquiries).toHaveBeenCalledWith(now);
+
+    purgeExpiredInquiries.mockRejectedValueOnce(new Error("visitor@example.test"));
+    const result = await createMaintenanceOrchestrator(deps).run();
+
+    expect(result.failedJobs).toEqual(["inquiry-retention"]);
+    expect(result.counts).toMatchObject({ published: 2, auditPurged: 3, pendingPurged: 4, credentialsCleared: 5 });
+    expect(warn).toHaveBeenCalledWith("maintenance.job_failure", { job: "inquiry-retention" });
+    expect(JSON.stringify([result, warn.mock.calls])).not.toContain("visitor@example.test");
+  });
 
   it("isolates preview cleanup failures from publishing", async () => {
     const result = await createMaintenanceOrchestrator({ ...newsletterJobs, publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,

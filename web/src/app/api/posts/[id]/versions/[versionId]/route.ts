@@ -1,5 +1,6 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { getSession } from "@/lib/auth";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -37,7 +38,7 @@ export async function GET(request: Request, context: RouteContext) {
  * POST /api/posts/[id]/versions/[versionId]/restore - 還原到指定版本
  */
 export async function POST(request: Request, context: RouteContext) {
-  const authError = await requirePermission("posts:write");
+  const authError = await requireAdminMutation(request, "posts:write");
   if (authError) return authError;
 
   const session = await getSession();

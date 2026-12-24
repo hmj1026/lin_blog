@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 test.describe("文章管理列表", () => {
@@ -100,6 +101,7 @@ test.describe("編輯文章流程", () => {
     const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
     const title = `E2E Edit Fixture ${runId}`;
     const createResponse = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug: `e2e-edit-fixture-${runId}`,
         title,
@@ -155,13 +157,12 @@ test("拒絕路徑代稱，修正舊文章後可直接開啟 sitemap 與 RSS 連
   };
   try {
     for (const resource of ["posts", "categories", "tags"]) {
-      const response = await page.request.post(`/api/${resource}`, { data: { ...data, name: data.title } });
+      const response = await page.request.post(`/api/${resource}`, { headers: SAME_ORIGIN, data: { ...data, name: data.title } });
       expect(response.status()).toBe(400);
       expect((await response.json()).message).toContain("網址代稱");
     }
-    // page.request 不會自動帶 Origin，匯入端點要求同源
     const imported = await page.request.post("/api/posts/import", {
-      headers: { origin: "http://localhost:3000" }, data: { posts: [data] },
+      headers: SAME_ORIGIN, data: { posts: [data] },
     });
     expect((await imported.json()).data.errors[0]).toContain("網址代稱");
     // 模擬驗證上線前已存在的異常文章。
@@ -184,7 +185,7 @@ test("拒絕路徑代稱，修正舊文章後可直接開啟 sitemap 與 RSS 連
         expect(await article.text()).toContain(data.title);
       }
     } finally {
-      await page.request.delete(`/api/posts/${post.id}`);
+      await page.request.delete(`/api/posts/${post.id}`, { headers: SAME_ORIGIN });
     }
   } finally {
     await db.$disconnect();

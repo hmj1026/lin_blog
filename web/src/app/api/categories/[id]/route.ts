@@ -4,6 +4,7 @@ import { categorySchema } from "@/lib/validations/category.schema";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { findHomepageReferences } from "@/lib/server/category-usage";
@@ -27,7 +28,7 @@ export async function GET(_request: Request, context: Context) {
 }
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requirePermission("categories:manage");
+  const authError = await requireAdminMutation(request, "categories:manage");
   if (authError) return authError;
 
   try {
@@ -45,8 +46,8 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const authError = await requirePermission("categories:manage");
+export async function DELETE(request: Request, context: Context) {
+  const authError = await requireAdminMutation(request, "categories:manage");
   if (authError) return authError;
 
   try {

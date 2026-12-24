@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404", async ({ page }) => {
@@ -25,11 +25,11 @@ test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404"
       await editor.getByRole("button", { name: "儲存", exact: true }).click();
       await expect(editor.getByText("已儲存")).toBeVisible();
 
-      await gotoSettled(page, "/admin/settings");
+      await gotoSettled(page, "/admin/inquiries/settings");
       await page.getByLabel("聯絡頁標題").fill(title);
       await page.getByLabel("發布聯絡我頁面").setChecked(published);
-      await page.getByRole("button", { name: "儲存變更" }).click();
-      await expect(page.getByText(/上次儲存/)).toBeVisible();
+      await page.getByRole("button", { name: "儲存設定" }).click();
+      await expect(page.getByText("已儲存", { exact: true })).toBeVisible();
 
       for (const path of ["/collaboration", "/contact"]) {
         const response = await page.goto(path);
@@ -39,8 +39,8 @@ test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404"
     }
   } finally {
     const restored = await Promise.all([
-      page.request.put(collaboration, { data: original }),
-      page.request.put(settings, { data: { showContact, contactTitle } }),
+      page.request.put(collaboration, { headers: SAME_ORIGIN, data: original }),
+      page.request.put(settings, { headers: SAME_ORIGIN, data:{ showContact, contactTitle } }),
     ]);
     for (const response of restored) expect(response.ok()).toBeTruthy();
   }

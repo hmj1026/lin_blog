@@ -1,6 +1,7 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { StatsCard } from "@/components/admin/stats-card";
-import { postsQueries, securityAdminQueries, analyticsQueries } from "@/lib/server-queries";
+import { postsQueries, securityAdminQueries, analyticsQueries, inquiryQueries } from "@/lib/server-queries";
+import { DashboardInquiries } from "@/components/admin/dashboard-inquiries";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
 import { DashboardWorkSummary } from "@/components/admin/dashboard-work-summary";
 import { getSession } from "@/lib/auth";
@@ -18,7 +19,8 @@ export default async function AdminDashboardPage() {
   const canManageUsers = sessionHasPermission(session, "users:manage");
   const canViewAnalytics = sessionHasPermission(session, "analytics:view");
   const listParams = { query: undefined, categoryId: undefined, tagId: undefined, featured: undefined, deleted: false, sort: "updated-desc" as const, page: 1, pageSize: 5 };
-  const [postCount, categoryCount, tagCount, userCount, viewCount7d, drafts, scheduled, recent, analytics] = await Promise.all([
+  const [unread, postCount, categoryCount, tagCount, userCount, viewCount7d, drafts, scheduled, recent, analytics] = await Promise.all([
+    sessionHasPermission(session, "admin:access") && sessionHasPermission(session, "inquiries:manage") ? inquiryQueries.unreadSummary() : Promise.resolve(null),
     canManagePosts ? postsQueries.countActivePosts() : Promise.resolve(null),
     canManageCategories ? postsQueries.countActiveCategories() : Promise.resolve(null),
     canManageTags ? postsQueries.countActiveTags() : Promise.resolve(null),
@@ -66,6 +68,7 @@ export default async function AdminDashboardPage() {
           ))}
         </div>
       ) : null}
+      {unread ? <DashboardInquiries {...unread} /> : null}
       {canManagePosts ? (
         <DashboardWorkSummary
           drafts={{ total: drafts?.pagination.total ?? 0, items: drafts?.data.map((item) => ({ id: item.id, title: item.title })) ?? [] }}

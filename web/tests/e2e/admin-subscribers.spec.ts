@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { loginAsAdmin, login } from "./helpers/auth";
+import { loginAsAdmin, login, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { capturedNewsletterToken } from "./helpers/newsletter-mail";
 import { DEFERRED_NOTICE_VERSION } from "../../src/modules/newsletter/domain/request-policy";
@@ -74,7 +74,8 @@ test.describe("admin-subscribers", () => {
     const editorRoleId = await findRoleId(page.request, "EDITOR");
     editorEmail = `e2e-subscribers-editor-${runId}@example.com`;
     const createRes = await page.request.post("/api/users", {
-      data: { email: editorEmail, password: editorPassword, name: "E2E Editor", roleId: editorRoleId },
+      headers: SAME_ORIGIN,
+      data:{ email: editorEmail, password: editorPassword, name: "E2E Editor", roleId: editorRoleId },
     });
     expect(createRes.ok(), `建立 EDITOR 測試帳號失敗：${createRes.status()}`).toBeTruthy();
     const created = await createRes.json();
@@ -91,7 +92,7 @@ test.describe("admin-subscribers", () => {
       const context = await browser.newContext();
       const page = await context.newPage();
       await loginAsAdmin(page);
-      await page.request.delete(`/api/users/${editorUserId}`);
+      await page.request.delete(`/api/users/${editorUserId}`, { headers: SAME_ORIGIN });
       await context.close();
     }
   });

@@ -4,6 +4,7 @@ import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema"
 import { postsQueries } from "@/lib/server-queries";
 import { isReadablePost, isVisibleCategory, postsUseCases } from "@/modules/posts";
 import { getSession } from "@/lib/auth";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -28,7 +29,7 @@ export async function GET(_req: Request, context: Context) {
 }
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requirePermission("posts:write");
+  const authError = await requireAdminMutation(request, "posts:write");
   if (authError) return authError;
 
   try {
@@ -55,7 +56,7 @@ export async function PUT(request: Request, context: Context) {
 }
 
 export async function PATCH(request: Request, context: Context) {
-  const authError = await requirePermission("posts:write");
+  const authError = await requireAdminMutation(request, "posts:write");
   if (authError) return authError;
 
   try {
@@ -90,8 +91,8 @@ export async function PATCH(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_req: Request, context: Context) {
-  const authError = await requirePermission("posts:write");
+export async function DELETE(request: Request, context: Context) {
+  const authError = await requireAdminMutation(request, "posts:write");
   if (authError) return authError;
 
   try {

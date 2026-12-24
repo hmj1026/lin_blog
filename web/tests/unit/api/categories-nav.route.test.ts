@@ -6,6 +6,7 @@ import { GET as getNav } from "@/app/api/nav/route";
 import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-utils";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
+import { Request } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),

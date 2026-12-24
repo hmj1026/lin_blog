@@ -17,6 +17,8 @@ const ALLOWED_KEYS = new Set([
   "scope",
   "referenceCount",
   "referenceIds",
+  "filterStatus",
+  "filterTypeId",
 ]);
 
 // 站點設定與 About 的欄位名皆為非敏感識別字（值不會進 changedFields），
@@ -39,6 +41,16 @@ const ALLOWED_CHANGED_FIELDS = new Set([
   "visibility",
   "navigation",
   "metadata",
+  // 合作聯絡與邀約類型的欄位名；只記錄有異動，不含內容。
+  "note",
+  "slug",
+  "hint",
+  "enabled",
+  "sortOrder",
+  "showContactForm",
+  "contactSuccessMessage",
+  "inquiryNotifyEnabled",
+  "inquiryNotifyEmail",
   "altText",
   "caption",
   ...SITE_SETTING_FIELD_KEYS,

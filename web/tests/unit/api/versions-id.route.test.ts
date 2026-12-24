@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, POST } from "@/app/api/posts/[id]/versions/[versionId]/route";
+import { Request } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
