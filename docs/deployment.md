@@ -441,7 +441,7 @@ BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
    docker-compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT slug FROM \"Category\" WHERE purpose = '\''HIDDEN'\'';"'
    ```
 
-舊代稱紀錄表 `SlugHistory` 保留即可，舊版程式不讀取。退版期間沒有 301 轉址，改掉的代稱也不會記錄。
+舊代稱紀錄表 `SlugHistory` 保留即可，舊版程式不讀取。退版期間沒有 301 轉址，改掉的代稱也不會記錄；再升版後，退版前留下的舊紀錄可能不準。
 
 ---
 

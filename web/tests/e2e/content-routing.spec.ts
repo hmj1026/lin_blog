@@ -60,6 +60,26 @@ test("文章改代稱後舊網址立即 301，改回後正常顯示", async ({ p
   }
 });
 
+test("目的內容改為草稿或刪除後，舊網址回應 404", async ({ page }) => {
+  const data = fixtures(page.request);
+  const key = Date.now();
+  const [before, after] = [`gone-${key}`, `gone-new-${key}`];
+  try {
+    const id = await data.create("/api/posts", postData(before, `下架文章${key}`));
+    await data.update(`/api/posts/${id}`, postData(after, `下架文章${key}`));
+    expect((await open(page.request, `/blog/${before}`)).status).toBe(301);
+
+    await data.update(`/api/posts/${id}`, { ...postData(after, `下架文章${key}`), status: "DRAFT" });
+    expect(await open(page.request, `/blog/${before}`)).toMatchObject({ status: 404, location: null });
+
+    await data.update(`/api/posts/${id}`, postData(after, `下架文章${key}`));
+    expect((await page.request.delete(`/api/posts/${id}`)).ok()).toBeTruthy();
+    expect(await open(page.request, `/blog/${before}`)).toMatchObject({ status: 404, location: null });
+  } finally {
+    await data.dispose();
+  }
+});
+
 test("生活分類列在 /life，改為隱藏後分類網址 404 而文章仍可閱讀", async ({ page }) => {
   const data = fixtures(page.request);
   const key = Date.now();
