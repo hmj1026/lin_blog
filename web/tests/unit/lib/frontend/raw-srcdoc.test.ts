@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, it, expect } from "vitest";
 import {
   buildRawPostSrcDoc,
@@ -52,6 +53,20 @@ describe("buildRawPostSrcDoc", () => {
     expect(srcDoc).toContain(
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">grid content</div>'
     );
+  });
+
+  it("CSP 位於使用者內容之前，只允許與雜湊相符的系統指令碼", () => {
+    const srcDoc = buildRawPostSrcDoc("<p>content</p>");
+    const [, policy] = srcDoc.match(/<head>\n<meta http-equiv="Content-Security-Policy" content="([^"]+)"/) ?? [];
+    const script = srcDoc.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+    const hash = createHash("sha256").update(script).digest("base64");
+
+    expect(policy).toBe(`script-src 'sha256-${hash}'; object-src 'none'; base-uri 'none'`);
+  });
+
+  it("系統指令碼不隨內容改變", () => {
+    const scriptOf = (html: string) => buildRawPostSrcDoc(html).split("\n<script>")[1];
+    expect(scriptOf("<p>甲</p>")).toBe(scriptOf("<h2>乙</h2>"));
   });
 
   it("embeds the raw html body content verbatim", () => {
