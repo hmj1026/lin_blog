@@ -34,7 +34,9 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const categoryRow = await findPublicCategory(decoded);
   if (!categoryRow) return notFound();
 
-  const filteredRaw = await postsQueries.listPublishedPosts({ categorySlug: decoded });
+  // 同時屬於生活分類的文章視為生活文章，專業分類頁不列
+  const purpose = categoryRow.purpose === "PROFESSIONAL" ? ({ purpose: "PROFESSIONAL" } as const) : {};
+  const filteredRaw = await postsQueries.listPublishedPosts({ categorySlug: decoded, ...purpose });
   const settings = await siteSettingsQueries.getDefault();
   const filtered = filteredRaw.map((post) => toFrontendPost(post, settings));
 

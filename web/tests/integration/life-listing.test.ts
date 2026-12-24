@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import BlogPage from "@/app/(frontend)/blog/page";
+import CategoryPage from "@/app/(frontend)/category/[category]/page";
 import { GET as getFeed } from "@/app/feed.xml/route";
 import { proxy } from "@/proxy";
 import { discoveryUseCases } from "@/modules/discovery";
@@ -64,6 +65,14 @@ describe("文章總覽排除生活文章", () => {
     const found = await discoveryUseCases.searchPublicPosts({ query: "life-only" });
     expect(found.kind === "results" && found.total).toBe(1);
     expect(await (await getFeed()).text()).toContain("標題-life-only");
+  });
+});
+
+describe("專業分類頁", () => {
+  it("不列出雙用途文章", async () => {
+    const html = renderToStaticMarkup(await CategoryPage({ params: Promise.resolve({ category: "work" }) }));
+    expect(html).toContain("標題-work-1<");
+    expect(html).not.toContain("標題-both");
   });
 });
 

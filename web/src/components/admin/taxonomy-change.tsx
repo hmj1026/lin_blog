@@ -1,4 +1,4 @@
-/** 分類與標籤後台共用的代稱變更提示與使用量檢查（顯示在確認視窗的段落內）。 */
+/** 後台共用的代稱變更提示與使用量檢查（放在段落內）。 */
 
 /** 變更前後的網址；網址以可讀的文字呈現。 */
 export function SlugChangeNotice({ from, to, redirects = true }: { from: string; to: string; redirects?: boolean }) {
