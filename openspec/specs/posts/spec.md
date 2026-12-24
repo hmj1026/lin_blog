@@ -6,15 +6,19 @@
 ## Requirements
 
 ### Requirement: Post Version Storage
-The system SHALL automatically save a version when a post is updated. Each version SHALL preserve the content and the raw HTML presentation settings that determine how that content is edited and rendered.
+The system SHALL automatically save a version when a post is updated. Each version SHALL preserve the content, the raw HTML presentation settings that determine how that content is edited and rendered, and the post's cover image, reading time, featured flag, SEO fields, categories, and tags.
 
 #### Scenario: Auto-save version on update
-- **WHEN** a post content, title, `allowRawHtml`, or `showRawHtmlToc` value is updated
+- **WHEN** a post content, title, excerpt, cover image, reading time, featured flag, SEO field, category, tag, `allowRawHtml`, or `showRawHtmlToc` value is updated
 - **THEN** the previous version SHALL be saved to the PostVersion table before the update
 
 #### Scenario: Version metadata
 - **WHEN** a version is saved
-- **THEN** it SHALL include title, content, excerpt, `allowRawHtml`, `showRawHtmlToc`, createdAt, and editor info
+- **THEN** it SHALL include title, content, excerpt, `allowRawHtml`, `showRawHtmlToc`, cover image, reading time, featured flag, SEO fields, categories, tags, the slug at that time, createdAt, and editor info
+
+#### Scenario: Import overwrite keeps the previous version
+- **WHEN** an import overwrites an existing post
+- **THEN** the previous version SHALL be saved before the overwrite, attributed to the importing admin
 
 ### Requirement: Version History List
 The system SHALL display a list of versions for each post and SHALL provide enough version data to preview the content with the authoring and presentation settings active at that version.
@@ -29,15 +33,26 @@ The system SHALL display a list of versions for each post and SHALL provide enou
 - **AND** the preview SHALL use that version's `allowRawHtml` and `showRawHtmlToc` values
 
 ### Requirement: Version Restore
-The system SHALL allow restoring a post to a previous version, including the raw HTML authoring mode and system TOC preference stored with that version.
+The system SHALL allow restoring a post to a previous version, including the raw HTML authoring mode and system TOC preference stored with that version. Restore SHALL NOT change the slug, publication status, or publication time.
 
 #### Scenario: Restore to version
 - **WHEN** an admin selects restore on a version
 - **THEN** the post title, excerpt, content, `allowRawHtml`, and `showRawHtmlToc` SHALL be replaced with the version values
+- **AND** cover image, reading time, featured flag, SEO fields, categories, and tags SHALL be replaced when the version contains them
 
 #### Scenario: Restore creates new version
 - **WHEN** a post is restored
-- **THEN** the current title, excerpt, content, `allowRawHtml`, and `showRawHtmlToc` SHALL be saved as a new version before restore
+- **THEN** every versioned field of the current post SHALL be saved as a new version before restore
+
+#### Scenario: Restore a version saved before the expanded fields existed
+- **GIVEN** a version that does not contain the cover image, SEO, category, or tag fields
+- **WHEN** an admin restores that version
+- **THEN** those fields SHALL keep their current values
+- **AND** the UI SHALL tell the admin which fields the version does not contain
+
+#### Scenario: Version refers to deleted categories or tags
+- **WHEN** a version contains a category or tag that has since been deleted
+- **THEN** the restore SHALL skip that relation and report it, without restoring the category or tag
 
 ### Requirement: Post List Multi-select
 The system SHALL support selecting multiple posts in the admin post list.

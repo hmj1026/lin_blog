@@ -31,11 +31,11 @@ The system SHALL provide an authorized, paginated media library with upload, sea
 - **AND** it SHALL NOT ignore the filter and return uploads of all types
 
 ### Requirement: Media Deletion
-The system SHALL require an impact-aware confirmation before deleting media and SHALL prevent unsafe deletion of referenced files.
+The system SHALL require an impact-aware confirmation before deleting media and SHALL prevent unsafe deletion of referenced files. Deleted media SHALL keep its stored file and SHALL be restorable from a deleted-media view.
 
 #### Scenario: Delete unreferenced file
 - **WHEN** an authorized admin confirms deletion of an unreferenced media item
-- **THEN** the file and active media record SHALL be removed according to the configured storage policy
+- **THEN** the item SHALL leave the active media library and stop being publicly served, while its stored file SHALL be kept
 - **AND** the UI SHALL provide a clear result
 
 #### Scenario: Confirm deletion
@@ -45,6 +45,15 @@ The system SHALL require an impact-aware confirmation before deleting media and 
 #### Scenario: Referenced media cannot be deleted silently
 - **WHEN** a media item is referenced by a structured post or site-setting field
 - **THEN** the system SHALL block deletion or require an explicit supported replacement workflow
+
+#### Scenario: Restore deleted media
+- **GIVEN** a deleted media item whose stored file still exists
+- **WHEN** an authorized admin restores it
+- **THEN** the item SHALL reappear in the media library and its original URL SHALL work again
+
+#### Scenario: Stored file is missing
+- **WHEN** an admin restores a media item whose stored file no longer exists
+- **THEN** the system SHALL refuse and explain that the file is missing
 
 #### Scenario: Structured reference blocks deletion
 - **GIVEN** a file is still referenced by a high-certainty structured reference (e.g. an active post cover image)
