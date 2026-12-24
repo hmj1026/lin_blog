@@ -4,10 +4,17 @@ import Contact, { generateMetadata as contactMeta } from "@/app/(frontend)/conta
 import Collaboration, { generateMetadata as collaborationMeta } from "@/app/(frontend)/collaboration/page";
 import sitemap from "@/app/sitemap";
 
-const { settings, page, posts, error } = vi.hoisted(() => ({
+const { settings, page, posts, error, form } = vi.hoisted(() => ({
   settings: vi.fn(), page: vi.fn(), posts: vi.fn(), error: vi.fn(),
+  form: vi.fn(async () => ({ available: false, reasons: ["form-off"], types: [] as unknown[] })),
+}));
+vi.mock("@/components/contact/contact-form", () => ({
+  ContactForm: ({ types, typeParam }: { types: unknown[]; typeParam: string | null }) => (
+    <form data-testid="contact-form" data-types={types.length} data-type-param={typeParam ?? ""} />
+  ),
 }));
 vi.mock("@/lib/server-queries", () => ({
+  inquiryQueries: { getFormAvailability: form },
   siteSettingsQueries: { getDefault: settings },
   sitePagesQueries: { getCollaboration: page },
   postsQueries: { listPublishedForSitemap: posts },
@@ -15,8 +22,28 @@ vi.mock("@/lib/server-queries", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { error } }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("404"); } }));
 
+const contactPage = (type?: string | string[]) => Contact({ searchParams: Promise.resolve(type ? { type } : {}) });
+
+it("表單可用時顯示表單並帶入網址參數，Email 與社群作為備用", async () => {
+  settings.mockResolvedValue({ showContact: true, contactEmail: "a@example.org", showLine: true, lineUrl: "https://line.me/" });
+  form.mockResolvedValueOnce({ available: true, reasons: [], types: [{}, {}] });
+  render(await contactPage("lecture"));
+  expect(screen.getByTestId("contact-form")).toHaveAttribute("data-types", "2");
+  expect(screen.getByTestId("contact-form")).toHaveAttribute("data-type-param", "lecture");
+  expect(screen.getByRole("heading", { level: 2, name: "其他聯絡方式" })).toBeVisible();
+  expect(screen.getByText("a@example.org")).toHaveAttribute("href", "mailto:a@example.org");
+});
+
+it("表單不可用時退回 Email 與社群連結", async () => {
+  settings.mockResolvedValue({ showContact: true, contactEmail: "a@example.org" });
+  render(await contactPage(["project", "lecture"]));
+  expect(screen.queryByTestId("contact-form")).toBeNull();
+  expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(screen.getByText("a@example.org")).toBeVisible();
+});
+
 for (const [name, component, metadata, query] of [
-  ["聯絡我", Contact, contactMeta, settings],
+  ["合作聯絡", contactPage, contactMeta, settings],
   ["合作邀約", Collaboration, collaborationMeta, page],
 ] as const) {
   it(name + "未發布時回 404 且不洩漏草稿", async () => {
@@ -40,7 +67,7 @@ for (const [name, component, metadata, query] of [
 
 it("聯絡頁提供信箱和已啟用的社群連結", async () => {
   settings.mockResolvedValue({ showContact: true, contactTitle: "來信", contactDesc: "說明", contactEmail: "a@example.org", showLine: true, lineUrl: "https://line.me/" });
-  render(await Contact());
+  render(await contactPage());
   expect(screen.getByText("說明")).toBeVisible();
   expect(screen.getByText("a@example.org")).toHaveAttribute("href", "mailto:a@example.org");
   expect(screen.getByTitle("LINE")).toHaveAttribute("href", "https://line.me/");

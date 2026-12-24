@@ -13,6 +13,16 @@ vi.mock("next/script", () => ({
 describe("AnalyticsProvider", () => {
   beforeEach(() => {
     vi.resetModules();
+    delete window.__linBlogTracking;
+  });
+
+  it.each([["GA-TEST", true], [undefined, false]])("GA id 為 %s 時設下本站的追蹤標記：%s", async (gaId, marked) => {
+    vi.doMock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_GA_ID: gaId } }));
+    const { AnalyticsProvider } = await import("@/components/analytics-provider");
+
+    render(<AnalyticsProvider />);
+
+    expect(Boolean(window.__linBlogTracking)).toBe(marked);
   });
 
   it("renders analytics providers when ids are present", async () => {

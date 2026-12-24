@@ -15,6 +15,12 @@ export const IRREVERSIBLE_NOTICES = {
     `保存期限由 ${from} 天縮短為 ${to} 天，適用於之後寄信關閉時的新申請。到期仍未確認的申請會永久刪除，無法復原。`,
   auditRetention: (days: number) => `活動紀錄保存 ${days} 天，到期後永久刪除，無法復原。`,
   revisionLimit: (limit: number) => `每個項目保留最近 ${limit} 筆，更早的紀錄會永久移除。`,
+  inquiryRetention: (days: number) =>
+    `聯絡資料收件滿 ${days} 天後永久清除，無法復原；封存、刪除或還原都不會延長期限。`,
+  deleteInquiry: (lastDate: string) => `刪除後移入已刪除清單，可在 ${lastDate} 前還原；逾期後永久清除，無法復原。`,
+  exportInquiries: (days: number) =>
+    `匯出檔含聯絡者的個人資料，下載後無法收回，也不會在 ${days} 天後自動清除，請自行依期限刪除。`,
+  resendNotification: "信件寄出後無法收回；先前的通知若已送達，管理信箱會收到重複的信。",
 } as const;
 
 /** 以文字標明「無法復原」，不只依賴顏色。 */

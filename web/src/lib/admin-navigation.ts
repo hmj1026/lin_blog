@@ -16,7 +16,7 @@ export type AdminNavigationGroup = {
 type NavigationDefinition = AdminNavigationItem & {
   /** 多個權限代表具有任一項即顯示。 */
   permission: string | string[];
-  statusKey?: "about" | "collaboration";
+  statusKey?: "about";
 };
 
 const TAXONOMY_TABS = [
@@ -30,6 +30,20 @@ export function taxonomyTabs(permissions: string[]): Array<{ href: string; label
 }
 
 const TAXONOMY_PLACEHOLDER = "taxonomy";
+
+const INQUIRY_TABS = [
+  { href: "/admin/inquiries", label: "收件", permission: "inquiries:manage" },
+  { href: "/admin/inquiries/settings", label: "表單設定", permission: "settings:manage" },
+  { href: "/admin/inquiries/types", label: "邀約類型", permission: "settings:manage" },
+  { href: "/admin/collaboration", label: "合作邀約頁面", permission: "settings:manage" },
+];
+
+/** 「合作聯絡」底下依權限可切換的頁面。 */
+export function inquiryTabs(permissions: string[]): Array<{ href: string; label: string }> {
+  return INQUIRY_TABS.filter((tab) => permissions.includes(tab.permission)).map(({ href, label }) => ({ href, label }));
+}
+
+const INQUIRY_PLACEHOLDER = "inquiries";
 
 const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[] }> = [
   {
@@ -45,7 +59,7 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
       { href: TAXONOMY_PLACEHOLDER, label: "分類與標籤", permission: TAXONOMY_PLACEHOLDER },
       { href: "/admin/media", label: "媒體庫", permission: "uploads:write" },
       { href: "/admin/about", label: "關於我", permission: PAGE_DRAFT_PERMISSIONS, statusKey: "about" },
-      { href: "/admin/collaboration", label: "合作邀約", permission: "settings:manage", statusKey: "collaboration" },
+      { href: INQUIRY_PLACEHOLDER, label: "合作聯絡", permission: INQUIRY_PLACEHOLDER },
       { href: "/admin/subscribers", label: "訂閱者名單", permission: "subscribers:view" },
       { href: "/admin/appearance", label: "外觀與首頁", permission: PAGE_DRAFT_PERMISSIONS },
       { href: "/admin/settings", label: "站點設定", permission: "settings:manage" },
@@ -65,13 +79,11 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
 export function buildAdminNavigation({
   permissions,
   showAbout,
-  showCollaboration = false,
 }: {
   permissions: string[];
   showAbout: boolean;
-  showCollaboration?: boolean;
 }): AdminNavigationGroup[] {
-  const published = { about: showAbout, collaboration: showCollaboration };
+  const published = { about: showAbout };
   const permissionSet = new Set(permissions);
   const tabs = taxonomyTabs(permissions);
 
@@ -80,6 +92,13 @@ export function buildAdminNavigation({
       if (item.href === TAXONOMY_PLACEHOLDER) {
         return tabs.length > 0
           ? [{ href: tabs[0].href, label: item.label, activePaths: tabs.map((tab) => tab.href) }]
+          : [];
+      }
+      if (item.href === INQUIRY_PLACEHOLDER) {
+        // 單一入口連到第一個有權限的部分
+        const inquiries = inquiryTabs(permissions);
+        return inquiries.length > 0
+          ? [{ href: inquiries.some((tab) => tab.href === "/admin/inquiries") ? "/admin/inquiries" : "/admin/collaboration", label: item.label, activePaths: ["/admin/inquiries", "/admin/collaboration"] }]
           : [];
       }
       if (![item.permission].flat().some((key) => permissionSet.has(key))) return [];

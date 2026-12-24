@@ -16,7 +16,8 @@ export type MaintenanceJobName =
   | "newsletter-delivery"
   | "newsletter-preview-retention"
   | "newsletter-delivery-retention"
-  | "newsletter-credential-retention";
+  | "newsletter-credential-retention"
+  | "inquiry-retention";
 
 /** 單次維護結果；僅文章發布保留相容 DTO，其餘工作只公開 aggregate 與固定失敗代號。 */
 export type MaintenanceResult = Readonly<{
@@ -41,6 +42,8 @@ type MaintenanceDependencies = {
   purgeNewsletterDeliveryMetadata: (take: number) => Promise<number>;
   purgeNewsletterPreviews: () => Promise<number>;
   dispatchNewsletter: () => Promise<{ accepted: number }>;
+  /** 永久刪除到期的合作聯絡；清除時間由模組記錄，不列入回應的 counts。 */
+  purgeExpiredInquiries?: (now: Date) => Promise<number>;
   now: () => Date;
   warn: (event: string, context: { job: MaintenanceJobName }) => void;
 };
@@ -65,7 +68,7 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
     async run(): Promise<MaintenanceResult> {
       const current = deps.now();
 
-      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention] =
+      const [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention, inquiryRetention] =
         await Promise.all([
           runJob("scheduled-posts", () => deps.publishScheduledPosts(current), { count: 0, published: [] }),
           runJob("audit-retention", () => deps.purgeExpiredAuditEvents(current), 0),
@@ -74,9 +77,10 @@ export function createMaintenanceOrchestrator(deps: MaintenanceDependencies) {
           runJob("newsletter-delivery", async () => (await deps.dispatchNewsletter()).accepted, 0),
           runJob("newsletter-preview-retention", () => deps.purgeNewsletterPreviews(), 0),
           runJob("newsletter-delivery-retention", () => deps.purgeNewsletterDeliveryMetadata(MAINTENANCE_BATCH_SIZE), 0),
+          runJob("inquiry-retention", async () => deps.purgeExpiredInquiries?.(current) ?? 0, 0),
         ]);
 
-      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention];
+      const jobs = [scheduledPosts, auditRetention, pendingRetention, credentialRetention, delivery, previewRetention, deliveryRetention, inquiryRetention];
       return {
         published: scheduledPosts.value.published,
         counts: {

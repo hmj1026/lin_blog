@@ -28,6 +28,7 @@ const AUTHED_SPECS = [
   "admin-reversible.spec.ts",
   "admin-subscribers.spec.ts",
   "admin-visual.spec.ts",
+  "contact-inquiries.spec.ts",
   "content-routing.spec.ts",
   "media-picker.spec.ts",
   "upload-content.spec.ts",
@@ -120,6 +121,7 @@ export default defineConfig({
       // rerun cannot inherit a ten-minute window from a previous run.
       NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS: "5",
       NEWSLETTER_RATE_LIMIT_MAX: "5",
+      CONTACT_RATE_LIMIT_WINDOW_SECONDS: "5",
       // Discovery failure-isolation fault injection（server-only；見
       // src/lib/server/discovery-fault-injection.ts）：僅啟用 hook，實際注入
       // 仍須單一請求攜帶 e2e-discovery-fault=1 cookie 才觸發。

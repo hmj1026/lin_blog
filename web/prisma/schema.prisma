@@ -273,6 +273,11 @@ model SiteSetting {
   showContact       Boolean  @default(false)
   contactTitle      String?
   contactDesc       String?
+  // 合作聯絡表單。通知信箱不公開：不可加進 SiteSettingRecord
+  showContactForm       Boolean @default(false)
+  contactSuccessMessage String?
+  inquiryNotifyEnabled  Boolean @default(false)
+  inquiryNotifyEmail    String?
   // Social Platforms
   showFacebook      Boolean  @default(false)
   facebookUrl       String?
@@ -540,4 +545,70 @@ model SitePage {
   published      Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// 邀約類型。slug 是 /contact?type= 的參數，含已刪除的類型也不可重複
+model InquiryType {
+  id        String           @id @default(cuid())
+  slug      String           @unique
+  name      String
+  hint      String?
+  sortOrder Int              @default(0)
+  enabled   Boolean          @default(true)
+  deletedAt DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  inquiries ContactInquiry[]
+
+  @@index([deletedAt, sortOrder])
+}
+
+enum InquiryStatus {
+  UNREAD
+  READ
+  REPLIED
+  CLOSED
+  ARCHIVED
+}
+
+enum InquiryNotifyStatus {
+  DISABLED
+  SENT
+  FAILED
+}
+
+// 合作聯絡收件。含個資：不寫入日誌、稽核或 ContentRevision，expiresAt 到期後永久刪除
+model ContactInquiry {
+  id             String               @id @default(cuid())
+  // 瀏覽器產生的識別碼，唯一約束擋下重複送出
+  submissionId   String               @unique
+  type           InquiryType          @relation(fields: [typeId], references: [id])
+  typeId         String
+  // 送出當時的類型名稱
+  typeName       String
+  name           String
+  email          String
+  message        String
+  note           String?
+  status         InquiryStatus        @default(UNREAD)
+  consentVersion String
+  // null 代表尚未嘗試寄送通知
+  notifyStatus   InquiryNotifyStatus?
+  // 最近一次嘗試寄送通知的時間，供重寄冷卻
+  notifyAttemptedAt DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  expiresAt      DateTime
+  deletedAt      DateTime?
+
+  @@index([expiresAt])
+  @@index([deletedAt, status, createdAt])
+  @@index([deletedAt, createdAt])
+  @@index([typeId])
+}
+
+// 到期清除最近一次成功執行的時間
+model InquiryRetentionState {
+  id           String   @id
+  lastPurgedAt DateTime
 }

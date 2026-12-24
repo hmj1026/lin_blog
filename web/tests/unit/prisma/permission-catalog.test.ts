@@ -19,6 +19,11 @@ describe("permission catalog: subscribers:view", () => {
     expect(EDITOR_PERMISSION_KEYS).not.toContain("audit:view");
   });
 
+  it.each(["inquiries:manage", "exports:download"])("%s 只讓 ADMIN 預設取得", (key) => {
+    expect(PERMISSIONS.some((permission) => permission.key === key)).toBe(true);
+    expect(EDITOR_PERMISSION_KEYS).not.toContain(key);
+  });
+
   it("新安裝的 EDITOR 預設含分類、標籤與頁面草稿，但不能發布", () => {
     expect([...EDITOR_PERMISSION_KEYS].sort()).toEqual(
       ["admin:access", "analytics:view", "categories:manage", "pages:draft", "posts:write", "tags:manage", "uploads:write"]

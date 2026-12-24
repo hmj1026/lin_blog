@@ -4,6 +4,7 @@ import PrivacyPage, { generateMetadata } from "@/app/(frontend)/privacy/page";
 import { PRIVACY_NOTICE } from "@/content/privacy-notice";
 import { NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
 import { env } from "@/env";
+import { CONTACT_CONSENT_VERSION } from "@/modules/inquiries/client";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
 vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getDefault: vi.fn(async () => ({ siteName: "晴天" })), getNewsletterSettings: vi.fn(async () => ({ newsletterRetentionDays: 365 })) } }));
@@ -23,6 +24,19 @@ describe("Privacy page", () => {
     render(await PrivacyPage());
     expect(screen.getByText(/晴天 說明本站/)).toBeInTheDocument();
     expect(screen.getByText(/只提供 晴天 新文章摘要/)).toBeInTheDocument();
+  });
+
+  it("說明合作聯絡的收集欄位、用途、處理者、保存期限、聯絡方式與獨立同意", async () => {
+    render(await PrivacyPage());
+    const section = screen.getByRole("region", { name: "合作聯絡" });
+
+    for (const text of [
+      "稱呼", "Email", "邀約類型", "內容", "回覆", "本站管理者", "Google reCAPTCHA", "不寫入資料庫", "180 天",
+      "備份", "輪替週期", "Resend", "與 Newsletter 分開", CONTACT_CONSENT_VERSION,
+    ]) {
+      expect(section).toHaveTextContent(text);
+    }
+    expect(screen.getByRole("link", { name: "privacy@example.test" })).toBeInTheDocument();
   });
 
   it("設定讀取失敗仍顯示網域及保存政策提示", async () => {

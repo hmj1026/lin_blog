@@ -279,12 +279,12 @@ it("只有設定權限時可預覽文字與移除標誌，並說明上傳限制"
   expect(screen.queryByAltText("Test Site的品牌標誌")).toBeNull();
 });
 
-it("可取消發布聯絡頁並清空標題和說明", async () => {
+it("聯絡頁設定已移到合作聯絡，不再重複提供，儲存其他欄位不帶聯絡欄位", async () => {
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
   render(<SiteSettingsForm initialSettings={{ ...mockSettings, contactTitle: "聯絡", contactDesc: "來信" }} />);
-  await userEvent.click(screen.getByLabelText("發布聯絡我頁面"));
-  await userEvent.clear(screen.getByLabelText("聯絡頁標題"));
-  await userEvent.clear(screen.getByLabelText("聯絡頁說明"));
+  for (const label of ["發布聯絡我頁面", "聯絡頁標題", "聯絡頁說明"]) expect(screen.queryByLabelText(label)).toBeNull();
+  expect(screen.getByText(/聯絡頁的發布、標題與說明已移到「合作聯絡」/)).toBeVisible();
+  await userEvent.click(screen.getByLabelText("顯示「關於我」"));
   await userEvent.click(screen.getByRole("button", { name: "儲存變更" }));
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ showContact: false, contactTitle: "", contactDesc: "" });
+  expect(Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body))).toEqual(["showAbout"]);
 });
