@@ -24,6 +24,7 @@ function toSafeListItem(record: NewsletterSubscriptionListItem): NewsletterSubsc
     email: record.email,
     status: record.status,
     consentNoticeVersion: record.consentNoticeVersion,
+    placement: record.placement ?? null,
     createdAt: record.createdAt,
     requestedAt: record.requestedAt,
     confirmedAt: record.confirmedAt,

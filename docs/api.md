@@ -140,7 +140,7 @@
 - 每個項目保留最近 50 筆。密碼與寄信設定不會保存，還原也不會改變它們。
 - 還原會重新執行欄位驗證、媒體引用檢查與最後一位管理員保護。
 - 稽核紀錄 `revision.restored` 記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
-- 還原會改變訂閱區塊開關時，另需 `subscribers:configure`。
+- 還原會改變訂閱區塊的開關、標題、說明或確認信提示時，另需 `subscribers:configure`。
 - 項目已刪除、紀錄不存在或 `resource` 不支援時回 404；`MERGE` 紀錄須以 `undoMerge` 撤銷。
 
 ---
@@ -197,7 +197,7 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken,retentionDays?}`，可選保存上限為 30–365 整數且只能縮短伺服器政策；缺省時另以舊表單的 180 天為上限。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時，申請與寄送工作在同一交易保存；由 maintenance 統一寄送 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken,retentionDays?,placement?}`；`placement` 只接受 `FOOTER`、`ARTICLE`、`HOME`（表單位置，其他值回 `400`，不影響寄信資格）。可選保存上限為 30–365 整數且只能縮短伺服器政策；缺省時另以舊表單的 180 天為上限。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時，申請與寄送工作在同一交易保存；由 maintenance 統一寄送 | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/confirm` | body `{token,name?}`；持有效 confirmation token 明確確認，姓名只在此選填；有效重播維持成功 | Public |
 | POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；寄信就緒時泛化 `202`，只有目前 `CONFIRMED` 才原子排入短效管理信工作；收集或寄信關閉／未就緒回泛化 `503` | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/unsubscribe` | body `{token}`；持有效 management token 明確取消；不受招募開關或 Email provider availability 阻擋 | Public |
@@ -213,12 +213,13 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
+| GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO（識別碼、姓名、Email、狀態、同意版本、訂閱位置與時間；不含 CAPTCHA、來路、IP 或權杖）、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
+| POST | `/api/admin/subscribers/export` | JSON body `{status?,q?}`（`status` 預設 `CONFIRMED`；搜尋字串可能是 Email，不放網址）；串流 CSV（台北時間），欄位為 Email、姓名、狀態、同意版本、訂閱位置、申請／確認／取消時間。先寫入只含狀態條件與筆數的稽核紀錄，失敗時回 500 且不輸出；不認得的欄位或 `status` 回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `subscribers:view` 與 `exports:download` |
+| DELETE | `/api/admin/subscribers/[id]` | 永久刪除訂閱者個資；JSON body `{email,confirmedRequest?}`。需同源；Email 不符回 400，已取消者未確認回 400（`code: CONFIRMATION_REQUIRED`），找不到回 404，信件寄送中或鎖等待逾時回 409。稽核（操作者、訂閱識別碼、結果）與刪除同一交易寫入，寫入失敗回 500 且不刪除 | `subscribers:configure` |
+| GET | `/api/admin/subscribers/settings` | 讀取 `newsletterTitle`、`newsletterDesc`、`newsletterConfirmHint`、`showNewsletter`、`newsletterEmailEnabled`、`newsletterRetentionDays` 與日／月／補寄日本地預算；禁止共用快取 | `subscribers:view` |
+| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON，可更新訂閱區塊文案（標題 100、說明 500、確認信提示 200 字內，空字串清除）、兩個開關、30–365 天保存政策與正整數 `newsletterDailyLimit`／`newsletterMonthlyLimit`／`newsletterBackfillDailyLimit`；補寄日預算不得高於全站日預算；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
 
-| GET | `/api/admin/subscribers/settings` | 讀取 `showNewsletter`、`newsletterEmailEnabled`、`newsletterRetentionDays` 與日／月／補寄日本地預算；禁止共用快取 | `subscribers:view` |
-| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON，可更新兩個開關、30–365 天保存政策與正整數 `newsletterDailyLimit`／`newsletterMonthlyLimit`／`newsletterBackfillDailyLimit`；補寄日預算不得高於全站日預算；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
-
-寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
+寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter`、`newsletterTitle`、`newsletterDesc`、`newsletterConfirmHint` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
 延後新申請保存伺服器輪次、來源、聲明版本、當時保存天數政策快照與絕對期限；同輪重送不延長期限，一般線上維持 30 天，legacy 於寄信就緒後才起算 30 天；confirmation 工作第一次可能被 provider 接受後另以 30 天為上限，與原期限取較早者。成功以實際接受時間為準；UNKNOWN 或 lease 到期以該 logical job 的最早 attempt 時間保守計算，且不代表已確認或已送達。切換開關、填 key 或重啟不自動補寄。
 
 後台頁另顯示寄送工作 aggregate（待寄、處理中、provider 已接受、失敗、結果不明、略過／到期）與最近 worker 完成時間。暫時錯誤由 #63 依固定退避有限重試；結果不明或不符合安全條件的工作必須由管理員逐筆核對。

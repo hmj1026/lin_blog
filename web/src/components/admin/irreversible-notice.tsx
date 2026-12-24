@@ -20,6 +20,9 @@ export const IRREVERSIBLE_NOTICES = {
   deleteInquiry: (lastDate: string) => `刪除後移入已刪除清單，可在 ${lastDate} 前還原；逾期後永久清除，無法復原。`,
   exportInquiries: (days: number) =>
     `匯出檔含聯絡者的個人資料，下載後無法收回，也不會在 ${days} 天後自動清除，請自行依期限刪除。`,
+  exportSubscribers: "匯出檔含訂閱者的個人資料，下載後無法收回，且不受網站保存期限控制，請自行妥善保管與刪除。",
+  eraseSubscriber:
+    "永久刪除後無法還原，訂閱資料與相關寄送工作一併移除，原有的確認與管理連結失效。資料庫備份中的副本依備份輪替週期清除。",
   resendNotification: "信件寄出後無法收回；先前的通知若已送達，管理信箱會收到重複的信。",
 } as const;
 

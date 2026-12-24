@@ -23,7 +23,7 @@
 | 工作台 | 媒體庫 | `/admin/media` | `uploads:write` |
 | 工作台 | 關於我 | `/admin/about` | `settings:manage` 或 `pages:draft` |
 | 工作台 | 合作聯絡 | `/admin/inquiries`、`/admin/collaboration` | `inquiries:manage` 或 `settings:manage`；入口連到有權限的部分 |
-| 工作台 | 訂閱者名單 | `/admin/subscribers` | `subscribers:view` |
+| 工作台 | 電子報 | `/admin/subscribers` | `subscribers:view` |
 | 工作台 | 外觀與首頁 | `/admin/appearance` | `settings:manage` 或 `pages:draft`；切換版型需 `settings:manage` |
 | 工作台 | 站點設定 | `/admin/settings` | `settings:manage` |
 | 系統管理 | 使用者 | `/admin/users` | `users:manage` |
@@ -93,9 +93,25 @@
 - 刪除後網址無法開啟，但原檔仍保留；從「已刪除的媒體」復原後，原網址可再次開啟。
 - 「文章內文引用未檢查」警語只適用無法可靠解析的舊資料；先人工確認再處理，不要繞過阻擋。
 
-### 訂閱者名單
+### 電子報
 
-- 可搜尋、分頁與複製單筆 Email。不提供批次複製、匯出與文章通知群發，以維持個資暴露邊界。
+- 訂閱區塊的開關、標題、說明與確認信提示只在這一頁編輯，站點設定不再提供。
+  - 標題留空時顯示「訂閱電子報」；說明顯示在固定的「最多每週一次」說明之前，留空時不顯示。
+  - 確認信提示只在寄信可用時，接在申請送出後的訊息之後。
+- 名單顯示狀態、時間、同意版本與訂閱位置（頁尾、文章頁、首頁區塊）。本功能上線前的申請顯示「未記錄」。
+- 可搜尋、分頁與複製單筆 Email。不提供批次複製與文章通知群發，也不能新增、匯入訂閱者或把已取消者改回已訂閱。
+- 匯出 CSV 需 `subscribers:view` 與 `exports:download`，依目前的狀態與搜尋條件；欄位為 Email、姓名、狀態、同意版本、訂閱位置與申請、確認、取消時間。下載後無法收回，也不受網站保存期限控制。稽核紀錄記載操作者、狀態條件與筆數。
+- 永久刪除需 `subscribers:configure`，只用於當事人提出刪除要求：
+  - 須輸入該筆 Email；已取消者另須勾選「當事人已提出刪除要求」，避免把防止誤寄的取消紀錄清掉。
+  - 訂閱資料、寄送工作與補寄名單一併移除，原有連結失效，無法還原，也沒有變更紀錄。
+  - 刪除與稽核紀錄在同一交易寫入；稽核寫不進去就不刪除。
+  - **不涵蓋**以下資料，須另行處理：
+    - 同一人的合作聯絡資料（在「合作聯絡」另行刪除，或等收件滿 180 天清除）。
+    - 寄信服務商（Resend）保存的寄送紀錄。
+    - 資料庫備份中的副本，依備份輪替週期清除；還原備份後須[重做刪除](runbooks/newsletter-consent-lifecycle.md#還原備份後重做個資刪除)。
+    - 已下載的匯出 CSV。
+  - 該筆有信件正在寄送，或有其他作業正在處理時會拒絕，請稍後再試。
+  - 刪除後同一 Email 可以重新申請，並須重新確認。
 - 寄信服務設定需 `subscribers:configure`；寄測試信、核對與補寄訂閱確認信需 `subscribers:send`。操作步驟見 [電子報 Runbook](runbooks/newsletter-consent-lifecycle.md)。
 
 ### 合作聯絡
@@ -207,11 +223,11 @@
 | `settings:manage` | 站點設定、外觀、關於我、合作邀約；發布首頁與關於我 | ✓ | — |
 | `pages:draft` | 首頁與關於我的草稿：編輯、預覽、捨棄、檢視變更紀錄與還原到草稿 | ✓ | ✓ |
 | `subscribers:view` | 訂閱者名單與單筆 Email 複製 | ✓ | — |
-| `subscribers:configure` | 寄信服務設定 | ✓ | — |
+| `subscribers:configure` | 訂閱區塊、寄信服務設定與訂閱者個資永久刪除 | ✓ | — |
 | `subscribers:send` | 測試信與訂閱確認信補寄 | ✓ | — |
 | `audit:view` | 管理活動紀錄 | ✓ | — |
 | `inquiries:manage` | 檢視與處理合作聯絡 | ✓ | — |
-| `exports:download` | 下載匯出檔（合作聯絡另需 `inquiries:manage`） | ✓ | — |
+| `exports:download` | 下載匯出檔（合作聯絡另需 `inquiries:manage`，訂閱者名單另需 `subscribers:view`） | ✓ | — |
 
 `READER` 角色預設沒有任何權限。表中 EDITOR 欄是新安裝的預設值；升級既有網站只會把 `pages:draft`、`inquiries:manage` 與 `exports:download` 授予 ADMIN，EDITOR 的權限不變，需要時在「角色權限」自行授予。
 
@@ -272,5 +288,7 @@
 | 合作聯絡收件滿 180 天 | 永久刪除，包含內部備註 |
 | 下載合作聯絡匯出檔、重寄聯絡通知 | 檔案與信件無法收回；匯出檔不會自動清除 |
 | 未確認的訂閱申請到期 | 姓名與 Email 永久刪除。寄信開啟時的新申請保存 30 天；寄信關閉時最長保存「延後申請保存天數」 |
+| 永久刪除訂閱者個資 | 訂閱資料、寄送工作與補寄名單一併移除，原有連結失效 |
+| 下載訂閱者名單匯出檔 | 檔案無法收回，不受網站保存期限控制 |
 | 縮短申請保存天數 | 可改回，但期間提出的申請沿用提出時的期限 |
 | 活動紀錄滿 365 天 | 永久刪除 |

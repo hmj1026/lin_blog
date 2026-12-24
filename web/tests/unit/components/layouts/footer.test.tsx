@@ -6,7 +6,7 @@ import { HOMEPAGE_LAYOUTS } from "@/modules/site-appearance/domain";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
-vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: () => <form aria-label="訂閱" /> }));
+vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: ({ placement }: { placement?: string }) => <form aria-label="訂閱" data-placement={placement} /> }));
 vi.mock("@/lib/server-queries", () => ({ postsQueries: {}, siteSettingsQueries: { getDefault: vi.fn() } }));
 
 describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
@@ -40,7 +40,8 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
 
   it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 顯示一個訂閱表單", async (pathname) => {
     await renderFooter(null, pathname);
-    expect(screen.getAllByRole("form", { name: "訂閱" })).toHaveLength(1);
+    // getByRole 只在恰好一個表單時成功
+    expect(screen.getByRole("form", { name: "訂閱" })).toHaveAttribute("data-placement", "FOOTER");
   });
 
   it.each(["/blog/demo", "/cases/demo", "/newsletter/confirm", "/newsletter/manage"])("%s 不顯示訂閱表單", async (pathname) => {

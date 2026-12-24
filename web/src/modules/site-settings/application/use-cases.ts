@@ -1,5 +1,6 @@
 import { defaultNewsletterBudgets, newsletterBudgetSchema, newsletterBudgetsSchema } from "@/modules/newsletter/application/delivery-settings";
 import { z } from "zod";
+import { NEWSLETTER_COPY_LIMITS } from "@/modules/newsletter/application/section-copy";
 import { DEFAULT_DEFERRED_RETENTION_DAYS, deferredRetentionDaysSchema } from "@/modules/newsletter/application/retention-policy";
 import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-setting.schema";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
@@ -7,8 +8,14 @@ import { DEFAULT_SITE_SETTING_KEY } from "../domain";
 import type { RevisionContext } from "@/modules/revisions";
 import type { SiteSettingRecord, SiteSettingsRepository } from "./ports";
 
+/** 訂閱區塊文案：清空代表回到前台預設文字。 */
+const sectionCopy = (maxLength: number) => z.string().trim().max(maxLength).transform((value) => value || null).nullable().optional();
+
 /** Newsletter 專用 partial 設定，不讓一般設定入口寫入寄信開關。 */
 const newsletterSettingsSchema = z.object({
+  newsletterTitle: sectionCopy(NEWSLETTER_COPY_LIMITS.newsletterTitle),
+  newsletterDesc: sectionCopy(NEWSLETTER_COPY_LIMITS.newsletterDesc),
+  newsletterConfirmHint: sectionCopy(NEWSLETTER_COPY_LIMITS.newsletterConfirmHint),
   showNewsletter: z.boolean().optional(),
   newsletterEmailEnabled: z.boolean().optional(),
   newsletterRetentionDays: deferredRetentionDaysSchema.optional(),
@@ -54,6 +61,7 @@ const defaultRecord: SiteSettingRecord = {
   newsletterRetentionDays: DEFAULT_DEFERRED_RETENTION_DAYS,
   newsletterTitle: null,
   newsletterDesc: null,
+  newsletterConfirmHint: null,
   showContact: false,
   contactTitle: null,
   contactDesc: null,
@@ -82,6 +90,9 @@ function toNewsletterSettings(record: SiteSettingRecord) {
     newsletterDailyLimit: record.newsletterDailyLimit,
     newsletterMonthlyLimit: record.newsletterMonthlyLimit,
     newsletterBackfillDailyLimit: record.newsletterBackfillDailyLimit,
+    newsletterTitle: record.newsletterTitle,
+    newsletterDesc: record.newsletterDesc,
+    newsletterConfirmHint: record.newsletterConfirmHint,
   };
 }
 

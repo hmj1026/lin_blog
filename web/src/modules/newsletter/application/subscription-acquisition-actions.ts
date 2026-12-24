@@ -3,6 +3,7 @@ import {
   validateNewsletterSubscriptionInput,
   type NewsletterSubscriptionFieldErrors,
 } from "../domain";
+import type { NewsletterPlacement } from "../domain/placement";
 import { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, ONLINE_RETENTION_DAYS, REQUEST_DAY_MS, getPendingRequestDeadline } from "../domain/request-policy";
 import type {
   CaptchaFailureReason,
@@ -35,8 +36,11 @@ function createPendingSubscription(input: {
   retentionDays: number;
   lastUnsubscribedAt?: Date | null;
   createdAt?: Date;
+  placement: NewsletterPlacement | null;
 }): NewsletterSubscriptionRecord {
   return {
+    // 新一輪一律覆寫位置：沒有提供時清掉前一輪的值
+    placement: input.placement,
     id: input.id,
     name: null,
     email: input.email,
@@ -111,6 +115,7 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
     async subscribe(input: {
       email: string;
       retentionDays?: number;
+      placement?: NewsletterPlacement;
       captchaToken?: string | null;
       sourceKey: string;
       hostname?: string;
@@ -144,6 +149,7 @@ export function createSubscriptionAcquisitionActions(deps: NewsletterAcquisition
             retentionDays,
             createdAt: existing?.createdAt,
             lastUnsubscribedAt: existing?.lastUnsubscribedAt,
+            placement: input.placement ?? null,
           });
           if (!deferred) {
             return { record: pending, result: null, deliveryRequest: { purpose: "confirmation", requestedAt: now } };

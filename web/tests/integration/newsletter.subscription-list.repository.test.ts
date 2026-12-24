@@ -78,6 +78,7 @@ describe("newsletterSubscriptionListRepositoryPrisma", () => {
       "id",
       "lastUnsubscribedAt",
       "name",
+      "placement",
       "requestedAt",
       "status",
     ]);

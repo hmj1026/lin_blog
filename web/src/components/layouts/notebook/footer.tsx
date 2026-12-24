@@ -27,7 +27,7 @@ export async function NotebookFooter() {
           {email && <p><a href={`mailto:${email}`} className="break-all underline underline-offset-4">{email}</a></p>}
           <SocialLinks settings={settings} />
         </div>
-        <FooterNewsletterSlot><NewsletterAcquisition compact /></FooterNewsletterSlot>
+        <FooterNewsletterSlot><NewsletterAcquisition compact placement="FOOTER" /></FooterNewsletterSlot>
       </div>
       <div className="dark">
         <div className="mx-auto w-full max-w-[1128px] px-6">

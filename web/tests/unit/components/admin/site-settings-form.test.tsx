@@ -115,33 +115,11 @@ describe("SiteSettingsForm", () => {
     expect(screen.getByDisplayValue("Test Site unsaved")).toBeInTheDocument();
   });
 
-  it("renders newsletter checkbox reflecting initial state", () => {
+  it("訂閱區塊的開關與文案只在電子報頁編輯", () => {
     render(<SiteSettingsForm initialSettings={mockSettings} />);
 
-    const checkbox = screen.getByLabelText("顯示 Newsletter 訂閱區塊");
-    expect(checkbox).toBeInTheDocument();
-    expect(checkbox).not.toBeChecked();
-  });
-
-  it("toggles newsletter checkbox and submits updated value", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true }),
-    });
-
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-
-    const checkbox = screen.getByLabelText("顯示 Newsletter 訂閱區塊");
-    await userEvent.click(checkbox);
-    expect(checkbox).toBeChecked();
-
-    const saveButton = screen.getByRole("button", { name: "儲存變更" });
-    await userEvent.click(saveButton);
-
-    expect(fetchMock).toHaveBeenCalledWith("/api/site-settings", expect.objectContaining({
-      method: "PUT",
-      body: expect.stringContaining('"showNewsletter":true'),
-    }));
+    expect(screen.queryByLabelText(/Newsletter|訂閱/)).toBeNull();
+    expect(screen.getByRole("link", { name: "電子報" })).toHaveAttribute("href", "/admin/subscribers");
   });
 
   it("將關於我開關納入一般設定 dirty state 與分區保存", async () => {

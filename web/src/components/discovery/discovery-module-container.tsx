@@ -31,7 +31,7 @@ export function DiscoveryModuleContainer({ popular, latest, layout = "stack" }: 
       <div className={CARD_CLASS}>
         <SiteSearchForm />
       </div>
-      <NewsletterAcquisition compact />
+      <NewsletterAcquisition compact placement="ARTICLE" />
       <div className={CARD_CLASS}>
         <PostMiniList title="熱門文章" state={popular} emptyMessage="目前沒有熱門文章。" />
       </div>

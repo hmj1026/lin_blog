@@ -25,7 +25,10 @@ import {
   createNewsletterUseCases,
 } from "./application/use-cases";
 import { newsletterSubscriptionWriteRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-write.repository.prisma";
-import { newsletterSubscriptionListRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-list.repository.prisma";
+import { newsletterSubscriptionExportRepositoryPrisma, newsletterSubscriptionListRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-list.repository.prisma";
+import { newsletterSubscriptionErasureRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-erasure.repository.prisma";
+import { createSubscriptionExport } from "./application/subscription-export";
+import { createSubscriptionErasure } from "./application/subscription-erasure";
 import { newsletterSubscriptionRetentionRepositoryPrisma } from "./infrastructure/prisma/newsletter-subscription-retention.repository.prisma";
 import { createRecaptchaVerifier } from "./infrastructure/captcha/recaptcha.adapter";
 import { resolveRecaptchaConfig } from "./infrastructure/captcha/config";
@@ -153,6 +156,12 @@ export const newsletterUseCases = createNewsletterUseCases({
     };
   },
 });
+
+/** 後台匯出目前篩選的名單。 */
+export const newsletterExport = createSubscriptionExport({ repo: newsletterSubscriptionExportRepositoryPrisma });
+
+/** 依當事人要求永久刪除訂閱者個資；後台唯一的刪除入口。 */
+export const newsletterErasure = createSubscriptionErasure({ repo: newsletterSubscriptionErasureRepositoryPrisma });
 
 /** 寄送依賴按需建立，設定與模板內容指紋只存雜湊，不暴露秘密。 */
 async function getDeliveryRuntime() {

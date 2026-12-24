@@ -48,11 +48,23 @@ export function normalizeNewsletterSubscriptionEmail(input: string): string {
   return input.trim().toLowerCase();
 }
 
+/** 後台名單與匯出顯示的狀態名稱。 */
+export const NEWSLETTER_STATUS_LABELS: Record<NewsletterSubscriptionStatus, string> = {
+  PENDING: "待確認",
+  CONFIRMED: "已確認",
+  UNSUBSCRIBED: "已取消",
+};
+
+/** 後台名單與匯出的搜尋字串長度上限，避免以超長字串探測或施壓底層查詢。 */
+export const MAX_NEWSLETTER_SEARCH_LENGTH = 200;
+
+export function isNewsletterSubscriptionStatus(input: unknown): input is NewsletterSubscriptionStatus {
+  return input === "PENDING" || input === "UNSUBSCRIBED" || input === "CONFIRMED";
+}
+
 /** 將不可信 status query 收斂為已知值，缺省與非法值皆回到 CONFIRMED。 */
 export function normalizeNewsletterSubscriptionStatus(input: string | undefined): NewsletterSubscriptionStatus {
-  return input === "PENDING" || input === "UNSUBSCRIBED" || input === "CONFIRMED"
-    ? input
-    : "CONFIRMED";
+  return isNewsletterSubscriptionStatus(input) ? input : "CONFIRMED";
 }
 
 /** 驗證並正規化 Email-only 訂閱申請。 */

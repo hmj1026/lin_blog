@@ -157,7 +157,7 @@ export async function ClassicHome() {
       </section>
 
       {/* Newsletter Section - 全站共用開關與 fail-closed availability */}
-      <NewsletterAcquisition className="section-shell" />
+      <NewsletterAcquisition className="section-shell" placement="HOME" />
     </div>
   );
 }
