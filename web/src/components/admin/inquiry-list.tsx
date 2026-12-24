@@ -3,7 +3,7 @@ import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "@/components/admin/irr
 import { StatusBadge } from "@/components/admin/status-badge";
 import { AdminTable } from "@/components/admin/table";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/format";
 import { INQUIRY_RETENTION_DAYS, INQUIRY_STATUS_LABELS, type InquiryStatus } from "@/modules/inquiries/client";
 import { InquiryRestoreButton } from "./inquiry-restore-button";
 import { INQUIRY_STATUS_TONES } from "./inquiry-status";
@@ -20,7 +20,7 @@ export type InquiryRow = {
   expiringSoon: boolean;
 };
 
-const minute = (date: Date) => formatDateTime(date).slice(0, 16);
+const minute = (date: Date) => formatTaipeiDateTime(date).slice(0, 16);
 
 export function InquiryList({ items, deleted, lastPurgedAt }: { items: InquiryRow[]; deleted: boolean; lastPurgedAt: Date | null }) {
   return (
@@ -44,7 +44,7 @@ export function InquiryList({ items, deleted, lastPurgedAt }: { items: InquiryRo
               <td className="px-3 py-3">{item.typeName}</td>
               <td className="px-3 py-3"><StatusBadge tone={INQUIRY_STATUS_TONES[item.status]}>{INQUIRY_STATUS_LABELS[item.status]}</StatusBadge></td>
               <td className="whitespace-nowrap px-3 py-3">
-                {formatDate(item.expiresAt)}
+                {formatTaipeiDate(item.expiresAt)}
                 {item.expiringSoon ? <span className="mt-1 block"><StatusBadge tone="danger">14 天內清除</StatusBadge></span> : null}
               </td>
               <td className="px-3 py-3">

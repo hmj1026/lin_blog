@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDateTime } from "@/lib/format";
+import { formatTaipeiDateTime } from "@/lib/format";
 
 type Props = { total: number; latest: Array<{ id: string; typeName: string; createdAt: Date }> };
 
@@ -19,7 +19,7 @@ export function DashboardInquiries({ total, latest }: Props) {
             <li key={item.id}>
               <Link href={`/admin/inquiries/${item.id}` as never} className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm text-primary hover:underline">
                 <span>{item.typeName}</span>{" "}
-                <span className="text-base-300">{formatDateTime(item.createdAt).slice(0, 16)}</span>
+                <span className="text-base-300">{formatTaipeiDateTime(item.createdAt).slice(0, 16)}</span>
               </Link>
             </li>
           ))}

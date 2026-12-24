@@ -19,7 +19,8 @@ const AnalyticsProvider = dynamic(
  */
 export function AnalyticsLoader() {
   const pathname = usePathname();
-  // 草稿預覽含未公開內容，且每次儲存都重新載入，不送第三方追蹤
-  if (CREDENTIAL_PATHS.includes(pathname) || pathname.startsWith("/admin/preview/")) return null;
+  // 後台（含草稿預覽）與合作聯絡頁有個資或未公開內容，不送第三方追蹤
+  const isPrivate = pathname === "/contact" || pathname === "/admin" || pathname.startsWith("/admin/");
+  if (CREDENTIAL_PATHS.includes(pathname) || isPrivate) return null;
   return <AnalyticsProvider />;
 }

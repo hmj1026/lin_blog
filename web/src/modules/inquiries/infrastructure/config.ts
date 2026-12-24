@@ -4,7 +4,8 @@ import { createRecaptchaVerifier } from "@/lib/captcha/recaptcha";
 import { createCaptchaTestDoubleVerifier, isCaptchaTestDoubleEnabled } from "@/lib/captcha/test-double";
 import { sendResendEmail } from "@/lib/email/resend";
 import { logger } from "@/lib/logger";
-import { createInMemoryRateLimiter, type RateLimiter } from "@/lib/rate-limit/in-memory-rate-limiter";
+import { createInMemoryRateLimiter } from "@/lib/rate-limit/in-memory-rate-limiter";
+import type { RateLimiter } from "@/lib/rate-limit/types";
 import type { NotificationTransport } from "../application/notification";
 
 const DEFAULT_WINDOW_SECONDS = 600;

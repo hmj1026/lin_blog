@@ -157,6 +157,30 @@ describe("合作聯絡通知", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("visitor@example.test");
   });
 
+  it("重寄有 60 秒冷卻，期間回 429 且不寄送", async () => {
+    const { notification, send } = setup();
+    await notification.resend("inquiry-1");
+
+    await expect(notification.resend("inquiry-1")).rejects.toMatchObject({ status: 429 });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("已寄出的狀態不被較晚的失敗覆蓋", async () => {
+    const { notification, rows } = setup(enabled, "fail");
+    rows.get("inquiry-1")!.notifyStatus = "SENT";
+
+    expect(await notification.resend("inquiry-1")).toBe("FAILED");
+    expect(rows.get("inquiry-1")!.notifyStatus).toBe("SENT");
+  });
+
+  it("寄送失敗的日誌帶聯絡識別碼與結果代碼", async () => {
+    const { notification, warn } = setup(enabled, "fail");
+
+    await notification.notify("inquiry-1");
+
+    expect(warn).toHaveBeenCalledWith("contact.notification_failed", { inquiryId: "inquiry-1", code: "failed" });
+  });
+
   it("重寄使用新的冪等鍵並回報結果", async () => {
     const { notification, send } = setup();
 

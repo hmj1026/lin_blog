@@ -7,8 +7,8 @@ import { inquiryNotification } from "@/modules/inquiries";
 export const dynamic = "force-dynamic";
 
 /** POST — 重寄管理通知。 */
-export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
-  return guardedRoute([INQUIRY_PERMISSION], "admin.inquiries.notify_failed", async () => {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  return guardedRoute(request, [INQUIRY_PERMISSION], "admin.inquiries.notify_failed", async () => {
     const { id } = await context.params;
     const notifyStatus = await inquiryNotification.resend(id);
     await recordAuditEventSafely({

@@ -42,8 +42,10 @@ export const inquiryTypeRepositoryPrisma: InquiryTypeRepository = {
   },
 
   async reorder(ids) {
-    await prisma.$transaction(ids.map((id, index) =>
-      prisma.inquiryType.updateMany({ where: { id }, data: { sortOrder: (index + 1) * 10 } })
+    // 一律依 id 順序取得列鎖，兩個不同順序的排序同時進行也不會互相等待
+    const changes = ids.map((id, index) => ({ id, sortOrder: (index + 1) * 10 })).sort((a, b) => a.id.localeCompare(b.id));
+    await prisma.$transaction(changes.map(({ id, sortOrder }) =>
+      prisma.inquiryType.updateMany({ where: { id }, data: { sortOrder } })
     ));
   },
 };

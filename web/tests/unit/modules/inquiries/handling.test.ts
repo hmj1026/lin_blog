@@ -48,7 +48,7 @@ describe("合作聯絡處理", () => {
     expect((await handling.list({ deleted: true })).total).toBe(0);
     await expect(handling.detail("a")).rejects.toMatchObject({ status: 404 });
     await expect(handling.restore("b")).rejects.toMatchObject({ status: 404 });
-    await expect(handling.update("c", { status: "READ" })).rejects.toMatchObject({ status: 404 });
+    await expect(handling.update("c", { status: "READ", updatedAt: NOW.toISOString() })).rejects.toMatchObject({ status: 404 });
     expect(await handling.unreadSummary()).toEqual({ total: 0, latest: [] });
     expect(await handling.exportCount({})).toBe(0);
   });
@@ -66,17 +66,63 @@ describe("合作聯絡處理", () => {
   it("狀態可任意互換並儲存備註，回傳異動欄位供稽核", async () => {
     const { handling, rows } = setup();
 
-    expect(await handling.update("inquiry-1", { status: "ARCHIVED", note: " 已回電 " }))
-      .toEqual({ fromStatus: "UNREAD", toStatus: "ARCHIVED", changedFields: ["status", "note"] });
+    const first = await handling.update("inquiry-1", { status: "ARCHIVED", note: " 已回電 ", updatedAt: NOW.toISOString() });
+    expect(first).toMatchObject({ fromStatus: "UNREAD", toStatus: "ARCHIVED", changedFields: ["status", "note"] });
     expect(rows.get("inquiry-1")).toMatchObject({ status: "ARCHIVED", note: "已回電" });
-    await handling.update("inquiry-1", { status: "UNREAD", note: "" });
+    await handling.update("inquiry-1", { status: "UNREAD", note: "", updatedAt: first.updatedAt.toISOString() });
     expect(rows.get("inquiry-1")).toMatchObject({ status: "UNREAD", note: null });
   });
 
-  it.each([{ status: "OTHER" }, { note: "字".repeat(5001) }, {}, { name: "改名" }])("不接受 %j", async (change) => {
+  it("只送一個欄位時不覆寫另一個欄位", async () => {
+    const { handling, rows } = setup([inquiryRecord({ status: "REPLIED", note: "原備註" })]);
+
+    await handling.update("inquiry-1", { note: "新備註", updatedAt: NOW.toISOString() });
+
+    expect(rows.get("inquiry-1")).toMatchObject({ status: "REPLIED", note: "新備註" });
+  });
+
+  it("版本過期回 409，不覆寫他人的變更", async () => {
+    const { handling, rows } = setup();
+    await handling.update("inquiry-1", { note: "甲", updatedAt: NOW.toISOString() });
+
+    await expect(handling.update("inquiry-1", { note: "乙", updatedAt: NOW.toISOString() }))
+      .rejects.toMatchObject({ status: 409, message: expect.stringContaining("重新載入") });
+    expect(rows.get("inquiry-1")!.note).toBe("甲");
+  });
+
+  it("標記已讀只適用目前未讀的資料", async () => {
+    const unread = setup();
+    expect(await unread.handling.update("inquiry-1", { markRead: true, updatedAt: NOW.toISOString() }))
+      .toMatchObject({ fromStatus: "UNREAD", toStatus: "READ" });
+    const replied = setup([inquiryRecord({ status: "REPLIED" })]);
+
+    await expect(replied.handling.update("inquiry-1", { markRead: true, updatedAt: NOW.toISOString() })).rejects.toMatchObject({ status: 409 });
+    expect(replied.rows.get("inquiry-1")!.status).toBe("REPLIED");
+  });
+
+  it.each([
+    { status: "OTHER" }, { note: "字".repeat(5001) }, {}, { name: "改名" }, { markRead: true, status: "CLOSED" },
+  ])("不接受 %j", async (change) => {
     const { handling } = setup();
 
-    await expect(handling.update("inquiry-1", change)).rejects.toMatchObject({ status: 400 });
+    await expect(handling.update("inquiry-1", { ...change, updatedAt: NOW.toISOString() })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it.each([{ status: "READ" }, { status: "READ", updatedAt: "昨天" }])("缺少或錯誤的版本 %j 回 400", async (change) => {
+    await expect(setup().handling.update("inquiry-1", change)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("表單關閉後，既有資料仍可檢視、處理、刪除、還原與匯出", async () => {
+    // 處理端不讀表單設定：只注入收件資料即可完成全部操作
+    const { handling } = setup();
+    const { updatedAt } = await handling.detail("inquiry-1");
+
+    await handling.update("inquiry-1", { status: "CLOSED", updatedAt: updatedAt.toISOString() });
+    await handling.remove("inquiry-1");
+    await handling.restore("inquiry-1");
+
+    expect((await handling.list({ status: "CLOSED" })).total).toBe(1);
+    expect(await handling.exportCount({})).toBe(1);
   });
 
   it("刪除後移入已刪除清單，可還原且不延長期限", async () => {

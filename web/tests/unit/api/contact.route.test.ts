@@ -31,9 +31,11 @@ const body = {
 
 const post = (payload: unknown = body) => POST(new Request("http://localhost/api/contact", {
   method: "POST",
-  headers: { "Content-Type": "application/json", "x-real-ip": "203.0.113.9" },
+  headers: { "Content-Type": "application/json; charset=utf-8", "x-real-ip": "203.0.113.9" },
   body: typeof payload === "string" ? payload : JSON.stringify(payload),
 }));
+const raw = (body: BodyInit, headers: Record<string, string>) =>
+  POST(new Request("http://localhost/api/contact", { method: "POST", headers, body, duplex: "half" } as RequestInit));
 
 function setup(options: { showContactForm?: boolean; captchaConfigured?: boolean; verified?: boolean; limited?: boolean; broken?: boolean } = {}) {
   const inquiries = memoryInquiries();
@@ -113,6 +115,33 @@ describe("POST /api/contact", () => {
     expect(rows.size).toBe(0);
     expect(state.after).toHaveLength(0);
     expectNoPiiInLogs();
+  });
+
+  it.each(["text/plain", "application/x-www-form-urlencoded", "application/jsonp", ""])("Content-Type %j 在限流前就拒絕", async (type) => {
+    const rows = setup({ limited: true });
+
+    const response = await raw(JSON.stringify(body), type ? { "Content-Type": type } : {});
+
+    expect(response.status).toBe(415);
+    expect(rows.size).toBe(0);
+  });
+
+  it("超過 64KB 回 413，不看 Content-Length，也不讀完整個內容", async () => {
+    const rows = setup({ limited: true });
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(16 * 1024).fill(32));
+        if (pulled > 100) controller.close();
+      },
+    });
+
+    const response = await raw(endless, { "Content-Type": "application/json", "Content-Length": "10" });
+
+    expect(response.status).toBe(413);
+    expect(pulled).toBeLessThan(10);
+    expect(rows.size).toBe(0);
   });
 
   it("限流回應附 Retry-After", async () => {

@@ -93,8 +93,46 @@ describe("合作聯絡送出", () => {
 
     expect(await submission.submit(input)).toEqual({ status: "unavailable" });
     expect(rows.size).toBe(0);
-    expect(check).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledTimes(1);
     expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("已保存的識別碼重試時，即使表單已關閉仍回覆成功；仍受限流", async () => {
+    const settings = memorySettings();
+    const inquiries = memoryInquiries();
+    let allowed = true;
+    const submission = createInquirySubmission({
+      inquiries: inquiries.repo, types: memoryTypes().repo, settings: settings.repo,
+      captcha: () => ({ verify: async () => ({ ok: true }) }), captchaConfigured: () => true,
+      rateLimiter: () => ({ check: async () => allowed ? { allowed: true } : { allowed: false, retryAfterSeconds: 5 } }),
+      now: () => NOW,
+    });
+    await submission.submit(input);
+    await settings.repo.update({ showContactForm: false });
+
+    expect(await submission.submit(input)).toMatchObject({ status: "duplicate" });
+    allowed = false;
+    expect(await submission.submit(input)).toMatchObject({ status: "rate-limited" });
+  });
+
+  it("人機驗證期間類型被停用時不寫入", async () => {
+    const types = memoryTypes();
+    const inquiries = memoryInquiries();
+    const submission = createInquirySubmission({
+      inquiries: inquiries.repo, types: types.repo, settings: memorySettings().repo,
+      captcha: () => ({
+        verify: async () => {
+          types.rows.get("type-project")!.enabled = false;
+          return { ok: true };
+        },
+      }),
+      captchaConfigured: () => true,
+      rateLimiter: () => ({ check: async () => ({ allowed: true }) }),
+      now: () => NOW,
+    });
+
+    expect(await submission.submit(input)).toEqual({ status: "type-unavailable" });
+    expect(inquiries.rows.size).toBe(0);
   });
 
   it("所選類型已停用時不保存", async () => {

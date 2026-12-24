@@ -4,6 +4,7 @@ import { jsonError, requirePermission } from "@/lib/api-utils";
 import { ApiException } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { privateNoStore } from "@/lib/server/private-no-store";
+import { requireSameOrigin } from "@/lib/server/same-origin";
 
 export const INQUIRY_PERMISSION = "inquiries:manage";
 export const EXPORT_PERMISSION = "exports:download";
@@ -19,8 +20,9 @@ function failure(error: unknown, event: string) {
   return jsonError("系統發生錯誤，請稍後再試", 500);
 }
 
-/** 依序檢查權限後執行；回應一律不可快取。 */
+/** 依序檢查權限，寫入請求另驗同源，通過後執行；回應一律不可快取。 */
 export async function guardedRoute(
+  request: Request,
   permissions: string[],
   event: string,
   handle: () => Promise<Response>
@@ -28,6 +30,10 @@ export async function guardedRoute(
   for (const permission of permissions) {
     const denied = await requirePermission(permission);
     if (denied) return privateNoStore(denied);
+  }
+  if (request.method !== "GET") {
+    const foreign = requireSameOrigin(request);
+    if (foreign) return privateNoStore(foreign);
   }
   try {
     return privateNoStore(await handle());

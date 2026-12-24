@@ -20,10 +20,18 @@ export type InquiryListFilter = { status?: InquiryStatus; typeId?: string; delet
 export type InquiryListItem = Pick<InquiryRecord, "id" | "name" | "typeName" | "status" | "createdAt" | "expiresAt" | "deletedAt">
   & { maskedEmail: string; expiringSoon: boolean };
 
-const updateSchema = z.object({
-  status: z.enum(INQUIRY_STATUSES).optional(),
-  note: z.string().max(INQUIRY_LIMITS.note).optional(),
-}).strict().refine((value) => value.status !== undefined || value.note !== undefined);
+const version = z.iso.datetime();
+/** 只送有變動的欄位；`markRead` 是另一種操作，只適用目前未讀的資料。 */
+const updateSchema = z.union([
+  z.object({ markRead: z.literal(true), updatedAt: version }).strict(),
+  z.object({
+    status: z.enum(INQUIRY_STATUSES).optional(),
+    note: z.string().max(INQUIRY_LIMITS.note).optional(),
+    updatedAt: version,
+  }).strict().refine((value) => value.status !== undefined || value.note !== undefined),
+]);
+
+const stale = () => conflict("這筆聯絡已被更新，請重新載入後再儲存；你輸入的內容仍保留。");
 
 /** 網址或查詢參數轉成篩選條件；不認得的值視為未篩選。 */
 export function toInquiryFilter(input: { status?: string | null; typeId?: string | null }): InquiryListFilter {
@@ -64,21 +72,28 @@ export function createInquiryHandling(deps: { inquiries: InquiryRepository; now:
       return record;
     },
 
-    /** 回傳異動的欄位名與前後狀態供稽核，不含內容。 */
+    /** 回傳異動的欄位名、前後狀態供稽核（不含內容）與新版本。 */
     async update(id: string, input: unknown) {
       const parsed = updateSchema.safeParse(input);
       if (!parsed.success) throw badRequest(`狀態不正確，或備註超過 ${INQUIRY_LIMITS.note} 字`);
       const now = deps.now();
       const current = await deps.inquiries.findById(id, now);
       if (!current || current.deletedAt) throw missing();
-      const { status, note } = parsed.data;
+
+      const change = "markRead" in parsed.data ? { status: "READ" as const, note: undefined } : parsed.data;
+      const { status, note } = change;
       const data = { ...(status ? { status } : {}), ...(note === undefined ? {} : { note: note.trim() || null }) };
-      if (!(await deps.inquiries.update(id, now, data))) throw missing();
+      const expected = {
+        updatedAt: new Date(parsed.data.updatedAt),
+        ...("markRead" in parsed.data ? { status: "UNREAD" as const } : {}),
+      };
+      const updatedAt = await deps.inquiries.update(id, now, data, expected);
+      if (!updatedAt) throw stale();
       const changedFields = [
         ...(status && status !== current.status ? ["status"] : []),
         ...(note !== undefined && (note.trim() || null) !== current.note ? ["note"] : []),
       ];
-      return { fromStatus: current.status, toStatus: status ?? current.status, changedFields };
+      return { fromStatus: current.status, toStatus: status ?? current.status, changedFields, updatedAt };
     },
 
     async remove(id: string) {
@@ -90,7 +105,9 @@ export function createInquiryHandling(deps: { inquiries: InquiryRepository; now:
     },
 
     async restore(id: string) {
-      if (!(await deps.inquiries.restore(id, deps.now()))) throw missing();
+      const updatedAt = await deps.inquiries.restore(id, deps.now());
+      if (!updatedAt) throw missing();
+      return { updatedAt };
     },
 
     /** 儀表板用：只含類型與收件時間。 */

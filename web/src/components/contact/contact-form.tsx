@@ -48,7 +48,8 @@ export function ContactForm({ types, typeParam = null }: { types: PublicInquiryT
   const [errors, setErrors] = useState<ContactFieldErrors>({});
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const focusFieldRef = useRef<keyof ContactInput | null>(null);
-  const submissionIdRef = useRef<string | null>(null);
+  // 識別碼與它送出的內容成對：原樣重試沿用，改過任何欄位就換新
+  const submissionRef = useRef<{ id: string; content: string } | null>(null);
   const submittingRef = useRef(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -83,11 +84,12 @@ export function ContactForm({ types, typeParam = null }: { types: PublicInquiryT
   }
 
   async function submit() {
-    submissionIdRef.current ??= createSubmissionId();
+    const content = JSON.stringify(values);
+    if (submissionRef.current?.content !== content) submissionRef.current = { id: createSubmissionId(), content };
     const response = await fetch("/api/contact", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...values, submissionId: submissionIdRef.current, captchaToken: captcha.captchaToken }),
+      body: JSON.stringify({ ...values, submissionId: submissionRef.current.id, captchaToken: captcha.captchaToken }),
     });
     const body = await response.json() as { success?: boolean; message?: string; data?: { message?: string } };
     if (response.ok && body.success && body.data?.message) {
@@ -160,7 +162,7 @@ export function ContactForm({ types, typeParam = null }: { types: PublicInquiryT
             {errors.consent && <p id={`${fieldId("consent")}-error`} className={errorClass}>{errors.consent}</p>}
           </div>
 
-          <RecaptchaField captcha={captcha} disabled={!hydrated} />
+          <RecaptchaField captcha={captcha} disabled={!hydrated} failureHint="也可以改用下方的其他聯絡方式。" />
 
           <button type="submit" disabled={!hydrated} aria-disabled={status.kind === "submitting" || undefined}
             className="min-h-11 w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-card transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:opacity-60 dark:bg-amber-500 dark:text-stone-900 sm:w-auto sm:px-8">

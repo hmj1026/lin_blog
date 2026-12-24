@@ -7,14 +7,7 @@
  */
 import crypto from "crypto";
 import { normalizeRoutePattern } from "@/lib/rate-limit-key";
-
-/** 限流檢查結果。 */
-export type RateLimitCheckResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
-
-/** 限流 port；`sourceKey` 不得是可記錄的原始 IP。 */
-export interface RateLimiter {
-  check(sourceKey: string): Promise<RateLimitCheckResult>;
-}
+import type { RateLimitCheckResult, RateLimiter } from "./types";
 
 /** `windowSeconds` 上限（24 小時），避免設定錯誤造成永久累積或記憶體異常增長 */
 export const MAX_WINDOW_SECONDS = 24 * 60 * 60;

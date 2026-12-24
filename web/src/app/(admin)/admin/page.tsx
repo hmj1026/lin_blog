@@ -20,7 +20,7 @@ export default async function AdminDashboardPage() {
   const canViewAnalytics = sessionHasPermission(session, "analytics:view");
   const listParams = { query: undefined, categoryId: undefined, tagId: undefined, featured: undefined, deleted: false, sort: "updated-desc" as const, page: 1, pageSize: 5 };
   const [unread, postCount, categoryCount, tagCount, userCount, viewCount7d, drafts, scheduled, recent, analytics] = await Promise.all([
-    sessionHasPermission(session, "inquiries:manage") ? inquiryQueries.unreadSummary() : Promise.resolve(null),
+    sessionHasPermission(session, "admin:access") && sessionHasPermission(session, "inquiries:manage") ? inquiryQueries.unreadSummary() : Promise.resolve(null),
     canManagePosts ? postsQueries.countActivePosts() : Promise.resolve(null),
     canManageCategories ? postsQueries.countActiveCategories() : Promise.resolve(null),
     canManageTags ? postsQueries.countActiveTags() : Promise.resolve(null),

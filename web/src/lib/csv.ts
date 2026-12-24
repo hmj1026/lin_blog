@@ -1,7 +1,10 @@
 /** 後台匯出共用的 CSV 產生方式。 */
 
-/** 試算表會當成公式執行的開頭字元。 */
-const FORMULA_START = /^[=+\-@\t\r]/;
+/**
+ * 試算表可能當成公式執行的開頭：Tab 或換行，或略過前導空白後的 = + - @（含全形）。
+ * 只有開頭錨定的單一量詞，沒有回溯成本。
+ */
+const FORMULA_START = /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/;
 
 export type CsvValue = string | number | null | undefined;
 

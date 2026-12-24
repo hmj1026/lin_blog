@@ -22,7 +22,9 @@ let typeId: string;
 const body = (submissionId: string) => ({
   submissionId, name: "王小明", email: "visitor@example.test", typeId, message: "想談合作", consent: true, captchaToken: "e2e-pass",
 });
-const post = (payload: unknown) => POST(new Request("http://localhost/api/contact", { method: "POST", body: JSON.stringify(payload) }));
+const post = (payload: unknown) => POST(new Request("http://localhost/api/contact", {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+}));
 const DAY = 24 * 60 * 60 * 1000;
 
 describe("合作聯絡收件與保存（資料庫）", () => {
@@ -87,7 +89,8 @@ describe("合作聯絡收件與保存（資料庫）", () => {
       data: Array.from({ length: 405 }, (_, index) => ({ ...base, submissionId: `s-${index}`, createdAt })),
     });
     const [first] = (await inquiryHandling.list({})).items;
-    await inquiryHandling.update(first.id, { status: "ARCHIVED" });
+    const { updatedAt } = await inquiryHandling.detail(first.id);
+    await inquiryHandling.update(first.id, { status: "ARCHIVED", updatedAt: updatedAt.toISOString() });
 
     await expect(inquiryHandling.remove(first.id)).rejects.toMatchObject({ status: 409 });
     const ids = new Set<string>();

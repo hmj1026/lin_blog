@@ -6,6 +6,14 @@ describe("CSV", () => {
     expect(csvField(value)).toBe(`"'${value}"`);
   });
 
+  it.each(["\n=1", "\n一般", "＝1", "＋1", "－1", "＠a", "  =1", " \t +1", "\u3000＝1"])("換行、全形與前導空白組合 %j 也前置單引號", (value) => {
+    expect(csvField(value)).toBe(`"'${value}"`);
+  });
+
+  it.each(["  一般", "a=1", "a\n=1"])("%j 不會被當成公式，維持原樣", (value) => {
+    expect(csvField(value)).toBe(`"${value}"`);
+  });
+
   it.each([
     ["一般", '"一般"'],
     ['有"引號",與逗號\n換行', '"有""引號"",與逗號\n換行"'],

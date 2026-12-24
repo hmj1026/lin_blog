@@ -141,6 +141,27 @@ describe("ContactForm", () => {
     expect(sentBody(1).submissionId).toBe(sentBody(0).submissionId);
   });
 
+  it.each([
+    ["稱呼", async (user: ReturnType<typeof userEvent.setup>) => user.type(screen.getByLabelText("稱呼"), "改")],
+    ["Email", async (user: ReturnType<typeof userEvent.setup>) => user.type(screen.getByLabelText("Email"), "m")],
+    ["邀約類型", async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByLabelText("邀約類型"), "t2")],
+    ["內容", async (user: ReturnType<typeof userEvent.setup>) => user.type(screen.getByLabelText("內容"), "補充")],
+  ])("送出失敗後修改%s即更換識別碼", async (_label, edit) => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(() => Promise.reject(new Error("offline")));
+    render(<ContactForm types={types} />);
+    await fill(user);
+    await send(user);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("暫時無法送出"));
+
+    await edit(user);
+    await user.click(screen.getByTestId("recaptcha-stub-token-e2e-pass"));
+    await send(user);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(sentBody(1).submissionId).not.toBe(sentBody(0).submissionId);
+  });
+
   it("類型已停用時標示在類型欄位並移動焦點", async () => {
     const user = userEvent.setup();
     fetchMock.mockReturnValue(reply(409, { success: false, message: "所選邀約類型已停用，請重新選擇" }));

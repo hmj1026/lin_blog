@@ -12,7 +12,7 @@ type Context = { params: Promise<{ id: string }> };
 const PERMISSION = ["settings:manage"];
 
 export async function PUT(request: Request, context: Context) {
-  return guardedRoute(PERMISSION, "admin.inquiry_types.update_failed", async () => {
+  return guardedRoute(request, PERMISSION, "admin.inquiry_types.update_failed", async () => {
     const { id } = await context.params;
     const updated = await inquiryTypes.update(id, await readJsonObject(request));
     revalidatePublicContent("inquiry_type.updated");
@@ -21,8 +21,8 @@ export async function PUT(request: Request, context: Context) {
   });
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  return guardedRoute(PERMISSION, "admin.inquiry_types.delete_failed", async () => {
+export async function DELETE(request: Request, context: Context) {
+  return guardedRoute(request, PERMISSION, "admin.inquiry_types.delete_failed", async () => {
     const { id } = await context.params;
     await inquiryTypes.remove(id);
     revalidatePublicContent("inquiry_type.deleted");
@@ -33,7 +33,7 @@ export async function DELETE(_request: Request, context: Context) {
 
 /** `{ restore: true }` 還原已刪除的類型。 */
 export async function PATCH(request: Request, context: Context) {
-  return guardedRoute(PERMISSION, "admin.inquiry_types.restore_failed", async () => {
+  return guardedRoute(request, PERMISSION, "admin.inquiry_types.restore_failed", async () => {
     const { id } = await context.params;
     if ((await readJsonObject(request)).restore !== true) throw badRequest("不支援的操作");
     await inquiryTypes.restore(id);

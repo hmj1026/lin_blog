@@ -1,12 +1,15 @@
 import type { EmailMessage } from "@/lib/email/resend";
-import { badRequest, notFoundError } from "@/lib/errors";
+import { ApiException, badRequest, notFoundError } from "@/lib/errors";
+import { formatTaipeiDateTime } from "@/lib/format";
 import type { NotifyStatus } from "../domain/inquiry";
 import type { InquiryRecord, InquiryRepository, InquirySettings, InquirySettingsRepository } from "./ports";
 
 export type NotificationTransport = {
   siteUrl: string;
-  send(message: EmailMessage, options: { idempotencyKey: string }): Promise<{ status: "sent" | "failed" | "unknown" }>;
+  send(message: EmailMessage, options: { idempotencyKey: string }): Promise<{ status: "sent" | "failed" | "unknown"; code?: string }>;
 };
+
+export const RESEND_COOLDOWN_MS = 60_000;
 
 export type NotificationInactiveReason = "switch-off" | "no-recipient" | "mail-not-configured";
 
@@ -25,8 +28,7 @@ const escapeHtml = (value: string) => value
 /** 只放邀約類型、收件時間與後台連結，不含任何訪客資料。 */
 function renderNotification(record: InquiryRecord, recipient: string, siteUrl: string): EmailMessage {
   const link = new URL(`/admin/inquiries/${encodeURIComponent(record.id)}`, siteUrl).toString();
-  const receivedAt = record.createdAt.toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
-    .replace(/\//g, "-");
+  const receivedAt = formatTaipeiDateTime(record.createdAt).slice(0, 16);
   const lines = [`邀約類型：${record.typeName}`, `收件時間：${receivedAt}（台灣時間）`];
   return {
     to: recipient,
@@ -46,21 +48,31 @@ export function createInquiryNotification(deps: Dependencies) {
     return checks.filter(([failed]) => failed).map(([, reason]) => reason);
   }
 
-  /** 寄送並記錄結果；寄送失敗或例外都回傳 FAILED。 */
-  async function deliver(record: InquiryRecord, idempotencyKey: string): Promise<NotifyStatus> {
+  /** 寄出一封；失敗時記錄聯絡識別碼與結果代碼。 */
+  async function send(record: InquiryRecord, recipient: string, transport: NotificationTransport, idempotencyKey: string): Promise<"SENT" | "FAILED"> {
+    const failed = (code: string) => {
+      deps.warn("contact.notification_failed", { inquiryId: record.id, code });
+      return "FAILED" as const;
+    };
+    try {
+      const result = await transport.send(renderNotification(record, recipient, transport.siteUrl), { idempotencyKey });
+      return result.status === "sent" ? "SENT" : failed(result.code ?? result.status);
+    } catch (error) {
+      deps.warn("contact.notification_failed", { inquiryId: record.id, code: error instanceof Error ? error.name : "UNKNOWN" });
+      return "FAILED";
+    }
+  }
+
+  /** 寄送並記錄結果；`notAttemptedSince` 之後已嘗試過時回傳 null，不寄送。 */
+  async function deliver(record: InquiryRecord, idempotencyKey: string, notAttemptedSince: Date | null): Promise<NotifyStatus | null> {
     const settings = await deps.settings.get();
     const transport = deps.transport();
     if (inactiveReasons(settings, transport).length > 0) {
       await deps.inquiries.setNotifyStatus(record.id, "DISABLED");
       return "DISABLED";
     }
-    let status: NotifyStatus = "FAILED";
-    try {
-      const message = renderNotification(record, settings.inquiryNotifyEmail!, transport!.siteUrl);
-      if ((await transport!.send(message, { idempotencyKey })).status === "sent") status = "SENT";
-    } catch (error) {
-      deps.warn("contact.notification_failed", { inquiryId: record.id, code: error instanceof Error ? error.name : "UNKNOWN" });
-    }
+    if (!(await deps.inquiries.claimNotification(record.id, deps.now(), notAttemptedSince))) return null;
+    const status = await send(record, settings.inquiryNotifyEmail!, transport!, idempotencyKey);
     await deps.inquiries.setNotifyStatus(record.id, status);
     return status;
   }
@@ -75,7 +87,7 @@ export function createInquiryNotification(deps: Dependencies) {
     async notify(inquiryId: string): Promise<void> {
       try {
         const record = await deps.inquiries.findById(inquiryId, deps.now());
-        if (record) await deliver(record, `inquiry-notify-${record.id}`);
+        if (record) await deliver(record, `inquiry-notify-${record.id}`, null);
       } catch (error) {
         deps.warn("contact.notification_failed", { inquiryId, code: error instanceof Error ? error.name : "UNKNOWN" });
       }
@@ -86,7 +98,10 @@ export function createInquiryNotification(deps: Dependencies) {
       if (!record || record.deletedAt) throw notFoundError("找不到這筆聯絡");
       const reasons = inactiveReasons(await deps.settings.get(), deps.transport());
       if (reasons.length > 0) throw badRequest("通知尚未啟用，請先完成通知設定");
-      return deliver(record, `inquiry-notify-${record.id}-${deps.now().getTime()}`);
+      const now = deps.now();
+      const status = await deliver(record, `inquiry-notify-${record.id}-${now.getTime()}`, new Date(now.getTime() - RESEND_COOLDOWN_MS));
+      if (!status) throw new ApiException(`剛寄送過通知，請 ${RESEND_COOLDOWN_MS / 1000} 秒後再重寄`, 429);
+      return status;
     },
   };
 }

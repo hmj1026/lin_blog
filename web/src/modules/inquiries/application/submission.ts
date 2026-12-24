@@ -1,5 +1,5 @@
 import type { CaptchaFailureReason, CaptchaVerifier } from "@/lib/captcha/types";
-import type { RateLimiter } from "@/lib/rate-limit/in-memory-rate-limiter";
+import type { RateLimiter } from "@/lib/rate-limit/types";
 import {
   CONTACT_CONSENT_VERSION,
   DEFAULT_SUCCESS_MESSAGE,
@@ -67,24 +67,25 @@ export function createInquirySubmission(deps: Dependencies) {
   return {
     availability,
 
-    /** 依序檢查開放狀態、頻率、欄位、重複、類型與人機驗證，通過後保存。 */
+    /** 依序檢查頻率、重複、開放狀態、欄位、類型與人機驗證，通過後保存。 */
     async submit(request: SubmissionRequest): Promise<SubmissionResult> {
-      const { available, types } = await availability();
-      if (!available) return { status: "unavailable" };
-
       const limit = await deps.rateLimiter().check(request.sourceKey);
       if (!limit.allowed) return { status: "rate-limited", retryAfterSeconds: limit.retryAfterSeconds };
 
+      // 先查重複：已保存的重試即使表單剛關閉、或驗證 token 已使用過，仍回覆成功
+      const duplicate = async (): Promise<SubmissionResult> => ({ status: "duplicate", message: await successMessage() });
+      const validId = SUBMISSION_ID.test(request.submissionId);
+      if (validId && await deps.inquiries.existsSubmission(request.submissionId)) return duplicate();
+
+      const { available, types } = await availability();
+      if (!available) return { status: "unavailable" };
+
       const { value, errors } = validateContactInput(request);
-      if (!SUBMISSION_ID.test(request.submissionId)) errors.message ??= "表單已失效，請重新整理頁面後再送出";
+      if (!validId) errors.message ??= "表單已失效，請重新整理頁面後再送出";
       if (Object.keys(errors).length > 0) return { status: "invalid", errors };
 
-      // 先查重複：重試時驗證 token 已使用過，不能讓它擋住已成功的送出
-      const duplicate = async (): Promise<SubmissionResult> => ({ status: "duplicate", message: await successMessage() });
-      if (await deps.inquiries.existsSubmission(request.submissionId)) return duplicate();
-
-      const type = types.find((candidate) => candidate.id === value.typeId);
-      if (!type) return { status: "type-unavailable" };
+      const findType = (candidates: PublicInquiryType[]) => candidates.find((candidate) => candidate.id === value.typeId);
+      if (!findType(types)) return { status: "type-unavailable" };
 
       const verified = await deps.captcha().verify(request.captchaToken, { hostname: request.hostname });
       if (!verified.ok) {
@@ -92,6 +93,10 @@ export function createInquirySubmission(deps: Dependencies) {
         if (await deps.inquiries.existsSubmission(request.submissionId)) return duplicate();
         return { status: "captcha-failed", reason: verified.reason };
       }
+
+      // 驗證需要對外呼叫，期間類型可能被停用或改名
+      const type = findType((await availability()).types);
+      if (!type) return { status: "type-unavailable" };
 
       const createdAt = deps.now();
       const created = await deps.inquiries.create({

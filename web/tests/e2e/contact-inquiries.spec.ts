@@ -3,6 +3,8 @@ import { test, expect, type Browser } from "@playwright/test";
 import { gotoSettled } from "./helpers/streaming";
 
 const SETTINGS = "/api/admin/inquiries/settings";
+/** APIRequestContext 不會自動帶 Origin；後台寫入要求同源。 */
+const SAME_ORIGIN = { Origin: "http://localhost:3000" };
 
 async function anonymousPage(browser: Browser) {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -15,7 +17,7 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
   const name = `E2E 訪客 ${stamp}`;
   const email = `visitor-${stamp}@example.test`;
   const original = (await (await page.request.get("/api/site-settings")).json()).data;
-  const opened = await page.request.put(SETTINGS, { data: { showContact: true, showContactForm: true } });
+  const opened = await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data: { showContact: true, showContactForm: true } });
   expect(opened.ok()).toBeTruthy();
   const visitor = await anonymousPage(browser);
 
@@ -102,7 +104,7 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
     });
   } finally {
     await visitor.close();
-    const restored = await page.request.put(SETTINGS, { data: { showContact: original.showContact, showContactForm: false } });
+    const restored = await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data: { showContact: original.showContact, showContactForm: false } });
     expect(restored.ok()).toBeTruthy();
   }
 });
@@ -114,7 +116,7 @@ test("合作邀約未發布時以不可快取的 301 轉到合作聯絡", async 
   const setPublished = async (published: boolean) =>
     expect((await page.request.put(collaboration, { data: { ...originalPage, published } })).ok()).toBeTruthy();
   const setContact = async (showContact: boolean) =>
-    expect((await page.request.put(SETTINGS, { data: { showContact } })).ok()).toBeTruthy();
+    expect((await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data: { showContact } })).ok()).toBeTruthy();
   const open = () => page.request.get("/collaboration", { maxRedirects: 0 });
 
   try {

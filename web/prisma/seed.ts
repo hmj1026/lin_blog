@@ -2,7 +2,7 @@ import { PrismaClient, PostStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { posts as samplePosts } from "./sample-posts";
 import { PERMISSIONS, EDITOR_PERMISSION_KEYS } from "./permission-catalog";
-import { DEFAULT_INQUIRY_TYPES } from "./default-inquiry-types";
+import { createDefaultInquiryTypes } from "./default-inquiry-types";
 
 const prisma = new PrismaClient();
 
@@ -131,7 +131,7 @@ async function main() {
     },
   });
 
-  await prisma.inquiryType.createMany({ data: DEFAULT_INQUIRY_TYPES, skipDuplicates: true });
+  await createDefaultInquiryTypes(prisma);
 
   // 分類資料，包含描述
   const categoryData: Array<{ name: string; showInNav: boolean; navOrder: number; description: string }> = [

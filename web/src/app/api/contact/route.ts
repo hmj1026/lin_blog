@@ -3,6 +3,8 @@ import { after } from "next/server";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api-utils";
 import { getRateLimitSource } from "@/lib/client-ip";
+import { ApiException } from "@/lib/errors";
+import { readLimitedJson } from "@/lib/server/read-limited-json";
 import { logger } from "@/lib/logger";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { inquiryNotification, inquirySubmission } from "@/modules/inquiries";
@@ -23,10 +25,11 @@ const requestSchema = z.object({
 });
 
 const INVALID_MESSAGE = "輸入內容有誤，請確認後再試";
+const MAX_BODY_BYTES = 64 * 1024;
 
 /** 寄送通知不影響回應；只記錄識別碼與結果。 */
 async function submit(request: Request, requestId: string) {
-  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+  const parsed = requestSchema.safeParse(await readLimitedJson(request, MAX_BODY_BYTES));
   if (!parsed.success) return jsonError(INVALID_MESSAGE, 400);
 
   const result = await inquirySubmission.submit({
@@ -68,6 +71,7 @@ export async function POST(request: Request) {
   try {
     return privateNoStore(await submit(request, requestId));
   } catch (error) {
+    if (error instanceof ApiException) return privateNoStore(jsonError(error.message, error.status));
     // 例外訊息可能帶有欄位內容，只記錄錯誤類別
     logger.error("contact.submit.error", { requestId, code: error instanceof Error ? error.name : "UNKNOWN" });
     return privateNoStore(jsonError("系統無法保存，請稍後再試", 500));

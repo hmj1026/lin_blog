@@ -4,7 +4,7 @@ import type { InquiryFilter, InquiryRecord, InquiryRepository } from "../../appl
 
 const select = {
   id: true, submissionId: true, typeId: true, typeName: true, name: true, email: true, message: true, note: true,
-  status: true, consentVersion: true, notifyStatus: true, createdAt: true, expiresAt: true, deletedAt: true,
+  status: true, consentVersion: true, notifyStatus: true, createdAt: true, updatedAt: true, expiresAt: true, deletedAt: true,
 } satisfies Prisma.ContactInquirySelect;
 
 const newestFirst: Prisma.ContactInquiryOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
@@ -43,9 +43,14 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
     return prisma.contactInquiry.findFirst({ where: { id, expiresAt: { gt: now } }, select });
   },
 
-  async update(id, now, data) {
-    const { count } = await prisma.contactInquiry.updateMany({ where: { id, deletedAt: null, expiresAt: { gt: now } }, data });
-    return count > 0;
+  async update(id, now, data, expected) {
+    // 版本與更新同一句：同時送出的兩次更新只有一次符合條件
+    const updatedAt = new Date(Math.max(now.getTime(), expected.updatedAt.getTime() + 1));
+    const { count } = await prisma.contactInquiry.updateMany({
+      where: { id, deletedAt: null, expiresAt: { gt: now }, updatedAt: expected.updatedAt, status: expected.status },
+      data: { ...data, updatedAt },
+    });
+    return count > 0 ? updatedAt : null;
   },
 
   async softDelete(id, now) {
@@ -60,9 +65,9 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
   async restore(id, now) {
     const { count } = await prisma.contactInquiry.updateMany({
       where: { id, deletedAt: { not: null }, expiresAt: { gt: now } },
-      data: { deletedAt: null },
+      data: { deletedAt: null, updatedAt: now },
     });
-    return count > 0;
+    return count > 0 ? now : null;
   },
 
   async latestUnread(now, take) {
@@ -85,9 +90,20 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
     return prisma.contactInquiry.count({ where: toWhere(filter) });
   },
 
-  async setNotifyStatus(id, notifyStatus) {
-    // updateMany：寄送期間資料被清除時不視為錯誤
-    await prisma.contactInquiry.updateMany({ where: { id }, data: { notifyStatus } });
+  // 通知欄位以原生 SQL 寫入：Prisma 會一併更新 updatedAt，讓後台的版本比對誤判衝突
+  async claimNotification(id, now, notAttemptedSince) {
+    const count = await prisma.$executeRaw`
+      UPDATE "ContactInquiry" SET "notifyAttemptedAt" = ${now}
+      WHERE "id" = ${id}
+        AND (${notAttemptedSince}::timestamp IS NULL OR "notifyAttemptedAt" IS NULL OR "notifyAttemptedAt" <= ${notAttemptedSince}::timestamp)`;
+    return count > 0;
+  },
+
+  async setNotifyStatus(id, status) {
+    // 寄送期間資料被清除時不視為錯誤
+    await prisma.$executeRaw`
+      UPDATE "ContactInquiry" SET "notifyStatus" = ${status}::"InquiryNotifyStatus"
+      WHERE "id" = ${id} AND "notifyStatus" IS DISTINCT FROM 'SENT'::"InquiryNotifyStatus"`;
   },
 
   async purgeExpired(now) {

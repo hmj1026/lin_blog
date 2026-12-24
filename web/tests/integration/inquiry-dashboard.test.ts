@@ -28,7 +28,7 @@ describe("儀表板未讀聯絡（資料庫）", () => {
     expect(summary.total).toBe(2);
     expect(summary.total).toBe((await inquiryHandling.list({ status: "UNREAD" })).total);
     expect(summary.latest[0]).toEqual({ id: newer.id, typeName: "接案合作", createdAt: newer.createdAt });
-    await inquiryHandling.update(newer.id, { status: "READ" });
+    await inquiryHandling.update(newer.id, { markRead: true, updatedAt: newer.updatedAt.toISOString() });
     expect((await inquiryHandling.unreadSummary()).total).toBe(1);
   });
 });

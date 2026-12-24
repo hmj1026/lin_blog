@@ -96,6 +96,20 @@ describe("邀約類型清單", () => {
     expect(row("接案合作")).toBeVisible();
   });
 
+  it("載入時已刪除的類型還原後，編輯再取消仍是還原狀態", async () => {
+    const user = userEvent.setup();
+    render(<InquiryTypeList items={[items[0], { ...items[1], deletedAt: "2026-12-24T00:00:00.000Z" }]} />);
+    await user.click(screen.getByRole("button", { name: "已刪除" }));
+    await user.click(screen.getByRole("button", { name: "還原 講課邀約" }));
+    await user.click(screen.getByRole("button", { name: "返回清單" }));
+    await user.type(within(row("講課邀約")).getByLabelText("名稱"), "X");
+
+    await user.click(within(row("講課邀約")).getByRole("button", { name: "取消" }));
+    await user.click(screen.getByRole("button", { name: "放棄變更" }));
+
+    expect(within(row("講課邀約")).getByLabelText("名稱")).toHaveValue("講課邀約");
+  });
+
   it("失敗時顯示原因並保留輸入", async () => {
     const user = userEvent.setup();
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({ success: false, message: "網址參數已被使用" }), { status: 409 }));

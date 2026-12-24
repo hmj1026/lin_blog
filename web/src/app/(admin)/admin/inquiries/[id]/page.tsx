@@ -5,7 +5,7 @@ import { InquiryDetailClient } from "@/components/admin/inquiry-detail-client";
 import Link from "next/link";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { ApiException } from "@/lib/errors";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/format";
 import { requireAdminPage } from "@/lib/server/require-admin-page";
 import { inquiryQueries } from "@/lib/server-queries";
 
@@ -40,8 +40,9 @@ export default async function AdminInquiryPage({ params }: { params: Promise<{ i
           message: record.message,
           note: record.note,
           status: record.status,
-          receivedAt: formatDateTime(record.createdAt).slice(0, 16),
-          purgeDate: formatDate(record.expiresAt),
+          receivedAt: formatTaipeiDateTime(record.createdAt).slice(0, 16),
+          purgeDate: formatTaipeiDate(record.expiresAt),
+          updatedAt: record.updatedAt.toISOString(),
           deleted: Boolean(record.deletedAt),
           notifyStatus: record.notifyStatus,
         }}

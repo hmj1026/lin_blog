@@ -589,6 +589,8 @@ model ContactInquiry {
   consentVersion String
   // null 代表尚未嘗試寄送通知
   notifyStatus   InquiryNotifyStatus?
+  // 最近一次嘗試寄送通知的時間，供重寄冷卻
+  notifyAttemptedAt DateTime?
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   expiresAt      DateTime

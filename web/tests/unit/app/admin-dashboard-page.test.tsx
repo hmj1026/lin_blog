@@ -85,6 +85,7 @@ describe("AdminDashboardPage", () => {
   it.each([
     [["admin:access", "inquiries:manage"], true],
     [["admin:access", "posts:write", "settings:manage", "exports:download"], false],
+    [["inquiries:manage"], false],
   ])("權限 %j 是否查詢並顯示未讀聯絡：%s", async (permissions, expected) => {
     vi.mocked(getSession).mockResolvedValue({ user: { permissions } } as never);
 

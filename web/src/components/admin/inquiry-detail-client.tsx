@@ -24,6 +24,7 @@ export type InquiryDetail = {
   purgeDate: string;
   deleted: boolean;
   notifyStatus: NotifyStatus | null;
+  updatedAt: string;
 };
 
 const NOTIFY_LABELS: Record<NotifyStatus, string> = { DISABLED: "收件時通知未啟用", SENT: "通知已寄出", FAILED: "通知寄送失敗" };
@@ -39,7 +40,8 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
   const [note, setNote] = useState(saved.note);
   const [notifyStatus, setNotifyStatus] = useState(inquiry.notifyStatus);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; conflict?: boolean } | null>(null);
+  const [updatedAt, setUpdatedAt] = useState(inquiry.updatedAt);
   const [confirming, setConfirming] = useState<"delete" | "resend" | null>(null);
   const unsaved = useUnsavedChanges(!inquiry.deleted && (status !== saved.status || note !== saved.note));
 
@@ -53,8 +55,13 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
         ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
       });
       const json = await parseApiResponse<T>(response);
-      if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "操作失敗"));
+      if (!isApiSuccess(response, json)) {
+        setFeedback({ tone: "error", message: getApiErrorMessage(json, "操作失敗"), conflict: method === "PATCH" && response.status === 409 });
+        return;
+      }
       setFeedback({ tone: "success", message: success });
+      const version = (json.data as { updatedAt?: string } | null)?.updatedAt;
+      if (version) setUpdatedAt(version);
       router.refresh();
       return json.data;
     } catch (error) {
@@ -66,11 +73,14 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
   }
 
   async function save() {
-    if (await call("PATCH", { status, note }, "已儲存")) setSaved({ status, note });
+    // 只送有變動的欄位，避免覆寫他人剛改過的另一個欄位
+    const changes = { ...(status !== saved.status ? { status } : {}), ...(note !== saved.note ? { note } : {}) };
+    if (Object.keys(changes).length === 0) return;
+    if (await call("PATCH", { ...changes, updatedAt }, "已儲存")) setSaved({ status, note });
   }
 
   async function markRead() {
-    if (!(await call("PATCH", { status: "READ" }, "已標記為已讀"))) return;
+    if (!(await call("PATCH", { markRead: true, updatedAt }, "已標記為已讀"))) return;
     setStatus("READ");
     setSaved((previous) => ({ ...previous, status: "READ" }));
   }
@@ -80,8 +90,11 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
   }
 
   async function resend() {
-    const result = await call<{ notifyStatus: NotifyStatus }>("POST", undefined, "已嘗試重寄通知", "/notify");
-    if (result?.notifyStatus) setNotifyStatus(result.notifyStatus);
+    const result = await call<{ notifyStatus: NotifyStatus }>("POST", undefined, "通知已重寄", "/notify");
+    if (!result?.notifyStatus) return;
+    if (result.notifyStatus !== "SENT") setFeedback({ tone: "error", message: "通知重寄失敗，請確認寄信設定後再試" });
+    // 先前已寄出的紀錄不因這次失敗改變
+    setNotifyStatus((current) => (current === "SENT" ? current : result.notifyStatus));
   }
 
   const facts: Array<[string, string]> = [
@@ -91,7 +104,10 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
 
   return (
     <fieldset disabled={!hydrated} className="min-w-0 space-y-6">
-      {feedback ? <AdminFeedback {...feedback} /> : null}
+      {feedback ? (
+        <AdminFeedback tone={feedback.tone} message={feedback.message} retryLabel="重新載入"
+          onRetry={feedback.conflict ? unsaved.reloadDiscardingChanges : undefined} />
+      ) : null}
       <section className="admin-card space-y-4 p-5">
         <dl className="grid gap-3 sm:grid-cols-2">
           {facts.map(([label, value]) => (

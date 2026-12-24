@@ -43,8 +43,13 @@ const MANAGE = ["admin:access", "inquiries:manage"];
 const EXPORT = [...MANAGE, "exports:download"];
 const TYPES = ["admin:access", "settings:manage"];
 const context = (id = "inquiry-1") => ({ params: Promise.resolve({ id }) });
-const request = (path: string, method = "GET", body?: unknown) =>
-  new Request(`http://localhost${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const request = (path: string, method = "GET", body?: unknown, headers: Record<string, string> = { Origin: "http://localhost" }) =>
+  new Request(`http://localhost${path}`, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+const version = { updatedAt: NOW.toISOString() };
 const PII = ["王小明", "visitor@example.test", "想談合作", "內部備註"];
 let logs: string[] = [];
 let rows: ReturnType<typeof memoryInquiries>["rows"];
@@ -69,6 +74,7 @@ const auditCalls = () => JSON.stringify(state.audit.mock.calls);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
   state.permissions = EXPORT;
   logs = [];
   for (const method of ["log", "warn", "error"] as const) {
@@ -80,7 +86,7 @@ beforeEach(() => {
 const inquiryOperations: Array<[string, () => Promise<Response>]> = [
   ["清單", () => listRoute(request("/api/admin/inquiries"))],
   ["詳情", () => detailRoute(request("/x"), context())],
-  ["更新", () => patchRoute(request("/x", "PATCH", { status: "READ" }), context())],
+  ["更新", () => patchRoute(request("/x", "PATCH", { status: "READ", ...version }), context())],
   ["刪除", () => deleteRoute(request("/x", "DELETE"), context())],
   ["重寄", () => notifyRoute(request("/x", "POST"), context())],
   ["匯出", () => exportRoute(request("/api/admin/inquiries/export"))],
@@ -121,7 +127,7 @@ describe("聯絡資料 API", () => {
   });
 
   it("更新、刪除、還原與重寄都留下不含個資的稽核", async () => {
-    expect((await patchRoute(request("/x", "PATCH", { status: "REPLIED", note: "新的備註內容" }), context())).status).toBe(200);
+    expect((await patchRoute(request("/x", "PATCH", { status: "REPLIED", note: "新的備註內容", ...version }), context())).status).toBe(200);
     expect((await deleteRoute(request("/x", "DELETE"), context())).status).toBe(200);
     expect((await patchRoute(request("/x", "PATCH", { restore: true }), context())).status).toBe(200);
     expect((await notifyRoute(request("/x", "POST"), context())).status).toBe(200);
@@ -147,7 +153,7 @@ describe("聯絡資料 API", () => {
   it("非預期錯誤只記錄類別，不回傳也不記錄例外內容", async () => {
     inquiries.repo.update = async () => { throw new Error("update failed: 內部備註 visitor@example.test"); };
 
-    const response = await patchRoute(request("/x", "PATCH", { note: "內部備註" }), context());
+    const response = await patchRoute(request("/x", "PATCH", { note: "內部備註", ...version }), context());
     const text = await response.text();
 
     expect(response.status).toBe(500);
@@ -257,7 +263,7 @@ describe("合作聯絡設定 API", () => {
 describe("邀約類型 API", () => {
   const type = { name: "顧問諮詢", slug: "consulting", hint: "", enabled: true };
   const operations: Array<[string, () => Promise<Response>]> = [
-    ["清單", () => typesRoute()],
+    ["清單", () => typesRoute(request("/x"))],
     ["新增", () => createTypeRoute(request("/x", "POST", type))],
     ["排序", () => reorderTypesRoute(request("/x", "PUT", { ids: ["type-project"] }))],
     ["更新", () => updateTypeRoute(request("/x", "PUT", type), context("type-project"))],
@@ -283,6 +289,78 @@ describe("邀約類型 API", () => {
 
     expect(state.revalidate).toHaveBeenCalledTimes(5);
     expect(state.audit).toHaveBeenCalledTimes(5);
-    expect((await typesRoute()).status).toBe(200);
+    expect((await typesRoute(request("/x"))).status).toBe(200);
+  });
+});
+
+describe("後台寫入的同源檢查", () => {
+  const writes: Array<[string, (headers: Record<string, string>) => Promise<Response>]> = [
+    ["更新", (headers) => patchRoute(request("/x", "PATCH", { status: "READ", ...version }, headers), context())],
+    ["刪除", (headers) => deleteRoute(request("/x", "DELETE", undefined, headers), context())],
+    ["重寄", (headers) => notifyRoute(request("/x", "POST", undefined, headers), context())],
+    ["設定", (headers) => settingsRoute(request("/x", "PUT", { showContactForm: false }, headers))],
+    ["新增類型", (headers) => createTypeRoute(request("/x", "POST", { name: "n", slug: "n", hint: "", enabled: true }, headers))],
+    ["排序", (headers) => reorderTypesRoute(request("/x", "PUT", { ids: ["type-project"] }, headers))],
+    ["更新類型", (headers) => updateTypeRoute(request("/x", "PUT", {}, headers), context("type-project"))],
+    ["刪除類型", (headers) => deleteTypeRoute(request("/x", "DELETE", undefined, headers), context("type-project"))],
+    ["還原類型", (headers) => restoreTypeRoute(request("/x", "PATCH", { restore: true }, headers), context("type-project"))],
+  ];
+
+  it.each(writes)("%s拒絕缺少、跨站或偽造的來源", async (_label, call) => {
+    state.permissions = [...EXPORT, "settings:manage"];
+    const rejected: Array<Record<string, string>> = [
+      {}, { Origin: "null" }, { Origin: "https://evil.example" }, { Origin: "http://localhost", "Sec-Fetch-Site": "cross-site" },
+    ];
+
+    for (const headers of rejected) expect((await call(headers)).status).toBe(403);
+
+    expect(rows.get("inquiry-1")).toMatchObject({ status: "UNREAD", deletedAt: null });
+    expect(state.audit).not.toHaveBeenCalled();
+    expect(state.revalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("匯出的來源與篩選檢查", () => {
+  const exportWith = (query: string, headers: Record<string, string>) =>
+    exportRoute(request(`/api/admin/inquiries/export${query}`, "GET", undefined, headers));
+
+  it.each(["cross-site", "same-site"])("Sec-Fetch-Site 為 %s 時回 403", async (site) => {
+    const response = await exportWith("", { "Sec-Fetch-Site": site });
+
+    expect(response.status).toBe(403);
+    expect(state.audit).not.toHaveBeenCalled();
+  });
+
+  it.each([{}, { "Sec-Fetch-Site": "same-origin" }, { "Sec-Fetch-Site": "none" }])("允許 %j", async (headers) => {
+    expect((await exportWith("", headers as Record<string, string>)).status).toBe(200);
+  });
+
+  it.each(["a b", "x".repeat(65), "<script>", "a/b"])("類型參數 %j 格式不符時回 400，不匯出", async (type) => {
+    const response = await exportWith(`?type=${encodeURIComponent(type)}`, {});
+
+    expect(response.status).toBe(400);
+    expect(state.audit).not.toHaveBeenCalled();
+  });
+
+  it("匯出內容的時間使用台北時間", async () => {
+    vi.stubEnv("TZ", "UTC");
+    setup([inquiryRecord({ createdAt: new Date("2026-12-24T16:30:00.000Z") })]);
+
+    const text = await (await exportWith("", {})).text();
+
+    expect(text).toContain("2026-12-25 00:30:00");
+    vi.unstubAllEnvs();
+  });
+});
+
+describe("合作聯絡設定部分寫入", () => {
+  it("站點設定寫入失敗時，已寫入的表單設定仍清除公開快取", async () => {
+    state.permissions = TYPES;
+    state.updateSite.mockRejectedValueOnce(new Error("down"));
+
+    const response = await settingsRoute(request("/x", "PUT", { showContactForm: false, contactTitle: "來信" }));
+
+    expect(response.status).toBe(500);
+    expect(state.revalidate).toHaveBeenCalled();
   });
 });

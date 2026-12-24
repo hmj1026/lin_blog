@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -24,12 +24,15 @@ beforeEach(() => {
 
 const item = {
   id: "i1", name: "王小明", maskedEmail: "v***@example.test", typeName: "接案合作", status: "UNREAD" as const,
-  createdAt: new Date(2026, 11, 25, 9, 30), expiresAt: new Date(2027, 5, 23, 9, 30), deletedAt: null, expiringSoon: false,
+  createdAt: new Date("2026-12-25T01:30:00.000Z"), expiresAt: new Date("2027-06-22T16:30:00.000Z"), deletedAt: null, expiringSoon: false,
 };
+// 伺服器時區不是台北時，畫面仍以台北時間顯示
+beforeEach(() => vi.stubEnv("TZ", "America/New_York"));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("聯絡清單", () => {
   it("說明 180 天後永久清除且無法復原，每筆顯示清除日期與詳情連結", () => {
-    render(<InquiryList items={[item]} deleted={false} lastPurgedAt={new Date(2026, 11, 25, 3, 0)} />);
+    render(<InquiryList items={[item]} deleted={false} lastPurgedAt={new Date("2026-12-24T19:00:00.000Z")} />);
 
     expect(screen.getByRole("note")).toHaveTextContent("180 天");
     expect(screen.getByRole("note")).toHaveTextContent("無法復原");
@@ -62,6 +65,7 @@ describe("聯絡清單", () => {
 const detail = {
   id: "i1", name: "王小明", email: "a?body=x@example.test", typeName: "接案合作", message: "第一行\n第二行", note: null,
   status: "UNREAD" as const, receivedAt: "2026-12-25 09:30", purgeDate: "2027-06-23", deleted: false, notifyStatus: "FAILED" as const,
+  updatedAt: "v1",
 };
 
 describe("聯絡詳情", () => {
@@ -76,13 +80,13 @@ describe("聯絡詳情", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("標記已讀只送出狀態，成功後重新讀取", async () => {
+  it("標記已讀送出版本，成功後重新讀取", async () => {
     const user = userEvent.setup();
     render(<InquiryDetailClient inquiry={detail} notificationActive />);
 
     await user.click(screen.getByRole("button", { name: "標記已讀" }));
 
-    expect(sent()).toEqual(["/api/admin/inquiries/i1", "PATCH", { status: "READ" }]);
+    expect(sent()).toEqual(["/api/admin/inquiries/i1", "PATCH", { markRead: true, updatedAt: "v1" }]);
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(screen.getByLabelText("處理狀態")).toHaveValue("READ");
     expect(screen.queryByRole("button", { name: "標記已讀" })).toBeNull();
@@ -97,9 +101,48 @@ describe("聯絡詳情", () => {
 
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
-    expect(sent()).toEqual(["/api/admin/inquiries/i1", "PATCH", { status: "REPLIED", note: "已回電" }]);
+    expect(sent()).toEqual(["/api/admin/inquiries/i1", "PATCH", { status: "REPLIED", note: "已回電", updatedAt: "v1" }]);
     expect(await screen.findByRole("alert")).toHaveTextContent("系統發生錯誤");
     expect(screen.getByLabelText("內部備註")).toHaveValue("已回電");
+    expect(screen.queryByRole("button", { name: "重新載入" })).toBeNull();
+  });
+
+  it("只送有變動的欄位，下一次儲存使用新版本", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async () => ok({ updatedAt: "v2" }));
+    render(<InquiryDetailClient inquiry={detail} notificationActive />);
+    await user.type(screen.getByLabelText("內部備註"), "甲");
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    await user.selectOptions(screen.getByLabelText("處理狀態"), "CLOSED");
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(sent(0)[2]).toEqual({ note: "甲", updatedAt: "v1" });
+    expect(sent(1)[2]).toEqual({ status: "CLOSED", updatedAt: "v2" });
+  });
+
+  it("版本衝突時保留輸入並提示重新載入", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async () => fail(409, "這筆聯絡已被更新，請重新載入後再儲存"));
+    render(<InquiryDetailClient inquiry={detail} notificationActive />);
+    await user.type(screen.getByLabelText("內部備註"), "我的備註");
+
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("重新載入");
+    expect(screen.getByRole("button", { name: "重新載入" })).toBeVisible();
+    expect(screen.getByLabelText("內部備註")).toHaveValue("我的備註");
+  });
+
+  it("重寄失敗以失敗樣式顯示，已寄出的狀態維持", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async () => ok({ notifyStatus: "FAILED" }));
+    render(<InquiryDetailClient inquiry={{ ...detail, notifyStatus: "SENT" }} notificationActive />);
+
+    await user.click(screen.getByRole("button", { name: "重寄通知" }));
+    await user.click(screen.getByRole("button", { name: "確認重寄" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("重寄失敗");
+    expect(screen.getByText("通知已寄出")).toBeVisible();
   });
 
   it("刪除確認顯示最後可還原日期與永久清除，取消不刪除", async () => {
@@ -166,18 +209,41 @@ describe("聯絡詳情", () => {
 });
 
 describe("聯絡匯出", () => {
+  const confirmExport = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(screen.getByRole("button", { name: "匯出 CSV" }));
+    await user.click(screen.getByRole("button", { name: "確認匯出" }));
+  };
+
   it("匯出前提醒含個資、無法收回、不會自動清除，確認後才下載", async () => {
     const user = userEvent.setup();
-    const download = vi.fn();
-    render(<InquiryExportButton query="status=UNREAD" download={download} />);
+    const save = vi.fn();
+    fetchMock.mockImplementation(async () => new Response("a,b", { headers: { "Content-Disposition": 'attachment; filename="inquiries-2026-12-25.csv"' } }));
+    render(<InquiryExportButton query="status=UNREAD" save={save} />);
 
     await user.click(screen.getByRole("button", { name: "匯出 CSV" }));
     const dialog = screen.getByRole("dialog", { name: "確認匯出聯絡資料" });
     for (const text of ["個人資料", "無法收回", "不會在 180 天後自動清除"]) expect(dialog).toHaveTextContent(text);
-    expect(download).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "確認匯出" }));
 
-    expect(download).toHaveBeenCalledWith("/api/admin/inquiries/export?status=UNREAD");
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/inquiries/export?status=UNREAD");
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.anything(), "inquiries-2026-12-25.csv"));
+  });
+
+  it.each([
+    ["伺服器拒絕", async () => fail(500, "無法寫入稽核紀錄，未匯出任何資料"), "無法寫入稽核紀錄"],
+    ["網路中斷", async () => { throw new TypeError("network"); }, "匯出失敗"],
+    ["非 JSON 錯誤頁", async () => new Response("<html>", { status: 502 }), "匯出失敗"],
+  ])("%s時在畫面顯示錯誤，不下載", async (_label, respond, message) => {
+    const user = userEvent.setup();
+    const save = vi.fn();
+    fetchMock.mockImplementation(respond);
+    render(<InquiryExportButton query="" save={save} />);
+
+    await confirmExport(user);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(save).not.toHaveBeenCalled();
   });
 });
 

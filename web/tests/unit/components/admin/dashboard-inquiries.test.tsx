@@ -1,12 +1,14 @@
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DashboardInquiries } from "@/components/admin/dashboard-inquiries";
 
 const latest = [
-  { id: "i1", typeName: "接案合作", createdAt: new Date(2026, 11, 25, 9, 30) },
-  { id: "i2", typeName: "講課邀約", createdAt: new Date(2026, 11, 24, 18, 0) },
+  { id: "i1", typeName: "接案合作", createdAt: new Date("2026-12-25T01:30:00.000Z") },
+  { id: "i2", typeName: "講課邀約", createdAt: new Date("2026-12-24T10:00:00.000Z") },
 ];
+beforeEach(() => vi.stubEnv("TZ", "America/New_York"));
+afterEach(() => vi.unstubAllEnvs());
 
 it("未讀數連到已篩選的清單，每列只含類型與收件時間並可用鍵盤開啟詳情", async () => {
   const user = userEvent.setup();

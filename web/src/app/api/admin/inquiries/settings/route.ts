@@ -18,18 +18,27 @@ const pageSchema = z.object({
 });
 
 export async function PUT(request: Request) {
-  return guardedRoute(["settings:manage"], "admin.inquiries.settings_failed", async () => {
+  return guardedRoute(request, ["settings:manage"], "admin.inquiries.settings_failed", async () => {
     const body = await readJsonObject(request);
     const { showContact, contactTitle, contactDesc, ...formSettings } = body;
     const page = pageSchema.parse(Object.fromEntries(
       Object.entries({ showContact, contactTitle, contactDesc }).filter(([, value]) => value !== undefined)
     ));
 
-    // 表單設定先寫：驗證失敗時兩邊都不變
-    if (Object.keys(formSettings).length > 0) await inquirySettings.update(formSettings);
-    if (Object.keys(page).length > 0) await siteSettingsUseCases.updateDefault(page, await revisionContext());
-
-    revalidatePublicContent("inquiry.settings_updated");
+    // 表單設定先寫：驗證失敗時兩邊都不變。兩邊是各自的寫入，任一成功就要清除公開快取
+    let written = false;
+    try {
+      if (Object.keys(formSettings).length > 0) {
+        await inquirySettings.update(formSettings);
+        written = true;
+      }
+      if (Object.keys(page).length > 0) {
+        await siteSettingsUseCases.updateDefault(page, await revisionContext());
+        written = true;
+      }
+    } finally {
+      if (written) revalidatePublicContent("inquiry.settings_updated");
+    }
     await recordAuditEventSafely({
       action: "inquiry.settings_updated", resourceType: "site-settings", resourceId: "default",
       summary: { changedFields: changedFieldNames(body) },

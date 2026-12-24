@@ -7,6 +7,7 @@ import { sessionHasPermission } from "@/lib/rbac";
 export async function requireAdminPage(permission: string): Promise<string[] | null> {
   const session = await getSession();
   if (!session?.user?.email) redirect("/login");
-  if (!session.user.roleId || !sessionHasPermission(session, permission)) return null;
+  if (!session.user.roleId) return null;
+  if (!sessionHasPermission(session, "admin:access") || !sessionHasPermission(session, permission)) return null;
   return session.user.permissions ?? [];
 }

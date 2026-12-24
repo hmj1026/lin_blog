@@ -152,7 +152,7 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
                 <Button type="button" size="sm" disabled={busy} onClick={() => save(row)}>儲存</Button>
                 {saved.isChanged(row) ? (
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
-                    onClick={() => unsaved.requestDiscard(() => patchRow(row.id, saved.original(row.id)!))}>取消</Button>
+                    onClick={() => unsaved.requestDiscard(() => patchRow(row.id, values(saved.original(row.id)!) as Partial<ManagedItem>))}>取消</Button>
                 ) : null}
                 <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => move(row.id, -1)}>上移</Button>
                 <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => move(row.id, 1)}>下移</Button>

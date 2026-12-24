@@ -1,4 +1,4 @@
-import type { RateLimitCheckResult, RateLimiter } from "@/lib/rate-limit/in-memory-rate-limiter";
+import type { RateLimitCheckResult, RateLimiter } from "@/lib/rate-limit/types";
 import type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 export type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 import type { NewsletterSubscriptionStatus } from "../domain";

@@ -20,7 +20,7 @@ export function inquiryRecord(overrides: Partial<InquiryRecord> = {}): InquiryRe
   return {
     id: "inquiry-1", submissionId: "submission-0000000001", typeId: "type-project", typeName: "接案合作",
     name: "王小明", email: "visitor@example.test", message: "想談合作", note: null, status: "UNREAD",
-    consentVersion: "v1", notifyStatus: null, createdAt: NOW, expiresAt: new Date(NOW.getTime() + 180 * DAY), deletedAt: null,
+    consentVersion: "v1", notifyStatus: null, createdAt: NOW, updatedAt: NOW, expiresAt: new Date(NOW.getTime() + 180 * DAY), deletedAt: null,
     ...overrides,
   };
 }
@@ -29,6 +29,7 @@ export function memoryInquiries(seed: InquiryRecord[] = []) {
   const rows = new Map(seed.map((row) => [row.id, { ...row }]));
   let sequence = rows.size;
   let lastPurgedAt: Date | null = null;
+  const attempts = new Map<string, Date>();
   const live = (now: Date) => [...rows.values()].filter((row) => row.expiresAt > now);
   const matching = ({ now, status, typeId, deleted }: InquiryFilter) => live(now)
     .filter((row) => Boolean(row.deletedAt) === Boolean(deleted))
@@ -44,7 +45,7 @@ export function memoryInquiries(seed: InquiryRecord[] = []) {
     async create(input) {
       if ([...rows.values()].some((row) => row.submissionId === input.submissionId)) return { status: "duplicate" };
       const id = `inquiry-${++sequence}`;
-      rows.set(id, { ...input, id, note: null, status: "UNREAD", notifyStatus: null, deletedAt: null });
+      rows.set(id, { ...input, id, note: null, status: "UNREAD", notifyStatus: null, deletedAt: null, updatedAt: input.createdAt });
       return { status: "created", id };
     },
     async list(filter, page) {
@@ -54,10 +55,13 @@ export function memoryInquiries(seed: InquiryRecord[] = []) {
     async findById(id, now) {
       return live(now).find((row) => row.id === id) ?? null;
     },
-    async update(id, now, data) {
-      if (!live(now).some((row) => row.id === id && !row.deletedAt)) return false;
-      patch(id, data);
-      return true;
+    async update(id, now, data, expected) {
+      const current = live(now).find((row) => row.id === id && !row.deletedAt);
+      if (!current || current.updatedAt.getTime() !== expected.updatedAt.getTime()) return null;
+      if (expected.status && current.status !== expected.status) return null;
+      const updatedAt = new Date(current.updatedAt.getTime() + 1);
+      patch(id, { ...data, updatedAt });
+      return updatedAt;
     },
     async softDelete(id, now) {
       if (!live(now).some((row) => row.id === id && !row.deletedAt && row.status !== "ARCHIVED")) return false;
@@ -65,9 +69,11 @@ export function memoryInquiries(seed: InquiryRecord[] = []) {
       return true;
     },
     async restore(id, now) {
-      if (!live(now).some((row) => row.id === id && row.deletedAt)) return false;
-      patch(id, { deletedAt: null });
-      return true;
+      const current = live(now).find((row) => row.id === id && row.deletedAt);
+      if (!current) return null;
+      const updatedAt = new Date(current.updatedAt.getTime() + 1);
+      patch(id, { deletedAt: null, updatedAt });
+      return updatedAt;
     },
     async latestUnread(now, take) {
       const items = matching({ now, status: "UNREAD" });
@@ -81,7 +87,14 @@ export function memoryInquiries(seed: InquiryRecord[] = []) {
     async count(filter) {
       return matching(filter).length;
     },
+    async claimNotification(id, now, notAttemptedSince) {
+      const last = attempts.get(id);
+      if (notAttemptedSince && last && last > notAttemptedSince) return false;
+      attempts.set(id, now);
+      return true;
+    },
     async setNotifyStatus(id, notifyStatus) {
+      if (rows.get(id)!.notifyStatus === "SENT") return;
       patch(id, { notifyStatus });
     },
     async purgeExpired(now) {
