@@ -1,7 +1,7 @@
 import type { CategoryRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
 import { badRequest, notFoundError } from "@/lib/errors";
-import { lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
+import { findUndoableMerges, lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
 import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, planUndo } from "./taxonomy-merge";
 import { changingSlugs, claimSlug, recordSlugChange, redirectMergedSlugs, restoreMergedSlugs } from "./slug-history";
 
@@ -43,9 +43,11 @@ export const categoryRepositoryPrisma: CategoryRepository = {
     return changingSlugs((tx) => withRevision(tx, { resource: "category", id, ...revision }, () => (
       tx.category.findUnique({ where: { id }, select: { slug: true, name: true, showInNav: true, navOrder: true, purpose: true } })
     ), async () => {
-      const before = await tx.category.findUnique({ where: { id }, select: { slug: true } });
+      const before = await tx.category.findUnique({ where: { id }, select: { slug: true, deletedAt: true } });
+      // 已刪除（含已合併）的項目改名會改寫轉址
+      if (!before || before.deletedAt) throw notFoundError("分類不存在或已刪除");
       const updated = await tx.category.update({ where: { id }, data });
-      await recordSlugChange(tx, "CATEGORY", id, before?.slug, updated.slug);
+      await recordSlugChange(tx, "CATEGORY", id, before.slug, updated.slug);
       return updated;
     }));
   },
@@ -54,8 +56,12 @@ export const categoryRepositoryPrisma: CategoryRepository = {
   },
   async restore(id) {
     return changingSlugs(async (tx) => {
+      await lockRevisions(tx, { resource: "category", id });
+      const source = await tx.category.findUnique({ where: { id }, select: { id: true, deletedAt: true } });
+      // 因合併而刪除時，取回合併前的舊代稱
+      const merge = source ? (await findUndoableMerges(tx, "category", [source])).get(id) : undefined;
       const restored = await tx.category.update({ where: { id }, data: { deletedAt: null } });
-      await claimSlug(tx, "CATEGORY", restored.slug);
+      await restoreMergedSlugs(tx, "CATEGORY", restored, merge);
       return restored;
     });
   },
@@ -110,7 +116,7 @@ export const categoryRepositoryPrisma: CategoryRepository = {
         data: { deletedAt: null, showInNav: merge.showInNav, posts: { connect: plan.moveBack.map((id) => ({ id })) } },
       });
       await tx.category.update({ where: { id: merge.targetId }, data: { posts: { disconnect: plan.leaveTarget.map((id) => ({ id })) } } });
-      await restoreMergedSlugs(tx, "CATEGORY", { id: sourceId, slug: source!.slug }, merge.targetId, merge.slugs ?? []);
+      await restoreMergedSlugs(tx, "CATEGORY", source!, merge);
       return { id: sourceId, movedPosts: plan.movedPosts, skippedPosts: plan.skippedPosts, showInNav: merge.showInNav };
     }, MERGE_TRANSACTION);
   },

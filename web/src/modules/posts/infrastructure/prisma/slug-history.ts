@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
+import type { MergeSnapshot } from "@/modules/revisions/record";
 import { mapPostTypeFromPrisma } from "./mappers";
 import type { SlugRedirectSources, SlugResource } from "../../domain/slug-redirects";
 
@@ -19,11 +20,13 @@ export async function claimSlug(tx: Tx, resourceType: SlugResource, slug: string
   await tx.slugHistory.deleteMany({ where: { resourceType, slug } });
 }
 
+/** `createdAt` 由應用程式填寫，才能與合併紀錄的時間比較。 */
 function remember(tx: Tx, resourceType: SlugResource, slug: string, resourceId: string) {
+  const data = { resourceId, createdAt: new Date() };
   return tx.slugHistory.upsert({
     where: { resourceType_slug: { resourceType, slug } },
-    create: { resourceType, slug, resourceId },
-    update: { resourceId },
+    create: { resourceType, slug, ...data },
+    update: data,
   });
 }
 
@@ -42,8 +45,17 @@ export async function redirectMergedSlugs(tx: Tx, resourceType: SlugResource, so
   return rows.map(({ slug }) => slug);
 }
 
-export async function restoreMergedSlugs(tx: Tx, resourceType: SlugResource, source: { id: string; slug: string }, targetId: string, slugs: string[]) {
-  await tx.slugHistory.updateMany({ where: { resourceType, resourceId: targetId, slug: { in: slugs } }, data: { resourceId: source.id } });
+/**
+ * 來源復原時（撤銷合併或只復原項目）取回它合併前的舊代稱。
+ * 只搬合併當時就存在的紀錄：目標之後自己改名可能留下相同的舊代稱。
+ */
+export async function restoreMergedSlugs(tx: Tx, resourceType: SlugResource, source: { id: string; slug: string }, merge?: MergeSnapshot) {
+  if (merge) {
+    await tx.slugHistory.updateMany({
+      where: { resourceType, resourceId: merge.targetId, slug: { in: merge.slugs ?? [] }, createdAt: { lte: new Date(merge.deletedAt) } },
+      data: { resourceId: source.id },
+    });
+  }
   await claimSlug(tx, resourceType, source.slug);
 }
 

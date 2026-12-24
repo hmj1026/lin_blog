@@ -302,8 +302,7 @@ export const postRepositoryPrisma: PostRepository = {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
-      await claimSlug(tx, "POST", data.slug);
-      return tx.post.create({
+      const created = await tx.post.create({
         data: {
           slug: data.slug,
           title: data.title,
@@ -326,6 +325,9 @@ export const postRepositoryPrisma: PostRepository = {
         },
         select: { id: true },
       });
+      // 寫入後才清除：同時改名的交易提交前，唯一索引讓新建在此等候，之後看得到它留下的舊紀錄
+      await claimSlug(tx, "POST", data.slug);
+      return created;
     });
   },
   async update(id, data) {
@@ -334,9 +336,9 @@ export const postRepositoryPrisma: PostRepository = {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
-      await replaceTaxonomy(tx, id, data);
-      // 鎖住文章後才讀舊代稱，避免同時改名時漏記
+      // 先鎖住文章：避免同時改名時漏記舊代稱；寫入關聯後才加鎖會互相死結
       await lockPosts(tx, [id]);
+      await replaceTaxonomy(tx, id, data);
       const before = await tx.post.findUnique({ where: { id }, select: { slug: true } });
       const updated = await tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
       await recordSlugChange(tx, "POST", id, before?.slug, data.slug);

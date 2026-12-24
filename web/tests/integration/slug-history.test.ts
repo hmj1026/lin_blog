@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { proxy } from "@/proxy";
 import { postsUseCases } from "@/modules/posts";
-import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 import { resolveTestDatabaseUrl } from "./helpers/test-database-url";
 
 const db = createTestPrismaClient();
@@ -41,6 +41,35 @@ describe("舊代稱 migration", () => {
     }
     expect(await db.category.findUnique({ where: { id: category.id } })).toEqual(category);
     expect(await history()).toEqual([{ resourceType: "CATEGORY", slug: "older", resourceId: category.id }]);
+    // 同步啟動兩次 Prisma CLI，主機忙碌時超過預設時限
+  }, 60_000);
+});
+
+describe("同時操作同一篇文章", () => {
+  it("改名尚未提交時新建取用舊代稱，之後不殘留舊紀錄", async () => {
+    const { id } = await createPost("a");
+    let created: Promise<unknown> | undefined;
+    await db.$transaction(async (tx) => {
+      // 改名交易的兩個寫入，停在提交前
+      await tx.post.update({ where: { id }, data: { slug: "b" } });
+      await tx.slugHistory.create({ data: { resourceType: "POST", slug: "a", resourceId: id } });
+      created = createPost("a", { status: "DRAFT" });
+      await waitUntilBlocked(tx);
+    });
+    await created;
+    expect(await history()).toEqual([]);
+  });
+
+  it("兩個不帶版本的更新同時變更分類，不發生死結", async () => {
+    const categories = await Promise.all(["x", "y"].map((slug) => postsUseCases.createCategory({ slug, name: slug })));
+    const { id } = await createPost("a");
+    let results: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Post" WHERE "id" = ${id} FOR KEY SHARE`;
+      results = Promise.allSettled(categories.map((category) => postsUseCases.updatePost(id, body("a", { categoryIds: [category.id] }))));
+      await waitUntilBlocked(tx, 2);
+    });
+    expect((await results!).map((result) => (result.status === "rejected" ? String(result.reason) : "ok"))).toEqual(["ok", "ok"]);
   });
 });
 
@@ -178,11 +207,38 @@ describe.each(taxonomies)("$kind代稱變更", ({ resource, path, create, update
     expect(await at("old")).toBe(`${path}/source`);
   });
 
-  it("只復原合併的來源時，來源代稱不再記錄為轉址", async () => {
-    const source = await make("source");
+  it("只復原合併的來源時，來源更早的舊代稱回到來源", async () => {
+    const source = await make("old");
+    await rename(source, "source");
     const target = await make("target");
     await merge(source, target);
     await restore(source);
-    expect(await history()).toEqual([]);
+    expect(await history()).toEqual([{ resourceType: resource, slug: "old", resourceId: source }]);
+    expect(await at("old")).toBe(`${path}/source`);
+    expect(await at("source")).toBeNull();
+  });
+
+  it.each([["撤銷合併", undo], ["只復原來源", restore]])("%s不搬走目標在合併後自己的舊代稱", async (_name, recover) => {
+    const source = await make("old");
+    await rename(source, "src");
+    const target = await make("t");
+    await merge(source, target);
+    await rename(target, "old");
+    await rename(target, "final");
+    await recover(source);
+    expect(await history()).toContainEqual({ resourceType: resource, slug: "old", resourceId: target });
+    expect(await at("old")).toBe(`${path}/final`);
+  });
+
+  it.each(["刪除", "合併"])("更新已%s的項目回 404，不改寫轉址", async (way) => {
+    const source = await make("a");
+    await rename(source, "b");
+    const target = await make("target");
+    if (way === "刪除") await remove(source);
+    else await merge(source, target);
+    const before = await history();
+    await expect(rename(source, "c")).rejects.toMatchObject({ status: 404 });
+    await expect(rename(source, "a")).rejects.toMatchObject({ status: 404 });
+    expect(await history()).toEqual(before);
   });
 });
