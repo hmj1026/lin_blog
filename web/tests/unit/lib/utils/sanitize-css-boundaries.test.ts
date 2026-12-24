@@ -1,3 +1,4 @@
+// @ts-expect-error 專案未安裝 @types/jsdom；解析結果在 parse 定型為 Document
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { prepareForRender } from "@/lib/content-pipeline";
@@ -12,7 +13,7 @@ const FORBIDDEN = new Set([
 
 // 開啟指令碼時的解析方式與預覽 iframe 相同（noscript 等的解讀不同）；outside-only 不會執行內容
 const { window } = new JSDOM("", { runScripts: "outside-only" });
-const parse = (html: string) => new window.DOMParser().parseFromString(html, "text/html");
+const parse = (html: string): Document => new window.DOMParser().parseFromString(html, "text/html");
 
 /** 回傳元素本身的危險之處：禁止的元素、事件屬性、可執行的網址。 */
 function dangers(elements: Iterable<Element>): string[] {
