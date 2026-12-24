@@ -64,6 +64,8 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
     }),
   ]);
 
+  // 目前分類沒有公開文章時仍列出，讓人看得出正在篩選什麼；分類數不受影響
+  const chips = activeCategory && !listed.some(({ id }) => id === activeCategory.id) ? [...listed, activeCategory] : listed;
   const tags = Array.from(new Set(tagRows.map((t) => t.name)));
   const settings = await readPublicSettings();
   const filtered = paginatedResult.data.map((post) => toFrontendPost(post, settings));
@@ -111,7 +113,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <FilterChip label="全部分類" href="/blog" active={!activeCategory && !unknownCategory} />
-                {listed.map((category) => (
+                {chips.map((category) => (
                   <FilterChip
                     key={category.id}
                     label={category.name}

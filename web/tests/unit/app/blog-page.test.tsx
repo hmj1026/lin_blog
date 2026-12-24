@@ -120,6 +120,9 @@ describe("Blog Page", () => {
       expect(postsQueries.listPublishedPostsPaginated).toHaveBeenCalledWith(expect.objectContaining({ categorySlug: "empty" }));
       expect(screen.getByRole("link", { name: "清除篩選" })).toHaveAttribute("href", "/blog");
       expect((await generateMetadata(params)).alternates?.canonical).toBe("/blog?category=empty");
+      // 目前分類仍列出並呈選取狀態，分類數不因此改變
+      expect(screen.getByRole("link", { name: "尚無文章" })).toHaveAttribute("aria-current", "true");
+      expect(screen.getByText("分類").previousElementSibling).toHaveTextContent("1");
     });
   });
 

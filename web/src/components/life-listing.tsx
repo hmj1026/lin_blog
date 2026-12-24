@@ -48,7 +48,9 @@ export async function LifeListing({ searchParams, rawSlug }: { searchParams: Lif
   ]);
   const posts = result.data.map((post) => toFrontendPost(post, settings));
   const { pagination } = result;
-  const filters = [{ slug: undefined, name: "全部" }, ...categories];
+  // 目前分類沒有公開文章時仍列出並呈選取狀態
+  const shown = category && !categories.some(({ slug }) => slug === category.slug) ? [...categories, category] : categories;
+  const filters = [{ slug: undefined, name: "全部" }, ...shown];
 
   return (
     <div className="space-y-12">

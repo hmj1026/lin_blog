@@ -104,6 +104,10 @@
   background-color: var(--color-card);
 }
 
+[data-site-layout="notebook"] :is(main, footer) :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--color-purple);
+}
+
 [data-site-layout="notebook"] :is(main, footer) button[type="submit"] {
   border-radius: 2px;
   background-color: var(--color-brand-bg);

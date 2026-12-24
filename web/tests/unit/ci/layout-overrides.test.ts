@@ -5,10 +5,13 @@ import { describe, expect, it } from "vitest";
 /** 版型以覆寫既有工具類別調整內頁（ADR-0010）；內頁改掉類別時，覆寫會悄悄失效。 */
 const theme = postcss.parse(readFileSync("src/components/layouts/notebook/theme.css", "utf8"));
 
-/** 版型資料夾以外的原始碼中出現的類別名稱。 */
+/** 版型本身、後台、草稿預覽與登入頁不是公開內頁，出現在那裡不算仍在使用。 */
+const NOT_PUBLIC = ["components/layouts/", "components/admin/", "app/(admin)/", "app/(preview)/", "app/login/"];
+
+/** 公開內頁原始碼中出現的類別名稱。 */
 const used = new Set(
   readdirSync("src", { recursive: true, encoding: "utf8" })
-    .filter((path) => /\.tsx?$/.test(path) && !path.startsWith("components/layouts/"))
+    .filter((path) => /\.tsx?$/.test(path) && !NOT_PUBLIC.some((folder) => path.startsWith(folder)))
     .flatMap((path) => readFileSync(`src/${path}`, "utf8").split(/[\s"'`{}]+/)),
 );
 
@@ -25,7 +28,7 @@ function overridden() {
 }
 
 describe("筆記風覆寫的內頁類別", () => {
-  it("每個類別在版型資料夾以外仍有使用", () => {
+  it("每個類別在公開內頁仍有使用", () => {
     expect(overridden().length).toBeGreaterThan(5);
     expect(
       overridden().filter((name) => !used.has(name)),

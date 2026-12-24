@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
+import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -37,7 +38,8 @@ test.beforeAll(async () => {
 
   const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
   const collaboration = await prisma.sitePage.findUnique({ where: { key: "collaboration" } });
-  const shown = { showAbout: true, showContact: true, aboutContent: "<p>關於內容</p>" };
+  // 聯絡頁不設標題，以預設的「合作聯絡」顯示
+  const shown = { showAbout: true, showContact: true, showContactForm: true, contactTitle: null, aboutContent: "<p>關於內容</p>" };
   await prisma.siteSetting.upsert({ where: { key: "default" }, create: { key: "default", ...shown }, update: shown });
   const page = { title: "合作邀約", content: "<p>合作內容</p>", published: true };
   await prisma.sitePage.upsert({ where: { key: "collaboration" }, create: { key: "collaboration", ...page }, update: page });
@@ -46,6 +48,7 @@ test.beforeAll(async () => {
       where: { key: "default" },
       data: {
         showAbout: settings?.showAbout ?? false, showContact: settings?.showContact ?? false,
+        showContactForm: settings?.showContactForm ?? false, contactTitle: settings?.contactTitle ?? null,
         aboutContent: settings?.aboutContent ?? null,
       },
     });
@@ -55,6 +58,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await prisma.contactInquiry.deleteMany({ where: { email: { startsWith: PREFIX } } });
   await removeFixtures();
   await restore();
   await prisma.$disconnect();
@@ -63,7 +67,7 @@ test.afterAll(async () => {
 /** 只替這個瀏覽器設定版型預覽。 */
 async function preview(page: Page, layout: SiteLayout) {
   const response = await page.request.post("/api/preview/layout", {
-    form: { layout }, headers: { origin: "http://localhost:3000" }, maxRedirects: 0,
+    form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0,
   });
   expect(response.status()).toBe(303);
 }
@@ -94,19 +98,20 @@ function contrast(locator: Locator) {
   });
 }
 
-/** 元素的文字色是否等於版型的主要文字色。 */
-function usesPrimary(locator: Locator) {
-  return locator.first().evaluate((element) => {
+/** 元素的某個顏色屬性是否等於版型變數。 */
+function usesVar(locator: Locator, variable: string, property = "color") {
+  return locator.first().evaluate((element, [name, target]) => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--color-primary)";
-    element.append(probe);
+    probe.style.color = `var(${name})`;
+    // 深色頁尾另有自己的變數，探針放在元素旁才會取到同一組值
+    element.parentElement!.append(probe);
     // color-mix 的結果是 color(srgb …)，十六進位變數是 rgb(…)；統一換成 0–255 比較
     const channels = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3)
       .map((n) => Math.round(Number(n) * (value.startsWith("color(") ? 255 : 1))).join();
-    const same = channels(getComputedStyle(probe).color) === channels(getComputedStyle(element).color);
+    const same = channels(getComputedStyle(probe).color) === channels(getComputedStyle(element).getPropertyValue(target));
     probe.remove();
     return same;
-  });
+  }, [variable, property]);
 }
 
 async function setScheme(page: Page, scheme: "light" | "dark") {
@@ -147,7 +152,7 @@ for (const scheme of ["light", "dark"] as const) {
     await gotoSettled(page, `/blog/${PREFIX}-missing`);
     await setScheme(page, scheme);
     for (const landmark of [page.getByRole("banner"), page.getByRole("contentinfo")]) {
-      await expect.soft.poll(() => usesPrimary(landmark.locator("div.font-display"))).toBe(true);
+      await expect.soft.poll(() => usesVar(landmark.locator("div.font-display"), "--color-primary")).toBe(true);
     }
     const notFound = page.locator("#main-content .min-h-screen");
     await expect.poll(() => style(notFound, "background-color")).toBe("rgba(0, 0, 0, 0)");
@@ -184,6 +189,55 @@ test("筆記風內頁套用紙張外框、卡片、按鈕與表單，窄螢幕�
   expect(await style(page.locator("#main-content input[type=search], #main-content input[name=q]"), "border-top-left-radius")).toBe("3px");
   expect(await style(page.locator("#main-content button[type=submit]"), "border-top-left-radius")).toBe("2px");
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`筆記風${scheme}：合作聯絡表單的欄位、按鈕與各種狀態`, async ({ page }) => {
+    await preview(page, "NOTEBOOK");
+    await gotoSettled(page, "/contact");
+    await setScheme(page, scheme);
+    const main = page.locator("#main-content");
+    await expect(main.getByRole("heading", { level: 1, name: "合作聯絡" })).toBeVisible();
+
+    for (const label of ["稱呼", "Email", "邀約類型", "內容"]) {
+      const field = main.getByLabel(label, { exact: true });
+      await expect(field).toBeEnabled();
+      expect(await style(field, "border-top-left-radius"), label).toBe("3px");
+      expect(await usesVar(field, "--color-card", "background-color"), label).toBe(true);
+    }
+    const consent = main.getByRole("checkbox", { name: /我同意/ });
+    expect(await usesVar(consent, "--color-purple", "accent-color")).toBe(true);
+
+    const submit = main.getByRole("button", { name: "送出" });
+    expect(await style(submit, "border-top-left-radius")).toBe("2px");
+    expect(await usesVar(submit, "--color-brand-bg", "background-color")).toBe(true);
+    await expect.poll(() => contrast(submit)).toBeGreaterThanOrEqual(4.5);
+    // 停用狀態：版型的按鈕顏色不蓋掉停用的淡化
+    await submit.evaluate((button: HTMLButtonElement) => { button.disabled = true; });
+    expect(await style(submit, "opacity")).toBe("0.6");
+    await submit.evaluate((button: HTMLButtonElement) => { button.disabled = false; });
+
+    await submit.click();
+    const status = main.getByRole("status").filter({ hasText: "請確認" });
+    await expect.poll(() => contrast(status)).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(() => contrast(main.locator("form p[id$='-name-error']"))).toBeGreaterThanOrEqual(4.5);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(overflow(page), `${width}px`).toBe(0);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await main.getByLabel("稱呼").fill("版型測試");
+    await main.getByLabel("Email").fill(`${PREFIX}-${scheme}@example.test`);
+    await main.getByLabel("邀約類型").selectOption({ index: 1 });
+    await main.getByLabel("內容").fill("想談合作");
+    await consent.check();
+    await page.getByTestId("recaptcha-stub-token-e2e-pass").first().click();
+    await submit.click();
+    const success = main.getByRole("status").filter({ hasText: "已收到" });
+    await expect(success).toBeFocused();
+    await expect.poll(() => contrast(success)).toBeGreaterThanOrEqual(4.5);
+  });
+}
 
 test("經典版的內頁不套用筆記風樣式", async ({ page }) => {
   await preview(page, "CLASSIC");

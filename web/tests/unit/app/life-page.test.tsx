@@ -56,6 +56,14 @@ describe("/life", () => {
     expect(screen.getByRole("link", { name: "全部" })).not.toHaveAttribute("aria-current");
   });
 
+  it("沒有公開文章的目前分類仍列在篩選中並呈選取狀態", async () => {
+    vi.mocked(postsQueries.listActiveCategories).mockResolvedValue([]);
+    found([], 0);
+    render(await LifeCategoryPage(inCategory("旅行")));
+    expect(screen.getByRole("link", { name: "旅行" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "全部" })).not.toHaveAttribute("aria-current");
+  });
+
   it("分頁沿用網址參數", async () => {
     found([post], 3, 2);
     render(await LifePage(search("2")));
