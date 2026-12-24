@@ -290,7 +290,7 @@ export interface PostVersionRepository {
 }
 
 export interface CategoryRepository {
-  /** `visibleOnly`：排除隱藏分類，公開畫面使用。`withPublicPosts`：只列有公開專業文章的分類。 */
+  /** `visibleOnly`：排除隱藏分類，公開畫面使用。`withPublicPosts`：只列有該用途公開文章的分類。 */
   listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean; withPublicPosts?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;

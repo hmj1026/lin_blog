@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { buildSlugRedirects, resolveSlugRedirect } from "@/modules/posts/domain/slug-redirects";
+import { loadSlugRedirectSources } from "@/modules/posts/infrastructure/prisma/slug-history";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
 const prisma = createTestPrismaClient();
@@ -27,6 +29,31 @@ describe("補上缺少的分類", () => {
     const result = await rows();
     expect(result).toHaveLength(3);
     for (const [name, purpose] of DEFAULTS) expect(result).toContainEqual(added(name, purpose));
+  });
+
+  it.each([" 社群與內容 ", "\u3000社群與內容\u3000", "\t社群與內容\n"])("名稱前後有空白（%j）也視為同名", async (name) => {
+    await prisma.category.create({ data: { name, slug: "social" } });
+    await migrate();
+    const result = await rows();
+    expect(result).toHaveLength(3);
+    expect(result.filter((row) => row.name.trim() === "社群與內容")).toHaveLength(1);
+  });
+
+  it("同名舊代稱已轉址到其他分類時不新增，原轉址不變", async () => {
+    const renamed = await prisma.category.create({ data: { name: "社群經營", slug: "social" } });
+    await prisma.slugHistory.create({ data: { resourceType: "CATEGORY", slug: "社群與內容", resourceId: renamed.id } });
+    // 其他資源的同名舊代稱不影響分類
+    await prisma.slugHistory.create({ data: { resourceType: "TAG", slug: "品牌與設計", resourceId: "tag" } });
+    const redirect = async () => resolveSlugRedirect(
+      buildSlugRedirects(await loadSlugRedirectSources()), { section: "category", key: "社群與內容" }, new URLSearchParams(),
+    );
+    const before = await redirect();
+    expect(before).toBe("/category/social");
+
+    await migrate();
+
+    expect(await redirect()).toBe(before);
+    expect((await rows()).map((row) => row.slug).sort()).toEqual(["social", "品牌與設計", "生活靈感"].sort());
   });
 
   it.each([

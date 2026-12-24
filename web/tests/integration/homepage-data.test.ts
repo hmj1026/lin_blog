@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getEditorialHome } from "@/lib/server/editorial-home";
+import { postsUseCases } from "@/modules/posts";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
@@ -71,6 +72,18 @@ describe("首頁文章與知識主題（資料庫）", () => {
       expect((await home({})).latest).toEqual(["ctie00000003", "ctie00000002", "ctie00000001"]);
       await prisma.post.update({ where: { id: "ctie00000003" }, data: { excerpt: `改動 ${attempt}` } });
     }
+  });
+
+  it.each(["PROFESSIONAL", "LIFE"] as const)("%s 分類只列有該用途公開文章的分類", async (purpose) => {
+    const category = (name: string) => prisma.category.create({ data: { slug: name, name, purpose } });
+    const [shown, draft] = [await category("有文章"), await category("只有草稿")];
+    await category("沒有文章");
+    await publish("p1", 1, { categories: { connect: [{ id: shown.id }] } });
+    await publish("p2", 2, { status: "DRAFT", categories: { connect: [{ id: draft.id }] } });
+
+    const listed = await postsUseCases.listActiveCategories({ purpose, withPublicPosts: true });
+    expect(listed.map((item) => item.name)).toEqual(["有文章"]);
+    expect(await postsUseCases.listActiveCategories({ purpose })).toHaveLength(3);
   });
 
   it("知識主題只列有公開專業文章的分類", async () => {

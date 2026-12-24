@@ -39,7 +39,8 @@ beforeEach(() => {
 describe("/life", () => {
   it("只查詢生活文章，列出生活分類並標示目前位置", async () => {
     render(await LifePage(search()));
-    expect(postsQueries.listActiveCategories).toHaveBeenCalledWith({ purpose: "LIFE" });
+    // 只列有公開文章的生活分類
+    expect(postsQueries.listActiveCategories).toHaveBeenCalledWith({ purpose: "LIFE", withPublicPosts: true });
     expect(postsQueries.listPublishedPostsPaginated).toHaveBeenCalledWith({ page: 1, pageSize: 10, purpose: "LIFE" });
     expect(screen.getByText("日常一則")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "全部" })).toHaveAttribute("aria-current", "page");
