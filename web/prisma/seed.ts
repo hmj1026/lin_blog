@@ -2,6 +2,7 @@ import { PrismaClient, PostStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { posts as samplePosts } from "./sample-posts";
 import { PERMISSIONS, EDITOR_PERMISSION_KEYS } from "./permission-catalog";
+import { DEFAULT_INQUIRY_TYPES } from "./default-inquiry-types";
 
 const prisma = new PrismaClient();
 
@@ -129,6 +130,8 @@ async function main() {
       contactDesc: "簡述你的需求與時程，我們將提供一份初步建議與時間表。表單送出後會在 48 小時內回覆。",
     },
   });
+
+  await prisma.inquiryType.createMany({ data: DEFAULT_INQUIRY_TYPES, skipDuplicates: true });
 
   // 分類資料，包含描述
   const categoryData: Array<{ name: string; showInNav: boolean; navOrder: number; description: string }> = [

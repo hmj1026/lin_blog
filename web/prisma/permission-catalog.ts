@@ -26,6 +26,8 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: "subscribers:configure", name: "訂閱服務設定" },
   { key: "subscribers:send", name: "訂閱服務寄送" },
   { key: "audit:view", name: "活動紀錄" },
+  { key: "inquiries:manage", name: "合作聯絡管理" },
+  { key: "exports:download", name: "匯出下載" },
 ];
 
 /**
