@@ -124,7 +124,9 @@ describe("首頁草稿編輯", () => {
 
     await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
     expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
-    expect(bodyOf(send, 2)).toMatchObject({ revision: 9 });
+    // 取代他人草稿時仍送出自己載入時看到的公開版本
+    expect(bodyOf(send, 2)).toMatchObject({ revision: 9, publicRevision: 3 });
+    expect(bodyOf(send, 0)).toMatchObject({ publicRevision: 3 });
     expect(bodyOf(send, 2).content.sections[0].title).toBe("我的版本二");
   });
 

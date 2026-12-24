@@ -34,8 +34,10 @@ export function createPageDraftUseCases({ repo, rules }: {
         assertCurrent(draft, input.revision);
         return session.put({
           content,
-          // 新草稿以編輯畫面載入時的公開版本為基準
-          baseRevision: draft?.baseRevision ?? input.publicRevision ?? await session.publicRevision(),
+          // 基準取內容來源中最舊的公開版本：以自己的內容取代他人較新的草稿時，內容仍是依舊版本編輯的
+          baseRevision: draft
+            ? Math.min(draft.baseRevision, input.publicRevision ?? draft.baseRevision)
+            : input.publicRevision ?? await session.publicRevision(),
           restored: draft?.restored ?? false,
           editorId,
         });

@@ -148,6 +148,19 @@ describe("頁面草稿（資料庫）", () => {
     await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 428 });
   });
 
+  it("以自己的內容取代較新的草稿時，仍以較舊的公開版本為基準", async () => {
+    const loadedByA = await pageDraftUseCases.publicRevision("homepage");
+    const byB = await save(titled("B 第一版"));
+    await pageDraftUseCases.publish("homepage", { revision: byB.revision }, "b");
+    const loadedByB = await pageDraftUseCases.publicRevision("homepage");
+    const newer = await pageDraftUseCases.save("homepage", { content: titled("B 第二版"), revision: 0, publicRevision: loadedByB }, "b");
+
+    const replaced = await pageDraftUseCases.save("homepage", { content: titled("A"), revision: newer.revision, publicRevision: loadedByA }, "a");
+
+    await expect(pageDraftUseCases.publish("homepage", { revision: replaced.revision }, "a")).rejects.toMatchObject({ status: 428 });
+    expect(await siteAppearanceUseCases.getHomepage()).toEqual(titled("B 第一版"));
+  });
+
   it("首頁預覽指定未發布的文章時不顯示", async () => {
     const data = { excerpt: "摘要", content: "內文" };
     const published = await prisma.post.create({ data: { ...data, slug: "p", title: "公開文章", status: "PUBLISHED", publishedAt: new Date(0) } });
