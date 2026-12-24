@@ -12,7 +12,7 @@ import { NewsletterSubscriptionListClient } from "@/components/admin/newsletter-
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
-import { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, normalizeNewsletterSubscriptionStatus, ONLINE_RETENTION_DAYS } from "@/modules/newsletter/client";
+import { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, normalizeNewsletterSubscriptionStatus, ONLINE_RETENTION_DAYS, MAX_NEWSLETTER_SEARCH_LENGTH } from "@/modules/newsletter/client";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -53,7 +53,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
     return null;
   });
   const query = (await searchParams) ?? {};
-  const search = first(query.q)?.trim().slice(0, 200) || undefined;
+  const search = first(query.q)?.trim().slice(0, MAX_NEWSLETTER_SEARCH_LENGTH) || undefined;
   const status = normalizeNewsletterSubscriptionStatus(first(query.status));
   const page = positiveInteger(first(query.page), 1);
   const pageSize = positiveInteger(first(query.pageSize), DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE);
@@ -79,9 +79,11 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
 
   const settings = await settingsPromise;
   const canSend = sessionHasPermission(session, "subscribers:send");
+  const canExport = sessionHasPermission(session, "exports:download");
+  const canErase = sessionHasPermission(session, "subscribers:configure");
 
   return <div className="space-y-6">
-    <AdminPageHeader title="訂閱者名單" />
+    <AdminPageHeader title="電子報" />
     {settings
       ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
       : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>}
@@ -102,7 +104,9 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
       pagination={{ page: data.result.page, pageSize: data.result.pageSize, total: data.result.total, totalPages: data.result.totalPages }}
       counts={data.counts}
       growth={data.growth}
-    /> : <NewsletterSubscriptionListClient
+      canExport={canExport}
+      canErase={canErase}
+    /> :<NewsletterSubscriptionListClient
       items={[]}
       filters={{ search: search ?? "", status: "CONFIRMED" }}
       pagination={{ page: 1, pageSize: DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, total: 0, totalPages: 1 }}

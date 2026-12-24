@@ -10,6 +10,7 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { HOME_SECTION_LABELS, NAV_ITEM_PATHS } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
+import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { hideUnreadableTitles } from "./featured-post-titles";
 import { revisionContext } from "./revision-context";
 import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, type RevisionChange } from "./revision-labels";
@@ -151,15 +152,16 @@ export async function restoreRevision(
   const { snapshot } = await loadRevision(resource, id, revisionId);
   const current = await loadCurrent(resource, id);
   const fields = changedFields(resource, snapshot, current);
-  // 訂閱區塊平常需要另一項權限才能切換，還原不可繞過
-  if (fields.includes("showNewsletter")) {
+  // 訂閱區塊的開關與文案平常需要另一項權限才能修改，還原不可繞過
+  if (fields.some((field) => NEWSLETTER_SECTION_FIELDS.includes(field))) {
     const denied = await requirePermission("subscribers:configure");
     if (denied) return { denied };
   }
   const restored: Snapshot = { ...current, ...snapshot };
-  // 沒有改變的訂閱區塊不送出，避免蓋掉剛被有權限者切換的設定
-  const payload = fields.includes("showNewsletter") ? restored
-    : Object.fromEntries(Object.entries(restored).filter(([field]) => field !== "showNewsletter"));
+  // 沒有改變的訂閱區塊欄位不送出，避免蓋掉剛被有權限者修改的設定
+  const payload = Object.fromEntries(
+    Object.entries(restored).filter(([field]) => fields.includes(field) || !NEWSLETTER_SECTION_FIELDS.includes(field))
+  );
   try {
     await HANDLERS[resource].update(id, payload as never, await revisionContext("RESTORE"), options);
   } catch (error) {

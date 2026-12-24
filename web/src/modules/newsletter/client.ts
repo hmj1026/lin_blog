@@ -13,7 +13,11 @@ export {
   MAX_NEWSLETTER_SUBSCRIPTION_NAME_LENGTH,
   MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH,
   NEWSLETTER_CONSENT_NOTICE_VERSION,
+  NEWSLETTER_STATUS_LABELS,
+  MAX_NEWSLETTER_SEARCH_LENGTH,
+  isNewsletterSubscriptionStatus,
 } from "./domain";
+export type { NewsletterSubscriptionStatus } from "./domain";
 export type {
   ValidatedNewsletterSubscriptionInput,
   NewsletterSubscriptionFieldErrors,
@@ -25,7 +29,7 @@ export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_
 
 export { validateNewsletterBudgets } from "./domain/delivery-policy";
 
-export { NEWSLETTER_COPY_LIMITS } from "./application/section-copy";
+export { NEWSLETTER_COPY_LIMITS, NEWSLETTER_SECTION_FIELDS } from "./application/section-copy";
 
 export { NEWSLETTER_PLACEMENTS, newsletterPlacementLabel, type NewsletterPlacement } from "./domain/placement";
 

@@ -1,8 +1,7 @@
 import { jsonError } from "@/lib/api-utils";
-import { csvResponse, type CsvValue } from "@/lib/csv";
+import type { CsvValue } from "@/lib/csv";
 import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/format";
-import { logger } from "@/lib/logger";
-import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { auditedCsvExport, rejectCrossSiteExport } from "@/lib/server/admin-export";
 import { EXPORT_PERMISSION, guardedRoute, INQUIRY_PERMISSION } from "@/lib/server/inquiry-admin";
 import { inquiryHandling, toInquiryFilter, type InquiryRecord } from "@/modules/inquiries";
 import { INQUIRY_STATUS_LABELS } from "@/modules/inquiries/client";
@@ -24,9 +23,8 @@ async function* toCsvRows(records: AsyncIterable<InquiryRecord>): AsyncGenerator
 /** GET — 依目前篩選匯出未到期且未刪除的資料。稽核寫入成功才開始輸出。 */
 export async function GET(request: Request) {
   return guardedRoute(request, [INQUIRY_PERMISSION, EXPORT_PERMISSION], "admin.inquiries.export_failed", async () => {
-    // 其他網站不能讓管理者的瀏覽器發起匯出；舊瀏覽器不送此標頭
-    const site = request.headers.get("sec-fetch-site");
-    if (site && site !== "same-origin" && site !== "none") return jsonError("請從本站管理頁面操作", 403);
+    const foreign = rejectCrossSiteExport(request);
+    if (foreign) return foreign;
     const params = new URL(request.url).searchParams;
     const type = params.get("type");
     // 不能把格式不符的條件當成未篩選，否則匯出範圍比預期大
@@ -34,20 +32,19 @@ export async function GET(request: Request) {
     const status = params.get("status");
     const filter = toInquiryFilter({ status, typeId: type });
     if (status && !filter.status) return jsonError("狀態參數不正確", 400);
-    const recorded = await recordAuditEventSafely({
-      action: "inquiry.exported", resourceType: "contact-inquiry", resourceId: "export",
-      summary: {
-        affectedCount: await inquiryHandling.exportCount(filter),
-        filterStatus: filter.status ?? "ALL",
-        filterTypeId: filter.typeId ?? "ALL",
+    return auditedCsvExport({
+      audit: {
+        action: "inquiry.exported", resourceType: "contact-inquiry",
+        summary: {
+          affectedCount: await inquiryHandling.exportCount(filter),
+          filterStatus: filter.status ?? "ALL",
+          filterTypeId: filter.typeId ?? "ALL",
+        },
       },
+      filenamePrefix: "inquiries",
+      header: HEADER,
+      rows: toCsvRows(inquiryHandling.exportRows(filter)),
+      interruptedEvent: "admin.inquiries.export_interrupted",
     });
-    if (!recorded) return jsonError("無法寫入稽核紀錄，未匯出任何資料，請稍後再試", 500);
-    return csvResponse(
-      `inquiries-${formatTaipeiDate(new Date())}.csv`,
-      HEADER,
-      toCsvRows(inquiryHandling.exportRows(filter)),
-      (code) => logger.error("admin.inquiries.export_interrupted", { code })
-    );
   });
 }

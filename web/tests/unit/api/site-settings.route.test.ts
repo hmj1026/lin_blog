@@ -52,6 +52,16 @@ describe("API: /api/site-settings", () => {
   });
 
   describe("PUT", () => {
+    it.each(["newsletterTitle", "newsletterDesc", "newsletterConfirmHint"])("修改訂閱文案 %s 同樣需要訂閱設定權限", async (field) => {
+      vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
+        ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);
+      const response = await PUT(new Request("http://localhost/api/site-settings", {
+        method: "PUT", headers: { origin: "http://localhost" }, body: JSON.stringify({ [field]: "文案" }),
+      }));
+      expect(response.status).toBe(403);
+      expect(siteSettingsUseCases.updateDefault).not.toHaveBeenCalled();
+    });
+
     it("requires configure permission to change acquisition through the existing settings API", async () => {
       vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
         ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);
