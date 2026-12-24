@@ -44,7 +44,7 @@ export async function login(
 
   await submit.click();
   await page.waitForURL("**/admin**", { timeout });
-  // 登入頁載入過第三方追蹤，進後台會整頁重新載入一次；後台版面只在重載後的文件渲染
+  // 網址比版面早更新，等後台版面出現才算進入
   await expect(page.locator(".admin-layout")).toBeVisible({ timeout });
 }
 

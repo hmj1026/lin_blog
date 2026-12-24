@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { AUTH_FILE } from "./helpers/auth";
+import { AUTH_FILE, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "./helpers/auth";
 import { waitForNoPendingRequests } from "./helpers/network";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -74,6 +74,45 @@ test.describe("Analytics scripts", () => {
       });
     });
   }
+
+  test.describe("登入頁", () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test("直接進入時不載入第三方追蹤，也不重新載入", async ({ page }) => {
+      const trackingRequests: string[] = [];
+      const documents: string[] = [];
+      page.on("request", (request) => {
+        if (TRACKING_HOSTS.test(request.url())) trackingRequests.push(new URL(request.url()).host);
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
+      });
+      await gotoSettled(page, "/login");
+      await expect(page.getByLabel("密碼")).toBeVisible();
+      await waitForNoPendingRequests(page);
+      expect(trackingRequests).toEqual([]);
+      expect(await trackingState(page)).toEqual(CLEAN);
+      expect(documents).toHaveLength(1);
+    });
+
+    test("由首頁站內換頁進入時移除追蹤，登入後進後台不再重新載入", async ({ page }) => {
+      await blockTracking(page);
+      await openTracked(page);
+      await tagDocument(page);
+      await push(page, "/login");
+      await expectReloaded(page);
+      await expect(page).toHaveURL(/\/login$/);
+      await expect(page.locator("button[type='submit']")).toBeEnabled();
+      expect(await trackingState(page)).toEqual(CLEAN);
+
+      await tagDocument(page);
+      await page.getByLabel("Email").fill(E2E_ADMIN_EMAIL);
+      await page.getByLabel("密碼").fill(E2E_ADMIN_PASSWORD);
+      await page.locator("button[type='submit']").click();
+      await expect(page.getByRole("heading", { level: 1, name: "儀表板" })).toBeVisible();
+      await waitForNoPendingRequests(page);
+      expect(await page.evaluate(() => (window as unknown as ProbeWindow).__sameDocument)).toBe(true);
+      expect(await trackingState(page)).toEqual(CLEAN);
+    });
+  });
 
   test.describe("站內換頁進入個資頁", () => {
     test.use({ storageState: AUTH_FILE });
