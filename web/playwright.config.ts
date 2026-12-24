@@ -29,6 +29,7 @@ const AUTHED_SPECS = [
   "admin-subscribers.spec.ts",
   "admin-visual.spec.ts",
   "content-routing.spec.ts",
+  "media-picker.spec.ts",
 ];
 
 export default defineConfig({

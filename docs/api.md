@@ -38,8 +38,10 @@
 | GET | `/api/posts/export` | 匯出文章（JSON/Markdown） | `posts:write` |
 | POST | `/api/posts/import` | 匯入文章；覆寫既有文章前先保留版本 | `posts:write` |
 | GET | `/api/posts/[id]/versions` | 取得版本歷史 | `posts:write` |
-| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本；`snapshot` 為封面、閱讀時間、精選、SEO、分類與標籤，舊版本為 `null` | `posts:write` |
+| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本；`snapshot` 為封面、封面替代文字、閱讀時間、精選、SEO、分類與標籤；更早的版本沒有 `coverImageAlt` 或整個為 `null` | `posts:write` |
 | POST | `/api/posts/[id]/versions/[vId]` | 還原版本，網址與發布狀態不變；回傳因已刪除而略過的 `skippedCategories`、`skippedTags` 名稱 | `posts:write` |
+
+文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入舊匯出檔時，此欄位會清空，可從版本歷史還原。
 
 ---
 
@@ -81,8 +83,10 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/uploads` | 取得上傳列表；`deleted=true` 改列已刪除的檔案 | `uploads:write` |
+| GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
 | POST | `/api/uploads` | 上傳檔案 | `uploads:write` |
+| GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；已刪除回 404 | `uploads:write` |
+| PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
 | DELETE | `/api/uploads/[id]` | 刪除檔案（原檔保留，可復原） | `uploads:write` |
 | GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403） | Public |

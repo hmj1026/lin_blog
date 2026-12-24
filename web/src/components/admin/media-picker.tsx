@@ -145,11 +145,13 @@ function PickerDialog({ title, onClose, onSelect }: {
             <input type="search" className="admin-input" placeholder="檔案名稱或替代文字" value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                if ((event.key !== "Enter" && event.key !== "Escape") || event.nativeEvent.isComposing) return;
                 // 選擇器位於外層欄位之中，Enter 不可送出或觸發外層表單
                 event.preventDefault();
                 event.stopPropagation();
-                search();
+                // 有內容的搜尋欄會先吃掉 Esc 只清空文字，這裡直接關閉
+                if (event.key === "Escape") onClose();
+                else search();
               }} />
           </label>
           <Button type="button" variant="secondary" onClick={search}>搜尋</Button>
@@ -178,7 +180,7 @@ function PickerDialog({ title, onClose, onSelect }: {
           <>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {library.items.map((item) => (
-                <button type="button" key={item.id} disabled={busy} title={item.altText ?? undefined}
+                <button type="button" key={item.id} disabled={busy}
                   className="overflow-hidden rounded-lg border border-line p-2 text-left" onClick={() => choose(item)}>
                   {isSiteImage(item.src) && (
                     <Image unoptimized src={item.src} alt="" width={160} height={90} className="aspect-video w-full object-cover" />
