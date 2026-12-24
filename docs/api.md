@@ -119,11 +119,12 @@
 |------|------|------|
 | GET | `/api/revisions/[resource]/[resourceId]` | 列出變更紀錄的時間、操作者與類型（`UPDATE`、`RESTORE`、`MERGE`），不含內容 |
 | GET | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 列出還原後會改變的欄位，以及該筆紀錄與目前的內容 |
-| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源 |
+| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage` 與 `about` 只放進草稿；已有草稿時 body 須帶 `{"replaceDraft":true}`，否則回 428 |
 
 | `resource` | `resourceId` | 權限 |
 |------|------|------|
-| `homepage`、`site-settings`、`about`、`collaboration` | `default` | `settings:manage` |
+| `homepage`、`about` | `default` | `settings:manage` 或 `pages:draft` |
+| `site-settings`、`collaboration` | `default` | `settings:manage` |
 | `category` | 分類 ID | `categories:manage` |
 | `tag` | 標籤 ID | `tags:manage` |
 | `role` | 角色 ID | `roles:manage` |
@@ -134,6 +135,24 @@
 - 稽核紀錄 `revision.restored` 記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
 - 還原會改變訂閱區塊開關時，另需 `subscribers:configure`。
 - 項目已刪除、紀錄不存在或 `resource` 不支援時回 404；`MERGE` 紀錄須以 `undoMerge` 撤銷。
+
+---
+
+## 頁面草稿 Page Drafts
+
+`page` 為 `homepage` 或 `about`。回應一律 `Cache-Control: private, no-store`，且不回傳草稿內容。修改型方法需同源。
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/page-drafts/[page]` | 草稿的修訂號、最後編輯者與時間；沒有草稿時為 `null` | `settings:manage` 或 `pages:draft` |
+| PUT | `/api/page-drafts/[page]` | 儲存草稿；body `{content,revision,publicRevision?}`，`revision` 為目前看到的修訂號（沒有草稿時 0）。只檢查結構與長度，原始 HTML 會消毒 | `settings:manage` 或 `pages:draft` |
+| DELETE | `/api/page-drafts/[page]` | 捨棄草稿（無法復原）；body `{revision}` | `settings:manage` 或 `pages:draft` |
+| POST | `/api/page-drafts/[page]/publish` | 驗證並發布；body `{revision,confirm?}`。成功後清除公開快取並寫入稽核紀錄 | `settings:manage` |
+
+- 412：草稿已被其他人修改、發布或捨棄。
+- 428：草稿建立後公開內容已經更新，確認後以 `confirm: true` 重送。
+- 409：引用的媒體已被刪除。
+- 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
 
 ---
 

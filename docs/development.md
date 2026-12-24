@@ -82,7 +82,7 @@ Prisma schema 在 `web/prisma/schema.prisma`。
 
 | 腳本 | 用途 |
 |---|---|
-| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值** |
+| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值**；EDITOR 預設含分類、標籤與頁面草稿（`pages:draft`），不含發布首頁與關於我 |
 | `create-user.js` | 建立使用者 |
 | `migrate-storage.js` | 把本機媒體搬到 R2／S3／GCS，見 [Storage 指南](storage.md#遷移既有檔案) |
 | `generate-secret.js` | 產生 `NEXTAUTH_SECRET` |
@@ -105,7 +105,7 @@ ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
 
 版型只決定頁首、頁尾、首頁編排與配色，內頁共用；原因見 [ADR-0010](adr/0010-site-layout-registry.md)。以代號 `NOTEBOOK` 為例，不需 migration，也不需修改後台切換與預覽：
 
-1. 在 `web/src/modules/site-appearance/domain/index.ts` 的 `SITE_LAYOUT_REGISTRY` 登錄代號、名稱與說明。
+1. 在 `web/src/modules/site-appearance/domain/index.ts` 的 `SITE_LAYOUT_REGISTRY` 登錄代號、名稱、說明，以及是否使用共用首頁設定（`usesHomepage`）。使用者的頁首與首頁須接受 `homepage` 屬性並以它取代公開內容，草稿預覽才會正確。
 2. 建立 `web/src/components/layouts/notebook/`，放頁首、頁尾與首頁元件，不從其他版型的資料夾匯入。讀取失敗須往外拋，不可顯示預設內容（ADR-0008）。
 3. 在 `web/src/components/layouts/index.tsx` 的 `LAYOUT_COMPONENTS` 加入這三個元件；漏掉任何一項就無法通過型別檢查。
 4. 在同一資料夾建立 `theme.css`，選擇器比照 `editorial/theme.css`，並由 `web/src/app/globals.css` 匯入。必要的顏色與對比由 `control-contrast.test.ts` 檢查。
