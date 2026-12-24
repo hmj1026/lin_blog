@@ -24,3 +24,12 @@ export function parseAboutDraft(payload: unknown): AboutDraft {
     aboutShowRawHtmlToc,
   };
 }
+
+/** 發布的必須就是預覽過的內容：清理規則更新後，舊草稿再清理的結果可能不同。 */
+export function parsePublishableAbout(content: unknown): AboutDraft {
+  const draft = parseAboutDraft(content);
+  if (draft.aboutContent !== (content as AboutDraft).aboutContent) {
+    throw badRequest("草稿內容在目前的清理規則下會改變，請修改任一內容讓草稿重新儲存並預覽後再發布");
+  }
+  return draft;
+}

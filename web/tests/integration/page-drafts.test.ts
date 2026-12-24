@@ -101,6 +101,17 @@ describe("頁面草稿（資料庫）", () => {
     expect(await pageDraftUseCases.get("homepage")).not.toBeNull();
   });
 
+  it("再次清理的結果與已預覽的草稿不同時拒絕發布，公開內容不變", async () => {
+    // 模擬清理規則更新前存下的草稿
+    const content = { ...about('<p>好</p><p onclick="x()">舊</p>'), aboutAllowRawHtml: true };
+    const { revision } = await prisma.pageDraft.create({ data: { page: "about", baseRevision: 0, content } });
+
+    await expect(pageDraftUseCases.publish("about", { revision }, "actor"))
+      .rejects.toMatchObject({ status: 400, message: expect.stringContaining("重新儲存並預覽") });
+    expect((await siteSettingsUseCases.getDefault())?.aboutContent ?? null).toBeNull();
+    expect(await pageDraftUseCases.get("about")).toMatchObject({ content });
+  });
+
   it("發布引用已刪除媒體的草稿時拒絕", async () => {
     const upload = await prisma.upload.create({ data: { originalName: "a.png", storageKey: "a.png", mimeType: "image/png", size: 1, deletedAt: new Date() } });
     const { revision } = await pageDraftUseCases.save("about", { content: about(`<img src="/api/files/${upload.id}">`), revision: 0 }, "actor");
