@@ -38,6 +38,7 @@ type SettingsPanelProps = {
   previewTitle: string;
   previewDescription: string;
   estimatedReadingMinutes: number;
+  publishedAtError?: string;
 };
 
 /**
@@ -75,6 +76,7 @@ export function SettingsPanel({
   previewTitle,
   previewDescription,
   estimatedReadingMinutes,
+  publishedAtError,
 }: SettingsPanelProps) {
   const purposes = new Set(categories.filter(c => categoryIds.includes(c.id)).map(c => c.purpose));
   return (
@@ -83,7 +85,7 @@ export function SettingsPanel({
       <div className="grid gap-4">
         <Field label="類型" htmlFor="post-type">
           <select id="post-type" value={type} onChange={event => onTypeChange(event.target.value as PostType)}
-            className="rounded-xl border border-line px-3 py-2" aria-describedby="post-type-description">
+            className="rounded-xl border border-control px-3 py-2" aria-describedby="post-type-description">
             <option value="ARTICLE">文章</option>
             <option value="CASE">實戰案例</option>
           </select>
@@ -113,13 +115,15 @@ export function SettingsPanel({
             </label>
           </div>
         </Field>
-        <Field label="發佈時間（可空）" htmlFor="post-published-at">
+        <Field label="發佈時間（可空）" htmlFor="post-published-at" error={publishedAtError} errorId="post-published-at-error">
           <div className="space-y-2">
             <input
               type="datetime-local"
               step={1}
               id="post-published-at"
-              className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+              aria-invalid={publishedAtError ? true : undefined}
+              aria-describedby={publishedAtError ? "post-published-at-error" : undefined}
+              className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
               value={publishedAt}
               onChange={(e) => onPublishedAtChange(e.target.value)}
             />
@@ -147,7 +151,7 @@ export function SettingsPanel({
         <Field label="閱讀時間（可空）" htmlFor="post-reading-time">
           <input
             id="post-reading-time"
-            className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
             value={readingTime}
             onChange={(e) => onReadingTimeChange(e.target.value)}
             placeholder="例如：8 分鐘"
@@ -183,7 +187,7 @@ export function SettingsPanel({
         <Field label="SEO 標題" htmlFor="seo-title">
           <input
             id="seo-title"
-            className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
             value={seoTitle}
             onChange={(e) => onSeoTitleChange(e.target.value)}
             placeholder="自訂搜尋引擎標題（留空使用文章標題）"
@@ -193,7 +197,7 @@ export function SettingsPanel({
         <Field label="SEO 描述" htmlFor="seo-description">
           <textarea
             id="seo-description"
-            className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
             rows={2}
             value={seoDescription}
             onChange={(e) => onSeoDescriptionChange(e.target.value)}
@@ -204,7 +208,7 @@ export function SettingsPanel({
         <Field label="OG 圖片" htmlFor="og-image">
           <input
             id="og-image"
-            className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
             value={ogImage}
             onChange={(e) => onOgImageChange(e.target.value)}
             placeholder="社群分享縮圖網址（留空使用封面）"

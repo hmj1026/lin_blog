@@ -21,6 +21,8 @@ import { AuthoringPanel } from "./post-form/authoring-panel";
 import { SettingsPanel } from "./post-form/settings-panel";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
+import { useStripSaveConfirmation } from "@/components/admin/use-strip-save-confirmation";
+import { type FieldError, type PostField, fieldElementId } from "./post-form/field-error";
 
 type VersionDetail = {
   id: string;
@@ -101,6 +103,9 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [validationSummary, setValidationSummary] = useState<string | null>(null);
+  // 手動儲存驗證失敗的欄位；每次失敗都是新物件，讓焦點能再次移過去。
+  const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  const stripConfirmation = useStripSaveConfirmation();
   const [versions, setVersions] = useState<Array<{ id: string; title: string; editorName: string; createdAt: string }> | null>(null);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [versionDetail, setVersionDetail] = useState<VersionDetail | null>(null);
@@ -193,10 +198,6 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     return () => document.removeEventListener("click", handleClickCapture, true);
   }, [dirty]);
 
-  const canSubmit = useMemo(() => {
-    return slug.trim() && title.trim() && excerpt.trim() && content.trim();
-  }, [slug, title, excerpt, content]);
-
   const showRichHtmlWarning = useMemo(
     () => !allowRawHtml && detectStrippedRichHtml(content),
     [allowRawHtml, content]
@@ -233,16 +234,27 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     setPendingSwitchTarget(null);
   }
 
-  function validateBeforeSubmit() {
+  function validateBeforeSubmit(): FieldError | null {
+    // 先檢查標題：新文章填了標題就會自動產生 slug。
+    if (!title.trim()) return { field: "title", message: "請輸入標題" };
     const error = slugError(slug);
-    if (error) return error;
-    if (!title.trim()) return "請輸入標題";
-    if (!excerpt.trim()) return "請輸入摘要";
-    if (!content.trim() || content.trim() === "<p></p>") return "請輸入內容";
+    if (error) return { field: "slug", message: error };
+    if (!excerpt.trim()) return { field: "excerpt", message: "請輸入摘要" };
+    if (!content.trim() || content.trim() === "<p></p>") return { field: "content", message: "請輸入內容" };
     if (publishedAt && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(publishedAt)) {
-      return "發佈時間格式不正確";
+      return { field: "publishedAt", message: "發佈時間格式不正確" };
     }
     return null;
+  }
+
+  useEffect(() => {
+    if (fieldError) document.getElementById(fieldElementId(fieldError.field, allowRawHtml))?.focus();
+    // 只在新的驗證失敗時移動焦點，切換編輯模式不搶焦點。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fieldError]);
+
+  function clearFieldError(field: PostField) {
+    setFieldError((current) => (current?.field === field ? null : current));
   }
 
   function formatPublishedAtPreview() {
@@ -254,27 +266,27 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
 
   // 執行實際儲存（POST/PUT），成功時更新 dirty 快照；不處理導頁或預覽，交由呼叫端決定
   async function performSave(kind: "manual" | "auto" = "manual"): Promise<boolean> {
-    setSaving(true);
     setMessage(null);
-    try {
-      const error = validateBeforeSubmit();
-      if (error) throw new Error(error);
+    const invalid = validateBeforeSubmit();
+    // 自動儲存不標示欄位，也不移動焦點。
+    if (kind === "manual") setFieldError(invalid);
+    if (invalid) {
+      setMessage(invalid.message);
+      return false;
+    }
 
-      if (!allowRawHtml && detectStrippedRichHtml(content)) {
-        // 自動儲存為背景流程，不得彈出阻塞式 window.confirm：偵測到會被剝除的區塊結構或
-        // inline 樣式時，暫停自動儲存並提示使用者改用手動儲存或原始 HTML 模式。
-        if (kind === "auto") {
-          setMessage("偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。");
-          return false;
-        }
-        const confirmed = window.confirm(
-          "一般模式將不可逆地剝除區塊結構與 inline 樣式（<div>/style=/<style>）。確定要以一般模式儲存嗎？改用「原始 HTML 模式」可保留樣式。"
-        );
-        if (!confirmed) {
-          return false;
-        }
+    if (!allowRawHtml && detectStrippedRichHtml(content)) {
+      // 自動儲存為背景流程，不得彈出確認對話框：偵測到會被剝除的區塊結構或
+      // inline 樣式時，暫停自動儲存並提示使用者改用手動儲存或原始 HTML 模式。
+      if (kind === "auto") {
+        setMessage("偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。");
+        return false;
       }
+      if (!(await stripConfirmation.ask())) return false;
+    }
 
+    setSaving(true);
+    try {
       const payload = {
         slug: slug.trim(),
         title: title.trim(),
@@ -395,16 +407,38 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
 
   function handleTitleChange(next: string) {
     setTitle(next);
-    if (!initial.title && (!slug || slug === slugify(title))) setSlug(slugify(next));
+    clearFieldError("title");
+    if (!initial.title && (!slug || slug === slugify(title))) handleSlugChange(slugify(next));
+  }
+
+  function handleSlugChange(next: string) {
+    setSlug(next);
+    clearFieldError("slug");
+  }
+
+  function handleExcerptChange(next: string) {
+    setExcerpt(next);
+    clearFieldError("excerpt");
+  }
+
+  function handleContentChange(next: string) {
+    setContent(next);
+    clearFieldError("content");
+  }
+
+  function handlePublishedAtChange(next: string) {
+    setPublishedAt(next);
+    clearFieldError("publishedAt");
   }
 
   function handleStatusChange(next: PostStatus) {
     if (next === "PUBLISHED") {
       const error = validateBeforeSubmit();
       if (error) {
-        setValidationSummary(`發布前請修正：${error}`);
-        const fieldId = error.includes("slug") ? "post-slug" : error.includes("標題") ? "post-title" : error.includes("摘要") ? "post-excerpt" : null;
-        if (fieldId) document.getElementById(fieldId)?.focus();
+        setValidationSummary(`發布前請修正：${error.message}`);
+        if (error.field === "slug" || error.field === "title" || error.field === "excerpt") {
+          document.getElementById(fieldElementId(error.field, allowRawHtml))?.focus();
+        }
         return;
       }
     }
@@ -488,7 +522,6 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         onPreviewClick={handlePreviewClick}
         message={message}
         saving={saving}
-        canSubmit={Boolean(canSubmit)}
         onSubmit={submit}
         onBackClick={dirty ? () => setLeaveTarget("/admin/posts") : undefined}
       />
@@ -560,20 +593,21 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           title={title}
           onTitleChange={handleTitleChange}
           slug={slug}
-          onSlugChange={setSlug}
+          onSlugChange={handleSlugChange}
           excerpt={excerpt}
-          onExcerptChange={setExcerpt}
+          onExcerptChange={handleExcerptChange}
           authoringMode={authoringMode}
           onModeChange={switchMode}
           pendingSwitchTarget={pendingSwitchTarget}
           onConfirmPendingSwitch={confirmPendingSwitch}
           onCancelPendingSwitch={cancelPendingSwitch}
           content={content}
-          onContentChange={setContent}
+          onContentChange={handleContentChange}
           allowRawHtml={allowRawHtml}
           showRawHtmlToc={showRawHtmlToc}
           onShowRawHtmlTocChange={setShowRawHtmlToc}
           showRichHtmlWarning={showRichHtmlWarning}
+          fieldError={fieldError}
         />
         <SettingsPanel
           type={type}
@@ -581,7 +615,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           status={status}
           onStatusChange={handleStatusChange}
           publishedAt={publishedAt}
-          onPublishedAtChange={setPublishedAt}
+          onPublishedAtChange={handlePublishedAtChange}
           publishedAtPreview={formatPublishedAtPreview()}
           timeFormat={timeFormat}
           onTimeFormatChange={setTimeFormat}
@@ -607,11 +641,13 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           previewTitle={title}
           previewDescription={excerpt}
           estimatedReadingMinutes={estimatedReadingMinutes}
+          publishedAtError={fieldError?.field === "publishedAt" ? fieldError.message : undefined}
         />
       </div>
 
       {/* 預覽 Modal */}
       {previewOpen && <PreviewModal slug={slug} onClose={() => setPreviewOpen(false)} />}
+      {stripConfirmation.dialog}
       <ConfirmationDialog open={leaveTarget !== null} title="尚有未儲存變更" description="離開後可能遺失尚未安全保存的內容。" confirmLabel="仍要離開" onConfirm={() => { const target = leaveTarget; setLeaveTarget(null); if (target) router.push(target as Parameters<typeof router.push>[0]); }} onCancel={() => setLeaveTarget(null)} />
       <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失。` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
     </div>

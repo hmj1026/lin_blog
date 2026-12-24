@@ -13,6 +13,8 @@ prompt.md
 /IMPLEMENTATION_PLAN.md
 /.artifacts/
 /.claude-artifacts/
+.hyperweave/
+.playwright-cli/
 
 # 程式碼智能索引 (GitNexus，含大型索引檔，不進版控)
 .gitnexus/
@@ -52,5 +54,6 @@ blog_storage/
 # 部署相關 (實際部署的設定檔存在伺服器上)
 # 專案內保留模板檔案，Git 只需追蹤範例
 docs/private/
-.hyperweave/
-.playwright-cli/
+
+# 本機 MCP 設定（個人使用）
+/.mcp.json

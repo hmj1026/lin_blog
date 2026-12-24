@@ -27,6 +27,7 @@ type ContentEditorFieldProps = {
   showRawHtmlToc: boolean;
   onShowRawHtmlTocChange: (value: boolean) => void;
   showRichHtmlWarning: boolean;
+  error?: string;
 };
 
 export function ContentEditorField({
@@ -41,7 +42,9 @@ export function ContentEditorField({
   showRawHtmlToc,
   onShowRawHtmlTocChange,
   showRichHtmlWarning,
+  error,
 }: ContentEditorFieldProps) {
+  const describedBy = error ? "post-content-error" : undefined;
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
@@ -69,10 +72,27 @@ export function ContentEditorField({
         </div>
       )}
       {allowRawHtml ? (
-        <RawHtmlField showRawHtmlToc={showRawHtmlToc} value={content} onChange={onContentChange} />
+        <RawHtmlField
+          showRawHtmlToc={showRawHtmlToc}
+          value={content}
+          onChange={onContentChange}
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+        />
       ) : (
-        <TiptapEditor value={content} onChange={onContentChange} />
+        <TiptapEditor
+          id="post-content"
+          value={content}
+          onChange={onContentChange}
+          invalid={Boolean(error)}
+          describedBy={describedBy}
+        />
       )}
+      {error ? (
+        <p id="post-content-error" className="text-sm text-red-600">
+          {error}
+        </p>
+      ) : null}
       {allowRawHtml ? (
         <>
           <p className="text-xs text-amber-800">

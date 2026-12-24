@@ -91,7 +91,7 @@ export function NewsletterSubscriptionListClient({
               aria-label="搜尋姓名或 Email"
               defaultValue={filters.search}
               placeholder="搜尋姓名或 Email..."
-              className="min-h-11 rounded-xl border border-line bg-white px-4 py-2 text-base"
+              className="min-h-11 rounded-xl border border-control bg-white px-4 py-2 text-base"
             />
           </label>
           <input type="hidden" name="status" value={filters.status} />

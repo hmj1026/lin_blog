@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-neutral-500);
+    opacity: 1;
+  }
+}
+
 @layer components {
   .wysiwyg {
     @apply text-base leading-7 text-primary;
@@ -73,6 +81,7 @@
 
   /* 功能色 */
   --color-line: rgba(35, 37, 54, 0.12);
+  --color-control: #7f7d89;
   --color-bg: #fbf6ea;
   --color-card: #ffffff;
 }
@@ -102,6 +111,7 @@
 
   /* 功能色 */
   --color-line: rgba(168, 162, 158, 0.2);
+  --color-control: #8c857f;
   --color-bg: #1a1816;
   --color-card: #272322;
 }
@@ -123,6 +133,7 @@
   --color-neutral-500: #6a5f57;
   --color-neutral-600: #4a4039;
   --color-line: rgba(58, 47, 40, 0.14);
+  --color-control: #857868;
   --color-bg: #fdfdfc;
 }
 
@@ -143,6 +154,7 @@
   --color-neutral-500: #b5aaa0;
   --color-neutral-600: #d5ccc3;
   --color-line: rgba(181, 170, 160, 0.2);
+  --color-control: #978d83;
   --color-bg: #1c1815;
   --color-card: #28221e;
 }
@@ -166,6 +178,7 @@
   --color-neutral-500: #6d6e76;
   --color-neutral-600: #4c4c4c;
   --color-line: rgba(35, 37, 54, 0.12);
+  --color-control: #7f7d89;
   --color-bg: #fbf6ea;
   --color-card: #ffffff;
 }

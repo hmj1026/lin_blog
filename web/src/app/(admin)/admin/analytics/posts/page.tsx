@@ -43,11 +43,11 @@ export default async function AdminPostAnalyticsPage({ searchParams }: Props) {
       </div>
 
       <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-3 lg:grid-cols-6" aria-label="文章統計篩選">
-        <label className="grid gap-1 text-sm font-semibold">期間<select name="days" defaultValue={safeDays} className="rounded-xl border border-line px-3 py-2"><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option><option value="90">90 天</option></select></label>
-        <label className="grid gap-1 text-sm font-semibold">分類<select name="category" aria-label="分類篩選" defaultValue={categoryId ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部分類</option>{categories.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">標籤<select name="tag" aria-label="標籤篩選" defaultValue={tagId ?? ""} className="rounded-xl border border-line px-3 py-2"><option value="">全部標籤</option>{tags.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">發布起日<input name="publishedFrom" type="date" defaultValue={publishedFromRaw ?? ""} className="rounded-xl border border-line px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">發布迄日<input name="publishedTo" type="date" defaultValue={publishedToRaw ?? ""} className="rounded-xl border border-line px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm font-semibold">期間<select name="days" defaultValue={safeDays} className="rounded-xl border border-control px-3 py-2"><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option><option value="90">90 天</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold">分類<select name="category" aria-label="分類篩選" defaultValue={categoryId ?? ""} className="rounded-xl border border-control px-3 py-2"><option value="">全部分類</option>{categories.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm font-semibold">標籤<select name="tag" aria-label="標籤篩選" defaultValue={tagId ?? ""} className="rounded-xl border border-control px-3 py-2"><option value="">全部標籤</option>{tags.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm font-semibold">發布起日<input name="publishedFrom" type="date" defaultValue={publishedFromRaw ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm font-semibold">發布迄日<input name="publishedTo" type="date" defaultValue={publishedToRaw ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
         <div className="flex items-end"><button type="submit" className={buttonStyles({ variant: "primary" })}>套用篩選</button></div>
       </form>
 

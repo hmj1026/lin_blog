@@ -4,7 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** 記錄當時狀況的文件不隨程式更新，不檢查。 */
-const HISTORICAL_DOCS = /^(CHANGELOG\.md$|docs\/(adr|knowledge|superpowers)\/|openspec\/|web\/reviews\/|\.)/;
+const HISTORICAL_DOCS = /^(CHANGELOG\.md$|docs\/(adr|knowledge)\/|openspec\/|web\/reviews\/|\.)/;
 
 /** 文件提到的框架名稱與 web/package.json 的套件。 */
 const FRAMEWORKS = { "Next.js": "next", React: "react", Prisma: "@prisma/client" };

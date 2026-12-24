@@ -7,7 +7,7 @@ const inputStyles = cva(
   {
     variants: {
       state: {
-        default: "border-line shadow-inner",
+        default: "border-control shadow-inner",
         subtle: "border-transparent bg-base-50",
       },
     },

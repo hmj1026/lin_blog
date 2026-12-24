@@ -60,7 +60,7 @@ export function HomepageEditor({ initial, ...choices }: Choices & { initial: Hom
     <form onSubmit={save} className="space-y-4 text-primary">
       <h2 className="text-xl font-semibold">首頁區塊</h2>
       <p>只影響編輯風版型，可在啟用前先準備並預覽。儲存後即可預覽變更。</p>
-      <fieldset disabled={saving} className="min-w-0 space-y-4 text-sm [&_label]:block [&_input:not([type=checkbox]):not([type=file])]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-line [&_input]:p-2 [&_textarea]:block [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-line [&_textarea]:p-2">
+      <fieldset disabled={saving} className="min-w-0 space-y-4 text-sm [&_label]:block [&_input:not([type=checkbox]):not([type=file])]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-control [&_input]:p-2 [&_textarea]:block [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-control [&_textarea]:p-2">
         {sections.map((section, index) => {
           const name = HOME_SECTION_LABELS[section.key];
           /** 依固定識別碼更新，避免排序後寫入錯誤項目。 */

@@ -8,6 +8,7 @@ import { ContentEditorField } from "@/components/admin/post-form/content-editor-
 import { type AuthoringMode } from "@/components/admin/post-form/mode-selector";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import type { SitePageRecord } from "@/modules/site-pages";
+import { useStripSaveConfirmation } from "./use-strip-save-confirmation";
 
 type AboutInitial = {
   aboutTitle: string | null;
@@ -34,7 +35,7 @@ type Props =
   | { page: "about"; initial: Pick<SitePageRecord, "title" | "content" | "allowRawHtml" | "showRawHtmlToc"> }
   | { page: "collaboration"; initial: SitePageRecord };
 
-const inputClass = "w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary";
+const inputClass = "w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary";
 
 export function SitePageEditor({ page, initial }: Props) {
   const collaboration = page === "collaboration";
@@ -57,6 +58,7 @@ export function SitePageEditor({ page, initial }: Props) {
   const [showRawHtmlToc, setShowRawHtmlToc] = useState(initial.showRawHtmlToc ?? false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const stripConfirmation = useStripSaveConfirmation();
 
   const showRichHtmlWarning = useMemo(
     () => !allowRawHtml && detectStrippedRichHtml(content),
@@ -88,18 +90,10 @@ export function SitePageEditor({ page, initial }: Props) {
   }
 
   async function save() {
-    setSaving(true);
     setMessage(null);
+    if (!allowRawHtml && detectStrippedRichHtml(content) && !(await stripConfirmation.ask())) return;
+    setSaving(true);
     try {
-      if (!allowRawHtml && detectStrippedRichHtml(content)) {
-        const confirmed = window.confirm(
-          "一般模式將不可逆地剝除區塊結構與 inline 樣式（<div>/style=/<style>）。確定要以一般模式儲存嗎？改用「原始 HTML 模式」可保留樣式。"
-        );
-        if (!confirmed) {
-          setSaving(false);
-          return;
-        }
-      }
       const payload = collaboration ? {
         title: title.trim() || null,
         content,
@@ -177,6 +171,7 @@ export function SitePageEditor({ page, initial }: Props) {
         onShowRawHtmlTocChange={setShowRawHtmlToc}
         showRichHtmlWarning={showRichHtmlWarning}
       />
+      {stripConfirmation.dialog}
     </div>
   );
 }

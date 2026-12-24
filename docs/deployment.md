@@ -207,7 +207,7 @@ BLOG_IMAGE_TAG=v1.4.0 /var/www/products/deploy.sh
 NEXT_PUBLIC_RECAPTCHA_SITE_KEY="<reCAPTCHA v2 site key>"   # 前端可見（公開值）
 
 # .env（伺服器端執行期，設定後需重啟容器）
-# NEXT_PUBLIC_RECAPTCHA_SITE_KEY 建議同步保留於 .env（compose build fallback），詳見「Newsletter 訂閱與 reCAPTCHA v2 部署」步驟 2
+# NEXT_PUBLIC_RECAPTCHA_SITE_KEY 建議同步保留於 .env（compose build fallback），詳見「Newsletter 訂閱與 reCAPTCHA v2 部署」第 2 節
 RECAPTCHA_SECRET_KEY="<reCAPTCHA v2 secret key>"           # 僅伺服器
 RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 hostname 白名單（逗號分隔，缺少即 fail closed）
 ```
@@ -408,19 +408,6 @@ sudo chmod +x /var/www/products/{deploy,backup-db,start-all-services,check-servi
 
 ---
 
-## 發布版本（Release）與版本化 image
-
-完整 release 流程已集中至 [根目錄 `release.md`](../release.md)，包括：
-
-- 從 `develop` 建立 `release/vX.Y.Z`。
-- 同步 `web/package.json`、`web/package-lock.json` 與 `CHANGELOG.md`。
-- 以 release PR 合併到受保護的 `main`。
-- 建立 `vX.Y.Z` tag，觸發 `docker-build.yml` 建置 GHCR image。
-- 從 CHANGELOG 建立 GitHub Release。
-- 以 immutable tag 或 SHA 執行部署，並建立 `main → develop` 同步 PR。
-
-本文件後續只描述 image、伺服器與回滾操作；若與 `release.md` 的分支或版本流程不一致，以 `release.md` 為準。
-
 ## 🔄 回滾操作
 
 ```bash
@@ -431,6 +418,8 @@ docker images ghcr.io/hmj1026/lin_blog
 BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 # 或指定 commit：BLOG_IMAGE_TAG=f08e7b7 /var/www/products/deploy.sh
 ```
+
+回滾只換應用程式版本，不回滾資料庫：新增的 table、欄位與權限保留。`AuditEvent` 是稽核證據，移除會永久刪除紀錄，需先備份、人工核准並另寫演練過的 migration；不得在正式環境手動 `DROP TABLE` 或刪除 Prisma migration history。
 
 ---
 
@@ -476,6 +465,9 @@ docker stats blog_app blog_db
 
 # 檢查容器健康
 docker inspect blog_app --format='{{.State.Health.Status}}'
+
+# 查看 migration 狀態
+docker exec blog_app node node_modules/prisma/build/index.js migrate status
 ```
 
 ---
@@ -622,108 +614,17 @@ APP_REPLICA_COUNT=1
 > [!IMPORTANT]
 > 系統**不記錄原始 IP**，限流邏輯內部使用雜湊後的來源識別；日誌中僅出現遮罩後的 Email 識別碼和請求結果，不洩露個人資訊。
 
-### 5. 舊版上線檢查清單（歷史）
-
-> [!WARNING]
-> 下列清單保留最初 reCAPTCHA／名單功能的部署脈絡，沒有涵蓋 #59–#66 的寄信獨立開關、持久化工作、readiness、重試、預覽及批次。現在建立寄信服務請依[寄信設定教學](runbooks/newsletter-email-setup.md)，正式切換以 [Newsletter lifecycle Runbook 第 8 節](runbooks/newsletter-consent-lifecycle.md#8-正式切換檢核表)為唯一檢核表。
-
-這份歷史版本包含兩大功能群，上線需求不同：
-
-- **讀者探索模組**（文章頁站內搜尋、近 30 日熱門文章、最新文章側欄與 raw 寬版文末卡片區）：**零設定**，部署新版程式即生效。熱門排行依既有 `PostViewEvent` 瀏覽事件計算，資料不足時自動以最新文章補位，無需任何環境變數或申請。
-- **Newsletter 訂閱**（最初的前台表單 + reCAPTCHA v2 + 後台名單）：以下只記錄當時步驟，不可作為目前寄信啟用依據。
-
-依序執行：
-
-- [ ] **步驟 1 — 申請 reCAPTCHA v2 金鑰**：依[第 1 節](#1-申請-google-recaptcha-v2-金鑰)於 Google reCAPTCHA Admin Console 建立站點，取得 Site Key 與 Secret Key。這是唯一需要對外申請的項目。
-
-- [ ] **步驟 2 — 設定伺服器 `.env`**：依[第 2 節](#2-環境變數設定)將三個必要變數（`NEXT_PUBLIC_RECAPTCHA_SITE_KEY`、`RECAPTCHA_SECRET_KEY`、`RECAPTCHA_ALLOWED_HOSTNAMES`）寫入部署主機根目錄 `.env`；可選限流變數不設定則用預設值（600 秒 / 5 次）。
-
-- [ ] **步驟 3 — 設定 GitHub Actions Secret（使用 CI 建置 image 時必要）**：`NEXT_PUBLIC_*` 是 **build-time** 變數，會在 `next build` 時內嵌進前端 bundle。若正式環境使用 GHCR 上由 CI（`docker-build.yml`）建置的 image，必須在 GitHub repo 的 **Settings → Secrets and variables → Actions** 新增 secret `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`（值為步驟 1 的 Site Key），CI 已將其帶入 build-args。**未設定此 secret 的舊 image，前台訂閱表單將永遠顯示不可用狀態，即使容器執行期環境變數正確。**
-
-- [ ] **步驟 4 — 資料庫遷移**（additive lifecycle 欄位；先備份並保持 Newsletter 關閉）：
-   ```bash
-   docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
-   ```
-   migration 會保留 Email aggregate 與唯一索引，把 legacy rows 以固定 timestamp 轉為 `PENDING`、
-   清除舊姓名且不自動寄信，再由後續 migration 暫緩保存期，寄信就緒後才起算 30 天；驗證與回復限制依 lifecycle runbook 執行。
-
-- [ ] **步驟 5 — RBAC 權限 `subscribers:view`**（後台訂閱者名單的存取權限，預設僅 ADMIN）：
-   - **全新安裝**：首次啟動流程執行 `docker exec blog_app node scripts/init-admin.js` 即包含此權限，無需額外動作。
-   - **既有環境升級（建議路徑，保留後台自訂的角色權限）**：直接對資料庫執行以下 SQL：
-     ```bash
-     docker exec -i blog_db psql -U <POSTGRES_USER> -d <POSTGRES_DB> <<'SQL'
-     INSERT INTO "Permission" ("key", "name") VALUES ('subscribers:view', '訂閱者名單')
-     ON CONFLICT ("key") DO NOTHING;
-     INSERT INTO "RolePermission" ("id", "roleId", "permissionKey")
-     SELECT gen_random_uuid()::text, r."id", 'subscribers:view'
-     FROM "Role" r WHERE r."key" = 'ADMIN'
-     ON CONFLICT ("roleId", "permissionKey") DO NOTHING;
-     INSERT INTO "PermissionVersion" ("id", "value", "updatedAt") VALUES ('global', 1, now())
-     ON CONFLICT ("id") DO UPDATE SET "value" = "PermissionVersion"."value" + 1, "updatedAt" = now();
-     SQL
-     ```
-     最後一段會遞增全域權限版本號，使已登入管理者的 JWT 權限快取自動失效並重新載入；若未執行，管理者需登出後重新登入才能看到新選單。
-   - **替代路徑**：重新執行 `docker exec blog_app node scripts/init-admin.js`（新版已含此權限與版本號遞增）。**注意**：此腳本會將 ADMIN / EDITOR 的權限矩陣重設為預設值——若曾在後台「角色權限管理」自訂過角色設定，請改用上面的 SQL。
-
-- [ ] **步驟 6 — 重建並部署新版應用**：
-   ```bash
-   docker-compose up -d --build   # 或 pull CI 建好的新版 image 後 docker-compose up -d
-   ```
-   > [!IMPORTANT]
-   > 本機建置時必須用 `--build` 重新建置 image（site key 是 build-time 內嵌），只 `restart` 容器不會讓前端拿到新的 Site Key。
-
-- [ ] **步驟 7 — 於 Staging 驗證 fail-closed 與完整生命週期**（正式上線前必要）：
-   - 測試 Email-only 申請 → 明確確認（optional name）→ 管理信 → 明確取消 → 重新申請，以及 token 過期／stale／缺設定路徑
-   - 確認 fragment 不進 request URL，且 response/log 不含完整 Email、姓名、token/hash、原始 IP、User-Agent 或 provider payload
-
-- [ ] **步驟 8 — 部署後驗證**：
-   - 開啟任一篇文章頁：桌面版右側欄應依序出現「站內搜尋 → 訂閱 → 熱門文章 → 最新文章」；raw 寬版文章的探索卡片區位於內容之後
-   - 實際完成一筆 Double Opt-in，確認申請後為 `PENDING`、明確確認後才成為 `CONFIRMED`
-   - 檢查固定 observability 事件只有 requestId／不可逆 Email 遮罩／aggregate result，**無 token、無完整 Email、無原始 IP**
-   - 以 ADMIN 登入後台 `/admin/subscribers`，確認預設 confirmed、三狀態 filter/count、confirmed growth、姓名/Email 搜尋與分頁正常
-   - 以 EDITOR 或未登入身份確認無法存取 `/admin/subscribers` 與其 API
-
-### 6. 停用與修復
+### 5. 停用與修復
 
 provider、readiness 或寄送故障時先關閉 `newsletterEmailEnabled`；只有 acquisition 本身異常時才另關閉 `showNewsletter`。保留 confirm／manage／unsubscribe 讓既有讀者可完成確認或退出，
 並依 lifecycle runbook 採 forward-fix。不得回復未確認即可寄送的舊語意、還原已清除姓名、直接
-down migration 或修改 Prisma migration history。舊的
-[`runbooks/subscriber-rollback.md`](runbooks/subscriber-rollback.md) 僅保留為初版建表歷史，不適用此生命週期 migration。
+down migration 或修改 Prisma migration history。
 
 ---
 
 ## ☁️ CDN 與 Storage 設定（選用）
 
-> [!TIP]
-> 使用 Cloudflare R2 + CDN 可達到**零流量成本**，推薦生產環境使用。
-
-### Storage 類型
-
-| 類型 | `NEXT_PUBLIC_UPLOAD_BASE_URL` | 說明 |
-|------|-------------------------------|------|
-| **Local Storage** | 不設定（使用相對路徑） | 圖片檔案存在容器內，透過 `/api/files/...` 存取 |
-| **R2 + CDN** | `https://cdn.yourdomain.com` | 圖片存在 Cloudflare R2，透過 CDN 存取 |
-
-### 快速設定 (R2)
-
-1. **建立 R2 Bucket** - 在 Cloudflare Dashboard 建立
-2. **建立 API Token** - 取得 Access Key 和 Endpoint
-3. **設定公開存取** - 使用 Custom Domain 或 R2.dev
-4. **設定環境變數**：
-
-```env
-STORAGE_PROVIDER=r2
-STORAGE_BUCKET=lin-blog-uploads
-STORAGE_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
-STORAGE_ACCESS_KEY_ID=your-access-key-id
-STORAGE_SECRET_ACCESS_KEY=your-secret-access-key
-NEXT_PUBLIC_UPLOAD_BASE_URL=https://uploads.yourdomain.com
-```
-
-5. **放行 CDN 網域**：若封面或首頁主圖直接使用 CDN 網址，須把網域加入 `web/next.config.mjs` 的
-   `images.remotePatterns` 並重新建置映像。目前只放行 `cdn.linstar.win`，未列入的網域會回傳 400。
-
-📖 **完整設定步驟請參閱**：[CDN 與 Storage 架構指南](cdn-storage.md)
+預設把媒體存在本機。改用 Cloudflare R2、S3 或 GCS 搭配 CDN 的步驟見 [Storage 指南](storage.md)。
 
 ## 🧯 疑難排解（實戰踩雷紀錄）
 
@@ -788,7 +689,6 @@ gunzip -c backup.sql.gz | docker exec -i blog_db sh -c 'exec psql -U "$POSTGRES_
 
 ## 🔗 延伸閱讀
 
-- [CDN 與 Storage 架構指南](cdn-storage.md) - 流量成本優化與 CDN 設定
-- [資料庫設定指南](database.md) - PostgreSQL 設定與維護
-- [本地開發環境](development.md) - 開發環境設定
+- [Storage 指南](storage.md) - 媒體儲存與 CDN 設定
+- [本地開發指南](development.md) - 開發環境與資料庫指令
 - [CHANGELOG.md](../CHANGELOG.md) - 版本變更紀錄，發布時需手動更新，也是 Release notes 的來源

@@ -182,7 +182,7 @@ export function RoleAdminClient({
               <label className="grid gap-2">
                 <span className="text-sm font-semibold text-primary">名稱</span>
                 <input
-                  className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+                  className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
                   value={role.name}
                   onChange={(e) =>
                     setRoles((prev) => prev.map((r) => (r.id === role.id ? { ...r, name: e.target.value } : r)))
@@ -192,7 +192,7 @@ export function RoleAdminClient({
               <label className="grid gap-2">
                 <span className="text-sm font-semibold text-primary">Key</span>
                 <input
-                  className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary"
+                  className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
                   value={role.key}
                   onChange={(e) =>
                     setRoles((prev) => prev.map((r) => (r.id === role.id ? { ...r, key: e.target.value } : r)))

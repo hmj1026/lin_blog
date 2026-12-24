@@ -13,3 +13,13 @@ node_modules/
 
 # 資料庫資料（僅在伺服器上存在）
 postgres_data/
+
+# 本機測試產物、工具暫存與上傳檔（避免進入建置情境）
+coverage/
+playwright-report/
+blob-report/
+test-results/
+tests/e2e/.auth/
+.playwright-cli/
+.hyperweave/
+storage/uploads/

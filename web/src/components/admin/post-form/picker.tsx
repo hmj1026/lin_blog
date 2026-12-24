@@ -25,7 +25,7 @@ export function Picker({ title, options, selected, onToggle, searchLabel }: Pick
           aria-label={searchLabel}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="mt-3 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm"
+          className="mt-3 w-full rounded-xl border border-control bg-white px-3 py-2 text-sm"
         />
       ) : null}
       <div className="mt-3 space-y-2">

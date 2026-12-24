@@ -139,11 +139,11 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       <section className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新標籤 Slug
-          <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：growth）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
+          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：growth）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新標籤名稱
-          <input className="rounded-xl border border-line bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：Growth）" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：Growth）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
         <Button className="self-end" type="button" onClick={create} disabled={saving || !newSlug.trim() || !newName.trim()}>
           新增
@@ -151,8 +151,8 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       </section>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-semibold">搜尋標籤<input type="search" aria-label="搜尋標籤" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-line px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">標籤排序<select aria-label="標籤排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-line px-3 py-2"><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold">搜尋標籤<input type="search" aria-label="搜尋標籤" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-control px-3 py-2" /></label>
+        <label className="grid gap-1 text-sm font-semibold">標籤排序<select aria-label="標籤排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-control px-3 py-2"><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
         <Button className="h-10 !py-2" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>{showTrash ? "返回標籤" : "垃圾桶"}</Button>
       </div>
 
@@ -171,7 +171,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                   <label className="grid gap-1 text-xs text-base-300">
                     名稱
                     <input
-                      className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
                       aria-label={`${row.name} 名稱`}
                       value={row.name}
                       onChange={(e) =>
@@ -182,7 +182,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                   <label className="grid gap-1 text-xs text-base-300">
                     Slug
                     <input
-                      className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
                       aria-label={`${row.name} Slug`}
                       value={row.slug}
                       onChange={(e) =>
@@ -204,7 +204,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                       </Button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-line px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
+                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-control px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
                       <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
                     </div>
                   </div>}

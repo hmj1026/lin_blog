@@ -1,4 +1,4 @@
-# CDN 與 Storage 架構指南
+# Storage 與 CDN 指南
 
 本文件說明如何設定 CDN 和 Storage 以降低流量成本並提升存取速度。
 
@@ -321,6 +321,24 @@ NEXT_PUBLIC_UPLOAD_BASE_URL=https://storage.googleapis.com/your-bucket
 1. 建立 GCS bucket
 2. 設定公開讀取：`gsutil iam ch allUsers:objectViewer gs://your-bucket`
 3. （選用）設定 Cloud CDN 加速
+
+---
+
+## 放行 CDN 網域
+
+若封面或首頁主圖直接使用 CDN 網址，須把網域加入 `web/next.config.mjs` 的 `images.remotePatterns` 並重新建置映像。目前只放行 `cdn.linstar.win`，未列入的網域會回傳 400。
+
+---
+
+## 遷移既有檔案
+
+先設定 `STORAGE_PROVIDER` 與對應金鑰，再執行：
+
+```bash
+docker exec blog_app node scripts/migrate-storage.js --dry-run   # 只預覽
+docker exec blog_app node scripts/migrate-storage.js             # 執行
+docker exec blog_app node scripts/migrate-storage.js --force     # 覆蓋同名檔案
+```
 
 ---
 
