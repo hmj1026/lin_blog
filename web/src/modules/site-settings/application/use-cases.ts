@@ -32,6 +32,7 @@ export type SiteSettingsUseCases = ReturnType<typeof createSiteSettingsUseCases>
 const defaultRecord: SiteSettingRecord = {
   ...defaultNewsletterBudgets,
   showBlogLink: true,
+  showCases: true,
   siteName: null,
   authorName: null,
   authorTitle: null,

@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 /** 變更紀錄畫面使用的欄位名稱，與各編輯表單一致；測試確認可保存的欄位都有名稱。 */
 export const REVISION_FIELD_LABELS: Record<string, string> = {
   sections: "首頁區塊", navItems: "導覽項目",
-  showBlogLink: "顯示「部落格」連結", siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",
+  showBlogLink: "顯示「部落格」連結", showCases: "顯示實戰案例頁",siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",
   authorAvatar: "作者頭像", brandLogo: "品牌標誌", siteTagline: "站點標語", siteDescription: "站點描述",
   contactEmail: "聯絡信箱", copyrightText: "版權文字",
   heroBadge: "Hero Badge 文字", heroTitle: "Hero 主標題", heroSubtitle: "Hero 副標題", heroImage: "Hero 圖片",

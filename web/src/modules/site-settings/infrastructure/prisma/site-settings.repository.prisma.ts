@@ -10,6 +10,7 @@ import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/me
  */
 function toRecord(data: {
   showBlogLink: boolean;
+  showCases: boolean;
   siteName: string | null;
   authorName: string | null;
   authorTitle: string | null;
@@ -62,6 +63,7 @@ function toRecord(data: {
 }): SiteSettingRecord {
   return {
     showBlogLink: data.showBlogLink,
+    showCases: data.showCases,
     siteName: data.siteName,
     authorName: data.authorName,
     authorTitle: data.authorTitle,
@@ -152,6 +154,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
       create: {
         key: params.key,
         showBlogLink: params.create.showBlogLink ?? true,
+        showCases: params.create.showCases ?? true,
         siteName: params.create.siteName,
         authorName: params.create.authorName,
         authorTitle: params.create.authorTitle,
@@ -204,6 +207,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
       },
       update: {
         showBlogLink: params.update.showBlogLink,
+        showCases: params.update.showCases,
         siteName: params.update.siteName,
         authorName: params.update.authorName,
         authorTitle: params.update.authorTitle,
