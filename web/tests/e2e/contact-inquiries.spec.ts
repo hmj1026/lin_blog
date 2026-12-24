@@ -114,7 +114,7 @@ test("合作邀約未發布時以不可快取的 301 轉到合作聯絡", async 
   const originalPage = (await (await page.request.get(collaboration)).json()).data;
   const originalSettings = (await (await page.request.get("/api/site-settings")).json()).data;
   const setPublished = async (published: boolean) =>
-    expect((await page.request.put(collaboration, { data: { ...originalPage, published } })).ok()).toBeTruthy();
+    expect((await page.request.put(collaboration, { headers: SAME_ORIGIN, data:{ ...originalPage, published } })).ok()).toBeTruthy();
   const setContact = async (showContact: boolean) =>
     expect((await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data: { showContact } })).ok()).toBeTruthy();
   const open = () => page.request.get("/collaboration", { maxRedirects: 0 });

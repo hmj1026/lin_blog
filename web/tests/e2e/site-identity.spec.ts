@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 test("後台設定作者與標誌，公開文章同步更新且清除後使用站名", async ({ page, browser }) => {
@@ -54,7 +54,7 @@ test("後台設定作者與標誌，公開文章同步更新且清除後使用�
   } finally {
     await visitor.close();
     const { siteName, authorName, authorTitle, authorAvatar, brandLogo } = data;
-    const restored = await page.request.put("/api/site-settings", { data: { siteName, authorName, authorTitle, authorAvatar, brandLogo } });
+    const restored = await page.request.put("/api/site-settings", { headers: SAME_ORIGIN, data:{ siteName, authorName, authorTitle, authorAvatar, brandLogo } });
     expect(restored.ok()).toBeTruthy();
   }
 });

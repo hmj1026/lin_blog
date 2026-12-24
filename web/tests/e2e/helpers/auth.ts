@@ -13,6 +13,9 @@ export const AUTH_FILE = path.resolve(__dirname, "../.auth/user.json");
 
 const LOGIN_TIMEOUT_MS = 15_000;
 
+/** APIRequestContext 不會自動帶 Origin；後台寫入要求同源。 */
+export const SAME_ORIGIN = { Origin: "http://localhost:3000" };
+
 /**
  * 統一的 E2E 登入流程（所有 spec 與 global-setup 共用）。
  *

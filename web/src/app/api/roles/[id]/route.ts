@@ -1,4 +1,4 @@
-import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toRoleDto } from "@/modules/security-admin/presentation/dto";
@@ -13,7 +13,7 @@ type Context = { params: Promise<{ id: string }> };
 export const dynamic = "force-dynamic";
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requirePermission("roles:manage");
+  const authError = await requireAdminMutation(request, "roles:manage");
   if (authError) return authError;
 
   try {
@@ -48,8 +48,8 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const authError = await requirePermission("roles:manage");
+export async function DELETE(request: Request, context: Context) {
+  const authError = await requireAdminMutation(request, "roles:manage");
   if (authError) return authError;
 
   try {

@@ -1,4 +1,5 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { readJsonObject } from "@/lib/server/read-json";
 import { tagSchema } from "@/lib/validations/tag.schema";
 import { postsUseCases } from "@/modules/posts";
@@ -10,7 +11,7 @@ import { revalidatePublicContent } from "@/lib/server/public-cache";
 type Context = { params: Promise<{ id: string }> };
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requirePermission("tags:manage");
+  const authError = await requireAdminMutation(request, "tags:manage");
   if (authError) return authError;
 
   try {
@@ -28,8 +29,8 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const authError = await requirePermission("tags:manage");
+export async function DELETE(request: Request, context: Context) {
+  const authError = await requireAdminMutation(request, "tags:manage");
   if (authError) return authError;
 
   try {
