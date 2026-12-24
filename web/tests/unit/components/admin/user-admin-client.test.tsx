@@ -94,6 +94,7 @@ describe("UserAdminClient", () => {
     expect(screen.queryByText("changed@example.com")).not.toBeInTheDocument();
     await userEvent.type(within(panel).getByLabelText("新密碼"), "123456");
     await userEvent.click(within(panel).getByRole("button", { name: "重設密碼" }));
+    await userEvent.click(screen.getByRole("button", { name: "確認重設" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).email).toBe("user1@example.com");
     await userEvent.click(within(panel).getByRole("button", { name: "關閉編輯" }));
@@ -111,6 +112,7 @@ describe("UserAdminClient", () => {
     expect(within(panel).getByRole("button", { name: "重設密碼" })).toBeDisabled();
     await userEvent.type(password, "6");
     await userEvent.click(within(panel).getByRole("button", { name: "重設密碼" }));
+    await userEvent.click(screen.getByRole("button", { name: "確認重設" }));
 
     expect(fetchMock).toHaveBeenCalledWith("/api/users/user1", expect.objectContaining({ body: expect.stringContaining('"password":"123456"') }));
   });
@@ -124,6 +126,7 @@ describe("UserAdminClient", () => {
 
     await userEvent.type(password, "123456");
     await userEvent.click(within(panel).getByRole("button", { name: "重設密碼" }));
+    await userEvent.click(screen.getByRole("button", { name: "確認重設" }));
 
     await waitFor(() => expect(password).toHaveValue(""));
   });

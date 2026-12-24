@@ -21,7 +21,9 @@ import { AuthoringPanel } from "./post-form/authoring-panel";
 import { SettingsPanel } from "./post-form/settings-panel";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
+import { AdminDialog } from "@/components/admin/admin-dialog";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
+import type { PostVersionSnapshot } from "@/modules/posts";
 import { useStripSaveConfirmation } from "@/components/admin/use-strip-save-confirmation";
 import { type FieldError, type PostField, fieldElementId } from "./post-form/field-error";
 
@@ -30,6 +32,7 @@ type VersionDetail = {
   title: string;
   excerpt: string;
   content: string;
+  snapshot?: PostVersionSnapshot | null;
   allowRawHtml: boolean;
   showRawHtmlToc: boolean;
   editorName: string;
@@ -104,6 +107,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [versionDetailLoading, setVersionDetailLoading] = useState<string | null>(null);
   const [pendingRestoreVersion, setPendingRestoreVersion] = useState<{ id: string; title: string } | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [skippedRelations, setSkippedRelations] = useState<string[] | null>(null);
 
   // 表單快照：用來判斷自上次成功儲存以來是否有變更（dirty）
   function buildSnapshot(statusOverride: PostStatus = status) {
@@ -451,9 +455,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     setRestoring(true);
     try {
       const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
-      const json = await parseJson<unknown>(response);
+      const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[] }>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本還原失敗"));
-      unsaved.reloadDiscardingChanges();
+      const skipped = [...(json.data?.skippedCategories ?? []), ...(json.data?.skippedTags ?? [])];
+      if (skipped.length === 0) return unsaved.reloadDiscardingChanges();
+      setPendingRestoreVersion(null);
+      setSkippedRelations(skipped);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "版本還原失敗");
       setRestoring(false);
@@ -514,6 +521,13 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
                   {versionDetail?.id === version.id ? (
                     <div className="mt-2 space-y-1 text-xs text-base-300">
                       <p>Raw HTML：{versionDetail.allowRawHtml ? "啟用" : "停用"} · TOC：{versionDetail.showRawHtmlToc ? "顯示" : "隱藏"}</p>
+                      {versionDetail.snapshot ? (
+                        <p>
+                          網址代稱：{versionDetail.snapshot.slug}（還原時不變更）· 封面：{versionDetail.snapshot.coverImage || "無"} · 閱讀時間：{versionDetail.snapshot.readingTime || "無"} · 精選：{versionDetail.snapshot.featured ? "是" : "否"}
+                          {" · "}SEO 標題：{versionDetail.snapshot.seoTitle || "無"} · SEO 說明：{versionDetail.snapshot.seoDescription || "無"} · 分享圖片：{versionDetail.snapshot.ogImage || "無"}
+                          {" · "}分類：{versionDetail.snapshot.categories.map(({ name }) => name).join("、") || "無"} · 標籤：{versionDetail.snapshot.tags.map(({ name }) => name).join("、") || "無"}
+                        </p>
+                      ) : <p>此版本沒有保存封面、閱讀時間、精選、SEO、分類與標籤，還原時維持目前內容。</p>}
                       <p className="text-primary">{versionDetail.excerpt}</p>
                       <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-base-100 p-2">{versionDetail.content}</pre>
                     </div>
@@ -610,7 +624,11 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       {previewOpen && <PreviewModal slug={slug} onClose={() => setPreviewOpen(false)} />}
       {stripConfirmation.dialog}
       {unsaved.dialog}
-      <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失。` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
+      <AdminDialog open={skippedRelations !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
+        actions={<div className="mt-6 flex justify-end"><Button type="button" onClick={unsaved.reloadDiscardingChanges}>重新載入文章</Button></div>}>
+        <p className="mt-2 text-sm">以下分類或標籤已刪除，沒有還原：{skippedRelations?.join("、")}。如需使用，請先從垃圾桶復原。</p>
+      </AdminDialog>
+      <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失；還原前已儲存的內容會另存一個版本。網址與發布狀態不變，已刪除的分類與標籤會略過。` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
     </div>
   );
 }

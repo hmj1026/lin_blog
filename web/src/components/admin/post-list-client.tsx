@@ -289,7 +289,7 @@ export function PostListClient({
 
       <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} baseUrl="/admin/posts" queryParams={queryParams} />
       <ConfirmationDialog open={pendingBatchDelete} title="確認批次刪除文章" description={`即將刪除 ${selected.size} 篇文章，之後可從垃圾桶復原。`} confirmLabel="確認刪除" pending={loading} onConfirm={() => handleBatch("delete")} onCancel={() => setPendingBatchDelete(false)} />
-      <ConfirmationDialog open={Boolean(pendingSingleDelete)} title="確認刪除文章" description={pendingSingleDelete ? `將「${pendingSingleDelete.title}」移至垃圾桶？` : ""} confirmLabel="移至垃圾桶" pending={loading} onConfirm={deleteSingle} onCancel={() => setPendingSingleDelete(null)} />
+      <ConfirmationDialog open={Boolean(pendingSingleDelete)} title="確認刪除文章" description={pendingSingleDelete ? `將「${pendingSingleDelete.title}」移至垃圾桶？之後可從垃圾桶復原。` : ""} confirmLabel="移至垃圾桶" pending={loading} onConfirm={deleteSingle} onCancel={() => setPendingSingleDelete(null)} />
     </div>
   );
 }

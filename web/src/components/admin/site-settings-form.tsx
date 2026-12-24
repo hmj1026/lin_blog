@@ -5,6 +5,7 @@ import { AuthorChip } from "@/components/author-chip";
 import { Logo } from "@/components/logo";
 import { publicAuthor } from "@/lib/frontend/site-identity";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { RevisionHistory } from "@/components/admin/revision-history";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
@@ -95,6 +96,10 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
     <div className="space-y-6">
       {/* Error Message */}
       {error ? <AdminFeedback tone="error" message={error} /> : null}
+
+      <div className="flex justify-end">
+        <RevisionHistory resource="site-settings" name="站點設定" unsaved={hasDirtyFields} onReload={unsaved.reloadDiscardingChanges} />
+      </div>
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-line">

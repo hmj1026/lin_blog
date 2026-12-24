@@ -1,6 +1,8 @@
 import type { TagRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
 import { badRequest, notFoundError } from "@/lib/errors";
+import { lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
+import { assertMergeUndoable, listMergeTargets, planUndo } from "./taxonomy-merge";
 
 export const tagRepositoryPrisma: TagRepository = {
   async listActive() {
@@ -11,7 +13,8 @@ export const tagRepositoryPrisma: TagRepository = {
       orderBy: { name: "asc" },
       include: { _count: { select: { posts: { where: { deletedAt: null } } } } },
     });
-    return tags.map(({ _count, ...tag }) => ({ ...tag, postCount: _count.posts }));
+    const mergeTargets = await listMergeTargets("tag", tags);
+    return tags.map(({ _count, ...tag }) => ({ ...tag, postCount: _count.posts, mergedInto: mergeTargets.get(tag.id) }));
   },
   async countActive() {
     return prisma.tag.count({ where: { deletedAt: null } });
@@ -22,8 +25,10 @@ export const tagRepositoryPrisma: TagRepository = {
   async create(data) {
     return prisma.tag.create({ data });
   },
-  async update(id, data) {
-    return prisma.tag.update({ where: { id }, data });
+  async update(id, data, revision) {
+    return prisma.$transaction((tx) => withRevision(tx, { resource: "tag", id, ...revision }, () => (
+      tx.tag.findUnique({ where: { id }, select: { slug: true, name: true } })
+    ), () => tx.tag.update({ where: { id }, data })));
   },
   async softDelete(id) {
     return prisma.tag.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -31,13 +36,14 @@ export const tagRepositoryPrisma: TagRepository = {
   async restore(id) {
     return prisma.tag.update({ where: { id }, data: { deletedAt: null } });
   },
-  async merge(sourceId, targetId) {
+  async merge(sourceId, targetId, actorId) {
     return prisma.$transaction(async (tx) => {
       if (sourceId === targetId) throw badRequest("標籤不能合併到自身");
+      await lockRevisions(tx, { resource: "tag", id: sourceId });
       const [source, target] = await Promise.all([
         tx.tag.findUnique({
           where: { id: sourceId },
-          select: { deletedAt: true, posts: { select: { id: true, deletedAt: true, tags: { where: { id: targetId }, select: { id: true } } } } },
+          select: { deletedAt: true, posts: { select: { id: true, deletedAt: true, tags: { select: { id: true } } } } },
         }),
         tx.tag.findUnique({ where: { id: targetId }, select: { deletedAt: true } }),
       ]);
@@ -48,13 +54,32 @@ export const tagRepositoryPrisma: TagRepository = {
       if (postIds.length > 0) {
         await tx.tag.update({ where: { id: targetId }, data: { posts: { connect: postIds } } });
       }
+      const deletedAt = new Date();
       await tx.tag.update({
         where: { id: sourceId },
-        data: { deletedAt: new Date(), ...(postIds.length > 0 ? { posts: { disconnect: postIds } } : {}) },
+        data: { deletedAt, ...(postIds.length > 0 ? { posts: { disconnect: postIds } } : {}) },
       });
+      await recordMerge(tx, "tag", sourceId, {
+        targetId, deletedAt: deletedAt.toISOString(),
+        posts: source.posts.map((post) => ({ id: post.id, before: post.tags.map(({ id }) => id) })),
+      }, actorId);
       // movedPosts 僅計「未刪除且尚未連結目標」的來源文章：垃圾桶文章與重複關聯不得灌水目標計數。
-      const movedPosts = source.posts.filter((post) => !post.deletedAt && post.tags.length === 0).length;
+      const movedPosts = source.posts.filter((post) => !post.deletedAt && !post.tags.some(({ id }) => id === targetId)).length;
       return { id: sourceId, movedPosts };
+    });
+  },
+  async undoMerge(sourceId) {
+    return prisma.$transaction(async (tx) => {
+      await lockRevisions(tx, { resource: "tag", id: sourceId });
+      const source = await tx.tag.findUnique({ where: { id: sourceId }, select: { id: true, deletedAt: true } });
+      const merge = await assertMergeUndoable(tx, "tag", source);
+      const plan = await planUndo(tx, "tags", sourceId, merge);
+      await tx.tag.update({
+        where: { id: sourceId },
+        data: { deletedAt: null, posts: { connect: plan.moveBack.map((id) => ({ id })) } },
+      });
+      await tx.tag.update({ where: { id: merge.targetId }, data: { posts: { disconnect: plan.leaveTarget.map((id) => ({ id })) } } });
+      return { id: sourceId, movedPosts: plan.moveBack.length, skippedPosts: plan.skipped };
     });
   },
 };

@@ -66,7 +66,7 @@ describe("posts use cases", () => {
   ] as const)("updatePostWithVersion() 由 %s 改為 %s 時回報 affectsPublic=%s", async (before, after, expected) => {
     posts.getById.mockResolvedValue({
       id: "1", slug: "s", title: "old", excerpt: "e", content: "<p>old</p>",
-      allowRawHtml: false, showRawHtmlToc: false, status: before, updatedAt: new Date(),
+      allowRawHtml: false, showRawHtmlToc: false, status: before, updatedAt: new Date(), categories: [], tags: [],
     });
     posts.updateWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: new Date() });
 

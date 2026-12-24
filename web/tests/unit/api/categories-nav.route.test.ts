@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 import { GET as getCategoryImpact, PUT, PATCH, DELETE } from "@/app/api/categories/[id]/route";
 import { GET as getNav } from "@/app/api/nav/route";
@@ -68,7 +69,7 @@ describe("Categories [id] API", () => {
       body: JSON.stringify({ mergeIntoId: "2" }),
     }), context);
 
-    expect(postsUseCases.mergeCategory).toHaveBeenCalledWith("1", "2");
+    expect(postsUseCases.mergeCategory).toHaveBeenCalledWith("1", "2", "u1");
     expect(jsonOk).toHaveBeenCalledWith({ id: "1", movedPosts: 4 });
   });
 

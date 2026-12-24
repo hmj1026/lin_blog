@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { adminUserCreateSchema, adminUserUpdateSchema } from "@/lib/validations/admin-user.schema";
 import { roleUpsertSchema } from "@/lib/validations/role.schema";
+import type { RevisionContext } from "@/modules/revisions";
 import type { SecurityAdminRepository } from "./ports";
 import {
   roleHasPermission as roleHasPermissionRule,
@@ -8,7 +9,7 @@ import {
 } from "../domain/rules";
 import { permissionDependencyViolations } from "../domain/permission-dependencies";
 import { ADMIN_ACCESS_PERMISSION } from "../domain/permissions";
-import { badRequest, conflict } from "@/lib/errors";
+import { badRequest, conflict, notFoundError } from "@/lib/errors";
 
 /**
  * 伺服器端強制驗證權限相依性；集合缺少相依權限時擲出 400 錯誤，
@@ -21,6 +22,8 @@ function assertPermissionDependencies(permissionKeys: string[]): void {
     throw badRequest(`權限相依性不完整：${detail}`);
   }
 }
+
+const ROLE_DELETED = "使用者所屬的角色已刪除，請先復原角色";
 
 export type SecurityAdminUseCases = ReturnType<typeof createSecurityAdminUseCases>;
 
@@ -67,7 +70,7 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
     /**
      * 更新角色
      */
-    updateRole: async (id: string, payload: unknown) => {
+    updateRole: async (id: string, payload: unknown, revision: RevisionContext = { actorId: null }) => {
       const data = roleUpsertSchema.parse(payload);
       assertPermissionDependencies(data.permissionKeys);
       const current = await deps.repo.getRoleAccessState(id);
@@ -85,7 +88,7 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
       }
       // 前置檢查給出友善的即時錯誤；enforceAdminFloor 讓 repo 於交易內原子重驗，
       // 關閉兩個請求同時通過前置檢查、最終移除所有管理者的競態窗口。
-      return deps.repo.updateRole({ id, key: data.key, name: data.name, permissionKeys: data.permissionKeys, enforceAdminFloor: removesAdminAccess });
+      return deps.repo.updateRole({ id, key: data.key, name: data.name, permissionKeys: data.permissionKeys, enforceAdminFloor: removesAdminAccess, revision });
     },
 
     /** 軟刪除角色 */
@@ -96,6 +99,13 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
       }
       return deps.repo.softDeleteRole(id);
     },
+    /** 復原已刪除的角色，權限與刪除前相同。 */
+    restoreRole: async (id: string) => {
+      const restored = await deps.repo.restoreRole(id);
+      if (!restored) throw notFoundError("找不到已刪除的角色");
+      return restored;
+    },
+    listDeletedRoles: () => deps.repo.listDeletedRoles(),
     /** 取得所有活躍角色（未刪除） */
     listActiveRoles: () => deps.repo.listActiveRoles(),
 
@@ -116,12 +126,13 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
     /**
      * 更新後台使用者
      */
-    updateUser: async (id: string, payload: unknown) => {
+    updateUser: async (id: string, payload: unknown, revision: RevisionContext = { actorId: null }) => {
       const data = adminUserUpdateSchema.parse(payload);
       const [currentlyAdmin, targetRole] = await Promise.all([
         deps.repo.userHasPermission(id, ADMIN_ACCESS_PERMISSION),
         deps.repo.getRoleAccessState(data.roleId),
       ]);
+      if (targetRole?.deletedAt) throw conflict(ROLE_DELETED);
       const removesAdminAccess = currentlyAdmin && !roleHasPermissionRule(targetRole, ADMIN_ACCESS_PERMISSION);
       if (removesAdminAccess) {
         const administratorCount = await deps.repo.countActiveUsersWithPermission(ADMIN_ACCESS_PERMISSION);
@@ -131,7 +142,7 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
       }
       const passwordHash = data.password ? await bcrypt.hash(data.password, 10) : undefined;
       // enforceAdminFloor 讓 repo 於交易內原子重驗，避免並行降權移除最後一位管理者。
-      return deps.repo.updateUser({ id, email: data.email, name: data.name, roleId: data.roleId, passwordHash, enforceAdminFloor: removesAdminAccess });
+      return deps.repo.updateUser({ id, email: data.email, name: data.name, roleId: data.roleId, passwordHash, enforceAdminFloor: removesAdminAccess, revision });
     },
 
     /** 軟刪除使用者 */
@@ -148,6 +159,12 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
       }
       // enforceAdminFloor 讓 repo 於交易內原子重驗，避免並行停用移除最後一位管理者。
       return deps.repo.softDeleteUser(id, { enforceAdminFloor: isAdmin });
+    },
+    /** 復原已停用的使用者，密碼與角色不變。 */
+    restoreUser: async (id: string) => {
+      const restored = await deps.repo.restoreUser(id);
+      if (restored.ok) return restored.user;
+      throw restored.reason === "role-deleted" ? conflict(ROLE_DELETED) : notFoundError("找不到已停用的使用者");
     },
     /** 計算活躍使用者總數 */
     countActiveUsers: () => deps.repo.countActiveUsers(),

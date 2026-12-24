@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { RevisionHistory } from "@/components/admin/revision-history";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
 import { PERMISSION_DEPENDENCIES, permissionDependencyViolations } from "@/modules/security-admin/client";
 
 type Permission = { key: string; name: string };
+type DeletedRole = { id: string; key: string; name: string };
 type RoleRow = { id: string; key: string; name: string; permissionKeys: string[]; activeUserCount: number };
 
 const PERMISSION_GROUPS = [
@@ -83,9 +85,11 @@ export function uniqueRoleKey(existingKeys: string[], base: string): string {
 export function RoleAdminClient({
   permissions,
   initialRoles,
+  deletedRoles = [],
 }: {
   permissions: Permission[];
   initialRoles: RoleRow[];
+  deletedRoles?: DeletedRole[];
 }) {
   const [roles, setRoles] = useState<RoleRow[]>(initialRoles);
   const [saving, setSaving] = useState(false);
@@ -93,7 +97,10 @@ export function RoleAdminClient({
   const [pendingDelete, setPendingDelete] = useState<RoleRow | null>(null);
 
   const savedRows = useSavedRows(initialRoles, (role) => JSON.stringify([role.key, role.name, role.permissionKeys.toSorted()]));
-  const unsaved = useUnsavedChanges(roles.some(savedRows.isChanged));
+  const hasUnsaved = roles.some(savedRows.isChanged);
+  const unsaved = useUnsavedChanges(hasUnsaved);
+  const [trash, setTrash] = useState(deletedRoles);
+  const [restoredAny, setRestoredAny] = useState(false);
 
   /** 還原單一角色為上次儲存的內容。 */
   function discard(role: RoleRow) {
@@ -161,13 +168,32 @@ export function RoleAdminClient({
       const res = await fetch(`/api/roles/${id}`, { method: "DELETE" });
       const json = await parseApiResponse<{ ok: boolean }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "刪除失敗"));
+      const removed = roles.find((role) => role.id === id);
+      if (removed) setTrash((prev) => [removed, ...prev]);
       setRoles((prev) => prev.filter((r) => r.id !== id));
-      setFeedback({ tone: "success", message: "已刪除" });
+      setFeedback({ tone: "success", message: "已刪除，可在下方的已刪除角色復原" });
     } catch (error: unknown) {
       setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
     } finally {
       setSaving(false);
       setPendingDelete(null);
+    }
+  }
+
+  async function restore(role: DeletedRole) {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/roles/${role.id}`, { method: "PATCH" });
+      const json = await parseApiResponse<{ id: string }>(res);
+      if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "復原失敗"));
+      setTrash((prev) => prev.filter((item) => item.id !== role.id));
+      setRestoredAny(true);
+      setFeedback({ tone: "success", message: `已復原「${role.name}」，權限與刪除前相同。重新整理頁面後即可編輯。` });
+    } catch (error) {
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -188,9 +214,12 @@ export function RoleAdminClient({
           <div key={role.id} role="group" aria-label={`角色 ${savedRows.original(role.id)?.name ?? role.name}`} className="space-y-4 rounded-lg border border-line bg-base-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-300">
               <span>{role.activeUserCount} 位啟用使用者</span>
-              <Button type="button" size="sm" variant="secondary" disabled={saving} aria-label={`以 ${role.name} 為範本新增`} onClick={() => create(role)}>
-                複製範本
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <RevisionHistory resource="role" resourceId={role.id} name={savedRows.original(role.id)?.name ?? role.name} size="sm" unsaved={hasUnsaved} onReload={unsaved.reloadDiscardingChanges} />
+                <Button type="button" size="sm" variant="secondary" disabled={saving} aria-label={`以 ${role.name} 為範本新增`} onClick={() => create(role)}>
+                  複製範本
+                </Button>
+              </div>
             </div>
             <p className="text-sm text-base-300">能力摘要：{capabilityNames.length > 0 ? capabilityNames.join("、") : "尚未授予權限"}</p>
             <div className="grid gap-3 md:grid-cols-3">
@@ -263,13 +292,27 @@ export function RoleAdminClient({
         {sorted.length === 0 && <div className="text-sm text-base-300">尚無角色</div>}
       </div>
 
-      {feedback ? <AdminFeedback {...feedback} /> : null}
+      {trash.length > 0 ? (
+        <section aria-label="已刪除的角色" className="space-y-2 border-t border-line pt-4">
+          <h2 className="font-semibold text-primary">已刪除的角色</h2>
+          <ul className="space-y-2">
+            {trash.map((role) => (
+              <li key={role.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>{role.name}（{role.key}）</span>
+                <Button type="button" size="sm" variant="secondary" disabled={saving} aria-label={`復原角色 ${role.name}`} onClick={() => restore(role)}>復原</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {feedback ? <AdminFeedback {...feedback} onRetry={restoredAny && feedback.tone === "success" && !hasUnsaved ? () => window.location.reload() : undefined} retryLabel="重新整理" /> : null}
 
       {unsaved.dialog}
       <ConfirmationDialog
         open={pendingDelete !== null}
         title="確認刪除角色"
-        description={`即將刪除角色「${pendingDelete?.name ?? ""}」。若仍有啟用中的使用者使用此角色，系統會阻擋操作，請先重新指派使用者。`}
+        description={`即將刪除角色「${pendingDelete?.name ?? ""}」。若仍有啟用中的使用者使用此角色，系統會阻擋操作，請先重新指派使用者。刪除後可在本頁的「已刪除的角色」復原。`}
         confirmLabel="確認刪除"
         pending={saving}
         onConfirm={() => pendingDelete && remove(pendingDelete.id)}

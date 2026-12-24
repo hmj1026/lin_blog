@@ -12,7 +12,10 @@ export default async function AdminRolesPage() {
   if (!session.user.roleId) return <AdminAccessDenied />;
   if (!(await roleHasPermission(session.user.roleId, "roles:manage"))) return <AdminAccessDenied />;
 
-  const { roles, permissions } = await securityAdminQueries.listRolesAndPermissions();
+  const [{ roles, permissions }, deletedRoles] = await Promise.all([
+    securityAdminQueries.listRolesAndPermissions(),
+    securityAdminQueries.listDeletedRoles(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -20,6 +23,7 @@ export default async function AdminRolesPage() {
       <RoleAdminClient
         permissions={permissions.map((p) => ({ key: p.key, name: p.name }))}
         initialRoles={roles}
+        deletedRoles={deletedRoles.map(({ id, key, name }) => ({ id, key, name }))}
       />
     </div>
   );

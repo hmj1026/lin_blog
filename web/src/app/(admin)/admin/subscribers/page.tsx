@@ -1,4 +1,5 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "@/components/admin/irreversible-notice";
 import { NewsletterBackfillPreviewClient } from "@/components/admin/newsletter-backfill-preview-client";
 import { NewsletterRecoveryClient } from "@/components/admin/newsletter-recovery-client";
 import { NewsletterTestClient } from "@/components/admin/newsletter-test-client";
@@ -88,6 +89,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
     <NewsletterWorkStatus status={await workStatusPromise} />
     <NewsletterRecoveryClient initialItems={await recoveryPromise} canSend={canSend} />
     <NewsletterBackfillPreviewClient canSend={canSend} />
+    {settings ? <IrreversibleNotice>{IRREVERSIBLE_NOTICES.pendingRetention(settings.newsletterRetentionDays)}</IrreversibleNotice> : null}
     {data ? <NewsletterSubscriptionListClient
       items={data.result.items.map((item) => ({
         ...item,

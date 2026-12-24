@@ -5,6 +5,7 @@ import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: {
   getNewsletterSettings: vi.fn(async () => ({ showNewsletter: true, newsletterEmailEnabled: false })),
   updateNewsletterSettings: vi.fn(async (payload) => payload),
@@ -56,7 +57,7 @@ describe("Newsletter settings API", () => {
 
   it("updates through application and audits only field names", async () => {
     expect((await PATCH(request())).status).toBe(200);
-    expect(siteSettingsUseCases.updateNewsletterSettings).toHaveBeenCalledWith({ newsletterEmailEnabled: true });
+    expect(siteSettingsUseCases.updateNewsletterSettings).toHaveBeenCalledWith({ newsletterEmailEnabled: true }, { actorId: "u1" });
     expect(recordAuditEventSafely).toHaveBeenCalledWith(expect.objectContaining({
       action: "newsletter.settings_updated", summary: { changedFields: ["newsletterEmailEnabled"] },
     }));

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { HOME_SECTION_LABELS, NAV_ITEM_PATHS, type Homepage, type HomeSection, type NavItemSetting } from "@/modules/site-appearance/client";
 import { AdminFeedback } from "../admin-feedback";
+import { RevisionHistory } from "../revision-history";
 import { useUnsavedChanges } from "../use-unsaved-changes";
 import { MoveButtons } from "./move-buttons";
 import { SectionFields, type Choices } from "./section-fields";
@@ -71,7 +72,10 @@ export function HomepageEditor({ initial, ...choices }: Choices & { initial: Hom
 
   return (
     <form onSubmit={save} className="space-y-4 text-primary">
-      <h2 className="text-xl font-semibold">首頁區塊</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold">首頁區塊</h2>
+        <RevisionHistory resource="homepage" name="首頁設定" unsaved={changed} onReload={unsaved.reloadDiscardingChanges} />
+      </div>
       <p>只影響編輯風版型，可在啟用前先準備並預覽。儲存後即可預覽變更。</p>
       <fieldset disabled={saving} className="min-w-0 space-y-4 text-sm [&_label]:block [&_input:not([type=checkbox]):not([type=file])]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-control [&_input]:p-2 [&_textarea]:block [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-control [&_textarea]:p-2">
         {sections.map((section, index) => {

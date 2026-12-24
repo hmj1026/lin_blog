@@ -15,7 +15,7 @@ export type UploadRecord = {
 export interface UploadRepository {
   list(params: { search?: string; type?: string; take: number }): Promise<UploadRecord[]>;
   /** 以資料庫層級的篩選與分頁取得管理端媒體。 */
-  listPage(params: { search?: string; type?: string; page: number; pageSize: number }): Promise<{ items: UploadRecord[]; total: number }>;
+  listPage(params: { search?: string; type?: string; deleted?: boolean; page: number; pageSize: number }): Promise<{ items: UploadRecord[]; total: number }>;
   getById(id: string): Promise<UploadRecord | null>;
   create(data: {
     originalName: string;
@@ -25,6 +25,7 @@ export interface UploadRepository {
     visibility: UploadVisibility;
   }): Promise<{ id: string }>;
   softDelete(id: string): Promise<{ id: string }>;
+  restore(id: string): Promise<{ id: string }>;
 }
 
 export type MediaReference = {

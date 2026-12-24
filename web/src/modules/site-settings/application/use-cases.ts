@@ -4,6 +4,7 @@ import { DEFAULT_DEFERRED_RETENTION_DAYS, deferredRetentionDaysSchema } from "@/
 import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-setting.schema";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { DEFAULT_SITE_SETTING_KEY } from "../domain";
+import type { RevisionContext } from "@/modules/revisions";
 import type { SiteSettingRecord, SiteSettingsRepository } from "./ports";
 
 /** Newsletter 專用 partial 設定，不讓一般設定入口寫入寄信開關。 */
@@ -96,13 +97,14 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
     },
 
     /** 只更新 Newsletter 白名單欄位，公開及後台共用同一持久化來源。 */
-    async updateNewsletterSettings(payload: unknown) {
+    async updateNewsletterSettings(payload: unknown, revision: RevisionContext = { actorId: null }) {
       const data = newsletterSettingsSchema.parse(payload);
       const current = await deps.repo.getByKey(DEFAULT_SITE_SETTING_KEY);
       newsletterBudgetsSchema.parse({ ...defaultNewsletterBudgets, ...current, ...data });
       const settings = await deps.repo.upsert({
         key: DEFAULT_SITE_SETTING_KEY,
         create: { ...defaultRecord, ...current, ...data }, update: data,
+        revision: { ...revision, resource: "site-settings" },
       });
       return toNewsletterSettings(settings);
     },
@@ -120,12 +122,13 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
     /**
      * 更新預設站點設定
      */
-    async updateDefault(payload: z.infer<typeof siteSettingSchema>): Promise<SiteSettingRecord> {
+    async updateDefault(payload: z.infer<typeof siteSettingSchema>, revision: RevisionContext = { actorId: null }): Promise<SiteSettingRecord> {
       const data = siteSettingSchema.parse(payload);
       const updated = await deps.repo.upsert({
         key: DEFAULT_SITE_SETTING_KEY,
         create: { ...defaultRecord, ...data },
         update: data,
+        revision: { ...revision, resource: "site-settings" },
       });
       return updated;
     },
@@ -134,7 +137,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
      * 更新 About 內容（僅寫入內容四欄，與主設定表單分離避免互相覆寫）。
      * 依 aboutAllowRawHtml 用對應 sanitizer 做 server 端淨化。
      */
-    async updateAboutContent(payload: unknown): Promise<SiteSettingRecord> {
+    async updateAboutContent(payload: unknown, revision: RevisionContext = { actorId: null }): Promise<SiteSettingRecord> {
       const data = aboutContentSchema.parse(payload);
       const rawContent = data.aboutContent ?? null;
       const sanitizedContent =
@@ -149,6 +152,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
         key: DEFAULT_SITE_SETTING_KEY,
         create: { ...defaultRecord, ...contentFields },
         update: contentFields,
+        revision: { ...revision, resource: "about" },
       });
       return updated;
     },

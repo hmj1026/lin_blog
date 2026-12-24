@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { conflict } from "@/lib/errors";
+import { withRevision } from "@/modules/revisions/record";
 import type { SecurityAdminRepository } from "../../application/ports";
 import { ADMIN_ACCESS_PERMISSION } from "../../domain/permissions";
 
@@ -122,7 +123,11 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
   },
 
   async updateRole(params) {
-    const body = async (tx: Prisma.TransactionClient) => {
+    const read = async (tx: Prisma.TransactionClient) => {
+      const role = await tx.role.findUnique({ where: { id: params.id }, select: { key: true, name: true, perms: { select: { permissionKey: true } } } });
+      return role && { key: role.key, name: role.name, permissionKeys: role.perms.map((p) => p.permissionKey).sort() };
+    };
+    const body = (tx: Prisma.TransactionClient) => withRevision(tx, { resource: "role", id: params.id, ...params.revision }, () => read(tx), async () => {
       const role = await tx.role.update({ where: { id: params.id }, data: { key: params.key, name: params.name, deletedAt: null } });
 
       await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
@@ -142,7 +147,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
         permissionKeys: updated!.perms.map((p) => p.permissionKey),
         activeUserCount: await tx.user.count({ where: { roleId: role.id, deletedAt: null } }),
       };
-    };
+    });
     return params.enforceAdminFloor ? mutateWithAdminFloor(body) : prisma.$transaction(body);
   },
 
@@ -169,6 +174,22 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
       }
       throw error;
     }
+  },
+
+  async restoreRole(id) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.role.updateMany({ where: { id, deletedAt: { not: null } }, data: { deletedAt: null } });
+      if (count === 0) return null;
+      await bumpVersion(tx);
+      return { id };
+    });
+  },
+
+  async listDeletedRoles() {
+    const roles = await prisma.role.findMany({
+      where: { deletedAt: { not: null } }, orderBy: { deletedAt: "desc" }, select: { id: true, key: true, name: true, deletedAt: true },
+    });
+    return roles.flatMap(({ deletedAt, ...role }) => (deletedAt ? [{ ...role, deletedAt }] : []));
   },
 
   countActiveUsersForRole: (roleId) =>
@@ -215,7 +236,9 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
   },
 
   async updateUser(params) {
-    const body = async (tx: Prisma.TransactionClient) => {
+    const body = (tx: Prisma.TransactionClient) => withRevision(tx, { resource: "user", id: params.id, ...params.revision }, () => (
+      tx.user.findUnique({ where: { id: params.id }, select: { email: true, name: true, roleId: true } })
+    ), async () => {
       const user = await tx.user.update({
         where: { id: params.id },
         data: {
@@ -237,7 +260,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       };
-    };
+    });
     return params.enforceAdminFloor ? mutateWithAdminFloor(body) : prisma.$transaction(body);
   },
 
@@ -257,6 +280,24 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
       };
     };
     return options?.enforceAdminFloor ? mutateWithAdminFloor(body) : prisma.$transaction(body);
+  },
+
+  async restoreUser(id) {
+    // 角色與使用者須一起確認：鎖住角色，避免確認後、復原前角色被刪除
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.user.findFirst({ where: { id, deletedAt: { not: null } }, select: { roleId: true } });
+      if (!user) return { ok: false as const, reason: "not-found" as const };
+      const [role] = await tx.$queryRaw<Array<{ deletedAt: Date | null }>>`SELECT "deletedAt" FROM "Role" WHERE "id" = ${user.roleId} FOR UPDATE`;
+      if (!role || role.deletedAt) return { ok: false as const, reason: "role-deleted" as const };
+      // 遞增權限版本，停用前核發的登入狀態須重新檢查
+      const restored = await tx.user.update({ where: { id }, data: { deletedAt: null }, include: { role: true } });
+      await bumpVersion(tx);
+      return { ok: true as const, user: {
+        id: restored.id, email: restored.email, name: restored.name, roleId: restored.roleId,
+        role: { id: restored.role.id, key: restored.role.key, name: restored.role.name },
+        deletedAt: restored.deletedAt, createdAt: restored.createdAt, updatedAt: restored.updatedAt,
+      } };
+    });
   },
 
   countActiveUsers: () => prisma.user.count({ where: { deletedAt: null } }),

@@ -77,6 +77,26 @@ model AuditEvent {
   @@index([action])
 }
 
+// 後台設定與資料的變更紀錄：保存「變更前」的內容，每個項目最多 50 筆。
+// id 遞增即先後順序；createdAt 是交易開始時間，同時儲存時不能用來排序。
+model ContentRevision {
+  id           Int                 @id @default(autoincrement())
+  resourceType String
+  resourceId   String
+  kind         ContentRevisionKind
+  snapshot     Json
+  actorId      String?
+  createdAt    DateTime            @default(now())
+
+  @@index([resourceType, resourceId, id])
+}
+
+enum ContentRevisionKind {
+  UPDATE
+  RESTORE
+  MERGE
+}
+
 model Post {
   id             String         @id @default(cuid())
   slug           String         @unique
@@ -120,6 +140,8 @@ model PostVersion {
   content   String
   allowRawHtml Boolean @default(false)
   showRawHtmlToc Boolean @default(false)
+  // 封面、SEO、分類等欄位；此欄位加入前建立的版本為 null
+  snapshot  Json?
   editor    User?    @relation(fields: [editorId], references: [id])
   editorId  String?
   createdAt DateTime @default(now())

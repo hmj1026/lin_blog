@@ -16,7 +16,7 @@ import type { MediaReference } from "@/modules/media/application/ports";
 type Upload = { id: string; originalName: string; mimeType: string; size: number; createdAt: string; src: string };
 type Props = {
   initialUploads: Upload[];
-  filters: { search: string; type: string };
+  filters: { search: string; type: string; deleted?: boolean };
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 };
 
@@ -118,6 +118,21 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     }
   };
 
+  /** 復原後原網址可再次開啟；清單由伺服器重新提供。 */
+  async function restore(upload: Upload) {
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/uploads/${upload.id}`, { method: "PATCH" });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.message || "復原失敗");
+      setUploads((current) => current.filter((item) => item.id !== upload.id));
+      setFeedback({ tone: "success", message: `已復原「${upload.originalName}」，原網址可再次開啟。` });
+      router.refresh();
+    } catch (error) {
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
+    }
+  }
+
   /** 複製媒體連結；瀏覽器拒絕存取剪貼簿時說明替代做法。 */
   async function copyLink(upload: Upload) {
     try {
@@ -128,7 +143,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     }
   }
 
-  const queryParams = { ...(filters.search ? { q: filters.search } : {}), ...(filters.type ? { type: filters.type } : {}), pageSize: String(pagination.pageSize) };
+  const queryParams = { ...(filters.search ? { q: filters.search } : {}), ...(filters.type ? { type: filters.type } : {}), ...(filters.deleted ? { deleted: "true" } : {}), pageSize: String(pagination.pageSize) };
 
   return (
     <div className="space-y-6">
@@ -152,27 +167,31 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       <form method="get" className="flex flex-wrap items-end gap-3 admin-card p-4" aria-label="媒體篩選">
         <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱" className="admin-input" /></label>
         <label className="grid gap-1 text-sm font-semibold text-primary">媒體類型<select name="type" defaultValue={filters.type} className="admin-input"><option value="">所有類型</option>{MEDIA_FILTER_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        {filters.deleted ? <input type="hidden" name="deleted" value="true" /> : null}
         <input type="hidden" name="pageSize" value={pagination.pageSize} />
         <Button type="submit">套用</Button>
-        <Link href="/admin/media" className={buttonStyles({ variant: "ghost" })}>清除</Link>
+        <Link href={filters.deleted ? "/admin/media?deleted=true" : "/admin/media"} className={buttonStyles({ variant: "ghost" })}>清除</Link>
+        <Link href={filters.deleted ? "/admin/media" : "/admin/media?deleted=true"} className={buttonStyles({ variant: "secondary" })}>{filters.deleted ? "返回媒體庫" : "已刪除的媒體"}</Link>
       </form>
 
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message} /> : null}
       {feedback?.homepage && <Link className="underline" href="/admin/appearance">編輯首頁區塊</Link>}
       {feedback?.collaboration && collaborationLink}
-      <p className="text-sm text-base-300">共 {pagination.total} 個檔案</p>
+      <p className="text-sm text-base-300">共 {pagination.total} 個{filters.deleted ? "已刪除的" : ""}檔案{filters.deleted ? "。原檔仍保留，復原後原網址可再次開啟。" : ""}</p>
       {uploads.length === 0 ? (
-        <div className="flex h-64 items-center justify-center text-base-300">{filters.search || filters.type ? "找不到符合的檔案" : "目前沒有上傳的檔案"}</div>
+        <div className="flex h-64 items-center justify-center text-base-300">{filters.search || filters.type ? "找不到符合的檔案" : filters.deleted ? "沒有已刪除的檔案" : "目前沒有上傳的檔案"}</div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {uploads.map((upload) => (
             <article key={upload.id} className="overflow-hidden admin-card">
-              <div className="aspect-square bg-base-100">{upload.mimeType.startsWith("image/") ? <Image src={upload.src} alt={upload.originalName} width={200} height={200} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-4xl text-base-300">📄</div>}</div>
+              <div className="aspect-square bg-base-100">{!filters.deleted && upload.mimeType.startsWith("image/") ? <Image src={upload.src} alt={upload.originalName} width={200} height={200} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-4xl text-base-300">📄</div>}</div>
               <div className="p-3"><div className="truncate text-sm font-medium text-primary" title={upload.originalName}>{upload.originalName}</div><div className="mt-1 text-xs text-base-300">{formatSize(upload.size)}</div></div>
               <div role="group" aria-label={`${upload.originalName} 操作`} className="flex flex-wrap gap-2 border-t border-line p-3">
                 <Button size="sm" variant="outline" aria-label="查看詳情" onClick={() => setDetailsId(detailsId === upload.id ? null : upload.id)}>詳情</Button>
+                {filters.deleted ? <Button size="sm" variant="secondary" aria-label={`復原 ${upload.originalName}`} onClick={() => restore(upload)}>復原</Button> : <>
                 <Button size="sm" variant="secondary" aria-label="複製連結" onClick={() => copyLink(upload)}>複製連結</Button>
                 <Button size="sm" variant="danger" aria-label="刪除" disabled={deleting === upload.id} onClick={() => handleDelete(upload)}>{deleting === upload.id ? "刪除中…" : "刪除"}</Button>
+                </>}
               </div>
               {detailsId === upload.id ? <section role="region" aria-label={`${upload.originalName} 詳情`} className="space-y-1 border-t border-line p-3 text-xs text-base-300"><p>MIME：{upload.mimeType}</p><p>大小：{formatSize(upload.size)}</p><p>上傳時間：{new Date(upload.createdAt).toLocaleString("zh-TW")}</p><p className="break-all">網址：{upload.src}</p></section> : null}
             </article>
@@ -185,7 +204,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
         title="確認刪除媒體"
         description={pendingDelete && (
           <>
-            確定刪除「{pendingDelete.originalName}」？已檢查結構化欄位、文章內文與 Raw HTML 引用候選。
+            確定刪除「{pendingDelete.originalName}」？刪除後網址無法開啟，可在「已刪除的媒體」復原。已檢查結構化欄位、文章內文與 Raw HTML 引用候選。
             {manualReviewRefs.length > 0 && `以下候選需人工確認：${manualReviewRefs.map((item) => item.label).join("、")}`}
             {manualReviewRefs.some(referencesCollaboration) && collaborationLink}
           </>

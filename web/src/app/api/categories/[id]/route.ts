@@ -4,6 +4,7 @@ import { categorySchema } from "@/lib/validations/category.schema";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
+import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type Context = { params: Promise<{ id: string }> };
@@ -31,7 +32,7 @@ export async function PUT(request: Request, context: Context) {
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
-    const updated = await postsUseCases.updateCategory(id, parsed.data);
+    const updated = await postsUseCases.updateCategory(id, parsed.data, await revisionContext());
     revalidatePublicContent("category.updated");
     return jsonOk(updated);
   } catch (error: unknown) {
@@ -58,7 +59,8 @@ export async function PATCH(request: Request, context: Context) {
   return handleTaxonomyPatch(request, context, {
     permission: "categories:manage",
     resourceType: "category",
-    merge: (id, targetId) => postsUseCases.mergeCategory(id, targetId),
+    merge: async (id, targetId) => postsUseCases.mergeCategory(id, targetId, (await revisionContext()).actorId),
+    undoMerge: (id) => postsUseCases.undoCategoryMerge(id),
     restore: (id) => postsUseCases.restoreCategory(id),
   });
 }

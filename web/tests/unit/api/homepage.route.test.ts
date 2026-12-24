@@ -6,6 +6,7 @@ import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { DEFAULT_HOMEPAGE, homepageSchema } from "@/modules/site-appearance/domain/homepage";
 import { sanitizeAuditSummary } from "@/modules/audit/domain/audit-summary";
 
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/api-utils", async original => ({ ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn() }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));

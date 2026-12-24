@@ -24,7 +24,7 @@ describe("posts use cases", () => {
       expect(categories.update).toHaveBeenCalledWith("c1", expect.objectContaining({
         name: "Updated",
         slug: "updated-name",
-      }));
+      }), { actorId: null });
     });
 
     it("removeCategory calls softDelete", async () => {
@@ -65,7 +65,7 @@ describe("posts use cases", () => {
       expect(tags.update).toHaveBeenCalledWith("t1", expect.objectContaining({
         name: "Updated",
         slug: "updated-name",
-      }));
+      }), { actorId: null });
     });
 
     it("removeTag calls softDelete", async () => {

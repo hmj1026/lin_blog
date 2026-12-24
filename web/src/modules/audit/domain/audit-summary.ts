@@ -1,3 +1,4 @@
+import { REVISION_FIELDS } from "@/modules/revisions/fields";
 import { sitePageSchema } from "@/modules/site-pages/schema";
 import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-setting.schema";
 
@@ -41,12 +42,15 @@ const ALLOWED_CHANGED_FIELDS = new Set([
   ...SITE_SETTING_FIELD_KEYS,
 ]);
 
+// 還原涵蓋多種項目；欄位名稱皆來自變更紀錄的白名單，不含憑證。
+const REVISION_FIELD_KEYS = new Set<string>(Object.values(REVISION_FIELDS).flat());
 const HOMEPAGE_FIELDS = new Set(["sections", "navItems"]);
 const PAGE_FIELDS = new Set(Object.keys(sitePageSchema.shape));
 
 /** 將 audit 摘要縮減為有界且不含密碼、token 或完整內容的白名單資料。 */
 export function sanitizeAuditSummary(value: unknown, action?: string): AuditSummary {
   const allowedFields = action === "appearance.homepage_updated" ? HOMEPAGE_FIELDS
+    : action === "revision.restored" ? REVISION_FIELD_KEYS
     : action === "page.collaboration_updated" ? PAGE_FIELDS : ALLOWED_CHANGED_FIELDS;
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
 

@@ -4,12 +4,15 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { ConfirmationDialog } from "./confirmation-dialog";
+import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "./irreversible-notice";
 import { newsletterDeliveryLabels } from "./newsletter-delivery-labels";
 import type { NewsletterAdministrationStatus } from "@/modules/newsletter";
 
 /** 固定收件人測試與 readiness；顯示接受證據，不推論實際收件。 */
 export function NewsletterTestClient({ initialStatus, canSend }: { initialStatus: NewsletterAdministrationStatus | null; canSend: boolean }) {
   const [status, setStatus] = useState(initialStatus);
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(null);
 
@@ -24,6 +27,7 @@ export function NewsletterTestClient({ initialStatus, canSend }: { initialStatus
   /** POST 不攜帶信箱／內容；成功只表示工作已建立。 */
   async function operate(send: boolean) {
     if (busy || send && !canSend) return;
+    setConfirming(false);
     setBusy(true);
     setFeedback(null);
     try {
@@ -53,9 +57,12 @@ export function NewsletterTestClient({ initialStatus, canSend }: { initialStatus
     </> : <p role="alert">測試狀態暫時無法讀取，請重新整理。</p>}
     <p className="text-sm leading-6 text-base-300">只寄到預先設定的管理者測試信箱，不會建立訂閱。服務商接受不代表實際到信，請人工核對收件、垃圾郵件及 Reply-To。更換配置後需重新測試；24 小時條件只用於開始或恢復補寄。</p>
     <div className="flex flex-wrap gap-3">
-      {canSend ? <Button type="button" disabled={busy || !status?.emailEnabled || !!status.missingKeys.length} onClick={() => operate(true)}>提出管理者測試信</Button> : <p className="text-sm">測試寄信需要訂閱服務寄送權限。</p>}
+      {canSend ? <Button type="button" disabled={busy || !status?.emailEnabled || !!status.missingKeys.length} onClick={() => setConfirming(true)}>提出管理者測試信</Button> : <p className="text-sm">測試寄信需要訂閱服務寄送權限。</p>}
       <Button variant="secondary" type="button" disabled={busy} onClick={() => operate(false)}>重新整理測試狀態</Button>
     </div>
     {feedback ? <AdminFeedback {...feedback} /> : null}
+    <ConfirmationDialog open={confirming} title="確認寄出測試信" confirmLabel="確認寄出"
+      description={<>將寄到預先設定的管理者測試信箱。<IrreversibleNotice>{IRREVERSIBLE_NOTICES.sendEmail}</IrreversibleNotice></>}
+      onConfirm={() => operate(true)} onCancel={() => setConfirming(false)} />
   </section>;
 }

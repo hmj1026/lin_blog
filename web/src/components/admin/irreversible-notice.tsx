@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+
+/**
+ * 無法復原的操作與保存期限說明，集中在這裡讓確認視窗與頁面提示一致。
+ * 期限一律由呼叫端傳入實際生效的設定，不在文案寫死。
+ */
+export const IRREVERSIBLE_NOTICES = {
+  sendEmail: "信件寄出後無法收回。",
+  startBackfill: (count: number) => `將寄信給 ${count} 位申請者，已寄出的信件無法收回；取消批次只會停止尚未寄出的部分。`,
+  resumeBackfill: "恢復後會繼續寄信，已寄出的信件無法收回。",
+  resetPassword: "舊密碼無法復原，只能再次重設。",
+  pendingRetention: (days: number) => `新申請若未在 ${days} 天內確認，姓名與 Email 會永久刪除，無法復原。既有申請沿用提出時的期限。`,
+  shortenRetention: (from: number, to: number) =>
+    `保存期限由 ${from} 天縮短為 ${to} 天，適用於之後的新申請。到期仍未確認的申請會永久刪除，無法復原。`,
+  auditRetention: (days: number) => `活動紀錄保存 ${days} 天，到期後永久刪除，無法復原。`,
+  revisionLimit: (limit: number) => `每個項目保留最近 ${limit} 筆，更早的紀錄會永久移除。`,
+} as const;
+
+/** 以文字標明「無法復原」，不只依賴顏色。 */
+export function IrreversibleNotice({ children }: { children: ReactNode }) {
+  return (
+    <span role="note" className="block rounded-lg border border-warning-line bg-warning-soft p-3 text-sm text-warning">
+      <strong>注意：</strong>{children}
+    </span>
+  );
+}

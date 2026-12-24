@@ -35,14 +35,14 @@ export function createMediaUseCases(deps: {
     },
 
     /** 以有界參數取得管理端媒體分頁，避免無限制查詢。 */
-    listUploadsPage: async (params: { search?: string; type?: string; page?: number; pageSize?: number }) => {
+    listUploadsPage: async (params: { search?: string; type?: string; deleted?: boolean; page?: number; pageSize?: number }) => {
       const search = params.search?.trim().slice(0, 100) || undefined;
       // type 以 mime 前綴透傳（對齊 listUploads），由 repository 以 startsWith 過濾；
       // 不再以固定白名單靜默降級為「回傳全部類型」。
       const type = params.type?.trim() || undefined;
       const pageSize = boundedInteger(params.pageSize, 20, 1, 100);
       return loadPage({ page: params.page, pageSize }, (page) =>
-        deps.uploads.listPage({ search, type, page, pageSize })
+        deps.uploads.listPage({ search, type, deleted: params.deleted, page, pageSize })
       );
     },
 
@@ -118,6 +118,19 @@ export function createMediaUseCases(deps: {
       if (!upload || upload.deletedAt) return { ok: false as const, error: "not-found" as const };
       const references = await deps.references.listStructuredReferences(id);
       return { ok: true as const, upload, references };
+    },
+
+    /** 復原已刪除的檔案；先確認儲存空間仍有原檔，避免復原後網址仍無法開啟。 */
+    restoreUpload: async (id: string) => {
+      const existing = await deps.uploads.getById(id);
+      if (!existing?.deletedAt) return { ok: false as const, error: "not-found" as const };
+      const stored = await deps.storage.getObjectStream({ key: existing.storageKey });
+      if (!stored.ok) return { ok: false as const, error: "file-missing" as const };
+      // 只需確認存在，立即釋放未讀取的串流
+      if ("destroy" in stored.stream) stored.stream.destroy();
+      else await stored.stream.cancel();
+      await deps.uploads.restore(id);
+      return { ok: true as const };
     },
 
     /**

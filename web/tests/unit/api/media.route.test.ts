@@ -63,7 +63,7 @@ describe("API: /api/uploads", () => {
       const json = await response.json();
 
       expect(response.status).toBe(200);
-      expect(mediaUseCases.listUploadsPage).toHaveBeenCalledWith({ search: "test", type: "image/", page: 2, pageSize: 20 });
+      expect(mediaUseCases.listUploadsPage).toHaveBeenCalledWith({ search: "test", type: "image/", deleted: false, page: 2, pageSize: 20 });
       expect(json.data).toEqual(expect.objectContaining({ page: 2, total: 21, items: [expect.objectContaining({ src: "/api/files/1" })] }));
     });
   });

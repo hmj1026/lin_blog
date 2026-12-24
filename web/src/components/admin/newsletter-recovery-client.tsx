@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "./admin-feedback";
+import { ConfirmationDialog } from "./confirmation-dialog";
+import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "./irreversible-notice";
 import { newsletterDeliveryLabels } from "./newsletter-delivery-labels";
 import type { NewsletterRecoveryItem } from "@/modules/newsletter";
 
@@ -12,6 +14,7 @@ const purposeLabels: Record<string, string> = { confirmation: "確認信", manag
 /** 逐筆安全重試及核對結案，不提供未區分資格的全部重寄。 */
 export function NewsletterRecoveryClient({ initialItems, canSend }: { initialItems: NewsletterRecoveryItem[] | null; canSend: boolean }) {
   const [items, setItems] = useState(initialItems);
+  const [retryId, setRetryId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
@@ -28,6 +31,7 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
   /** 所有操作都由 API 再次驗證原 key、狀態、權限與核對聲明。 */
   async function operate(id?: string, action?: "retry" | "close") {
     if (busy || action && !canSend || action === "close" && !checked) return;
+    setRetryId(null);
     setBusy(true);
     setFeedback(null);
     try {
@@ -54,7 +58,7 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
       <p className="text-sm">首次嘗試：{item.firstAttemptAt ? new Date(item.firstAttemptAt).toISOString() : "尚未嘗試"}；最早重試：{item.nextAttemptAt ? new Date(item.nextAttemptAt).toISOString() : "已停止自動重試，需人工核對"}</p>
       {!item.canRetry ? <p className="text-sm">目前不符合安全重試條件；請先核對服務商紀錄，不要以新識別重送此工作。</p> : null}
       {canSend ? <div className="flex flex-wrap gap-3">
-        <Button type="button" disabled={busy || !item.canRetry} onClick={() => operate(item.id, "retry")}>排程安全重試</Button>
+        <Button type="button" disabled={busy || !item.canRetry} onClick={() => setRetryId(item.id)}>排程安全重試</Button>
         <Button variant="secondary" type="button" disabled={busy} onClick={() => { setReviewId(item.id); setChecked(false); }}>核對後結案</Button>
       </div> : null}
     </li>)}</ul>}
@@ -67,5 +71,8 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
     </fieldset> : null}
     <Button variant="secondary" type="button" disabled={busy} onClick={() => operate()}>重新整理寄送工作</Button>
     {feedback ? <AdminFeedback {...feedback} /> : null}
+    <ConfirmationDialog open={retryId !== null} title="確認重試寄送" confirmLabel="確認重試"
+      description={<>將依原工作與原訊息再次寄送。<IrreversibleNotice>{IRREVERSIBLE_NOTICES.sendEmail}</IrreversibleNotice></>}
+      onConfirm={() => operate(retryId ?? undefined, "retry")} onCancel={() => setRetryId(null)} />
   </section>;
 }
