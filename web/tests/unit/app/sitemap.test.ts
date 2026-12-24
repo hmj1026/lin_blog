@@ -6,7 +6,7 @@ import sitemap, { dynamic } from "@/app/sitemap";
 // fix-recaptcha-render-race-and-sitemap：sitemap 必須於請求時產生（force-dynamic），
 // 收錄查詢回傳的已發佈文章，DB 失敗時安全回退並記錄穩定事件碼（不洩漏原始錯誤）。
 vi.mock("@/lib/server-queries", () => ({
-  postsQueries: { listPublishedForSitemap: vi.fn() },
+  postsQueries: { listPublishedForSitemap: vi.fn(), listPublishedPosts: vi.fn(async () => []) },
 }));
 
 vi.mock("@/env.public", () => ({
@@ -109,6 +109,16 @@ describe("sitemap", () => {
       expect(entry.url).not.toContain("example.com");
     }
   });
+});
+
+it("有公開的生活文章才收錄 /life", async () => {
+  const lifeMock = vi.mocked(postsQueries.listPublishedPosts);
+  const paths = async () => (await sitemap()).map(entry => new URL(entry.url).pathname);
+  listMock.mockResolvedValue([]);
+  expect(await paths()).not.toContain("/life");
+  lifeMock.mockResolvedValueOnce([{ slug: "a" }] as never);
+  expect(await paths()).toContain("/life");
+  expect(lifeMock).toHaveBeenCalledWith({ purpose: "LIFE", take: 1 });
 });
 
 it("有公開案例才收錄案例列表與正確內頁", async () => {

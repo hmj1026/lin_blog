@@ -27,6 +27,7 @@ const AUTHED_SPECS = [
   "admin-reversible.spec.ts",
   "admin-subscribers.spec.ts",
   "admin-visual.spec.ts",
+  "content-routing.spec.ts",
 ];
 
 export default defineConfig({

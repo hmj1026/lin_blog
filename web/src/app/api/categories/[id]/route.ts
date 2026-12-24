@@ -6,6 +6,7 @@ import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
 import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
+import { findHomepageReferences } from "@/lib/server/category-usage";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -15,7 +16,11 @@ export async function GET(_request: Request, context: Context) {
 
   try {
     const { id } = await context.params;
-    return jsonOk(await postsUseCases.getCategoryDeletionImpact(id));
+    const [impact, homepageReferences] = await Promise.all([
+      postsUseCases.getCategoryDeletionImpact(id),
+      findHomepageReferences(id),
+    ]);
+    return jsonOk({ ...impact, homepageReferences });
   } catch (error: unknown) {
     return handleApiError(error);
   }

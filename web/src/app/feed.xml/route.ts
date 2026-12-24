@@ -1,6 +1,7 @@
 import { publicAuthor } from "@/lib/frontend/site-identity";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getSiteUrl, postPath } from "@/lib/utils/url";
+import { isVisibleCategory } from "@/modules/posts";
 
 export async function GET() {
   // 站點設定預設值
@@ -30,7 +31,7 @@ export async function GET() {
         ? new Date(post.publishedAt).toUTCString()
         : new Date(post.createdAt).toUTCString();
       const link = `${siteUrl}${postPath(post.slug)}`;
-      const category = post.categories[0]?.name || "";
+      const category = post.categories.find(isVisibleCategory)?.name || "";
 
       return `
     <item>

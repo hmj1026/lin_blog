@@ -56,6 +56,7 @@ async function get(path, cookie) {
     cache: response.headers.get("x-nextjs-cache"),
     cacheControl: response.headers.get("cache-control") ?? "",
     etag: response.headers.get("etag"),
+    location: response.headers.get("location") ?? "",
     body: await response.text(),
   };
   if (result.cacheControl.includes("s-maxage")) cachedBodies.push(result);
@@ -111,7 +112,7 @@ const results = [];
 
 /**
  * 一項異動：先讓每個受影響頁面進快取（HIT 且為舊內容），執行異動，
- * 緊接著的請求必須是 MISS 且為新內容。
+ * 緊接著的請求必須是 MISS 且為新內容；舊代稱改由 proxy 回 301（`after.movedTo`），不經快取。
  */
 async function mutation(name, pages, act) {
   for (const page of pages) expectContent(await prime(page.path), page.before, `${name}（異動前）`);
@@ -119,9 +120,15 @@ async function mutation(name, pages, act) {
   const seen = [];
   for (const page of pages) {
     const response = await get(page.path);
-    check(response.cache === "MISS", `${name}：${page.path} 異動後應為 MISS，實得 ${response.cache}`);
-    expectContent(response, page.after, `${name}（異動後）`);
-    seen.push(`${decodeURIComponent(page.path)} ${response.status} MISS`);
+    const { movedTo } = page.after;
+    if (movedTo) {
+      check(response.status === 301 && response.location.endsWith(movedTo), `${name}：${page.path} 應 301 到 ${movedTo}，實得 ${response.status} ${response.location}`);
+      check(response.cacheControl === "no-store", `${name}：${page.path} 轉址 Cache-Control 為「${response.cacheControl}」`);
+    } else {
+      check(response.cache === "MISS", `${name}：${page.path} 異動後應為 MISS，實得 ${response.cache}`);
+      expectContent(response, page.after, `${name}（異動後）`);
+    }
+    seen.push(`${decodeURIComponent(page.path)} ${response.status} ${movedTo ? "轉址" : "MISS"}`);
   }
   results.push({ mutation: name, pages: seen.join(", ") });
   return output;
@@ -230,6 +237,18 @@ async function main() {
   const anonymousEntry = await (await fetch(`${BASE}/api/session/admin-entry`)).json();
   check(anonymousEntry.data.adminUser === null, "admin-entry 匿名應回 null");
 
+  // ---- 舊代稱轉址：proxy 比對公開路徑後，公開頁仍由快取提供 ----
+  const renamed = await api("POST", "/api/posts", postBody("vp-before", "VPRenamed"));
+  await api("PUT", `/api/posts/${renamed.id}`, postBody("vp-after", "VPRenamed"));
+  const moved = await fetch(`${BASE}${postPath("vp-before")}`, { redirect: "manual" });
+  check(moved.status === 301, `舊代稱應為 301，實得 ${moved.status}`);
+  check(moved.headers.get("location")?.endsWith(postPath("vp-after")), `轉址目的：${moved.headers.get("location")}`);
+  check(moved.headers.get("cache-control") === "no-store", `轉址 Cache-Control：${moved.headers.get("cache-control")}`);
+  for (const path of ["/", postPath("vp-after"), CAT, TAG]) {
+    const cached = await prime(path);
+    check(cached.cacheControl === CACHE_CONTROL, `${path}：轉址比對後 Cache-Control 為「${cached.cacheControl}」`);
+  }
+
   // ---- 草稿對草稿不失效 ----
   const draft = await api("POST", "/api/posts", postBody("vp-autosave", "VPAutosave", { status: "DRAFT", publishedAt: null }));
   await prime("/");
@@ -255,7 +274,7 @@ async function main() {
   await mutation(
     "PUT /api/posts/[id]（改 slug）",
     [
-      { path: postPath("vp-one"), before: { has: ["VPOnePost"] }, after: { status: 404 } },
+      { path: postPath("vp-one"), before: { has: ["VPOnePost"] }, after: { movedTo: postPath("vp-改名") } },
       { path: postPath("vp-改名"), before: { status: 404 }, after: { has: ["VPOnePost"] } },
     ],
     () => api("PUT", `/api/posts/${created.id}`, postBody("vp-改名", "VPOnePost", inBoth)),
@@ -351,7 +370,7 @@ async function main() {
   await mutation(
     "PATCH /api/categories/[id]（合併）",
     [
-      { path: "/category/vp-second", before: {}, after: { status: 404 } },
+      { path: "/category/vp-second", before: {}, after: { movedTo: CAT } },
       { path: "/", before: { has: ["VPCatSecond"] }, after: { lacks: ["VPCatSecond"] } },
     ],
     () => api("PATCH", `/api/categories/${second.id}`, { mergeIntoId: category.id }),
@@ -366,7 +385,7 @@ async function main() {
   await mutation(
     "PUT /api/tags/[id]",
     [
-      { path: "/tag/vp-fresh", before: {}, after: { status: 404 } },
+      { path: "/tag/vp-fresh", before: {}, after: { movedTo: "/tag/vp-fresher" } },
       { path: "/tag/vp-fresher", before: { status: 404 }, after: {} },
     ],
     () => api("PUT", `/api/tags/${fresh.id}`, { slug: "vp-fresher", name: "VPTagFresher" }),
@@ -383,7 +402,10 @@ async function main() {
   );
   await mutation(
     "PATCH /api/tags/[id]（合併）",
-    [{ path: "/tag/vp-fresher", before: {}, after: { status: 404 } }],
+    [
+      { path: "/tag/vp-fresher", before: {}, after: { movedTo: TAG } },
+      { path: TAG, before: {}, after: {} },
+    ],
     () => api("PATCH", `/api/tags/${fresh.id}`, { mergeIntoId: tag.id }),
   );
 

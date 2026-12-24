@@ -30,6 +30,16 @@ describe("Footer", () => {
     await expect(Footer()).rejects.toThrow("db down");
   });
 
+  it("生活分類連到生活總覽，專業分類連到分類頁", async () => {
+    mocks.listActiveCategories.mockResolvedValue([
+      { slug: "daily", name: "日常", purpose: "LIFE" }, { slug: "work", name: "工作", purpose: "PROFESSIONAL" },
+    ]);
+    render(await Footer());
+
+    expect(screen.getByRole("link", { name: "分類：日常" })).toHaveAttribute("href", "/life/daily");
+    expect(screen.getByRole("link", { name: "分類：工作" })).toHaveAttribute("href", "/category/work");
+  });
+
   it("沒有任何導覽分類時不顯示寫死的分類連結", async () => {
     render(await Footer());
 

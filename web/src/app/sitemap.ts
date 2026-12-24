@@ -48,6 +48,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
+    const life = await postsQueries.listPublishedPosts({ purpose: "LIFE", take: 1 });
+    if (life.length > 0) base.push({ url: `${baseUrl}/life`, priority: 0.9, changeFrequency: "weekly" });
+  } catch {
+    logger.error("sitemap.generate.error", { code: "LIFE_QUERY_FAILED" });
+  }
+
+  try {
     const posts = await postsQueries.listPublishedForSitemap();
     if (posts.some(post => post.type === "CASE")) {
       base.push({ url: `${baseUrl}/cases`, priority: 0.9, changeFrequency: "weekly" });

@@ -10,9 +10,11 @@ import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { RevisionHistory } from "@/components/admin/revision-history";
 import { AdminTable } from "@/components/admin/table";
+import { SlugChangeNotice, TaxonomyUsage } from "@/components/admin/taxonomy-change";
+import { publicCategoryPath } from "@/lib/utils/url";
 import type { CategoryPurpose } from "@/modules/posts";
 
-const purposeLabels = { PROFESSIONAL: "專業", LIFE: "生活" };
+const purposeLabels = { PROFESSIONAL: "專業", LIFE: "生活", HIDDEN: "隱藏" };
 
 /** 新增與編輯分類共用相同的用途選項。 */
 function PurposeSelect({ label, value, onChange }: {
@@ -25,6 +27,8 @@ function PurposeSelect({ label, value, onChange }: {
     </select>
   );
 }
+
+type Usage = { affectedPosts: number; homepageReferences: string[] };
 
 type Row = {
   purpose: CategoryPurpose;
@@ -47,7 +51,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ row: Row; affectedPosts: number } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<({ row: Row } & Usage) | null>(null);
+  const [pendingSave, setPendingSave] = useState<({ row: Row } & Usage) | null>(null);
   const [deletedFeedback, setDeletedFeedback] = useState<{ row: Row; affectedPosts: number } | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"name-asc" | "usage-desc" | "nav-order">("nav-order");
@@ -57,7 +62,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   const [pendingMerge, setPendingMerge] = useState<{ source: Row; target: Row } | null>(null);
 
   const savedRows = useSavedRows(initialCategories, (row) => JSON.stringify([row.name, row.slug, row.showInNav, row.navOrder]));
-  const isChanged = (row: Row) => savedRows.isChanged(row) || (draftPurposes[row.id] ?? row.purpose) !== row.purpose;
+  const draftPurpose = (row: Row) => draftPurposes[row.id] ?? row.purpose;
+  const isChanged = (row: Row) => savedRows.isChanged(row) || draftPurpose(row) !== row.purpose;
   const hasUnsaved = Boolean(newSlug || newName) || rows.some((row) => row.deletedAt == null && isChanged(row));
   const unsaved = useUnsavedChanges(hasUnsaved);
 
@@ -106,6 +112,37 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
     }
   }
 
+  async function readUsage(row: Row): Promise<Usage> {
+    const res = await fetch(`/api/categories/${row.id}`, { method: "GET" });
+    const json = await parseApiResponse<Usage>(res);
+    if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "無法取得使用量"));
+    return json.data;
+  }
+
+  /** 查詢使用量後開啟確認視窗。 */
+  async function confirmWithUsage(row: Row, open: (pending: { row: Row } & Usage) => void) {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      open({ row, ...(await readUsage(row)) });
+    } catch (error: unknown) {
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "無法取得使用量" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const savedSlug = (row: Row) => (savedRows.original(row.id)?.slug ?? row.slug).trim();
+
+  /** 改代稱或改為隱藏會影響公開網址，先說明影響再儲存。 */
+  async function requestSave(row: Row) {
+    const slugChanged = savedSlug(row) !== row.slug.trim();
+    const hiding = draftPurpose(row) === "HIDDEN" && row.purpose !== "HIDDEN";
+    const invalid = slugError(row.slug) || !row.name.trim();
+    if (!invalid && (slugChanged || hiding)) await confirmWithUsage(row, setPendingSave);
+    else await update(row);
+  }
+
   async function update(row: Row) {
     setSaving(true);
     setFeedback(null);
@@ -118,32 +155,18 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch(`/api/categories/${row.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose: draftPurposes[row.id] ?? row.purpose, slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
+        body: JSON.stringify({ purpose: draftPurpose(row), slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
       setRows(previous => previous.map(item => item.id === row.id
-        ? { ...item, purpose: draftPurposes[row.id] ?? row.purpose } : item));
+        ? { ...item, purpose: draftPurpose(row) } : item));
       savedRows.markSaved(row);
       setFeedback({ tone: "success", message: `已更新「${row.name}」` });
     } catch (error: unknown) {
       setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
     } finally {
-      setSaving(false);
-    }
-  }
-
-  async function requestRemove(row: Row) {
-    setSaving(true);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/categories/${row.id}`, { method: "GET" });
-      const json = await parseApiResponse<{ affectedPosts: number }>(res);
-      if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "無法取得刪除影響"));
-      setPendingDelete({ row, affectedPosts: json.data.affectedPosts });
-    } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "無法取得刪除影響" });
-    } finally {
+      setPendingSave(null);
       setSaving(false);
     }
   }
@@ -255,7 +278,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           新增
         </Button>
       </section>
-      <p className="text-sm text-base-300">生活分類的文章只出現在編輯風首頁的「生活靈感」。</p>
+      <p className="text-sm text-base-300">生活分類的文章列在「/life」與編輯風首頁的「生活靈感」，不列在文章總覽。隱藏分類不對訪客顯示，其中的文章仍可閱讀。</p>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 admin-input" /></label>
@@ -333,7 +356,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                 </td>
                 <td className="px-2 py-3">
                   {showTrash ? purposeLabels[row.purpose] : (
-                    <PurposeSelect label={`${row.name} 首頁用途`} value={draftPurposes[row.id] ?? row.purpose}
+                    <PurposeSelect label={`${row.name} 首頁用途`} value={draftPurpose(row)}
                       onChange={purpose => setDraftPurposes(previous => ({ ...previous, [row.id]: purpose }))} />
                   )}
                 </td>
@@ -347,11 +370,11 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                     <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>{row.mergedInto !== undefined ? "只復原項目" : "復原"}</Button>
                   </div> : <div className="grid w-52 gap-2">
                     <div className="flex gap-2">
-                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
+                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => requestSave(row)}>
                         儲存
                       </Button>
                       {isChanged(row) ? <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${savedRows.original(row.id)?.name}`} onClick={() => unsaved.requestDiscard(() => discard(row))}>取消</Button> : null}
-                      <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => requestRemove(row)}>
+                      <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => confirmWithUsage(row, setPendingDelete)}>
                         刪除
                       </Button>
                     </div>
@@ -388,14 +411,41 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
         open={Boolean(pendingDelete)}
         title="確認刪除分類"
         description={
-          pendingDelete
-            ? `「${pendingDelete.row.name}」目前用於 ${pendingDelete.affectedPosts} 篇文章。刪除分類不會刪除文章，之後可從垃圾桶復原。`
-            : ""
+          pendingDelete ? (
+            <>
+              <span className="block">即將刪除分類「{pendingDelete.row.name}」。</span>
+              <TaxonomyUsage postCount={pendingDelete.affectedPosts} homepage={pendingDelete.homepageReferences} />
+              <span className="block">刪除分類不會刪除文章，之後可從垃圾桶復原。</span>
+            </>
+          ) : ""
         }
         confirmLabel="確認刪除"
         pending={saving}
         onConfirm={remove}
         onCancel={() => setPendingDelete(null)}
+      />
+      <ConfirmationDialog
+        open={Boolean(pendingSave)}
+        title="確認儲存分類"
+        description={pendingSave ? (
+          <>
+            {savedSlug(pendingSave.row) !== pendingSave.row.slug.trim() ? (
+              <SlugChangeNotice
+                from={publicCategoryPath({ slug: savedSlug(pendingSave.row), purpose: pendingSave.row.purpose })}
+                to={publicCategoryPath({ slug: pendingSave.row.slug.trim(), purpose: draftPurpose(pendingSave.row) })}
+                redirects={draftPurpose(pendingSave.row) !== "HIDDEN"}
+              />
+            ) : null}
+            <TaxonomyUsage postCount={pendingSave.affectedPosts} homepage={pendingSave.homepageReferences} />
+            {draftPurpose(pendingSave.row) === "HIDDEN" ? (
+              <span className="block">隱藏分類不對訪客顯示，分類網址與舊網址回應 404；其中的文章仍可閱讀。</span>
+            ) : null}
+          </>
+        ) : ""}
+        confirmLabel="確認儲存"
+        pending={saving}
+        onConfirm={() => pendingSave && update(pendingSave.row)}
+        onCancel={() => setPendingSave(null)}
       />
       {unsaved.dialog}
       <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併分類" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源分類會移入垃圾桶，之後可在垃圾桶撤銷合併。${pendingMerge.source.purpose !== pendingMerge.target.purpose

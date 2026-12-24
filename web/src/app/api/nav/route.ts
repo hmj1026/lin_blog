@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const [settings, categories] = await Promise.all([
     siteSettingsQueries.getDefault(),
-    postsQueries.listActiveCategories({ showInNav: true }),
+    postsQueries.listActiveCategories({ showInNav: true, visibleOnly: true }),
   ]);
 
   return jsonOk({

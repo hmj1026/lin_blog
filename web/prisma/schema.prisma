@@ -99,6 +99,23 @@ enum ContentRevisionKind {
   MERGE
 }
 
+// 舊代稱屬於哪個項目；目的網址在查詢時依項目目前的代稱組成，連續改名仍只轉一次。
+model SlugHistory {
+  resourceType SlugResource
+  slug         String
+  resourceId   String
+  createdAt    DateTime     @default(now())
+
+  @@id([resourceType, slug])
+  @@index([resourceType, resourceId])
+}
+
+enum SlugResource {
+  POST
+  CATEGORY
+  TAG
+}
+
 model Post {
   id             String         @id @default(cuid())
   slug           String         @unique
@@ -171,6 +188,7 @@ model Category {
 enum CategoryPurpose {
   PROFESSIONAL
   LIFE
+  HIDDEN
 }
 
 enum SiteLayout {

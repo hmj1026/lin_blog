@@ -19,6 +19,11 @@ vi.mock("@/lib/db", () => {
     postVersion: {
       create: vi.fn(),
     },
+    slugHistory: {
+      deleteMany: vi.fn(),
+      upsert: vi.fn(),
+    },
+    $queryRaw: vi.fn(),
     upload: {
       findMany: vi.fn(async () => []),
     },

@@ -4,6 +4,8 @@ export type MergeSnapshot = {
   /** 合併造成的刪除時間；來源之後若被復原或再次刪除，時間不同，這次合併就不能再撤銷。 */
   deletedAt: string;
   showInNav?: boolean;
+  /** 合併前屬於來源的舊代稱；此欄位加入前的紀錄沒有。 */
+  slugs?: string[];
   posts: Array<{ id: string; before: string[] }>;
 };
 

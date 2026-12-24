@@ -2,7 +2,7 @@ import { jsonOk, jsonError, handleApiError, requirePermission } from "@/lib/api-
 import { readJsonObject } from "@/lib/server/read-json";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries } from "@/lib/server-queries";
-import { postsUseCases } from "@/modules/posts";
+import { isVisibleCategory, postsUseCases } from "@/modules/posts";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
@@ -11,7 +11,7 @@ export async function GET() {
     const result: Partial<typeof post> & { authorId?: string } = { ...post };
     delete result.author;
     delete result.authorId;
-    return result;
+    return { ...result, categories: post.categories.filter(isVisibleCategory) };
   }));
 }
 
