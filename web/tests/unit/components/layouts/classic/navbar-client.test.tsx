@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NavbarClient } from "@/components/navbar-client";
+import { NavbarClient } from "@/components/layouts/classic/navbar-client";
 
 // Mocks
 const pushMock = vi.fn();

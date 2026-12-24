@@ -4,10 +4,10 @@ import FrontendLayout from "@/app/(frontend)/layout";
 import { getActiveLayout } from "@/lib/server/active-layout";
 
 vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: vi.fn() }));
-vi.mock("@/components/navbar", () => ({ Navbar: () => <header>經典頁首</header> }));
-vi.mock("@/components/footer", () => ({ Footer: () => <footer>經典頁尾</footer> }));
-vi.mock("@/components/editorial/header", () => ({ EditorialHeader: () => <header>編輯風頁首</header> }));
-vi.mock("@/components/editorial/footer", () => ({ EditorialFooter: () => <footer>編輯風頁尾</footer> }));
+vi.mock("@/components/layouts/classic/navbar", () => ({ Navbar: () => <header>經典頁首</header> }));
+vi.mock("@/components/layouts/classic/footer", () => ({ Footer: () => <footer>經典頁尾</footer> }));
+vi.mock("@/components/layouts/editorial/header", () => ({ EditorialHeader: () => <header>編輯風頁首</header> }));
+vi.mock("@/components/layouts/editorial/footer", () => ({ EditorialFooter: () => <footer>編輯風頁尾</footer> }));
 
 describe("公開頁共用版面", () => {
   beforeEach(() => vi.clearAllMocks());

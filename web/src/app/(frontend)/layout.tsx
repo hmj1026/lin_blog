@@ -1,9 +1,9 @@
 import { SkipLink } from "@/components/skip-link";
-import { EditorialFooter } from "@/components/editorial/footer";
-import { EditorialHeader } from "@/components/editorial/header";
-import { Footer } from "@/components/footer";
+import { EditorialFooter } from "@/components/layouts/editorial/footer";
+import { EditorialHeader } from "@/components/layouts/editorial/header";
+import { Footer } from "@/components/layouts/classic/footer";
 import { LayoutPreviewBar } from "@/components/layout-preview-bar";
-import { Navbar } from "@/components/navbar";
+import { Navbar } from "@/components/layouts/classic/navbar";
 import { getActiveLayout } from "@/lib/server/active-layout";
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {

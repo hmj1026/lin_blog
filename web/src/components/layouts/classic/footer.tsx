@@ -1,7 +1,7 @@
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import Link from "next/link";
-import { Logo } from "./logo";
-import { SocialLinks } from "./social-links";
+import { Logo } from "@/components/logo";
+import { SocialLinks } from "@/components/social-links";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { categoryPath } from "@/lib/utils/url";
 

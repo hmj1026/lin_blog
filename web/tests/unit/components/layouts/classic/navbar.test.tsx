@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Navbar } from "@/components/navbar";
+import { Navbar } from "@/components/layouts/classic/navbar";
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
-vi.mock("@/components/navbar-client", () => ({
+vi.mock("@/components/layouts/classic/navbar-client", () => ({
   NavbarClient: ({ navItems, siteInfo }: { siteInfo?: { siteName?: string }; navItems: Array<{ label: string }> }) => (
     <nav>{siteInfo?.siteName}{navItems.map((item) => <span key={item.label}>{item.label}</span>)}</nav>
   ),

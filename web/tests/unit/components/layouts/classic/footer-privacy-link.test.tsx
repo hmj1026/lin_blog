@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Footer } from "@/components/footer";
+import { Footer } from "@/components/layouts/classic/footer";
 
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: { listActiveCategories: vi.fn(async () => []) },

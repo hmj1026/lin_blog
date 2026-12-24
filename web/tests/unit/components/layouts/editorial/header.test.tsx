@@ -1,8 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorialHeader } from "@/components/editorial/header";
-import { EditorialHeaderClient } from "@/components/editorial/header-client";
+import { EditorialHeader } from "@/components/layouts/editorial/header";
+import { EditorialHeaderClient } from "@/components/layouts/editorial/header-client";
 import { useAdminEntry } from "@/hooks/use-admin-entry";
 import { getPublishedPages } from "@/lib/server/published-pages";
 import { siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
