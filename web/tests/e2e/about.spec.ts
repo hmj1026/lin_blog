@@ -22,7 +22,8 @@ async function setShowAbout(page: import("@playwright/test").Page, shouldShow: b
   const isChecked = await checkbox.isChecked();
   if (isChecked === shouldShow) return;
   await checkbox.click();
-  const saveButton = page.getByRole("button", { name: "儲存變更" });
+  // exact：同頁的通知信箱卡片另有「儲存通知信箱」
+  const saveButton = page.getByRole("button", { name: "儲存變更", exact: true });
   await saveButton.click();
   await expect(page.getByText(/上次儲存/)).toBeVisible();
 }
