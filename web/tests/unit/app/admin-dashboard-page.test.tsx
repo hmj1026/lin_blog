@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminDashboardPage from "@/app/(admin)/admin/page";
 import { getSession } from "@/lib/auth";
-import { postsQueries, securityAdminQueries, analyticsQueries } from "@/lib/server-queries";
+import { postsQueries, securityAdminQueries, analyticsQueries, inquiryQueries } from "@/lib/server-queries";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: { countActivePosts: vi.fn(), countActiveCategories: vi.fn(), countActiveTags: vi.fn(), listAdminPosts: vi.fn() },
   securityAdminQueries: { countActiveUsers: vi.fn() },
   analyticsQueries: { countViews: vi.fn(), listPostAnalyticsSummary: vi.fn() },
+  inquiryQueries: { unreadSummary: vi.fn(async () => ({ total: 3, latest: [] })) },
 }));
 vi.mock("@/components/admin/dashboard-charts", () => ({ DashboardCharts: () => <div /> }));
 vi.mock("@/components/admin/dashboard-work-summary", () => ({ DashboardWorkSummary: (props: unknown) => <div data-testid="work-summary" data-props={JSON.stringify(props)} /> }));
@@ -79,6 +80,19 @@ describe("AdminDashboardPage", () => {
     // 工作摘要面板（含 drafts/scheduled 假 0）不得渲染給僅具分析權限者。
     const children = ui.props.children as Array<{ props?: Record<string, unknown> } | null>;
     expect(children.some((child) => (child?.props ? "drafts" in child.props : false))).toBe(false);
+  });
+
+  it.each([
+    [["admin:access", "inquiries:manage"], true],
+    [["admin:access", "posts:write", "settings:manage", "exports:download"], false],
+  ])("權限 %j 是否查詢並顯示未讀聯絡：%s", async (permissions, expected) => {
+    vi.mocked(getSession).mockResolvedValue({ user: { permissions } } as never);
+
+    const ui = await AdminDashboardPage();
+
+    expect(inquiryQueries.unreadSummary).toHaveBeenCalledTimes(expected ? 1 : 0);
+    const children = ui.props.children as Array<{ props?: Record<string, unknown> } | null>;
+    expect(children.some((child) => (child?.props ? "latest" in child.props : false))).toBe(expected);
   });
 
   it("僅具 posts:write 時只查詢文章統計，不查其他領域", async () => {
