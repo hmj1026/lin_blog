@@ -46,31 +46,34 @@ for (const layout of SITE_LAYOUTS) {
 
     test("手機、平板與桌機都沒有水平捲動，且最多一個訂閱表單", async ({ page }) => {
       const preview = await openPreview(page, layout);
-      for (const width of [375, 768, 1280]) {
-        await preview.setViewportSize({ width, height: 900 });
-        for (const path of ["/", "/blog", "/search", "/privacy"]) {
-          await gotoSettled(preview, path);
-          await expect(preview.getByRole("contentinfo")).toBeVisible();
-          const overflow = await preview.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-          expect(overflow, `${path}（${width}px）`).toBe(0);
+      for (const path of ["/", "/blog", "/search", "/privacy"]) {
+        // 每頁只載入一次再調整寬度：每次載入都會呼叫後台入口 API，次數過多會被限流
+        await gotoSettled(preview, path);
+        await expect(preview.getByRole("contentinfo")).toBeVisible();
+        for (const width of [375, 768, 1280]) {
+          await preview.setViewportSize({ width, height: 900 });
+          const overflow = () => preview.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          await expect.poll(overflow, `${path}（${width}px）`).toBe(0);
           const forms = preview.locator("form").filter({ has: preview.getByRole("button", { name: "訂閱電子報" }), visible: true });
-          expect(await forms.count(), `${path}（${width}px）`).toBeLessThanOrEqual(1);
+          await expect.poll(() => forms.count(), `${path}（${width}px）`).toBeLessThanOrEqual(1);
         }
       }
     });
 
     test("深色模式套用自己的背景與文字顏色", async ({ page }) => {
       const preview = await openPreview(page, layout);
-      const colors = () => preview.evaluate(() => {
-        const { backgroundColor, color } = getComputedStyle(document.body);
-        return { backgroundColor, color };
-      });
-      await preview.emulateMedia({ colorScheme: "light" });
+      /** 主題在 hydration 後才寫入 <html>，須先等到再讀取顏色。 */
+      const colors = async (colorScheme: "light" | "dark") => {
+        await preview.emulateMedia({ colorScheme });
+        await expect(preview.locator("html")).toHaveClass(new RegExp(`\\b${colorScheme}\\b`));
+        return preview.evaluate(() => {
+          const { backgroundColor, color } = getComputedStyle(document.body);
+          return { backgroundColor, color };
+        });
+      };
       await gotoSettled(preview, "/");
-      const light = await colors();
-      await preview.emulateMedia({ colorScheme: "dark" });
-      await gotoSettled(preview, "/");
-      const dark = await colors();
+      const light = await colors("light");
+      const dark = await colors("dark");
       expect(dark.backgroundColor).not.toBe(light.backgroundColor);
       expect(dark.color).not.toBe(light.color);
     });

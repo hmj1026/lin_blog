@@ -10,3 +10,7 @@ import { resolveTestDatabaseUrl } from "./helpers/test-database-url";
  * 測試庫的地方。
  */
 process.env.DATABASE_URL = resolveTestDatabaseUrl();
+
+// 載入頁面的測試會經過 src/env.ts 的必要變數檢查；CI 的整合測試沒有設定這些值
+process.env.NEXTAUTH_SECRET ??= "integration-test-secret-at-least-32-characters";
+process.env.CRON_SECRET ??= "integration-test-cron-secret";
