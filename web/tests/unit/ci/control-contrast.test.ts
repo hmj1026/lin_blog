@@ -3,12 +3,13 @@ import postcss, { type Rule } from "postcss";
 import tailwindcss from "tailwindcss";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SITE_LAYOUT, SITE_LAYOUT_REGISTRY, SITE_LAYOUTS } from "@/modules/site-appearance/domain";
 import config from "../../../tailwind.config";
 
 const css = postcss.parse(readFileSync("src/app/globals.css", "utf8"));
 const adminCss = postcss.parse(readFileSync("src/app/admin.css", "utf8"));
 
-function declarations(selector: string, source = css) {
+function declarations(selector: string, source: postcss.Root) {
   const found: Record<string, string> = {};
   source.walkRules((rule: Rule) => {
     if (rule.selector.replace(/\s+/g, " ") !== selector) return;
@@ -19,27 +20,54 @@ function declarations(selector: string, source = css) {
   return found;
 }
 
-const root = declarations(":root");
-const dark = declarations(".dark");
-const admin = declarations(".admin-layout", adminCss);
-const editorial = declarations(':root:has([data-site-layout="editorial"])');
-const editorialDark = declarations(
-  '.dark:has([data-site-layout="editorial"]), [data-site-layout="editorial"] .dark'
-);
+const themeFile = (layout: string) => `components/layouts/${layout.toLowerCase()}/theme.css`;
+const themeCss = (layout: string) => postcss.parse(readFileSync(`src/${themeFile(layout)}`, "utf8"));
 
+/** 經典版是全站預設值，其他版型以 data-site-layout 覆寫。 */
+function layoutTheme(layout: string) {
+  const source = themeCss(layout);
+  if (layout === DEFAULT_SITE_LAYOUT) return { light: declarations(":root", source), dark: declarations(".dark", source) };
+  const scope = `[data-site-layout="${layout.toLowerCase()}"]`;
+  return { light: declarations(`:root:has(${scope})`, source), dark: declarations(`.dark:has(${scope}), ${scope} .dark`, source) };
+}
+
+const root = layoutTheme(DEFAULT_SITE_LAYOUT);
 const themes = [
-  { name: "淺色", own: root, vars: root, control: "#7f7d89", isDark: false },
-  { name: "後台", own: admin, vars: { ...root, ...admin }, control: "#7f8880", isDark: false },
-  { name: "深色", own: dark, vars: { ...root, ...dark }, control: "#8c857f", isDark: true },
-  { name: "編輯風淺色", own: editorial, vars: { ...root, ...editorial }, control: "#857868", isDark: false },
-  {
-    name: "編輯風深色",
-    own: editorialDark,
-    vars: { ...root, ...dark, ...editorial, ...editorialDark },
-    control: "#978d83",
-    isDark: true,
-  },
+  { name: "後台", own: declarations(".admin-layout", adminCss), vars: { ...root.light, ...declarations(".admin-layout", adminCss) }, isDark: false },
+  ...SITE_LAYOUTS.flatMap((layout) => {
+    const { label } = SITE_LAYOUT_REGISTRY[layout];
+    const { light, dark } = layoutTheme(layout);
+    return [
+      { name: `${label}淺色`, own: light, vars: { ...root.light, ...light }, isDark: false },
+      { name: `${label}深色`, own: dark, vars: { ...root.light, ...root.dark, ...light, ...dark }, isDark: true },
+    ];
+  }),
 ];
+
+/** 每種版型的淺色與深色都要自行定義，否則會混到經典版的顏色。 */
+const REQUIRED = [
+  "primary", "text-muted", "brand-bg", "purple", "purple-rgb", "line", "control", "bg",
+  "neutral-50", "neutral-75", "neutral-100", "neutral-200", "neutral-500", "neutral-600",
+].map((name) => `--color-${name}`);
+
+describe("版型配色", () => {
+  it.each(SITE_LAYOUTS)("%s 定義完整的淺色與深色，並由 globals.css 匯入", (layout) => {
+    const { light, dark } = layoutTheme(layout);
+    expect(REQUIRED.filter((name) => !light[name])).toEqual([]);
+    expect(REQUIRED.filter((name) => !dark[name])).toEqual([]);
+    const imports: string[] = [];
+    css.walkAtRules("import", (rule) => { imports.push(rule.params); });
+    expect(imports).toContain(`"../${themeFile(layout)}"`);
+  });
+
+  it.each(themes)("$name的文字對比至少 4.5:1", ({ vars }) => {
+    for (const text of ["--color-primary", "--color-text-muted"]) {
+      for (const background of ["--color-bg", "--color-card"]) {
+        expect(contrast(vars[text], vars[background]), `${text} 對 ${background}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
 
 function luminance(hex: string) {
   expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
@@ -56,8 +84,9 @@ function contrast(a: string, b: string) {
 }
 
 describe("控制項邊框顏色", () => {
-  it.each(themes)("$name 主題定義 --color-control 且對比至少 3:1", ({ own, vars, control, isDark }) => {
-    expect(own["--color-control"]).toBe(control);
+  it.each(themes)("$name 主題定義 --color-control 且對比至少 3:1", ({ own, vars, isDark }) => {
+    const control = own["--color-control"];
+    expect(control).toBeDefined();
     const backgrounds = [
       vars["--color-card"],
       vars["--color-bg"],

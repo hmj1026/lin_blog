@@ -101,6 +101,20 @@ ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
   node scripts/create-user.js --email=admin@example.com --name="Admin" --role=ADMIN
 ```
 
+## 新增版型
+
+版型只決定頁首、頁尾、首頁編排與配色，內頁共用；原因見 [ADR-0010](adr/0010-site-layout-registry.md)。以代號 `NOTEBOOK` 為例，不需 migration，也不需修改後台切換與預覽：
+
+1. 在 `web/src/modules/site-appearance/domain/index.ts` 的 `SITE_LAYOUT_REGISTRY` 登錄代號、名稱與說明。
+2. 建立 `web/src/components/layouts/notebook/`，放頁首、頁尾與首頁元件，不從其他版型的資料夾匯入。讀取失敗須往外拋，不可顯示預設內容（ADR-0008）。
+3. 在 `web/src/components/layouts/index.tsx` 的 `LAYOUT_COMPONENTS` 加入這三個元件；漏掉任何一項就無法通過型別檢查。
+4. 在同一資料夾建立 `theme.css`，選擇器比照 `editorial/theme.css`，並由 `web/src/app/globals.css` 匯入。必要的顏色與對比由 `control-contrast.test.ts` 檢查。
+5. 執行 `npm run check`、`npm run test` 與 `npx playwright test site-layout`；切換、預覽、手機版與深色模式會依登錄清單逐一測試。
+
+- `data-site-layout` 的值是代號的小寫。
+- 首頁最後一個區塊要緊接頁尾時，在首頁根節點加上 `data-flush-bottom`。
+- 移除版型前先在後台切換到其他版型；不認得的代號會顯示經典版，並記錄 `appearance.stored_value_invalid`。
+
 ## 後台外觀
 
 後台配色集中在 `web/src/app/admin.css`，只在 `.admin-layout` 內生效；後台頁面不使用寫死的色階或 `dark:` 樣式，由 `web/tests/unit/ci/admin-theme.test.ts` 檢查。

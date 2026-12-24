@@ -1,8 +1,6 @@
 import { notFound } from "next/navigation";
-import { EditorialHome } from "@/components/layouts/editorial/home";
-import { ClassicHome } from "@/components/layouts/classic/home";
+import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { getActiveLayout } from "@/lib/server/active-layout";
-import { getEditorialHome } from "@/lib/server/editorial-home";
 
 // ISR：60 秒重新驗證快取
 export const revalidate = 60;
@@ -19,6 +17,6 @@ export async function generateStaticParams() {
 export default async function Home({ params }: { params: Promise<{ view: string }> }) {
   const { view } = await params;
   if (view !== "index") notFound();
-  if ((await getActiveLayout()).layout === "EDITORIAL") return <EditorialHome {...await getEditorialHome()} />;
-  return <ClassicHome />;
+  const { Home: LayoutHome } = LAYOUT_COMPONENTS[(await getActiveLayout()).layout];
+  return <LayoutHome />;
 }
