@@ -5,6 +5,7 @@ import { authEnv } from "@/env.auth";
 import { getRateLimitSource } from "@/lib/client-ip";
 import { normalizeRoutePattern } from "@/lib/rate-limit-key";
 import { redirectRenamedSlug } from "@/lib/server/slug-redirect";
+import { redirectUnpublishedCollaboration } from "@/lib/server/collaboration-redirect";
 
 const protectedPaths = ["/admin"];
 const apiRateLimitWindowMs = 5 * 60 * 1000;
@@ -84,8 +85,8 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 變更過代稱的公開網址轉到目前網址
-  const redirect = await redirectRenamedSlug(req);
+  // 變更過代稱的公開網址轉到目前網址；未發布的合作邀約轉到合作聯絡
+  const redirect = await redirectUnpublishedCollaboration(req) ?? await redirectRenamedSlug(req);
   if (redirect) return redirect;
 
   // Protect admin routes
@@ -113,6 +114,7 @@ export const config = {
     "/category/:category",
     "/life/:category",
     "/tag/:tag",
+    "/collaboration",
     { source: "/blog", has: [{ type: "query", key: "category" }] },
   ],
 };
