@@ -63,7 +63,8 @@ export function useDraft({ page, content, draft, publicRevision }: {
   const inFlight = useRef(false);
 
   const dirty = json !== saved.json;
-  const unsaved = useUnsavedChanges(dirty);
+  // 儲存中即使內容改回原樣，送出中的版本仍會覆蓋草稿
+  const unsaved = useUnsavedChanges(dirty || busy === "save");
 
   /** 期間已有請求時直接略過；該請求結束後自動儲存會再排程。 */
   async function exclusively(kind: NonNullable<typeof busy>, work: () => Promise<void>) {

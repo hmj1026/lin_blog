@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { discardHomepageDraft } from "./helpers/page-drafts";
+import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 // 兩則測試改同一份首頁草稿與公開內容，依序執行
@@ -22,11 +22,10 @@ async function openCleanEditor(page: Page) {
   return openEditor(page);
 }
 
-test("首頁草稿：編輯、預覽、發布、還原", async ({ page, browser }) => {
-  test.setTimeout(180_000);
+/** 編輯、確認草稿不外洩、預覽、發布，再經變更紀錄還原並發布。 */
+async function editPreviewPublishRestore(page: Page, visitor: Page) {
   const marker = `草稿驗證 ${Date.now()}`;
-  const visitor = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
-  const title = await openCleanEditor(page);
+  const title = page.getByLabel("主視覺標題", { exact: true });
   const before = await title.inputValue();
   const preview = page.frameLocator("iframe[title='草稿預覽']");
 
@@ -73,7 +72,20 @@ test("首頁草稿：編輯、預覽、發布、還原", async ({ page, browser 
   await expect(page.getByText("有未發布的變更")).toBeVisible();
   await page.getByRole("button", { name: "發布", exact: true }).click();
   await expect(page.getByText("已發布", { exact: true })).toBeVisible(AUTOSAVE);
-  await visitor.context().close();
+}
+
+test("首頁草稿：編輯、預覽、發布、還原", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const visitor = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await openCleanEditor(page);
+  const since = await latestHomepageRevision(page);
+  try {
+    await editPreviewPublishRestore(page, visitor);
+  } finally {
+    // 中途失敗時，已發布的測試內容不可留在公開首頁
+    await visitor.context().close();
+    await restorePublicHomepage(page, since);
+  }
 });
 
 test("捨棄草稿回到公開內容", async ({ page }) => {

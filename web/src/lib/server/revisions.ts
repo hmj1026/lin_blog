@@ -10,6 +10,7 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { HOME_SECTION_LABELS, NAV_ITEM_PATHS } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
+import { hideUnreadableTitles } from "./featured-post-titles";
 import { revisionContext } from "./revision-context";
 import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, type RevisionChange } from "./revision-labels";
 
@@ -95,11 +96,13 @@ async function loadRevision(resource: RevisionResource, id: string, revisionId: 
 async function loadNames(resource: RevisionResource, contents: Snapshot[]): Promise<Map<string, string>> {
   if (resource === "homepage") {
     const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[] }>);
-    const [categories, posts] = await Promise.all([
+    const [categories, posts, noPostAccess] = await Promise.all([
       postsUseCases.listAllCategories(),
       postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds }) => postIds ?? []))]),
+      requirePermission("posts:write"),
     ]);
-    return new Map([...categories.map(({ id, name }) => [id, name] as const), ...posts.map(({ id, title }) => [id, title] as const)]);
+    const visible = hideUnreadableTitles(posts, noPostAccess === null);
+    return new Map([...categories.map(({ id, name }) => [id, name] as const), ...visible.map(({ id, title }) => [id, title] as const)]);
   }
   if (resource === "role") return new Map((await securityAdminUseCases.listRolesAndPermissions()).permissions.map(({ key, name }) => [key, name]));
   if (resource !== "user") return new Map();

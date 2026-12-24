@@ -131,7 +131,11 @@ describe("還原變更紀錄（資料庫）", () => {
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ content: "<p>新內容</p>" });
   });
 
-  it("首頁指定的文章以標題比較，已刪除的以文字說明", async () => {
+  it.each([
+    [["posts:write"], "精選文章、已刪除的項目"],
+    [[], "未公開的文章、已刪除的項目"],
+  ])("首頁指定的文章以標題比較；權限 %j 看到「%s」", async (extra, expected) => {
+    signIn("settings:manage", ...extra);
     const post = await prisma.post.create({ data: { slug: "p", title: "精選文章", excerpt: "摘要", content: "內文" } });
     const withPosts = (postIds: string[]) => {
       const homepage = structuredClone(DEFAULT_HOMEPAGE);
@@ -140,7 +144,7 @@ describe("還原變更紀錄（資料庫）", () => {
     };
     const { id } = await prisma.contentRevision.create({ data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: withPosts([post.id, "cmissing00000"]) } });
     expect((await describeRevision("homepage", SINGLETON_ID, id)).changes)
-      .toEqual([expect.objectContaining({ revision: "精選文章、已刪除的項目", current: "（空白）" })]);
+      .toEqual([expect.objectContaining({ revision: expected, current: "（空白）" })]);
   });
 
   it("還原期間訂閱區塊被切換時，不會改回舊值", async () => {

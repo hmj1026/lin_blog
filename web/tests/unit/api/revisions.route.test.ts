@@ -48,6 +48,14 @@ describe("變更紀錄 API", () => {
     }
   });
 
+  it("版本清單與比較的回應不可快取，包含拒絕的回應", async () => {
+    signIn("settings:manage");
+    const allowed = [await list(request(), params("about")), await detail(request(), params("about"))];
+    signIn("posts:write");
+    const denied = [await list(request(), params("about")), await detail(request(), params("about"))];
+    for (const response of [...allowed, ...denied]) expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("還原只接受同源請求", async () => {
     signIn("settings:manage");
     expect((await restore(request("https://evil.example"), params("homepage"))).status).toBe(403);

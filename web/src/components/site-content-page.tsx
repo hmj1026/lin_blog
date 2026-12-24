@@ -8,9 +8,11 @@ type Props = {
   allowRawHtml: boolean;
   showRawHtmlToc: boolean;
   testId: string;
+  /** 只由草稿預覽傳入：原始 HTML 內容的連結不導頁。 */
+  previewing?: boolean;
 };
 
-export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, testId }: Props) {
+export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, testId, previewing }: Props) {
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     content ?? "",
     allowRawHtml
@@ -32,6 +34,7 @@ export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, 
           html={contentHtml}
           tocItems={tocItems}
           showRawHtmlToc={showRawHtmlToc}
+          navigationDisabled={previewing}
         />
       ) : (
         <section className="section-shell">

@@ -55,6 +55,7 @@ export default async function DraftPreviewPage({ params, searchParams }: Props) 
         allowRawHtml={about?.aboutAllowRawHtml ?? false}
         showRawHtmlToc={about?.aboutShowRawHtmlToc ?? false}
         testId="about-page"
+        previewing
       />
     ));
   }

@@ -119,7 +119,7 @@
 |------|------|------|
 | GET | `/api/revisions/[resource]/[resourceId]` | 列出變更紀錄的時間、操作者與類型（`UPDATE`、`RESTORE`、`MERGE`），不含內容 |
 | GET | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 列出還原後會改變的欄位，以及該筆紀錄與目前的內容 |
-| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage` 與 `about` 只放進草稿；已有草稿時 body 須帶 `{"replaceDraft":true}`，否則回 428 |
+| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage` 與 `about` 只放進草稿：body `{draftRevision,replaceDraft?}`，`draftRevision` 是看到的草稿修訂號（沒有草稿時 0），不符回 412；已有草稿且未帶 `replaceDraft: true` 回 428 |
 
 | `resource` | `resourceId` | 權限 |
 |------|------|------|
@@ -130,6 +130,7 @@
 | `role` | 角色 ID | `roles:manage` |
 | `user` | 使用者 ID | `users:manage` |
 
+- 兩個 GET 的回應一律 `Cache-Control: private, no-store`。沒有 `posts:write` 的人，比較結果中不可公開文章的標題以「未公開的文章」取代。
 - 每個項目保留最近 50 筆。密碼與寄信設定不會保存，還原也不會改變它們。
 - 還原會重新執行欄位驗證、媒體引用檢查與最後一位管理員保護。
 - 稽核紀錄 `revision.restored` 記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
@@ -149,9 +150,11 @@
 | DELETE | `/api/page-drafts/[page]` | 捨棄草稿（無法復原）；body `{revision}` | `settings:manage` 或 `pages:draft` |
 | POST | `/api/page-drafts/[page]/publish` | 驗證並發布；body `{revision,confirm?}`。成功後清除公開快取並寫入稽核紀錄 | `settings:manage` |
 
-- 412：草稿已被其他人修改、發布或捨棄。
-- 428：草稿建立後公開內容已經更新，確認後以 `confirm: true` 重送。
+- 412：草稿已被其他人修改、發布或捨棄；同時發布時後者也回 412。
+- 404：沒有草稿時捨棄或發布（`revision` 為 0）。
+- 428：草稿依據的公開版本已經過時。回應標頭 `X-Public-Revision` 是目前的公開版本號，確認後以 `confirm: <版本號>` 重送；期間公開內容又改變會再回 428。
 - 409：引用的媒體已被刪除。
+- 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，其他端點仍是 100 次。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
 
 ---

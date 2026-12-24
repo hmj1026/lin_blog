@@ -20,6 +20,11 @@ vi.mock("@/lib/server-queries", () => ({
   siteAppearanceQueries: { getLayout: vi.fn(), getHomepage: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn(async () => ({ aboutTitle: "公開標題", aboutContent: "<p>公開內容</p>" })) },
 }));
+vi.mock("@/components/raw-html-post-frame", () => ({
+  RawHtmlPostFrame: ({ navigationDisabled }: { navigationDisabled?: boolean }) => (
+    <div data-testid="raw-frame">{navigationDisabled ? "導頁停用" : "導頁啟用"}</div>
+  ),
+}));
 vi.mock("@/components/layouts", () => {
   const layout = (name: string) => ({
     Header: ({ homepage }: { homepage?: Homepage }) => <a href="/blog">{name} 導覽 {homepage?.navItems[0].label}</a>,
@@ -99,6 +104,12 @@ describe("草稿預覽頁", () => {
     expect(screen.getByRole("heading", { name: "草稿標題" })).toBeInTheDocument();
     expect(screen.getByText("草稿段落")).toBeInTheDocument();
     expect(screen.getByText(/經典 導覽/)).toBeInTheDocument();
+  });
+
+  it("原始 HTML 內容的連結在預覽中不導頁", async () => {
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({ aboutTitle: "草稿", aboutContent: "<p>原始</p>", aboutAllowRawHtml: true, aboutShowRawHtmlToc: false }));
+    await show("about");
+    expect(screen.getByTestId("raw-frame")).toHaveTextContent("導頁停用");
   });
 
   it("預覽中的連結與表單不會離開目前頁面", async () => {

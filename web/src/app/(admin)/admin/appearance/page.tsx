@@ -4,6 +4,7 @@ import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LayoutSwitcher } from "@/components/admin/layout-switcher";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
+import { hideUnreadableTitles } from "@/lib/server/featured-post-titles";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { pageDraftQueries, postsQueries, siteAppearanceQueries } from "@/lib/server-queries";
 import { PAGE_DRAFT_PERMISSIONS, PAGE_PUBLISH_PERMISSION } from "@/modules/page-drafts/client";
@@ -27,7 +28,10 @@ export default async function AdminAppearancePage() {
   ]);
   const content = (draft?.content ?? homepage) as Homepage;
   const ids = content.sections.find((section) => section.key === "featured")?.postIds ?? [];
-  const posts = await postsQueries.listFeaturedPostChoices(ids);
+  const [choices, canWritePosts] = await Promise.all([
+    postsQueries.listFeaturedPostChoices(ids), roleHasPermission(roleId, "posts:write"),
+  ]);
+  const posts = hideUnreadableTitles(choices, canWritePosts);
 
   return (
     <div className="space-y-6">

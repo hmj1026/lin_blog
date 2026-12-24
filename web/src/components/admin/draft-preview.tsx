@@ -21,6 +21,7 @@ export function DraftPreview({ page, version, layouts = [] }: {
   const container = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const scroll = useRef(0);
+  const reloading = useRef(false);
   const loaded = useRef(version);
   const { width } = DEVICES[device];
   const scale = available ? Math.min(1, available / width) : 1;
@@ -30,7 +31,9 @@ export function DraftPreview({ page, version, layouts = [] }: {
     loaded.current = version;
     const view = frame.current?.contentWindow;
     if (!view) return;
-    scroll.current = view.scrollY;
+    // 上一次重新載入還沒完成時，目前的捲動位置不是使用者停留的位置
+    if (!reloading.current) scroll.current = view.scrollY;
+    reloading.current = true;
     view.location.reload();
   }, [version]);
 
@@ -47,7 +50,7 @@ export function DraftPreview({ page, version, layouts = [] }: {
         <h2 className="mr-auto text-lg font-semibold text-primary">預覽</h2>
         {layouts.length > 1 && (
           <label className="text-sm">版型
-            <select className="ml-2 admin-input" value={layout} onChange={(event) => { scroll.current = 0; setLayout(event.target.value); }}>
+            <select className="ml-2 admin-input" value={layout} onChange={(event) => { scroll.current = 0; reloading.current = false; setLayout(event.target.value); }}>
               {layouts.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
@@ -69,7 +72,10 @@ export function DraftPreview({ page, version, layouts = [] }: {
           src={`/admin/preview/${page}${layout ? `?layout=${layout}` : ""}`}
           className="mx-auto block origin-top-left bg-surface"
           style={{ width, height: VIEWPORT_HEIGHT / scale, transform: `scale(${scale})` }}
-          onLoad={() => frame.current?.contentWindow?.scrollTo(0, scroll.current)}
+          onLoad={() => {
+            reloading.current = false;
+            frame.current?.contentWindow?.scrollTo(0, scroll.current);
+          }}
         />
       </div>
     </section>

@@ -18,6 +18,8 @@ type RawHtmlPostFrameProps = {
   showRawHtmlToc?: boolean;
   scrollContainerRef?: React.RefObject<HTMLElement | null>;
   onNavigate?: (href: string) => void;
+  /** 草稿預覽用：內容要求導頁時不理會。 */
+  navigationDisabled?: boolean;
 };
 
 // 捲動時預留給站台 sticky header 的高度（px）
@@ -30,7 +32,7 @@ const SCROLL_HEADER_OFFSET = 80;
  * - 監聽 iframe postMessage 回報的高度以自動調整；ToC 點擊改以 postMessage 通知 iframe 捲動
  */
 export function RawHtmlPostFrame({
-  html, tocItems, showRawHtmlToc = false, scrollContainerRef, onNavigate,
+  html, tocItems, showRawHtmlToc = false, scrollContainerRef, onNavigate, navigationDisabled = false,
 }: RawHtmlPostFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(600);
@@ -58,7 +60,7 @@ export function RawHtmlPostFrame({
         });
       } else if (data && data.type === NAVIGATE_MESSAGE && typeof data.href === "string") {
         // 連結來自已消毒內容（限 http/https/mailto）；父頁面於此代為導覽（sandbox 內被擋）。
-        if (/^(https?:|mailto:)/i.test(data.href)) {
+        if (!navigationDisabled && /^(https?:|mailto:)/i.test(data.href)) {
           if (onNavigate) onNavigate(data.href);
           else window.location.href = data.href;
         }
@@ -71,7 +73,7 @@ export function RawHtmlPostFrame({
     // 會抵達已附掛的 listener，兩種順序皆有涵蓋。
     iframeRef.current?.contentWindow?.postMessage({ type: HEIGHT_REQUEST_MESSAGE }, "*");
     return () => window.removeEventListener("message", onMessage);
-  }, [scrollContainerRef, onNavigate]);
+  }, [scrollContainerRef, onNavigate, navigationDisabled]);
 
   function scrollToHeading(id: string) {
     iframeRef.current?.contentWindow?.postMessage({ type: SCROLL_MESSAGE, id }, "*");

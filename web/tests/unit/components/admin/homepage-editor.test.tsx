@@ -64,6 +64,61 @@ describe("首頁草稿編輯", () => {
     expect(screen.getByText(/最後編輯者：小編/)).toBeVisible();
   });
 
+  it("導覽項目排序會儲存新順序，並以即時訊息告知位置", async () => {
+    const send = server(saved(1));
+    const user = setup();
+    await user.click(screen.getByLabelText("上移關於我"));
+    expect(screen.getByLabelText("下移關於我")).toHaveFocus();
+    expect(screen.getByText("關於我已移至第 1 位，共 5 位")).toHaveAttribute("aria-live", "polite");
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    expect(bodyOf(send, 0).content.navItems.map(({ key }: { key: string }) => key).slice(0, 2)).toEqual(["about", "blog"]);
+  });
+
+  it("區塊排序後以即時訊息告知位置", async () => {
+    server(saved(1));
+    const user = setup();
+    await user.click(screen.getByLabelText("上移編輯精選"));
+    expect(screen.getByText("編輯精選已移至第 1 位，共 6 位")).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("儲存進行中即使改回原內容，離開前仍提醒", async () => {
+    let finish!: (response: Response) => void;
+    server(new Promise<Response>(resolve => { finish = resolve; }), saved(2));
+    setup();
+    type("新");
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1), AUTOSAVE);
+    type("");
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    await act(async () => finish(saved(1)));
+  });
+
+  it("預覽重新載入完成前再次更新，仍回到原捲動位置", async () => {
+    server(saved(1), saved(2));
+    setup();
+    const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
+    const view = { scrollY: 240, scrollTo: vi.fn(), location: { reload: vi.fn() } };
+    Object.defineProperty(frame, "contentWindow", { configurable: true, value: view });
+    type("一");
+    await waitFor(() => expect(view.location.reload).toHaveBeenCalledTimes(1), AUTOSAVE);
+    view.scrollY = 0;
+    type("二");
+    await waitFor(() => expect(view.location.reload).toHaveBeenCalledTimes(2), AUTOSAVE);
+    fireEvent.load(frame);
+    expect(view.scrollTo).toHaveBeenCalledWith(0, 240);
+  });
+
+  it("站外圖片網址不載入預覽，仍可移除", async () => {
+    server(saved(1));
+    const initial = structuredClone(DEFAULT_HOMEPAGE);
+    initial.sections[0].image = "https://tracker.example/x.png";
+    initial.sections[4].image = "/api/files/abc";
+    const user = setup({ initial });
+    const sources = screen.getAllByRole<HTMLImageElement>("img", { name: "封面預覽" }).map((img) => img.getAttribute("src"));
+    expect(sources).toEqual(["/api/files/abc"]);
+    await user.click(screen.getAllByRole("button", { name: "移除封面" })[0]);
+    expect(screen.getByLabelText("主視覺圖片網址")).toHaveValue("");
+  });
+
   it("沒有變更時不建立草稿", async () => {
     vi.useFakeTimers();
     const send = server();
