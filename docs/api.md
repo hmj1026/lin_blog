@@ -45,6 +45,36 @@
 
 文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
 
+### 實戰案例欄位
+
+新增與更新文章接受下列欄位；更新時省略代表保留原值：
+
+| 欄位 | 說明 |
+|------|------|
+| `industryId` | 產業識別碼或 `null`；新選的產業須啟用中且未刪除 |
+| `metrics` | 最多六筆 `{name,value,period,basis,sourceNote,public}`；`public` 預設 `false`，長度上限依序為 30、20、40、120、300 字 |
+| `brandName`、`brandPublic` | 品牌名稱（80 字內）與是否公開，預設不公開 |
+
+- 發布與排程的案例須有產業、標題不含「【範例】」，公開指標須填寫名稱、數值、期間與口徑；不符回 400。匯入與版本還原套用同一規則。
+- `POST /api/posts/batch` 的 `publish` 逐篇檢查，不符者在 `results` 回 `{ok:false,error:"blocked",reason}`。
+- 排程時間到了仍不符者維持排程中，原因記在文章上，不影響其他文章。
+- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，與已公開的 `brandName`），文章為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
+- 匯出入以 `industry`（產業代稱）、`metrics`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入找不到產業時該篇回報錯誤，不自動建立。
+- 版本 `snapshot` 另含 `industry`、`metrics`、`brandName`、`brandPublic`；較早的版本沒有，還原時保留目前值。
+
+### 案例產業 Industries
+
+回應一律 `Cache-Control: private, no-store`；修改型方法需同源，成功後清除公開快取並寫入稽核紀錄。
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/admin/industries` | 全部產業（含已刪除）與各自的案例數 | `settings:manage` |
+| POST | `/api/admin/industries` | 新增 `{name,slug,enabled}`；代稱重複（含已刪除）回 409 | `settings:manage` |
+| PUT | `/api/admin/industries` | 依 `{ids}` 排序 | `settings:manage` |
+| PUT | `/api/admin/industries/[id]` | 改名、改代稱、啟停 | `settings:manage` |
+| DELETE | `/api/admin/industries/[id]` | 軟刪除，案例保留關聯 | `settings:manage` |
+| PATCH | `/api/admin/industries/[id]` | `{restore:true}` 還原 | `settings:manage` |
+
 ---
 
 ## 分類 Categories
@@ -133,6 +163,7 @@
 | `site-settings`、`collaboration` | `default` | `settings:manage` |
 | `category` | 分類 ID | `categories:manage` |
 | `tag` | 標籤 ID | `tags:manage` |
+| `industry` | 產業 ID | `settings:manage` |
 | `role` | 角色 ID | `roles:manage` |
 | `user` | 使用者 ID | `users:manage` |
 
@@ -172,6 +203,8 @@
 |------|------|------|------|
 | GET | `/api/site-settings` | 取得網站設定 | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
+
+`showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
 
 ---
 
