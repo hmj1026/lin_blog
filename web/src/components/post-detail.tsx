@@ -62,7 +62,7 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
             <div className="overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg">
               <Image
                 src={postView.hero}
-                alt={postView.title}
+                alt={postView.heroAlt}
                 width={900}
                 height={520}
                 className="h-full w-full object-cover"

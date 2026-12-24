@@ -24,6 +24,7 @@ export interface ArchivePost {
   showRawHtmlToc?: boolean;
   publishedAt?: string | null;
   coverImage?: string | null;
+  coverImageAlt?: string | null;
   readingTime?: string | null;
   seoTitle?: string | null;
   seoDescription?: string | null;
@@ -44,6 +45,7 @@ const FRONTMATTER_KEYS: Array<keyof ArchivePost> = [
   "showRawHtmlToc",
   "publishedAt",
   "coverImage",
+  "coverImageAlt",
   "readingTime",
   "seoTitle",
   "seoDescription",
@@ -123,6 +125,7 @@ export function parseMarkdown(text: string): ArchivePost {
     showRawHtmlToc: frontmatter.showRawHtmlToc as boolean | undefined,
     publishedAt: frontmatter.publishedAt as string | null | undefined,
     coverImage: frontmatter.coverImage as string | null | undefined,
+    coverImageAlt: frontmatter.coverImageAlt as string | null | undefined,
     readingTime: frontmatter.readingTime as string | null | undefined,
     seoTitle: frontmatter.seoTitle as string | null | undefined,
     seoDescription: frontmatter.seoDescription as string | null | undefined,

@@ -1,20 +1,31 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { mediaUseCases } from "@/modules/media";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
-import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { changedFieldNames, recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { readJsonObject } from "@/lib/server/read-json";
+import { mediaMetadataSchema } from "@/lib/validations/media.schema";
+import { toUploadListItemDto } from "@/modules/media/presentation/dto";
 
-// 公開快取不受影響：仍被引用的檔案無法刪除
+// 公開快取不受影響：仍被引用的檔案無法刪除；替代文字在選用時已複製到各欄位
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/uploads/[id] - 取得刪除前的結構化引用摘要。 */
-export async function GET(_request: Request, context: RouteContext) {
+/**
+ * GET /api/uploads/[id] - 取得刪除前的結構化引用摘要。
+ * `view=metadata` 只讀媒體資料，供選圖時確認圖片仍存在。
+ */
+export async function GET(request: Request, context: RouteContext) {
   const authError = await requirePermission("uploads:write");
   if (authError) return authError;
 
   const { id } = await context.params;
+  if (new URL(request.url).searchParams.get("view") === "metadata") {
+    const upload = await mediaUseCases.getUploadById(id);
+    if (!upload || upload.deletedAt) return jsonError("檔案不存在", 404);
+    return jsonOk({ upload: toUploadListItemDto(upload) });
+  }
   const impact = await mediaUseCases.getUploadDeletionImpact(id);
   if (!impact.ok) return jsonError("檔案不存在", 404);
   return jsonOk(impact);
@@ -24,8 +35,8 @@ export async function GET(_request: Request, context: RouteContext) {
  * DELETE /api/uploads/[id] - 刪除檔案（軟刪除）
  */
 export async function DELETE(request: Request, context: RouteContext) {
-  const authError = await requirePermission("uploads:write");
-  if (authError) return authError;
+  const denied = await requireAdminMutation(request, "uploads:write");
+  if (denied) return denied;
 
   const { id } = await context.params;
 
@@ -40,6 +51,25 @@ export async function DELETE(request: Request, context: RouteContext) {
 
   await recordAuditEventSafely({ action: "media.deleted", resourceType: "upload", resourceId: id, summary: {} });
   return jsonOk({ message: "檔案已刪除" });
+}
+
+/** PUT /api/uploads/[id] - 更新替代文字與圖片說明。 */
+export async function PUT(request: Request, context: RouteContext) {
+  const denied = await requireAdminMutation(request, "uploads:write");
+  if (denied) return denied;
+
+  try {
+    const { id } = await context.params;
+    const data = mediaMetadataSchema.parse(await readJsonObject(request));
+    const updated = await mediaUseCases.updateUploadMetadata(id, data);
+    if (!updated.ok) return jsonError("檔案不存在", 404);
+    await recordAuditEventSafely({
+      action: "media.updated", resourceType: "upload", resourceId: id, summary: { changedFields: changedFieldNames(data) },
+    });
+    return jsonOk({ id });
+  } catch (error) {
+    return handleApiError(error);
+  }
 }
 
 /** PATCH /api/uploads/[id] - 復原已刪除的檔案，原網址可再次開啟。 */

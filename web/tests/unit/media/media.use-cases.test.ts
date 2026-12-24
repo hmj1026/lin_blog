@@ -10,6 +10,7 @@ const createMockRepo = (): UploadRepository => ({
   create: vi.fn(),
   softDelete: vi.fn(),
   restore: vi.fn(),
+  updateMetadata: vi.fn(),
 });
 
 const createMockStorage = (): StoragePort => ({
@@ -30,6 +31,8 @@ const mockUpload: UploadRecord = {
   visibility: "PUBLIC",
   deletedAt: null,
   createdAt: new Date(),
+  altText: null,
+  caption: null,
 };
 
 describe("mediaUseCases", () => {

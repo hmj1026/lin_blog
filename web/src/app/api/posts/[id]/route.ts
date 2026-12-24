@@ -2,11 +2,12 @@ import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-
 import { readJsonObject } from "@/lib/server/read-json";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries } from "@/lib/server-queries";
-import { isVisibleCategory, postsUseCases } from "@/modules/posts";
+import { isReadablePost, isVisibleCategory, postsUseCases } from "@/modules/posts";
 import { getSession } from "@/lib/auth";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
+import { VERSION_CONFLICT_CODE } from "@/lib/errors";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -18,9 +19,9 @@ export async function GET(_req: Request, context: Context) {
   if (!post) return jsonOk(null, { status: 404 });
 
   const denied = await requirePermission("posts:write");
-  // 未發佈文章需具備後台讀取權限；失敗一律回 404（而非 requirePermission 的 401/403），
-  // 避免揭露「此 ID 存在但你看不到」。
-  if (denied && post.status !== "PUBLISHED") return jsonOk(null, { status: 404 });
+  // 未公開（含未到發布時間）的文章需具備後台讀取權限；失敗一律回 404（而非
+  // requirePermission 的 401/403），避免揭露「此 ID 存在但你看不到」。
+  if (denied && !isReadablePost(post, { allowDraft: false })) return jsonOk(null, { status: 404 });
 
   // 隱藏分類不給訪客；後台需要完整分類，儲存時才不會掉
   return jsonOk(toPostByIdResponse(denied ? { ...post, categories: post.categories.filter(isVisibleCategory) } : post));
@@ -42,7 +43,7 @@ export async function PUT(request: Request, context: Context) {
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);
     if (!result.ok) {
       if (result.reason === "conflict") {
-        return jsonError("文章已被其他人更新，請重新整理後再試", 409);
+        return jsonError("文章已被其他人更新，請重新整理後再試", 409, undefined, VERSION_CONFLICT_CODE);
       }
       return jsonError("文章不存在", 404);
     }

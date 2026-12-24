@@ -8,7 +8,7 @@
  */
 export type ApiResponse<T> =
   | { success: true; data: T }
-  | { success: false; message?: string; data?: null };
+  | { success: false; message?: string; code?: string; data?: null };
 
 /**
  * 解析 API 回應 JSON

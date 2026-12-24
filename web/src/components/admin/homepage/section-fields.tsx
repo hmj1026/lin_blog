@@ -24,7 +24,9 @@ export function SectionFields({ section, update, categories, posts }: Choices & 
       <label>標題<input aria-label={name + "標題"} maxLength={80} value={section.title} onChange={e => update({ title: e.target.value })} /></label>
       {fields.description && <label>描述<textarea rows={3} maxLength={400} value={section.description} onChange={e => update({ description: e.target.value })} /></label>}
       {fields.image && <>
-        <SectionImage name={name} value={section.image} onChange={image => update({ image })} />
+        <SectionImage name={name} value={section.image}
+          onChange={(image, change) => update(change?.sameImage ? { image } : { image, imageAlt: "" })}
+          onPick={({ src, alt }) => update({ image: src, imageAlt: alt })} />
         <label>圖片替代文字<input maxLength={120} value={section.imageAlt} onChange={e => update({ imageAlt: e.target.value })} /></label>
       </>}
       {links.map((link, index) => (

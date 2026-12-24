@@ -41,6 +41,8 @@ export function AdminDialog({
       aria-describedby={size === "small" ? id + "-description" : undefined}
       {...{ closedby: !dismissible ? "none" : size === "small" ? "closerequest" : "any" }}
       onCancel={event => {
+        // 對話框內檔案欄位取消選檔的 cancel 事件也會冒泡到這裡
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (dismissible) onClose();
       }}

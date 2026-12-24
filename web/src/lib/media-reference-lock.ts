@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { ApiException } from "@/lib/errors";
+import { ApiException, MEDIA_DELETED_CODE } from "@/lib/errors";
 
 /**
  * Postgres SSI（Serializable Snapshot Isolation）僅約束「雙方皆 Serializable」的交易；
@@ -24,7 +24,7 @@ export async function lockMediaReferencesShared(tx: Prisma.TransactionClient): P
 export class DeletedMediaReferenceError extends ApiException {
   readonly uploadIds: string[];
   constructor(uploadIds: string[]) {
-    super(`內容引用的媒體已被刪除（${uploadIds.join("、")}），請移除或替換後再儲存`, 409);
+    super(`內容引用的媒體已被刪除（${uploadIds.join("、")}），請重新選圖或移除後再儲存`, 409, MEDIA_DELETED_CODE);
     this.uploadIds = uploadIds;
   }
 }

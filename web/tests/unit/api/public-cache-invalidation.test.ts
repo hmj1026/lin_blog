@@ -79,7 +79,8 @@ function json(body: unknown, method = "POST"): NextRequest {
   return new NextRequest("http://localhost/api/test", {
     method,
     body: JSON.stringify(body),
-    headers: { "content-type": "application/json" },
+    // 寫入端點要求同源
+    headers: { "content-type": "application/json", origin: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost").origin },
   });
 }
 
@@ -293,7 +294,10 @@ const unaffected: Array<Pick<Mutation, "name" | "succeed" | "call">> = [
 ];
 
 describe("公開頁快取失效", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
+  });
 
   it.each(mutations)("$name 成功時失效一次", async ({ succeed, call }) => {
     succeed();

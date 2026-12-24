@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
 import { uploadImageBlob } from "@/lib/media/upload-image";
+import { MediaPicker } from "@/components/admin/media-picker";
 import { buildImageHtml, insertTextAtSelection, type UploadResult } from "@/lib/media/media-insert";
 
 type RawHtmlFieldProps = {
@@ -148,6 +149,11 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
             e.target.value = "";
           }}
         />
+        <MediaPicker label="內文圖片" disabled={uploading}
+          onSelect={({ src, alt: picked }) => {
+            setResult({ src });
+            setAlt(picked);
+          }} />
 
         {uploadError && (
           <p role="alert" className="text-xs text-danger">

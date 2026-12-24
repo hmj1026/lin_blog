@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import path from "path";
 import { loadPage } from "@/lib/pagination-utils";
-import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository } from "./ports";
+import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository, UploadMetadata } from "./ports";
 import type { UploadVisibility } from "../domain";
 
 const MAX_LIST_TAKE = 200;
@@ -35,15 +35,23 @@ export function createMediaUseCases(deps: {
     },
 
     /** 以有界參數取得管理端媒體分頁，避免無限制查詢。 */
-    listUploadsPage: async (params: { search?: string; type?: string; deleted?: boolean; page?: number; pageSize?: number }) => {
+    listUploadsPage: async (params: { search?: string; type?: string; deleted?: boolean; missingAlt?: boolean; page?: number; pageSize?: number }) => {
       const search = params.search?.trim().slice(0, 100) || undefined;
       // type 以 mime 前綴透傳（對齊 listUploads），由 repository 以 startsWith 過濾；
       // 不再以固定白名單靜默降級為「回傳全部類型」。
       const type = params.type?.trim() || undefined;
       const pageSize = boundedInteger(params.pageSize, 20, 1, 100);
       return loadPage({ page: params.page, pageSize }, (page) =>
-        deps.uploads.listPage({ search, type, deleted: params.deleted, page, pageSize })
+        deps.uploads.listPage({ search, type, deleted: params.deleted, missingAlt: params.missingAlt, page, pageSize })
       );
+    },
+
+    /** 更新替代文字與說明；空字串存為 null，方便找出尚未填寫的圖片。 */
+    updateUploadMetadata: async (id: string, data: UploadMetadata) => {
+      const entries = Object.entries(data)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => [key, value || null]);
+      return { ok: await deps.uploads.updateMetadata(id, Object.fromEntries(entries)) };
     },
 
     /**

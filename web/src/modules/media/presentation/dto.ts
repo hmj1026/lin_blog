@@ -7,6 +7,8 @@ export type UploadListItemDto = {
   size: number;
   createdAt: string;
   src: string;
+  altText: string | null;
+  caption: string | null;
 };
 
 export function toUploadListItemDto(record: UploadRecord): UploadListItemDto {
@@ -17,6 +19,8 @@ export function toUploadListItemDto(record: UploadRecord): UploadListItemDto {
     size: record.size,
     createdAt: record.createdAt.toISOString(),
     src: `/api/files/${record.id}`,
+    altText: record.altText,
+    caption: record.caption,
   };
 }
 

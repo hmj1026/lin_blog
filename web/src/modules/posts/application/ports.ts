@@ -53,6 +53,7 @@ export type PostRecord = {
   excerpt: string;
   content: string;
   coverImage: string | null;
+  coverImageAlt: string | null;
   readingTime: string | null;
   featured: boolean;
   allowRawHtml: boolean;
@@ -159,6 +160,7 @@ export interface PostRepository {
     content: string;
     type?: PostType;
     coverImage?: string | null;
+    coverImageAlt?: string | null;
     readingTime?: string | null;
     featured?: boolean;
     allowRawHtml?: boolean;
@@ -181,6 +183,7 @@ export interface PostRepository {
       content: string;
       type?: PostType;
       coverImage?: string | null;
+      coverImageAlt?: string | null;
       readingTime?: string | null;
       featured?: boolean;
       allowRawHtml?: boolean;
@@ -223,6 +226,7 @@ export interface PostRepository {
       content: string;
       type?: PostType;
       coverImage?: string | null;
+      coverImageAlt?: string | null;
       readingTime?: string | null;
       featured?: boolean;
       allowRawHtml?: boolean;
@@ -250,6 +254,7 @@ export interface PostRepository {
       excerpt: string;
       content: string;
       coverImage: string | null;
+      coverImageAlt: string | null;
       readingTime: string | null;
       featured: boolean;
       allowRawHtml: boolean;

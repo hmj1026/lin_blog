@@ -145,6 +145,14 @@ describe("Post Page", () => {
     await expect(render()).rejects.toThrow("db down");
   });
 
+  it.each([["山景", "山景"], [null, "Test Post"]])("封面使用替代文字 %j，留空時為標題", async (coverImageAlt, expected) => {
+    (postsQueries.getReadablePostBySlug as any).mockResolvedValue({ ...mockPost, coverImage: "/images/a.png", coverImageAlt });
+
+    render(await PostPage({ params: Promise.resolve({ slug: "test-post" }) }));
+
+    expect(screen.getByRole("img", { name: expected })).toHaveAttribute("src", "/images/a.png");
+  });
+
   it("renders post content", async () => {
     const params = Promise.resolve({ slug: "test-post" });
     const ui = await PostPage({ params });

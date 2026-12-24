@@ -13,6 +13,7 @@ export type PostSourceRecord = {
   title: string;
   excerpt: string;
   coverImage: string | null;
+  coverImageAlt: string | null;
   publishedAt: Date | null;
   category: string | null;
 };

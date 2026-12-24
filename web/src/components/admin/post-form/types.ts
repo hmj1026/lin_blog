@@ -11,6 +11,7 @@ export type PostFormData = {
   excerpt: string;
   content: string;
   coverImage: string | null;
+  coverImageAlt?: string | null;
   readingTime: string | null;
   featured: boolean;
   allowRawHtml: boolean;
@@ -28,4 +29,4 @@ export type PostFormData = {
   updatedAt?: string | null;
 };
 
-export type ApiResponse<T> = { success: true; data: T } | { success: false; message?: string; data?: null };
+export type ApiResponse<T> = { success: true; data: T } | { success: false; message?: string; code?: string; data?: null };
