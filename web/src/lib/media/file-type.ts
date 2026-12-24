@@ -11,6 +11,10 @@ const INLINE_TYPES = new Set([
   "video/mp4", "video/webm", "video/quicktime", "audio/mpeg", "application/pdf",
 ]);
 
+const SANDBOX_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+/** 直接開啟影音時，瀏覽器的播放頁要能讀取同一網址；不可加 allow-scripts。 */
+const PLAYABLE_CSP = "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox allow-same-origin";
+
 /** 轉小寫並去掉參數；格式不符時回傳 null。 */
 export function normalizeMimeType(value: string | null | undefined): string | null {
   const type = (value ?? "").split(";")[0].trim().toLowerCase();
@@ -33,6 +37,8 @@ export function fileResponseHeaders(rawType: string | null | undefined): Record<
     "X-Content-Type-Options": "nosniff",
     ...(inline ? {} : { "Content-Disposition": 'attachment; filename="download"' }),
     // 內建 PDF 檢視器在沙箱中無法運作
-    ...(type === "application/pdf" ? {} : { "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" }),
+    ...(type === "application/pdf" ? {} : {
+      "Content-Security-Policy": inline && /^(video|audio)\//.test(type) ? PLAYABLE_CSP : SANDBOX_CSP,
+    }),
   };
 }

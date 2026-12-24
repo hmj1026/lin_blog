@@ -6,6 +6,36 @@ import sharp from "sharp";
 const upload = (page: Page, name: string, mimeType: string, buffer: Buffer, origin: string) =>
   page.request.post("/api/uploads", { headers: { origin }, multipart: { file: { name, mimeType, buffer } } });
 
+test("直接開啟上傳的 webm 可以播放", async ({ page, baseURL }) => {
+  await page.goto("/admin/media");
+  // 由瀏覽器錄一段畫布當作影片，不需要在版控放二進位檔
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 32;
+    const context = canvas.getContext("2d")!;
+    const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: "video/webm" });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    recorder.start(50);
+    for (let frame = 0; frame < 20; frame++) {
+      context.fillStyle = frame % 2 ? "red" : "blue";
+      context.fillRect(0, 0, 32, 32);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    await new Promise<void>((resolve) => {
+      recorder.onstop = () => resolve();
+      recorder.stop();
+    });
+    return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()));
+  });
+  const response = await upload(page, "a.webm", "video/webm", Buffer.from(bytes), baseURL!);
+  expect(response.ok()).toBe(true);
+
+  await page.goto((await response.json()).data.src);
+
+  await expect.poll(() => page.evaluate(() => document.querySelector("video")?.videoWidth ?? 0)).toBe(32);
+});
+
 test("PNG 與 SVG 可由 <img> 顯示，網頁類型拒收", async ({ page, baseURL }) => {
   const origin = baseURL!;
   const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "red" } }).png().toBuffer();

@@ -38,9 +38,19 @@ async function serve(stored: string, reported?: string) {
 describe("GET /api/files/[id] 的回應標頭（含既有檔案）", () => {
   it.each([
     "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif",
-    "video/mp4", "video/webm", "video/quicktime", "audio/mpeg",
   ])("%s 可直接開啟並加上沙箱政策", async (type) => {
     expect(await serve(type)).toEqual({ type, disposition: null, csp: CSP, nosniff: "nosniff" });
+  });
+
+  // 瀏覽器以 <video> 頁面開啟影音，需要能讀取同一個網址
+  it.each(["video/mp4", "video/webm", "video/quicktime", "audio/mpeg"])("%s 可直接播放，仍不允許指令碼", async (type) => {
+    const headers = await serve(type);
+
+    expect(headers).toEqual({
+      type, disposition: null, nosniff: "nosniff",
+      csp: "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox allow-same-origin",
+    });
+    expect(headers.csp).not.toContain("allow-scripts");
   });
 
   it("PDF 可直接開啟，不加沙箱以免內建檢視器失效", async () => {
