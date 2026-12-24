@@ -11,6 +11,7 @@ export type PostFormData = {
   excerpt: string;
   content: string;
   coverImage: string | null;
+  coverImageAlt?: string | null;
   readingTime: string | null;
   featured: boolean;
   allowRawHtml: boolean;

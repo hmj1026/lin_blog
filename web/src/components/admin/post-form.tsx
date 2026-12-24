@@ -58,6 +58,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [excerpt, setExcerpt] = useState(initial.excerpt);
   const [content, setContent] = useState(initial.content);
   const [coverImage, setCoverImage] = useState(initial.coverImage ?? "");
+  const [coverImageAlt, setCoverImageAlt] = useState(initial.coverImageAlt ?? "");
   const [readingTime, setReadingTime] = useState(initial.readingTime ?? "");
   const [featured, setFeatured] = useState(initial.featured);
   // 文章層級的 authoring mode（單一擁有者）：allowRawHtml 由此推導，不另存分歧欄位。
@@ -121,6 +122,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       excerpt,
       content,
       coverImage,
+      coverImageAlt,
       readingTime,
       featured,
       allowRawHtml,
@@ -150,6 +152,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     excerpt,
     content,
     coverImage,
+    coverImageAlt,
     readingTime,
     featured,
     authoringMode,
@@ -261,6 +264,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         excerpt: excerpt.trim(),
         content,
         coverImage: coverImage.trim() ? coverImage.trim() : null,
+        coverImageAlt: coverImageAlt.trim() || null,
         readingTime: readingTime.trim() ? readingTime.trim() : null,
         featured,
         allowRawHtml,
@@ -348,7 +352,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     // performSave/buildSnapshot intentionally use the current render snapshot.
     // autoSaveRetryNonce 讓失敗後（表單欄位未變、saving 因批次淨值不變）仍能重新觸發此 effect 排程重試。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
+  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
 
   async function submit() {
     const success = await performSave();
@@ -528,7 +532,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
                       <p>Raw HTML：{versionDetail.allowRawHtml ? "啟用" : "停用"} · TOC：{versionDetail.showRawHtmlToc ? "顯示" : "隱藏"}</p>
                       {versionDetail.snapshot ? (
                         <p>
-                          網址代稱：{versionDetail.snapshot.slug}（還原時不變更）· 封面：{versionDetail.snapshot.coverImage || "無"} · 閱讀時間：{versionDetail.snapshot.readingTime || "無"} · 精選：{versionDetail.snapshot.featured ? "是" : "否"}
+                          網址代稱：{versionDetail.snapshot.slug}（還原時不變更）· 封面：{versionDetail.snapshot.coverImage || "無"} · 封面替代文字：{versionDetail.snapshot.coverImageAlt || "無"} · 閱讀時間：{versionDetail.snapshot.readingTime || "無"} · 精選：{versionDetail.snapshot.featured ? "是" : "否"}
                           {" · "}SEO 標題：{versionDetail.snapshot.seoTitle || "無"} · SEO 說明：{versionDetail.snapshot.seoDescription || "無"} · 分享圖片：{versionDetail.snapshot.ogImage || "無"}
                           {" · "}分類：{versionDetail.snapshot.categories.map(({ name }) => name).join("、") || "無"} · 標籤：{versionDetail.snapshot.tags.map(({ name }) => name).join("、") || "無"}
                         </p>
@@ -607,6 +611,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           coverImage={coverImage}
           onCoverChange={setCoverImage}
           onCoverError={setMessage}
+          coverImageAlt={coverImageAlt}
+          onCoverImageAltChange={setCoverImageAlt}
           readingTime={readingTime}
           onReadingTimeChange={setReadingTime}
           featured={featured}

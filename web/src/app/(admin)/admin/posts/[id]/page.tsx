@@ -35,6 +35,7 @@ export default async function AdminPostEditPage({ params }: Props) {
         excerpt: post.excerpt,
         content: post.content,
         coverImage: post.coverImage,
+        coverImageAlt: post.coverImageAlt,
         readingTime: post.readingTime,
         featured: post.featured,
         allowRawHtml: post.allowRawHtml,

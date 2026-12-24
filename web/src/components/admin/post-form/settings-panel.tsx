@@ -4,6 +4,8 @@ import type { PostType } from "@/modules/posts";
 import { Field } from "./field";
 import { Picker } from "./picker";
 import { CoverUploader } from "./cover-uploader";
+import { MediaPicker } from "../media-picker";
+import { ALT_TEXT_MAX_LENGTH } from "@/modules/media/presentation/media-filters";
 import type { PostStatus, CategoryOption, TagOption } from "./types";
 
 type SettingsPanelProps = {
@@ -19,6 +21,8 @@ type SettingsPanelProps = {
   coverImage: string;
   onCoverChange: (url: string) => void;
   onCoverError: (message: string) => void;
+  coverImageAlt: string;
+  onCoverImageAltChange: (value: string) => void;
   readingTime: string;
   onReadingTimeChange: (value: string) => void;
   featured: boolean;
@@ -57,6 +61,8 @@ export function SettingsPanel({
   coverImage,
   onCoverChange,
   onCoverError,
+  coverImageAlt,
+  onCoverImageAltChange,
   readingTime,
   onReadingTimeChange,
   featured,
@@ -144,7 +150,25 @@ export function SettingsPanel({
       </div>
 
       {/* 封面上傳 */}
-      <CoverUploader coverImage={coverImage} onCoverChange={onCoverChange} onError={onCoverError} />
+      <CoverUploader coverImage={coverImage} onError={onCoverError}
+        onCoverChange={(url) => {
+          onCoverChange(url);
+          if (!url) onCoverImageAltChange("");
+        }}
+        onPick={({ src, alt }) => {
+          onCoverChange(src);
+          onCoverImageAltChange(alt);
+        }} />
+      <Field label="封面替代文字" htmlFor="post-cover-alt">
+        <input
+          id="post-cover-alt"
+          className="w-full admin-input"
+          maxLength={ALT_TEXT_MAX_LENGTH}
+          value={coverImageAlt}
+          onChange={(e) => onCoverImageAltChange(e.target.value)}
+          placeholder="描述封面圖片（留空使用文章標題）"
+        />
+      </Field>
 
       {/* 閱讀時間與精選 */}
       <div className="grid gap-4">
@@ -213,6 +237,7 @@ export function SettingsPanel({
             onChange={(e) => onOgImageChange(e.target.value)}
             placeholder="社群分享縮圖網址（留空使用封面）"
           />
+          <MediaPicker label="社群分享圖" onSelect={({ src }) => onOgImageChange(src)} />
         </Field>
         <div data-testid="seo-preview" className="rounded-lg border border-line bg-surface p-3">
           <div className="truncate text-base text-info">{seoTitle || previewTitle || "文章標題"}</div>

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
 import { Field } from "./field";
 import { getImageDimensions } from "./utils";
+import { MediaPicker, type PickedImage } from "../media-picker";
 
 type CoverUploaderProps = {
   imageLabel?: string;
@@ -14,9 +15,15 @@ type CoverUploaderProps = {
   onError: (message: string) => void;
   /** 網址不可直接載入時設為 false：不顯示預覽圖，仍可移除。 */
   showPreview?: boolean;
+  /** 媒體選擇器顯示的欄位名稱。 */
+  pickerLabel?: string;
+  /** 欄位另有替代文字時使用；未提供時只帶入網址。 */
+  onPick?: (image: PickedImage) => void;
 };
 
-export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError, showPreview = true }: CoverUploaderProps) {
+export function CoverUploader({
+  imageLabel, coverImage, onCoverChange, onError, showPreview = true, pickerLabel = imageLabel ?? "封面", onPick,
+}: CoverUploaderProps) {
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
@@ -97,6 +104,8 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError, 
           >
             移除{imageLabel ?? "封面"}
           </Button>
+          <MediaPicker label={pickerLabel} disabled={uploadingCover || cropUploading}
+            onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
           <input
             aria-label={imageLabel}
             ref={coverInputRef}

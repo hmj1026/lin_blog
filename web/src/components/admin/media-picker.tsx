@@ -156,8 +156,6 @@ function PickerDialog({ title, onClose, onSelect }: {
           <label className="grid gap-1 font-semibold">
             上傳新圖片
             <input type="file" accept="image/*" disabled={busy}
-              // 取消檔案視窗的 cancel 事件會冒泡到對話框
-              onCancel={(event) => event.stopPropagation()}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
