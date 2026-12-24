@@ -13,7 +13,7 @@
 - ✉️ 電子報訂閱元件與驗證防護
 
 ### 後台管理
-提供完整的文章、分類、標籤、媒體、訂閱者、使用者與 RBAC 權限管理系統。詳見 [後台功能指南](docs/admin-features.md)。
+提供完整的文章、分類、標籤、媒體、訂閱者、使用者與 RBAC 權限管理系統。詳見 [後台指南](docs/admin-guide.md)。
 - 📄 文章 CRUD（支援草稿、排程、自動儲存與離頁保護）
 - 🏷️ 分類與標籤安全合併與文章使用量統計
 - 🖼️ 媒體庫及文章內文引用關係安全檢查
@@ -50,10 +50,9 @@ lin_blog/
 │   │   └── modules/              # DDD 模組
 │   └── tests/                    # 測試檔案
 ├── docs/                         # 專案文件
-│   ├── architecture/             # 架構文件
-│   ├── adr/                      # Architecture Decision Records
-│   ├── database.md               # 資料庫管理指南
-│   └── development.md            # 本地開發指南
+│   ├── adr/                      # 架構決策記錄
+│   ├── runbooks/                 # 維運操作手冊
+│   └── README.md                 # 文件索引
 ├── nginx/                        # Nginx 配置
 ├── docker-compose.yml            # Docker 部署配置
 └── .env.example                  # 環境變數範例（統一管理）
@@ -107,19 +106,15 @@ docker compose exec blog node scripts/init-admin.js                             
 
 ## 📖 文件
 
+完整索引見 [docs/README.md](docs/README.md)。
+
 | 文件 | 說明 |
 |-----|------|
-| [前台功能指南](docs/frontend-features.md) | 前台頁面展示與後台設定連動機制 |
-| [後台功能指南](docs/admin-features.md) | 後台各分頁功能說明與安全機制 |
-| [權限與角色指南](docs/permissions.md) | 後台 RBAC 權限定義、相依關係與安全機制 |
-| [維運與管理腳本指南](docs/scripts.md) | 系統初始化、使用者建立與伺服器自動化維運腳本說明 |
-
-
-| [本地開發指南](docs/development.md) | 環境設定、常用指令 |
-| [資料庫管理](docs/database.md) | Migration 流程、Schema 說明 |
-| [ADR](docs/adr/README.md) | 架構決策記錄 |
+| [本地開發指南](docs/development.md) | 環境、指令、資料庫、管理腳本 |
+| [後台指南](docs/admin-guide.md) | 後台功能、權限與統計定義 |
+| [部署指南](docs/deployment.md) | 部署、回滾、疑難排解 |
 | [API 文件](docs/api.md) | API 端點說明 |
-| [Release 流程](release.md) | Git Flow、版本發布、部署與回滾規範 |
+| [Release 流程](release.md) | Git Flow、版本發布與回滾規範 |
 
 ---
 
