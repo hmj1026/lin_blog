@@ -10,6 +10,7 @@ describe("toPublicPostSummary", () => {
     title: "Hello World",
     excerpt: "excerpt text",
     coverImage: "/images/cover.png",
+    coverImageAlt: null,
     publishedAt: new Date("2026-01-01T00:00:00.000Z"),
     category: "Tech",
   };
@@ -17,7 +18,7 @@ describe("toPublicPostSummary", () => {
   it("maps only the public whitelist fields", () => {
     const dto = toPublicPostSummary(source);
     expect(Object.keys(dto).sort()).toEqual(
-      ["category", "coverImage", "excerpt", "publishedAt", "slug", "title", "type"].sort()
+      ["category", "coverImage", "coverImageAlt", "excerpt", "publishedAt", "slug", "title", "type"].sort()
     );
   });
 

@@ -46,7 +46,7 @@ export function PostCard({ post, layout = "vertical" }: PostCardProps) {
       }`}>
         <Image
           src={post.hero}
-          alt={post.title}
+          alt={post.heroAlt}
           fill
           className="object-cover transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 50vw"

@@ -38,7 +38,7 @@ function Tile({ post, index, variant, category = post.category }: {
         {post.image && (
           <Image
             src={post.image}
-            alt=""
+            alt={post.imageAlt ?? ""}
             fill
             sizes={style.sizes}
             className="object-cover transition duration-500 motion-safe:group-hover:scale-105"
