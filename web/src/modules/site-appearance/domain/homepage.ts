@@ -76,7 +76,23 @@ function eachOnce(keys: readonly string[]) {
   return (items: { key: string }[]) => items.length === keys.length && new Set(items.map((item) => item.key)).size === keys.length;
 }
 
-const homeSectionsSchema = z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次");
+/**
+ * 驗證前移除不在精選清單的專用封面：畫面上看不到、也改不到，留著會擋住圖片刪除。
+ * 型別不符的內容原樣交給後面的驗證回報。
+ */
+function dropOrphanCovers(sections: unknown) {
+  if (!Array.isArray(sections)) return sections;
+  return sections.map((item) => {
+    const { postIds, coverOverrides } = (item ?? {}) as { postIds?: unknown; coverOverrides?: unknown };
+    if (!Array.isArray(postIds) || !Array.isArray(coverOverrides)) return item;
+    return { ...item, coverOverrides: coverOverrides.filter((cover) => postIds.includes(cover?.postId)) };
+  });
+}
+
+const homeSectionsSchema = z.preprocess(
+  dropOrphanCovers,
+  z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次"),
+);
 const navItemsSchema = z.array(navItemSchema).refine(eachOnce(NAV_ITEM_KEYS), "每個導覽項目必須剛好出現一次");
 export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema }).strict();
 
@@ -86,7 +102,7 @@ export type Homepage = z.infer<typeof homepageSchema>;
 
 /** 草稿只檢查結構與長度，允許尚未填完；完整驗證在發布時執行。 */
 export const homepageDraftSchema = z.object({
-  sections: z.array(homeSectionSchema.extend({
+  sections: z.preprocess(dropOrphanCovers, z.array(homeSectionSchema.extend({
     image: copy(2000),
     links: z.array(z.object({ label: copy(40), href: copy(2000) })).max(2, "最多兩個連結"),
     count: integer.min(0).max(999),
@@ -94,7 +110,7 @@ export const homepageDraftSchema = z.object({
     postIds: z.array(copy(60)).max(3, "編輯精選最多三篇"),
     coverOverrides: z.array(z.object({ postId: copy(60), image: copy(2000), imageAlt: copy(120) }))
       .max(3, "專用封面最多三張").default([]),
-  })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次"),
+  })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次")),
   navItems: navItemsSchema,
 }).strict();
 

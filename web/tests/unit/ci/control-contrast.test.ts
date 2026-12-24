@@ -91,6 +91,34 @@ describe("筆記風配色", () => {
   });
 });
 
+describe("筆記風色塊上的文字", () => {
+  /** 版型自訂的色塊變數；深色沿用淺色沒有覆寫的值。 */
+  function blocks(mode: "light" | "dark") {
+    const found: Record<string, string> = {};
+    themeCss("NOTEBOOK").walkRules((rule) => {
+      if (!rule.selector.includes("notebook") || (mode === "light" && rule.selector.startsWith(".dark"))) return;
+      rule.walkDecls(/^--notebook-/, (decl) => { found[decl.prop] = decl.value; });
+    });
+    return found;
+  }
+
+  it.each(["light", "dark"] as const)("%s：精選大卡、生活靈感、貼紙與頁尾底色上至少 4.5:1", (mode) => {
+    const { light, dark } = layoutTheme("NOTEBOOK");
+    const vars = mode === "light" ? light : { ...light, ...dark };
+    const colors = blocks(mode);
+    const pairs: Array<[string, string, string]> = [
+      ...["--notebook-mint", "--notebook-blush"].flatMap((background) =>
+        ["--color-primary", "--color-text-muted", "--color-purple"].map((text): [string, string, string] => [text, vars[text], background])),
+      ["--color-primary", vars["--color-primary"], "--notebook-rose"],
+      // 頁尾固定套用深色文字
+      ...["--color-primary", "--color-text-muted"].map((text): [string, string, string] => [`深色 ${text}`, dark[text], "--notebook-brown"]),
+    ];
+    for (const [name, text, background] of pairs) {
+      expect(contrast(text, colors[background]), `${name} 對 ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 function luminance(hex: string) {
   expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
   const [r, g, b] = [1, 3, 5].map((start) => {

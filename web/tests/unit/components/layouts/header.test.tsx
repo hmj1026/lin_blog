@@ -97,6 +97,6 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
     vi.mocked(useAdminEntry).mockReturnValue({ email: "admin@example.com", roleName: "管理者" });
     await renderHeader();
     await userEvent.click(menuButton());
-    expect(within(screen.getByRole("navigation", { name: "手機選單" })).getByRole("link", { name: /後台/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "手機選單" })).getByRole("link", { name: "後台" })).toHaveAttribute("href", "/admin");
   });
 });

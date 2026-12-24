@@ -129,9 +129,27 @@
   background-color: var(--color-neutral-100);
 }
 
-/* 深色模式的主要文字色很淺，以它為底的按鈕改用深色字（例如找不到頁面） */
+/* 深色模式的主要文字色很淺：以它為底的元素（找不到頁面的按鈕、目前分頁）改用深色字 */
 .dark [data-site-layout="notebook"] main .bg-primary.text-white {
+  background-color: var(--color-primary);
   color: var(--color-bg);
+}
+
+/* 目前的篩選與分頁加底線，不只靠顏色 */
+[data-site-layout="notebook"] main a[aria-current] {
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* 站名元件寫死的深色模式黃色；頁尾在淺色模式也套用深色配色 */
+[data-site-layout="notebook"] :is(header, footer) .dark\:text-amber-100:is(.dark *) {
+  color: var(--color-primary);
+}
+
+/* 找不到頁面自帶底色，與紙張不同而在下方露出色帶 */
+[data-site-layout="notebook"] main .min-h-screen.bg-base-50 {
+  background-color: transparent;
 }
 
 /* 深色模式的強調色較淺，白字底色改用按鈕色 */

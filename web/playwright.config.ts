@@ -30,6 +30,7 @@ const AUTHED_SPECS = [
   "admin-visual.spec.ts",
   "content-routing.spec.ts",
   "media-picker.spec.ts",
+  "notebook-inner.spec.ts",
   "upload-content.spec.ts",
 ];
 

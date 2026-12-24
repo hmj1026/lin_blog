@@ -127,7 +127,7 @@ describe("首頁設定", () => {
 
     it("保存各區眉標、貼紙、專用封面與排除設定", async () => {
       const { repo, useCases } = setup();
-      await useCases.updateHomepage(withSection("featured", { eyebrow: " 眉標 ", sticker: " 貼紙 ", coverOverrides: [override], excludeFeatured: false }));
+      await useCases.updateHomepage(withSection("featured", { eyebrow: " 眉標 ", sticker: " 貼紙 ", postIds: [postId], coverOverrides: [override], excludeFeatured: false }));
       expect(repo.saveHomepage.mock.calls[0][0].sections[1]).toMatchObject({
         eyebrow: "眉標", sticker: "貼紙", coverOverrides: [override], excludeFeatured: false,
       });
@@ -139,7 +139,7 @@ describe("首頁設定", () => {
       ["沒有圖片", { ...override, image: "" }],
     ])("專用封面%s時不能儲存", async (_name, item) => {
       const { repo, useCases } = setup();
-      await expect(useCases.updateHomepage(withSection("featured", { coverOverrides: [item] }))).rejects.toThrow();
+      await expect(useCases.updateHomepage(withSection("featured", { postIds: [postId], coverOverrides: [item] }))).rejects.toThrow();
       expect(repo.saveHomepage).not.toHaveBeenCalled();
     });
 
@@ -149,9 +149,23 @@ describe("首頁設定", () => {
     });
 
     it("草稿可暫缺替代文字，發布時指出是哪一篇封面", () => {
-      const content = withSection("featured", { coverOverrides: [{ ...override, imageAlt: "" }] });
+      const content = withSection("featured", { postIds: [postId], coverOverrides: [{ ...override, imageAlt: "" }] });
       expect(homepageDraftSchema.parse(content).sections[1].coverOverrides).toHaveLength(1);
       expect(() => parsePublishableHomepage(content)).toThrow("首頁區塊「編輯精選」專用封面 1 替代文字：請填寫替代文字");
+    });
+
+    it.each([
+      ["儲存公開設定", async (content: Homepage) => {
+        const { repo, useCases } = setup();
+        await useCases.updateHomepage(content);
+        return repo.saveHomepage.mock.calls[0][0];
+      }],
+      ["發布驗證", async (content: Homepage) => parsePublishableHomepage(content)],
+      ["儲存草稿", async (content: Homepage) => homepageDraftSchema.parse(content)],
+    ])("%s時移除不在精選清單的專用封面", async (_name, run) => {
+      const orphan = { postId: "c".padEnd(12, "y"), image: "/api/files/old", imageAlt: "" };
+      const result = await run(withSection("featured", { postIds: [postId], coverOverrides: [orphan, override] }));
+      expect(result.sections[1].coverOverrides).toEqual([override]);
     });
 
     it("預覽略過不是站內圖片的專用封面", () => {

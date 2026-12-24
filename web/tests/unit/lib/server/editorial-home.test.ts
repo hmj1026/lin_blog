@@ -97,6 +97,12 @@ describe("編輯風首頁資料", () => {
       ]);
     });
 
+    it("草稿預覽同樣排除草稿中的精選", async () => {
+      await getEditorialHome(DEFAULT_HOMEPAGE);
+      expect(siteAppearanceQueries.getHomepage).not.toHaveBeenCalled();
+      expect(latestCall()).toMatchObject({ excludeIds: ["id-a", "id-b"] });
+    });
+
     it("知識主題只查有公開文章的分類", async () => {
       await getEditorialHome();
       expect(postsQueries.listActiveCategories).toHaveBeenCalledWith({ purpose: "PROFESSIONAL", withPublicPosts: true });

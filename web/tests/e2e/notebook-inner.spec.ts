@@ -1,0 +1,198 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
+import { loadDatabaseUrl } from "./helpers/db";
+import { gotoSettled } from "./helpers/streaming";
+
+const PREFIX = "e2e-inner";
+const prisma = new PrismaClient({ datasources: { db: { url: loadDatabaseUrl() } } });
+const names = { work: "內頁測試專業", emptyWork: "內頁空白專業", life: "內頁測試生活", emptyLife: "內頁空白生活" };
+let restore: () => Promise<void> = async () => undefined;
+
+async function removeFixtures() {
+  await prisma.postViewEvent.deleteMany({ where: { post: { slug: { startsWith: PREFIX } } } });
+  await prisma.post.deleteMany({ where: { slug: { startsWith: PREFIX } } });
+  await prisma.category.deleteMany({ where: { slug: { startsWith: PREFIX } } });
+}
+
+test.beforeAll(async () => {
+  await removeFixtures();
+  const category = (slug: string, name: string, purpose: "PROFESSIONAL" | "LIFE" = "PROFESSIONAL") =>
+    prisma.category.create({ data: { slug: `${PREFIX}-${slug}`, name, purpose } });
+  const work = await category("work", names.work);
+  await category("empty-work", names.emptyWork);
+  const life = await category("life", names.life, "LIFE");
+  await category("empty-life", names.emptyLife, "LIFE");
+  const post = (slug: string, order: number, categoryId: string, type: "ARTICLE" | "CASE" = "ARTICLE") => prisma.post.create({
+    data: {
+      slug: `${PREFIX}-${slug}`, title: `內頁測試 ${slug}，一個比較長的標題用來檢查窄螢幕換行`, excerpt: "摘要", type,
+      content: "<h2>小標</h2><p>內文與很長的網址 https://example.test/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</p>",
+      status: "PUBLISHED", publishedAt: new Date(Date.UTC(2000, 0, order)), categories: { connect: [{ id: categoryId }] },
+    },
+  });
+  // 文章總覽每頁十篇，十一篇一定有第二頁
+  for (let order = 1; order <= 11; order++) await post(`work-${order}`, order, work.id);
+  await post("life", 1, life.id);
+  await post("case", 1, work.id, "CASE");
+
+  const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
+  const collaboration = await prisma.sitePage.findUnique({ where: { key: "collaboration" } });
+  const shown = { showAbout: true, showContact: true, aboutContent: "<p>關於內容</p>" };
+  await prisma.siteSetting.upsert({ where: { key: "default" }, create: { key: "default", ...shown }, update: shown });
+  const page = { title: "合作邀約", content: "<p>合作內容</p>", published: true };
+  await prisma.sitePage.upsert({ where: { key: "collaboration" }, create: { key: "collaboration", ...page }, update: page });
+  restore = async () => {
+    await prisma.siteSetting.update({
+      where: { key: "default" },
+      data: {
+        showAbout: settings?.showAbout ?? false, showContact: settings?.showContact ?? false,
+        aboutContent: settings?.aboutContent ?? null,
+      },
+    });
+    if (collaboration) await prisma.sitePage.update({ where: { key: "collaboration" }, data: collaboration });
+    else await prisma.sitePage.delete({ where: { key: "collaboration" } });
+  };
+});
+
+test.afterAll(async () => {
+  await removeFixtures();
+  await restore();
+  await prisma.$disconnect();
+});
+
+/** 只替這個瀏覽器設定版型預覽。 */
+async function preview(page: Page, layout: SiteLayout) {
+  const response = await page.request.post("/api/preview/layout", {
+    form: { layout }, headers: { origin: "http://localhost:3000" }, maxRedirects: 0,
+  });
+  expect(response.status()).toBe(303);
+}
+
+const style = (locator: Locator, property: string) =>
+  locator.first().evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
+
+/** 文字與實際底色（往外找到第一個不透明的底色）的對比。 */
+function contrast(locator: Locator) {
+  return locator.first().evaluate((element) => {
+    const parse = (value: string) => {
+      const numbers = (value.match(/[\d.]+/g) ?? []).map(Number);
+      const scale = value.startsWith("color(") ? 255 : 1;
+      return { rgb: numbers.slice(0, 3).map((n) => n * scale), alpha: numbers[3] ?? 1 };
+    };
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((n) => (n / 255 <= 0.03928 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let node: Element | null = element;
+    let background = [255, 255, 255];
+    for (; node; node = node.parentElement) {
+      const found = parse(getComputedStyle(node).backgroundColor);
+      if (found.alpha > 0.5) { background = found.rgb; break; }
+    }
+    const [low, high] = [luminance(parse(getComputedStyle(element).color).rgb), luminance(background)].sort((a, b) => a - b);
+    return (high + 0.05) / (low + 0.05);
+  });
+}
+
+/** 元素的文字色是否等於版型的主要文字色。 */
+function usesPrimary(locator: Locator) {
+  return locator.first().evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--color-primary)";
+    element.append(probe);
+    // color-mix 的結果是 color(srgb …)，十六進位變數是 rgb(…)；統一換成 0–255 比較
+    const channels = (value: string) => (value.match(/[\d.]+/g) ?? []).slice(0, 3)
+      .map((n) => Math.round(Number(n) * (value.startsWith("color(") ? 255 : 1))).join();
+    const same = channels(getComputedStyle(probe).color) === channels(getComputedStyle(element).color);
+    probe.remove();
+    return same;
+  });
+}
+
+async function setScheme(page: Page, scheme: "light" | "dark") {
+  // 減少動態偏好會停用過渡效果，避免讀到切換中的顏色
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+  await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${scheme}\\b`));
+}
+
+for (const layout of SITE_LAYOUTS) {
+  test(`${layout}：文章總覽與生活文章的篩選不列空分類`, async ({ page }) => {
+    await preview(page, layout);
+    await gotoSettled(page, "/blog");
+    const main = page.locator("#main-content");
+    await expect(main.getByRole("link", { name: names.work, exact: true })).toBeVisible();
+    await expect(main.getByRole("link", { name: names.emptyWork, exact: true })).toHaveCount(0);
+    await gotoSettled(page, "/life");
+    const filters = page.getByRole("navigation", { name: "生活分類" });
+    await expect(filters.getByRole("link", { name: names.life })).toBeVisible();
+    await expect(filters.getByRole("link", { name: names.emptyLife })).toHaveCount(0);
+  });
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`筆記風${scheme}：目前的分頁與篩選看得清楚，且不只靠顏色`, async ({ page }) => {
+    await preview(page, "NOTEBOOK");
+    await gotoSettled(page, "/blog?page=2");
+    await setScheme(page, scheme);
+    const current = page.getByRole("navigation", { name: "分頁導覽" }).locator('[aria-current="page"]');
+    await expect.poll(() => contrast(current)).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(() => style(current, "text-decoration-line")).toBe("underline");
+    const chip = page.locator("#main-content a[aria-current]", { hasText: "全部分類" });
+    await expect.poll(() => contrast(chip)).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(() => style(chip, "text-decoration-line")).toBe("underline");
+  });
+
+  test(`筆記風${scheme}：站名使用版型文字色，找不到頁面沒有色帶且按鈕清楚`, async ({ page }) => {
+    await preview(page, "NOTEBOOK");
+    await gotoSettled(page, `/blog/${PREFIX}-missing`);
+    await setScheme(page, scheme);
+    for (const landmark of [page.getByRole("banner"), page.getByRole("contentinfo")]) {
+      await expect.soft.poll(() => usesPrimary(landmark.locator("div.font-display"))).toBe(true);
+    }
+    const notFound = page.locator("#main-content .min-h-screen");
+    await expect.poll(() => style(notFound, "background-color")).toBe("rgba(0, 0, 0, 0)");
+    await expect.poll(() => contrast(notFound.getByRole("link", { name: "返回首頁" }))).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+const INNER = [`/blog/${PREFIX}-work-1`, `/cases/${PREFIX}-case`, "/about", "/contact", "/collaboration", "/life", `/blog/${PREFIX}-life`];
+const overflow = (page: Page) => () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("筆記風內頁套用紙張外框、卡片、按鈕與表單，窄螢幕沒有水平捲動", async ({ page }) => {
+  test.setTimeout(90_000);
+  await preview(page, "NOTEBOOK");
+  for (const path of INNER) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoSettled(page, path);
+    const main = page.locator("#main-content");
+    expect(await style(main, "max-width"), path).toBe("1080px");
+    expect(await style(main, "border-top-width"), path).toBe("1px");
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(overflow(page), `${path}（${width}px）`).toBe(0);
+    }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const path of [`/blog/${PREFIX}-work-1`, `/cases/${PREFIX}-case`, "/about", "/collaboration"]) {
+    await gotoSettled(page, path);
+    expect(await style(page.locator("#main-content .wysiwyg"), "border-top-left-radius"), path).toBe("4px");
+  }
+  await gotoSettled(page, "/life");
+  expect(await style(page.locator(`#main-content a[href="/blog/${PREFIX}-life"]`), "border-top-left-radius")).toBe("4px");
+  await gotoSettled(page, "/search");
+  expect(await style(page.locator("#main-content input[type=search], #main-content input[name=q]"), "border-top-left-radius")).toBe("3px");
+  expect(await style(page.locator("#main-content button[type=submit]"), "border-top-left-radius")).toBe("2px");
+});
+
+test("經典版的內頁不套用筆記風樣式", async ({ page }) => {
+  await preview(page, "CLASSIC");
+  await gotoSettled(page, "/about");
+  const main = page.locator("#main-content");
+  expect(await style(main, "max-width")).toBe("none");
+  expect(await style(main, "border-top-width")).toBe("0px");
+  expect(await style(main.locator(".wysiwyg"), "border-top-left-radius")).not.toBe("4px");
+  await gotoSettled(page, "/blog?page=2");
+  const current = page.getByRole("navigation", { name: "分頁導覽" }).locator('[aria-current="page"]');
+  expect(await style(current, "text-decoration-line")).toBe("none");
+});
