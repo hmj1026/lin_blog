@@ -66,7 +66,10 @@ describe("uploads/files integration (real LocalStorageAdapter)", () => {
     Object.defineProperty(file, "arrayBuffer", {
       value: async () => new TextEncoder().encode(content).buffer,
     });
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
     const postRequest = {
+      url: "http://localhost/api/uploads",
+      headers: new Headers({ origin: "http://localhost" }),
       formData: async () => ({
         get: (key: string) => (key === "file" ? file : null),
       }),

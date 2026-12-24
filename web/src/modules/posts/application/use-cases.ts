@@ -21,7 +21,7 @@ function normalizeShowRawHtmlToc(allowRawHtml: boolean, showRawHtmlToc: boolean)
 
 type CoverText = { coverImage: string | null; coverImageAlt?: string | null };
 
-/** 舊版本沒有封面替代文字：封面沒換才沿用目前的，避免描述到另一張圖。 */
+/** 舊版本與舊匯出檔沒有封面替代文字：封面沒換才沿用目前的，避免描述到另一張圖。 */
 function restoredCoverAlt(saved: CoverText, current: CoverText) {
   if (saved.coverImageAlt !== undefined) return saved.coverImageAlt;
   return saved.coverImage === current.coverImage ? current.coverImageAlt : null;
@@ -362,7 +362,7 @@ export function createPostsUseCases(deps: {
                 allowRawHtml,
                 showRawHtmlToc,
                 coverImage: p.coverImage ?? null,
-                coverImageAlt: p.coverImageAlt ?? null,
+                coverImageAlt: restoredCoverAlt({ coverImage: p.coverImage ?? null, coverImageAlt: p.coverImageAlt }, existing),
                 readingTime: p.readingTime ?? null,
                 featured: p.featured ?? false,
                 type: p.type,

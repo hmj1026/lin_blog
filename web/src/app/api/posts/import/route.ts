@@ -1,4 +1,5 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revisionContext } from "@/lib/server/revision-context";
@@ -31,8 +32,8 @@ type ImportPost = {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const authError = await requirePermission("posts:write");
-  if (authError) return authError;
+  const denied = await requireAdminMutation(request, "posts:write");
+  if (denied) return denied;
 
   let body: unknown;
   try {

@@ -1,7 +1,7 @@
 import { POST_TYPES } from "@/modules/posts/domain/post-type";
 import { cuid, error, flag, requiredText, text } from "@/lib/validations/fields";
 import { slugSchema } from "./slug.schema";
-import { ALT_TEXT_MAX_LENGTH } from "@/modules/media/presentation/media-filters";
+import { altTextSchema } from "./alt-text";
 import { PostStatus } from "@prisma/client";
 import { z } from "zod";
 
@@ -11,8 +11,7 @@ const timestamp = text.refine(value =>
   isoTimestamp.safeParse(value.replace(/(T\d{2}:\d{2})Z$/, "$1:00Z")).success, "Invalid datetime");
 
 /** 空字串存為 null，前台改用標題。 */
-const coverImageAlt = text.trim().max(ALT_TEXT_MAX_LENGTH, `封面替代文字最多 ${ALT_TEXT_MAX_LENGTH} 字`)
-  .transform((value) => value || null).nullable().optional();
+const coverImageAlt = altTextSchema("封面替代文字").transform((value) => value || null).nullable().optional();
 
 /**
  * 文章資料庫 Schema (Zod)

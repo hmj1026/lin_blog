@@ -66,19 +66,27 @@ describe("封面替代文字", () => {
     expect(posts.updateWithVersion.mock.calls[0][0].update.coverImageAlt).toBe(expected);
   });
 
-  it.each([
-    ["新增", null],
-    ["覆寫", post],
-  ])("匯入%s保留封面替代文字，舊匯出檔沒有欄位時為 null", async (_name, existing) => {
-    posts.getBySlug.mockResolvedValue(existing);
+  it("匯入新增保留封面替代文字，舊匯出檔沒有欄位時為 null", async () => {
+    posts.getBySlug.mockResolvedValue(null);
     const current = parseMarkdown(serializePostToMarkdown({ ...base, coverImageAlt: "山景" }));
     const legacy = parseMarkdown(serializePostToMarkdown(base));
 
     await useCases.importPosts({ posts: [current, legacy], mode: "overwrite" });
 
-    const written = existing
-      ? posts.updateWithVersion.mock.calls.map(([call]) => call.update.coverImageAlt)
-      : posts.create.mock.calls.map(([call]) => call.coverImageAlt);
-    expect(written).toEqual(["山景", null]);
+    expect(posts.create.mock.calls.map(([call]) => call.coverImageAlt)).toEqual(["山景", null]);
+  });
+
+  it.each([
+    ["檔案有文字", { coverImageAlt: "山景" }, "山景"],
+    ["檔案明確清空", { coverImageAlt: null }, null],
+    ["舊匯出檔且封面沒換", {}, "目前"],
+    ["舊匯出檔且封面換過", { coverImage: "/images/new.png" }, null],
+    ["舊匯出檔且沒有封面", { coverImage: undefined }, null],
+  ])("匯入覆寫：%s", async (_name, patch, expected) => {
+    posts.getBySlug.mockResolvedValue(post);
+
+    await useCases.importPosts({ posts: [{ ...base, ...patch }], mode: "overwrite" });
+
+    expect(posts.updateWithVersion.mock.calls[0][0].update.coverImageAlt).toBe(expected);
   });
 });

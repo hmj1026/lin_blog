@@ -111,7 +111,8 @@ function PickerDialog({ title, onClose, onSelect }: {
     const { signal } = closed.current;
     setBusy(true);
     setError("");
-    const result = await requestData<{ upload: { altText: string | null } }>(`/api/uploads/${item.id}`, "無法選用圖片", signal);
+    const url = `/api/uploads/${item.id}?view=metadata`;
+    const result = await requestData<{ upload: { altText: string | null } }>(url, "無法選用圖片", signal);
     if (signal.aborted) return;
     setBusy(false);
     if ("data" in result) return onSelect({ src: item.src, alt: result.data.upload.altText ?? "" });

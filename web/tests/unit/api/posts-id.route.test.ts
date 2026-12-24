@@ -15,6 +15,7 @@ vi.mock("@/lib/server-queries", () => ({
 
 vi.mock("@/modules/posts", async () => ({
   isVisibleCategory: (await import("@/modules/posts/domain/category-purpose")).isVisibleCategory,
+  isReadablePost: (await import("@/modules/posts/domain/rules")).isReadablePost,
   postsUseCases: {
     updatePostWithVersion: vi.fn(),
     updatePost: vi.fn(),

@@ -4,6 +4,7 @@ import { mediaUseCases } from "@/modules/media";
 import { mediaQueries } from "@/lib/server-queries";
 import { toUploadListItemDto } from "@/modules/media/presentation/dto";
 import { env } from "@/env";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { isAcceptedUploadType, normalizeMimeType } from "@/lib/media/file-type";
 
 // 公開快取不受影響：新檔案尚未被任何內容引用
@@ -38,8 +39,8 @@ export async function GET(request: NextRequest) {
  * POST /api/uploads - 上傳檔案
  */
 export async function POST(request: Request) {
-  const authError = await requirePermission("uploads:write");
-  if (authError) return authError;
+  const denied = await requireAdminMutation(request, "uploads:write");
+  if (denied) return denied;
 
   const formData = await request.formData();
   const file = formData.get("file");

@@ -105,6 +105,75 @@ describe("MediaPicker", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  /** 讓下一個請求停住，回傳放行它的函式。 */
+  function holdNext() {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const respond = mediaLibraryFetch({ items: [libraryImage("late")], totalPages: 3 });
+    fetchMock.mockImplementationOnce(async (url: string, init?: RequestInit) => {
+      await gate;
+      return respond(url, init);
+    });
+    return () => release();
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it("快速換頁時忽略較早請求晚到的回應", async () => {
+    fetchMock.mockImplementation(mediaLibraryFetch({ totalPages: 3 }));
+    const dialog = await open();
+    const release = holdNext();
+    await userEvent.click(dialog.getByRole("button", { name: "下一頁" }));
+    await userEvent.type(dialog.getByRole("searchbox", { name: "搜尋圖片" }), "x{Enter}");
+    await dialog.findByRole("button", { name: "a.png" });
+
+    release();
+    await settle();
+
+    expect(dialog.queryByRole("button", { name: "late.png" })).not.toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "a.png" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["確認圖片", async (dialog: Awaited<ReturnType<typeof open>>, hold: () => () => void) => {
+      fetchMock.mockImplementation(mediaLibraryFetch());
+      const release = hold();
+      await userEvent.click(dialog.getByRole("button", { name: "a.png" }));
+      return release;
+    }],
+    ["上傳", async (dialog: Awaited<ReturnType<typeof open>>, hold: () => () => void) => {
+      const release = hold();
+      await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["x"], "n.png", { type: "image/png" }));
+      return release;
+    }],
+  ])("%s的回應在關閉後才到，不寫入欄位", async (_name, start) => {
+    const dialog = await open();
+    const release = await start(dialog, () => {
+      let resolve = () => {};
+      const gate = new Promise<void>((done) => { resolve = done; });
+      const respond = mediaLibraryFetch();
+      fetchMock.mockImplementationOnce(async (url: string, init?: RequestInit) => {
+        await gate;
+        return respond(url, init);
+      });
+      return () => resolve();
+    });
+    await userEvent.click(screen.getByRole("button", { name: "取消" }));
+
+    release();
+    await settle();
+
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("確認圖片時只讀媒體資料，不掃描引用", async () => {
+    const dialog = await open();
+
+    await userEvent.click(dialog.getByRole("button", { name: "a.png" }));
+
+    await waitFor(() => expect(onSelect).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledWith("/api/uploads/a?view=metadata", expect.anything());
+  });
+
   it.each([
     ["按取消", () => userEvent.click(screen.getByRole("button", { name: "取消" }))],
     ["按 Esc", () => userEvent.keyboard("{Escape}")],
