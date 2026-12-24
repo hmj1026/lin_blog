@@ -1,6 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { logger } from "@/lib/logger";
+import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
 
 /**
  * 公開內容異動後讓整站公開頁一起失效（ADR-0008）。
@@ -11,6 +12,8 @@ import { logger } from "@/lib/logger";
  * @param reason - 觸發來源，僅供日誌辨識，不可放入使用者資料。
  */
 export function revalidatePublicContent(reason: string): void {
+  // 目的內容的公開狀態可能改變，轉址對照表一起失效
+  invalidateSlugRedirects();
   try {
     revalidatePath("/", "layout");
   } catch (error) {

@@ -11,6 +11,9 @@ export const postsUseCases = createPostsUseCases({
   tags: tagRepositoryPrisma,
 });
 
+export { loadSlugRedirectSources } from "./infrastructure/prisma/slug-history";
+export { buildSlugRedirects, resolveSlugRedirect, toRedirectLookup } from "./domain/slug-redirects";
+export type { SlugRedirects } from "./domain/slug-redirects";
 export { normalizeAdminPostListQuery } from "./application/admin-post-list-query";
 export type { AdminPostListParams, AdminPostSort } from "./application/ports";
 export type { PostVersionSnapshot } from "./domain/post-version";

@@ -7,6 +7,8 @@ import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { loadPage } from "@/lib/pagination-utils";
 import { mapPostTypeFromPrisma, mapPostTypeToPrisma, mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
+import { changingSlugs, claimSlug, recordSlugChange } from "./slug-history";
+import { lockPosts } from "./taxonomy-merge";
 
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
 class VersionConflictError extends Error {}
@@ -289,10 +291,11 @@ export const postRepositoryPrisma: PostRepository = {
   },
   async create(data) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    return prisma.$transaction(async (tx) => {
+    return changingSlugs(async (tx) => {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
+      await claimSlug(tx, "POST", data.slug);
       return tx.post.create({
         data: {
           slug: data.slug,
@@ -320,23 +323,28 @@ export const postRepositoryPrisma: PostRepository = {
   },
   async update(id, data) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    return prisma.$transaction(async (tx) => {
+    return changingSlugs(async (tx) => {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
       await replaceTaxonomy(tx, id, data);
-      return tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
+      // 鎖住文章後才讀舊代稱，避免同時改名時漏記
+      await lockPosts(tx, [id]);
+      const before = await tx.post.findUnique({ where: { id }, select: { slug: true } });
+      const updated = await tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
+      await recordSlugChange(tx, "POST", id, before?.slug, data.slug);
+      return updated;
     });
   },
   async updateWithVersion({ id, expectedUpdatedAt, version, update }) {
     try {
       let nextUpdatedAt: Date | null = null;
-      await prisma.$transaction(async (tx) => {
+      await changingSlugs(async (tx) => {
         // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
         await lockMediaReferencesShared(tx);
         // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
         await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
-        const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+        const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true } });
         if (!existing) throw new PostNotFoundError();
 
         // 1) 先在同一 transaction 內快照當前版本
@@ -362,6 +370,7 @@ export const postRepositoryPrisma: PostRepository = {
 
         // 3) 關聯欄位（updateMany 不支援），在樂觀鎖確認後於同一 transaction 內寫入
         await replaceTaxonomy(tx, id, update);
+        await recordSlugChange(tx, "POST", id, existing.slug, update.slug);
 
         const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
         nextUpdatedAt = row?.updatedAt ?? null;
