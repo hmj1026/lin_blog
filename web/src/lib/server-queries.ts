@@ -244,7 +244,7 @@ export const analyticsQueries = {
 
 // --- Media read queries (per-request dedupe) ---
 const listUploads = cacheByObject((params: { search?: string; type?: string; take?: number }) => mediaUseCases.listUploads(params));
-const listUploadsPage = cacheByObject((params: { search?: string; type?: string; page?: number; pageSize?: number }) => mediaUseCases.listUploadsPage(params));
+const listUploadsPage = cacheByObject((params: { search?: string; type?: string; deleted?: boolean; page?: number; pageSize?: number }) => mediaUseCases.listUploadsPage(params));
 const getUploadById = cacheFn((id: string) => mediaUseCases.getUploadById(id));
 
 /**
@@ -260,6 +260,7 @@ export const mediaQueries = {
 const countActiveUsers = cacheFn(() => securityAdminUseCases.countActiveUsers());
 const listUsers = cacheByOptionalObject((params?: { includeDeleted?: boolean }) => securityAdminUseCases.listUsers(params));
 const listActiveRoles = cacheFn(() => securityAdminUseCases.listActiveRoles());
+const listDeletedRoles = cacheFn(() => securityAdminUseCases.listDeletedRoles());
 const listRolesAndPermissions = cacheFn(() => securityAdminUseCases.listRolesAndPermissions());
 
 /**
@@ -269,6 +270,7 @@ export const securityAdminQueries = {
   countActiveUsers,
   listUsers,
   listActiveRoles,
+  listDeletedRoles,
   listRolesAndPermissions,
 };
 

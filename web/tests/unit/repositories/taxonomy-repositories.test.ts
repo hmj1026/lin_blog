@@ -8,6 +8,14 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({ prisma: prismaMock }));
 
+// 變更紀錄由整合測試驗證；這裡只看被包住的寫入
+vi.mock("@/modules/revisions/record", async (original) => ({
+  ...(await original<typeof import("@/modules/revisions/record")>()),
+  withRevision: (_tx: unknown, _target: unknown, _read: unknown, write: () => unknown) => write(),
+  lockRevisions: vi.fn(),
+  recordMerge: vi.fn(),
+}));
+
 import { categoryRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/category.repository.prisma";
 import { tagRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/tag.repository.prisma";
 import { ApiException } from "@/lib/errors";
@@ -37,11 +45,12 @@ describe("taxonomy repositories", () => {
           .mockResolvedValueOnce({ deletedAt: null }),
         update: vi.fn().mockResolvedValue({ id: "c1" }),
       },
-      post: { update: vi.fn() },
+      post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
 
-    await expect(categoryRepositoryPrisma.merge("c1", "c2")).resolves.toEqual({ id: "c1", movedPosts: 2 });
+    await expect(categoryRepositoryPrisma.merge("c1", "c2", null)).resolves.toEqual({ id: "c1", movedPosts: 2 });
     // 不再逐篇更新文章（避免 N+1），改由目標分類批次 connect、來源分類批次 disconnect + 軟刪除。
     expect(tx.post.update).not.toHaveBeenCalled();
     expect(tx.category.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -66,12 +75,13 @@ describe("taxonomy repositories", () => {
           .mockResolvedValueOnce({ deletedAt: null }),
         update: vi.fn().mockResolvedValue({ id: "c1" }),
       },
-      post: { update: vi.fn() },
+      post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
 
     // 三篇來源文章但只有 1 篇為有效新增關聯，movedPosts 應為 1（而非總數 3）。
-    await expect(categoryRepositoryPrisma.merge("c1", "c2")).resolves.toEqual({ id: "c1", movedPosts: 1 });
+    await expect(categoryRepositoryPrisma.merge("c1", "c2", null)).resolves.toEqual({ id: "c1", movedPosts: 1 });
   });
 
   it("does not mutate when the tag merge target is deleted", async () => {
@@ -82,11 +92,12 @@ describe("taxonomy repositories", () => {
           .mockResolvedValueOnce({ deletedAt: new Date() }),
         update: vi.fn(),
       },
-      post: { update: vi.fn() },
+      post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
 
-    const error = await tagRepositoryPrisma.merge("t1", "t2").catch((e) => e);
+    const error = await tagRepositoryPrisma.merge("t1", "t2", null).catch((e) => e);
     expect(error).toBeInstanceOf(ApiException);
     expect(error).toHaveProperty("message", "目標標籤不存在或已刪除");
     expect(tx.post.update).not.toHaveBeenCalled();

@@ -1,0 +1,154 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getSession } from "@/lib/auth";
+import { describeRevision, restoreRevision } from "@/lib/server/revisions";
+import { postsUseCases } from "@/modules/posts";
+import { SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
+import { securityAdminUseCases } from "@/modules/security-admin";
+import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
+import { sitePagesUseCases } from "@/modules/site-pages";
+import { siteSettingsUseCases } from "@/modules/site-settings";
+import { createTestPrismaClient, truncateAll } from "./helpers/db";
+
+vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
+
+const prisma = createTestPrismaClient();
+const newest = async (resource: RevisionResource, id: string = SINGLETON_ID) => (await revisionsUseCases.listRevisions(resource, id))[0];
+const restoreNewest = async (resource: RevisionResource, id: string = SINGLETON_ID) =>
+  restoreRevision(resource, id, (await newest(resource, id)).id);
+
+function signIn(...permissions: string[]) {
+  vi.mocked(getSession).mockResolvedValue({ user: { id: "actor", roleId: "role", permissions: ["admin:access", ...permissions] } } as never);
+}
+
+describe("還原變更紀錄（資料庫）", () => {
+  beforeEach(async () => {
+    await truncateAll(prisma);
+    signIn("settings:manage", "subscribers:configure");
+  });
+  afterAll(() => prisma.$disconnect());
+
+  it("首頁還原後可再還原回還原前的內容", async () => {
+    const homepage = structuredClone(DEFAULT_HOMEPAGE);
+    homepage.sections[0].title = "新標題";
+    homepage.sections[3].links = [{ label: "全部", href: "/blog" }];
+    await siteAppearanceUseCases.updateHomepage(homepage);
+
+    const detail = await describeRevision("homepage", SINGLETON_ID, (await newest("homepage")).id);
+    expect(detail.changes).toEqual([
+      { label: "主視覺：標題", revision: "（空白）", current: "新標題" },
+      { label: "最新文章：連結", revision: "所有文章（預設網址）", current: "全部（/blog）" },
+    ]);
+
+    expect(await restoreNewest("homepage")).toEqual({ fields: ["sections"], audit: {} });
+    expect(await siteAppearanceUseCases.getHomepage()).toEqual(DEFAULT_HOMEPAGE);
+    expect(await newest("homepage")).toMatchObject({ kind: "RESTORE" });
+    await restoreNewest("homepage");
+    expect(await siteAppearanceUseCases.getHomepage()).toEqual(homepage);
+  });
+
+  it("站點設定、關於我與合作邀約各自還原，互不影響", async () => {
+    await siteSettingsUseCases.getOrCreateDefault();
+    await siteSettingsUseCases.updateDefault({ siteName: "甲" });
+    await siteSettingsUseCases.updateDefault({ siteName: "乙" });
+    await siteSettingsUseCases.updateAboutContent({ aboutTitle: "關於", aboutContent: "<p>內容</p>", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false });
+    await siteSettingsUseCases.updateNewsletterSettings({ newsletterRetentionDays: 90 });
+    await sitePagesUseCases.updateCollaboration({ title: "提案", published: true });
+    await restoreNewest("site-settings");
+    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: "甲", aboutTitle: "關於", newsletterRetentionDays: 90 });
+    await restoreNewest("about");
+    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: "甲", aboutTitle: null, aboutContent: null });
+    await restoreNewest("collaboration");
+    expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: null, published: false });
+  });
+
+  it("紀錄缺少後來新增的欄位時，保留目前值", async () => {
+    await sitePagesUseCases.updateCollaboration({ title: "目前", seoTitle: "目前 SEO" });
+    const { id } = await prisma.contentRevision.create({ data: { resourceType: "collaboration", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: { title: "以前", removed: "已移除的欄位" } } });
+    await restoreRevision("collaboration", SINGLETON_ID, id);
+    expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: "以前", seoTitle: "目前 SEO" });
+  });
+
+  it("引用已刪除的媒體時拒絕，且不改變目前內容", async () => {
+    const upload = await prisma.upload.create({ data: { originalName: "a.png", storageKey: "a.png", mimeType: "image/png", size: 1 } });
+    await sitePagesUseCases.updateCollaboration({ content: `<img src="/api/files/${upload.id}">` });
+    await sitePagesUseCases.updateCollaboration({ content: "<p>新內容</p>" });
+    await prisma.upload.update({ where: { id: upload.id }, data: { deletedAt: new Date() } });
+    await expect(restoreNewest("collaboration")).rejects.toThrow("媒體已被刪除");
+    expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ content: "<p>新內容</p>" });
+  });
+
+  it("首頁指定的文章以標題比較，已刪除的以文字說明", async () => {
+    const post = await prisma.post.create({ data: { slug: "p", title: "精選文章", excerpt: "摘要", content: "內文" } });
+    const withPosts = (postIds: string[]) => {
+      const homepage = structuredClone(DEFAULT_HOMEPAGE);
+      homepage.sections.find(({ key }) => key === "featured")!.postIds = postIds;
+      return homepage;
+    };
+    const { id } = await prisma.contentRevision.create({ data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: withPosts([post.id, "missing"]) } });
+    expect((await describeRevision("homepage", SINGLETON_ID, id)).changes)
+      .toEqual([expect.objectContaining({ revision: "精選文章、已刪除的項目", current: "（空白）" })]);
+  });
+
+  it("還原期間訂閱區塊被切換時，不會改回舊值", async () => {
+    await siteSettingsUseCases.getOrCreateDefault();
+    await siteSettingsUseCases.updateDefault({ siteName: "甲" });
+    signIn("settings:manage");
+    const update = siteSettingsUseCases.updateDefault;
+    const spy = vi.spyOn(siteSettingsUseCases, "updateDefault").mockImplementationOnce(async (...args) => {
+      await update({ showNewsletter: true });
+      return update(...args);
+    });
+    await restoreNewest("site-settings");
+    spy.mockRestore();
+    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: null, showNewsletter: true });
+  });
+
+  it("沒有訂閱設定權限時，不能藉由還原切換訂閱區塊", async () => {
+    await siteSettingsUseCases.getOrCreateDefault();
+    await siteSettingsUseCases.updateDefault({ showNewsletter: true });
+    signIn("settings:manage");
+    const result = await restoreNewest("site-settings");
+    expect("denied" in result && result.denied.status).toBe(403);
+    expect((await siteSettingsUseCases.getDefault())?.showNewsletter).toBe(true);
+  });
+
+  it("網址代稱已被其他分類使用時，指出衝突的內容", async () => {
+    const category = await postsUseCases.createCategory({ slug: "old", name: "分類", purpose: "LIFE" });
+    await postsUseCases.updateCategory(category.id, { slug: "new", name: "分類", purpose: "PROFESSIONAL" });
+    const other = await postsUseCases.createCategory({ slug: "old", name: "其他" });
+    await expect(restoreNewest("category", category.id)).rejects.toThrow("網址代稱「old」已被其他項目");
+    await postsUseCases.updateCategory(other.id, { slug: "other", name: "其他" });
+    await restoreNewest("category", category.id);
+    expect(await postsUseCases.getCategoryBySlug("old")).toMatchObject({ purpose: "LIFE" });
+    await postsUseCases.removeCategory(category.id);
+    await expect(restoreNewest("category", category.id)).rejects.toThrow("請先復原項目");
+  });
+
+  it("合併紀錄不可當成一般版本還原", async () => {
+    const [a, b] = await Promise.all(["a", "b"].map((slug) => postsUseCases.createTag({ slug, name: slug })));
+    await postsUseCases.mergeTag(a.id, b.id);
+    await expect(restoreNewest("tag", a.id)).rejects.toThrow("垃圾桶撤銷");
+  });
+
+  it("還原角色與使用者仍受最後一位管理者保護，且不改變密碼", async () => {
+    await prisma.permission.createMany({ data: [{ key: "admin:access", name: "後台" }, { key: "posts:write", name: "文章" }] });
+    const plain = await prisma.role.create({ data: { key: "plain", name: "一般" } });
+    const admin = await prisma.role.create({ data: { key: "admin", name: "管理員" } });
+    const user = await prisma.user.create({ data: { email: "a@example.com", password: "hash", roleId: plain.id } });
+    await securityAdminUseCases.updateRole(admin.id, { key: "admin", name: "管理員", permissionKeys: ["admin:access"] });
+    await securityAdminUseCases.updateUser(user.id, { email: "a@example.com", roleId: admin.id, password: "changed" });
+    const { password } = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+
+    const detail = await describeRevision("role", admin.id, (await newest("role", admin.id)).id);
+    expect(detail.changes).toEqual([{ label: "權限", revision: "（空白）", current: "後台" }]);
+    expect((await describeRevision("user", user.id, (await newest("user", user.id)).id)).changes)
+      .toEqual([{ label: "角色", revision: "一般", current: "管理員" }]);
+    await expect(restoreNewest("role", admin.id)).rejects.toThrow("至少需要保留一位");
+    await expect(restoreNewest("user", user.id)).rejects.toThrow("至少需要保留一位");
+
+    await prisma.user.create({ data: { email: "b@example.com", password: "hash", roleId: admin.id } });
+    expect(await restoreNewest("user", user.id)).toEqual({ fields: ["roleId"], audit: { fromRoleId: admin.id, toRoleId: plain.id } });
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ roleId: plain.id, password });
+  });
+});

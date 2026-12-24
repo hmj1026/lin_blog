@@ -25,6 +25,7 @@ export default async function AdminTagsPage() {
           name: t.name,
           postCount: t.postCount ?? 0,
           deletedAt: t.deletedAt ? t.deletedAt.toISOString() : null,
+          mergedInto: t.mergedInto,
         }))}
       />
     </div>

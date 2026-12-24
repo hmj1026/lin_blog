@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
+import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "@/components/admin/irreversible-notice";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS, validateNewsletterBudgets } from "@/modules/newsletter/client";
 
@@ -17,6 +19,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const router = useRouter();
   const [settings, setSettings] = useState(initialSettings);
   const [saved, setSaved] = useState(initialSettings);
+  const [confirmingRetention, setConfirmingRetention] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(null);
   const changedKeys = (Object.keys(saved) as Array<keyof Settings>).filter((key) => settings[key] !== saved[key]);
@@ -24,7 +27,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const unsaved = useUnsavedChanges(changed);
 
   /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
-  async function save() {
+  async function save(confirmed = false) {
     if (!canConfigure || saving || !changed) return;
     if (!Number.isInteger(settings.newsletterRetentionDays) || settings.newsletterRetentionDays < MIN_DEFERRED_RETENTION_DAYS || settings.newsletterRetentionDays > MAX_DEFERRED_RETENTION_DAYS) {
       setFeedback({ tone: "error", message: "保存天數必須是 30–365 天的整數" });
@@ -32,6 +35,11 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
     }
     const budgetError = validateNewsletterBudgets(settings);
     if (budgetError) { setFeedback({ tone: "error", message: budgetError }); return; }
+    if (settings.newsletterRetentionDays < saved.newsletterRetentionDays && !confirmed) {
+      setConfirmingRetention(true);
+      return;
+    }
+    setConfirmingRetention(false);
     setSaving(true);
     setFeedback(null);
     try {
@@ -76,8 +84,11 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
       <p className="text-sm text-base-300">日／月預算以 UTC 重置。補寄日預算不得超過全站日預算；調高本地限制不代表服務商帳號已升級，也不包含其他應用或服務商後台的用量。</p>
     </fieldset>
     <p className="text-sm leading-6 text-base-300">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。寄信首次就緒後，改版前的舊申請會開始計算 30 天保存期，之後關閉寄信也不會暫停。</p>
-    {canConfigure ? <div className="flex flex-wrap gap-2"><Button type="button" onClick={save} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button>{changed ? <Button type="button" variant="ghost" disabled={saving} onClick={() => unsaved.requestDiscard(() => { setSettings(saved); setFeedback(null); })}>取消變更</Button> : null}</div> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}
+    {canConfigure ? <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => save()} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button>{changed ? <Button type="button" variant="ghost" disabled={saving} onClick={() => unsaved.requestDiscard(() => { setSettings(saved); setFeedback(null); })}>取消變更</Button> : null}</div> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}
     {feedback ? <AdminFeedback {...feedback} /> : null}
     {unsaved.dialog}
+    <ConfirmationDialog open={confirmingRetention} title="確認縮短保存期限" confirmLabel="確認縮短"
+      description={<IrreversibleNotice>{IRREVERSIBLE_NOTICES.shortenRetention(saved.newsletterRetentionDays, settings.newsletterRetentionDays)}</IrreversibleNotice>}
+      onConfirm={() => save(true)} onCancel={() => setConfirmingRetention(false)} />
   </section>;
 }

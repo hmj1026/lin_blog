@@ -61,6 +61,8 @@ export const authOptions = {
         // 使用 authorize 於「讀權限之前」擷取的版本；缺漏時才退回即時查詢。
         token.permissionsVersion = typed.permissionsVersion ?? (await securityAdminUseCases.getPermissionsVersion());
         token.invalid = false;
+        // 不用 iat 判斷登入時間，token 每次重新編碼都會更新它
+        token.loginAt = Date.now();
       } else {
         // 沒有 sub 的 token（例如舊版/異常 token）無法查詢使用者，直接標記失效而非讓 DB 查詢拋錯
         if (!token.sub) {
@@ -72,7 +74,7 @@ export const authOptions = {
         const current = await securityAdminUseCases.getPermissionsVersion();
         if (token.permissionsVersion !== current) {
           const snap = await securityAdminUseCases.getUserAuthSnapshot(token.sub as string);
-          if (!snap) {
+          if (!snap || (token.loginAt ?? 0) < (snap.sessionsValidFrom?.getTime() ?? 0)) {
             token.invalid = true;
             token.permissions = [];
           } else {

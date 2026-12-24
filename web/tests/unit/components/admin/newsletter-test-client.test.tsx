@@ -19,6 +19,9 @@ it("reports queued after requesting a test and sends no recipient payload", asyn
   vi.stubGlobal("fetch", fetchMock);
   render(<NewsletterTestClient initialStatus={status} canSend />);
   fireEvent.click(screen.getByRole("button", { name: "提出管理者測試信" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("信件寄出後無法收回");
+  expect(fetchMock).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "確認寄出" }));
   expect(await screen.findByRole("status")).toHaveTextContent("測試工作已建立");
   expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({});
   expect(await screen.findByText("最近測試：待寄送")).toBeInTheDocument();

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RevisionContext } from "@/modules/revisions";
 import { DEFAULT_SITE_LAYOUT, SITE_LAYOUTS, type SiteLayout } from "../domain";
 import { DEFAULT_HOMEPAGE, homepageSchema, homeSectionsSchema, navItemsSchema, type Homepage } from "../domain/homepage";
 import type { SiteAppearanceRepository } from "./ports";
@@ -40,9 +41,9 @@ export function createSiteAppearanceUseCases({ repo, onInvalid = () => undefined
       };
     },
 
-    async updateHomepage(payload: unknown): Promise<Homepage> {
+    async updateHomepage(payload: unknown, revision: RevisionContext = { actorId: null }): Promise<Homepage> {
       const homepage = homepageSchema.parse(payload);
-      await repo.saveHomepage(homepage);
+      await repo.saveHomepage(homepage, revision);
       return homepage;
     },
   };

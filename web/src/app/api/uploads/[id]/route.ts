@@ -1,5 +1,6 @@
-import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { mediaUseCases } from "@/modules/media";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
 // 公開快取不受影響：仍被引用的檔案無法刪除
@@ -39,4 +40,24 @@ export async function DELETE(request: Request, context: RouteContext) {
 
   await recordAuditEventSafely({ action: "media.deleted", resourceType: "upload", resourceId: id, summary: {} });
   return jsonOk({ message: "檔案已刪除" });
+}
+
+/** PATCH /api/uploads/[id] - 復原已刪除的檔案，原網址可再次開啟。 */
+export async function PATCH(request: Request, context: RouteContext) {
+  const denied = await requireAdminMutation(request, "uploads:write");
+  if (denied) return denied;
+
+  try {
+    const { id } = await context.params;
+    const restored = await mediaUseCases.restoreUpload(id);
+    if (!restored.ok) {
+      return restored.error === "file-missing"
+        ? jsonError("原始檔案已不存在，無法復原，請重新上傳", 409)
+        : jsonError("找不到已刪除的檔案", 404);
+    }
+    await recordAuditEventSafely({ action: "media.restored", resourceType: "upload", resourceId: id, summary: {} });
+    return jsonOk({ id });
+  } catch (error) {
+    return handleApiError(error);
+  }
 }

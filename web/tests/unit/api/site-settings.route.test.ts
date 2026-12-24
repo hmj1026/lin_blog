@@ -5,6 +5,7 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 import { requirePermission } from "@/lib/api-utils";
 import { NextResponse } from "next/server";
 
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({
   recordAuditEventSafely: vi.fn().mockResolvedValue(true),
   changedFieldNames: (payload: unknown) =>
@@ -76,7 +77,7 @@ describe("API: /api/site-settings", () => {
 
       expect(response.status).toBe(200);
       expect(json.data).toEqual(mockSettings);
-      expect(siteSettingsUseCases.updateDefault).toHaveBeenCalledWith(expect.objectContaining({ siteName: "Updated Blog" }));
+      expect(siteSettingsUseCases.updateDefault).toHaveBeenCalledWith(expect.objectContaining({ siteName: "Updated Blog" }), { actorId: "u1" });
     });
 
     it("returns error when unauthorized", async () => {

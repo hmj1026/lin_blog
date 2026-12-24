@@ -25,6 +25,7 @@ describe("AdminAuditPage", () => {
     vi.mocked(auditQueries.listAuditEvents).mockResolvedValue({ total: 21, page: 2, pageSize: 20, totalPages: 2, items: [{ id: "event-1", actorId: "actor-1", action: "user.updated", resourceType: "user", resourceId: "user-1", summary: { fromRoleId: "editor", toRoleId: "admin" }, createdAt: new Date("2026-07-18T03:00:00.000Z") }] });
     render(await AdminAuditPage({ searchParams: Promise.resolve({ from: "2026-07-01", to: "2026-07-19", actor: "actor-1", resource: "user-1", page: "2" }) }));
     expect(auditQueries.listAuditEvents).toHaveBeenCalledWith(expect.objectContaining({ page: 2, pageSize: 20, actor: "actor-1", resource: "user-1", since: expect.any(Date), until: expect.any(Date) }));
+    expect(screen.getByRole("note")).toHaveTextContent("活動紀錄保存 365 天，到期後永久刪除，無法復原");
     expect(screen.getByText("user.updated")).toBeInTheDocument();
     expect(screen.getByText("actor-1")).toBeInTheDocument();
     expect(screen.getByText(/fromRoleId.*editor/)).toBeInTheDocument();

@@ -4,6 +4,7 @@ import { requireSameOrigin } from "@/lib/server/same-origin";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { recordAuditEventSafely, changedFieldNames } from "@/lib/server/audit-safe";
+import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
@@ -26,7 +27,7 @@ export async function PUT(request: Request) {
       const originError = requireSameOrigin(request);
       if (originError) return originError;
     }
-    const updated = await siteSettingsUseCases.updateDefault(data);
+    const updated = await siteSettingsUseCases.updateDefault(data, await revisionContext());
     revalidatePublicContent("settings.updated");
     // partial payload 僅含實際變動的欄位，記錄其欄位名讓稽核可辨識修改範圍（僅欄位名，不含值）。
     await recordAuditEventSafely({ action: "settings.updated", resourceType: "site-settings", resourceId: "default", summary: { changedFields: changedFieldNames(data) } });

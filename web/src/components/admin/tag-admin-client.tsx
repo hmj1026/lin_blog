@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { RevisionHistory } from "@/components/admin/revision-history";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminTable } from "@/components/admin/table";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
@@ -16,6 +17,8 @@ type Row = {
   name: string;
   postCount: number;
   deletedAt: string | null;
+  /** 因合併而刪除且仍可撤銷時，為目標的名稱。 */
+  mergedInto?: string;
 };
 
 export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
@@ -29,10 +32,12 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
   const [sort, setSort] = useState<"name-asc" | "usage-desc">("name-asc");
   const [showTrash, setShowTrash] = useState(false);
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
+  const [pendingUndo, setPendingUndo] = useState<Row | null>(null);
   const [pendingMerge, setPendingMerge] = useState<{ source: Row; target: Row } | null>(null);
 
   const savedRows = useSavedRows(initialTags, (row) => JSON.stringify([row.name, row.slug]));
-  const unsaved = useUnsavedChanges(Boolean(newSlug || newName) || rows.some((row) => row.deletedAt == null && savedRows.isChanged(row)));
+  const hasUnsaved = Boolean(newSlug || newName) || rows.some((row) => row.deletedAt == null && savedRows.isChanged(row));
+  const unsaved = useUnsavedChanges(hasUnsaved);
 
   /** 還原單一標籤為上次儲存的內容。 */
   function discard(row: Row) {
@@ -120,7 +125,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       const res = await fetch(`/api/tags/${row.id}`, { method: "PATCH" });
       const json = await parseApiResponse<{ id: string }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "復原失敗"));
-      setRows((previous) => previous.map((item) => item.id === row.id ? { ...item, deletedAt: null } : item));
+      setRows((previous) => previous.map((item) => item.id === row.id ? { ...item, deletedAt: null, mergedInto: undefined } : item));
       setFeedback({ tone: "success", message: "已復原標籤" });
     } catch (error) {
       setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
@@ -137,13 +142,35 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       const json = await parseApiResponse<{ id: string; movedPosts: number }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "合併失敗"));
       setRows((previous) => previous.map((row) => row.id === pendingMerge.source.id
-        ? { ...row, deletedAt: new Date().toISOString() }
+        ? { ...row, deletedAt: new Date().toISOString(), mergedInto: pendingMerge.target.name }
         : row.id === pendingMerge.target.id ? { ...row, postCount: row.postCount + json.data.movedPosts } : row));
       setFeedback({ tone: "success", message: `已合併 ${json.data.movedPosts} 篇文章關聯` });
     } catch (error) {
       setFeedback({ tone: "error", message: error instanceof Error ? error.message : "合併失敗" });
     } finally {
       setPendingMerge(null);
+      setSaving(false);
+    }
+  }
+
+  /** 撤銷合併並回報搬回與略過的篇數。 */
+  async function undoMerge() {
+    if (!pendingUndo) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/tags/${pendingUndo.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ undoMerge: true }) });
+      const json = await parseApiResponse<{ movedPosts: number; skippedPosts: number }>(res);
+      if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "撤銷合併失敗"));
+      const { movedPosts, skippedPosts } = json.data;
+      setRows((previous) => previous.map((row) => row.id === pendingUndo.id ? { ...row, deletedAt: null, mergedInto: undefined } : row));
+      setFeedback({
+        tone: "success",
+        message: `已撤銷合併，搬回 ${movedPosts} 篇文章${skippedPosts ? `；${skippedPosts} 篇在合併後調整過，維持目前標籤` : ""}。使用量會在重新整理後更新。`,
+      });
+    } catch (error) {
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "撤銷合併失敗" });
+    } finally {
+      setPendingUndo(null);
       setSaving(false);
     }
   }
@@ -209,7 +236,13 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                 </td>
                 <td className="w-px whitespace-nowrap px-2 py-3">{row.postCount} 篇文章</td>
                 <td className="px-2 py-3">
-                  {showTrash ? <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="grid w-52 gap-2">
+                  {showTrash ? <div className="grid w-52 justify-items-start gap-2">
+                    {row.mergedInto !== undefined ? <>
+                      <p className="text-xs text-base-300">已合併至「{row.mergedInto}」</p>
+                      <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => setPendingUndo(row)} aria-label={`撤銷合併 ${row.name}`}>撤銷合併</Button>
+                    </> : null}
+                    <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>{row.mergedInto !== undefined ? "只復原項目" : "復原"}</Button>
+                  </div> : <div className="grid w-52 gap-2">
                     <div className="flex gap-2">
                       <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
                         儲存
@@ -223,6 +256,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                       <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 admin-input"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
                       <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
                     </div>
+                    <RevisionHistory resource="tag" resourceId={row.id} name={savedRows.original(row.id)?.name ?? row.name} size="sm" unsaved={hasUnsaved} onReload={unsaved.reloadDiscardingChanges} />
                   </div>}
                 </td>
               </tr>
@@ -242,14 +276,15 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       <ConfirmationDialog
         open={pendingDelete !== null}
         title="確認刪除標籤"
-        description={`即將刪除標籤「${pendingDelete?.name ?? ""}」。既有文章不會被刪除，但將失去此標籤關聯。`}
+        description={`即將刪除標籤「${pendingDelete?.name ?? ""}」。既有文章不會被刪除，之後可從垃圾桶復原標籤與文章關聯。`}
         confirmLabel="確認刪除"
         pending={saving}
         onConfirm={() => pendingDelete && remove(pendingDelete.id)}
         onCancel={() => setPendingDelete(null)}
       />
       {unsaved.dialog}
-      <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併標籤" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源標籤會移入垃圾桶。` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
+      <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併標籤" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源標籤會移入垃圾桶，之後可在垃圾桶撤銷合併。` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
+      <ConfirmationDialog open={Boolean(pendingUndo)} title="確認撤銷合併" description={pendingUndo ? `將復原「${pendingUndo.name}」，並把合併到「${pendingUndo.mergedInto}」的文章搬回。合併後調整過標籤的文章維持現狀。` : ""} confirmLabel="確認撤銷" pending={saving} onConfirm={undoMerge} onCancel={() => setPendingUndo(null)} />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { revisionContext } from "@/lib/server/revision-context";
 import { ZodError } from "zod";
 import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
@@ -34,7 +35,7 @@ export async function PATCH(request: Request) {
   if (denied) return denied;
   try {
     const data = await request.json();
-    const settings = await siteSettingsUseCases.updateNewsletterSettings(data);
+    const settings = await siteSettingsUseCases.updateNewsletterSettings(data, await revisionContext());
     revalidatePublicContent("newsletter.settings_updated");
     await recordAuditEventSafely({
       action: "newsletter.settings_updated", resourceType: "site-settings", resourceId: "default",

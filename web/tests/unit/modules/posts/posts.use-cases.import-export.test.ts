@@ -2,11 +2,14 @@ import { serializePostToMarkdown, parseMarkdown } from "@/lib/posts/markdown-arc
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createPostsFixture } from "./posts.use-cases.fixtures";
 
+const existingPost = { id: "existing", deletedAt: null, updatedAt: new Date(0), categories: [], tags: [] };
+
 describe("posts use cases", () => {
   const { posts, useCases } = createPostsFixture();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    posts.updateWithVersion.mockResolvedValue({ ok: true, id: "existing", updatedAt: new Date() });
   });
 
   describe("importPosts", () => {
@@ -25,10 +28,10 @@ describe("posts use cases", () => {
     });
 
     it("舊檔覆寫案例時不指定新類型", async () => {
-      posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null, type: "CASE" });
+      posts.getBySlug.mockResolvedValue({ ...existingPost, type: "CASE" });
       const result = await useCases.importPosts({ posts: [importData[0]], mode: "overwrite" });
       expect(result.updated).toBe(1);
-      expect(posts.update.mock.calls[0][1].type).toBeUndefined();
+      expect(posts.updateWithVersion.mock.calls[0][0].update.type).toBeUndefined();
     });
 
     it("creates new posts", async () => {
@@ -40,21 +43,30 @@ describe("posts use cases", () => {
     });
 
     it("skips existing posts by default", async () => {
-        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        posts.getBySlug.mockResolvedValue(existingPost);
         const result = await useCases.importPosts({ posts: importData });
 
         expect(result.created).toBe(0);
         expect(result.skipped).toBe(2);
         expect(posts.create).not.toHaveBeenCalled();
-        expect(posts.update).not.toHaveBeenCalled();
+        expect(posts.updateWithVersion).not.toHaveBeenCalled();
     });
 
     it("overwrites existing posts if mode=overwrite", async () => {
-        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        posts.getBySlug.mockResolvedValue(existingPost);
         const result = await useCases.importPosts({ posts: importData, mode: "overwrite" });
 
         expect(result.updated).toBe(2);
-        expect(posts.update).toHaveBeenCalledTimes(2);
+        expect(posts.updateWithVersion).toHaveBeenCalledTimes(2);
+    });
+
+    it("匯入期間文章被他人更新時回報錯誤，不計入更新", async () => {
+        posts.getBySlug.mockResolvedValue(existingPost);
+        posts.updateWithVersion.mockResolvedValue({ ok: false, reason: "conflict" });
+        const result = await useCases.importPosts({ posts: [importData[0]], mode: "overwrite" });
+
+        expect(result.updated).toBe(0);
+        expect(result.errors[0]).toContain("匯入期間被更新");
     });
 
     it("handles errors gracefully", async () => {
@@ -76,7 +88,7 @@ describe("posts use cases", () => {
         expect(result.errors.length).toBe(1);
         expect(result.created).toBe(0);
         expect(posts.create).not.toHaveBeenCalled();
-        expect(posts.update).not.toHaveBeenCalled();
+        expect(posts.updateWithVersion).not.toHaveBeenCalled();
     });
 
     it("preserves raw HTML mode on import", async () => {
@@ -150,7 +162,7 @@ describe("posts use cases", () => {
     });
 
     it("preserves showRawHtmlToc on import (overwrite path)", async () => {
-        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        posts.getBySlug.mockResolvedValue(existingPost);
         // @ts-ignore - showRawHtmlToc not yet declared on ImportPost input type
         await useCases.importPosts({
           posts: [
@@ -166,13 +178,10 @@ describe("posts use cases", () => {
           mode: "overwrite",
         });
 
-        expect(posts.update).toHaveBeenCalledWith(
-          "existing",
-          expect.objectContaining({
-            allowRawHtml: true,
-            showRawHtmlToc: true,
-          })
-        );
+        expect(posts.updateWithVersion).toHaveBeenCalledWith(expect.objectContaining({
+          id: "existing",
+          update: expect.objectContaining({ allowRawHtml: true, showRawHtmlToc: true }),
+        }));
     });
 
     it("defaults missing showRawHtmlToc to false on import (create path)", async () => {
@@ -193,7 +202,7 @@ describe("posts use cases", () => {
     });
 
     it("defaults missing showRawHtmlToc to false on import (overwrite path)", async () => {
-        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        posts.getBySlug.mockResolvedValue(existingPost);
         await useCases.importPosts({
           posts: [
             {
@@ -206,7 +215,7 @@ describe("posts use cases", () => {
           mode: "overwrite",
         });
 
-        const callArg = posts.update.mock.calls[0][1];
+        const callArg = posts.updateWithVersion.mock.calls[0][0].update;
         expect(callArg.showRawHtmlToc).toBe(false);
     });
 
@@ -230,7 +239,7 @@ describe("posts use cases", () => {
     });
 
     it("normalizes showRawHtmlToc to false on import when allowRawHtml is false (overwrite path)", async () => {
-        posts.getBySlug.mockResolvedValue({ id: "existing", deletedAt: null });
+        posts.getBySlug.mockResolvedValue(existingPost);
         await useCases.importPosts({
           posts: [
             {
@@ -245,7 +254,7 @@ describe("posts use cases", () => {
           mode: "overwrite",
         });
 
-        const callArg = posts.update.mock.calls[0][1];
+        const callArg = posts.updateWithVersion.mock.calls[0][0].update;
         expect(callArg.showRawHtmlToc).toBe(false);
     });
 

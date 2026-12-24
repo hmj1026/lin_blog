@@ -38,6 +38,7 @@ describe("categories use cases", () => {
     restore: vi.fn(),
     countPostsByCategory: vi.fn(),
     merge: vi.fn(),
+    undoMerge: vi.fn(),
   };
   const tags = {
     listActive: vi.fn(),
@@ -49,6 +50,7 @@ describe("categories use cases", () => {
     softDelete: vi.fn(),
     restore: vi.fn(),
     merge: vi.fn(),
+    undoMerge: vi.fn(),
   };
 
   const useCases = createPostsUseCases({ posts, versions, categories, tags });
@@ -130,7 +132,8 @@ describe("categories use cases", () => {
           name: "更新的分類",
           showInNav: false,
           navOrder: 10,
-        })
+        }),
+        { actorId: null }
       );
     });
 
@@ -150,7 +153,7 @@ describe("categories use cases", () => {
     it("mergeCategory() moves relations through the repository", async () => {
       categories.merge.mockResolvedValue({ id: "c1", movedPosts: 3 });
       await expect(useCases.mergeCategory("c1", "c2")).resolves.toEqual({ id: "c1", movedPosts: 3 });
-      expect(categories.merge).toHaveBeenCalledWith("c1", "c2");
+      expect(categories.merge).toHaveBeenCalledWith("c1", "c2", null);
     });
   });
 });
@@ -191,6 +194,7 @@ describe("tags use cases", () => {
     restore: vi.fn(),
     countPostsByCategory: vi.fn(),
     merge: vi.fn(),
+    undoMerge: vi.fn(),
   };
   const tags = {
     listActive: vi.fn(),
@@ -202,6 +206,7 @@ describe("tags use cases", () => {
     softDelete: vi.fn(),
     restore: vi.fn(),
     merge: vi.fn(),
+    undoMerge: vi.fn(),
   };
 
   const useCases = createPostsUseCases({ posts, versions, categories, tags });
@@ -269,7 +274,8 @@ describe("tags use cases", () => {
         expect.objectContaining({
           slug: "updated-slug",
           name: "更新的標籤",
-        })
+        }),
+        { actorId: null }
       );
     });
 
@@ -291,7 +297,7 @@ describe("tags use cases", () => {
       expect(error).toHaveProperty("message", expect.stringContaining("不能合併到自身"));
       tags.merge.mockResolvedValue({ id: "t1", movedPosts: 2 });
       await expect(useCases.mergeTag("t1", "t2")).resolves.toEqual({ id: "t1", movedPosts: 2 });
-      expect(tags.merge).toHaveBeenCalledWith("t1", "t2");
+      expect(tags.merge).toHaveBeenCalledWith("t1", "t2", null);
     });
   });
 });

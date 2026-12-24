@@ -1,6 +1,7 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type ImportPost = {
@@ -55,7 +56,7 @@ export async function POST(request: Request) {
       return jsonError("mode 僅支援 skip 或 overwrite", 400);
     }
 
-    const results = await postsUseCases.importPosts({ posts, mode });
+    const results = await postsUseCases.importPosts({ posts, mode, editorId: (await revisionContext()).actorId });
     if (results.created + results.updated > 0) revalidatePublicContent("post.imported");
     if (mode === "overwrite") {
       await recordAuditEventSafely({

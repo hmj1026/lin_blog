@@ -1,4 +1,6 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "@/components/admin/irreversible-notice";
+import { AUDIT_RETENTION_DAYS } from "@/modules/audit";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { roleHasPermission } from "@/lib/rbac";
@@ -37,7 +39,8 @@ export default async function AdminAuditPage({ searchParams }: Props) {
   const queryParams = Object.fromEntries(Object.entries({ from, to, actor, resource }).filter((entry): entry is [string, string] => Boolean(entry[1])));
 
   return <div className="space-y-6">
-    <AdminPageHeader title="活動紀錄" section="系統管理" description="僅顯示最近 365 天的高風險管理操作；摘要不保存密碼、token 或完整內容。" />
+    <AdminPageHeader title="活動紀錄" section="系統管理" description="記錄高風險管理操作；摘要不保存密碼、token 或完整內容。" />
+    <IrreversibleNotice>{IRREVERSIBLE_NOTICES.auditRetention(AUDIT_RETENTION_DAYS)}</IrreversibleNotice>
     <form method="get" aria-label="活動紀錄篩選" className="grid gap-3 admin-card p-4 sm:grid-cols-2 xl:grid-cols-5">
       <label className="grid gap-1 text-sm font-semibold">起日<input type="date" name="from" defaultValue={from ?? ""} className="admin-input" /></label>
       <label className="grid gap-1 text-sm font-semibold">迄日<input type="date" name="to" defaultValue={to ?? ""} className="admin-input" /></label>

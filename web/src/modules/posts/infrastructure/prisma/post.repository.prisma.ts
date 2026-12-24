@@ -348,6 +348,7 @@ export const postRepositoryPrisma: PostRepository = {
             content: version.content,
             allowRawHtml: version.allowRawHtml ?? false,
             showRawHtmlToc: version.showRawHtmlToc ?? false,
+            snapshot: version.snapshot,
             editorId: version.editorId ?? null,
           },
         });

@@ -3,6 +3,7 @@ import { readJsonObject } from "@/lib/server/read-json";
 import { sitePagesQueries } from "@/lib/server-queries";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { changedFieldNames, recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
@@ -20,7 +21,7 @@ export async function PUT(request: Request) {
   if (authError) return authError;
   try {
     const data = await readJsonObject(request);
-    const updated = await sitePagesUseCases.updateCollaboration(data);
+    const updated = await sitePagesUseCases.updateCollaboration(data, await revisionContext());
     const action = "page.collaboration_updated";
     revalidatePublicContent(action);
     await recordAuditEventSafely({

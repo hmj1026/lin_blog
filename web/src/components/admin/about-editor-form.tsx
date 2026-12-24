@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { RevisionHistory } from "@/components/admin/revision-history";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Field } from "@/components/admin/post-form/field";
 import { ContentEditorField } from "@/components/admin/post-form/content-editor-field";
@@ -153,6 +154,7 @@ export function SitePageEditor({ page, initial }: Props) {
   return (
     <div className="space-y-6" data-testid={`${page}-editor-form`}>
       <AdminPageHeader title={heading} actions={<>
+        <RevisionHistory resource={page} name={heading} unsaved={changed} onReload={unsaved.reloadDiscardingChanges} />
         {changed ? <Button type="button" variant="ghost" onClick={() => unsaved.requestDiscard(discard)} disabled={saving}>取消變更</Button> : null}
         <Button type="button" onClick={save} disabled={saving}>
           {saving ? "儲存中..." : "儲存"}

@@ -28,6 +28,7 @@ export default async function AdminCategoriesPage() {
           navOrder: c.navOrder,
           postCount: c.postCount ?? 0,
           deletedAt: c.deletedAt ? c.deletedAt.toISOString() : null,
+          mergedInto: c.mergedInto,
         }))}
       />
     </div>

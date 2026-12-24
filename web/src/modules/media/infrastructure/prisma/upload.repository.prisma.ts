@@ -11,9 +11,9 @@ function mapVisibilityFromPrisma(value: PrismaUploadVisibility): UploadVisibilit
   return value === PrismaUploadVisibility.PRIVATE ? "PRIVATE" : "PUBLIC";
 }
 
-function buildListWhere(params: { search?: string; type?: string }) {
+function buildListWhere(params: { search?: string; type?: string; deleted?: boolean }) {
   return {
-    deletedAt: null,
+    deletedAt: params.deleted ? { not: null } : null,
     ...(params.search ? { originalName: { contains: params.search, mode: "insensitive" as const } } : {}),
     ...(params.type ? { mimeType: { startsWith: params.type } } : {}),
   };
@@ -81,5 +81,9 @@ export const uploadRepositoryPrisma: UploadRepository = {
 
   async softDelete(id) {
     return prisma.upload.update({ where: { id }, data: { deletedAt: new Date() }, select: { id: true } });
+  },
+
+  async restore(id) {
+    return prisma.upload.update({ where: { id }, data: { deletedAt: null }, select: { id: true } });
   },
 };
