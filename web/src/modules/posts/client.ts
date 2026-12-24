@@ -1,0 +1,9 @@
+/** 可在瀏覽器使用的純規則與型別；不載入資料庫。 */
+export {
+  CASE_BRAND_NAME_LIMIT,
+  CASE_METRIC_LIMITS,
+  findBrandNameMentions,
+  type CaseMetric,
+  type PublicCaseInfo,
+} from "./domain/case-study";
+export { INDUSTRY_LIMITS, industryInputErrors, type IndustryInput } from "./domain/industry";

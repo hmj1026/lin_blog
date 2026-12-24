@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AuthorChip } from "@/components/author-chip";
 import { Badge } from "@/components/ui/badge";
 import { PostCard } from "@/components/post-card";
+import { CaseSummary } from "@/components/case-summary";
 import { InlineToc } from "@/components/inline-toc";
 import { StreamedPostDiscoveryPanel } from "@/components/discovery/streamed-post-discovery-panel";
 import { ReadingProgress } from "@/components/reading-progress";
@@ -16,12 +17,15 @@ import { getSiteUrl, contentPath, tagPath } from "@/lib/utils/url";
 import type { FrontendPost } from "@/lib/frontend/post";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
-export function PostDetail({ post, postView, related = [], allowDraft }: {
+export function PostDetail({ post, postView, related = [], allowDraft, contactHref = null }: {
   post: PostRecord;
   postView: FrontendPost;
   related?: FrontendPost[];
   allowDraft: boolean;
+  /** 案例內頁的合作聯絡連結；沒有已發布的聯絡頁時為 null。 */
+  contactHref?: string | null;
 }) {
+  const isCase = post.type === "CASE";
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     postView.content,
     postView.allowRawHtml
@@ -50,7 +54,7 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
           <div className="section-shell grid gap-8 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3 text-xs text-base-300 dark:text-amber-200/60">
-                <Badge variant="accent">{postView.category}</Badge>
+                <Badge variant="accent">{isCase ? "實戰案例" : postView.category}</Badge>
                 <span>{postView.date}</span>
                 <span aria-hidden>•</span>
                 <span>{postView.readingTime}</span>
@@ -72,6 +76,8 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
             </div>
           </div>
         </header>
+
+        {isCase && post.caseInfo ? <CaseSummary info={post.caseInfo} contactHref={contactHref} /> : null}
 
         {isRawHtmlPost ? (
           <>

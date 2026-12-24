@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
+import { readShowCases } from "@/lib/prisma/case-visibility";
 import type { DiscoveryPostsPort } from "../../application/ports";
 import { postSourceSelect, toPostSourceRecord } from "./mappers";
 
@@ -12,9 +13,11 @@ import { postSourceSelect, toPostSourceRecord } from "./mappers";
  */
 export const discoveryPostsRepositoryPrisma: DiscoveryPostsPort = {
   async searchPublished(params) {
+    // 案例頁關閉時搜尋只含文章
+    const types = (await readShowCases()) ? "ALL" : "ARTICLE";
     const where = {
       AND: [
-        publicPostWhere(new Date(), "ALL"),
+        publicPostWhere(new Date(), types),
         {
           OR: [
             { title: { contains: params.query, mode: "insensitive" as const } },

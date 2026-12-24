@@ -1,19 +1,15 @@
-import { redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { PostListClient } from "@/components/admin/post-list-client";
-import { getSession } from "@/lib/auth";
-import { sessionHasPermission } from "@/lib/rbac";
 import { industryQueries, postsQueries } from "@/lib/server-queries";
+import { requireAdminPage } from "@/lib/server/require-admin-page";
 import { normalizeAdminPostListQuery, type PostType } from "@/modules/posts";
 
 type Props = { kind: PostType; searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
 /** 文章與實戰案例共用的後台列表；各自只列出該類型。 */
 export async function PostListPage({ kind, searchParams }: Props) {
-  const session = await getSession();
-  if (!session?.user?.email) redirect("/login");
-  if (!session.user.roleId) return <AdminAccessDenied />;
-  if (!sessionHasPermission(session, "posts:write")) return <AdminAccessDenied />;
+  const permissions = await requireAdminPage("posts:write");
+  if (!permissions) return <AdminAccessDenied />;
 
   const query = normalizeAdminPostListQuery((await searchParams) ?? {});
   const filters = { ...query, type: kind, industryId: kind === "CASE" ? query.industryId : undefined };
@@ -46,8 +42,8 @@ export async function PostListPage({ kind, searchParams }: Props) {
   return (
     <PostListClient
       kind={kind}
-      canViewAnalytics={sessionHasPermission(session, "analytics:view")}
-      canManageIndustries={kind === "CASE" && sessionHasPermission(session, "settings:manage")}
+      canViewAnalytics={permissions.includes("analytics:view")}
+      canManageIndustries={kind === "CASE" && permissions.includes("settings:manage")}
       posts={clientPosts}
       pagination={result.pagination}
       filters={filters}

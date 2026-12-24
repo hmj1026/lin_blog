@@ -1,7 +1,7 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
-import { postsQueries } from "@/lib/server-queries";
+import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { isReadablePost, isVisibleCategory, postsUseCases } from "@/modules/posts";
 import { getSession } from "@/lib/auth";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
@@ -23,6 +23,10 @@ export async function GET(_req: Request, context: Context) {
   // 未公開（含未到發布時間）的文章需具備後台讀取權限；失敗一律回 404（而非
   // requirePermission 的 401/403），避免揭露「此 ID 存在但你看不到」。
   if (denied && !isReadablePost(post, { allowDraft: false })) return jsonOk(null, { status: 404 });
+  // 案例頁關閉時訪客也讀不到案例
+  if (denied && post.type === "CASE" && (await siteSettingsQueries.getDefault())?.showCases === false) {
+    return jsonOk(null, { status: 404 });
+  }
 
   // 案例的內部資料只給具 posts:write 的後台；其他人只拿得到過濾後的 caseInfo
   const { caseData, ...publicPost } = post;

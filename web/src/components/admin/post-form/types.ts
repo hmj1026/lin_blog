@@ -1,5 +1,5 @@
 import type { CategoryPurpose, PostType } from "@/modules/posts";
-import type { CaseMetric } from "@/modules/posts/domain/case-study";
+import type { CaseMetric } from "@/modules/posts/client";
 
 export type PostStatus = "DRAFT" | "PUBLISHED" | "SCHEDULED";
 

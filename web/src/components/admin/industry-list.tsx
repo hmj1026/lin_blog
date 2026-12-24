@@ -1,6 +1,6 @@
 "use client";
 
-import { INDUSTRY_LIMITS, industryInputErrors, type IndustryInput } from "@/modules/posts/domain/industry";
+import { INDUSTRY_LIMITS, industryInputErrors, type IndustryInput } from "@/modules/posts/client";
 import { ManagedListClient, type ManagedField, type ManagedItem } from "./managed-list-client";
 import { RevisionHistory } from "./revision-history";
 

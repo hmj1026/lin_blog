@@ -25,6 +25,10 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
+vi.mock("@/lib/server/published-pages", () => ({
+  getPublishedPages: async () => ({ blog: true, about: false, cases: true, collaboration: false, contact: false }),
+}));
+
 vi.mock("next/headers", () => ({
   draftMode: vi.fn(),
   cookies: vi.fn(),

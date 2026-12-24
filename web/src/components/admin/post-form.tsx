@@ -27,7 +27,7 @@ import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import type { PostType, PostVersionSnapshot } from "@/modules/posts";
-import { findBrandNameMentions, type CaseMetric } from "@/modules/posts/domain/case-study";
+import { findBrandNameMentions, type CaseMetric } from "@/modules/posts/client";
 import { CaseFields, type IndustryOption } from "./post-form/case-fields";
 import { useStripSaveConfirmation } from "@/components/admin/use-strip-save-confirmation";
 import { useBrandMentionConfirmation } from "@/components/admin/use-brand-mention-confirmation";

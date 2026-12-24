@@ -7,8 +7,7 @@ vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("404"); },
   redirect: (path: string) => { throw new Error(`redirect:${path}`); },
 }));
-vi.mock("@/lib/auth", () => ({ getSession: async () => ({ user: { email: "a@b.c", roleId: "r1" } }) }));
-vi.mock("@/lib/rbac", () => ({ roleHasPermission: async () => state.allowed }));
+vi.mock("@/lib/server/require-admin-page", () => ({ requireAdminPage: async () => (state.allowed ? ["posts:write"] : null) }));
 vi.mock("@/components/admin/post-form", () => ({ AdminPostForm: () => null }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: {

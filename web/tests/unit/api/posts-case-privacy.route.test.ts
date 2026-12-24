@@ -7,7 +7,10 @@ vi.mock("@/lib/api-utils", async (original) => ({
   ...(await original<typeof import("@/lib/api-utils")>()),
   requirePermission: vi.fn(async () => (state.admin ? null : new Response(null, { status: 401 }))),
 }));
-vi.mock("@/lib/server-queries", () => ({ postsQueries: { getPostById: vi.fn(async () => state.post) } }));
+vi.mock("@/lib/server-queries", () => ({
+  postsQueries: { getPostById: vi.fn(async () => state.post) },
+  siteSettingsQueries: { getDefault: vi.fn(async () => null) },
+}));
 vi.mock("@/modules/posts", () => ({ isReadablePost: () => true, isVisibleCategory: () => true, postsUseCases: {} }));
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn(async () => null) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));

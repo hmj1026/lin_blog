@@ -12,6 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     return { title: "文章不存在" };
   }
   const settings = await siteSettingsQueries.getDefault();
+  if (post.type === "CASE" && settings?.showCases === false) return { title: "文章不存在" };
   const postView = toFrontendPost(post, settings);
 
   const siteName = siteDisplayName(settings?.siteName);

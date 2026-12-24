@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { CASE_BRAND_NAME_LIMIT, CASE_METRIC_LIMITS, type CaseMetric } from "@/modules/posts/domain/case-study";
+import { CASE_BRAND_NAME_LIMIT, CASE_METRIC_LIMITS, type CaseMetric } from "@/modules/posts/client";
 import { Field } from "./field";
 
 export type IndustryOption = { id: string; name: string };
