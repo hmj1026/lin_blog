@@ -11,7 +11,7 @@ import { categoryPath } from "@/lib/utils/url";
 export async function Navbar() {
   const [settings, categories] = await Promise.all([
     siteSettingsQueries.getDefault(),
-    postsQueries.listActiveCategories({ showInNav: true }),
+    postsQueries.listActiveCategories({ showInNav: true, visibleOnly: true }),
   ]);
 
   const navItems: NavItem[] = [{ href: "/", label: "首頁" }];

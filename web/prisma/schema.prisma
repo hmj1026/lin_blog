@@ -188,6 +188,7 @@ model Category {
 enum CategoryPurpose {
   PROFESSIONAL
   LIFE
+  HIDDEN
 }
 
 enum SiteLayout {

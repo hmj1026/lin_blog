@@ -12,7 +12,7 @@ import { RevisionHistory } from "@/components/admin/revision-history";
 import { AdminTable } from "@/components/admin/table";
 import type { CategoryPurpose } from "@/modules/posts";
 
-const purposeLabels = { PROFESSIONAL: "專業", LIFE: "生活" };
+const purposeLabels = { PROFESSIONAL: "專業", LIFE: "生活", HIDDEN: "隱藏" };
 
 /** 新增與編輯分類共用相同的用途選項。 */
 function PurposeSelect({ label, value, onChange }: {
@@ -255,7 +255,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           新增
         </Button>
       </section>
-      <p className="text-sm text-base-300">生活分類的文章只出現在編輯風首頁的「生活靈感」。</p>
+      <p className="text-sm text-base-300">生活分類的文章列在「/life」與編輯風首頁的「生活靈感」，不列在文章總覽。隱藏分類不對訪客顯示，其中的文章仍可閱讀。</p>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 admin-input" /></label>

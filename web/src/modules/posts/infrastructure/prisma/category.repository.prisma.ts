@@ -8,7 +8,11 @@ import { changingSlugs, claimSlug, recordSlugChange, redirectMergedSlugs, restor
 export const categoryRepositoryPrisma: CategoryRepository = {
   async listActive(params) {
     return prisma.category.findMany({
-      where: { deletedAt: null, showInNav: params?.showInNav ?? undefined, purpose: params?.purpose },
+      where: {
+        deletedAt: null,
+        showInNav: params?.showInNav ?? undefined,
+        purpose: params?.purpose ?? (params?.visibleOnly ? { not: "HIDDEN" } : undefined),
+      },
       orderBy: [{ navOrder: "asc" }, { name: "asc" }],
     });
   },

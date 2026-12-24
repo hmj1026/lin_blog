@@ -58,7 +58,7 @@ export async function loadSlugRedirectSources(): Promise<SlugRedirectSources> {
       select: { id: true, slug: true, type: true },
     }),
     prisma.post.findMany({ where: { deletedAt: null, slug: { in: postHistory.map((row) => row.slug) } }, select: { slug: true } }),
-    prisma.category.findMany(live),
+    prisma.category.findMany({ ...live, select: { ...live.select, purpose: true } }),
     prisma.tag.findMany(live),
   ]);
   return {

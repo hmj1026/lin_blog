@@ -1,5 +1,6 @@
 import { logger } from "@/lib/logger";
 import { contentPath, categoryPath, tagPath } from "@/lib/utils/url";
+import { isVisibleCategory, type CategoryPurpose } from "./category-purpose";
 import type { PostType } from "./post-type";
 
 export type SlugResource = "POST" | "CATEGORY" | "TAG";
@@ -10,7 +11,7 @@ export type SlugRedirectSources = {
   /** 舊代稱指向、且目前可公開的文章。 */
   posts: Array<{ id: string; slug: string; type: PostType }>;
   /** 使用中（未刪除）的分類與標籤。 */
-  categories: Array<{ id: string; slug: string; name: string }>;
+  categories: Array<{ id: string; slug: string; name: string; purpose: CategoryPurpose }>;
   tags: Array<{ id: string; slug: string; name: string }>;
   /** 舊代稱中，目前仍有未刪除文章使用的代稱（含草稿）。 */
   livePostSlugs: string[];
@@ -45,7 +46,7 @@ export function buildSlugRedirects({ history, posts, categories, tags, livePostS
       if (tag && !usedTagKeys.has(slug)) table.tag.set(slug, tagPath(tag.slug));
     } else {
       const category = categoryById.get(resourceId);
-      if (!category || usedCategorySlugs.has(slug)) continue;
+      if (!category || !isVisibleCategory(category) || usedCategorySlugs.has(slug)) continue;
       table.category.set(slug, categoryPath(category.slug));
       if (!usedCategoryNames.has(slug)) table.blog.set(slug, `/blog?category=${encodeURIComponent(category.slug)}`);
     }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PostCard } from "@/components/post-card";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { isVisibleCategory } from "@/modules/posts";
 
 // ISR：60 秒重新驗證快取
 export const revalidate = 60;
@@ -16,15 +17,21 @@ export async function generateStaticParams() {
   return [];
 }
 
+/** 隱藏分類對訪客視同不存在。 */
+async function findPublicCategory(slug: string) {
+  const category = await postsQueries.getCategoryBySlug(slug);
+  return category && isVisibleCategory(category) ? category : null;
+}
+
 export async function generateMetadata({ params }: CategoryPageProps) {
-  const category = await postsQueries.getCategoryBySlug(decodeURIComponent((await params).category));
+  const category = await findPublicCategory(decodeURIComponent((await params).category));
   return category ? { title: category.name } : {};
 }
 
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category } = await params;
   const decoded = decodeURIComponent(category);
-  const categoryRow = await postsQueries.getCategoryBySlug(decoded);
+  const categoryRow = await findPublicCategory(decoded);
   if (!categoryRow) return notFound();
 
   const filteredRaw = await postsQueries.listPublishedPosts({ categorySlug: decoded });

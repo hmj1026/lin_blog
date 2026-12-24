@@ -36,7 +36,7 @@ describe("舊代稱 migration", () => {
   it("可重複套用，且不改動既有資料", async () => {
     const category = await db.category.create({ data: { slug: "kept", name: "保留" } });
     await db.slugHistory.create({ data: { resourceType: "CATEGORY", slug: "older", resourceId: category.id } });
-    for (const name of ["20261225010000_add_slug_history"]) {
+    for (const name of ["20261225010000_add_slug_history", "20261225010100_add_hidden_category_purpose"]) {
       execFileSync("node_modules/.bin/prisma", ["db", "execute", "--url", resolveTestDatabaseUrl(), "--file", `prisma/migrations/${name}/migration.sql`]);
     }
     expect(await db.category.findUnique({ where: { id: category.id } })).toEqual(category);

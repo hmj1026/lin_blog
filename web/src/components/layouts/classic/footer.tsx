@@ -13,7 +13,7 @@ import { categoryPath } from "@/lib/utils/url";
 export async function Footer() {
   const [settings, categories] = await Promise.all([
     siteSettingsQueries.getDefault(),
-    postsQueries.listActiveCategories({ showInNav: true }),
+    postsQueries.listActiveCategories({ showInNav: true, visibleOnly: true }),
   ]);
 
   const siteName = siteDisplayName(settings?.siteName);

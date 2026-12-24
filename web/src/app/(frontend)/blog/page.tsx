@@ -29,7 +29,7 @@ async function readFilters(searchParams: BlogPageProps["searchParams"]) {
   const requested = params?.category || undefined;
   const activeTag = params?.tag || undefined;
   const currentPage = Math.max(1, Number(params?.page) || 1);
-  const categories = await postsQueries.listActiveCategories();
+  const categories = await postsQueries.listActiveCategories({ visibleOnly: true });
   const activeCategory = requested
     ? categories.find(({ slug }) => slug === requested) ?? categories.find(({ name }) => name === requested)
     : undefined;

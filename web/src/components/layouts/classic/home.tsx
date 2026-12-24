@@ -14,7 +14,7 @@ export async function ClassicHome() {
   const [featuredRaw, latestRaw, categories, settings] = await Promise.all([
     postsQueries.listPublishedPosts({ featured: true, take: 2 }),
     postsQueries.listPublishedPosts({ take: 6 }),
-    postsQueries.listActiveCategories({ showInNav: true }),
+    postsQueries.listActiveCategories({ showInNav: true, visibleOnly: true }),
     siteSettingsQueries.getOrCreateDefault(),
   ]);
 

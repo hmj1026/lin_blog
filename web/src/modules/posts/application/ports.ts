@@ -281,7 +281,8 @@ export interface PostVersionRepository {
 }
 
 export interface CategoryRepository {
-  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose }): Promise<CategoryRecord[]>;
+  /** `visibleOnly`：排除隱藏分類，公開畫面使用。 */
+  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;

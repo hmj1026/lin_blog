@@ -4,7 +4,7 @@ import { trimmedSlugSchema } from "./slug.schema";
 import { z } from "zod";
 
 export const categorySchema = z.object({
-  purpose: z.enum(CATEGORY_PURPOSES, "請選擇專業或生活").optional(),
+  purpose: z.enum(CATEGORY_PURPOSES, "請選擇專業、生活或隱藏").optional(),
   slug: trimmedSlugSchema,
   name: requiredText(1, "分類名稱不能為空"),
   showInNav: flag.optional(),

@@ -6,7 +6,7 @@ import { postsUseCases } from "@/modules/posts";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
-  const categories = await postsQueries.listActiveCategories();
+  const categories = await postsQueries.listActiveCategories({ visibleOnly: true });
   return jsonOk(categories);
 }
 

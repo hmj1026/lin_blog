@@ -1,6 +1,7 @@
 import { publicAuthor } from "./site-identity";
 import { contentPath } from "@/lib/utils/url";
 import type { PostRecord } from "@/modules/posts/application/ports";
+import { isVisibleCategory, type CategoryPurpose } from "@/modules/posts/domain/category-purpose";
 
 export type PostWithRelations = {
   type: PostRecord["type"];
@@ -18,7 +19,7 @@ export type PostWithRelations = {
   showRawHtmlToc?: boolean;
   publishedAt: Date | null;
   createdAt: Date;
-  categories: Array<{ name: string }>;
+  categories: Array<{ name: string; purpose?: CategoryPurpose }>;
   tags: Array<{ name: string }>;
   author: { name: string | null } | null;
 };
@@ -52,7 +53,7 @@ function formatDate(value: Date | null | undefined) {
 
 export function toFrontendPost(post: PostWithRelations, settings?: Parameters<typeof publicAuthor>[0]): FrontendPost {
   const tags = Array.from(new Set(post.tags.map((tag) => tag.name)));
-  const category = post.categories[0]?.name ?? "未分類";
+  const category = post.categories.find(isVisibleCategory)?.name ?? "未分類";
   const hero = post.coverImage ?? "/images/hero-community.svg";
 
   return {
@@ -85,7 +86,7 @@ export function toPostTile(post: Pick<PostWithRelations, "slug" | "type" | "titl
   return {
     href: contentPath(post.slug, post.type),
     title: post.title,
-    category: post.categories[0]?.name ?? null,
+    category: post.categories.find(isVisibleCategory)?.name ?? null,
     image: post.coverImage,
   };
 }
