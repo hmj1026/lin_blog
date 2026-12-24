@@ -10,6 +10,8 @@ import { RevisionHistory } from "@/components/admin/revision-history";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminTable } from "@/components/admin/table";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { SlugChangeNotice, TaxonomyUsage } from "@/components/admin/taxonomy-change";
+import { tagPath } from "@/lib/utils/url";
 
 type Row = {
   id: string;
@@ -28,6 +30,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
+  const [pendingSave, setPendingSave] = useState<Row | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"name-asc" | "usage-desc">("name-asc");
   const [showTrash, setShowTrash] = useState(false);
@@ -98,8 +101,18 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
     } catch (error: unknown) {
       setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
     } finally {
+      setPendingSave(null);
       setSaving(false);
     }
+  }
+
+  const savedSlug = (row: Row) => (savedRows.original(row.id)?.slug ?? row.slug).trim();
+
+  /** 改代稱會影響公開網址，先說明影響再儲存。 */
+  function requestSave(row: Row) {
+    const invalid = slugError(row.slug) || !row.name.trim();
+    if (!invalid && savedSlug(row) !== row.slug.trim()) setPendingSave(row);
+    else return update(row);
   }
 
   async function remove(id: string) {
@@ -244,7 +257,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                     <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>{row.mergedInto !== undefined ? "只復原項目" : "復原"}</Button>
                   </div> : <div className="grid w-52 gap-2">
                     <div className="flex gap-2">
-                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
+                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => requestSave(row)}>
                         儲存
                       </Button>
                       {savedRows.isChanged(row) ? <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${savedRows.original(row.id)?.name}`} onClick={() => unsaved.requestDiscard(() => discard(row))}>取消</Button> : null}
@@ -276,11 +289,31 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       <ConfirmationDialog
         open={pendingDelete !== null}
         title="確認刪除標籤"
-        description={`即將刪除標籤「${pendingDelete?.name ?? ""}」。既有文章不會被刪除，之後可從垃圾桶復原標籤與文章關聯。`}
+        description={pendingDelete ? (
+          <>
+            <span className="block">即將刪除標籤「{pendingDelete.name}」。</span>
+            <TaxonomyUsage postCount={pendingDelete.postCount} />
+            <span className="block">既有文章不會被刪除，之後可從垃圾桶復原標籤與文章關聯。</span>
+          </>
+        ) : ""}
         confirmLabel="確認刪除"
         pending={saving}
         onConfirm={() => pendingDelete && remove(pendingDelete.id)}
         onCancel={() => setPendingDelete(null)}
+      />
+      <ConfirmationDialog
+        open={pendingSave !== null}
+        title="確認儲存標籤"
+        description={pendingSave ? (
+          <>
+            <SlugChangeNotice from={tagPath(savedSlug(pendingSave))} to={tagPath(pendingSave.slug.trim())} />
+            <TaxonomyUsage postCount={pendingSave.postCount} />
+          </>
+        ) : ""}
+        confirmLabel="確認儲存"
+        pending={saving}
+        onConfirm={() => pendingSave && update(pendingSave)}
+        onCancel={() => setPendingSave(null)}
       />
       {unsaved.dialog}
       <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併標籤" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源標籤會移入垃圾桶，之後可在垃圾桶撤銷合併。` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
