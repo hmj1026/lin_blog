@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { TrackingGuard } from "@/components/tracking-guard";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { safeAdminPath } from "@/lib/utils/safe-admin-path";
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -15,7 +16,7 @@ function LoginForm() {
   // hydration gate：掛載完成前禁用送出，避免 onSubmit 尚未掛上時觸發原生表單送出
   const mounted = useHydrated();
 
-  const from = searchParams.get("from") ?? "/admin";
+  const from = safeAdminPath(searchParams.get("from"));
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

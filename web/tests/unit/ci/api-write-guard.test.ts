@@ -1,27 +1,16 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { API, PUBLIC_WRITES, ROUTE_FILES, SRC, WRITE_METHODS } from "./api-routes";
 
-const SRC = path.resolve(__dirname, "../../../src");
-const API = path.join(SRC, "app/api");
-const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-/** `handleTaxonomyPatch` 是 categories 與 tags 共用的 PATCH，本身另有一項檢查。 */
+/**
+ * 靜態檢查：寫入方法裡有沒有呼叫同源檢查。是否確實依結果拒絕由 `api-write-behavior.test.ts` 驗證。
+ * `handleTaxonomyPatch` 是 categories 與 tags 共用的 PATCH，本身另有一項檢查。
+ */
 const GUARDS = new Set(["requireAdminMutation", "requireSameOrigin", "guardedRoute", "handleTaxonomyPatch"]);
 
-/** 不需後台同源檢查的公開寫入端點；新增項目必須附理由。 */
-const PUBLIC_WRITES: Record<string, string> = {
-  "analytics/views/route.ts POST": "訪客瀏覽統計，不使用登入身分",
-  "auth/[...nextauth]/route.ts POST": "NextAuth 自行檢查 CSRF token",
-  "contact/route.ts POST": "訪客送出合作聯絡，以 CAPTCHA 與限流保護",
-  "cron/publish-scheduled/route.ts POST": "排程器以 CRON_SECRET 驗證，沒有 Origin",
-  "newsletter/confirm/route.ts POST": "訂閱者以信件內的憑證確認",
-  "newsletter/manage-request/route.ts POST": "訪客索取管理連結，以 CAPTCHA 與限流保護",
-  "newsletter/subscribe/route.ts POST": "訪客訂閱，以 CAPTCHA 與限流保護",
-  "newsletter/unsubscribe/route.ts POST": "郵件用戶端一鍵退訂，以憑證驗證",
-};
-
-const parse = (file: string) => ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+const parse = (file: string, text = readFileSync(file, "utf8")) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 
 function callsGuard(node: ts.Node): boolean {
   if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && GUARDS.has(node.expression.text)) return true;
@@ -45,13 +34,11 @@ function exportsOf(source: ts.SourceFile): [string, ts.Node | undefined][] {
   });
 }
 
-const unguarded = readdirSync(API, { recursive: true, encoding: "utf8" })
-  .filter((file) => path.basename(file) === "route.ts")
-  .flatMap((file) =>
-    exportsOf(parse(path.join(API, file)))
-      .filter(([method, body]) => WRITE_METHODS.has(method) && !(body && callsGuard(body)))
-      .map(([method]) => `${file.split(path.sep).join("/")} ${method}`),
-  );
+const unguarded = ROUTE_FILES.flatMap((file) =>
+  exportsOf(parse(path.join(API, file)))
+    .filter(([method, body]) => WRITE_METHODS.has(method) && !(body && callsGuard(body)))
+    .map(([method]) => `${file} ${method}`),
+);
 
 describe("API 寫入端點的同源檢查", () => {
   it("後台寫入端點使用 requireAdminMutation（或 requireSameOrigin、guardedRoute）", () => {
@@ -65,6 +52,16 @@ describe("API 寫入端點的同源檢查", () => {
 
   it("公開清單沒有多餘項目", () => {
     expect(Object.keys(PUBLIC_WRITES).filter((endpoint) => !unguarded.includes(endpoint))).toEqual([]);
+  });
+
+  it("註解與字串裡的呼叫不算通過", () => {
+    const source = parse("route.ts", `export async function POST() {
+      // await requireAdminMutation(request, "posts:write");
+      /* requireSameOrigin(request) */
+      return "guardedRoute()";
+    }`);
+
+    expect(callsGuard(exportsOf(source)[0]![1]!)).toBe(false);
   });
 
   it("共用的分類法 PATCH 使用 requireAdminMutation", () => {
