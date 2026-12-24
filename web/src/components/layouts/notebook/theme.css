@@ -116,7 +116,7 @@
 }
 
 /* 內頁寫死的黃色系深色文字與分類標籤改用版型色 */
-.dark [data-site-layout="notebook"] main :is(.dark\:text-amber-50, .dark\:text-amber-100) {
+.dark [data-site-layout="notebook"] main :is(.dark\:text-amber-50, .dark\:text-amber-100, .dark\:text-amber-200) {
   color: var(--color-primary);
 }
 
@@ -127,10 +127,6 @@
 [data-site-layout="notebook"] main .bg-orange-50 {
   border-color: var(--color-line);
   background-color: var(--color-neutral-100);
-}
-
-.dark [data-site-layout="notebook"] main .dark\:text-amber-200 {
-  color: var(--color-primary);
 }
 
 /* 深色模式的主要文字色很淺，以它為底的按鈕改用深色字（例如找不到頁面） */
