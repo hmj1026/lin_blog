@@ -90,7 +90,7 @@
   background-color: var(--color-card);
 }
 
-[data-site-layout="notebook"] main :is(.rounded-3xl, .rounded-2xl, .rounded-xl) {
+[data-site-layout="notebook"] :is(main, footer) :is(.rounded-3xl, .rounded-2xl, .rounded-xl) {
   border-radius: 4px;
 }
 
@@ -99,12 +99,12 @@
 }
 
 /* 表單與按鈕 */
-[data-site-layout="notebook"] main :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+[data-site-layout="notebook"] :is(main, footer) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   border-radius: 3px;
   background-color: var(--color-card);
 }
 
-[data-site-layout="notebook"] main button[type="submit"] {
+[data-site-layout="notebook"] :is(main, footer) button[type="submit"] {
   border-radius: 2px;
   background-color: var(--color-brand-bg);
   color: #fff;
@@ -113,6 +113,29 @@
 [data-site-layout="notebook"] :focus-visible {
   outline: 2px solid var(--color-purple);
   outline-offset: 2px;
+}
+
+/* 內頁寫死的黃色系深色文字與分類標籤改用版型色 */
+.dark [data-site-layout="notebook"] main :is(.dark\:text-amber-50, .dark\:text-amber-100) {
+  color: var(--color-primary);
+}
+
+.dark [data-site-layout="notebook"] main .dark\:text-amber-200\/60 {
+  color: var(--color-text-muted);
+}
+
+[data-site-layout="notebook"] main .bg-orange-50 {
+  border-color: var(--color-line);
+  background-color: var(--color-neutral-100);
+}
+
+.dark [data-site-layout="notebook"] main .dark\:text-amber-200 {
+  color: var(--color-primary);
+}
+
+/* 深色模式的主要文字色很淺，以它為底的按鈕改用深色字（例如找不到頁面） */
+.dark [data-site-layout="notebook"] main .bg-primary.text-white {
+  color: var(--color-bg);
 }
 
 /* 深色模式的強調色較淺，白字底色改用按鈕色 */

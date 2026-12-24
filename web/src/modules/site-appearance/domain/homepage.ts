@@ -18,7 +18,7 @@ export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
   excludeFeatured?: true;
 }> = {
   hero: { sticker: true, description: true, image: true, links: 1 },
-  featured: { sticker: true, description: true, posts: true },
+  featured: { sticker: true, description: true, links: 1, posts: true },
   topics: { categories: true },
   latest: { sticker: true, links: 1, count: true, categories: true, excludeFeatured: true },
   about: { description: true, image: true, links: 2 },

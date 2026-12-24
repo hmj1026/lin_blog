@@ -26,6 +26,16 @@ function Sticker({ text, className = "" }: { text: string; className?: string })
   return text ? <p className={`notebook-sticker ${className}`}>{text}</p> : null;
 }
 
+/** 把貼紙貼在卡片左上角；放在連結外，不會成為連結名稱的一部分。 */
+function Stickered({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <div className="relative min-w-0">
+      {children}
+      <Sticker text={text} className="pointer-events-none absolute left-5 top-5 max-w-[80%]" />
+    </div>
+  );
+}
+
 /** 沒有封面時不呼叫，卡片改以文字呈現，不留空白圖框。 */
 function Cover({ post, sizes, className }: { post: PostTile & { image: string }; sizes: string; className: string }) {
   return (
@@ -89,15 +99,16 @@ function Hero({ section }: { section: HomeSectionView }) {
               <Arrow />
             </TextLink>
           ))}
-          <Sticker text={sticker} />
+          {!image && <Sticker text={sticker} />}
         </div>
         {image && (
-          <div className="order-first mx-auto w-full max-w-sm px-3 pt-3 md:order-none">
+          <div className="relative order-first mx-auto w-full max-w-sm px-3 pt-3 md:order-none">
             <div className="notebook-photo notebook-tape">
               <div className="relative aspect-[4/3]">
                 <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 400px, 90vw" className="object-cover" preload />
               </div>
             </div>
+            <Sticker text={sticker} className="absolute -bottom-3 right-0 max-w-[80%]" />
           </div>
         )}
       </div>
@@ -110,12 +121,13 @@ function Featured({ section }: { section: HomeSectionView }) {
   const [first, ...rest] = section.posts;
   return (
     <Section section={section}>
-      <Sticker text={section.sticker} className="mb-3" />
       <div className={`grid gap-4 ${rest.length ? "md:grid-cols-[1.2fr_0.8fr]" : ""}`}>
-        <Link href={first.href as never} className={`${CARD} flex flex-col justify-end bg-[var(--notebook-mint)]`}>
-          {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 600px, 100vw" className="aspect-[16/9] w-full" />}
-          <CardText post={first} className="p-5" titleClass="text-xl lg:text-2xl" />
-        </Link>
+        <Stickered text={section.sticker}>
+          <Link href={first.href as never} className={`${CARD} flex h-full flex-col justify-end bg-[var(--notebook-mint)]`}>
+            {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 600px, 100vw" className="aspect-[16/9] w-full" />}
+            <CardText post={first} className={`p-5 ${section.sticker && !first.image ? "pt-14" : ""}`} titleClass="text-xl lg:text-2xl" />
+          </Link>
+        </Stickered>
         {rest.length > 0 && (
           <ul className="grid gap-3">
             {rest.map((post) => (
@@ -153,11 +165,12 @@ function Latest({ section }: { section: HomeSectionView }) {
   const cover = hasCover(first);
   return (
     <Section section={section} className="bg-base-50">
-      <Sticker text={section.sticker} className="mb-3" />
-      <Link href={first.href as never} className={`${CARD} bg-surface p-3 ${cover ? "grid items-center gap-4 md:grid-cols-2 md:gap-6" : ""}`}>
-        {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 500px, 100vw" className="aspect-[16/10] w-full" />}
-        <CardText post={first} className="p-2" titleClass="text-xl lg:text-2xl" />
-      </Link>
+      <Stickered text={section.sticker}>
+        <Link href={first.href as never} className={`${CARD} bg-surface p-3 ${cover ? "grid items-center gap-4 md:grid-cols-2 md:gap-6" : ""}`}>
+          {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 500px, 100vw" className="aspect-[16/10] w-full" />}
+          <CardText post={first} className={`p-2 ${section.sticker && !cover ? "pt-12" : ""}`} titleClass="text-xl lg:text-2xl" />
+        </Link>
+      </Stickered>
       {rest.length > 0 && (
         <ul className="mt-3 grid gap-x-6 md:grid-cols-2">
           {rest.map((post) => (

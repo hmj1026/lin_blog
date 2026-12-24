@@ -363,6 +363,15 @@ describe("首頁草稿編輯", () => {
       expect(bodyOf(send, 0).content.sections[3].sticker).toBe("剛出爐");
     });
 
+    it("精選區可設定連結", async () => {
+      const send = server(saved(1));
+      setup();
+      fireEvent.change(region("編輯精選").getByLabelText("文字"), { target: { value: "逛逛文章" } });
+      fireEvent.change(region("編輯精選").getByLabelText("網址"), { target: { value: "/blog" } });
+      await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+      expect(bodyOf(send, 0).content.sections[1].links).toEqual([{ label: "逛逛文章", href: "/blog" }]);
+    });
+
     it("排除精選預設勾選，可關閉", async () => {
       const send = server(saved(1));
       const user = setup();
@@ -422,7 +431,7 @@ describe("首頁草稿編輯", () => {
   it("只在同列網址有內容時要求連結文字", async () => {
     server(saved(1), saved(2));
     const user = setup();
-    const label = screen.getAllByLabelText("文字")[3];
+    const label = screen.getAllByLabelText("文字")[4];
     await user.clear(label);
     expect(label).toBeRequired();
     expect(label).toBeInvalid();

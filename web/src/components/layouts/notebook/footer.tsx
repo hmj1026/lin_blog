@@ -30,11 +30,13 @@ export async function NotebookFooter() {
         <FooterNewsletterSlot><NewsletterAcquisition compact /></FooterNewsletterSlot>
       </div>
       <div className="dark">
-        <div className="mx-auto flex w-full max-w-[1128px] flex-wrap items-center gap-x-6 gap-y-2 border-t border-line px-6 py-4 text-xs text-base-300">
-          <span suppressHydrationWarning>
-            © {new Date().getFullYear()} {siteName}{copyright && `｜${copyright}`}
-          </span>
-          <Link href="/privacy" className="underline underline-offset-4">隱私權說明</Link>
+        <div className="mx-auto w-full max-w-[1128px] px-6">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line py-4 text-xs text-base-300">
+            <span suppressHydrationWarning>
+              © {new Date().getFullYear()} {siteName}{copyright && `｜${copyright}`}
+            </span>
+            <Link href="/privacy" className="underline underline-offset-4">隱私權說明</Link>
+          </div>
         </div>
       </div>
     </footer>
