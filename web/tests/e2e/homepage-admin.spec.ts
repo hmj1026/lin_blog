@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { loginAsAdmin } from "./helpers/auth";
+import { discardHomepageDraft } from "./helpers/page-drafts";
 
 test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async ({ page }) => {
   await loginAsAdmin(page);
@@ -23,7 +24,6 @@ test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async
     await expect(title).toHaveValue("鍵盤排序測試");
   } finally {
     // 草稿不影響公開內容，捨棄即可還原
-    const draft = (await (await page.request.get("/api/page-drafts/homepage")).json()).data;
-    if (draft) await page.request.delete("/api/page-drafts/homepage", { data: { revision: draft.revision } });
+    await discardHomepageDraft(page);
   }
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { discardHomepageDraft } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 // 兩則測試改同一份首頁草稿與公開內容，依序執行
@@ -14,19 +15,18 @@ async function openEditor(page: Page) {
   return title;
 }
 
-/** 前一次執行中斷時可能留下草稿。 */
-async function discardLeftover(page: Page) {
-  const response = await page.request.get("/api/page-drafts/homepage");
-  const draft = (await response.json()).data;
-  if (draft) await page.request.delete("/api/page-drafts/homepage", { data: { revision: draft.revision } });
+/** 先清掉遺留的草稿，再以沒有草稿的狀態開啟。 */
+async function openCleanEditor(page: Page) {
+  await openEditor(page);
+  await discardHomepageDraft(page);
+  return openEditor(page);
 }
 
 test("首頁草稿：編輯、預覽、發布、還原", async ({ page, browser }) => {
   test.setTimeout(180_000);
-  await discardLeftover(page);
   const marker = `草稿驗證 ${Date.now()}`;
   const visitor = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
-  const title = await openEditor(page);
+  const title = await openCleanEditor(page);
   const before = await title.inputValue();
   const preview = page.frameLocator("iframe[title='草稿預覽']");
 
@@ -78,8 +78,7 @@ test("首頁草稿：編輯、預覽、發布、還原", async ({ page, browser 
 
 test("捨棄草稿回到公開內容", async ({ page }) => {
   test.setTimeout(90_000);
-  await discardLeftover(page);
-  const title = await openEditor(page);
+  const title = await openCleanEditor(page);
   const before = await title.inputValue();
 
   await title.fill(`捨棄驗證 ${Date.now()}`);
