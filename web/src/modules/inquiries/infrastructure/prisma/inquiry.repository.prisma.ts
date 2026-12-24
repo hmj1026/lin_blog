@@ -1,0 +1,109 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import type { InquiryFilter, InquiryRecord, InquiryRepository } from "../../application/ports";
+
+const select = {
+  id: true, submissionId: true, typeId: true, typeName: true, name: true, email: true, message: true, note: true,
+  status: true, consentVersion: true, notifyStatus: true, createdAt: true, expiresAt: true, deletedAt: true,
+} satisfies Prisma.ContactInquirySelect;
+
+const newestFirst: Prisma.ContactInquiryOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
+const RETENTION_STATE_ID = "default";
+
+/** 到期資料一律排除，不論是否已刪除或封存。 */
+function toWhere({ now, status, typeId, deleted }: InquiryFilter): Prisma.ContactInquiryWhereInput {
+  return { expiresAt: { gt: now }, deletedAt: deleted ? { not: null } : null, status, typeId };
+}
+
+export const inquiryRepositoryPrisma: InquiryRepository = {
+  async existsSubmission(submissionId) {
+    return (await prisma.contactInquiry.count({ where: { submissionId } })) > 0;
+  },
+
+  async create(input) {
+    try {
+      const { id } = await prisma.contactInquiry.create({ data: input, select: { id: true } });
+      return { status: "created", id };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { status: "duplicate" };
+      throw error;
+    }
+  },
+
+  async list(filter, page) {
+    const where = toWhere(filter);
+    const [items, total] = await Promise.all([
+      prisma.contactInquiry.findMany({ where, select, orderBy: newestFirst, ...page }),
+      prisma.contactInquiry.count({ where }),
+    ]);
+    return { items, total };
+  },
+
+  findById(id, now) {
+    return prisma.contactInquiry.findFirst({ where: { id, expiresAt: { gt: now } }, select });
+  },
+
+  async update(id, now, data) {
+    const { count } = await prisma.contactInquiry.updateMany({ where: { id, deletedAt: null, expiresAt: { gt: now } }, data });
+    return count > 0;
+  },
+
+  async softDelete(id, now) {
+    // 狀態條件與更新同一句，避免刪除與封存同時發生
+    const { count } = await prisma.contactInquiry.updateMany({
+      where: { id, deletedAt: null, status: { not: "ARCHIVED" }, expiresAt: { gt: now } },
+      data: { deletedAt: now },
+    });
+    return count > 0;
+  },
+
+  async restore(id, now) {
+    const { count } = await prisma.contactInquiry.updateMany({
+      where: { id, deletedAt: { not: null }, expiresAt: { gt: now } },
+      data: { deletedAt: null },
+    });
+    return count > 0;
+  },
+
+  async latestUnread(now, take) {
+    const where = toWhere({ now, status: "UNREAD" });
+    const [items, total] = await Promise.all([
+      prisma.contactInquiry.findMany({ where, select, orderBy: newestFirst, take }),
+      prisma.contactInquiry.count({ where }),
+    ]);
+    return { items, total };
+  },
+
+  listBatch(filter, after: InquiryRecord | null, take) {
+    const cursor: Prisma.ContactInquiryWhereInput = after
+      ? { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] }
+      : {};
+    return prisma.contactInquiry.findMany({ where: { ...toWhere(filter), ...cursor }, select, orderBy: newestFirst, take });
+  },
+
+  count(filter) {
+    return prisma.contactInquiry.count({ where: toWhere(filter) });
+  },
+
+  async setNotifyStatus(id, notifyStatus) {
+    // updateMany：寄送期間資料被清除時不視為錯誤
+    await prisma.contactInquiry.updateMany({ where: { id }, data: { notifyStatus } });
+  },
+
+  async purgeExpired(now) {
+    const [{ count }] = await prisma.$transaction([
+      prisma.contactInquiry.deleteMany({ where: { expiresAt: { lte: now } } }),
+      prisma.inquiryRetentionState.upsert({
+        where: { id: RETENTION_STATE_ID },
+        create: { id: RETENTION_STATE_ID, lastPurgedAt: now },
+        update: { lastPurgedAt: now },
+      }),
+    ]);
+    return count;
+  },
+
+  async lastPurgedAt() {
+    const state = await prisma.inquiryRetentionState.findUnique({ where: { id: RETENTION_STATE_ID } });
+    return state?.lastPurgedAt ?? null;
+  },
+};
