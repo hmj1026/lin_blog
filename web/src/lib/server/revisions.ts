@@ -3,7 +3,7 @@ import "server-only";
 import { requirePermission } from "@/lib/api-utils";
 import { badRequest, conflict, notFoundError } from "@/lib/errors";
 import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
-import { postsUseCases } from "@/modules/posts";
+import { industriesUseCases, postsUseCases } from "@/modules/posts";
 import { changedFields, revisionsUseCases, toSnapshot, type RevisionContext, type RevisionResource, type Snapshot } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -61,6 +61,11 @@ const HANDLERS: Record<RevisionResource, Handler> = {
     permission: "tags:manage", audit: "tag", affectsPublic: true,
     current: async (id) => (await postsUseCases.listAllTags()).find((item) => item.id === id && !item.deletedAt),
     update: postsUseCases.updateTag,
+  },
+  industry: {
+    permission: "settings:manage", audit: "industry", affectsPublic: true,
+    current: async (id) => (await industriesUseCases.list()).find((item) => item.id === id && !item.deletedAt),
+    update: industriesUseCases.update,
   },
   role: {
     permission: "roles:manage", audit: "role", affectsPublic: false,

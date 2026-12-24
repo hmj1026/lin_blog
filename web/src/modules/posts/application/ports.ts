@@ -1,6 +1,7 @@
 import type { RevisionContext } from "@/modules/revisions";
 import type { CategoryPurpose, PostStatus, PostType } from "../domain";
 import type { CaseMetric, PublicCaseInfo } from "../domain/case-study";
+import type { IndustryInput } from "../domain/industry";
 import type { PostVersionSnapshot } from "../domain/post-version";
 
 export type PostAuthorRecord = {
@@ -331,6 +332,27 @@ export interface PostVersionRepository {
     showRawHtmlToc?: boolean;
     editorId?: string | null;
   }): Promise<{ id: string }>;
+}
+
+export type IndustryRecord = {
+  id: string;
+  slug: string;
+  name: string;
+  enabled: boolean;
+  deletedAt: Date | null;
+  /** 未刪除的案例數，含草稿。 */
+  caseCount: number;
+};
+
+export type SaveIndustryResult = { status: "saved"; record: IndustryRecord } | { status: "duplicate" } | { status: "missing" };
+
+export interface IndustryRepository {
+  list(): Promise<IndustryRecord[]>;
+  create(data: IndustryInput): Promise<SaveIndustryResult>;
+  update(id: string, data: IndustryInput, revision: RevisionContext): Promise<SaveIndustryResult>;
+  /** 軟刪除或還原；狀態沒有改變時回傳 false。 */
+  setDeleted(id: string, deletedAt: Date | null): Promise<boolean>;
+  reorder(ids: string[]): Promise<void>;
 }
 
 export interface CategoryRepository {

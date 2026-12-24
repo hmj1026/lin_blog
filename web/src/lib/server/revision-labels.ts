@@ -19,7 +19,7 @@ export const REVISION_FIELD_LABELS: Record<string, string> = {
   aboutTitle: "標題", aboutContent: "內容", aboutAllowRawHtml: "原始 HTML 模式", aboutShowRawHtmlToc: "顯示系統目錄",
   title: "標題", content: "內容", allowRawHtml: "原始 HTML 模式", showRawHtmlToc: "顯示系統目錄",
   seoTitle: "SEO 標題", seoDescription: "SEO 說明", published: "發布此頁",
-  slug: "網址代稱", name: "名稱", showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",
+  slug: "網址代稱", name: "名稱", enabled: "啟用",showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",
   key: "識別鍵", permissionKeys: "權限", email: "Email", roleId: "角色",
 };
 

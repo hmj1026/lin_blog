@@ -26,8 +26,11 @@ import { contentPath } from "@/lib/utils/url";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
-import type { PostVersionSnapshot } from "@/modules/posts";
+import type { PostType, PostVersionSnapshot } from "@/modules/posts";
+import { findBrandNameMentions, type CaseMetric } from "@/modules/posts/domain/case-study";
+import { CaseFields, type IndustryOption } from "./post-form/case-fields";
 import { useStripSaveConfirmation } from "@/components/admin/use-strip-save-confirmation";
+import { useBrandMentionConfirmation } from "@/components/admin/use-brand-mention-confirmation";
 import { type FieldError, type PostField, fieldElementId } from "./post-form/field-error";
 
 type VersionDetail = {
@@ -48,10 +51,19 @@ type Props = {
   initial: PostFormData;
   categories: CategoryOption[];
   tags: TagOption[];
+  industries?: IndustryOption[];
+  /** 排程時間到了卻沒有發布的原因。 */
+  publishBlockedReason?: string | null;
 };
 
-export function AdminPostForm({ mode, postId, initial, categories, tags }: Props) {
+export function AdminPostForm({ mode, postId, initial, categories, tags, industries = [], publishBlockedReason }: Props) {
   const router = useRouter();
+  const [industryId, setIndustryId] = useState(initial.industryId ?? "");
+  const [metrics, setMetrics] = useState<CaseMetric[]>(initial.metrics ?? []);
+  const [brandName, setBrandName] = useState(initial.brandName ?? "");
+  const [brandPublic, setBrandPublic] = useState(initial.brandPublic ?? false);
+  const [pendingType, setPendingType] = useState<PostType | null>(null);
+  const brandWarning = useBrandMentionConfirmation();
 
   // 表單狀態
   const [slug, setSlug] = useState(initial.slug);
@@ -136,6 +148,10 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       seoTitle,
       seoDescription,
       ogImage,
+      industryId,
+      metrics,
+      brandName,
+      brandPublic,
     });
   }
   const savedSnapshotRef = useRef(buildSnapshot());
@@ -166,6 +182,10 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     seoTitle,
     seoDescription,
     ogImage,
+    industryId,
+    metrics,
+    brandName,
+    brandPublic,
   ]);
 
   const unsaved = useUnsavedChanges(dirty);
@@ -257,6 +277,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       if (!(await stripConfirmation.ask())) return false;
     }
 
+    // 只提醒、不阻擋：內容中的客戶名稱由編輯者判斷
+    if (kind === "manual" && type === "CASE" && status !== "DRAFT" && !brandPublic) {
+      const places = findBrandNameMentions(brandName, { title, excerpt, content, seoTitle, seoDescription });
+      if (places.length && !(await brandWarning.ask(places))) return false;
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -278,6 +304,11 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         seoTitle: seoTitle.trim() ? seoTitle.trim() : null,
         seoDescription: seoDescription.trim() ? seoDescription.trim() : null,
         ogImage: ogImage.trim() ? ogImage.trim() : null,
+        // 文章也一併帶上，切換類型不遺失已填資料
+        industryId: industryId || null,
+        metrics,
+        brandName: brandName.trim() || null,
+        brandPublic,
         // edit 模式帶上樂觀鎖 token；create 模式為 null（後端視為未提供）。
         updatedAt: expectedUpdatedAtRef.current,
       };
@@ -354,12 +385,21 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     // performSave/buildSnapshot intentionally use the current render snapshot.
     // autoSaveRetryNonce 讓失敗後（表單欄位未變、saving 因批次淨值不變）仍能重新觸發此 effect 排程重試。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
+  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage, industryId, metrics, brandName, brandPublic]);
+
+  const listPath = type === "CASE" ? "/admin/cases" : "/admin/posts";
+  const noun = type === "CASE" ? "案例" : "文章";
+
+  /** 既有內容換類型會改變網址與顯示位置，先說明。 */
+  function handleTypeChange(next: PostType) {
+    if (mode === "edit" && next !== type) setPendingType(next);
+    else setType(next);
+  }
 
   async function submit() {
     const success = await performSave();
     if (success) {
-      router.push("/admin/posts");
+      router.push(listPath as never);
       router.refresh();
     }
   }
@@ -495,14 +535,19 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   return (
     <div className="space-y-4">
       <ActionBar
-        title={mode === "create" ? "新增文章" : "編輯文章"}
+        title={`${mode === "create" ? "新增" : "編輯"}${noun}`}
+        listPath={listPath}
         showPreviewButton={mode === "edit" && Boolean(slug.trim())}
         onPreviewClick={handlePreviewClick}
         message={message}
         saving={saving}
         onSubmit={submit}
-        onBackClick={dirty ? () => unsaved.requestLeave("/admin/posts") : undefined}
+        onBackClick={dirty ? () => unsaved.requestLeave(listPath) : undefined}
       />
+
+      {publishBlockedReason
+        ? <p className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning">排程未發布：{publishBlockedReason}</p>
+        : null}
 
       {validationSummary ? <div role="alert" tabIndex={-1} className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">{validationSummary}</div> : null}
       {conflict ? (
@@ -539,6 +584,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
                           {" · "}分類：{versionDetail.snapshot.categories.map(({ name }) => name).join("、") || "無"} · 標籤：{versionDetail.snapshot.tags.map(({ name }) => name).join("、") || "無"}
                         </p>
                       ) : <p>此版本沒有保存封面、閱讀時間、精選、SEO、分類與標籤，還原時維持目前內容。</p>}
+                      {versionDetail.snapshot?.metrics ? (
+                        <p>
+                          產業：{versionDetail.snapshot.industry?.name ?? "無"} · 成果指標：{versionDetail.snapshot.metrics.map((metric) => `${metric.name} ${metric.value}（${metric.public ? "公開" : "不公開"}）`).join("、") || "無"}
+                          {" · "}品牌名稱：{versionDetail.snapshot.brandName ? `${versionDetail.snapshot.brandName}（${versionDetail.snapshot.brandPublic ? "公開" : "不公開"}）` : "無"}
+                        </p>
+                      ) : null}
                       <p className="text-primary">{versionDetail.excerpt}</p>
                       <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-base-100 p-2">{versionDetail.content}</pre>
                     </div>
@@ -575,6 +626,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
 
       {/* 表單 */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        {/* 外層固定存在：切換類型時編輯器不重新掛載 */}
+        <div className="min-w-0 space-y-6">
         <AuthoringPanel
           title={title}
           onTitleChange={handleTitleChange}
@@ -600,9 +653,25 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
             </p>
           ) : null}
         />
+        {type === "CASE" ? (
+          <CaseFields
+            industries={industries}
+            industryId={industryId}
+            onIndustryChange={setIndustryId}
+            metrics={metrics}
+            onMetricsChange={setMetrics}
+            brandName={brandName}
+            onBrandNameChange={setBrandName}
+            brandPublic={brandPublic}
+            onBrandPublicChange={setBrandPublic}
+            title={title}
+            excerpt={excerpt}
+          />
+        ) : null}
+        </div>
         <SettingsPanel
           type={type}
-          onTypeChange={setType}
+          onTypeChange={handleTypeChange}
           status={status}
           onStatusChange={handleStatusChange}
           publishedAt={publishedAt}
@@ -641,6 +710,13 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       {/* 預覽 Modal */}
       {previewOpen && <PreviewModal slug={slug} onClose={() => setPreviewOpen(false)} />}
       {stripConfirmation.dialog}
+      {brandWarning.dialog}
+      <ConfirmationDialog open={pendingType !== null} title="轉換內容類型？" confirmLabel="確認轉換"
+        description={pendingType
+          ? `儲存後公開網址由 ${contentPath(initial.slug, type)} 改為 ${contentPath(initial.slug, pendingType)}，顯示位置改到${pendingType === "CASE" ? "實戰案例頁，不再出現在文章列表、分類、標籤與 RSS" : "文章列表、分類、標籤與 RSS"}。已填的資料會保留。`
+          : ""}
+        onConfirm={() => { if (pendingType) setType(pendingType); setPendingType(null); }}
+        onCancel={() => setPendingType(null)} />
       {unsaved.dialog}
       <AdminDialog open={skippedRelations !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
         actions={<div className="mt-6 flex justify-end"><Button type="button" onClick={unsaved.reloadDiscardingChanges}>重新載入文章</Button></div>}>

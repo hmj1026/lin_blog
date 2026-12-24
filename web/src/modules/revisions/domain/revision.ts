@@ -23,6 +23,7 @@ export const REVISION_FIELDS = {
   collaboration: ["title", "content", "allowRawHtml", "showRawHtmlToc", "seoTitle", "seoDescription", "published"],
   category: ["slug", "name", "showInNav", "navOrder", "purpose"],
   tag: ["slug", "name"],
+  industry: ["slug", "name", "enabled"],
   role: ["key", "name", "permissionKeys"],
   user: ["email", "name", "roleId"],
 } as const satisfies Record<string, readonly string[]>;

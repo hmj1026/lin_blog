@@ -11,6 +11,7 @@ type ActionBarProps = {
   saving: boolean;
   onSubmit: () => void;
   onBackClick?: () => void;
+  listPath?: string;
 };
 
 /**
@@ -25,6 +26,7 @@ export function ActionBar({
   saving,
   onSubmit,
   onBackClick,
+  listPath = "/admin/posts",
 }: ActionBarProps) {
   return (
     <div
@@ -49,7 +51,7 @@ export function ActionBar({
           {message}
         </div>
         <Link
-          href="/admin/posts"
+          href={listPath as never}
           className="text-sm font-semibold text-accent-600"
           onClick={onBackClick ? (event) => { event.preventDefault(); onBackClick(); } : undefined}
         >
