@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { postsUseCases } from "@/modules/posts";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
 const prisma = createTestPrismaClient();
@@ -39,6 +40,15 @@ describe("實戰案例資料遷移（資料庫）", () => {
       expect(metrics).toHaveLength(3);
       expect(metrics.every((metric) => metric.public === false && metric.period === "待確認")).toBe(true);
     }
+  });
+
+  it("訪客在列表、範例網址、產業篩選與網站地圖看不到範例", async () => {
+    await seed();
+
+    expect((await postsUseCases.listPublishedPostsPaginated({ page: 1, pageSize: 10, type: "CASE" })).pagination.total).toBe(0);
+    expect(await postsUseCases.getReadablePostBySlug({ slug: "sample-case-medical", allowDraft: false })).toBeNull();
+    expect(await postsUseCases.listPublicIndustries()).toEqual([]);
+    expect(await postsUseCases.listPublishedForSitemap()).toEqual([]);
   });
 
   it("同名或同代稱的產業與標籤跳過，範例改連到同名產業", async () => {

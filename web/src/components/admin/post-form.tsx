@@ -628,46 +628,46 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* 外層固定存在：切換類型時編輯器不重新掛載 */}
         <div className="min-w-0 space-y-6">
-        <AuthoringPanel
-          title={title}
-          onTitleChange={handleTitleChange}
-          slug={slug}
-          onSlugChange={handleSlugChange}
-          excerpt={excerpt}
-          onExcerptChange={handleExcerptChange}
-          authoringMode={authoringMode}
-          onModeChange={switchMode}
-          pendingSwitchTarget={pendingSwitchTarget}
-          onConfirmPendingSwitch={confirmPendingSwitch}
-          onCancelPendingSwitch={cancelPendingSwitch}
-          content={content}
-          onContentChange={handleContentChange}
-          allowRawHtml={allowRawHtml}
-          showRawHtmlToc={showRawHtmlToc}
-          onShowRawHtmlTocChange={setShowRawHtmlToc}
-          showRichHtmlWarning={showRichHtmlWarning}
-          fieldError={fieldError}
-          slugNotice={publicUrl && status === "PUBLISHED" && slug.trim() && slug.trim() !== publicUrl.slug ? (
-            <p role="status" data-testid="slug-change-notice" className="text-sm text-primary">
-              <SlugChangeNotice from={contentPath(publicUrl.slug, publicUrl.type)} to={contentPath(slug.trim(), type)} />
-            </p>
-          ) : null}
-        />
-        {type === "CASE" ? (
-          <CaseFields
-            industries={industries}
-            industryId={industryId}
-            onIndustryChange={setIndustryId}
-            metrics={metrics}
-            onMetricsChange={setMetrics}
-            brandName={brandName}
-            onBrandNameChange={setBrandName}
-            brandPublic={brandPublic}
-            onBrandPublicChange={setBrandPublic}
+          <AuthoringPanel
             title={title}
+            onTitleChange={handleTitleChange}
+            slug={slug}
+            onSlugChange={handleSlugChange}
             excerpt={excerpt}
+            onExcerptChange={handleExcerptChange}
+            authoringMode={authoringMode}
+            onModeChange={switchMode}
+            pendingSwitchTarget={pendingSwitchTarget}
+            onConfirmPendingSwitch={confirmPendingSwitch}
+            onCancelPendingSwitch={cancelPendingSwitch}
+            content={content}
+            onContentChange={handleContentChange}
+            allowRawHtml={allowRawHtml}
+            showRawHtmlToc={showRawHtmlToc}
+            onShowRawHtmlTocChange={setShowRawHtmlToc}
+            showRichHtmlWarning={showRichHtmlWarning}
+            fieldError={fieldError}
+            slugNotice={publicUrl && status === "PUBLISHED" && slug.trim() && slug.trim() !== publicUrl.slug ? (
+              <p role="status" data-testid="slug-change-notice" className="text-sm text-primary">
+                <SlugChangeNotice from={contentPath(publicUrl.slug, publicUrl.type)} to={contentPath(slug.trim(), type)} />
+              </p>
+            ) : null}
           />
-        ) : null}
+          {type === "CASE" ? (
+            <CaseFields
+              industries={industries}
+              industryId={industryId}
+              onIndustryChange={setIndustryId}
+              metrics={metrics}
+              onMetricsChange={setMetrics}
+              brandName={brandName}
+              onBrandNameChange={setBrandName}
+              brandPublic={brandPublic}
+              onBrandPublicChange={setBrandPublic}
+              title={title}
+              excerpt={excerpt}
+            />
+          ) : null}
         </div>
         <SettingsPanel
           type={type}

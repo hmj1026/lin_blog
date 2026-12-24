@@ -50,6 +50,8 @@ describe("單篇發布", () => {
     await db.industry.update({ where: { id: industryId }, data: { enabled: false } });
 
     await expect(postsUseCases.createPost(input({ slug: "another" }))).rejects.toThrow("產業");
+    const published = await postsUseCases.getReadablePostBySlug({ slug: "demo", allowDraft: false });
+    expect(published?.caseInfo?.industry?.name).toBe("醫療服務");
     await expect(postsUseCases.updatePostWithVersion(id, input({ status: "PUBLISHED", title: "改標題" })))
       .resolves.toMatchObject({ ok: true });
   });
@@ -89,8 +91,10 @@ describe("排程發布", () => {
     await draft("blocked", due);
     await draft("ready", { ...due, industryId });
     await draft("article", { ...due, type: "ARTICLE" });
+    await draft("sample", { ...due, industryId, title: "【範例】案例" });
 
     const result = await postsUseCases.publishScheduledPosts();
+    expect((await stored("sample")).publishBlockedReason).toContain("【範例】");
 
     expect(result.published.map(({ slug }) => slug).sort()).toEqual(["article", "ready"]);
     const blocked = await stored("blocked");
