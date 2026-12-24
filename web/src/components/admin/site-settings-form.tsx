@@ -247,32 +247,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 />
                 顯示 Newsletter 訂閱區塊
               </label>
-              <label className="flex items-center gap-3 text-sm text-primary">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-primary"
-                  checked={settings.showContact}
-                  onChange={(e) => updateSetting("showContact", e.target.checked)}
-                />
-                發布聯絡我頁面
-              </label>
-              <p className="text-sm text-base-300">啟用後可由 /contact 開啟</p>
-              <label className="grid gap-2 text-sm text-primary">
-                聯絡頁標題
-                <input
-                  className="admin-input"
-                  value={settings.contactTitle ?? ""}
-                  onChange={(e) => updateSetting("contactTitle", e.target.value)}
-                />
-              </label>
-              <label className="grid gap-2 text-sm text-primary">
-                聯絡頁說明
-                <textarea
-                  className="admin-input"
-                  value={settings.contactDesc ?? ""}
-                  onChange={(e) => updateSetting("contactDesc", e.target.value)}
-                />
-              </label>
+              <p className="text-sm text-base-300">聯絡頁的發布、標題與說明已移到「合作聯絡」的表單設定。</p>
             </div>
           </div>
         )}

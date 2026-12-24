@@ -6,6 +6,7 @@ import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 
 /** 名稱、代稱與其他文字欄位；第一個欄位是清單上顯示的名稱。 */
@@ -30,6 +31,7 @@ type Feedback = { tone: "success" | "error"; message: string };
 
 /** 可啟停、排序、軟刪除與還原的清單管理介面。 */
 export function ManagedListClient({ resourceName, apiPath, fields, items, validate, deleteDescription }: Props) {
+  const hydrated = useHydrated();
   const nameKey = fields[0].key;
   const blank = (): ManagedValues => ({ ...Object.fromEntries(fields.map((field) => [field.key, ""])), enabled: true });
   const values = (item: ManagedItem): ManagedValues =>
@@ -116,7 +118,7 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
   }
 
   return (
-    <div className="space-y-6">
+    <fieldset disabled={!hydrated} className="min-w-0 space-y-6">
       {feedback ? <AdminFeedback {...feedback} /> : null}
       <div className="flex justify-end">
         <Button type="button" variant="secondary" size="sm" onClick={() => setShowDeleted((value) => !value)}>
@@ -171,7 +173,7 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
         onCancel={() => setPendingDelete(null)}
       />
       {unsaved.dialog}
-    </div>
+    </fieldset>
   );
 }
 

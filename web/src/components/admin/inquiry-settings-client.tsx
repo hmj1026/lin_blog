@@ -6,6 +6,7 @@ import { useState } from "react";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { DEFAULT_SUCCESS_MESSAGE, INQUIRY_LIMITS } from "@/modules/inquiries/client";
 import type { FormUnavailableReason, NotificationInactiveReason } from "@/modules/inquiries";
@@ -48,6 +49,7 @@ export function InquirySettingsClient({ initial, formReasons, notificationReason
   hasNotifyEmail: boolean;
 }) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [saved, setSaved] = useState(initial);
   const [values, setValues] = useState(initial);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
@@ -83,7 +85,7 @@ export function InquirySettingsClient({ initial, formReasons, notificationReason
   );
 
   return (
-    <div className="space-y-6">
+    <fieldset disabled={!hydrated} className="min-w-0 space-y-6">
       {feedback ? <AdminFeedback {...feedback} /> : null}
       <section className="admin-card space-y-3 p-5">
         <h2 className="font-semibold text-primary">聯絡頁</h2>
@@ -121,6 +123,6 @@ export function InquirySettingsClient({ initial, formReasons, notificationReason
 
       <Button type="button" onClick={() => save()}>儲存設定</Button>
       {unsaved.dialog}
-    </div>
+    </fieldset>
   );
 }

@@ -196,6 +196,21 @@ describe("合作聯絡設定", () => {
     expect(screen.getByRole("link", { name: "到站點設定修改" })).toHaveAttribute("href", "/admin/settings");
   });
 
+  it("沿用原有的聯絡頁值，可取消發布並清空標題和說明", async () => {
+    const user = userEvent.setup();
+    render(<InquirySettingsClient initial={{ ...settings, contactTitle: "聯絡", contactDesc: "來信" }}
+      formReasons={[]} notificationReasons={[]} hasNotifyEmail />);
+    expect(screen.getByLabelText("聯絡頁標題")).toHaveValue("聯絡");
+    expect(screen.getByLabelText("聯絡頁說明")).toHaveValue("來信");
+    await user.click(screen.getByLabelText("發布聯絡我頁面"));
+    await user.clear(screen.getByLabelText("聯絡頁標題"));
+    await user.clear(screen.getByLabelText("聯絡頁說明"));
+
+    await user.click(screen.getByRole("button", { name: "儲存設定" }));
+
+    expect(sent()).toEqual(["/api/admin/inquiries/settings", "PUT", { showContact: false, contactTitle: "", contactDesc: "" }]);
+  });
+
   it("只送出變更的欄位", async () => {
     const user = userEvent.setup();
     render(<InquirySettingsClient initial={settings} formReasons={[]} notificationReasons={[]} hasNotifyEmail />);

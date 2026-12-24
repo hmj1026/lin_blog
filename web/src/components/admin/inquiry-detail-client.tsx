@@ -8,6 +8,7 @@ import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "@/components/admin/irr
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { INQUIRY_LIMITS, INQUIRY_STATUS_LABELS, INQUIRY_STATUSES, type InquiryStatus, type NotifyStatus } from "@/modules/inquiries/client";
 
@@ -32,6 +33,7 @@ const mailto = (email: string) => `mailto:${encodeURIComponent(email).replaceAll
 
 export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: InquiryDetail; notificationActive: boolean }) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [saved, setSaved] = useState({ status: inquiry.status, note: inquiry.note ?? "" });
   const [status, setStatus] = useState(saved.status);
   const [note, setNote] = useState(saved.note);
@@ -88,7 +90,7 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
   ];
 
   return (
-    <div className="space-y-6">
+    <fieldset disabled={!hydrated} className="min-w-0 space-y-6">
       {feedback ? <AdminFeedback {...feedback} /> : null}
       <section className="admin-card space-y-4 p-5">
         <dl className="grid gap-3 sm:grid-cols-2">
@@ -150,6 +152,6 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
         description={IRREVERSIBLE_NOTICES.resendNotification}
         confirmLabel="確認重寄" pending={busy} onConfirm={() => resend()} onCancel={() => setConfirming(null)} />
       {unsaved.dialog}
-    </div>
+    </fieldset>
   );
 }

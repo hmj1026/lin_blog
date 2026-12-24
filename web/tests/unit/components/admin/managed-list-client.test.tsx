@@ -76,7 +76,7 @@ describe("邀約類型清單", () => {
     await user.click(within(row("講課邀約")).getByRole("button", { name: "上移" }));
 
     expect(sent()).toEqual(["/api/admin/inquiry-types", "PUT", { ids: ["t2", "t1"] }]);
-    await waitFor(() => expect(screen.getAllByRole("group").map((group) => group.getAttribute("aria-label")))
+    await waitFor(() => expect(screen.getAllByRole("group").map((group) => group.getAttribute("aria-label")).filter(Boolean))
       .toEqual(["新增邀約類型", "講課邀約", "接案合作"]));
   });
 
