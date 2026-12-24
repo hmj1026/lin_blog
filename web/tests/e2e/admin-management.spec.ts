@@ -76,25 +76,25 @@ test.describe("站點設定", () => {
     }
   });
 
-  test("Newsletter 開關可控制首頁訂閱區塊顯示，測試結束還原原始狀態", async () => {
-    await gotoSettled(page, "/admin/settings");
+  test("電子報頁的開關可控制首頁訂閱區塊顯示，測試結束還原原始狀態", async () => {
+    await gotoSettled(page, "/admin/subscribers");
 
     // getByRole 只比對 a11y tree（排除 hidden 元素）；Next 16/React 19 串流
     // hydration 期間 hidden Suspense segment 會短暫殘留同名 label，
     // getByLabel 會因 strict violation 卡死（見 upgrade-nextjs-16 證據）
-    const checkbox = page.getByRole("checkbox", { name: "顯示 Newsletter 訂閱區塊" });
+    const panel = page.getByRole("region", { name: "訂閱服務設定" });
+    const checkbox = panel.getByRole("checkbox", { name: "接受訂閱申請" });
     await expect(checkbox).toBeVisible();
-    const saveButton = page.getByRole("button", { name: "儲存變更", exact: true });
     const homepageHeading = page.getByRole("heading", { name: "訂閱電子報", level: 3 });
 
     const originalChecked = await checkbox.isChecked();
 
     async function setAndSave(target: boolean) {
-      await gotoSettled(page, "/admin/settings");
+      await gotoSettled(page, "/admin/subscribers");
       if ((await checkbox.isChecked()) === target) return;
       await checkbox.setChecked(target);
-      await saveButton.click();
-      await expect(page.getByText(/上次儲存/)).toBeVisible({ timeout: 10000 });
+      await panel.getByRole("button", { name: "儲存訂閱設定" }).click();
+      await expect(panel.getByRole("status")).toHaveText("訂閱設定已儲存", { timeout: 10000 });
     }
 
     try {

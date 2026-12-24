@@ -108,6 +108,15 @@ describe("Privacy page", () => {
     );
   });
 
+  it("說明訂閱位置、匯出、依要求永久刪除與備份清除方式", async () => {
+    const { container } = render(await PrivacyPage());
+
+    for (const text of [/表單位置（頁尾、文章頁或首頁區塊）/, /匯出/, /永久刪除/, /備份.*輪替週期/, /取消訂閱不等於刪除/]) {
+      expect(container.querySelector('[aria-labelledby="newsletter-privacy"]')).toHaveTextContent(text);
+    }
+    expect(container).not.toHaveTextContent("這不是一般個資刪除申請流程");
+  });
+
   it("covers local analytics, Google reCAPTCHA, sessions, security audit, and monitored contact", async () => {
     render(await PrivacyPage());
 

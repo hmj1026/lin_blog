@@ -1,8 +1,9 @@
 # Newsletter Double Opt-in 部署與維運 Runbook
 
 本文件是 Newsletter lifecycle 與 #59–#65 無寄信收集、保存政策、持久化傳輸、測試、安全重試及延後確認補寄的部署 SSOT。適用於 Email-first 的
-`PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含文章 campaign、一般個資刪除、
-bounce／complaint webhook。本變更取代 `add-newsletter-integration` 的立即訂閱、
+`PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含文章 campaign、
+bounce／complaint webhook。當事人要求刪除個資時，由具 `subscribers:configure` 的管理者在電子報頁永久刪除，
+步驟與限制見[後台指南](../admin-guide.md#電子報)。本變更取代 `add-newsletter-integration` 的立即訂閱、
 可識別重複 Email、GET mutation 與 CSV 匯出衝突契約。所有範例只使用 placeholder，正式值不得
 寫入版控或日誌。
 
