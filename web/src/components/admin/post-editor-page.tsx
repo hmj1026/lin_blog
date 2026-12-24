@@ -19,7 +19,7 @@ export async function PostEditorPage({ kind, id }: { kind: PostType; id?: string
     industryQueries.list(),
   ]);
   if (id && !post) return notFound();
-  if (post && post.type !== kind) redirect(`${ADMIN_PATHS[post.type]}/${post.id}`);
+  if (post && post.type !== kind) redirect(`${ADMIN_PATHS[post.type]}/${post.id}` as never);
 
   const caseData = post?.caseData;
   // 只提供啟用中的產業；文章目前使用的停用或已刪除產業仍列出，儲存時才不會遺失
