@@ -230,6 +230,18 @@ async function main() {
   const anonymousEntry = await (await fetch(`${BASE}/api/session/admin-entry`)).json();
   check(anonymousEntry.data.adminUser === null, "admin-entry 匿名應回 null");
 
+  // ---- 舊代稱轉址：proxy 比對公開路徑後，公開頁仍由快取提供 ----
+  const renamed = await api("POST", "/api/posts", postBody("vp-before", "VPRenamed"));
+  await api("PUT", `/api/posts/${renamed.id}`, postBody("vp-after", "VPRenamed"));
+  const moved = await fetch(`${BASE}${postPath("vp-before")}`, { redirect: "manual" });
+  check(moved.status === 301, `舊代稱應為 301，實得 ${moved.status}`);
+  check(moved.headers.get("location")?.endsWith(postPath("vp-after")), `轉址目的：${moved.headers.get("location")}`);
+  check(moved.headers.get("cache-control") === "no-store", `轉址 Cache-Control：${moved.headers.get("cache-control")}`);
+  for (const path of ["/", postPath("vp-after"), CAT, TAG]) {
+    const cached = await prime(path);
+    check(cached.cacheControl === CACHE_CONTROL, `${path}：轉址比對後 Cache-Control 為「${cached.cacheControl}」`);
+  }
+
   // ---- 草稿對草稿不失效 ----
   const draft = await api("POST", "/api/posts", postBody("vp-autosave", "VPAutosave", { status: "DRAFT", publishedAt: null }));
   await prime("/");

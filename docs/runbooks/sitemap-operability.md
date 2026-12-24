@@ -11,6 +11,7 @@
   必須在本文件與規格明文記錄有界 window（例如 `revalidate = 3600`）。
 - **收錄內容**：
   - 基本頁面：首頁 `/` 與文章列表 `/blog`。
+  - 生活文章總覽 `/life`：有公開的生活文章時才收錄。
   - 獨立頁面：`/about`、`/contact`、`/collaboration`，只在發布時收錄。
   - 文章頁 `/blog/<slug>`：僅收錄**已發佈、未刪除且已到 `publishTime`** 的文章，
     附 `lastModified`（優先取 `publishedAt`，缺少時回退 `updatedAt`）。可見性過濾由

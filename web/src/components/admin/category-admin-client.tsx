@@ -62,7 +62,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   const [pendingMerge, setPendingMerge] = useState<{ source: Row; target: Row } | null>(null);
 
   const savedRows = useSavedRows(initialCategories, (row) => JSON.stringify([row.name, row.slug, row.showInNav, row.navOrder]));
-  const isChanged = (row: Row) => savedRows.isChanged(row) || (draftPurposes[row.id] ?? row.purpose) !== row.purpose;
+  const draftPurpose = (row: Row) => draftPurposes[row.id] ?? row.purpose;
+  const isChanged = (row: Row) => savedRows.isChanged(row) || draftPurpose(row) !== row.purpose;
   const hasUnsaved = Boolean(newSlug || newName) || rows.some((row) => row.deletedAt == null && isChanged(row));
   const unsaved = useUnsavedChanges(hasUnsaved);
 
@@ -111,8 +112,6 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
     }
   }
 
-  const draftPurpose = (row: Row) => draftPurposes[row.id] ?? row.purpose;
-
   async function readUsage(row: Row): Promise<Usage> {
     const res = await fetch(`/api/categories/${row.id}`, { method: "GET" });
     const json = await parseApiResponse<Usage>(res);
@@ -156,12 +155,12 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch(`/api/categories/${row.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose: draftPurposes[row.id] ?? row.purpose, slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
+        body: JSON.stringify({ purpose: draftPurpose(row), slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
       setRows(previous => previous.map(item => item.id === row.id
-        ? { ...item, purpose: draftPurposes[row.id] ?? row.purpose } : item));
+        ? { ...item, purpose: draftPurpose(row) } : item));
       savedRows.markSaved(row);
       setFeedback({ tone: "success", message: `已更新「${row.name}」` });
     } catch (error: unknown) {
@@ -357,7 +356,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                 </td>
                 <td className="px-2 py-3">
                   {showTrash ? purposeLabels[row.purpose] : (
-                    <PurposeSelect label={`${row.name} 首頁用途`} value={draftPurposes[row.id] ?? row.purpose}
+                    <PurposeSelect label={`${row.name} 首頁用途`} value={draftPurpose(row)}
                       onChange={purpose => setDraftPurposes(previous => ({ ...previous, [row.id]: purpose }))} />
                   )}
                 </td>

@@ -429,6 +429,20 @@ BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 
 回滾只換應用程式版本，不回滾資料庫：新增的 table、欄位與權限保留。`AuditEvent` 是稽核證據，移除會永久刪除紀錄，需先備份、人工核准並另寫演練過的 migration；不得在正式環境手動 `DROP TABLE` 或刪除 Prisma migration history。
 
+### 退版到沒有「隱藏」分類用途的版本
+
+舊版程式讀到「隱藏」用途會發生錯誤，**換版本之前**要先處理：
+
+1. 在「分類管理」把用途為「隱藏」的分類改回「專業」並儲存。
+2. 「垃圾桶」中的隱藏分類也要處理：先復原，改回「專業」，再刪除。
+3. 在專案目錄確認結果為 0 筆：
+
+   ```bash
+   docker-compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT slug FROM \"Category\" WHERE purpose = '\''HIDDEN'\'';"'
+   ```
+
+舊代稱紀錄表 `SlugHistory` 保留即可，舊版程式不讀取。退版期間沒有 301 轉址，改掉的代稱也不會記錄。
+
 ---
 
 ## 🔧 監控與除錯
