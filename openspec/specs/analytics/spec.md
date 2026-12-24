@@ -2,7 +2,9 @@
 
 ## Purpose
 定義系統分析與追蹤功能的需求，包括 Google Analytics、GTM、Facebook Pixel 整合，以及文章瀏覽統計與儀表板報表功能。
+
 ## Requirements
+
 ### Requirement: Support Google Analytics 4
 The system MUST include Google Analytics 4 script when a Measurement ID is provided via environment variables.
 
@@ -89,6 +91,12 @@ The system SHALL report complete, database-aggregated post performance for the r
 - **WHEN** an admin requests article summaries
 - **THEN** the totals SHALL remain complete and deterministic
 
+#### Scenario: Duplicated filter query parameter does not crash the page
+- **GIVEN** 請求 `/admin/analytics/posts?category=a&category=b`（同一參數出現多次，Next.js 提供陣列）
+- **WHEN** 頁面解析篩選條件
+- **THEN** 系統 SHALL 取用單一值（例如第一個）作為篩選條件
+- **AND** 頁面 SHALL 正常渲染統計結果，MUST NOT 因參數為陣列而拋出 Prisma 驗證錯誤或渲染錯誤邊界
+
 ### Requirement: One-year Analytics Range Remains Queryable
 The system SHALL support querying view events over up to one year without requiring pre-aggregated tables.
 
@@ -129,4 +137,3 @@ The system SHALL classify stored referers into deterministic local source groups
 #### Scenario: Referer is absent
 - **WHEN** an event has no usable referer
 - **THEN** the event SHALL contribute to Direct or Unknown according to one documented rule
-

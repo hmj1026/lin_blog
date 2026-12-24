@@ -2,7 +2,9 @@
 
 ## Purpose
 定義文章分析事件瀏覽器功能的需求，包括逐筆瀏覽事件明細、敏感欄位依權限管控顯示，以及從聚合統計連結至個別事件詳情的導覽。
+
 ## Requirements
+
 ### Requirement: Post Analytics Event Browser
 系統 SHALL 提供「文章統計事件明細」頁面，讓具備權限的管理者可檢視單筆瀏覽事件（包含 UA / IP）並進行篩選與分頁。
 
@@ -48,3 +50,18 @@ The event audit SHALL accept accessible date/time controls, preserve valid filte
 - **THEN** the results SHALL be bounded to that range
 - **AND** the active range SHALL be displayed without requiring ISO timestamp knowledge
 
+### Requirement: IP Address Masking Correctness
+系統於事件明細/稽核顯示遮罩後的 IP 位址時，SHALL 正確處理 IPv4 與 IPv6（包含 `::` 零壓縮）位址，
+使遮罩後的輸出不得洩漏本應遮蔽的位址尾段（IPv6 的介面識別碼）。遮罩 MUST NOT 因 `::` 產生的空群組被
+收合而選錯保留段，導致原應隱藏的資訊被顯示。
+
+#### Scenario: Compressed IPv6 address masks without leaking the interface identifier
+- **GIVEN** 一筆事件 IP 為壓縮 IPv6，如 `2001:db8::1`
+- **WHEN** 系統於事件明細/稽核表格渲染遮罩後的 IP
+- **THEN** 遮罩結果 SHALL 反映位址的高位網段並以佔位符隱藏尾段
+- **AND** MUST NOT 輸出 `2001:db8:1:xxxx` 這類將尾段（介面識別碼）上移而洩漏的結果
+
+#### Scenario: IPv4 address masking is preserved
+- **GIVEN** 一筆事件 IP 為 IPv4，如 `203.0.113.7`
+- **WHEN** 系統渲染遮罩後的 IP
+- **THEN** 系統 SHALL 保留高位八位元組並遮蔽尾段（例如 `203.0.113.xxx`），行為與修正前一致

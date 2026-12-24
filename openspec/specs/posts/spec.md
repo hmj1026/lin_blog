@@ -2,7 +2,9 @@
 
 ## Purpose
 定義文章（posts）管理相關的核心需求，包括版本歷史儲存與還原、列表多選與批次操作、後台搜尋、排程發佈、狀態管理、匯入匯出、SEO 自訂欄位，以及列表查詢的授權範圍、資料精簡與分頁上限控制。
+
 ## Requirements
+
 ### Requirement: Post Version Storage
 The system SHALL automatically save a version when a post is updated. Each version SHALL preserve the content and the raw HTML presentation settings that determine how that content is edited and rendered.
 
@@ -52,7 +54,11 @@ The system SHALL support selecting multiple posts in the admin post list.
 - **WHEN** at least one post is selected
 - **THEN** a batch action toolbar SHALL appear
 
----
+#### Scenario: Select-all accessible name reflects current-page scope
+- **GIVEN** a keyboard or screen-reader user encounters the select-all header checkbox
+- **WHEN** its accessible name (aria-label) is announced
+- **THEN** the name SHALL describe selecting the posts on the current page, matching what the control actually does
+- **AND** it SHALL NOT announce that it selects all filtered posts across pages
 
 ### Requirement: Batch Action Toolbar
 The system SHALL display a toolbar when posts are selected.
@@ -209,7 +215,7 @@ The system SHALL support batch operations on posts.
 - **THEN** all selected posts SHALL be soft-deleted
 
 ### Requirement: Batch Post Operations
-The system SHALL support batch operations on multiple posts.
+The system SHALL support batch operations on multiple posts and SHALL distinguish changed, unchanged, and failed items in the result.
 
 #### Scenario: Select multiple posts
 - **WHEN** an admin checks multiple posts in the list
@@ -226,6 +232,12 @@ The system SHALL support batch operations on multiple posts.
 #### Scenario: Batch delete
 - **WHEN** an admin selects posts and confirms deletion
 - **THEN** all selected posts SHALL be soft-deleted
+
+#### Scenario: Batch action on posts already in the target status
+- **GIVEN** an admin selects a mix of posts where some already have the target status (e.g. already-PUBLISHED posts in a batch publish)
+- **WHEN** the batch action runs and those posts match zero rows to update
+- **THEN** the already-in-target-status posts SHALL be reported as unchanged/skipped, NOT counted as failures
+- **AND** they SHALL NOT be re-selected or presented to the admin as failed items
 
 ### Requirement: Post List Loads Summary Only
 The system SHALL load summary fields for post lists and SHALL NOT fetch full `Post.content` for list views.
@@ -303,4 +315,3 @@ The admin post workflow SHALL expose soft-deleted posts in a trash view and SHAL
 - **WHEN** an authorized admin confirms deletion of a post
 - **THEN** the post SHALL disappear from active lists and appear in trash
 - **AND** the operation result SHALL identify success or failure per target
-

@@ -2,7 +2,9 @@
 
 ## Purpose
 定義媒體庫功能的需求，包括媒體檔案列表瀏覽、刪除，以及可設定的上傳儲存後端（storage backend）。
+
 ## Requirements
+
 ### Requirement: Media Library List
 The system SHALL provide an authorized, paginated media library with upload, search, type filtering, reusable item details, and actions operable without hover.
 
@@ -22,6 +24,12 @@ The system SHALL provide an authorized, paginated media library with upload, sea
 - **WHEN** an authorized admin uploads a valid file from the media library
 - **THEN** the new media item SHALL become available for inspection and reuse
 
+#### Scenario: A specific type filter is not silently widened to all types
+- **GIVEN** a caller requests uploads with a specific type filter (e.g. `type=image/png`)
+- **WHEN** the system applies the filter
+- **THEN** it SHALL return only files matching that media type (by mime prefix)
+- **AND** it SHALL NOT ignore the filter and return uploads of all types
+
 ### Requirement: Media Deletion
 The system SHALL require an impact-aware confirmation before deleting media and SHALL prevent unsafe deletion of referenced files.
 
@@ -37,6 +45,17 @@ The system SHALL require an impact-aware confirmation before deleting media and 
 #### Scenario: Referenced media cannot be deleted silently
 - **WHEN** a media item is referenced by a structured post or site-setting field
 - **THEN** the system SHALL block deletion or require an explicit supported replacement workflow
+
+#### Scenario: Structured reference blocks deletion
+- **GIVEN** a file is still referenced by a high-certainty structured reference (e.g. an active post cover image)
+- **WHEN** an admin attempts to delete it
+- **THEN** the system SHALL block deletion and explain which structured reference still uses the file
+
+#### Scenario: Manual-review candidate offers a confirm-and-delete override
+- **GIVEN** the only references reported for a file are low-certainty manual-review candidates (e.g. a substring match in raw HTML)
+- **WHEN** an admin attempts to delete it
+- **THEN** the confirmation dialog SHALL surface those candidates for review
+- **AND** the admin SHALL be able to confirm and delete the file, rather than being permanently blocked
 
 ### Requirement: Configurable Upload Storage Backend
 The system SHALL support switching the upload storage backend via environment configuration, without changing the upload/read API contracts.
@@ -58,4 +77,3 @@ The system SHALL support switching the upload storage backend via environment co
 - **WHEN** an admin uploads an image
 - **THEN** the file SHALL be persisted to the configured GCS bucket
 - **AND** the image SHALL be readable via `/api/files/<id>`
-
