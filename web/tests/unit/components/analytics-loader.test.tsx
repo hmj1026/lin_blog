@@ -16,13 +16,13 @@ describe("AnalyticsLoader", () => {
     expect(screen.queryByTestId("analytics")).not.toBeInTheDocument();
   });
 
-  it.each(["/contact", "/admin", "/admin/inquiries", "/admin/inquiries/abc"])("個資頁 %s 不載入第三方追蹤", (pathname) => {
+  it.each(["/contact", "/login", "/admin", "/admin/inquiries", "/admin/inquiries/abc"])("個資頁 %s 不載入第三方追蹤", (pathname) => {
     usePathname.mockReturnValue(pathname);
     render(<AnalyticsLoader />);
     expect(screen.queryByTestId("analytics")).not.toBeInTheDocument();
   });
 
-  it.each(["/administrator-guide", "/contacts", "/blog/contact"])("路徑相近的公開頁 %s 照常追蹤", (pathname) => {
+  it.each(["/administrator-guide", "/contacts", "/blog/contact", "/login-guide", "/blog/login"])("路徑相近的公開頁 %s 照常追蹤", (pathname) => {
     usePathname.mockReturnValue(pathname);
     render(<AnalyticsLoader />);
     expect(screen.getByTestId("analytics")).toBeInTheDocument();

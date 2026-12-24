@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -81,6 +81,7 @@ test.describe("discovery-a11y", () => {
     });
 
     const res = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug,
         title: "Discovery A11y E2E",

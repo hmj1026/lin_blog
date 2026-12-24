@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -50,6 +50,7 @@ test.describe("raw-html-wide-layout", () => {
     // 讓 hero/related 皆使用 section-shell 的斷言不會因空清單而形同虛設（vacuous）。
     const siblingSlug = `raw-html-wide-e2e-sibling-${runId}`;
     const siblingRes = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug: siblingSlug,
         title: "Raw HTML Wide Layout E2E Sibling",
@@ -64,6 +65,7 @@ test.describe("raw-html-wide-layout", () => {
     expect(siblingRes.ok(), `建立姊妹文章失敗：${siblingRes.status()}`).toBeTruthy();
 
     const res = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug,
         title: "Raw HTML Wide Layout E2E",

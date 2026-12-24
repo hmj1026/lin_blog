@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 test("合併分類後可在垃圾桶撤銷，文章回到原分類", async ({ page }) => {
@@ -7,7 +8,7 @@ test("合併分類後可在垃圾桶撤銷，文章回到原分類", async ({ pa
   const target = { name: `目標分類${key}`, slug: `undo-target-${key}` };
   const cleanup: string[] = [];
   const create = async (path: string, data: object): Promise<string> => {
-    const response = await page.request.post(path, { data });
+    const response = await page.request.post(path, { headers: SAME_ORIGIN, data });
     expect(response.ok()).toBeTruthy();
     const { id } = (await response.json()).data;
     cleanup.unshift(`${path}/${id}`);
@@ -43,6 +44,6 @@ test("合併分類後可在垃圾桶撤銷，文章回到原分類", async ({ pa
     await expect(row(source.name)).toContainText("1 篇文章");
     await expect(row(target.name)).toContainText("0 篇文章");
   } finally {
-    for (const path of cleanup) await page.request.delete(path);
+    for (const path of cleanup) await page.request.delete(path, { headers: SAME_ORIGIN });
   }
 });

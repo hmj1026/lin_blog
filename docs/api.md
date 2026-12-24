@@ -16,6 +16,8 @@
 
 需登入的 API 使用 NextAuth.js Session Cookie 認證。未授權請求回傳 `401`。
 
+後台的寫入端點（POST、PUT、PATCH、DELETE）另需同源 `Origin`，缺少或不符回 `403`。瀏覽器的 `fetch` 會自動帶上；指令稿等其他用戶端需自行帶入站台網址。
+
 登入/登出/Session 交握由 NextAuth 內建路由處理：
 
 | 方法 | 端點 | 說明 | 權限 |

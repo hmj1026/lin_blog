@@ -4,7 +4,9 @@ import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
+import { TrackingGuard } from "@/components/tracking-guard";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { safeAdminPath } from "@/lib/utils/safe-admin-path";
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -14,7 +16,7 @@ function LoginForm() {
   // hydration gate：掛載完成前禁用送出，避免 onSubmit 尚未掛上時觸發原生表單送出
   const mounted = useHydrated();
 
-  const from = searchParams.get("from") ?? "/admin";
+  const from = safeAdminPath(searchParams.get("from"));
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -91,9 +93,12 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -top-32 right-0 h-72 w-72 rounded-full bg-gradient-to-br from-orange-200 via-amber-100 to-sky-200 blur-3xl dark:from-orange-500/15 dark:via-amber-500/10 dark:to-sky-500/15" />
       <div className="pointer-events-none absolute -bottom-28 left-0 h-72 w-72 rounded-full bg-gradient-to-tr from-purple/20 via-white to-amber-100 blur-3xl dark:from-purple/15 dark:via-slate-500/10 dark:to-amber-500/15" />
       <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
-        <Suspense fallback={<div className="text-base-300 dark:text-base-600">載入中...</div>}>
-          <LoginForm />
-        </Suspense>
+        {/* 由其他頁站內換頁進入時，整頁重新載入以移除第三方腳本，之前不顯示密碼欄位 */}
+        <TrackingGuard>
+          <Suspense fallback={<div className="text-base-300 dark:text-base-600">載入中...</div>}>
+            <LoginForm />
+          </Suspense>
+        </TrackingGuard>
       </div>
     </div>
   );

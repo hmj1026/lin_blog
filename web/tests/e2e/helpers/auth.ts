@@ -13,6 +13,9 @@ export const AUTH_FILE = path.resolve(__dirname, "../.auth/user.json");
 
 const LOGIN_TIMEOUT_MS = 15_000;
 
+/** APIRequestContext 不會自動帶 Origin；後台寫入要求同源。 */
+export const SAME_ORIGIN = { Origin: "http://localhost:3000" };
+
 /**
  * 統一的 E2E 登入流程（所有 spec 與 global-setup 共用）。
  *
@@ -41,7 +44,7 @@ export async function login(
 
   await submit.click();
   await page.waitForURL("**/admin**", { timeout });
-  // 登入頁載入過第三方追蹤，進後台會整頁重新載入一次；後台版面只在重載後的文件渲染
+  // 網址比版面早更新，等後台版面出現才算進入
   await expect(page.locator(".admin-layout")).toBeVisible({ timeout });
 }
 

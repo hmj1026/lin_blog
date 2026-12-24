@@ -5,6 +5,7 @@ import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-
 import { postsUseCases } from "@/modules/posts";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toRoleDto } from "@/modules/security-admin/presentation/dto";
+import { Request } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));

@@ -5,7 +5,7 @@ import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
 import { requirePermission } from "@/lib/api-utils";
 import { getSession } from "@/lib/auth";
-import { NextRequest } from "next/server";
+import { NextRequest } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: {

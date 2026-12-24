@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { POST } from "@/app/api/content/preview/route";
+import { Request } from "./helpers/same-origin-request";
 
 const session = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth", () => ({ getSession: session }));

@@ -1,6 +1,6 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
-import { requireSameOrigin } from "@/lib/server/same-origin";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type Context = { params: Promise<{ id: string }> };
@@ -25,7 +25,7 @@ type TaxonomyPatchConfig = {
  * 以 config 參數化避免重複。出現 `mergeIntoId` 鍵但格式不對時直接拒絕，避免誤觸復原。
  */
 export async function handleTaxonomyPatch(request: Request, context: Context, config: TaxonomyPatchConfig) {
-  const authError = await requirePermission(config.permission);
+  const authError = await requireAdminMutation(request, config.permission);
   if (authError) return authError;
 
   try {
@@ -49,8 +49,6 @@ export async function handleTaxonomyPatch(request: Request, context: Context, co
     }
     if ("undoMerge" in raw) {
       if (raw.undoMerge !== true) return jsonError("undoMerge 必須為 true", 400);
-      const originError = requireSameOrigin(request);
-      if (originError) return originError;
       const result = await config.undoMerge(id);
       revalidatePublicContent(`${config.resourceType}.merge_undone`);
       await recordAuditEventSafely({ action: `${config.resourceType}.merge_undone`, resourceType: config.resourceType, resourceId: id, summary: { affectedCount: result.movedPosts } });

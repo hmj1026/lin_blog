@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { AUTH_FILE } from "./helpers/auth";
+import { AUTH_FILE, SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 let adminContext: BrowserContext;
@@ -321,6 +321,7 @@ test("1280 寬度下長標題與中文網址不會擠出編輯和刪除按鈕", 
   try {
     await fixture.setViewportSize({ width: 1280, height: 900 });
     const response = await fixture.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         title, slug: "中文文章網址".repeat(10) + key, status: "DRAFT",
         content: "<p>文章列表測試</p>", excerpt: "文章列表測試",
@@ -337,7 +338,7 @@ test("1280 寬度下長標題與中文網址不會擠出編輯和刪除按鈕", 
     await expect(row.getByRole("link", { name: "編輯" })).toBeInViewport({ ratio: 1 });
     await expect(row.getByRole("button", { name: "刪除" })).toBeInViewport({ ratio: 1 });
   } finally {
-    if (id) await fixture.request.delete(`/api/posts/${id}`);
+    if (id) await fixture.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
     await fixture.close();
   }
 });

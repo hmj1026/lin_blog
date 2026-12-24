@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/api-utils";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { Request } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));

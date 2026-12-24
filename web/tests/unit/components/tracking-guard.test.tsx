@@ -4,7 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 
 vi.mock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "e2e-test", NODE_ENV: "test" } }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
+import LoginPage from "@/app/login/page";
 import { ContactForm } from "@/components/contact/contact-form";
 import { TrackingGuard } from "@/components/tracking-guard";
 import { markTrackingLoaded } from "@/lib/tracking-marker";
@@ -81,6 +86,16 @@ describe("個資頁在載入過第三方追蹤的文件中", () => {
     markTrackingLoaded();
 
     expect(renderToString(<TrackingGuard>{secret}</TrackingGuard>)).toContain("visitor@example.test");
+  });
+
+  it("登入頁在重新載入完成前不顯示密碼欄位", () => {
+    // jsdom 不支援重新載入，只會印出錯誤
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    markTrackingLoaded();
+
+    const { container } = render(<LoginPage />);
+
+    expect(container.querySelector("input[type='password']")).toBeNull();
   });
 
   it("聯絡表單在重新載入完成前停用", () => {
