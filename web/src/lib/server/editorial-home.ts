@@ -53,13 +53,14 @@ async function loadFeatured(sections: HomeSection[]) {
   return section ? postsQueries.listPublishedPostsByIds(section.postIds) : [];
 }
 
+/** 只有貼紙的區塊視為沒有內容：貼紙只是裝飾。 */
 function hasContent({ key, posts, topics, eyebrow, title, description, image }: HomeSectionView) {
   if (key === "hero" || key === "about") return Boolean(eyebrow || title || description || image);
   return key === "topics" ? topics.length > 0 : posts.length > 0;
 }
 
 /**
- * 編輯風首頁的資料。讀取失敗直接拋錯，避免空白首頁被快取成正常結果（ADR-0008）。
+ * 共用首頁設定的版型（編輯風、筆記風）的首頁資料。讀取失敗直接拋錯，避免空白首頁被快取成正常結果（ADR-0008）。
  * 只有草稿預覽會傳入 homepage；公開頁一律讀取公開內容。
  */
 export async function getEditorialHome(homepage?: Homepage) {

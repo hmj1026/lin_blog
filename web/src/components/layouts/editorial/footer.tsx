@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FooterNewsletterSlot } from "@/components/layouts/editorial/footer-newsletter-slot";
+import { FooterNewsletterSlot } from "@/components/footer-newsletter-slot";
 import { Logo } from "@/components/logo";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { SocialLinks } from "@/components/social-links";

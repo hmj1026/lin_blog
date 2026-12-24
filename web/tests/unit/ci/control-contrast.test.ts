@@ -69,6 +69,28 @@ describe("版型配色", () => {
   });
 });
 
+describe("筆記風配色", () => {
+  const theme = () => layoutTheme("NOTEBOOK");
+
+  it("淺色使用定案的色碼", () => {
+    expect(theme().light).toMatchObject({
+      "--color-primary": "#302b27", "--color-text-muted": "#6b655e", "--color-purple": "#646959",
+      "--color-brand-bg": "#646959", "--color-bg": "#fffdfa", "--color-card": "#fffdfa", "--color-neutral-100": "#f3ece3",
+    });
+  });
+
+  it.each(["light", "dark"] as const)("%s：連結、導覽狀態與次要文字在各底色上至少 4.5:1，按鈕白字也是", (mode) => {
+    const { light, dark } = theme();
+    const vars = mode === "light" ? light : { ...light, ...dark };
+    for (const text of ["--color-purple", "--color-text-muted", "--color-primary"]) {
+      for (const background of ["--color-card", "--color-bg", "--color-neutral-50", "--color-neutral-75", "--color-neutral-100"]) {
+        expect(contrast(vars[text], vars[background]), `${text} 對 ${background}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast("#ffffff", vars["--color-brand-bg"])).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 function luminance(hex: string) {
   expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
   const [r, g, b] = [1, 3, 5].map((start) => {

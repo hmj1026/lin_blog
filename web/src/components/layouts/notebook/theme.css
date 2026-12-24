@@ -1,0 +1,178 @@
+/* 筆記風版型配色；文字用色調深至 4.5:1，原業主色碼只用於裝飾與色塊 */
+:root:has([data-site-layout="notebook"]) {
+  --color-primary: #302b27;
+  --color-text-muted: #6b655e;
+  --color-brand-bg: #646959;
+  --color-accent: #d7c8b7;
+  --color-accent-rgb: 215 200 183;
+  --color-accent-hover: #c8b59f;
+  --color-purple: #646959;
+  --color-purple-rgb: 100 105 89;
+  --color-neutral-50: #f7f5f1;
+  --color-neutral-75: #f7f5f1;
+  --color-neutral-100: #f3ece3;
+  --color-neutral-150: #fffdfa;
+  --color-neutral-200: #e7e1d9;
+  --color-neutral-500: #6b655e;
+  --color-neutral-600: #4a433d;
+  --color-line: #e7e1d9;
+  --color-control: #857868;
+  --color-bg: #fffdfa;
+  --color-card: #fffdfa;
+  --notebook-sage: #7c8170;
+  --notebook-rose: #ead1cf;
+  --notebook-sand: #d7c8b7;
+  --notebook-mint: #e8ece5;
+  --notebook-blush: #f7f1f0;
+  --notebook-brown: #40352e;
+}
+
+.dark:has([data-site-layout="notebook"]),
+[data-site-layout="notebook"] .dark {
+  --color-primary: #ece6de;
+  --color-text-muted: #b8aea3;
+  --color-brand-bg: #646959;
+  --color-accent: #d7c8b7;
+  --color-purple: #bcc2ae;
+  --color-purple-rgb: 188 194 174;
+  --color-amber-400-rgb: 204 210 191;
+  --color-amber-500-rgb: 188 194 174;
+  --color-neutral-50: #2b2621;
+  --color-neutral-75: #191613;
+  --color-neutral-100: #2a2521;
+  --color-neutral-150: #27231f;
+  --color-neutral-200: #433c34;
+  --color-neutral-500: #b8aea3;
+  --color-neutral-600: #d6cdc3;
+  --color-line: #433c34;
+  --color-control: #978d83;
+  --color-bg: #211d1a;
+  --color-card: #211d1a;
+  --notebook-rose: #4a3638;
+  --notebook-sand: #574b3f;
+  --notebook-mint: #2b3029;
+  --notebook-blush: #2b2324;
+  --notebook-brown: #2c241e;
+}
+
+/* 內容放在一張紙上；首頁與內頁共用同一個寬度與底色 */
+[data-site-layout="notebook"] > main {
+  width: calc(100% - 1rem);
+  max-width: 1080px;
+  margin: 0.75rem auto;
+  overflow: clip;
+  border: 1px solid var(--color-line);
+  background: var(--color-card);
+  box-shadow: 0 12px 32px rgb(48 43 39 / 0.06);
+}
+
+@media (min-width: 768px) {
+  [data-site-layout="notebook"] > main {
+    width: calc(100% - 3rem);
+    margin-block: 1.5rem;
+  }
+}
+
+/* 標題層級 */
+[data-site-layout="notebook"] main :is(h1, h2),
+[data-site-layout="notebook"] .notebook-serif {
+  font-family: Georgia, "Noto Serif TC", serif;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* 內頁的頁首色帶、卡片、圓角與陰影 */
+[data-site-layout="notebook"] main :is(header, section):is(.bg-white\/70) {
+  background-color: var(--color-neutral-100);
+}
+
+[data-site-layout="notebook"] main .bg-white {
+  background-color: var(--color-card);
+}
+
+[data-site-layout="notebook"] main :is(.rounded-3xl, .rounded-2xl, .rounded-xl) {
+  border-radius: 4px;
+}
+
+[data-site-layout="notebook"] main :is(.shadow-card, .shadow-soft) {
+  box-shadow: 0 6px 18px rgb(48 43 39 / 0.06);
+}
+
+/* 表單與按鈕 */
+[data-site-layout="notebook"] main :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-radius: 3px;
+  background-color: var(--color-card);
+}
+
+[data-site-layout="notebook"] main button[type="submit"] {
+  border-radius: 2px;
+  background-color: var(--color-brand-bg);
+  color: #fff;
+}
+
+[data-site-layout="notebook"] :focus-visible {
+  outline: 2px solid var(--color-purple);
+  outline-offset: 2px;
+}
+
+/* 深色模式的強調色較淺，白字底色改用按鈕色 */
+.dark [data-site-layout="notebook"] main :is(.bg-accent-600, .hover\:bg-accent-600:hover) {
+  border-color: var(--color-brand-bg);
+  background-color: var(--color-brand-bg);
+  color: #fff;
+}
+
+/* 以下只是裝飾：以虛擬元素與樣式呈現，不進輔助科技 */
+.notebook-dots {
+  position: relative;
+  isolation: isolate;
+}
+
+.notebook-dots::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: radial-gradient(rgb(124 129 112 / 0.2) 0.7px, transparent 0.7px);
+  background-size: 13px 13px;
+  mask-image: linear-gradient(110deg, transparent 20%, #000 100%);
+}
+
+.notebook-mark {
+  background: linear-gradient(transparent 68%, rgb(124 129 112 / 0.26) 68%, rgb(124 129 112 / 0.26) 91%, transparent 91%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.notebook-photo {
+  position: relative;
+  border: 6px solid var(--color-card);
+  background: var(--notebook-sand);
+  box-shadow: 0 10px 22px rgb(48 43 39 / 0.12);
+  transform: rotate(1.5deg);
+}
+
+.notebook-tape::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -0.75rem;
+  left: 38%;
+  width: 4.5rem;
+  height: 1.1rem;
+  background: var(--notebook-sand);
+  opacity: 0.85;
+  transform: rotate(-5deg);
+}
+
+.notebook-sticker {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  background: var(--notebook-rose);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+  transform: rotate(-3deg);
+}

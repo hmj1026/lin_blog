@@ -1,21 +1,22 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorialFooter } from "@/components/layouts/editorial/footer";
+import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { siteSettingsQueries } from "@/lib/server-queries";
+import { HOMEPAGE_LAYOUTS } from "@/modules/site-appearance/domain";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
 vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: () => <form aria-label="訂閱" /> }));
-vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getDefault: vi.fn() } }));
+vi.mock("@/lib/server-queries", () => ({ postsQueries: {}, siteSettingsQueries: { getDefault: vi.fn() } }));
 
-/** 以指定設定與路徑顯示頁尾。 */
-async function renderFooter(settings: object | null, pathname = "/") {
-  navigation.pathname = pathname;
-  vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
-  return render(await EditorialFooter());
-}
+describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
+  /** 以指定設定與路徑顯示頁尾。 */
+  async function renderFooter(settings: object | null, pathname = "/") {
+    navigation.pathname = pathname;
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
+    return render(await LAYOUT_COMPONENTS[layout].Footer({}));
+  }
 
-describe("編輯風頁尾", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("顯示標語、聯絡信箱、社群與版權", async () => {
@@ -37,9 +38,9 @@ describe("編輯風頁尾", () => {
     expect(container.querySelector("#footer-contact")).toBeInTheDocument();
   });
 
-  it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 顯示訂閱表單", async (pathname) => {
+  it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 顯示一個訂閱表單", async (pathname) => {
     await renderFooter(null, pathname);
-    expect(screen.getByRole("form", { name: "訂閱" })).toBeInTheDocument();
+    expect(screen.getAllByRole("form", { name: "訂閱" })).toHaveLength(1);
   });
 
   it.each(["/blog/demo", "/cases/demo", "/newsletter/confirm", "/newsletter/manage"])("%s 不顯示訂閱表單", async (pathname) => {
@@ -49,6 +50,6 @@ describe("編輯風頁尾", () => {
 
   it("讀取失敗時拋錯，不以預設內容呈現", async () => {
     vi.mocked(siteSettingsQueries.getDefault).mockRejectedValue(new Error("db down"));
-    await expect(EditorialFooter()).rejects.toThrow("db down");
+    await expect(LAYOUT_COMPONENTS[layout].Footer({})).rejects.toThrow("db down");
   });
 });

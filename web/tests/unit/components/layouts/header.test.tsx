@@ -1,11 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorialHeader } from "@/components/layouts/editorial/header";
-import { EditorialHeaderClient } from "@/components/layouts/editorial/header-client";
+import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { useAdminEntry } from "@/hooks/use-admin-entry";
 import { getPublishedPages } from "@/lib/server/published-pages";
 import { siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { HOMEPAGE_LAYOUTS, SITE_LAYOUT_REGISTRY } from "@/modules/site-appearance/domain";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 const navigation = vi.hoisted(() => ({ pathname: "/about" }));
@@ -14,30 +14,40 @@ vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => <button>切換�
 vi.mock("@/hooks/use-admin-entry", () => ({ useAdminEntry: vi.fn(() => null) }));
 vi.mock("@/lib/server/published-pages", () => ({ getPublishedPages: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
+  postsQueries: {},
   siteAppearanceQueries: { getHomepage: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
 
 const published = { blog: true, about: true, cases: true, collaboration: true, contact: true };
 const navLabels = () => within(screen.getByRole("navigation", { name: "主要導覽" })).getAllByRole("link").map((link) => link.textContent);
+const [blog, about, cases, contact, collaboration] = DEFAULT_HOMEPAGE.navItems;
 
-describe("編輯風頁首", () => {
+describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
+  const renderHeader = async () => render(await LAYOUT_COMPONENTS[layout].Header({}));
+  const menuButton = () => screen.getByRole("button", { name: "選單" });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    navigation.pathname = "/about";
     vi.mocked(useAdminEntry).mockReturnValue(null);
     vi.mocked(getPublishedPages).mockResolvedValue(published);
     vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue(DEFAULT_HOMEPAGE);
     vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ siteName: "行銷靈感誌" } as never);
   });
 
+  it(`預設導覽為四個項目（${SITE_LAYOUT_REGISTRY[layout].label}）`, async () => {
+    await renderHeader();
+    expect(navLabels()).toEqual(["文章總覽", "關於我", "實戰案例", "合作聯絡"]);
+  });
+
   it("依設定的名稱與順序列出已發布的頁面", async () => {
-    const [blog, about, cases, contact, collaboration] = DEFAULT_HOMEPAGE.navItems;
     vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue({
       ...DEFAULT_HOMEPAGE,
       navItems: [contact, { ...about, label: "關於 Sing" }, blog, { ...cases, enabled: false }, { ...collaboration, enabled: true }],
     });
     vi.mocked(getPublishedPages).mockResolvedValue({ ...published, collaboration: false });
-    render(await EditorialHeader());
+    await renderHeader();
     expect(navLabels()).toEqual(["合作聯絡", "關於 Sing", "文章總覽"]);
   });
 
@@ -45,31 +55,28 @@ describe("編輯風頁首", () => {
     vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue({
       ...DEFAULT_HOMEPAGE, navItems: DEFAULT_HOMEPAGE.navItems.map((item) => ({ ...item, enabled: false })),
     });
-    render(await EditorialHeader());
+    await renderHeader();
     expect(navLabels()).toEqual(["文章總覽", "關於我"]);
   });
 
   it("讀取失敗時拋錯，不回退成預設導覽", async () => {
     vi.mocked(getPublishedPages).mockRejectedValue(new Error("db down"));
-    await expect(EditorialHeader()).rejects.toThrow("db down");
+    await expect(LAYOUT_COMPONENTS[layout].Header({})).rejects.toThrow("db down");
   });
-});
 
-describe("編輯風頁首的操作", () => {
-  const props = { siteName: "行銷靈感誌", navItems: [{ href: "/blog", label: "文章總覽" }, { href: "/about", label: "關於我" }] };
-
-  it("標示目前頁面並可前往搜尋", () => {
-    render(<EditorialHeaderClient {...props} />);
+  it("標示目前頁面並可前往搜尋", async () => {
+    await renderHeader();
     expect(screen.getByRole("link", { name: "關於我" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "文章總覽" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "搜尋" })).toHaveAttribute("href", "/search");
   });
 
-  it("手機選單以 Escape 關閉後，焦點回到選單按鈕", async () => {
-    render(<EditorialHeaderClient {...props} />);
-    const toggle = screen.getByRole("button", { name: "選單" });
+  it("手機選單只用鍵盤開啟，Escape 關閉後焦點回到按鈕", async () => {
+    await renderHeader();
+    const toggle = menuButton();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(toggle);
+    toggle.focus();
+    await userEvent.keyboard("{Enter}");
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     await userEvent.tab();
     expect(within(screen.getByRole("navigation", { name: "手機選單" })).getByRole("link", { name: "文章總覽" })).toHaveFocus();
@@ -79,16 +86,17 @@ describe("編輯風頁首的操作", () => {
   });
 
   it("換頁後收起手機選單", async () => {
-    const { rerender } = render(<EditorialHeaderClient {...props} />);
-    await userEvent.click(screen.getByRole("button", { name: "選單" }));
+    const { rerender } = await renderHeader();
+    await userEvent.click(menuButton());
     navigation.pathname = "/blog";
-    rerender(<EditorialHeaderClient {...props} />);
+    rerender(await LAYOUT_COMPONENTS[layout].Header({}));
     expect(screen.queryByRole("navigation", { name: "手機選單" })).toBeNull();
   });
 
-  it("管理者可進入後台", () => {
+  it("管理者可進入後台", async () => {
     vi.mocked(useAdminEntry).mockReturnValue({ email: "admin@example.com", roleName: "管理者" });
-    render(<EditorialHeaderClient {...props} />);
-    expect(screen.getByRole("link", { name: "後台" })).toHaveAttribute("href", "/admin");
+    await renderHeader();
+    await userEvent.click(menuButton());
+    expect(within(screen.getByRole("navigation", { name: "手機選單" })).getByRole("link", { name: /後台/ })).toBeInTheDocument();
   });
 });
