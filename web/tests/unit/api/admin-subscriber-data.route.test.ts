@@ -206,6 +206,17 @@ describe("DELETE /api/admin/subscribers/[id]", () => {
     expect(state.audit).not.toHaveBeenCalled();
   });
 
+  it("已取消者配錯誤的 Email 時回報不符，不提示額外確認", async () => {
+    setup({ email: EMAIL, status: "UNSUBSCRIBED" });
+
+    const response = await remove({ email: "other@example.test" });
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.message).toContain("Email 與這筆訂閱資料不符");
+    expect(body).not.toHaveProperty("code");
+  });
+
   it("已取消者確認當事人要求後可以刪除", async () => {
     setup({ email: EMAIL, status: "UNSUBSCRIBED" });
 
