@@ -1,4 +1,5 @@
-import { handleApiError, jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonError, jsonOk, requireAnyPermission } from "@/lib/api-utils";
+import { privateNoStore } from "@/lib/server/private-no-store";
 import { getRevisionHandler } from "@/lib/server/revisions";
 import { isRevisionResource, revisionsUseCases } from "@/modules/revisions";
 
@@ -10,12 +11,12 @@ export const dynamic = "force-dynamic";
 export async function GET(_request: Request, context: Context) {
   const { resource, resourceId } = await context.params;
   if (!isRevisionResource(resource)) return jsonError("不支援的項目類型", 404);
-  const denied = await requirePermission(getRevisionHandler(resource).permission);
-  if (denied) return denied;
+  const denied = await requireAnyPermission([getRevisionHandler(resource).permission].flat());
+  if (denied) return privateNoStore(denied);
 
   try {
-    return jsonOk(await revisionsUseCases.listRevisions(resource, resourceId));
+    return privateNoStore(jsonOk(await revisionsUseCases.listRevisions(resource, resourceId)));
   } catch (error) {
-    return handleApiError(error);
+    return privateNoStore(handleApiError(error));
   }
 }

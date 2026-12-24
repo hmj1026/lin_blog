@@ -9,6 +9,7 @@ import { redirectRenamedSlug } from "@/lib/server/slug-redirect";
 const protectedPaths = ["/admin"];
 const apiRateLimitWindowMs = 5 * 60 * 1000;
 const apiRateLimitMax = 100;
+const autosaveRateLimitMax = 300;
 const cleanupIntervalMs = 60 * 1000; // 清理間隔
 
 // 注意：僅限單一實例（single-instance only）。
@@ -46,7 +47,7 @@ function cleanupRateLimitStore() {
   }
 }
 
-function rateLimit(key: string) {
+function rateLimit(key: string, max: number) {
   const now = Date.now();
   const windowStart = now - apiRateLimitWindowMs;
 
@@ -54,7 +55,7 @@ function rateLimit(key: string) {
   cleanupRateLimitStore();
 
   const timestamps = (rateLimitStore.get(key) || []).filter((t) => t > windowStart);
-  if (timestamps.length >= apiRateLimitMax) return false;
+  if (timestamps.length >= max) return false;
   timestamps.push(now);
   rateLimitStore.set(key, timestamps);
   return true;
@@ -71,8 +72,10 @@ export async function proxy(req: NextRequest) {
 
   // Rate limiting for API routes
   if (pathname.startsWith("/api/")) {
-    const key = `${getRateLimitSource(req.headers)}:${normalizeRoutePattern(pathname)}`;
-    if (!rateLimit(key)) {
+    // 草稿自動儲存在每次停止輸入時送出，使用獨立且較高的額度
+    const autosave = req.method === "PUT" && /^\/api\/page-drafts\/(homepage|about)$/.test(pathname);
+    const key = `${getRateLimitSource(req.headers)}:${autosave ? "autosave:" : ""}${normalizeRoutePattern(pathname)}`;
+    if (!rateLimit(key, autosave ? autosaveRateLimitMax : apiRateLimitMax)) {
       return NextResponse.json(
         { success: false, message: "Too many requests" },
         { status: 429 }

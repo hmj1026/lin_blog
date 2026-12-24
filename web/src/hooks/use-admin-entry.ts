@@ -15,6 +15,8 @@ export function useAdminEntry(): AdminEntry | null {
   const [adminUser, setAdminUser] = useState<AdminEntry | null>(null);
 
   useEffect(() => {
+    // 草稿預覽呈現訪客看到的畫面；每次儲存都會重新載入，也不該耗用入口 API 的限流額度
+    if (window.location.pathname.startsWith("/admin/preview/")) return;
     let active = true;
     fetch("/api/session/admin-entry", { cache: "no-store" })
       .then(async (response) => {

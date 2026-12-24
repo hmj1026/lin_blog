@@ -19,7 +19,7 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings, appearance, pages] = await Promise.all([
+  const [posts, settings, appearance, pages, drafts] = await Promise.all([
     client.post.findMany({
       where: {
         OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
@@ -35,6 +35,7 @@ async function collectReferences(
       where: { content: { contains: uploadId } },
       select: { key: true, content: true },
     }),
+    client.pageDraft.findMany({ select: { page: true, content: true } }),
   ]);
 
   const references: MediaReference[] = [];
@@ -100,6 +101,18 @@ async function collectReferences(
       });
     }
   }
+  // 草稿發布後就會公開，引用的媒體同樣要保護；草稿最多兩筆，直接檢查整份內容
+  for (const draft of drafts) {
+    const content = JSON.stringify(draft.content);
+    if (!content.includes(uploadId)) continue;
+    const exact = content.includes(src);
+    const name = draft.page === "homepage" ? "首頁草稿" : "關於我草稿";
+    references.push({
+      resourceType: "page-draft", resourceId: draft.page, field: "draftContent",
+      certainty: exact ? "exact" : "manual-review",
+      label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
+    });
+  }
   return references;
 }
 
@@ -110,11 +123,10 @@ export const mediaReferenceRepositoryPrisma: MediaReferenceRepository = {
   },
 
   async softDeleteUploadIfUnreferenced(uploadId) {
-    // 於同一可序列化交易內重新確認引用後才軟刪除，關閉「確認無引用後、刪除前另一管理員新增引用」的競態；
-    // 並行的文章儲存會與此讀取序列化衝突（P2034），落敗方保守視為衝突而不刪除。
-    // 另以 advisory lock 涵蓋走預設隔離層級（非 Serializable）的引用寫入方，確保與刪除方互斥。
-    // 注意：Serializable 與 advisory lock 防護的交易類別不同（前者對其他 Serializable 交易、
-    // 後者對取共享鎖的預設隔離寫入方），兩者互補、不可視為冗餘而移除其一。
+    // 於同一交易內重新確認引用後才軟刪除，關閉「確認無引用後、刪除前另一管理員新增引用」的競態。
+    // 互斥由 advisory lock 提供：所有引用寫入方都先取共享鎖。隔離層級須為 ReadCommitted，
+    // 取得排他鎖之後的查詢才看得到等鎖期間提交的引用；Serializable 的快照在等鎖前就已建立。
+    // 新增引用寫入方時必須取共享鎖（lib/media-reference-lock）。
     try {
       return await prisma.$transaction(
         async (tx) => {
@@ -124,10 +136,11 @@ export const mediaReferenceRepositoryPrisma: MediaReferenceRepository = {
           // 低確定性 manual-review 候選由 UI 覆寫路徑確認後放行，不在交易層阻擋。
           const blocking = references.filter((reference) => reference.certainty === "exact");
           if (blocking.length > 0) return { ok: false as const, reason: "referenced" as const, references: blocking };
-          await tx.upload.update({ where: { id: uploadId }, data: { deletedAt: new Date() } });
-          return { ok: true as const };
+          // 同時的另一次刪除可能剛完成；只有實際改到資料的一方算成功，避免重複稽核
+          const { count } = await tx.upload.updateMany({ where: { id: uploadId, deletedAt: null }, data: { deletedAt: new Date() } });
+          return count === 0 ? { ok: false as const, reason: "conflict" as const } : { ok: true as const };
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === SERIALIZATION_FAILURE) {

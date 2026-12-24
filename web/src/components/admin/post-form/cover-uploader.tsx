@@ -12,9 +12,11 @@ type CoverUploaderProps = {
   coverImage: string;
   onCoverChange: (url: string) => void;
   onError: (message: string) => void;
+  /** 網址不可直接載入時設為 false：不顯示預覽圖，仍可移除。 */
+  showPreview?: boolean;
 };
 
-export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError }: CoverUploaderProps) {
+export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError, showPreview = true }: CoverUploaderProps) {
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
@@ -104,7 +106,7 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError }
             onChange={handleFileSelect}
           />
         </div>
-        {!imageLabel && coverImage && (
+        {!imageLabel && showPreview && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={coverImage} alt="封面預覽" className="h-48 w-full object-cover" />

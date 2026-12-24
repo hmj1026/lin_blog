@@ -10,6 +10,8 @@ export type Post = Article & { readable: boolean };
 type SearchResult = { items: Article[]; totalPages: number };
 type Selection = { ids: string[]; onChange: (ids: string[]) => void };
 
+const MAX_FEATURED = 3;
+
 /** 保留失效項目的原始順序，讓管理者逐項移除。 */
 function Selected({ ids, onChange, names, featured, sortable }: Selection & {
   names: Map<string, { name: string; available: boolean }>; featured?: boolean; sortable: boolean;
@@ -81,10 +83,14 @@ export function Featured({ posts, ids, onChange }: Selection & { posts: Post[] }
     }
   }
 
+  const shown = ids.filter((id) => names.get(id)?.available).length;
+
   return (
     <fieldset disabled={busy} className="space-y-3">
       <legend>精選文章（最多三篇）</legend>
       <Selected ids={ids} onChange={onChange} names={names} sortable featured />
+      {shown === 0 && <p className="text-warning">沒有可公開的精選文章，前台不會顯示這個區塊。</p>}
+      {shown > 0 && shown < MAX_FEATURED && <p className="text-warning">精選文章不足三篇，目前只會顯示 {shown} 篇。</p>}
       <div className="flex items-end gap-2">
         <label>文章關鍵字<input type="search" value={query} onChange={e => { setQuery(e.target.value); setResult(undefined); }}
           onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); if (query.trim()) void search(1); } }} /></label>

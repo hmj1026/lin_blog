@@ -1,20 +1,20 @@
 import { expect, it, vi } from "vitest";
 import { GET } from "@/app/api/site-appearance/featured-posts/route";
-import { jsonError, requirePermission } from "@/lib/api-utils";
+import { jsonError, requireAnyPermission } from "@/lib/api-utils";
 
 const listAdminPosts = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server-queries", () => ({ postsQueries: { listAdminPosts } }));
-vi.mock("@/lib/api-utils", async original => ({ ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn() }));
+vi.mock("@/lib/api-utils", async original => ({ ...await original<typeof import("@/lib/api-utils")>(), requireAnyPermission: vi.fn() }));
 
 /** 模擬後台送出的搜尋參數。 */
 function request(params: string) {
   return GET(new Request("http://localhost/api/site-appearance/featured-posts?" + params));
 }
 
-it("沒有設定權限時拒絕搜尋", async () => {
-  vi.mocked(requirePermission).mockResolvedValueOnce(jsonError("禁止存取", 403));
+it("沒有草稿或設定權限時拒絕搜尋", async () => {
+  vi.mocked(requireAnyPermission).mockResolvedValueOnce(jsonError("禁止存取", 403));
   expect((await request("query=甲")).status).toBe(403);
-  expect(requirePermission).toHaveBeenCalledWith("settings:manage");
+  expect(requireAnyPermission).toHaveBeenCalledWith(["settings:manage", "pages:draft"]);
   expect(listAdminPosts).not.toHaveBeenCalled();
 });
 

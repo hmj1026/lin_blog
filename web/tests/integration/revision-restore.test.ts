@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSession } from "@/lib/auth";
 import { describeRevision, restoreRevision } from "@/lib/server/revisions";
+import { pageDraftUseCases } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
 import { SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
@@ -28,7 +29,12 @@ describe("還原變更紀錄（資料庫）", () => {
   });
   afterAll(() => prisma.$disconnect());
 
-  it("首頁還原後可再還原回還原前的內容", async () => {
+  /** 發布目前的草稿。 */
+  async function publish(page: "homepage" | "about") {
+    await pageDraftUseCases.publish(page, { revision: (await pageDraftUseCases.get(page))!.revision }, "actor");
+  }
+
+  it("首頁還原只放進草稿；發布後再還原「還原前」那一筆即可反悔", async () => {
     const homepage = structuredClone(DEFAULT_HOMEPAGE);
     homepage.sections[0].title = "新標題";
     homepage.sections[3].links = [{ label: "全部", href: "/blog" }];
@@ -41,10 +47,46 @@ describe("還原變更紀錄（資料庫）", () => {
     ]);
 
     expect(await restoreNewest("homepage")).toEqual({ fields: ["sections"], audit: {} });
+    expect(await siteAppearanceUseCases.getHomepage()).toEqual(homepage);
+    expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(DEFAULT_HOMEPAGE);
+    expect(await revisionsUseCases.listRevisions("homepage", SINGLETON_ID)).toHaveLength(1);
+
+    await publish("homepage");
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(DEFAULT_HOMEPAGE);
     expect(await newest("homepage")).toMatchObject({ kind: "RESTORE" });
     await restoreNewest("homepage");
+    await publish("homepage");
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(homepage);
+  });
+
+  it("已有未發布草稿時，同意取代後才還原到草稿，前台不變", async () => {
+    const published = structuredClone(DEFAULT_HOMEPAGE);
+    published.sections[0].title = "公開";
+    const editing = structuredClone(DEFAULT_HOMEPAGE);
+    editing.sections[0].title = "編輯中";
+    await siteAppearanceUseCases.updateHomepage(published);
+    await pageDraftUseCases.save("homepage", { content: editing, revision: 0 }, "actor");
+
+    const { id } = await newest("homepage");
+    const seen = (await pageDraftUseCases.get("homepage"))!.revision;
+    const restore = (options: object) => restoreRevision("homepage", SINGLETON_ID, id, options);
+    await expect(restore({ draftRevision: seen })).rejects.toMatchObject({ status: 428 });
+    // 使用者看到的草稿不是最新的，即使同意取代也不覆蓋
+    await expect(restore({ replaceDraft: true, draftRevision: seen - 1 })).rejects.toMatchObject({ status: 412 });
+    await expect(restore({ replaceDraft: true })).rejects.toMatchObject({ status: 412 });
+    expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(editing);
+    await restore({ replaceDraft: true, draftRevision: seen });
+    expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(DEFAULT_HOMEPAGE);
+    expect(await siteAppearanceUseCases.getHomepage()).toEqual(published);
+  });
+
+  it("只有草稿權限的人也能還原到草稿", async () => {
+    await siteSettingsUseCases.getOrCreateDefault();
+    await siteSettingsUseCases.updateAboutContent({ aboutTitle: "新", aboutContent: "<p>新</p>", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false });
+    signIn("pages:draft");
+    await restoreNewest("about");
+    expect((await pageDraftUseCases.get("about"))?.content).toMatchObject({ aboutTitle: null, aboutContent: "" });
+    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ aboutTitle: "新" });
   });
 
   it("新增區塊前保存的首頁紀錄仍可還原，新區塊使用預設", async () => {
@@ -52,6 +94,7 @@ describe("還原變更紀錄（資料庫）", () => {
     await prisma.siteAppearance.create({ data: { key: "default", homeSections: older } });
     await siteAppearanceUseCases.updateHomepage(DEFAULT_HOMEPAGE);
     await restoreNewest("homepage");
+    await publish("homepage");
     const { sections } = await siteAppearanceUseCases.getHomepage();
     expect(sections.map(({ key }) => key)).toEqual(["life", "about", "latest", "featured", "topics", "hero"]);
   });
@@ -66,7 +109,8 @@ describe("還原變更紀錄（資料庫）", () => {
     await restoreNewest("site-settings");
     expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: "甲", aboutTitle: "關於", newsletterRetentionDays: 90 });
     await restoreNewest("about");
-    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: "甲", aboutTitle: null, aboutContent: null });
+    await publish("about");
+    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: "甲", aboutTitle: null, aboutContent: "" });
     await restoreNewest("collaboration");
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: null, published: false });
   });
@@ -87,7 +131,11 @@ describe("還原變更紀錄（資料庫）", () => {
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ content: "<p>新內容</p>" });
   });
 
-  it("首頁指定的文章以標題比較，已刪除的以文字說明", async () => {
+  it.each([
+    [["posts:write"], "精選文章、已刪除的項目"],
+    [[], "未公開的文章、已刪除的項目"],
+  ])("首頁指定的文章以標題比較；權限 %j 看到「%s」", async (extra, expected) => {
+    signIn("settings:manage", ...extra);
     const post = await prisma.post.create({ data: { slug: "p", title: "精選文章", excerpt: "摘要", content: "內文" } });
     const withPosts = (postIds: string[]) => {
       const homepage = structuredClone(DEFAULT_HOMEPAGE);
@@ -96,7 +144,7 @@ describe("還原變更紀錄（資料庫）", () => {
     };
     const { id } = await prisma.contentRevision.create({ data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: withPosts([post.id, "cmissing00000"]) } });
     expect((await describeRevision("homepage", SINGLETON_ID, id)).changes)
-      .toEqual([expect.objectContaining({ revision: "精選文章、已刪除的項目", current: "（空白）" })]);
+      .toEqual([expect.objectContaining({ revision: expected, current: "（空白）" })]);
   });
 
   it("還原期間訂閱區塊被切換時，不會改回舊值", async () => {

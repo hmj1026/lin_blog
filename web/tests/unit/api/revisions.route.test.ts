@@ -48,6 +48,14 @@ describe("變更紀錄 API", () => {
     }
   });
 
+  it("版本清單與比較的回應不可快取，包含拒絕的回應", async () => {
+    signIn("settings:manage");
+    const allowed = [await list(request(), params("about")), await detail(request(), params("about"))];
+    signIn("posts:write");
+    const denied = [await list(request(), params("about")), await detail(request(), params("about"))];
+    for (const response of [...allowed, ...denied]) expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("還原只接受同源請求", async () => {
     signIn("settings:manage");
     expect((await restore(request("https://evil.example"), params("homepage"))).status).toBe(403);
@@ -65,13 +73,35 @@ describe("變更紀錄 API", () => {
     expect(revalidatePublicContent).not.toHaveBeenCalled();
   });
 
-  it("還原後更新公開頁，稽核只記錄欄位名稱；角色與使用者不影響公開頁", async () => {
+  it.each(["homepage", "about"])("只有草稿權限的人可檢視與還原 %s，但不能還原其他項目", async (resource) => {
+    signIn("pages:draft");
+    for (const response of [await list(request(), params(resource)), await detail(request(), params(resource)), await restore(request(), params(resource))]) {
+      expect(response.status).toBe(200);
+    }
+    expect((await restore(request(), params("collaboration"))).status).toBe(403);
+    expect((await restore(request("https://evil.example"), params(resource))).status).toBe(403);
+  });
+
+  it("取代草稿的同意由請求內容帶入，沒有內容時視為未同意", async () => {
+    signIn("pages:draft");
+    await restore(request(), params("homepage"));
+    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: false, draftRevision: 0 });
+    const confirmed = new Request("http://localhost/api/revisions", {
+      method: "POST", headers: { origin: "http://localhost" }, body: JSON.stringify({ replaceDraft: true, draftRevision: 4 }),
+    });
+    await restore(confirmed, params("homepage"));
+    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: true, draftRevision: 4 });
+  });
+
+  it("還原後更新公開頁，稽核只記錄欄位名稱；草稿頁面、角色與使用者不影響公開頁", async () => {
     signIn("settings:manage", "users:manage");
     await restore(request(), params("homepage"));
-    expect(revalidatePublicContent).toHaveBeenCalledWith("revision.restored");
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
     const summary = { changedFields: ["sections"], scope: "homepage", referenceIds: ["7"] };
     expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "revision.restored", resourceType: "site-appearance", resourceId: "default", summary });
     expect(sanitizeAuditSummary(summary, "revision.restored")).toEqual(summary);
+    await restore(request(), params("site-settings"));
+    expect(revalidatePublicContent).toHaveBeenCalledWith("revision.restored");
     vi.mocked(revalidatePublicContent).mockClear();
     vi.mocked(restoreRevision).mockResolvedValue({ fields: ["roleId"], audit: { fromRoleId: "editor", toRoleId: "admin" } });
     await restore(request(), params("user"));

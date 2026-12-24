@@ -2,6 +2,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { isSiteImage } from "@/lib/frontend/site-identity";
 import type { UploadListItemDto } from "@/modules/media/presentation/dto";
 import { CoverUploader } from "../post-form/cover-uploader";
 
@@ -31,7 +32,8 @@ export function SectionImage({ name, value, onChange }: { name: string; value: s
 
   return (
     <div className="space-y-3">
-      <CoverUploader coverImage={value} onCoverChange={onChange} onError={setError} />
+      {/* 草稿可能由他人填入站外網址，開啟編輯畫面不可因此對外請求 */}
+      <CoverUploader coverImage={value} onCoverChange={onChange} onError={setError} showPreview={isSiteImage(value)} />
       <label>站內圖片網址<input aria-label={name + "圖片網址"} value={value} onChange={e => onChange(e.target.value)} /></label>
       <fieldset disabled={loading} className="space-y-2">
         <Button type="button" variant="secondary" aria-expanded={!!library} onClick={() => library ? setLibrary(undefined) : load(1)}>

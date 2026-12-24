@@ -10,7 +10,7 @@ const previewSchema = z.object({
 // 公開快取不受影響：只轉換傳入的內容，不寫入資料。
 export async function POST(request: Request) {
   try {
-    const denied = await requireAnyPermission(["posts:write", "settings:manage"]);
+    const denied = await requireAnyPermission(["posts:write", "settings:manage", "pages:draft"]);
     if (denied) return denied;
 
     const parsed = previewSchema.safeParse(await readJsonObject(request));

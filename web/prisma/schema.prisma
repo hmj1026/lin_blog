@@ -93,6 +93,20 @@ model ContentRevision {
   @@index([resourceType, resourceId, id])
 }
 
+// 尚未發布的首頁設定與關於我；公開查詢只讀原本的資料表，不會讀到這裡
+model PageDraft {
+  page         String   @id
+  content      Json
+  // 每次儲存都取序列的下一個值：捨棄後重建也不會與舊分頁持有的修訂號相同
+  revision     Int      @default(autoincrement())
+  // 建立草稿時公開內容的版本（最新一筆 ContentRevision 的 id，沒有紀錄時為 0）
+  baseRevision Int
+  // 內容來自還原舊版本；發布時的紀錄標為「還原前」
+  restored     Boolean  @default(false)
+  editorId     String?
+  updatedAt    DateTime @updatedAt
+}
+
 enum ContentRevisionKind {
   UPDATE
   RESTORE

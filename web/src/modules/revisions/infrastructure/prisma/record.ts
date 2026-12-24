@@ -11,6 +11,14 @@ export async function lockRevisions(tx: Tx, { resource, id }: Target): Promise<v
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`revision:${resource}:${id}`}, 0))`;
 }
 
+/** 目前內容的版本：最新一筆變更紀錄的 id，沒有紀錄時為 0。 */
+export async function latestRevisionId(tx: Tx, { resource, id }: Target): Promise<number> {
+  const latest = await tx.contentRevision.findFirst({
+    where: { resourceType: resource, resourceId: id }, orderBy: { id: "desc" }, select: { id: true },
+  });
+  return latest?.id ?? 0;
+}
+
 async function append(tx: Tx, target: Target, kind: ContentRevisionKind, snapshot: object, actorId: string | null) {
   const where = { resourceType: target.resource, resourceId: target.id };
   await tx.contentRevision.create({ data: { ...where, kind, snapshot: snapshot as Prisma.InputJsonValue, actorId } });

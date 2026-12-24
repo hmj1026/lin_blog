@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import AdminAboutPage from "@/app/(admin)/admin/about/page";
 import { getSession } from "@/lib/auth";
-import { roleHasPermission } from "@/lib/rbac";
+import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { redirect } from "next/navigation";
 
@@ -12,11 +12,16 @@ vi.mock("@/lib/auth", () => ({
 
 vi.mock("@/lib/rbac", () => ({
   roleHasPermission: vi.fn(),
+  roleHasAnyPermission: vi.fn(),
 }));
 
 vi.mock("@/lib/server-queries", () => ({
   siteSettingsQueries: {
     getOrCreateDefault: vi.fn(),
+  },
+  pageDraftQueries: {
+    get: vi.fn(async () => null),
+    publicRevision: vi.fn(async () => 0),
   },
 }));
 
@@ -27,7 +32,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/admin/about-editor-form", () => ({
-  AboutEditorForm: () => <div data-testid="about-editor-form">about editor form</div>,
+  AboutEditorForm: ({ canPublish }: { canPublish: boolean }) => (
+    <div data-testid="about-editor-form">{canPublish ? "可發布" : "僅草稿"}</div>
+  ),
 }));
 
 const session = {
@@ -37,40 +44,39 @@ const session = {
 describe("Admin About Page (server gate)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (siteSettingsQueries.getOrCreateDefault as any).mockResolvedValue({
+    vi.mocked(siteSettingsQueries.getOrCreateDefault).mockResolvedValue({
       aboutTitle: null,
       aboutContent: null,
       aboutAllowRawHtml: false,
       aboutShowRawHtmlToc: false,
-    });
+    } as never);
   });
 
-  it("renders the editor when the role currently holds settings:manage", async () => {
-    (getSession as any).mockResolvedValue(session);
-    (roleHasPermission as any).mockResolvedValue(true);
+  it.each([[true, "可發布"], [false, "僅草稿"]])("具有草稿權限時顯示編輯器（可發布：%s）", async (canPublish, label) => {
+    vi.mocked(getSession).mockResolvedValue(session as never);
+    vi.mocked(roleHasAnyPermission).mockResolvedValue(true);
+    vi.mocked(roleHasPermission).mockResolvedValue(canPublish);
 
-    const ui = await AdminAboutPage();
-    render(ui);
+    render(await AdminAboutPage());
 
-    expect(screen.getByTestId("about-editor-form")).toBeInTheDocument();
+    expect(screen.getByTestId("about-editor-form")).toHaveTextContent(label);
+    expect(roleHasAnyPermission).toHaveBeenCalledWith("role-1", ["settings:manage", "pages:draft"]);
     expect(roleHasPermission).toHaveBeenCalledWith("role-1", "settings:manage");
   });
 
-  it("renders access denied when settings:manage was revoked without loading protected settings", async () => {
-    // 模擬「已撤權但 session 仍有效」：JWT 快照裡的 permissions 仍含 settings:manage，
-    // 但即時查庫（roleHasPermission）回傳 false，代表角色權限已被收回。
-    (getSession as any).mockResolvedValue(session);
-    (roleHasPermission as any).mockResolvedValue(false);
+  it("renders access denied when both permissions were revoked without loading protected settings", async () => {
+    // 模擬「已撤權但 session 仍有效」：JWT 快照仍含權限，但即時查庫回傳 false
+    vi.mocked(getSession).mockResolvedValue(session as never);
+    vi.mocked(roleHasAnyPermission).mockResolvedValue(false);
 
-    const ui = await AdminAboutPage();
-    render(ui);
+    render(await AdminAboutPage());
 
     expect(screen.getByRole("heading", { name: "無法存取此頁面" })).toBeInTheDocument();
     expect(siteSettingsQueries.getOrCreateDefault).not.toHaveBeenCalled();
   });
 
   it("redirects an unauthenticated visitor to login", async () => {
-    (getSession as any).mockResolvedValue(null);
+    vi.mocked(getSession).mockResolvedValue(null);
 
     await expect(AdminAboutPage()).rejects.toThrow("Redirected");
 
@@ -78,10 +84,9 @@ describe("Admin About Page (server gate)", () => {
   });
 
   it("renders access denied for a session without a roleId", async () => {
-    (getSession as any).mockResolvedValue({ user: { email: "no-role@example.com" } });
+    vi.mocked(getSession).mockResolvedValue({ user: { email: "no-role@example.com" } } as never);
 
-    const ui = await AdminAboutPage();
-    render(ui);
+    render(await AdminAboutPage());
 
     expect(screen.getByRole("heading", { name: "無法存取此頁面" })).toBeInTheDocument();
     expect(siteSettingsQueries.getOrCreateDefault).not.toHaveBeenCalled();

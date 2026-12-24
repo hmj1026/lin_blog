@@ -19,10 +19,10 @@ describe("permission catalog: subscribers:view", () => {
     expect(EDITOR_PERMISSION_KEYS).not.toContain("audit:view");
   });
 
-  it("keeps EDITOR's existing baseline permissions untouched", () => {
-    expect(EDITOR_PERMISSION_KEYS).toEqual(
-      expect.arrayContaining(["admin:access", "posts:write", "uploads:write", "analytics:view"])
+  it("新安裝的 EDITOR 預設含分類、標籤與頁面草稿，但不能發布", () => {
+    expect([...EDITOR_PERMISSION_KEYS].sort()).toEqual(
+      ["admin:access", "analytics:view", "categories:manage", "pages:draft", "posts:write", "tags:manage", "uploads:write"]
     );
-    expect(EDITOR_PERMISSION_KEYS).toHaveLength(4);
+    expect(EDITOR_PERMISSION_KEYS).not.toContain("settings:manage");
   });
 });

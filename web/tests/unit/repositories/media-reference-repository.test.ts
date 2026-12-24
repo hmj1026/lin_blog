@@ -9,7 +9,8 @@ vi.mock("@/lib/db", () => {
     siteSetting: { findMany: vi.fn() },
     siteAppearance: { findUnique: vi.fn().mockResolvedValue(null) },
     sitePage: { findMany: vi.fn().mockResolvedValue([]) },
-    upload: { update: vi.fn() },
+    pageDraft: { findMany: vi.fn().mockResolvedValue([]) },
+    upload: { updateMany: vi.fn() },
     $executeRaw: vi.fn(),
   };
   return {
@@ -92,10 +93,10 @@ describe("mediaReferenceRepositoryPrisma", () => {
   it("softDeleteUploadIfUnreferenced 於無引用時在交易內軟刪除", async () => {
     (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
     (prisma.siteSetting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.upload.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "up-1" });
+    (prisma.upload.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 1 });
 
     await expect(mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced("up-1")).resolves.toEqual({ ok: true });
-    expect(prisma.upload.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "up-1" } }));
+    expect(prisma.upload.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "up-1", deletedAt: null } }));
   });
 
   it("softDeleteUploadIfUnreferenced 於仍有引用時不刪除並回報 referenced", async () => {
@@ -107,7 +108,7 @@ describe("mediaReferenceRepositoryPrisma", () => {
     const result = await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced("up-1");
 
     expect(result).toEqual(expect.objectContaining({ ok: false, reason: "referenced" }));
-    expect(prisma.upload.update).not.toHaveBeenCalled();
+    expect(prisma.upload.updateMany).not.toHaveBeenCalled();
   });
 
   it("softDeleteUploadIfUnreferenced 於僅 manual-review 候選時放行刪除 (C3)", async () => {
@@ -117,12 +118,12 @@ describe("mediaReferenceRepositoryPrisma", () => {
       { id: "post-2", title: "嵌入碼", coverImage: null, ogImage: null, allowRawHtml: true, content: '<custom-media data-id="up-1" />' },
     ]);
     (prisma.siteSetting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.upload.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "up-1" });
+    (prisma.upload.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 1 });
 
     const result = await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced("up-1");
 
     expect(result).toEqual({ ok: true });
-    expect(prisma.upload.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "up-1" } }));
+    expect(prisma.upload.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "up-1", deletedAt: null } }));
   });
 
   it("softDeleteUploadIfUnreferenced 於引用查詢前先取得排他 advisory lock", async () => {
@@ -130,7 +131,7 @@ describe("mediaReferenceRepositoryPrisma", () => {
     // 刪除方必須先取得排他 advisory lock，與引用寫入方的共享鎖互斥，關閉競態。
     (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
     (prisma.siteSetting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.upload.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "up-1" });
+    (prisma.upload.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 1 });
 
     await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced("up-1");
 
@@ -151,6 +152,18 @@ describe("mediaReferenceRepositoryPrisma", () => {
 
     expect(result).toEqual({ ok: false, reason: "conflict" });
   });
+});
+
+it.each([
+  ["homepage", '{"image":"/api/files/up-1"}', "exact", "首頁草稿內容"],
+  ["about", '{"aboutContent":"ref: up-1"}', "manual-review", "關於我草稿內容可能引用（需人工檢查）"],
+])("媒體庫保護 %s 草稿的引用", async (page, content, certainty, label) => {
+  vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.pageDraft.findMany).mockResolvedValueOnce([{ page, content: JSON.parse(content) } as never]);
+  expect(await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1")).toContainEqual(
+    { resourceType: "page-draft", resourceId: page, field: "draftContent", certainty, label },
+  );
 });
 
 it.each(["authorAvatar", "brandLogo"])("媒體庫保護 %s 引用", async (field) => {

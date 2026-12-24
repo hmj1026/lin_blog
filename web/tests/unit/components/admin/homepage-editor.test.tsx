@@ -1,104 +1,354 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
-import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
+import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
-afterEach(() => vi.unstubAllGlobals());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const posts = ["甲", "乙", "丙", "丁"].map(title => ({ id: title, title }));
+const categories = [{ id: "life", name: "旅遊", purpose: "LIFE" as const, active: true },
+  { id: "old", name: "舊分類", purpose: "PROFESSIONAL" as const, active: false }];
+const AUTOSAVE = { timeout: 3000 };
+
+const ok = (data: unknown) => Response.json({ success: true, data });
+const fail = (status: number, message: string) => Response.json({ success: false, message }, { status });
+const saved = (revision: number) => ok({ revision, editorName: "小編", updatedAt: "2026-12-24T00:00:00.000Z" });
+
+/** 依序回應每次請求。 */
+function server(...responses: Array<Response | Promise<Response>>) {
+  const send = vi.fn();
+  for (const response of responses) send.mockReturnValueOnce(Promise.resolve(response));
+  vi.stubGlobal("fetch", send);
+  return send;
+}
+const bodyOf = (send: ReturnType<typeof server>, call: number) => JSON.parse(send.mock.calls[call][1].body);
+
 /** 以生活分類和未公開文章模擬既有選取項目。 */
-function setup(initial = structuredClone(DEFAULT_HOMEPAGE)) {
-  render(<HomepageEditor initial={initial} categories={[{ id: "life", name: "旅遊", purpose: "LIFE", active: true },
-    { id: "old", name: "舊分類", purpose: "PROFESSIONAL", active: false }]}
-    posts={[{ id: "draft", title: "草稿標題", readable: false }]} />);
+function setup({ initial = structuredClone(DEFAULT_HOMEPAGE), draft = null as null | Homepage, canPublish = true } = {}) {
+  render(<HomepageEditor initial={initial} canPublish={canPublish} publicRevision={3}
+    draft={draft && { content: draft, revision: 5, editorName: "阿明", updatedAt: new Date() }}
+    categories={categories} posts={[{ id: "draft", title: "草稿標題", readable: false }]} />);
   return userEvent.setup();
 }
 
-it("鍵盤排序保留焦點，儲存開關、清空的標題與略過空列的連結", async () => {
-  const send = vi.fn().mockResolvedValueOnce(Response.json({ success: false, message: "無法寫入" }, { status: 400 }))
-    .mockResolvedValueOnce(Response.json({ success: true, data: DEFAULT_HOMEPAGE }));
-  vi.stubGlobal("fetch", send);
-  const user = setup();
-  screen.getByLabelText("上移編輯精選").focus();
-  await user.keyboard("{Enter}");
-  expect(screen.getByLabelText("下移編輯精選")).toHaveFocus();
-  expect(screen.getByText(/編輯精選.*第 1/)).toBeInTheDocument();
-  await user.click(screen.getByLabelText("顯示編輯精選"));
-  await user.clear(screen.getByLabelText("編輯精選標題"));
-  await user.clear(screen.getByDisplayValue("所有文章"));
-  await user.click(screen.getByText("儲存首頁設定"));
-  expect(await screen.findByText("無法寫入")).toBeVisible();
-  expect(screen.getByLabelText("編輯精選標題")).toHaveValue("");
-  const payload = JSON.parse(send.mock.calls[0][1].body);
-  expect(payload.sections[0]).toMatchObject({ key: "featured", enabled: false, title: "" });
-  expect(payload.sections[3].links).toEqual([]);
-  expect(payload.navItems).toEqual(DEFAULT_HOMEPAGE.navItems);
-  await user.click(screen.getByText("儲存首頁設定"));
-  expect(await screen.findByText("已儲存首頁設定")).toBeVisible();
-});
+const heroTitle = () => screen.getByLabelText("主視覺標題");
+const type = (value: string) => fireEvent.change(heroTitle(), { target: { value } });
 
-it("保留並可移除失效分類與文章，精選上限三篇", async () => {
-  const initial = structuredClone(DEFAULT_HOMEPAGE);
-  const fetchPosts = vi.fn().mockResolvedValue(Response.json({ success: true, data: { items: posts, totalPages: 1 } }));
-  vi.stubGlobal("fetch", fetchPosts);
-  initial.sections[1].postIds = ["失效"];
-  initial.sections[2].categoryIds = ["life"];
-  const user = setup(initial);
-  expect(screen.getByLabelText("移除旅遊")).toBeVisible();
-  expect(screen.getByText("已不存在的文章")).toBeVisible();
-  expect(screen.getAllByText("目前不會顯示")).toHaveLength(2);
-  for (const button of screen.getAllByRole("button", { name: /^移除/ })) fireEvent.click(button);
-  expect(screen.queryByText("目前不會顯示")).toBeNull();
-  await user.type(screen.getByLabelText("文章關鍵字"), "測試");
-  await user.click(screen.getByText("搜尋文章"));
-  for (const title of ["甲", "乙", "丙"]) await user.click(await screen.findByLabelText("加入" + title));
-  expect(fetchPosts).toHaveBeenCalledWith("/api/site-appearance/featured-posts?query=%E6%B8%AC%E8%A9%A6&page=1");
-  expect(screen.getByText("大圖")).toBeVisible();
-  expect(screen.getByLabelText("加入丁")).toBeDisabled();
-  await user.click(screen.getByLabelText("下移甲"));
-  expect(screen.getByLabelText("下移甲")).toHaveFocus();
-});
+describe("首頁草稿編輯", () => {
+  it("排序、開關與文案停止編輯後自動儲存到草稿，略過空白連結列", async () => {
+    const send = server(saved(1));
+    const user = setup();
+    screen.getByLabelText("上移編輯精選").focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText("下移編輯精選")).toHaveFocus();
+    await user.click(screen.getByLabelText("顯示編輯精選"));
+    await user.clear(screen.getByLabelText("編輯精選標題"));
+    await user.clear(screen.getByDisplayValue("所有文章"));
+    expect(screen.getByText("尚未儲存")).toBeVisible();
 
-it("導覽名稱空白會阻擋送出", async () => {
-  const send = vi.fn();
-  vi.stubGlobal("fetch", send);
-  const user = setup();
-  await user.clear(screen.getByDisplayValue("文章總覽"));
-  await user.click(screen.getByText("儲存首頁設定"));
-  expect(screen.getByText("導覽名稱必填")).toBeVisible();
-  expect(send).not.toHaveBeenCalled();
-});
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage");
+    expect(send.mock.calls[0][1].method).toBe("PUT");
+    const { content, revision, publicRevision } = bodyOf(send, 0);
+    expect({ revision, publicRevision }).toEqual({ revision: 0, publicRevision: 3 });
+    expect(content.sections[0]).toMatchObject({ key: "featured", enabled: false, title: "" });
+    expect(content.sections[3].links).toEqual([]);
+    expect(screen.getByText("有未發布的變更")).toBeVisible();
+    expect(screen.getByText(/最後編輯者：小編/)).toBeVisible();
+  });
 
-it("儲存後用按鈕調整導覽順序，移除過期的成功提示", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ success: true, data: DEFAULT_HOMEPAGE })));
-  const user = setup();
-  await user.click(screen.getByText("儲存首頁設定"));
-  expect(await screen.findByText("已儲存首頁設定")).toBeVisible();
-  await user.click(screen.getByLabelText("上移關於我"));
-  expect(screen.getByLabelText("下移關於我")).toHaveFocus();
-  expect(screen.queryByText("已儲存首頁設定")).toBeNull();
-});
+  it("導覽項目排序會儲存新順序，並以即時訊息告知位置", async () => {
+    const send = server(saved(1));
+    const user = setup();
+    await user.click(screen.getByLabelText("上移關於我"));
+    expect(screen.getByLabelText("下移關於我")).toHaveFocus();
+    expect(screen.getByText("關於我已移至第 1 位，共 5 位")).toHaveAttribute("aria-live", "polite");
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    expect(bodyOf(send, 0).content.navItems.map(({ key }: { key: string }) => key).slice(0, 2)).toEqual(["about", "blog"]);
+  });
 
-it("未公開文章與停用分類保留名稱，失效分類不可勾選", () => {
-  const initial = structuredClone(DEFAULT_HOMEPAGE);
-  initial.sections[1].postIds = ["draft"];
-  initial.sections[3].categoryIds = ["old", "missing"];
-  setup(initial);
-  expect(screen.getByLabelText("移除草稿標題")).toBeVisible();
-  expect(screen.getByLabelText("移除舊分類")).toBeVisible();
-  expect(screen.getByText("已不存在的分類")).toBeVisible();
-  expect(screen.getAllByText("目前不會顯示")).toHaveLength(3);
-  expect(screen.queryByRole("checkbox", { name: "舊分類" })).toBeNull();
-  expect(screen.getAllByRole("checkbox", { name: "旅遊" })).toHaveLength(1);
-});
+  it("區塊排序後以即時訊息告知位置", async () => {
+    server(saved(1));
+    const user = setup();
+    await user.click(screen.getByLabelText("上移編輯精選"));
+    expect(screen.getByText("編輯精選已移至第 1 位，共 6 位")).toHaveAttribute("aria-live", "polite");
+  });
 
-it("只在同列網址有內容時要求連結文字", async () => {
-  const user = setup();
-  const label = screen.getAllByLabelText("文字")[3];
-  await user.clear(label);
-  expect(label).toBeRequired();
-  expect(label).toBeInvalid();
-  await user.clear(screen.getByDisplayValue("/collaboration"));
-  expect(label).not.toBeRequired();
+  it("儲存進行中即使改回原內容，離開前仍提醒", async () => {
+    let finish!: (response: Response) => void;
+    server(new Promise<Response>(resolve => { finish = resolve; }), saved(2));
+    setup();
+    type("新");
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1), AUTOSAVE);
+    type("");
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    await act(async () => finish(saved(1)));
+  });
+
+  it("預覽重新載入完成前再次更新，仍回到原捲動位置", async () => {
+    server(saved(1), saved(2));
+    setup();
+    const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
+    const view = { scrollY: 240, scrollTo: vi.fn(), location: { reload: vi.fn() } };
+    Object.defineProperty(frame, "contentWindow", { configurable: true, value: view });
+    type("一");
+    await waitFor(() => expect(view.location.reload).toHaveBeenCalledTimes(1), AUTOSAVE);
+    view.scrollY = 0;
+    type("二");
+    await waitFor(() => expect(view.location.reload).toHaveBeenCalledTimes(2), AUTOSAVE);
+    fireEvent.load(frame);
+    expect(view.scrollTo).toHaveBeenCalledWith(0, 240);
+  });
+
+  it("站外圖片網址不載入預覽，仍可移除", async () => {
+    server(saved(1));
+    const initial = structuredClone(DEFAULT_HOMEPAGE);
+    initial.sections[0].image = "https://tracker.example/x.png";
+    initial.sections[4].image = "/api/files/abc";
+    const user = setup({ initial });
+    const sources = screen.getAllByRole<HTMLImageElement>("img", { name: "封面預覽" }).map((img) => img.getAttribute("src"));
+    expect(sources).toEqual(["/api/files/abc"]);
+    await user.click(screen.getAllByRole("button", { name: "移除封面" })[0]);
+    expect(screen.getByLabelText("主視覺圖片網址")).toHaveValue("");
+  });
+
+  it("沒有變更時不建立草稿", async () => {
+    vi.useFakeTimers();
+    const send = server();
+    render(<HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} draft={null} publicRevision={0} canPublish categories={[]} posts={[]} />);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.queryByText("有未發布的變更")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("載入既有草稿並標示最後編輯者", () => {
+    const draft = structuredClone(DEFAULT_HOMEPAGE);
+    draft.sections[0].title = "草稿中";
+    setup({ draft });
+    expect(heroTitle()).toHaveValue("草稿中");
+    expect(screen.getByText("有未發布的變更")).toBeVisible();
+    expect(screen.getByText(/最後編輯者：阿明/)).toBeVisible();
+  });
+
+  it("儲存失敗時保留輸入、離開前提醒，可以重試", async () => {
+    const send = server(fail(500, "無法寫入"), saved(1));
+    const user = setup();
+    type("保留我");
+    expect(await screen.findByText("無法寫入", {}, AUTOSAVE)).toBeVisible();
+    expect(heroTitle()).toHaveValue("保留我");
+    expect(screen.getByText("尚未儲存")).toBeVisible();
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "重試" }));
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    expect(bodyOf(send, 1).content.sections[0].title).toBe("保留我");
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+
+  it("超過限流時以中文說明並延後自動重試，期間的編輯不觸發重送", async () => {
+    vi.useFakeTimers();
+    const send = server(fail(429, "Too many requests"), saved(1));
+    render(<HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} draft={null} publicRevision={0} canPublish categories={[]} posts={[]} />);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    type("第一版");
+    await wait(1100);
+    expect(screen.getByRole("alert")).toHaveTextContent("儲存次數過多，稍後會自動重試");
+    expect(screen.queryByText("Too many requests")).toBeNull();
+    type("第二版");
+    await wait(20_000);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await wait(11_000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(bodyOf(send, 1).content.sections[0].title).toBe("第二版");
+    expect(screen.getByText("草稿已儲存")).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("同時只送出一個請求，期間的輸入不遺失並接著儲存", async () => {
+    let finish!: (response: Response) => void;
+    const send = server(new Promise<Response>(resolve => { finish = resolve; }), saved(2));
+    setup();
+    type("第一版");
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1), AUTOSAVE);
+    type("第二版");
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(heroTitle()).toBeEnabled();
+    await act(async () => finish(saved(1)));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2), AUTOSAVE);
+    expect(bodyOf(send, 1)).toMatchObject({ revision: 1 });
+    expect(bodyOf(send, 1).content.sections[0].title).toBe("第二版");
+    expect(heroTitle()).toHaveValue("第二版");
+  });
+
+  it("其他人已修改時不覆蓋，可選擇以自己的內容取代", async () => {
+    const send = server(fail(412, "草稿已被其他人修改、發布或捨棄"), ok({ revision: 9 }), saved(10));
+    const user = setup();
+    type("我的版本");
+    expect(await screen.findByText(/草稿已被其他人修改/, {}, AUTOSAVE)).toBeVisible();
+    expect(screen.getByRole("button", { name: "載入最新草稿" })).toBeVisible();
+    type("我的版本二");
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    // 取代他人草稿時仍送出自己載入時看到的公開版本
+    expect(bodyOf(send, 2)).toMatchObject({ revision: 9, publicRevision: 3 });
+    expect(bodyOf(send, 0)).toMatchObject({ publicRevision: 3 });
+    expect(bodyOf(send, 2).content.sections[0].title).toBe("我的版本二");
+  });
+
+  it("載入最新草稿會放棄自己的輸入並重新載入", async () => {
+    const send = server(fail(412, "草稿已被其他人修改"));
+    const user = setup();
+    type("我的版本");
+    await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("發布草稿；公開內容已更新時先確認", async () => {
+    const changed = Response.json({ success: false, message: "發布會取代較新的公開內容" }, { status: 428, headers: { "X-Public-Revision": "12" } });
+    const send = server(changed, ok({ publicRevision: 13 }));
+    const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
+    expect(dialog).toHaveTextContent("發布會取代較新的公開內容");
+    await user.click(screen.getByRole("button", { name: "仍要發布" }));
+    expect(await screen.findByText("已發布")).toBeVisible();
+    expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
+    expect(bodyOf(send, 0)).toEqual({ revision: 5 });
+    expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: 12 });
+    expect(screen.queryByText("有未發布的變更")).toBeNull();
+    expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
+  });
+
+  it("尚未填完時發布被拒絕並列出欄位", async () => {
+    server(fail(400, "首頁區塊「主視覺」連結 1文字：請填寫連結文字"));
+    const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("請填寫連結文字");
+    expect(screen.getByText("有未發布的變更")).toBeVisible();
+  });
+
+  it("只有草稿權限時沒有發布按鈕，並說明需由管理者發布", () => {
+    setup({ draft: structuredClone(DEFAULT_HOMEPAGE), canPublish: false });
+    expect(screen.queryByRole("button", { name: "發布" })).toBeNull();
+    expect(screen.getByText("發布需由管理者執行。")).toBeVisible();
+    expect(screen.getByRole("button", { name: "捨棄草稿" })).toBeEnabled();
+  });
+
+  it("捨棄前說明無法復原，確認後刪除草稿", async () => {
+    const send = server(ok(null));
+    const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    await user.click(screen.getByRole("button", { name: "捨棄草稿" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("無法復原");
+    await user.click(screen.getByRole("button", { name: "確認捨棄" }));
+    expect(send.mock.calls[0][1].method).toBe("DELETE");
+    expect(bodyOf(send, 0)).toEqual({ revision: 5 });
+  });
+
+  it("儲存進行中不可確認捨棄，完成後以最新修訂號捨棄", async () => {
+    let finish!: (response: Response) => void;
+    const send = server(new Promise<Response>(resolve => { finish = resolve; }), ok(null));
+    const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    type("修改中");
+    await user.click(screen.getByRole("button", { name: "捨棄草稿" }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1), AUTOSAVE);
+    expect(screen.getByRole("button", { name: "確認捨棄" })).toBeDisabled();
+
+    await act(async () => finish(saved(6)));
+    await user.click(screen.getByRole("button", { name: "確認捨棄" }));
+    expect(send.mock.calls[1][1].method).toBe("DELETE");
+    expect(bodyOf(send, 1)).toEqual({ revision: 6 });
+  });
+
+  it("儲存成功後才更新預覽並維持捲動位置，可切換寬度與版型", async () => {
+    server(saved(1));
+    const user = setup();
+    const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
+    expect(frame).toHaveAttribute("src", "/admin/preview/homepage?layout=EDITORIAL");
+    const view = { scrollY: 240, scrollTo: vi.fn(), location: { reload: vi.fn() } };
+    Object.defineProperty(frame, "contentWindow", { configurable: true, value: view });
+    type("新標題");
+    expect(view.location.reload).not.toHaveBeenCalled();
+    await waitFor(() => expect(view.location.reload).toHaveBeenCalledTimes(1), AUTOSAVE);
+    fireEvent.load(frame);
+    expect(view.scrollTo).toHaveBeenCalledWith(0, 240);
+
+    expect(frame).toHaveStyle({ width: "1280px" });
+    await user.click(screen.getByRole("button", { name: "手機" }));
+    expect(frame).toHaveStyle({ width: "390px" });
+  });
+
+  it("保留並可移除失效分類與文章，精選上限三篇，並說明不足三篇", async () => {
+    const initial = structuredClone(DEFAULT_HOMEPAGE);
+    const fetchPosts = vi.fn().mockImplementation(async (url: string) => (
+      url.startsWith("/api/page-drafts") ? saved(1) : ok({ items: posts, totalPages: 1 })
+    ));
+    vi.stubGlobal("fetch", fetchPosts);
+    initial.sections[1].postIds = ["失效"];
+    initial.sections[2].categoryIds = ["life"];
+    const user = setup({ initial });
+    expect(screen.getByLabelText("移除旅遊")).toBeVisible();
+    expect(screen.getByText("已不存在的文章")).toBeVisible();
+    expect(screen.getAllByText("目前不會顯示")).toHaveLength(2);
+    expect(screen.getByText("沒有可公開的精選文章，前台不會顯示這個區塊。")).toBeVisible();
+    for (const button of screen.getAllByRole("button", { name: /^移除/ })) fireEvent.click(button);
+    expect(screen.queryByText("目前不會顯示")).toBeNull();
+    await user.type(screen.getByLabelText("文章關鍵字"), "測試");
+    await user.click(screen.getByText("搜尋文章"));
+    await user.click(await screen.findByLabelText("加入甲"));
+    expect(screen.getByText("精選文章不足三篇，目前只會顯示 1 篇。")).toBeVisible();
+    for (const title of ["乙", "丙"]) await user.click(screen.getByLabelText("加入" + title));
+    expect(screen.queryByText(/精選文章不足三篇/)).toBeNull();
+    expect(fetchPosts).toHaveBeenCalledWith("/api/site-appearance/featured-posts?query=%E6%B8%AC%E8%A9%A6&page=1");
+    expect(screen.getByText("大圖")).toBeVisible();
+    expect(screen.getByLabelText("加入丁")).toBeDisabled();
+    await user.click(screen.getByLabelText("下移甲"));
+    expect(screen.getByLabelText("下移甲")).toHaveFocus();
+  });
+
+  it("導覽名稱空白與空白區塊會提示", async () => {
+    server(saved(1));
+    const user = setup();
+    await user.clear(screen.getByDisplayValue("文章總覽"));
+    expect(screen.getByText("導覽名稱必填")).toBeVisible();
+    expect(screen.getAllByText("沒有任何文字或圖片，前台不會顯示這個區塊。")).toHaveLength(2);
+  });
+
+  it("未公開文章與停用分類保留名稱，失效分類不可勾選", () => {
+    const initial = structuredClone(DEFAULT_HOMEPAGE);
+    initial.sections[1].postIds = ["draft"];
+    initial.sections[3].categoryIds = ["old", "missing"];
+    setup({ initial });
+    expect(screen.getByLabelText("移除草稿標題")).toBeVisible();
+    expect(screen.getByLabelText("移除舊分類")).toBeVisible();
+    expect(screen.getByText("已不存在的分類")).toBeVisible();
+    expect(screen.getAllByText("目前不會顯示")).toHaveLength(3);
+    expect(screen.queryByRole("checkbox", { name: "舊分類" })).toBeNull();
+    expect(screen.getAllByRole("checkbox", { name: "旅遊" })).toHaveLength(1);
+  });
+
+  it("只在同列網址有內容時要求連結文字", async () => {
+    server(saved(1), saved(2));
+    const user = setup();
+    const label = screen.getAllByLabelText("文字")[3];
+    await user.clear(label);
+    expect(label).toBeRequired();
+    expect(label).toBeInvalid();
+    await user.clear(screen.getByDisplayValue("/collaboration"));
+    expect(label).not.toBeRequired();
+  });
 });

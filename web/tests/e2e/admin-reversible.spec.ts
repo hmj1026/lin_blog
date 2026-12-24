@@ -1,29 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { gotoSettled } from "./helpers/streaming";
 
-test("修改首頁設定後可從變更紀錄還原", async ({ page }) => {
-  await gotoSettled(page, "/admin/appearance");
-  const headings = page.locator("section[aria-label] > div > h3");
-  await expect(headings).toHaveCount(6);
-  const title = page.getByLabel(`${await headings.first().innerText()}標題`, { exact: true });
-  const original = await title.inputValue();
-  const changed = `還原測試 ${Date.now()}`;
-  await title.fill(changed);
-  await page.getByRole("button", { name: "儲存首頁設定" }).click();
-  await expect(page.getByText("已儲存首頁設定")).toBeVisible();
-
-  // 還原就是這個測試的清理步驟，不另外改回原值
-  await page.getByRole("button", { name: "首頁設定 變更紀錄" }).click();
-  const history = page.getByRole("dialog", { name: "首頁設定 變更紀錄" });
-  await history.getByRole("button", { name: /^檢視/ }).first().click();
-  await expect(history.getByText(changed)).toBeVisible();
-  await history.getByRole("button", { name: "還原成這個內容" }).click();
-  await page.getByRole("button", { name: "確認還原" }).click();
-  await expect(history.getByRole("status")).toContainText("已還原");
-  await history.getByRole("button", { name: "重新載入頁面" }).click();
-  await expect(title).toHaveValue(original);
-});
-
 test("合併分類後可在垃圾桶撤銷，文章回到原分類", async ({ page }) => {
   const key = Date.now();
   const source = { name: `來源分類${key}`, slug: `undo-source-${key}` };

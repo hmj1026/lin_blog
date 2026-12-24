@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { badRequest } from "@/lib/errors";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
 
@@ -69,6 +70,57 @@ export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems:
 export type HomeSection = z.infer<typeof homeSectionSchema>;
 export type NavItemSetting = z.infer<typeof navItemSchema>;
 export type Homepage = z.infer<typeof homepageSchema>;
+
+/** 草稿只檢查結構與長度，允許尚未填完；完整驗證在發布時執行。 */
+export const homepageDraftSchema = z.object({
+  sections: z.array(homeSectionSchema.extend({
+    image: copy(2000),
+    links: z.array(z.object({ label: copy(40), href: copy(2000) })).max(2, "最多兩個連結"),
+    count: integer.min(0).max(999),
+    categoryIds: z.array(copy(60)).max(30, "最多 30 個分類"),
+    postIds: z.array(copy(60)).max(3, "編輯精選最多三篇"),
+  })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次"),
+  navItems: navItemsSchema,
+}).strict();
+
+/** 把 zod 的欄位路徑換成畫面上看得到的名稱；不帶入使用者輸入的內容。 */
+function describeIssue(content: Homepage, path: PropertyKey[], message: string) {
+  const [list, index, field, linkIndex, linkField] = path;
+  if (list !== "sections" || typeof index !== "number") return message;
+  const name = HOME_SECTION_LABELS[content.sections[index].key];
+  const fields: Record<string, string> = {
+    eyebrow: "眉標", title: "標題", description: "描述", image: "圖片", imageAlt: "圖片替代文字",
+    count: "篇數", categoryIds: "分類", postIds: "精選文章",
+  };
+  const where = field === "links" && typeof linkIndex === "number"
+    ? `連結 ${linkIndex + 1}${linkField === "label" ? "文字" : "網址"}`
+    : fields[String(field)] ?? "";
+  return `首頁區塊「${name}」${where}：${message}`;
+}
+
+/** 發布前的完整驗證；失敗時逐項指出需要補上的欄位。 */
+export function parsePublishableHomepage(content: Homepage): Homepage {
+  const parsed = homepageSchema.safeParse(content);
+  const problems = parsed.success ? [] : parsed.error.issues.map((issue) => describeIssue(content, issue.path, issue.message));
+  for (const item of content.navItems) {
+    if (!item.label.trim()) problems.push(`導覽項目 ${NAV_ITEM_PATHS[item.key]}：請填寫名稱`);
+  }
+  if (!parsed.success || problems.length) throw badRequest(problems.join("\n"));
+  return parsed.data;
+}
+
+/** 草稿預覽用：略過尚未填完或不安全的值，呈現發布後會看到的畫面。 */
+export function toRenderableHomepage({ sections, navItems }: Homepage): Homepage {
+  return {
+    sections: sections.map((section) => ({
+      ...section,
+      image: isSiteImage(section.image) ? section.image : "",
+      links: section.links.filter((link) => link.label.trim() && isSafeHref(link.href)),
+      count: Math.min(12, Math.max(1, section.count)),
+    })),
+    navItems: navItems.map((item) => (item.label.trim() ? item : DEFAULT_HOMEPAGE.navItems.find(({ key }) => key === item.key)!)),
+  };
+}
 
 /** 以空白欄位建立區塊，只列出不同之處。 */
 function section(key: HomeSectionKey, patch: Partial<HomeSection> = {}): HomeSection {
