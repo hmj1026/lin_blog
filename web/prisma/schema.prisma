@@ -137,6 +137,8 @@ model Post {
   excerpt        String
   content        String
   coverImage     String?
+  /// 留空時前台以標題作為封面替代文字
+  coverImageAlt  String?
   readingTime    String?
   featured       Boolean        @default(false)
   allowRawHtml   Boolean        @default(false)
@@ -310,6 +312,9 @@ model Tag {
 model Upload {
   id           String           @id @default(cuid())
   originalName String
+  /// 選用圖片時複製到各欄位，之後修改不影響已使用處
+  altText      String?
+  caption      String?
   storageKey   String           @unique
   mimeType     String
   size         Int

@@ -40,6 +40,7 @@ vi.mock("@/modules/posts", () => ({ postsUseCases: { batchPostAction: vi.fn(), i
 describe("高風險 mutation audit", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://local");
     vi.mocked(recordAuditEventSafely).mockResolvedValue(true);
   });
 
@@ -99,7 +100,7 @@ describe("高風險 mutation audit", () => {
     vi.mocked(mediaUseCases.softDeleteUpload).mockResolvedValue({ ok: true } as never);
     vi.mocked(siteSettingsUseCases.updateDefault).mockResolvedValue({} as never);
     vi.mocked(postsUseCases.batchPostAction).mockResolvedValue({ count: 2, results: [] } as never);
-    await deleteUpload(new Request("http://local/api/uploads/file-1", { method: "DELETE" }), { params: Promise.resolve({ id: "file-1" }) });
+    await deleteUpload(new Request("http://local/api/uploads/file-1", { method: "DELETE", headers: { origin: "http://local" } }), { params: Promise.resolve({ id: "file-1" }) });
     await updateSettings(new Request("http://local/api/site-settings", { method: "PUT", body: JSON.stringify({ siteName: "新名稱", showBlogLink: false }) }));
     await batchPosts(new NextRequest("http://local/api/posts/batch", { method: "POST", body: JSON.stringify({ action: "publish", postIds: ["post-1", "post-2"] }) }));
     expect(recordAuditEventSafely).toHaveBeenNthCalledWith(1, { action: "media.deleted", resourceType: "upload", resourceId: "file-1", summary: {} });
@@ -121,7 +122,7 @@ describe("高風險 mutation audit", () => {
   it("audit 寫入失敗不改變主要 mutation 的成功回應", async () => {
     vi.mocked(recordAuditEventSafely).mockResolvedValue(false);
     vi.mocked(mediaUseCases.softDeleteUpload).mockResolvedValue({ ok: true } as never);
-    const response = await deleteUpload(new Request("http://local/api/uploads/file-1", { method: "DELETE" }), { params: Promise.resolve({ id: "file-1" }) });
+    const response = await deleteUpload(new Request("http://local/api/uploads/file-1", { method: "DELETE", headers: { origin: "http://local" } }), { params: Promise.resolve({ id: "file-1" }) });
     expect(response.status).toBe(200);
   });
 
@@ -133,7 +134,7 @@ describe("高風險 mutation audit", () => {
     vi.mocked(postsUseCases.removeTag).mockResolvedValue({ id: "tag-1" } as never);
     vi.mocked(postsUseCases.mergeTag).mockResolvedValue({ id: "tag-1", movedPosts: 3 } as never);
     vi.mocked(siteSettingsUseCases.updateAboutContent).mockResolvedValue({} as never);
-    await importPosts(new Request("http://local/api/posts/import", { method: "POST", body: JSON.stringify({ mode: "overwrite", posts: [{ slug: "safe-slug", title: "秘密標題", content: "完整秘密內容" }] }) }));
+    await importPosts(new Request("http://local/api/posts/import", { method: "POST", headers: { origin: "http://local" },body: JSON.stringify({ mode: "overwrite", posts: [{ slug: "safe-slug", title: "秘密標題", content: "完整秘密內容" }] }) }));
     await deletePost(new Request("http://local/api/posts/post-1", { method: "DELETE" }), { params: Promise.resolve({ id: "post-1" }) });
     await deleteCategory(new Request("http://local/api/categories/category-1", { method: "DELETE" }), { params: Promise.resolve({ id: "category-1" }) });
     await patchCategory(new Request("http://local/api/categories/category-1", { method: "PATCH", body: JSON.stringify({ mergeIntoId: "category-2" }) }), { params: Promise.resolve({ id: "category-1" }) });

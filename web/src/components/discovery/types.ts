@@ -13,6 +13,7 @@ export type DiscoveryPostSummary = {
   title: string;
   excerpt: string;
   coverImage: string | null;
+  coverImageAlt?: string | null;
   publishedAt: string | null;
   category: string | null;
 };

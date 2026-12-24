@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
+import { coverAltText } from "@/lib/frontend/post";
 import { Badge } from "@/components/ui/badge";
 import type { DiscoveryPostSummary } from "./types";
 import { contentPath } from "@/lib/utils/url";
@@ -31,7 +32,7 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
       <div className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
         <Image
           src={hero}
-          alt={post.title}
+          alt={coverAltText(post) || post.title}
           fill
           className="object-cover transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 50vw"

@@ -3,6 +3,7 @@ import { Readable } from "stream";
 import { jsonError } from "@/lib/api-utils";
 import { mediaUseCases } from "@/modules/media";
 import { mediaQueries } from "@/lib/server-queries";
+import { fileResponseHeaders } from "@/lib/media/file-type";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,9 +35,8 @@ export async function GET(_req: Request, context: Context) {
 
   return new NextResponse(webStream, {
     headers: {
-      "Content-Type": result.contentType || upload.mimeType || "application/octet-stream",
+      ...fileResponseHeaders(result.contentType || upload.mimeType),
       "Cache-Control": "public, max-age=31536000, immutable",
-      "X-Content-Type-Options": "nosniff",
       ...(result.contentLength ? { "Content-Length": String(result.contentLength) } : {}),
     },
   });

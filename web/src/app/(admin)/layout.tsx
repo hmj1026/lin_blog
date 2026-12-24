@@ -2,6 +2,7 @@ import "../admin.css";
 import { SkipLink } from "@/components/skip-link";
 import { TrackingGuard } from "@/components/tracking-guard";
 import { AdminSidebar } from "@/components/admin/sidebar";
+import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
@@ -51,7 +52,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           }}
         />
         <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-10 pt-20 md:px-8 md:py-6">
-          <div className="mx-auto max-w-[90rem]">{children}</div>
+          <UploadPermissionProvider canUpload={sessionHasPermission(session, "uploads:write")}>
+            <div className="mx-auto max-w-[90rem]">{children}</div>
+          </UploadPermissionProvider>
         </main>
       </div>
     </TrackingGuard>

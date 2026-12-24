@@ -159,7 +159,10 @@ test("拒絕路徑代稱，修正舊文章後可直接開啟 sitemap 與 RSS 連
       expect(response.status()).toBe(400);
       expect((await response.json()).message).toContain("網址代稱");
     }
-    const imported = await page.request.post("/api/posts/import", { data: { posts: [data] } });
+    // page.request 不會自動帶 Origin，匯入端點要求同源
+    const imported = await page.request.post("/api/posts/import", {
+      headers: { origin: "http://localhost:3000" }, data: { posts: [data] },
+    });
     expect((await imported.json()).data.errors[0]).toContain("網址代稱");
     // 模擬驗證上線前已存在的異常文章。
     const post = await db.post.create({ data: { ...data, status: "PUBLISHED", publishedAt: new Date() } });

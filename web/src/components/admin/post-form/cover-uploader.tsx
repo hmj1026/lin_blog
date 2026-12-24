@@ -6,23 +6,34 @@ import { Button } from "@/components/ui/button";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
 import { Field } from "./field";
 import { getImageDimensions } from "./utils";
+import { MediaPicker, type PickedImage } from "../media-picker";
 
 type CoverUploaderProps = {
   imageLabel?: string;
   coverImage: string;
-  onCoverChange: (url: string) => void;
+  /** sameImage 只有重新裁切目前顯示的圖時為 true；呼叫端據此保留替代文字。 */
+  onCoverChange: (url: string, change?: { sameImage: boolean }) => void;
   onError: (message: string) => void;
   /** 網址不可直接載入時設為 false：不顯示預覽圖，仍可移除。 */
   showPreview?: boolean;
+  /** 媒體選擇器顯示的欄位名稱。 */
+  pickerLabel?: string;
+  /** 欄位另有替代文字時使用；未提供時只帶入網址。 */
+  onPick?: (image: PickedImage) => void;
 };
 
-export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError, showPreview = true }: CoverUploaderProps) {
+export function CoverUploader({
+  imageLabel, coverImage, onCoverChange, onError, showPreview = true, pickerLabel = imageLabel ?? "封面", onPick,
+}: CoverUploaderProps) {
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
   const [selectedCoverFile, setSelectedCoverFile] = useState<File | null>(null);
   const [selectedCoverUrl, setSelectedCoverUrl] = useState<string | null>(null);
   const [cropUploading, setCropUploading] = useState(false);
+  // 本次上傳的原始檔與得到的網址；欄位換成別的圖後就不能再以它重新裁切
+  const [origin, setOrigin] = useState<{ file: File; url: string } | null>(null);
+  const recropFile = origin && origin.url === coverImage ? origin.file : null;
 
   function cleanupSelectedCoverUrl() {
     if (selectedCoverUrl) URL.revokeObjectURL(selectedCoverUrl);
@@ -36,7 +47,9 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError, 
     if (!res.ok || !json.success || !json.data?.src) {
       throw new Error(json.message || "封面上傳失敗");
     }
-    onCoverChange(json.data.src);
+    const sameImage = recropFile !== null && recropFile === selectedCoverFile;
+    if (selectedCoverFile) setOrigin({ file: selectedCoverFile, url: json.data.src });
+    onCoverChange(json.data.src, { sameImage });
   }
 
   const [smallCover, setSmallCover] = useState<{ file: File; width: number; height: number } | null>(null);
@@ -84,8 +97,8 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError, 
           <Button
             type="button"
             variant="secondary"
-            disabled={!selectedCoverFile || cropUploading}
-            onClick={() => setCropOpen(true)}
+            disabled={!recropFile || cropUploading}
+            onClick={() => recropFile && startCrop(recropFile)}
           >
             重新裁切
           </Button>
@@ -97,6 +110,8 @@ export function CoverUploader({ imageLabel, coverImage, onCoverChange, onError, 
           >
             移除{imageLabel ?? "封面"}
           </Button>
+          <MediaPicker label={pickerLabel} disabled={uploadingCover || cropUploading}
+            onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
           <input
             aria-label={imageLabel}
             ref={coverInputRef}

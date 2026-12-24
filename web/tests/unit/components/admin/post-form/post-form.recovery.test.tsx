@@ -147,7 +147,7 @@ describe("AdminPostForm", () => {
       fetchMock.mockResolvedValue({
         ok: false,
         status: 409,
-        json: async () => ({ success: false, message: "文章已被其他人更新" }),
+        json: async () => ({ success: false, code: "VERSION_CONFLICT", message: "文章已被其他人更新" }),
       });
       try {
         renderDraft();

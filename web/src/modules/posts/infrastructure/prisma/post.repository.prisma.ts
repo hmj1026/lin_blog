@@ -21,6 +21,7 @@ function toScalarUpdateData(data: {
   excerpt: string;
   content: string;
   coverImage?: string | null;
+  coverImageAlt?: string | null;
   readingTime?: string | null;
   featured?: boolean;
   allowRawHtml?: boolean;
@@ -39,6 +40,7 @@ function toScalarUpdateData(data: {
     excerpt: data.excerpt,
     content: data.content,
     coverImage: data.coverImage,
+    coverImageAlt: data.coverImageAlt,
     readingTime: data.readingTime,
     featured: data.featured ?? false,
     allowRawHtml: data.allowRawHtml ?? false,
@@ -98,6 +100,7 @@ const postListItemSelect = {
   title: true,
   excerpt: true,
   coverImage: true,
+  coverImageAlt: true,
   readingTime: true,
   featured: true,
   allowRawHtml: true,
@@ -309,6 +312,7 @@ export const postRepositoryPrisma: PostRepository = {
           excerpt: data.excerpt,
           content: data.content,
           coverImage: data.coverImage,
+          coverImageAlt: data.coverImageAlt,
           readingTime: data.readingTime,
           featured: data.featured ?? false,
           allowRawHtml: data.allowRawHtml ?? false,
@@ -463,6 +467,7 @@ export const postRepositoryPrisma: PostRepository = {
       excerpt: p.excerpt,
       content: p.content,
       coverImage: p.coverImage,
+      coverImageAlt: p.coverImageAlt,
       readingTime: p.readingTime,
       featured: p.featured,
       allowRawHtml: p.allowRawHtml,

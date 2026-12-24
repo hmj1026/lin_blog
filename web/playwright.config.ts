@@ -30,6 +30,8 @@ const AUTHED_SPECS = [
   "admin-visual.spec.ts",
   "contact-inquiries.spec.ts",
   "content-routing.spec.ts",
+  "media-picker.spec.ts",
+  "upload-content.spec.ts",
 ];
 
 export default defineConfig({

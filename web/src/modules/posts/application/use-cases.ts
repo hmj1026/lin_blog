@@ -19,6 +19,14 @@ function normalizeShowRawHtmlToc(allowRawHtml: boolean, showRawHtmlToc: boolean)
   return allowRawHtml ? showRawHtmlToc : false;
 }
 
+type CoverText = { coverImage: string | null; coverImageAlt?: string | null };
+
+/** 舊版本與舊匯出檔沒有封面替代文字：封面沒換才沿用目前的，避免描述到另一張圖。 */
+function restoredCoverAlt(saved: CoverText, current: CoverText) {
+  if (saved.coverImageAlt !== undefined) return saved.coverImageAlt;
+  return saved.coverImage === current.coverImage ? current.coverImageAlt : null;
+}
+
 /** 還原版本時略過已刪除的分類或標籤，並回報名稱。 */
 function keepActive(saved: Array<{ id: string; name: string }>, active: Array<{ id: string }>) {
   const ids = new Set(active.map(({ id }) => id));
@@ -134,6 +142,7 @@ export function createPostsUseCases(deps: {
         allowRawHtml,
         showRawHtmlToc,
         coverImage: data.coverImage,
+        coverImageAlt: data.coverImageAlt,
         readingTime: data.readingTime,
         featured: data.featured ?? false,
         type: data.type,
@@ -162,6 +171,7 @@ export function createPostsUseCases(deps: {
         allowRawHtml,
         showRawHtmlToc,
         coverImage: data.coverImage,
+        coverImageAlt: data.coverImageAlt,
         readingTime: data.readingTime,
         featured: data.featured ?? false,
         type: data.type,
@@ -206,6 +216,7 @@ export function createPostsUseCases(deps: {
           allowRawHtml,
           showRawHtmlToc,
           coverImage: data.coverImage,
+          coverImageAlt: data.coverImageAlt,
           readingTime: data.readingTime,
           featured: data.featured ?? false,
           type: data.type,
@@ -265,6 +276,7 @@ export function createPostsUseCases(deps: {
           status: post.status,
           publishedAt: post.publishedAt,
           coverImage: extra.coverImage,
+          coverImageAlt: restoredCoverAlt(extra, post),
           readingTime: extra.readingTime,
           featured: extra.featured,
           seoTitle: extra.seoTitle,
@@ -294,6 +306,7 @@ export function createPostsUseCases(deps: {
         excerpt: string;
         content: string;
         coverImage?: string | null;
+        coverImageAlt?: string | null;
         readingTime?: string | null;
         featured?: boolean;
         type?: string;
@@ -349,6 +362,7 @@ export function createPostsUseCases(deps: {
                 allowRawHtml,
                 showRawHtmlToc,
                 coverImage: p.coverImage ?? null,
+                coverImageAlt: restoredCoverAlt({ coverImage: p.coverImage ?? null, coverImageAlt: p.coverImageAlt }, existing),
                 readingTime: p.readingTime ?? null,
                 featured: p.featured ?? false,
                 type: p.type,
@@ -374,6 +388,7 @@ export function createPostsUseCases(deps: {
             allowRawHtml,
             showRawHtmlToc,
             coverImage: p.coverImage ?? null,
+            coverImageAlt: p.coverImageAlt ?? null,
             readingTime: p.readingTime ?? null,
             featured: p.featured ?? false,
             type: p.type,

@@ -293,6 +293,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
               coverImage={settings.heroImage || ""}
               onCoverChange={(url) => updateSetting("heroImage", url)}
               onError={setError}
+              pickerLabel="Hero 圖片"
             />
           </div>
         )}

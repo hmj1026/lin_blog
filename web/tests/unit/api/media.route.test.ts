@@ -69,6 +69,9 @@ describe("API: /api/uploads", () => {
   });
 
   describe("POST", () => {
+    const sameOrigin = { url: "http://localhost/api/uploads", headers: new Headers({ origin: "http://localhost" }) };
+    beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost"));
+
     it("uploads file successfully", async () => {
       (requirePermission as any).mockResolvedValue(null);
 
@@ -77,7 +80,7 @@ describe("API: /api/uploads", () => {
 
       (mediaUseCases.uploadFile as any).mockResolvedValue({ ok: true, id: "123", src: "/api/files/123" });
 
-      const request = { formData: async () => ({ get: (key: string) => (key === "file" ? file : null) }) };
+      const request = { ...sameOrigin, formData: async () => ({ get: (key: string) => (key === "file" ? file : null) }) };
 
       const response = await POST(request as any);
       const json = await response.json();
@@ -89,7 +92,8 @@ describe("API: /api/uploads", () => {
 
     it("returns 400 if no file", async () => {
       (requirePermission as any).mockResolvedValue(null);
-      const request = { 
+      const request = {
+        ...sameOrigin,
         formData: async () => ({
            get: () => null
         }) 
@@ -106,9 +110,10 @@ describe("API: /api/uploads", () => {
       // Overwrite size property
       Object.defineProperty(largeFile, "size", { value: 10 * 1024 * 1024 + 1 });
 
-      const request = { 
+      const request = {
+        ...sameOrigin,
         formData: async () => ({
-            get: (key: string) => (key === "file" ? largeFile : null)
+            get:(key: string) => (key === "file" ? largeFile : null)
         }) 
       };
 
@@ -123,7 +128,7 @@ describe("API: /api/uploads", () => {
 
       (mediaUseCases.uploadFile as any).mockResolvedValue({ ok: false, error: "storage", retryable: true, message: "S3 Error" });
 
-      const request = { formData: async () => ({ get: (key: string) => (key === "file" ? file : null) }) };
+      const request = { ...sameOrigin, formData: async () => ({ get: (key: string) => (key === "file" ? file : null) }) };
 
       const response = await POST(request as any);
       expect(response.status).toBe(503);
@@ -136,6 +141,7 @@ describe("API: /api/uploads/[id]", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
   });
 
   describe("DELETE", () => {
@@ -143,7 +149,7 @@ describe("API: /api/uploads/[id]", () => {
       (requirePermission as any).mockResolvedValue(null);
       (mediaUseCases.softDeleteUpload as any).mockResolvedValue({ ok: true });
 
-      const request = new Request("http://localhost/api/uploads/1", { method: "DELETE" });
+      const request = new Request("http://localhost/api/uploads/1", { method: "DELETE", headers: { origin: "http://localhost" } });
       const response = await DELETE(request, context);
       
       expect(response.status).toBe(200);
@@ -154,7 +160,7 @@ describe("API: /api/uploads/[id]", () => {
       (requirePermission as any).mockResolvedValue(null);
       (mediaUseCases.softDeleteUpload as any).mockResolvedValue({ ok: false });
 
-      const request = new Request("http://localhost/api/uploads/1", { method: "DELETE" });
+      const request = new Request("http://localhost/api/uploads/1", { method: "DELETE", headers: { origin: "http://localhost" } });
       const response = await DELETE(request, context);
       
       expect(response.status).toBe(404);
@@ -168,7 +174,7 @@ describe("API: /api/uploads/[id]", () => {
         references: [{ label: "文章封面" }],
       });
 
-      const response = await DELETE(new Request("http://localhost/api/uploads/1", { method: "DELETE" }), context);
+      const response = await DELETE(new Request("http://localhost/api/uploads/1", { method: "DELETE", headers: { origin: "http://localhost" } }), context);
 
       expect(response.status).toBe(409);
     });

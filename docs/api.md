@@ -30,16 +30,18 @@
 |------|------|------|------|
 | GET | `/api/posts` | 取得已發布文章列表 | Public |
 | POST | `/api/posts` | 新增文章 | `posts:write` |
-| GET | `/api/posts/[id]` | 取得單篇文章（已發布為 Public；未發布需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
+| GET | `/api/posts/[id]` | 取得單篇文章（已公開為 Public；未發布或未到發布時間需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
 | PUT | `/api/posts/[id]` | 更新文章（含版本快照） | `posts:write` |
 | PATCH | `/api/posts/[id]` | 局部更新文章（目前僅支援切換 `featured`） | `posts:write` |
 | DELETE | `/api/posts/[id]` | 刪除文章 | `posts:write` |
 | POST | `/api/posts/batch` | 批次操作 | `posts:write` |
 | GET | `/api/posts/export` | 匯出文章（JSON/Markdown） | `posts:write` |
-| POST | `/api/posts/import` | 匯入文章；覆寫既有文章前先保留版本 | `posts:write` |
+| POST | `/api/posts/import` | 匯入文章；覆寫既有文章前先保留版本。需同源 | `posts:write` |
 | GET | `/api/posts/[id]/versions` | 取得版本歷史 | `posts:write` |
-| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本；`snapshot` 為封面、閱讀時間、精選、SEO、分類與標籤，舊版本為 `null` | `posts:write` |
+| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本；`snapshot` 為封面、封面替代文字、閱讀時間、精選、SEO、分類與標籤；更早的版本沒有 `coverImageAlt` 或整個為 `null` | `posts:write` |
 | POST | `/api/posts/[id]/versions/[vId]` | 還原版本，網址與發布狀態不變；回傳因已刪除而略過的 `skippedCategories`、`skippedTags` 名稱 | `posts:write` |
+
+文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
 
 ---
 
@@ -81,11 +83,13 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/uploads` | 取得上傳列表；`deleted=true` 改列已刪除的檔案 | `uploads:write` |
-| POST | `/api/uploads` | 上傳檔案 | `uploads:write` |
+| GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
+| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415。需同源 | `uploads:write` |
+| GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；`view=metadata` 只回檔案資料、不查引用。已刪除回 404 | `uploads:write` |
+| PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
-| DELETE | `/api/uploads/[id]` | 刪除檔案（原檔保留，可復原） | `uploads:write` |
-| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403） | Public |
+| DELETE | `/api/uploads/[id]` | 刪除檔案（原檔保留，可復原）。需同源 | `uploads:write` |
+| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403）。常見圖片、影片、MP3 與 PDF 可直接開啟，其他類型以附件下載；PDF 以外的回應帶沙箱 CSP | Public |
 
 ---
 
@@ -155,7 +159,7 @@
 - 428：草稿依據的公開版本已經過時。回應標頭 `X-Public-Revision` 是目前的公開版本號，確認後以 `confirm: <版本號>` 重送；期間公開內容又改變會再回 428。
 - 409：引用的媒體已被刪除。
 - 400：內容未通過發布驗證，或「關於我」草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
-- 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，其他端點仍是 100 次。
+- 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
 
 ---
@@ -264,6 +268,12 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 409 | 資源、準備條件或安全重試狀態已改變 |
 | 429 | 請求過多（Rate Limit） |
 | 500 | 伺服器錯誤 |
+
+限流以來源與路由樣式計算，每 5 分鐘：
+
+- 一般 API：100 次。
+- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`：各自獨立的 300 次。
+- `GET`、`HEAD /api/files/[id]`：所有檔案合計 1000 次，與上列分開計算。
 
 ### Newsletter 管理者測試
 

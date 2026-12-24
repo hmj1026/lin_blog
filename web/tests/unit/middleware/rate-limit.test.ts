@@ -6,6 +6,8 @@ vi.mock("@/env.auth", () => ({ authEnv: { NEXTAUTH_SECRET: "test" } }));
 
 const LIMIT = 100;
 const WINDOW_MS = 5 * 60 * 1000;
+// 每個路徑變形用不同的訪客
+let variant = 0;
 
 /** 送出一次請求並回傳狀態碼。 */
 async function send(path: string, headers: Record<string, string>, method = "GET"): Promise<number> {
@@ -89,6 +91,64 @@ describe("API 限流", () => {
     const headers = { "x-real-ip": `198.51.100.${path.length}` };
     await exhaust(() => send(path, headers, "PUT"));
     expect(await send(path, headers, "PUT")).toBe(429);
+  });
+
+  describe("媒體檔案讀取", () => {
+    const FILE_LIMIT = 1000;
+    const ids = ["clv0abcd1234abcd5678efgh9", "abc", "1", "a_b-c"];
+
+    it("GET 與 HEAD 所有檔案共用每來源 1000 次，與其他 API 分開計算", async () => {
+      const headers = { "x-real-ip": "192.0.2.1" };
+      await exhaust(() => send("/api/posts", headers));
+
+      for (let index = 0; index < FILE_LIMIT; index++) {
+        expect(await send(`/api/files/${ids[index % ids.length]}`, headers, index % 2 ? "HEAD" : "GET")).toBe(200);
+      }
+
+      expect(await send("/api/files/another", headers)).toBe(429);
+      expect(await send("/api/files/another", headers, "HEAD")).toBe(429);
+      expect(await send("/api/files/another", { "x-real-ip": "192.0.2.2" })).toBe(200);
+    });
+
+    it("讀檔不消耗一般額度與草稿自動儲存額度", async () => {
+      const headers = { "x-real-ip": "192.0.2.3" };
+      for (let index = 0; index < 400; index++) await send("/api/files/abc", headers);
+
+      await exhaust(() => send("/api/posts", headers));
+      expect(await send("/api/posts", headers)).toBe(429);
+      for (let index = 0; index < 300; index++) expect(await send("/api/page-drafts/about", headers, "PUT")).toBe(200);
+      expect(await send("/api/page-drafts/about", headers, "PUT")).toBe(429);
+    });
+
+    it.each([
+      ["/api/files", "GET"],
+      ["/api/files/", "GET"],
+      ["/api/files/abc/", "GET"],
+      ["/api/files/abc/extra", "GET"],
+      ["/api/files/abc%2F..%2F..%2Fposts", "GET"],
+      ["/api/files/..%2Fposts", "GET"],
+      ["/api/files/a%20b", "GET"],
+      ["/api/files/a.b", "GET"],
+      ["/api/files%2Fabc", "GET"],
+      ["/api/Files/abc", "GET"],
+      ["/api/filesx/abc", "GET"],
+      ["/api/posts/api/files/abc", "GET"],
+      ["/api/files/abc", "POST"],
+      ["/api/files/abc", "PUT"],
+      ["/api/files/abc", "DELETE"],
+    ])("%s 的 %s 仍是一般額度", async (path, method) => {
+      const headers = { "x-real-ip": `192.0.2.${10 + variant++}` };
+      await exhaust(() => send(path, headers, method));
+
+      expect(await send(path, headers, method)).toBe(429);
+    });
+
+    it("以 .. 繞到其他 API 時算在該 API 的額度", async () => {
+      const headers = { "x-real-ip": "192.0.2.4" };
+      await exhaust(() => send("/api/files/%2e%2e/posts", headers));
+
+      expect(await send("/api/posts", headers)).toBe(429);
+    });
   });
 
   it("超過時間視窗後恢復額度", async () => {

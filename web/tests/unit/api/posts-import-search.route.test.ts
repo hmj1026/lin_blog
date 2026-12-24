@@ -33,6 +33,7 @@ vi.mock("@/modules/posts", () => ({
 describe("Posts Import API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
   });
 
   describe("POST /api/posts/import", () => {
@@ -41,7 +42,7 @@ describe("Posts Import API", () => {
         Response.json({ success: false }, { status: 401 })
       );
 
-      const req = new Request("http://localhost/api/posts/import", {
+      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
         method: "POST",
         body: JSON.stringify({ posts: [] }),
       });
@@ -53,7 +54,7 @@ describe("Posts Import API", () => {
     it("should return 400 if no posts provided", async () => {
       (requirePermission as any).mockResolvedValue(null);
 
-      const req = new Request("http://localhost/api/posts/import", {
+      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
         method: "POST",
         body: JSON.stringify({ posts: [] }),
       });
@@ -66,7 +67,7 @@ describe("Posts Import API", () => {
       // importPosts 將任何非 skip 值視為覆寫，未驗證會造成實際覆寫卻無 import_overwrite 稽核。
       (requirePermission as any).mockResolvedValue(null);
 
-      const req = new Request("http://localhost/api/posts/import", {
+      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
         method: "POST",
         body: JSON.stringify({
           posts: [{ slug: "a", title: "A", excerpt: "e", content: "c" }],
@@ -88,7 +89,7 @@ describe("Posts Import API", () => {
         errors: [],
       });
 
-      const req = new Request("http://localhost/api/posts/import", {
+      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
         method: "POST",
         body: JSON.stringify({
           posts: [
@@ -112,7 +113,7 @@ describe("Posts Import API", () => {
         errors: [],
       });
 
-      const req = new Request("http://localhost/api/posts/import", {
+      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
         method: "POST",
         body: JSON.stringify({
           posts: [{ slug: "p1", title: "t1", excerpt: "e1", content: "c1" }],
@@ -129,7 +130,7 @@ describe("Posts Import API", () => {
     it.each(["null", "3", "[]"])("內容是 JSON 但不是匯入格式（%s）時回 400", async (body) => {
       (requirePermission as any).mockResolvedValue(null);
 
-      const res = await POST(new Request("http://localhost/api/posts/import", { method: "POST", body }));
+      const res = await POST(new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" }, method: "POST", body }));
 
       expect(res.status).toBe(400);
     });
@@ -139,7 +140,7 @@ describe("Posts Import API", () => {
       (postsUseCases.importPosts as any).mockRejectedValue(new Error("db unavailable"));
 
       const res = await POST(
-        new Request("http://localhost/api/posts/import", {
+        new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
           method: "POST",
           body: JSON.stringify({ posts: [{ slug: "p1", title: "t1", excerpt: "e1", content: "c1" }] }),
         })
@@ -153,7 +154,7 @@ describe("Posts Import API", () => {
     it("should handle invalid JSON", async () => {
       (requirePermission as any).mockResolvedValue(null);
 
-      const req = new Request("http://localhost/api/posts/import", {
+      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
         method: "POST",
         body: "{ invalid json }",
       });

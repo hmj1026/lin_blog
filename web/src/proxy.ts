@@ -11,6 +11,7 @@ const protectedPaths = ["/admin"];
 const apiRateLimitWindowMs = 5 * 60 * 1000;
 const apiRateLimitMax = 100;
 const autosaveRateLimitMax = 300;
+const fileRateLimitMax = 1000;
 const cleanupIntervalMs = 60 * 1000; // 清理間隔
 
 // 注意：僅限單一實例（single-instance only）。
@@ -75,8 +76,12 @@ export async function proxy(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     // 草稿自動儲存在每次停止輸入時送出，使用獨立且較高的額度
     const autosave = req.method === "PUT" && /^\/api\/page-drafts\/(homepage|about)$/.test(pathname);
-    const key = `${getRateLimitSource(req.headers)}:${autosave ? "autosave:" : ""}${normalizeRoutePattern(pathname)}`;
-    if (!rateLimit(key, autosave ? autosaveRateLimitMax : apiRateLimitMax)) {
+    // 一個頁面就會讀多張圖：讀檔使用獨立額度，所有檔案合併計算。只認單一區段的識別碼字元，
+    // 編碼或多餘區段一律回到一般額度
+    const fileRead = (req.method === "GET" || req.method === "HEAD") && /^\/api\/files\/[\w-]+$/.test(pathname);
+    const bucket = fileRead ? "files" : `${autosave ? "autosave:" : ""}${normalizeRoutePattern(pathname)}`;
+    const max = fileRead ? fileRateLimitMax : autosave ? autosaveRateLimitMax : apiRateLimitMax;
+    if (!rateLimit(`${getRateLimitSource(req.headers)}:${bucket}`, max)) {
       return NextResponse.json(
         { success: false, message: "Too many requests" },
         { status: 429 }

@@ -252,7 +252,7 @@ export const analyticsQueries = {
 
 // --- Media read queries (per-request dedupe) ---
 const listUploads = cacheByObject((params: { search?: string; type?: string; take?: number }) => mediaUseCases.listUploads(params));
-const listUploadsPage = cacheByObject((params: { search?: string; type?: string; deleted?: boolean; page?: number; pageSize?: number }) => mediaUseCases.listUploadsPage(params));
+const listUploadsPage = cacheByObject((params: { search?: string; type?: string; deleted?: boolean; missingAlt?: boolean; page?: number; pageSize?: number }) => mediaUseCases.listUploadsPage(params));
 const getUploadById = cacheFn((id: string) => mediaUseCases.getUploadById(id));
 
 /**

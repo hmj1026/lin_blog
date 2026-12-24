@@ -11,6 +11,7 @@ export type PrismaPostSourceRow = {
   title: string;
   excerpt: string;
   coverImage: string | null;
+  coverImageAlt: string | null;
   publishedAt: Date | null;
   categories: { name: string; deletedAt: Date | null; purpose?: CategoryPurpose }[];
 };
@@ -32,6 +33,7 @@ export function toPostSourceRecord(row: PrismaPostSourceRow): PostSourceRecord {
     title: row.title,
     excerpt: row.excerpt,
     coverImage: row.coverImage,
+    coverImageAlt: row.coverImageAlt,
     publishedAt: row.publishedAt,
     category,
   };
@@ -48,6 +50,7 @@ export const postSourceSelect = {
   title: true,
   excerpt: true,
   coverImage: true,
+  coverImageAlt: true,
   publishedAt: true,
   categories: {
     select: { name: true, deletedAt: true, purpose: true },

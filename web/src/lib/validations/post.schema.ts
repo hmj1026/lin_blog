@@ -1,6 +1,7 @@
 import { POST_TYPES } from "@/modules/posts/domain/post-type";
 import { cuid, error, flag, requiredText, text } from "@/lib/validations/fields";
 import { slugSchema } from "./slug.schema";
+import { altTextSchema } from "./alt-text";
 import { PostStatus } from "@prisma/client";
 import { z } from "zod";
 
@@ -8,6 +9,9 @@ import { z } from "zod";
 const isoTimestamp = z.iso.datetime();
 const timestamp = text.refine(value =>
   isoTimestamp.safeParse(value.replace(/(T\d{2}:\d{2})Z$/, "$1:00Z")).success, "Invalid datetime");
+
+/** 空字串存為 null，前台改用標題。 */
+const coverImageAlt = altTextSchema("封面替代文字").transform((value) => value || null).nullable().optional();
 
 /**
  * 文章資料庫 Schema (Zod)
@@ -19,6 +23,7 @@ export const postSchema = z.object({
   excerpt: requiredText(),
   content: requiredText(),
   coverImage: text.nullable().optional(),
+  coverImageAlt,
   readingTime: text.nullable().optional(),
   featured: flag.optional(),
   allowRawHtml: flag.optional(),
@@ -45,6 +50,7 @@ export const postApiSchema = z.object({
   excerpt: requiredText(1, "摘要不能為空"),
   content: requiredText(1, "內容不能為空"),
   coverImage: text.nullable().optional(),
+  coverImageAlt,
   readingTime: text.nullable().optional(),
   featured: flag.optional(),
   allowRawHtml: flag.optional(),
@@ -77,6 +83,7 @@ export const importPostSchema = z.object({
   excerpt: requiredText(1, "摘要不能為空"),
   content: requiredText(1, "內容不能為空"),
   coverImage: text.nullable().optional(),
+  coverImageAlt,
   readingTime: text.nullable().optional(),
   featured: flag.optional(),
   type: z.enum(POST_TYPES, { error: "類型必須為文章或實戰案例" }).optional(),

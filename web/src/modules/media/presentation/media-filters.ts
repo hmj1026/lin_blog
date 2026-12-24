@@ -1,3 +1,7 @@
+/** 與首頁區塊圖片替代文字的上限相同，選用時可直接複製過去。 */
+export const ALT_TEXT_MAX_LENGTH = 120;
+export const CAPTION_MAX_LENGTH = 500;
+
 /**
  * 媒體庫類型篩選的單一來源（SSOT）。
  *
