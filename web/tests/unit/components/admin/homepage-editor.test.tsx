@@ -6,7 +6,10 @@ import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domai
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const posts = ["甲", "乙", "丙", "丁"].map(title => ({ id: title, title }));
 const categories = [{ id: "life", name: "旅遊", purpose: "LIFE" as const, active: true },
@@ -93,6 +96,27 @@ describe("首頁草稿編輯", () => {
     expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
     expect(bodyOf(send, 1).content.sections[0].title).toBe("保留我");
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  });
+
+  it("超過限流時以中文說明並延後自動重試，期間的編輯不觸發重送", async () => {
+    vi.useFakeTimers();
+    const send = server(fail(429, "Too many requests"), saved(1));
+    render(<HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} draft={null} publicRevision={0} canPublish categories={[]} posts={[]} />);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    type("第一版");
+    await wait(1100);
+    expect(screen.getByRole("alert")).toHaveTextContent("儲存次數過多，稍後會自動重試");
+    expect(screen.queryByText("Too many requests")).toBeNull();
+    type("第二版");
+    await wait(20_000);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await wait(11_000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(bodyOf(send, 1).content.sections[0].title).toBe("第二版");
+    expect(screen.getByText("草稿已儲存")).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("同時只送出一個請求，期間的輸入不遺失並接著儲存", async () => {

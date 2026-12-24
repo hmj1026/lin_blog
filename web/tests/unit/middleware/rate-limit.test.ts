@@ -8,8 +8,8 @@ const LIMIT = 100;
 const WINDOW_MS = 5 * 60 * 1000;
 
 /** 送出一次請求並回傳狀態碼。 */
-async function send(path: string, headers: Record<string, string>): Promise<number> {
-  return (await proxy(new NextRequest(`http://localhost${path}`, { headers }))).status;
+async function send(path: string, headers: Record<string, string>, method = "GET"): Promise<number> {
+  return (await proxy(new NextRequest(`http://localhost${path}`, { headers, method }))).status;
 }
 
 /** 用完額度；每次請求的內容由呼叫端決定。 */
@@ -70,6 +70,25 @@ describe("API 限流", () => {
 
     expect(await send("/api/posts/999999", headers)).toBe(429);
     expect(await send("/api/comments/1", headers)).toBe(200);
+  });
+
+  it.each(["homepage", "about"])("%s 草稿自動儲存有獨立的 300 次額度", async (page) => {
+    const headers = { "x-real-ip": `203.0.113.${page === "homepage" ? 8 : 9}` };
+    const path = `/api/page-drafts/${page}`;
+    // 其他方法先用完一般額度，不影響自動儲存；反之亦然
+    await exhaust(() => send(path, headers));
+    expect(await send(path, headers)).toBe(429);
+
+    for (let index = 0; index < 300; index++) expect(await send(path, headers, "PUT")).toBe(200);
+    expect(await send(path, headers, "PUT")).toBe(429);
+    expect(await send(path, headers, "DELETE")).toBe(429);
+    expect(await send("/api/posts", headers, "PUT")).toBe(200);
+  });
+
+  it.each(["/api/page-drafts/homepage/publish", "/api/page-drafts/collaboration", "/api/posts/1"])("%s 的 PUT 仍是一般額度", async (path) => {
+    const headers = { "x-real-ip": `198.51.100.${path.length}` };
+    await exhaust(() => send(path, headers, "PUT"));
+    expect(await send(path, headers, "PUT")).toBe(429);
   });
 
   it("超過時間視窗後恢復額度", async () => {

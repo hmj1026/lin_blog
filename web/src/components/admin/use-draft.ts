@@ -8,6 +8,8 @@ import { useUnsavedChanges } from "./use-unsaved-changes";
 
 /** 停止編輯多久後自動儲存。 */
 const AUTOSAVE_DELAY_MS = 1000;
+/** 超過 API 限流後多久再試。 */
+const THROTTLE_RETRY_MS = 30_000;
 
 export type DraftMeta = { revision: number; editorName: string | null; updatedAt: string | Date };
 export type DraftState<Content> = (DraftMeta & { content: Content }) | null;
@@ -20,7 +22,8 @@ async function request<T>(url: string, fallback: string, method: string, body?: 
     const json = await parseApiResponse<T>(response);
     return isApiSuccess(response, json)
       ? { data: json.data }
-      : { status: response.status, message: getApiErrorMessage(json, fallback) };
+      // 限流訊息來自 proxy，是英文
+      : { status: response.status, message: response.status === 429 ? "操作次數過多，請稍後再試" : getApiErrorMessage(json, fallback) };
   } catch (error) {
     console.warn(fallback, error);
     return { status: 0, message: fallback };
@@ -46,7 +49,7 @@ export function useDraft({ page, content, draft, publicRevision }: {
   }));
   const [base, setBase] = useState(publicRevision);
   const [busy, setBusy] = useState<"save" | "publish" | "discard" | null>(null);
-  const [failure, setFailure] = useState<{ json: string; message: string } | null>(null);
+  const [failure, setFailure] = useState<{ json: string; message: string; throttled?: boolean } | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [overwrite, setOverwrite] = useState<string | null>(null);
@@ -81,14 +84,23 @@ export function useDraft({ page, content, draft, publicRevision }: {
       setPublished(false);
       setVersion((value) => value + 1);
     } else if (result.status === 412) setConflict(result.message);
+    else if (result.status === 429) setFailure({ json, message: "儲存次數過多，稍後會自動重試。", throttled: true });
     else setFailure({ json, message: result.message });
   }
 
   const save = () => exclusively("save", () => write(saved.revision));
   const autosave = useEffectEvent(save);
 
+  // 被限流時固定延後重試，期間的編輯不重新計時也不提早送出
+  const throttled = dirty && !conflict && failure?.throttled === true;
+  useEffect(() => {
+    if (!throttled) return;
+    const timer = setTimeout(() => void autosave(), THROTTLE_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [throttled, failure]);
+
   // 同一份內容儲存失敗後不自動重送，等使用者重試或繼續編輯
-  const waiting = dirty && !busy && !conflict && failure?.json !== json;
+  const waiting = dirty && !busy && !conflict && !throttled && failure?.json !== json;
   useEffect(() => {
     if (!waiting) return;
     const timer = setTimeout(() => void autosave(), AUTOSAVE_DELAY_MS);
