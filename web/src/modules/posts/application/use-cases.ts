@@ -4,10 +4,11 @@ import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { tagSchema } from "@/lib/validations/tag.schema";
-import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug } from "../domain";
+import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, type PostStatus, type PostType } from "../domain";
+import { casePublishProblems, type CaseMetric } from "../domain/case-study";
 import { toPostVersion } from "../domain/post-version";
 import type { RevisionContext } from "@/modules/revisions";
-import type { AdminPostListParams, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
+import type { AdminPostListParams, AdminPostRecord, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
 
 export type PostsUseCases = ReturnType<typeof createPostsUseCases>;
 
@@ -34,6 +35,34 @@ function keepActive(saved: Array<{ id: string; name: string }>, active: Array<{ 
     kept: saved.filter(({ id }) => ids.has(id)).map(({ id }) => id),
     skipped: saved.filter(({ id }) => !ids.has(id)).map(({ name }) => name),
   };
+}
+
+/** 發布與排程前的檢查；草稿不檢查。 */
+function assertPublishable(status: PostStatus, post: Parameters<typeof casePublishProblems>[0]) {
+  if (status === "DRAFT") return;
+  const problems = casePublishProblems(post);
+  if (problems.length) throw badRequest(problems.join("；"));
+}
+
+type CaseInput = { type?: PostType; title: string; industryId?: string | null; metrics?: CaseMetric[] };
+
+/** 更新既有內容時的檢查：省略的欄位沿用目前值；轉為公開時，已刪除的產業視同未選。 */
+function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: AdminPostRecord) {
+  const industryId = next.industryId === undefined ? current.caseData?.industryId ?? null : next.industryId;
+  const deleted = current.status !== "PUBLISHED" && industryId === current.caseData?.industryId && Boolean(current.caseData?.industry?.deletedAt);
+  assertPublishable(status, {
+    type: next.type ?? current.type,
+    title: next.title,
+    industryId: deleted ? null : industryId,
+    metrics: next.metrics ?? current.caseData?.metrics ?? [],
+  });
+}
+
+/** 寫入端需要的案例欄位；省略者維持 undefined。 */
+function caseFields({ industryId, metrics, brandName, brandPublic }: {
+  industryId?: string | null; metrics?: CaseMetric[]; brandName?: string | null; brandPublic?: boolean;
+}) {
+  return { industryId, metrics, brandName, brandPublic };
 }
 
 /**
@@ -81,7 +110,9 @@ export function createPostsUseCases(deps: {
      * 取得後台管理用的文章列表
      */
     listAdminPosts: (params: AdminPostListParams) => deps.posts.listForAdmin(params),
-    
+    /** 有公開案例的產業，供案例列表篩選。 */
+    listPublicIndustries: () => deps.posts.listPublicIndustries(),
+
     /** 計算已發布文章總數 */
     /** 計算活躍文章總數（含草稿） */
     countActivePosts: () => deps.posts.countActive(),
@@ -134,7 +165,11 @@ export function createPostsUseCases(deps: {
       const data = postSchema.parse(payload);
       const allowRawHtml = data.allowRawHtml ?? false;
       const showRawHtmlToc = normalizeShowRawHtmlToc(allowRawHtml, data.showRawHtmlToc ?? false);
+      assertPublishable(data.status ?? "DRAFT", {
+        type: data.type ?? "ARTICLE", title: data.title, industryId: data.industryId ?? null, metrics: data.metrics ?? [],
+      });
       return deps.posts.create({
+        ...caseFields(data),
         slug: normalizeSlug(data.slug),
         title: data.title,
         excerpt: data.excerpt,
@@ -164,6 +199,7 @@ export function createPostsUseCases(deps: {
       const allowRawHtml = data.allowRawHtml ?? false;
       const showRawHtmlToc = normalizeShowRawHtmlToc(allowRawHtml, data.showRawHtmlToc ?? false);
       return deps.posts.update(id, {
+        ...caseFields(data),
         slug: normalizeSlug(data.slug),
         title: data.title,
         excerpt: data.excerpt,
@@ -201,6 +237,7 @@ export function createPostsUseCases(deps: {
       const expectedUpdatedAt = data.expectedUpdatedAt ?? current.updatedAt;
 
       const nextStatus = data.status ?? "DRAFT";
+      assertPublishableUpdate(nextStatus, data, current);
       const result = await deps.posts.updateWithVersion({
         id,
         expectedUpdatedAt,
@@ -209,6 +246,7 @@ export function createPostsUseCases(deps: {
           editorId,
         },
         update: {
+          ...caseFields(data),
           slug: normalizeSlug(data.slug),
           title: data.title,
           excerpt: data.excerpt,
@@ -258,6 +296,15 @@ export function createPostsUseCases(deps: {
           ]
         : [];
 
+      const saved = version.snapshot;
+      const restoredCase = {
+        industryId: saved?.industry === undefined ? undefined : saved.industry?.id ?? null,
+        metrics: saved?.metrics,
+        brandName: saved?.brandName,
+        brandPublic: saved?.brandPublic,
+      };
+      assertPublishableUpdate(post.status, { ...restoredCase, title: version.title }, post);
+
       // 原子地快照當前文章 + 還原到選定版本；並行更新導致 updatedAt 變動時回 conflict。
       const result = await deps.posts.updateWithVersion({
         id: postId,
@@ -267,6 +314,8 @@ export function createPostsUseCases(deps: {
           editorId,
         },
         update: {
+          ...restoredCase,
+          industryRule: "any",
           slug: post.slug,
           title: version.title,
           excerpt: version.excerpt,
@@ -317,6 +366,10 @@ export function createPostsUseCases(deps: {
         ogImage?: string | null;
         allowRawHtml?: boolean;
         showRawHtmlToc?: boolean;
+        industry?: string | null;
+        metrics?: unknown;
+        brandName?: string | null;
+        brandPublic?: boolean;
       }>;
       mode?: "skip" | "overwrite";
       editorId?: string | null;
@@ -344,17 +397,31 @@ export function createPostsUseCases(deps: {
           const allowRawHtml = p.allowRawHtml ?? false;
           const showRawHtmlToc = normalizeShowRawHtmlToc(allowRawHtml, p.showRawHtmlToc ?? false);
 
-          if (existing && existing.deletedAt === null) {
-            if (mode === "skip") {
-              results.skipped += 1;
-              continue;
-            }
+          const overwriting = existing && existing.deletedAt === null;
+          if (overwriting && mode === "skip") {
+            results.skipped += 1;
+            continue;
+          }
 
+          let industryId: string | null | undefined;
+          if (p.industry) {
+            industryId = await deps.posts.findIndustryIdBySlug(p.industry);
+            if (!industryId) throw new Error(`找不到產業「${p.industry}」，請先在後台建立`);
+          } else if (p.industry === null) {
+            industryId = null;
+          }
+          const importedCase = { ...caseFields({ ...p, industryId }), industryRule: "existing" as const };
+
+          if (overwriting) {
+            const current = await deps.posts.getById(existing.id);
+            if (!current) throw new Error("文章在匯入期間被更新，請重新匯入");
+            assertPublishableUpdate(status, { ...importedCase, type: p.type, title: p.title }, current);
             const saved = await deps.posts.updateWithVersion({
               id: existing.id,
               expectedUpdatedAt: existing.updatedAt,
-              version: { ...toPostVersion(existing), editorId: params.editorId },
+              version: { ...toPostVersion(current), editorId: params.editorId },
               update: {
+                ...importedCase,
                 slug,
                 title: p.title,
                 excerpt: p.excerpt,
@@ -380,7 +447,11 @@ export function createPostsUseCases(deps: {
             continue;
           }
 
+          assertPublishable(status, {
+            type: p.type ?? "ARTICLE", title: p.title, industryId: industryId ?? null, metrics: p.metrics ?? [],
+          });
           await deps.posts.create({
+            ...importedCase,
             slug,
             title: p.title,
             excerpt: p.excerpt,

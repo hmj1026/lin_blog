@@ -24,8 +24,12 @@ export async function GET(_req: Request, context: Context) {
   // requirePermission 的 401/403），避免揭露「此 ID 存在但你看不到」。
   if (denied && !isReadablePost(post, { allowDraft: false })) return jsonOk(null, { status: 404 });
 
+  // 案例的內部資料只給具 posts:write 的後台；其他人只拿得到過濾後的 caseInfo
+  const { caseData, ...publicPost } = post;
   // 隱藏分類不給訪客；後台需要完整分類，儲存時才不會掉
-  return jsonOk(toPostByIdResponse(denied ? { ...post, categories: post.categories.filter(isVisibleCategory) } : post));
+  return jsonOk(denied
+    ? { ...toPostByIdResponse({ ...publicPost, categories: post.categories.filter(isVisibleCategory) }), caseInfo: publicPost.caseInfo }
+    : { ...toPostByIdResponse(publicPost), caseData });
 }
 
 export async function PUT(request: Request, context: Context) {

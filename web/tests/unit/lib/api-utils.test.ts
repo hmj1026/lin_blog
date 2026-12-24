@@ -60,6 +60,12 @@ describe("api-utils", () => {
             vi.spyOn(console, "error").mockImplementation(() => {});
         });
 
+        it("Prisma 參數錯誤的訊息含寫入內容，日誌只記類別", () => {
+            const error = Object.assign(new Error("brandName: \"機密品牌\""), { name: "PrismaClientValidationError" });
+            expect(handleApiError(error).status).toBe(500);
+            expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain("機密品牌");
+        });
+
         it("處理 ApiException", async () => {
             const error = new ApiException("Forbidden", 403);
             const response = handleApiError(error);

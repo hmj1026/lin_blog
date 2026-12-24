@@ -195,6 +195,7 @@ describe("postRepositoryPrisma", () => {
 
   describe("batchAction", () => {
     it("publishes multiple posts", async () => {
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", metrics: [] });
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 3 });
       await postRepositoryPrisma.batchAction({
         action: "publish",
@@ -203,7 +204,7 @@ describe("postRepositoryPrisma", () => {
       expect(prisma.post.updateMany).toHaveBeenCalledTimes(3);
       expect(prisma.post.updateMany).toHaveBeenNthCalledWith(1, {
         where: { id: "p1", deletedAt: null, status: "DRAFT" },
-        data: { status: "PUBLISHED" },
+        data: { status: "PUBLISHED", publishBlockedReason: null },
       });
     });
 
@@ -525,7 +526,7 @@ describe("postRepositoryPrisma", () => {
       expect(prisma.post.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: { in: ["p1"] }, status: "SCHEDULED", publishedAt: { lte: now }, deletedAt: null },
-          data: { status: "PUBLISHED" },
+          data: { status: "PUBLISHED", publishBlockedReason: null },
         })
       );
       expect(result).toEqual({ count: 1, published: [{ id: "p1", slug: "s1", publishedAt }] });
