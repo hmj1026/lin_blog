@@ -1,5 +1,6 @@
 import "../admin.css";
 import { SkipLink } from "@/components/skip-link";
+import { TrackingGuard } from "@/components/tracking-guard";
 import { AdminSidebar } from "@/components/admin/sidebar";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -36,20 +37,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     showAbout,
   });
 
+  // 由公開頁站內換頁進入時，先整頁重新載入移除第三方腳本，之前不渲染任何後台內容
   return (
-    <div className="admin-layout flex min-h-screen bg-base-50">
-      <SkipLink />
-      <AdminSidebar
-        navigationGroups={navigationGroups}
-        siteName={siteName}
-        account={{
-          email: session.user.email,
-          roleName: session.user.roleName ?? "後台使用者",
-        }}
-      />
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-10 pt-20 md:px-8 md:py-6">
-        <div className="mx-auto max-w-[90rem]">{children}</div>
-      </main>
-    </div>
+    <TrackingGuard>
+      <div className="admin-layout flex min-h-screen bg-base-50">
+        <SkipLink />
+        <AdminSidebar
+          navigationGroups={navigationGroups}
+          siteName={siteName}
+          account={{
+            email: session.user.email,
+            roleName: session.user.roleName ?? "後台使用者",
+          }}
+        />
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-10 pt-20 md:px-8 md:py-6">
+          <div className="mx-auto max-w-[90rem]">{children}</div>
+        </main>
+      </div>
+    </TrackingGuard>
   );
 }

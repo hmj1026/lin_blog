@@ -5,6 +5,7 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNod
 import { RecaptchaField } from "@/components/captcha/recaptcha-field";
 import { useRecaptcha } from "@/components/captcha/use-recaptcha";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useTrackedDocument } from "@/lib/tracking-marker";
 import {
   INQUIRY_LIMITS,
   INQUIRY_RETENTION_DAYS,
@@ -40,7 +41,10 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
 
 /** 公開的合作聯絡表單；失敗時保留已填內容。 */
 export function ContactForm({ types, typeParam = null }: { types: PublicInquiryType[]; typeParam?: string | null }) {
-  const hydrated = useHydrated();
+  const mounted = useHydrated();
+  // 帶著第三方腳本的文件即將重新載入，期間與 hydration 前一樣停用
+  const tracked = useTrackedDocument();
+  const hydrated = mounted && !tracked;
   const id = useId();
   const [values, setValues] = useState<ContactInput>(() => ({
     name: "", email: "", typeId: preselectTypeId(typeParam, types), message: "", consent: false,

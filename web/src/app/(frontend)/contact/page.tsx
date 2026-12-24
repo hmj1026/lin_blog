@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ContactForm } from "@/components/contact/contact-form";
 import { SocialLinks } from "@/components/social-links";
+import { TrackingGuard } from "@/components/tracking-guard";
 import { inquiryQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ export default async function ContactPage({ searchParams }: Props) {
   );
   return (
     <article className="section-shell space-y-6 py-12">
+      {/* 由其他頁站內換頁進入時，整頁重新載入以移除第三方腳本 */}
+      <TrackingGuard />
       <h1 className="font-display text-4xl text-primary dark:text-amber-100">{title}</h1>
       {description && <p className="whitespace-pre-line">{description}</p>}
       {form.available ? (
