@@ -238,7 +238,7 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 
 部署後表單與通知都是關閉的。`/contact` 版面維持原樣，但沒有自訂標題時，預設標題由「聯絡我」變成「合作聯絡」。`inquiries:manage`、`exports:download` 與三個預設邀約類型由 `migrate deploy` 佈建，不需重跑 `init-admin.js`。
 
-後台合作聯絡的寫入操作會檢查瀏覽器的 `Origin` 是否等於 `NEXT_PUBLIC_SITE_URL`，請由該網址登入後台。
+**所有後台寫入操作**（文章、分類、使用者、設定、媒體、合作聯絡等）都會檢查瀏覽器的 `Origin` 是否等於 `NEXT_PUBLIC_SITE_URL`，必須從該網域登入後台操作，其他網域一律回 403。這個值在建置時寫入映像，更改後需重新建置映像並部署。其他網域的後台入口可依[下方範例](#後台只從一個網域進入)在主機 nginx 轉址。
 
 開啟表單前逐項確認：
 
@@ -738,6 +738,19 @@ gunzip -c backup.sql.gz | docker exec -i blog_db sh -c 'exec psql -U "$POSTGRES_
 - 每日 03:00 由 root cron 跑 `scripts/backup-db.sh` 自動備份；憑證由 certbot.timer 自動續期
   + `renewal-hooks/deploy/reload-nginx.sh` 續期後自動 reload nginx。
 - 伺服器專屬細節（IP、機密、搬遷手冊）見 `docs/private/`（本機限定，未版控）。
+
+### 後台只從一個網域進入
+
+後台寫入只接受 `NEXT_PUBLIC_SITE_URL` 的網域（建置時寫入映像），`NEXTAUTH_URL` 也應使用同一個網域。多個網域導向同一個應用時，可在**其他網域**的 nginx `server` 區塊把 `/admin` 與 `/login` 以 302 轉到正式後台網域：
+
+```nginx
+# 放在「非正式後台網域」的 server 區塊；<後台網域> 換成 NEXT_PUBLIC_SITE_URL 的網域
+location = /login  { return 302 https://<後台網域>$request_uri; }
+location = /admin  { return 302 https://<後台網域>$request_uri; }
+location ^~ /admin/ { return 302 https://<後台網域>$request_uri; }
+```
+
+這段設定須由管理者在主機上套用（`nginx -t` 通過後再 reload）；本專案不會自動部署它。套用前請先確認正式映像建置時的 `NEXT_PUBLIC_SITE_URL` 與後台實際使用的網域一致，正式後台網域的區塊不可加入這些轉址，否則會形成轉址迴圈。
 
 ## 🔗 延伸閱讀
 

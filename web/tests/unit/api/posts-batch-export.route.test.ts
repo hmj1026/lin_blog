@@ -4,7 +4,7 @@ import { GET } from "@/app/api/posts/export/route";
 import { requirePermission } from "@/lib/api-utils";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
-import { NextRequest } from "next/server";
+import { NextRequest } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 

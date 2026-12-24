@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PUT } from "@/app/api/posts/[id]/route";
 import { DeletedMediaReferenceError } from "@/lib/media-reference-lock";
 import { postsUseCases } from "@/modules/posts";
+import { Request } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn().mockResolvedValue({ user: { id: "u" } }) }));
 vi.mock("@/lib/api-utils", async (importOriginal) => ({

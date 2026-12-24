@@ -1,5 +1,6 @@
 import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { sitePagesQueries } from "@/lib/server-queries";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { changedFieldNames, recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -17,7 +18,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const authError = await requirePermission("settings:manage");
+  const authError = await requireAdminMutation(request, "settings:manage");
   if (authError) return authError;
   try {
     const data = await readJsonObject(request);

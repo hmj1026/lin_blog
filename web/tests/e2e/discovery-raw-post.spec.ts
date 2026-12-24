@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -47,6 +47,7 @@ test.describe("discovery-raw-post", () => {
     // 姊妹文章：確保最新文章模組必定非空，讓 grid 內容斷言非 vacuous。
     const siblingSlug = `discovery-raw-e2e-sibling-${runId}`;
     const siblingRes = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug: siblingSlug,
         title: "Discovery Raw E2E Sibling",
@@ -61,6 +62,7 @@ test.describe("discovery-raw-post", () => {
     expect(siblingRes.ok(), `建立姊妹文章失敗：${siblingRes.status()}`).toBeTruthy();
 
     const res = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug,
         title: "Discovery Raw E2E",

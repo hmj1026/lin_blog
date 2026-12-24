@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { GET, PUT } from "@/app/api/site-pages/collaboration/route";
 import { sanitizeAuditSummary } from "@/modules/audit/domain/audit-summary";
+import { Request } from "./helpers/same-origin-request";
 
 const { permission, get, update, audit, refresh } = vi.hoisted(() => ({
   permission: vi.fn(), get: vi.fn(), update: vi.fn(), audit: vi.fn(), refresh: vi.fn(),

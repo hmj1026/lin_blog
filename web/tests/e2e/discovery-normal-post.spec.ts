@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -42,6 +42,7 @@ async function gotoAndWaitHydrated(page: Page, path: string) {
 
 async function createPublishedPost(page: Page, params: { slug: string; title: string }) {
   const res = await page.request.post("/api/posts", {
+    headers: SAME_ORIGIN,
     data: {
       slug: params.slug,
       title: params.title,

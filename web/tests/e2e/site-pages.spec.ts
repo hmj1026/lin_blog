@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404", async ({ page }) => {
@@ -39,8 +39,8 @@ test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404"
     }
   } finally {
     const restored = await Promise.all([
-      page.request.put(collaboration, { data: original }),
-      page.request.put(settings, { data: { showContact, contactTitle } }),
+      page.request.put(collaboration, { headers: SAME_ORIGIN, data: original }),
+      page.request.put(settings, { headers: SAME_ORIGIN, data:{ showContact, contactTitle } }),
     ]);
     for (const response of restored) expect(response.ok()).toBeTruthy();
   }
