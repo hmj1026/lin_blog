@@ -94,14 +94,16 @@ export function DashboardCharts() {
         {[7, 14, 30].map((d) => (
           <button
             key={d}
+            type="button"
+            aria-pressed={days === d}
             onClick={() => {
               if (d === days) return;
               setLoading(true);
               setError(null);
               setDays(d);
             }}
-            className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-              days === d ? "bg-primary text-white" : "bg-base-100 text-primary hover:bg-base-200"
+            className={`min-h-11 rounded-full px-4 text-xs font-semibold transition-colors md:min-h-8 ${
+              days === d ? "bg-brand text-white" : "bg-base-100 text-primary hover:bg-base-200"
             }`}
           >
             {d} 天
@@ -110,21 +112,21 @@ export function DashboardCharts() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+        <div className="admin-card p-5">
           <div className="text-sm text-base-300">本期瀏覽</div>
           <div className="mt-1 text-3xl font-semibold text-primary">{data.comparison.current}</div>
           <div className="mt-1 text-sm text-base-300">{comparisonText}</div>
         </div>
-        <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+        <div className="admin-card p-5">
           <div className="text-sm text-base-300">前期瀏覽</div>
           <div className="mt-1 text-3xl font-semibold text-primary">{data.comparison.previous}</div>
           <div className="mt-1 text-sm text-base-300">Asia/Taipei・{data.period.days} 天</div>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         {/* 趨勢圖 */}
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
+        <div className="admin-card p-6">
           <h2 className="mb-4 font-semibold text-primary">瀏覽趨勢</h2>
           <div className="flex h-48 gap-2">
             <div className="flex flex-col justify-between text-xs text-base-300 py-1 text-right min-w-[30px]">
@@ -135,7 +137,7 @@ export function DashboardCharts() {
             <div className="flex min-w-0 flex-1 items-end gap-1 border-l border-b border-line pl-2 pb-2">
               {data.trend.map((t, i) => (
                 <div key={i} className="min-w-0 flex-1 flex flex-col items-center gap-1 group relative">
-                  <div className="absolute bottom-full mb-1 hidden group-hover:block bg-gray-800 text-white text-xs rounded px-1 py-0.5 whitespace-nowrap z-10">
+                  <div className="absolute bottom-full mb-1 hidden group-hover:block bg-primary text-white text-xs rounded px-1 py-0.5 whitespace-nowrap z-10">
                     {t.count} 次
                   </div>
                   <div
@@ -152,17 +154,17 @@ export function DashboardCharts() {
               ))}
             </div>
           </div>
-          <table className="sr-only">
+          <div className="sr-only"><table className="sr-only">
             <caption>每日瀏覽文字資料</caption>
             <thead><tr><th>日期</th><th>瀏覽數</th></tr></thead>
             <tbody>
               {data.trend.map((row) => <tr key={row.date}><td>{row.date}</td><td>{row.count}</td></tr>)}
             </tbody>
-          </table>
+          </table></div>
         </div>
 
         {/* 熱門文章 */}
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
+        <div className="admin-card p-6">
           <h2 className="mb-4 font-semibold text-primary">熱門文章</h2>
           {data.topPosts.length === 0 ? (
             <div className="text-sm text-base-300">暫無數據</div>
@@ -189,16 +191,18 @@ export function DashboardCharts() {
         </div>
 
         {/* 訪客分析 (裝置/瀏覽器/系統) */}
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
+        <div className="admin-card p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold text-primary">訪客分析</h2>
             <div className="flex gap-1 rounded-lg bg-base-100 p-1">
               {(["device", "browser", "os"] as const).map((tab) => (
                 <button
                   key={tab}
+                type="button"
+                aria-pressed={activeTab === tab}
                   onClick={() => setActiveTab(tab)}
                   className={`rounded-md px-3 py-1 text-xs font-medium transition ${
-                    activeTab === tab ? "bg-white text-primary shadow-sm" : "text-base-300 hover:text-primary"
+                    activeTab === tab ? "bg-surface text-primary shadow-sm" : "text-base-300 hover:text-primary"
                   }`}
                 >
                   {tab === "device" ? "裝置" : tab === "browser" ? "瀏覽器" : "系統"}
@@ -233,7 +237,7 @@ export function DashboardCharts() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
+        <div className="admin-card p-6">
           <h2 className="mb-4 font-semibold text-primary">流量來源</h2>
           {data.sources.length === 0 ? (
             <div className="text-sm text-base-300">暫無數據</div>

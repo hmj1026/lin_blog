@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
@@ -90,16 +91,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-3xl text-primary">進階事件稽核</h1>
-          <div className="text-sm text-base-300">
-            <span className="font-semibold text-primary">{post.title}</span>
-            <span className="mx-2">•</span>
-            <span>/{post.slug}</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 text-sm font-semibold">
+      <AdminPageHeader title="進階事件稽核" description={`${post.title}（/${post.slug}）`} actions={<>
           <Link
             href="/admin/analytics/posts"
             className={buttonStyles({ variant: "ghost", size: "sm" })}
@@ -114,10 +106,9 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
           >
             開前台
           </a>
-        </div>
-      </div>
+      </>} />
 
-      <div className="rounded-2xl border border-line bg-white p-6 shadow-card space-y-4">
+      <div className="admin-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <DaysFilter baseUrl={`/admin/analytics/posts/${postId}`} currentDays={safeDays} />
           <div className="text-sm text-base-300">
@@ -128,13 +119,13 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
         <form className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" method="get">
           <input type="hidden" name="days" value={String(safeDays)} />
           <Field label="From（ISO/可留空）">
-            <input name="from" defaultValue={sp?.from ?? ""} className="w-full rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary" placeholder="2025-12-13T00:00:00Z" />
+            <input name="from" defaultValue={sp?.from ?? ""} className="w-full admin-input" placeholder="2025-12-13T00:00:00Z" />
           </Field>
           <Field label="To（ISO/可留空）">
-            <input name="to" defaultValue={sp?.to ?? ""} className="w-full rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary" placeholder="2025-12-13T23:59:59Z" />
+            <input name="to" defaultValue={sp?.to ?? ""} className="w-full admin-input" placeholder="2025-12-13T23:59:59Z" />
           </Field>
           <Field label="裝置">
-            <select name="deviceType" defaultValue={sp?.deviceType ?? ""} className="w-full rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary">
+            <select name="deviceType" defaultValue={sp?.deviceType ?? ""} className="w-full admin-input">
               <option value="">全部</option>
               {DEVICE_TYPES.map((v) => (
                 <option key={v} value={v}>
@@ -145,21 +136,21 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
           </Field>
           <Field label="IP">
             <div className="flex gap-2">
-              <select name="ipMode" defaultValue={sp?.ipMode ?? "contains"} className="rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary">
+              <select name="ipMode" defaultValue={sp?.ipMode ?? "contains"} className="admin-input">
                 <option value="contains">contains</option>
                 <option value="equals">equals</option>
               </select>
-              <input name="ip" defaultValue={ip} className="w-full rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary" placeholder="1.2.3.4" />
+              <input name="ip" defaultValue={ip} className="w-full admin-input" placeholder="1.2.3.4" />
             </div>
           </Field>
           <Field label="User-Agent contains">
-            <input name="ua" defaultValue={ua} className="w-full rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary" placeholder="Chrome" />
+            <input name="ua" defaultValue={ua} className="w-full admin-input" placeholder="Chrome" />
           </Field>
           <Field label="Referer contains">
-            <input name="ref" defaultValue={ref} className="w-full rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary" placeholder="google" />
+            <input name="ref" defaultValue={ref} className="w-full admin-input" placeholder="google" />
           </Field>
           <Field label="每頁">
-            <select name="pageSize" defaultValue={String(pageSize)} className="w-full rounded-xl border border-control bg-white px-3 py-2 text-sm text-primary">
+            <select name="pageSize" defaultValue={String(pageSize)} className="w-full admin-input">
               {[25, 50, 100].map((n) => (
                 <option key={n} value={String(n)}>
                   {n}
@@ -181,7 +172,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
         </form>
       </div>
 
-      <AdminTable ariaLabel="進階事件稽核資料表" className="rounded-2xl bg-white shadow-card">
+      <AdminTable ariaLabel="進階事件稽核資料表" className="admin-card">
           <thead className="bg-base-100 text-left text-base-300">
             <tr>
               <th className="px-4 py-3">時間</th>

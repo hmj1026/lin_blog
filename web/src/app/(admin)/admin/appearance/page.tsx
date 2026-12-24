@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LayoutSwitcher } from "@/components/admin/layout-switcher";
@@ -20,7 +21,7 @@ export default async function AdminAppearancePage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">外觀與首頁</h1>
+      <AdminPageHeader title="外觀與首頁" />
       <LayoutSwitcher activeLayout={layout} />
       <HomepageEditor initial={homepage}
         categories={categories.map(({ id, name, purpose, deletedAt }) => ({ id, name, purpose, active: !deletedAt }))}

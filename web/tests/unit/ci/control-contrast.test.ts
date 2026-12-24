@@ -6,10 +6,11 @@ import { describe, expect, it } from "vitest";
 import config from "../../../tailwind.config";
 
 const css = postcss.parse(readFileSync("src/app/globals.css", "utf8"));
+const adminCss = postcss.parse(readFileSync("src/app/admin.css", "utf8"));
 
-function declarations(selector: string) {
+function declarations(selector: string, source = css) {
   const found: Record<string, string> = {};
-  css.walkRules((rule: Rule) => {
+  source.walkRules((rule: Rule) => {
     if (rule.selector.replace(/\s+/g, " ") !== selector) return;
     rule.walkDecls(/^--color-/, (decl) => {
       found[decl.prop] = decl.value;
@@ -20,7 +21,7 @@ function declarations(selector: string) {
 
 const root = declarations(":root");
 const dark = declarations(".dark");
-const admin = declarations(".admin-layout, .admin-layout *");
+const admin = declarations(".admin-layout", adminCss);
 const editorial = declarations(':root:has([data-site-layout="editorial"])');
 const editorialDark = declarations(
   '.dark:has([data-site-layout="editorial"]), [data-site-layout="editorial"] .dark'
@@ -28,7 +29,7 @@ const editorialDark = declarations(
 
 const themes = [
   { name: "淺色", own: root, vars: root, control: "#7f7d89", isDark: false },
-  { name: "後台", own: admin, vars: { ...root, ...admin }, control: "#7f7d89", isDark: false },
+  { name: "後台", own: admin, vars: { ...root, ...admin }, control: "#7f8880", isDark: false },
   { name: "深色", own: dark, vars: { ...root, ...dark }, control: "#8c857f", isDark: true },
   { name: "編輯風淺色", own: editorial, vars: { ...root, ...editorial }, control: "#857868", isDark: false },
   {

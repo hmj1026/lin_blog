@@ -18,7 +18,7 @@ export function Field({ label, htmlFor, children, error, errorId }: FieldProps) 
       )}
       {children}
       {error ? (
-        <p id={errorId} className="text-sm text-red-600">
+        <p id={errorId} className="text-sm text-danger">
           {error}
         </p>
       ) : null}

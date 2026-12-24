@@ -107,6 +107,9 @@ describe("TiptapEditor", () => {
     await userEvent.clear(screen.getByRole("textbox"));
     await userEvent.type(screen.getByRole("textbox"), "<p>New Content</p>");
 
+    // 尚未切回視覺模式也已回報，離開時才能提醒未儲存
+    expect(onChange).toHaveBeenCalled();
+
     // Switch back to Visual mode
     await userEvent.click(screen.getByRole("button", { name: "視覺內容原始碼" }));
 

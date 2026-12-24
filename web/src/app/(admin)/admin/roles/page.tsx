@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { roleHasPermission } from "@/lib/rbac";
@@ -15,7 +16,7 @@ export default async function AdminRolesPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">角色權限</h1>
+      <AdminPageHeader title="角色權限" section="系統管理" />
       <RoleAdminClient
         permissions={permissions.map((p) => ({ key: p.key, name: p.name }))}
         initialRoles={roles}

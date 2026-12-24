@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS, validateNewsletterBudgets } from "@/modules/newsletter/client";
@@ -20,6 +21,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const [feedback, setFeedback] = useState<{ tone: "error" | "success"; message: string } | null>(null);
   const changedKeys = (Object.keys(saved) as Array<keyof Settings>).filter((key) => settings[key] !== saved[key]);
   const changed = changedKeys.length > 0;
+  const unsaved = useUnsavedChanges(changed);
 
   /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
   async function save() {
@@ -50,7 +52,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
     }
   }
 
-  return <section aria-label="訂閱服務設定" className="space-y-4 rounded-2xl border border-line bg-white p-5 dark:bg-base-100">
+  return <section aria-label="訂閱服務設定" className="space-y-4 admin-card p-5">
     <h2 className="text-lg font-semibold text-primary">訂閱服務設定</h2>
     <fieldset disabled={!canConfigure || saving} className="space-y-3">
       <legend className="sr-only">收集與寄信開關</legend>
@@ -73,8 +75,9 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
       </label>)}
       <p className="text-sm text-base-300">日／月預算以 UTC 重置。補寄日預算不得超過全站日預算；調高本地限制不代表服務商帳號已升級，也不包含其他應用或服務商後台的用量。</p>
     </fieldset>
-    <p className="text-sm leading-6 text-base-300 dark:text-base-600">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。寄信首次就緒後，改版前的舊申請會開始計算 30 天保存期，之後關閉寄信也不會暫停。</p>
-    {canConfigure ? <Button type="button" onClick={save} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}
+    <p className="text-sm leading-6 text-base-300">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。寄信首次就緒後，改版前的舊申請會開始計算 30 天保存期，之後關閉寄信也不會暫停。</p>
+    {canConfigure ? <div className="flex flex-wrap gap-2"><Button type="button" onClick={save} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button>{changed ? <Button type="button" variant="ghost" disabled={saving} onClick={() => unsaved.requestDiscard(() => { setSettings(saved); setFeedback(null); })}>取消變更</Button> : null}</div> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}
     {feedback ? <AdminFeedback {...feedback} /> : null}
+    {unsaved.dialog}
   </section>;
 }

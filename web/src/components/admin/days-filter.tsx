@@ -35,8 +35,8 @@ export function DaysFilter({
           href={buildUrl(days) as never}
           className={`rounded-full border px-4 py-2 transition-colors ${
             currentDays === days
-              ? "border-primary bg-primary text-white"
-              : "border-line bg-white text-primary hover:border-primary/40"
+              ? "border-brand bg-brand text-white"
+              : "border-line bg-surface text-primary hover:border-primary/40"
           }`}
         >
           {days} 天

@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { NewsletterBackfillPreviewClient } from "@/components/admin/newsletter-backfill-preview-client";
 import { NewsletterRecoveryClient } from "@/components/admin/newsletter-recovery-client";
 import { NewsletterTestClient } from "@/components/admin/newsletter-test-client";
@@ -79,6 +80,7 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   const canSend = sessionHasPermission(session, "subscribers:send");
 
   return <div className="space-y-6">
+    <AdminPageHeader title="訂閱者名單" />
     {settings
       ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
       : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>}

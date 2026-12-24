@@ -14,25 +14,36 @@
 
 每個頁面除表列權限外，也需要 `admin:access`。導覽定義在 `web/src/lib/admin-navigation.ts`。
 
-| 分組 | 頁面 | 路徑 | 權限 |
+| 分組 | 選單 | 路徑 | 權限 |
 |---|---|---|---|
-| 總覽 | 儀表板 | `/admin` | `admin:access` |
-| 內容管理 | 文章列表 | `/admin/posts` | `posts:write` |
-| 內容管理 | 關於我 | `/admin/about` | `settings:manage` |
-| 內容管理 | 合作邀約 | `/admin/collaboration` | `settings:manage` |
-| 內容管理 | 匯入／匯出 | `/admin/import-export` | `posts:write` |
-| 內容資源 | 分類管理 | `/admin/categories` | `categories:manage` |
-| 內容資源 | 標籤管理 | `/admin/tags` | `tags:manage` |
-| 內容資源 | 媒體庫 | `/admin/media` | `uploads:write` |
-| 分析與受眾 | 文章統計 | `/admin/analytics/posts` | `analytics:view` |
-| 分析與受眾 | 訂閱者名單 | `/admin/subscribers` | `subscribers:view` |
-| 系統管理 | 使用者管理 | `/admin/users` | `users:manage` |
+| 工作台 | 儀表板 | `/admin` | `admin:access` |
+| 工作台 | 文章 | `/admin/posts` | `posts:write` |
+| 工作台 | 分類與標籤 | `/admin/categories`、`/admin/tags` | `categories:manage`、`tags:manage` |
+| 工作台 | 媒體庫 | `/admin/media` | `uploads:write` |
+| 工作台 | 關於我 | `/admin/about` | `settings:manage` |
+| 工作台 | 合作邀約 | `/admin/collaboration` | `settings:manage` |
+| 工作台 | 訂閱者名單 | `/admin/subscribers` | `subscribers:view` |
+| 工作台 | 外觀與首頁 | `/admin/appearance` | `settings:manage` |
+| 工作台 | 站點設定 | `/admin/settings` | `settings:manage` |
+| 系統管理 | 使用者 | `/admin/users` | `users:manage` |
 | 系統管理 | 角色權限 | `/admin/roles` | `roles:manage` |
-| 系統管理 | 外觀與首頁 | `/admin/appearance` | `settings:manage` |
-| 系統管理 | 站點設定 | `/admin/settings` | `settings:manage` |
 | 系統管理 | 活動紀錄 | `/admin/audit` | `audit:view` |
 
+不在選單、由其他頁面進入：
+
+| 頁面 | 路徑 | 入口 | 權限 |
+|---|---|---|---|
+| 匯入／匯出 | `/admin/import-export` | 文章頁右上角 | `posts:write` |
+| 文章統計 | `/admin/analytics/posts` | 儀表板、文章頁右上角 | `analytics:view` |
+
+後台固定以淺色顯示，不受前台深色模式影響。每個操作項目的結果與驗收依據見 [後台互動項目驗收表](admin-interactions.md)。
+
 ## 2. 各頁面功能
+
+### 編輯與儲存
+
+- 修改後尚未儲存時，離開頁面會先詢問；「取消」會在確認後還原為上次儲存的內容。
+- 文章草稿會自動儲存；其他表單需按「儲存」。
 
 ### 儀表板
 

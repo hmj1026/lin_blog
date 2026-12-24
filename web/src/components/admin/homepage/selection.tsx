@@ -24,7 +24,7 @@ function Selected({ ids, onChange, names, featured, sortable }: Selection & {
           <li key={id} className="flex flex-wrap items-center gap-2 rounded-lg bg-base-50 p-2">
             {featured && !index && <strong>大圖</strong>}
             <span className="mr-auto break-all">{name}</span>
-            {!item?.available && <span className="text-red-700">目前不會顯示</span>}
+            {!item?.available && <span className="text-danger">目前不會顯示</span>}
             {sortable && <MoveButtons name={name} items={ids} index={index} onChange={onChange} />}
             <Button type="button" size="sm" variant="ghost" aria-label={`移除${name}`}
               onClick={() => onChange(ids.filter(value => value !== id))}>移除</Button>

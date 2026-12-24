@@ -100,3 +100,31 @@ ADMIN_PASSWORD=your-password node scripts/create-user.js \
 ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
   node scripts/create-user.js --email=admin@example.com --name="Admin" --role=ADMIN
 ```
+
+## 後台外觀
+
+後台配色集中在 `web/src/app/admin.css`，只在 `.admin-layout` 內生效；後台頁面不使用寫死的色階或 `dark:` 樣式，由 `web/tests/unit/ci/admin-theme.test.ts` 檢查。
+
+| 需要 | 使用 |
+|---|---|
+| 頁面標題與主要操作 | `AdminPageHeader` |
+| 卡片、輸入欄位 | `admin-card`、`admin-input` 樣式 |
+| 狀態標籤 | `StatusBadge`，文字須能單獨說明狀態 |
+| 操作結果 | `AdminFeedback` |
+| 確認視窗 | `ConfirmationDialog` |
+| 取消與離開提醒 | `useUnsavedChanges`；逐列編輯搭配 `useSavedRows` |
+
+新增後台頁面時，把路徑加入 `web/tests/e2e/admin-visual.spec.ts`，並更新 [互動項目驗收表](admin-interactions.md)。
+
+與業主示意圖（2026-12-24）的差異：
+
+| 項目 | 示意圖 | 採用 | 原因 |
+|---|---|---|---|
+| 字級 | 多為 8–11px | 內文 14px、輔助文字 12px 以上 | 可讀性 |
+| 次要文字 | `#737a73` | `#626962` | 對比至少 4.5:1 |
+| 綠色文字與連結 | `#657b69` | `#566b5a` | 同上 |
+| 待處理標籤文字 | `#93683e` | `#7f5731` | 同上 |
+| 輸入框外框 | `#d9dfd9` | `#7f8880` | 對比至少 3:1 |
+| 側欄分組文字 | `#8e9b92` | `#9fb0a4` | 小字更清楚 |
+| 選單 | 一組 10 項 | 兩組，另含使用者、角色與活動紀錄 | 示意圖缺少現有功能 |
+| 側欄品牌圖 | 「靈」字方框 | 與分頁圖示相同的書本圖形 | 全站一致 |

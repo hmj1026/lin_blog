@@ -25,7 +25,7 @@ export function DashboardWorkSummary({ drafts, scheduled, recent, performance, s
         <WorkCard title={`${drafts.total} 篇草稿`} items={drafts.items} />
         <WorkCard title={`${scheduled.total} 篇排程`} items={scheduled.items} />
       </div>
-      {!hasWork ? <p className="rounded-xl border border-line bg-white p-4 text-sm text-base-300">目前沒有待處理的草稿或排程文章</p> : null}
+      {!hasWork ? <p className="rounded-lg border border-line bg-surface p-4 text-sm text-base-300">目前沒有待處理的草稿或排程文章</p> : null}
       <div className="grid gap-4 lg:grid-cols-3">
         <WorkCard title="近期更新" items={recent} />
         <Ranking title="成長排行" items={performance.growth} />
@@ -36,7 +36,7 @@ export function DashboardWorkSummary({ drafts, scheduled, recent, performance, s
 }
 
 function WorkCard({ title, items }: { title: string; items: PostItem[] }) {
-  return <div className="rounded-2xl border border-line bg-white p-5 shadow-card"><h3 className="font-semibold text-primary">{title}</h3><PostLinks items={items} /></div>;
+  return <div className="admin-card p-5"><h3 className="font-semibold text-primary">{title}</h3><PostLinks items={items} /></div>;
 }
 
 function PostLinks({ items }: { items: PostItem[] }) {
@@ -44,5 +44,5 @@ function PostLinks({ items }: { items: PostItem[] }) {
 }
 
 function Ranking({ title, items }: { title: string; items: RankedPost[] }) {
-  return <div className="rounded-2xl border border-line bg-white p-5 shadow-card"><h3 className="font-semibold text-primary">{title}</h3>{items.length > 0 ? <ol className="mt-3 space-y-2">{items.map((item) => <li key={item.id} className="flex items-center justify-between gap-2 text-sm"><Link href={`/admin/posts/${item.id}` as never} className="truncate text-primary hover:underline">{item.title}</Link><span className={item.percentChange >= 0 ? "text-green-700" : "text-red-700"}>{item.percentChange >= 0 ? "+" : ""}{item.percentChange}%</span></li>)}</ol> : <p className="mt-3 text-sm text-base-300">目前沒有可比較資料</p>}</div>;
+  return <div className="admin-card p-5"><h3 className="font-semibold text-primary">{title}</h3>{items.length > 0 ? <ol className="mt-3 space-y-2">{items.map((item) => <li key={item.id} className="flex items-center justify-between gap-2 text-sm"><Link href={`/admin/posts/${item.id}` as never} className="truncate text-primary hover:underline">{item.title}</Link><span className={item.percentChange >= 0 ? "text-success" : "text-danger"}>{item.percentChange >= 0 ? "+" : ""}{item.percentChange}%</span></li>)}</ol> : <p className="mt-3 text-sm text-base-300">目前沒有可比較資料</p>}</div>;
 }

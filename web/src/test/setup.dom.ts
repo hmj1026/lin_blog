@@ -1,10 +1,16 @@
 import "./setup";
 import "@testing-library/jest-dom/vitest";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 
 afterEach(() => {
   cleanup();
+});
+
+// 元件測試沒有掛載 App Router；需要驗證導覽的測試檔自行覆寫。
+vi.mock("next/navigation", async (importOriginal) => {
+  const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() };
+  return { ...(await importOriginal<typeof import("next/navigation")>()), useRouter: () => router };
 });
 
 // jsdom 尚未提供原生模態行為，僅模擬測試需要的開關、焦點與取消事件。

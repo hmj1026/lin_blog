@@ -20,6 +20,7 @@ import { ActionBar } from "./post-form/action-bar";
 import { AuthoringPanel } from "./post-form/authoring-panel";
 import { SettingsPanel } from "./post-form/settings-panel";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { useStripSaveConfirmation } from "@/components/admin/use-strip-save-confirmation";
 import { type FieldError, type PostField, fieldElementId } from "./post-form/field-error";
@@ -69,14 +70,6 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const expectedUpdatedAtRef = useRef<string | null>(initial.updatedAt ?? null);
   const persistedStatusRef = useRef<PostStatus>(initial.status);
   const lastAutoSaveCandidateRef = useRef<string | null>(null);
-  // 意圖性整頁重載（版本還原成功／衝突重載）時設為 true，讓 beforeunload 警告放行。
-  const bypassUnloadGuardRef = useRef(false);
-
-  /** 使用者已明確同意放棄未儲存變更時的整頁重載：略過 beforeunload 攔截。 */
-  function reloadDiscardingChanges() {
-    bypassUnloadGuardRef.current = true;
-    window.location.reload();
-  }
   // 自動儲存失敗後遞增此 nonce 以強制重新觸發自動儲存 effect，讓相同內容得以重試。
   const [autoSaveRetryNonce, setAutoSaveRetryNonce] = useState(0);
   // 連續自動儲存失敗次數：僅暫時性失敗（網路中斷、5xx）重試，且達上限即暫停，避免無限重打 API。
@@ -100,7 +93,6 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [dirty, setDirty] = useState(false);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   // 待確認的離開目標路徑：null 表示未顯示離開確認；由返回連結或站內導覽攔截設定。
-  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [validationSummary, setValidationSummary] = useState<string | null>(null);
   // 手動儲存驗證失敗的欄位；每次失敗都是新物件，讓焦點能再次移過去。
@@ -164,39 +156,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     ogImage,
   ]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      // 使用者已在確認框同意放棄變更（版本還原／衝突重載）時，不再二次攔截。
-      if (bypassUnloadGuardRef.current) return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [dirty]);
-
-  // App Router 的 <Link> 站內導覽只做 client-side transition，不會觸發 beforeunload；
-  // 以 capture 階段攔截同站錨點點擊，改走離開確認對話框，避免未儲存內容直接遺失。
-  useEffect(() => {
-    if (!dirty) return;
-    function handleClickCapture(event: MouseEvent) {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = (event.target as HTMLElement | null)?.closest?.<HTMLAnchorElement>("a[href]");
-      if (!anchor) return;
-      const href = anchor.getAttribute("href") ?? "";
-      if (anchor.target === "_blank" || anchor.hasAttribute("download") || href.startsWith("#")) return;
-      const url = new URL(anchor.href, window.location.href);
-      // 跨站導覽會整頁卸載，由 beforeunload 警告涵蓋。
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setLeaveTarget(url.pathname + url.search + url.hash);
-    }
-    document.addEventListener("click", handleClickCapture, true);
-    return () => document.removeEventListener("click", handleClickCapture, true);
-  }, [dirty]);
+  const unsaved = useUnsavedChanges(dirty);
 
   const showRichHtmlWarning = useMemo(
     () => !allowRawHtml && detectStrippedRichHtml(content),
@@ -493,7 +453,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
       const json = await parseJson<unknown>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本還原失敗"));
-      reloadDiscardingChanges();
+      unsaved.reloadDiscardingChanges();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "版本還原失敗");
       setRestoring(false);
@@ -523,19 +483,20 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         message={message}
         saving={saving}
         onSubmit={submit}
-        onBackClick={dirty ? () => setLeaveTarget("/admin/posts") : undefined}
+        onBackClick={dirty ? () => unsaved.requestLeave("/admin/posts") : undefined}
       />
 
-      {validationSummary ? <div role="alert" tabIndex={-1} className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{validationSummary}</div> : null}
+      {validationSummary ? <div role="alert" tabIndex={-1} className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">{validationSummary}</div> : null}
       {conflict ? (
-        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <div role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">
           <p>偵測到版本衝突；自動儲存已停止，請重新載入最新版本後比較本機內容。</p>
-          <Button type="button" size="sm" className="mt-2" onClick={reloadDiscardingChanges}>重新載入最新版本</Button>
+          <Button type="button" size="sm" className="mt-2" onClick={unsaved.reloadDiscardingChanges}>重新載入最新版本</Button>
         </div>
       ) : null}
       {mode === "edit" ? (
-        <div className="rounded-xl border border-line bg-white p-3">
+        <div className="rounded-lg border border-line bg-surface p-3">
           <Button type="button" size="sm" variant="secondary" onClick={toggleVersions} disabled={versionsLoading}>{versionsLoading ? "載入版本中..." : "版本歷史"}</Button>
+          {versions?.length === 0 ? <p className="mt-3 text-sm text-base-300">目前沒有版本紀錄</p> : null}
           {versions ? (
             <ul className="mt-3 space-y-2 text-sm">
               {versions.map((version) => (
@@ -568,7 +529,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       {showSavePrompt && (
         <div
           data-testid="save-first-prompt"
-          className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800"
+          className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning"
         >
           <p>表單有尚未儲存的變更，預覽只會顯示最近一次成功儲存的內容。</p>
           <div className="mt-2 flex gap-2">
@@ -648,7 +609,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       {/* 預覽 Modal */}
       {previewOpen && <PreviewModal slug={slug} onClose={() => setPreviewOpen(false)} />}
       {stripConfirmation.dialog}
-      <ConfirmationDialog open={leaveTarget !== null} title="尚有未儲存變更" description="離開後可能遺失尚未安全保存的內容。" confirmLabel="仍要離開" onConfirm={() => { const target = leaveTarget; setLeaveTarget(null); if (target) router.push(target as Parameters<typeof router.push>[0]); }} onCancel={() => setLeaveTarget(null)} />
+      {unsaved.dialog}
       <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失。` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
     </div>
   );

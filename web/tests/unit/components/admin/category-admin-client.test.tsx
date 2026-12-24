@@ -180,7 +180,7 @@ describe("CategoryAdminClient", () => {
     }));
 
     await waitFor(() => {
-        expect(screen.getByText("已更新")).toBeInTheDocument();
+        expect(screen.getByText(/^已更新/)).toBeInTheDocument();
     });
   });
 
@@ -339,7 +339,7 @@ describe("CategoryAdminClient 請求進行中與完成後", () => {
 
     expect(screen.getByRole("button", { name: "下一頁" })).toBeInTheDocument();
     response.succeed(mockCategories[0]);
-    expect(await screen.findByText("已更新")).toBeInTheDocument();
+    expect(await screen.findByText(/^已更新/)).toBeInTheDocument();
   });
 
   it("刪除後復原時，請求完成前不可重複送出", async () => {

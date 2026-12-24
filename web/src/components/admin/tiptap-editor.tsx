@@ -97,7 +97,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       attributes: {
         "aria-label": "文章內容編輯器",
         class:
-          "min-h-[360px] rounded-2xl border border-control bg-white p-6 shadow-card focus:outline-none wysiwyg",
+          "min-h-[360px] rounded-2xl border border-control bg-surface p-6 shadow-card focus:outline-none wysiwyg",
       },
     },
     onUpdate({ editor }) {
@@ -366,9 +366,13 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             id={id}
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
-            className="min-h-[360px] w-full rounded-2xl border border-control bg-white p-6 text-sm text-primary shadow-card focus:outline-none font-mono"
+            className="min-h-[360px] w-full rounded-2xl border border-control bg-surface p-6 text-sm text-primary shadow-card focus:outline-none font-mono"
             value={htmlDraft}
-            onChange={(e) => setHtmlDraft(e.target.value)}
+            onChange={(e) => {
+              setHtmlDraft(e.target.value);
+              // 立即回報，讓未切回視覺模式的修改也能儲存並觸發未儲存提醒
+              onChange(e.target.value);
+            }}
           />
           <p className="text-xs text-base-300">
             進階「視覺內容原始碼」檢視：僅供編輯目前視覺內容的 HTML，儲存時仍會嚴格 sanitize；

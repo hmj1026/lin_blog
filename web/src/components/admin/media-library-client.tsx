@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
@@ -117,12 +118,21 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     }
   };
 
+  /** 複製媒體連結；瀏覽器拒絕存取剪貼簿時說明替代做法。 */
+  async function copyLink(upload: Upload) {
+    try {
+      await navigator.clipboard.writeText(upload.src);
+      setFeedback({ tone: "success", message: `已複製「${upload.originalName}」的連結。` });
+    } catch {
+      setFeedback({ tone: "error", message: "無法複製連結，請展開詳情後手動複製網址。" });
+    }
+  }
+
   const queryParams = { ...(filters.search ? { q: filters.search } : {}), ...(filters.type ? { type: filters.type } : {}), pageSize: String(pagination.pageSize) };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl text-primary">媒體庫</h1>
+      <AdminPageHeader title="媒體庫" actions={
         <label className={buttonStyles({ variant: "primary" })}>
           {uploading ? "上傳中…" : "上傳媒體"}
           <input
@@ -137,11 +147,11 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
             }}
           />
         </label>
-      </div>
+      } />
 
-      <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-white p-4" aria-label="媒體篩選">
-        <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱" className="rounded-xl border border-control bg-white px-4 py-2 text-sm" /></label>
-        <label className="grid gap-1 text-sm font-semibold text-primary">媒體類型<select name="type" defaultValue={filters.type} className="rounded-xl border border-control bg-white px-4 py-2 text-sm"><option value="">所有類型</option>{MEDIA_FILTER_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      <form method="get" className="flex flex-wrap items-end gap-3 admin-card p-4" aria-label="媒體篩選">
+        <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱" className="admin-input" /></label>
+        <label className="grid gap-1 text-sm font-semibold text-primary">媒體類型<select name="type" defaultValue={filters.type} className="admin-input"><option value="">所有類型</option>{MEDIA_FILTER_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <input type="hidden" name="pageSize" value={pagination.pageSize} />
         <Button type="submit">套用</Button>
         <Link href="/admin/media" className={buttonStyles({ variant: "ghost" })}>清除</Link>
@@ -156,12 +166,12 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {uploads.map((upload) => (
-            <article key={upload.id} className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+            <article key={upload.id} className="overflow-hidden admin-card">
               <div className="aspect-square bg-base-100">{upload.mimeType.startsWith("image/") ? <Image src={upload.src} alt={upload.originalName} width={200} height={200} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-4xl text-base-300">📄</div>}</div>
               <div className="p-3"><div className="truncate text-sm font-medium text-primary" title={upload.originalName}>{upload.originalName}</div><div className="mt-1 text-xs text-base-300">{formatSize(upload.size)}</div></div>
               <div role="group" aria-label={`${upload.originalName} 操作`} className="flex flex-wrap gap-2 border-t border-line p-3">
                 <Button size="sm" variant="outline" aria-label="查看詳情" onClick={() => setDetailsId(detailsId === upload.id ? null : upload.id)}>詳情</Button>
-                <Button size="sm" variant="secondary" aria-label="複製連結" onClick={async () => { await navigator.clipboard.writeText(upload.src); setFeedback({ tone: "success", message: `已複製「${upload.originalName}」的連結。` }); }}>複製連結</Button>
+                <Button size="sm" variant="secondary" aria-label="複製連結" onClick={() => copyLink(upload)}>複製連結</Button>
                 <Button size="sm" variant="danger" aria-label="刪除" disabled={deleting === upload.id} onClick={() => handleDelete(upload)}>{deleting === upload.id ? "刪除中…" : "刪除"}</Button>
               </div>
               {detailsId === upload.id ? <section role="region" aria-label={`${upload.originalName} 詳情`} className="space-y-1 border-t border-line p-3 text-xs text-base-300"><p>MIME：{upload.mimeType}</p><p>大小：{formatSize(upload.size)}</p><p>上傳時間：{new Date(upload.createdAt).toLocaleString("zh-TW")}</p><p className="break-all">網址：{upload.src}</p></section> : null}

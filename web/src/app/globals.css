@@ -11,6 +11,14 @@
 }
 
 @layer components {
+  /* 後台共用外觀；顏色來自 admin.css 的變數 */
+  .admin-card {
+    @apply rounded-xl border border-line bg-surface;
+    box-shadow: 0 14px 40px rgb(34 48 39 / 0.07);
+  }
+  .admin-input {
+    @apply rounded-lg border border-control bg-surface px-3 py-2 text-sm font-normal text-primary;
+  }
   .wysiwyg {
     @apply text-base leading-7 text-primary;
   }
@@ -62,6 +70,7 @@
 
   /* 品牌色 */
   --color-brand-bg: #232536;          /* 品牌背景 (CTA 按鈕) */
+  --color-brand-hover: color-mix(in srgb, var(--color-brand-bg) 90%, transparent);
   --color-accent: #ffd050;            /* 強調色 (金色) */
   --color-accent-rgb: 255 208 80;
   --color-accent-hover: #edc14a;
@@ -157,30 +166,6 @@
   --color-control: #978d83;
   --color-bg: #1c1815;
   --color-card: #28221e;
-}
-
-/* 後台強制使用 Light Mode 樣式 */
-.admin-layout {
-  color-scheme: light;
-}
-
-.admin-layout,
-.admin-layout * {
-  --color-primary: #232536;
-  --color-text-muted: #6d6e76;
-  --color-brand-bg: #232536;
-  --color-purple: #592ea9;
-  --color-purple-rgb: 89 46 169;
-  --color-neutral-50: #f4f0f8;
-  --color-neutral-75: #fbf6ea;
-  --color-neutral-100: #f4f4f4;
-  --color-neutral-200: #e5e5e5;
-  --color-neutral-500: #6d6e76;
-  --color-neutral-600: #4c4c4c;
-  --color-line: rgba(35, 37, 54, 0.12);
-  --color-control: #7f7d89;
-  --color-bg: #fbf6ea;
-  --color-card: #ffffff;
 }
 
 * {

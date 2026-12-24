@@ -10,7 +10,7 @@ const TiptapEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="min-h-[360px] animate-pulse rounded-2xl border border-line bg-white shadow-card" />
+      <div className="min-h-[360px] animate-pulse admin-card" />
     ),
   }
 );
@@ -54,7 +54,7 @@ export function ContentEditorField({
       {pendingSwitchTarget && (
         <div
           data-testid="mode-switch-warning"
-          className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800"
+          className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning"
         >
           <p>
             切換為「視覺編輯器」將不可逆地剝除區塊結構與 inline 樣式（<code>&lt;div&gt;</code>
@@ -89,13 +89,13 @@ export function ContentEditorField({
         />
       )}
       {error ? (
-        <p id="post-content-error" className="text-sm text-red-600">
+        <p id="post-content-error" className="text-sm text-danger">
           {error}
         </p>
       ) : null}
       {allowRawHtml ? (
         <>
-          <p className="text-xs text-amber-800">
+          <p className="text-xs text-warning">
             原始 HTML 模式：內容以純文字 HTML 儲存並保留自訂樣式，僅移除 &lt;script&gt;、事件屬性與危險 CSS；
             前台以隔離 iframe 呈現，站台全域樣式不影響本文、本文樣式也不外洩；目錄僅支援點擊跳轉（無捲動高亮）。
           </p>
@@ -124,7 +124,7 @@ export function ContentEditorField({
       {!allowRawHtml && showRichHtmlWarning && (
         <div
           data-testid="rich-html-warning"
-          className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800"
+          className="rounded-lg border border-warning-line bg-warning-soft p-2 text-xs text-warning"
         >
           <p>
             偵測到內容含有區塊結構或自訂樣式（例如 &lt;div&gt;、style=、&lt;style&gt;）；

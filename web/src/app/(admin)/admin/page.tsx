@@ -1,9 +1,12 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { StatsCard } from "@/components/admin/stats-card";
 import { postsQueries, securityAdminQueries, analyticsQueries } from "@/lib/server-queries";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
 import { DashboardWorkSummary } from "@/components/admin/dashboard-work-summary";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
+import Link from "next/link";
+import { buttonStyles } from "@/components/ui/button-styles";
 
 export default async function AdminDashboardPage() {
   const session = await getSession();
@@ -50,9 +53,14 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">儀表板</h1>
+      <AdminPageHeader
+        title="儀表板"
+        actions={canViewAnalytics
+          ? <Link href="/admin/analytics/posts" className={buttonStyles({ variant: "secondary", size: "sm" })}>文章統計</Link>
+          : null}
+      />
       {statCards.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           {statCards.map((card) => (
             <StatsCard key={card.label} label={card.label} value={card.value ?? 0} />
           ))}

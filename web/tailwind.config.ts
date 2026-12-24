@@ -4,7 +4,8 @@ const color = (name: string) =>
   `color-mix(in srgb, var(--color-${name}) calc(<alpha-value> * 100%), transparent)`;
 
 const config: Config = {
-  darkMode: "class",
+  // 後台固定淺色：深色樣式不套用到 .admin-layout 內；:where 不改變前台樣式的優先順序
+  darkMode: ["variant", "&:is(.dark *):where(:not(.admin-layout *))"],
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -14,7 +15,21 @@ const config: Config = {
     extend: {
       colors: {
         primary: color("primary"),
-        brand: color("brand-bg"),
+        brand: { DEFAULT: color("brand-bg"), hover: "var(--color-brand-hover)" },
+        // 不可命名為 card：會與 shadow-card 撞名，讓陰影變成顏色
+        surface: color("card"),
+        success: { DEFAULT: color("success"), soft: color("success-soft"), line: color("success-line") },
+        warning: { DEFAULT: color("warning"), soft: color("warning-soft"), line: color("warning-line") },
+        danger: { DEFAULT: color("danger"), soft: color("danger-soft"), line: color("danger-line") },
+        info: { DEFAULT: color("info"), soft: color("info-soft"), line: color("info-line") },
+        rail: {
+          DEFAULT: color("rail"),
+          active: color("rail-active"),
+          line: color("rail-line"),
+          text: color("rail-text"),
+          muted: color("rail-muted"),
+          mark: color("rail-mark"),
+        },
         accent: {
           DEFAULT: "rgb(var(--color-accent-rgb) / <alpha-value>)",
           500: "rgb(var(--color-purple-rgb) / <alpha-value>)",
