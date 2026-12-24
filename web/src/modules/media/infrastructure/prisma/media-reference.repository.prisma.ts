@@ -136,8 +136,9 @@ export const mediaReferenceRepositoryPrisma: MediaReferenceRepository = {
           // 低確定性 manual-review 候選由 UI 覆寫路徑確認後放行，不在交易層阻擋。
           const blocking = references.filter((reference) => reference.certainty === "exact");
           if (blocking.length > 0) return { ok: false as const, reason: "referenced" as const, references: blocking };
-          await tx.upload.update({ where: { id: uploadId }, data: { deletedAt: new Date() } });
-          return { ok: true as const };
+          // 同時的另一次刪除可能剛完成；只有實際改到資料的一方算成功，避免重複稽核
+          const { count } = await tx.upload.updateMany({ where: { id: uploadId, deletedAt: null }, data: { deletedAt: new Date() } });
+          return count === 0 ? { ok: false as const, reason: "conflict" as const } : { ok: true as const };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
       );
