@@ -273,7 +273,7 @@ ssh paul@your-server-ip
 BLOG_IMAGE_TAG=v$NEW_VERSION /var/www/products/deploy.sh
 ```
 
-`scripts/deploy.sh` 會拉取指定 image、更新容器、執行 `prisma migrate deploy`、等待 PostgreSQL 與 application healthcheck，最後檢查 HTTP endpoint。部署完成後仍需人工驗證首頁、文章頁、登入、後台與本次變更涉及的功能。
+`scripts/deploy.sh` 會拉取指定 image、備份資料庫、停止服務、執行 `prisma migrate deploy`，成功後才啟動新版，最後等待 healthcheck 並檢查 HTTP endpoint。migration 失敗時不啟動新版，並顯示恢復舊版的指令。部署完成後仍需人工驗證首頁、文章頁、登入、後台與本次變更涉及的功能。
 
 部署失敗時保留現場 log，先確認容器與 migration 狀態，再決定修復或回滾；不可用 `latest` 覆蓋問題。
 
