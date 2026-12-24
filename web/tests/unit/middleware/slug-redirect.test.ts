@@ -63,12 +63,31 @@ describe("舊代稱轉址", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
-  it("讀取遲遲沒有回應時放行", async () => {
+  it("讀取遲遲沒有回應時放行，且查詢結束前不再發出第二個", async () => {
     vi.useFakeTimers();
-    load.mockReturnValue(new Promise(() => {}));
-    const pending = open("/blog/anything");
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect((await pending).status).toBe(200);
+    let finish: (value: ReturnType<typeof sources>) => void = () => {};
+    load.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    /** 開啟頁面並讓逾時的時間過去。 */
+    const openAfterTimeout = async () => {
+      const response = open("/blog/anything");
+      await vi.advanceTimersByTimeAsync(3_000);
+      return (await response).status;
+    };
+
+    expect(await openAfterTimeout()).toBe(200);
+    // 快取到期與代稱異動都不可讓查詢堆積
+    vi.advanceTimersByTime(61_000);
+    expect(await openAfterTimeout()).toBe(200);
+    invalidateSlugRedirects();
+    expect(await openAfterTimeout()).toBe(200);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    // 舊查詢結束後才讀取異動後的資料
+    load.mockResolvedValue(sources("更新"));
+    finish(sources("舊結果"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await target()).toBe("/blog/更新");
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("網址編碼不正確時放行", async () => {

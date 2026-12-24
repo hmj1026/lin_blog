@@ -10,7 +10,7 @@ type CacheState<T> = {
   value?: T;
   loadedVersion?: number;
   loadedAt: number;
-  pending?: { version: number; done: Promise<void> };
+  inflight?: { version: number; done: Promise<void> };
 };
 
 // proxy 與 route handler 分屬不同的打包結果，放在 globalThis 才能讓異動後立即失效。
@@ -35,27 +35,45 @@ async function withTimeout<T>(task: Promise<T>): Promise<T> {
   }
 }
 
-async function refresh<T>(load: () => Promise<T>, version: number): Promise<void> {
-  try {
-    state.value = await withTimeout(load());
-  } catch (error) {
-    logger.error("slug_redirect.load_failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
-  }
-  // 失敗也記錄時間，資料庫中斷時不會每個請求都重試
+const isFresh = (version: number) => state.loadedVersion === version && Date.now() - state.loadedAt < MAX_AGE_MS;
+
+/** 失敗與逾時也記錄時間，資料庫中斷時不會每個請求都重試或等待。 */
+function markLoaded(version: number) {
   state.loadedVersion = version;
   state.loadedAt = Date.now();
+}
+
+const errorCode = (error: unknown) => (error instanceof Error ? error.name : "UNKNOWN");
+
+async function run<T>(load: () => Promise<T>, version: number): Promise<void> {
+  try {
+    state.value = await load();
+  } catch (error) {
+    logger.error("slug_redirect.load_failed", { code: errorCode(error) });
+  }
+  markLoaded(version);
+  state.inflight = undefined;
+}
+
+/** 同一時間只有一個查詢，資料庫緩慢時不堆積；查詢途中代稱異動，等它結束再讀一次。 */
+async function refresh<T>(load: () => Promise<T>, version: number): Promise<void> {
+  while (state.inflight && state.inflight.version < version) await state.inflight.done;
+  if (isFresh(version)) return;
+  state.inflight ??= { version, done: run(load, version) };
+  await state.inflight.done;
 }
 
 /** 取得快取的對照表；尚未成功讀取過時回傳 undefined。 */
 export async function readCachedRedirects<T>(load: () => Promise<T>): Promise<T | undefined> {
   const { version } = state;
-  if (state.loadedVersion === version && Date.now() - state.loadedAt < MAX_AGE_MS) return state.value as T | undefined;
-  if (state.pending?.version !== version) {
-    const done = refresh(load, version).finally(() => {
-      if (state.pending?.done === done) state.pending = undefined;
-    });
-    state.pending = { version, done };
+  if (!isFresh(version)) {
+    try {
+      // 逾時只放行這次請求，查詢仍繼續，完成後更新對照表
+      await withTimeout(refresh(load, version));
+    } catch (error) {
+      logger.error("slug_redirect.load_failed", { code: errorCode(error) });
+      markLoaded(version);
+    }
   }
-  await state.pending.done;
   return state.value as T | undefined;
 }
