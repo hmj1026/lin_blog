@@ -53,7 +53,7 @@ test.describe("原始 HTML 模式圖片工具", () => {
 
     await uploadAndCropInRawMode(page);
 
-    await expect(page.getByLabel(/alt|替代文字/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByLabel("替代文字（alt）")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("img", { name: "插入圖片預覽" })).toBeVisible();
     await expect(page.getByRole("button", { name: "插入到游標" })).toBeVisible();
     await expect(page.getByRole("button", { name: "複製圖片網址" })).toBeVisible();
@@ -70,7 +70,7 @@ test.describe("原始 HTML 模式圖片工具", () => {
 
     await uploadAndCropInRawMode(page);
 
-    await page.getByLabel(/alt|替代文字/i).fill("貓咪");
+    await page.getByLabel("替代文字（alt）").fill("貓咪");
     await page.getByRole("button", { name: "插入到游標" }).click();
 
     await expect(textarea).toHaveValue(/AA<img src="[^"]+" alt="貓咪" \/>BB/);
@@ -92,7 +92,7 @@ test.describe("原始 HTML 模式圖片工具", () => {
     await openNewPostInRawMode(page);
     await uploadAndCropInRawMode(page);
 
-    await page.getByLabel(/alt|替代文字/i).fill("貓咪");
+    await page.getByLabel("替代文字（alt）").fill("貓咪");
     await page.getByRole("button", { name: "複製 <img> 標籤" }).click();
 
     const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
