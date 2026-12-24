@@ -2,6 +2,7 @@ import "server-only";
 
 import { requirePermission } from "@/lib/api-utils";
 import { badRequest, conflict, notFoundError } from "@/lib/errors";
+import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
 import { changedFields, revisionsUseCases, toSnapshot, type RevisionContext, type RevisionResource, type Snapshot } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
@@ -12,8 +13,11 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 import { revisionContext } from "./revision-context";
 import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, type RevisionChange } from "./revision-labels";
 
+type RestoreOptions = { replaceDraft?: boolean };
+
 type Handler = {
-  permission: string;
+  /** 多個權限代表具有任一項即可。 */
+  permission: string | string[];
   /** 稽核紀錄使用的資源類型，與該項目平常的紀錄一致。 */
   audit: string;
   /** 是否影響公開頁快取。 */
@@ -21,17 +25,29 @@ type Handler = {
   /** 目前內容；不存在或已刪除時回傳 undefined。 */
   current: (id: string) => Promise<object | undefined>;
   /** 走該模組既有的更新流程，驗證與保護規則照常生效。 */
-  update: (id: string, payload: never, revision: RevisionContext) => Promise<unknown>;
+  update: (id: string, payload: never, revision: RevisionContext, options: RestoreOptions) => Promise<unknown>;
   /** 把先前版本保存的內容轉成目前的格式。 */
   upgrade?: (snapshot: Snapshot) => object;
 };
 
 const settings = { permission: "settings:manage", affectsPublic: true };
 
+/** 有草稿流程的頁面：還原只放進草稿，發布後才公開。 */
+function draftPage(page: DraftPage, published: () => Promise<object>) {
+  return {
+    permission: PAGE_DRAFT_PERMISSIONS,
+    affectsPublic: false,
+    current: async () => (await pageDraftUseCases.get(page))?.content ?? published(),
+    update: (_id: string, data: never, by: RevisionContext, { replaceDraft = false }: RestoreOptions) => (
+      pageDraftUseCases.restore(page, data, { replace: replaceDraft, editorId: by.actorId })
+    ),
+  };
+}
+
 const HANDLERS: Record<RevisionResource, Handler> = {
-  homepage: { ...settings, audit: "site-appearance", current: () => siteAppearanceUseCases.getHomepage(), update: (_id, data, by) => siteAppearanceUseCases.updateHomepage(data, by), upgrade: siteAppearanceUseCases.upgradeHomepage },
+  homepage: { ...draftPage("homepage", () => siteAppearanceUseCases.getHomepage()), audit: "site-appearance", upgrade: siteAppearanceUseCases.upgradeHomepage },
   "site-settings": { ...settings, audit: "site-settings", current: () => siteSettingsUseCases.getOrCreateDefault(), update: (_id, data, by) => siteSettingsUseCases.updateDefault(data, by) },
-  about: { ...settings, audit: "site-settings", current: () => siteSettingsUseCases.getOrCreateDefault(), update: (_id, data, by) => siteSettingsUseCases.updateAboutContent(data, by) },
+  about: { ...draftPage("about", () => siteSettingsUseCases.getOrCreateDefault()), audit: "site-settings" },
   collaboration: { ...settings, audit: "site-page", current: () => sitePagesUseCases.getCollaboration(), update: (_id, data, by) => sitePagesUseCases.updateCollaboration(data, by) },
   category: {
     permission: "categories:manage", audit: "category", affectsPublic: true,
@@ -125,7 +141,9 @@ function describeForAudit(resource: RevisionResource, from: Snapshot, to: Snapsh
 type Restored = { fields: string[]; audit: Record<string, unknown> };
 
 /** 還原並回傳改變的欄位；還原前的內容會另存一筆紀錄。無權限時回傳拒絕的回應。 */
-export async function restoreRevision(resource: RevisionResource, id: string, revisionId: number): Promise<{ denied: Response } | Restored> {
+export async function restoreRevision(
+  resource: RevisionResource, id: string, revisionId: number, options: RestoreOptions = {},
+): Promise<{ denied: Response } | Restored> {
   const { snapshot } = await loadRevision(resource, id, revisionId);
   const current = await loadCurrent(resource, id);
   const fields = changedFields(resource, snapshot, current);
@@ -139,7 +157,7 @@ export async function restoreRevision(resource: RevisionResource, id: string, re
   const payload = fields.includes("showNewsletter") ? restored
     : Object.fromEntries(Object.entries(restored).filter(([field]) => field !== "showNewsletter"));
   try {
-    await HANDLERS[resource].update(id, payload as never, await revisionContext("RESTORE"));
+    await HANDLERS[resource].update(id, payload as never, await revisionContext("RESTORE"), options);
   } catch (error) {
     throw toConflict(error, snapshot);
   }

@@ -19,7 +19,7 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings, appearance, pages] = await Promise.all([
+  const [posts, settings, appearance, pages, drafts] = await Promise.all([
     client.post.findMany({
       where: {
         OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
@@ -35,6 +35,7 @@ async function collectReferences(
       where: { content: { contains: uploadId } },
       select: { key: true, content: true },
     }),
+    client.pageDraft.findMany({ select: { page: true, content: true } }),
   ]);
 
   const references: MediaReference[] = [];
@@ -99,6 +100,18 @@ async function collectReferences(
         certainty: "exact", label: `首頁區塊圖片：${name}`,
       });
     }
+  }
+  // 草稿發布後就會公開，引用的媒體同樣要保護；草稿最多兩筆，直接檢查整份內容
+  for (const draft of drafts) {
+    const content = JSON.stringify(draft.content);
+    if (!content.includes(uploadId)) continue;
+    const exact = content.includes(src);
+    const name = draft.page === "homepage" ? "首頁草稿" : "關於我草稿";
+    references.push({
+      resourceType: "page-draft", resourceId: draft.page, field: "draftContent",
+      certainty: exact ? "exact" : "manual-review",
+      label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
+    });
   }
   return references;
 }
