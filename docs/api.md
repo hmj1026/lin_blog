@@ -212,8 +212,8 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO（識別碼、姓名、Email、狀態、同意版本、訂閱位置與時間；不含 CAPTCHA、來路、IP 或權杖）、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
-| GET | `/api/admin/subscribers/export` | query `status`（預設 `CONFIRMED`）、`q`；串流 CSV（台北時間），欄位為 Email、姓名、狀態、同意版本、訂閱位置、申請／確認／取消時間。先寫入只含狀態條件與筆數的稽核紀錄，失敗時回 500 且不輸出；不認得的 `status` 回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `subscribers:view` 與 `exports:download` |
-| DELETE | `/api/admin/subscribers/[id]` | 永久刪除訂閱者個資；JSON body `{email,confirmedRequest?}`。需同源；Email 不符或已取消者未確認回 400，找不到回 404，信件寄送中回 409。稽核只記識別碼與結果 | `subscribers:configure` |
+| POST | `/api/admin/subscribers/export` | JSON body `{status?,q?}`（`status` 預設 `CONFIRMED`；搜尋字串可能是 Email，不放網址）；串流 CSV（台北時間），欄位為 Email、姓名、狀態、同意版本、訂閱位置、申請／確認／取消時間。先寫入只含狀態條件與筆數的稽核紀錄，失敗時回 500 且不輸出；不認得的欄位或 `status` 回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `subscribers:view` 與 `exports:download` |
+| DELETE | `/api/admin/subscribers/[id]` | 永久刪除訂閱者個資；JSON body `{email,confirmedRequest?}`。需同源；Email 不符回 400，已取消者未確認回 400（`code: CONFIRMATION_REQUIRED`），找不到回 404，信件寄送中或鎖等待逾時回 409。稽核（操作者、訂閱識別碼、結果）與刪除同一交易寫入，寫入失敗回 500 且不刪除 | `subscribers:configure` |
 | GET | `/api/admin/subscribers/settings` | 讀取 `newsletterTitle`、`newsletterDesc`、`newsletterConfirmHint`、`showNewsletter`、`newsletterEmailEnabled`、`newsletterRetentionDays` 與日／月／補寄日本地預算；禁止共用快取 | `subscribers:view` |
 | PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON，可更新訂閱區塊文案（標題 100、說明 500、確認信提示 200 字內，空字串清除）、兩個開關、30–365 天保存政策與正整數 `newsletterDailyLimit`／`newsletterMonthlyLimit`／`newsletterBackfillDailyLimit`；補寄日預算不得高於全站日預算；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
 

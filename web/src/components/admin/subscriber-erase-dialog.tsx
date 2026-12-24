@@ -10,7 +10,8 @@ import { normalizeNewsletterSubscriptionEmail, type NewsletterSubscriptionStatus
 
 type Props = {
   subscriber: { id: string; email: string; status: NewsletterSubscriptionStatus };
-  onClose: () => void;
+  /** `stale`：曾送出但未成功，呼叫端應重新讀取名單。 */
+  onClose: (stale: boolean) => void;
   onErased: () => void;
 };
 
@@ -20,7 +21,11 @@ export function SubscriberEraseDialog({ subscriber, onClose, onErased }: Props) 
   const [confirmedRequest, setConfirmedRequest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const needsRequest = subscriber.status === "UNSUBSCRIBED";
+  // 名單載入後才取消訂閱時，由伺服器的回應要求補上確認
+  const [serverRequiresRequest, setServerRequiresRequest] = useState(false);
+  const [stale, setStale] = useState(false);
+  const needsRequest = subscriber.status === "UNSUBSCRIBED" || serverRequiresRequest;
+  const close = () => onClose(stale);
   const matches = normalizeNewsletterSubscriptionEmail(email) === normalizeNewsletterSubscriptionEmail(subscriber.email);
   const ready = matches && (!needsRequest || confirmedRequest) && !busy;
 
@@ -34,6 +39,8 @@ export function SubscriberEraseDialog({ subscriber, onClose, onErased }: Props) 
       });
       const result = await parseApiResponse<{ erased: boolean }>(response);
       if (isApiSuccess(response, result)) return onErased();
+      if (!result.success && result.code === "CONFIRMATION_REQUIRED") setServerRequiresRequest(true);
+      setStale(true);
       setError(getApiErrorMessage(result, "刪除失敗，請稍後再試"));
     } catch {
       setError("刪除失敗，請稍後再試");
@@ -42,7 +49,7 @@ export function SubscriberEraseDialog({ subscriber, onClose, onErased }: Props) 
   }
 
   return (
-    <AdminDialog open title="永久刪除訂閱者個資" onClose={onClose} dismissible={!busy}>
+    <AdminDialog open title="永久刪除訂閱者個資" onClose={close} dismissible={!busy}>
       <form
         className="mt-3 space-y-3 text-sm text-primary"
         onSubmit={(event) => { event.preventDefault(); void erase(); }}
@@ -62,7 +69,7 @@ export function SubscriberEraseDialog({ subscriber, onClose, onErased }: Props) 
         ) : null}
         {error ? <AdminFeedback tone="error" message={error} /> : null}
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>取消</Button>
+          <Button type="button" variant="ghost" onClick={close} disabled={busy}>取消</Button>
           <Button type="submit" variant="danger" disabled={!ready}>永久刪除</Button>
         </div>
       </form>

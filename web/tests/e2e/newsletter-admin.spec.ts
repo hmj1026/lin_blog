@@ -64,8 +64,12 @@ test.describe("newsletter admin", () => {
     await expect(dialog).toContainText("下載後無法收回");
 
     const download = page.waitForEvent("download");
+    const exportRequest = page.waitForRequest((request) => request.url().includes("/api/admin/subscribers/export"));
     await dialog.getByRole("button", { name: "確認匯出" }).click();
     const file = await download;
+    // 搜尋字串是 Email，不可出現在匯出網址
+    expect((await exportRequest).url()).toBe("http://localhost:3000/api/admin/subscribers/export");
+    expect((await exportRequest).method()).toBe("POST");
 
     expect(file.suggestedFilename()).toMatch(/^subscribers-\d{4}-\d{2}-\d{2}\.csv$/);
     const rows = (await readFile(await file.path(), "utf8")).trim().split("\r\n");

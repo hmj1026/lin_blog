@@ -105,6 +105,15 @@ describe("後台訂閱關係頁面的伺服器端權限檢查", () => {
     expect(props).toMatchObject({ canExport, canErase });
   });
 
+  it("有名單權限但沒有後台存取權限時不讀取任何資料", async () => {
+    (getSession as any).mockResolvedValue({ user: { ...authorizedSession.user, permissions: ["subscribers:view"] } });
+
+    render(await AdminSubscribersPage({}));
+
+    expect(screen.getByRole("heading", { name: "無法存取此頁面" })).toBeInTheDocument();
+    expect(newsletterQueries.listSubscriptions).not.toHaveBeenCalled();
+  });
+
   it("EDITOR 看到拒絕存取提示且看不到訂閱關係資料", async () => {
     (getSession as any).mockResolvedValue(editorSession);
 

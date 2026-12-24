@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
 import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
 import { NewsletterSubscriptionListClient } from "@/components/admin/newsletter-subscription-list-client";
 import { buildAdminNavigation } from "@/lib/admin-navigation";
@@ -101,7 +102,10 @@ describe("名單欄位、匯出與永久刪除", () => {
 
     await userEvent.click(within(dialog).getByRole("button", { name: "確認匯出" }));
 
-    expect(fetchMock).toHaveBeenCalledWith("/api/admin/subscribers/export?status=CONFIRMED&q=read+er");
+    // 搜尋字串可能是 Email，只放在請求內容
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/subscribers/export", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "CONFIRMED", q: "read er" }),
+    });
     expect(await screen.findByRole("alert")).toHaveTextContent("匯出失敗訊息");
   });
 
@@ -128,6 +132,51 @@ describe("名單欄位、匯出與永久刪除", () => {
     }));
     expect(screen.getByRole("status")).toHaveTextContent("已永久刪除");
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("名單載入後才取消訂閱：伺服器要求時出現確認勾選，可直接重送", async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ success: false, message: "請先確認當事人已提出刪除要求", code: "CONFIRMATION_REQUIRED" }, 400))
+      .mockResolvedValueOnce(json({ success: true, data: { erased: true } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<NewsletterSubscriptionListClient {...LIST} canErase />);
+
+    await userEvent.click(screen.getByRole("button", { name: "永久刪除 reader@example.com" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "reader@example.com");
+    const confirm = within(dialog).getByRole("button", { name: "永久刪除" });
+    await userEvent.click(confirm);
+
+    const checkbox = await within(dialog).findByRole("checkbox", { name: "當事人已提出刪除要求" });
+    expect(confirm).toBeDisabled();
+    await userEvent.click(checkbox);
+    await userEvent.click(confirm);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({ email: "reader@example.com", confirmedRequest: true });
+  });
+
+  it.each([404, 409])("被拒絕（%i）後關閉對話框時重新讀取名單", async (status) => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => json({ success: false, message: "拒絕原因" }, status)));
+    render(<NewsletterSubscriptionListClient {...LIST} canErase />);
+
+    await userEvent.click(screen.getByRole("button", { name: "永久刪除 reader@example.com" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "reader@example.com");
+    await userEvent.click(within(dialog).getByRole("button", { name: "永久刪除" }));
+    await within(dialog).findByRole("alert");
+    expect(refresh).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("hydration 完成前設定表單全部停用", () => {
+    const html = renderToString(<NewsletterSettingsClient canConfigure initialSettings={SETTINGS} />);
+    const fieldsets = html.match(/<fieldset[^>]*>/g)!;
+
+    expect(fieldsets).toHaveLength(2);
+    for (const fieldset of fieldsets) expect(fieldset).toContain("disabled");
   });
 
   it("已取消者另外勾選當事人要求；取消對話框不送出", async () => {

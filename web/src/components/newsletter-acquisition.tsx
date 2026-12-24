@@ -10,7 +10,7 @@ type NewsletterAcquisitionProps = {
   /** 非空時以具名 region 包住表單，供首頁等獨立 placement 使用。 */
   className?: string;
   /** 版型中的固定位置，隨訂閱申請保存；新版型放置表單時一併指定。 */
-  placement?: NewsletterPlacement;
+  placement: NewsletterPlacement;
 };
 
 /**

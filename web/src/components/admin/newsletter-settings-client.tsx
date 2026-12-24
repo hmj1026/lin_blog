@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
@@ -32,6 +33,9 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const changedKeys = (Object.keys(saved) as Array<keyof Settings>).filter((key) => settings[key] !== saved[key]);
   const changed = changedKeys.length > 0;
   const unsaved = useUnsavedChanges(changed);
+  // hydration 完成前輸入不會被 React 接手，一律停用
+  const hydrated = useHydrated();
+  const locked = !hydrated || !canConfigure || saving;
 
   /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
   async function save(confirmed = false) {
@@ -69,7 +73,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
 
   return <section aria-label="訂閱服務設定" className="space-y-4 admin-card p-5">
     <h2 className="text-lg font-semibold text-primary">訂閱服務設定</h2>
-    <fieldset disabled={!canConfigure || saving} className="space-y-3">
+    <fieldset disabled={locked} className="space-y-3">
       <legend className="sr-only">收集與寄信開關</legend>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-primary">
         <input type="checkbox" checked={settings.showNewsletter} onChange={(event) => setSettings({ ...settings, showNewsletter: event.target.checked })} />
@@ -90,7 +94,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
       </label>)}
       <p className="text-sm text-base-300">日／月預算以 UTC 重置。補寄日預算不得超過全站日預算；調高本地限制不代表服務商帳號已升級，也不包含其他應用或服務商後台的用量。</p>
     </fieldset>
-    <fieldset disabled={!canConfigure || saving} className="space-y-3">
+    <fieldset disabled={locked} className="space-y-3">
       <legend className="font-semibold text-primary">訂閱區塊文案</legend>
       {COPY_FIELDS.map(([key, label, help]) => {
         const props = {

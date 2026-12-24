@@ -60,11 +60,15 @@ export const newsletterSubscriptionExportRepositoryPrisma: NewsletterSubscriptio
   },
 
   async listBatch(filter, after, take) {
-    const cursor: Prisma.NewsletterSubscriptionWhereInput = after
-      ? { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] }
-      : {};
+    // 單靠 OR 無法當索引條件；外層的 createdAt 上界讓查詢直接定位到游標位置
+    const cursor: Prisma.NewsletterSubscriptionWhereInput[] = after
+      ? [
+        { createdAt: { lte: after.createdAt } },
+        { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] },
+      ]
+      : [];
     const rows = await prisma.newsletterSubscription.findMany({
-      where: { AND: [toWhere(filter), cursor] },
+      where: { AND: [toWhere(filter), ...cursor] },
       select: newsletterSubscriptionListItemSelect,
       orderBy: newestFirst,
       take,

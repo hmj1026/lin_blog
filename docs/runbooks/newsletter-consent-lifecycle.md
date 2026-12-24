@@ -101,6 +101,27 @@ trap - EXIT
 
 此處只查 legacy 已存在的欄位，讓尚未部署 lifecycle schema 的備份也能驗證。將 restore 的 `subscriber_count`／`rows_with_name` 與來源同時點 aggregate 比對，記錄 encrypted checksum、PostgreSQL image digest 與結果。刪除暫存容器不等於完成正式 restore；正式環境只保留加密備份，passphrase 由既有機密管理流程保存。
 
+### 還原備份後重做個資刪除
+
+備份可能含有之後已依當事人要求永久刪除的訂閱者，還原會讓這些資料回來。稽核紀錄也會一併退回備份時間點，
+所以**清單必須在還原前**從現行資料庫取出（時間為 UTC，`<備份時間>` 換成要還原的備份建立時間）：
+
+```sql
+SELECT "resourceId", "createdAt" FROM "AuditEvent"
+WHERE "action" = 'newsletter.subscription_erased' AND "createdAt" >= '<備份時間>'
+ORDER BY "createdAt";
+```
+
+清單只有訂閱識別碼與時間，不含 Email。還原後、重新開放網站與寄信之前，依清單刪除；
+寄送工作與補寄名單由外鍵一併移除：
+
+```sql
+DELETE FROM "Subscriber" WHERE "id" IN ('<識別碼 1>', '<識別碼 2>');
+```
+
+刪除筆數少於清單筆數代表該筆是備份之後才建立的，不需處理。現行資料庫已無法讀取時，清單無法重建，
+須改依隱私聯絡信箱的刪除要求紀錄逐筆核對。稽核紀錄保存 365 天。
+
 ## 3. Migration 與 legacy 資料驗證
 
 部署 nullable-safe 程式與 additive migration，然後執行：

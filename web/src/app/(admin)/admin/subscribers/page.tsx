@@ -5,9 +5,7 @@ import { NewsletterRecoveryClient } from "@/components/admin/newsletter-recovery
 import { NewsletterTestClient } from "@/components/admin/newsletter-test-client";
 import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
 import { NewsletterWorkStatus } from "@/components/admin/newsletter-work-status";
-import { getSession } from "@/lib/auth";
-import { redirect } from "next/navigation";
-import { sessionHasPermission } from "@/lib/rbac";
+import { requireAdminPage } from "@/lib/server/require-admin-page";
 import { NewsletterSubscriptionListClient } from "@/components/admin/newsletter-subscription-list-client";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { newsletterQueries, siteSettingsQueries } from "@/lib/server-queries";
@@ -31,10 +29,8 @@ function positiveInteger(value: string | undefined, fallback: number) {
  * 且不得渲染任何訂閱關係資料。
  */
 export default async function AdminSubscribersPage({ searchParams }: Props) {
-  const session = await getSession();
-  if (!session?.user?.email) redirect("/login");
-  if (!session.user.roleId) return <AdminAccessDenied />;
-  if (!sessionHasPermission(session, "subscribers:view")) return <AdminAccessDenied />;
+  const permissions = await requireAdminPage("subscribers:view");
+  if (!permissions) return <AdminAccessDenied />;
 
   const settingsPromise = siteSettingsQueries.getNewsletterSettings().catch(() => {
     logger.error("admin.subscribers.settings_load_failed", { code: "QUERY_FAILED" });
@@ -78,14 +74,14 @@ export default async function AdminSubscribersPage({ searchParams }: Props) {
   }
 
   const settings = await settingsPromise;
-  const canSend = sessionHasPermission(session, "subscribers:send");
-  const canExport = sessionHasPermission(session, "exports:download");
-  const canErase = sessionHasPermission(session, "subscribers:configure");
+  const canSend = permissions.includes("subscribers:send");
+  const canExport = permissions.includes("exports:download");
+  const canErase = permissions.includes("subscribers:configure");
 
   return <div className="space-y-6">
     <AdminPageHeader title="電子報" />
     {settings
-      ? <NewsletterSettingsClient initialSettings={settings} canConfigure={sessionHasPermission(session, "subscribers:configure")} />
+      ? <NewsletterSettingsClient initialSettings={settings} canConfigure={canErase} />
       : <p role="alert">設定暫時無法讀取。<a href="/admin/subscribers" className="underline">重新載入</a></p>}
     <NewsletterTestClient initialStatus={await testStatusPromise} canSend={canSend} />
     <NewsletterWorkStatus status={await workStatusPromise} />

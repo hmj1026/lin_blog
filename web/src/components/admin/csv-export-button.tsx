@@ -23,8 +23,10 @@ async function failureMessage(response: Response) {
 }
 
 export type CsvExportButtonProps = {
-  /** 含目前篩選條件的匯出網址。 */
+  /** 匯出網址；沒有 `body` 時以 GET 讀取。 */
   href: string;
+  /** 不適合放在網址的篩選條件，改以 POST 送出。 */
+  body?: Record<string, string>;
   title: string;
   /** 確認視窗內的不可逆提醒。 */
   description: string;
@@ -33,7 +35,7 @@ export type CsvExportButtonProps = {
 };
 
 /** 確認後下載；由頁面讀取回應，失敗時留在原畫面顯示原因。 */
-export function CsvExportButton({ href, title, description, fallbackFilename, save = saveFile }: CsvExportButtonProps) {
+export function CsvExportButton({ href, body, title,description, fallbackFilename, save = saveFile }: CsvExportButtonProps) {
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,9 @@ export function CsvExportButton({ href, title, description, fallbackFilename, sa
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(href);
+      const response = await (body
+        ? fetch(href, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        : fetch(href));
       if (!response.ok) return setError(await failureMessage(response));
       const filename = response.headers.get("Content-Disposition")?.split('filename="')[1]?.split('"')[0];
       // 中途中斷時 blob() 會失敗，不會存下不完整的檔案

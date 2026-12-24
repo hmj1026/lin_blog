@@ -52,7 +52,7 @@ it("登入使用帳號與目前密碼的自動填入提示", () => {
 });
 
 it("電子報訂閱允許填入信箱", () => {
-  const { container } = render(<NewsletterForm siteName="晴天" />);
+  const { container } = render(<NewsletterForm placement="HOME" siteName="晴天" />);
   expect(container.querySelector('[type="email"]')).toHaveAttribute("autocomplete", "email");
 });
 

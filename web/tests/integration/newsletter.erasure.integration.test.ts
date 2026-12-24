@@ -3,8 +3,10 @@ import type { Prisma } from "@prisma/client";
 import { newsletterIntegrationStack } from "./helpers/newsletter";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 import { DELETE } from "@/app/api/admin/subscribers/[id]/route";
-import { GET as exportRoute } from "@/app/api/admin/subscribers/export/route";
+import { POST as exportRoute } from "@/app/api/admin/subscribers/export/route";
 import { newsletterErasure, newsletterExport } from "@/modules/newsletter";
+import { createSubscriptionErasure } from "@/modules/newsletter/application/subscription-erasure";
+import { createSubscriptionErasureRepository } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-erasure.repository.prisma";
 import { lockState } from "@/modules/newsletter/infrastructure/prisma/delivery-locks";
 import { logger } from "@/lib/logger";
 
@@ -38,7 +40,15 @@ async function whileHolding(lock: (tx: Prisma.TransactionClient) => Promise<unkn
   return Promise.all(operations);
 }
 
-const erase = (id: string, extra: object = {}) => newsletterErasure.erase({ id, email: EMAIL, confirmedRequest: false, ...extra });
+const erase = (id: string, extra: object = {}) => newsletterErasure.erase({ id, email: EMAIL, confirmedRequest: false, actorId: "admin-1", ...extra });
+
+const removeByRoute = (id: string) => DELETE(new Request(`http://localhost/api/admin/subscribers/${id}`, {
+  method: "DELETE", headers: { Origin: "http://localhost", "Content-Type": "application/json" }, body: JSON.stringify({ email: EMAIL }),
+}), { params: Promise.resolve({ id }) });
+
+const exportByRoute = (body: object) => exportRoute(new Request("http://localhost/api/admin/subscribers/export", {
+  method: "POST", headers: { Origin: "http://localhost", "Content-Type": "application/json" }, body: JSON.stringify(body),
+}));
 
 describe("永久刪除訂閱者個資（資料庫）", () => {
   beforeEach(async () => {
@@ -178,6 +188,67 @@ describe("永久刪除訂閱者個資（資料庫）", () => {
     expect(exposed).not.toMatch(/@example\.test/);
   });
 
+  it("稽核寫入失敗時不刪除任何資料，回報錯誤", async () => {
+    const { id } = await pendingSubscription();
+    await prisma.$executeRawUnsafe(`ALTER TABLE "AuditEvent" ADD CONSTRAINT "test_reject_erasure" CHECK ("action" <> 'newsletter.subscription_erased')`);
+    try {
+      const response = await removeByRoute(id);
+
+      expect(response.status).toBe(500);
+      expect(await response.text()).not.toContain(EMAIL);
+      expect(await prisma.newsletterSubscription.count()).toBe(1);
+      expect(await prisma.newsletterDeliveryJob.count()).toBe(1);
+      expect(await prisma.auditEvent.count()).toBe(0);
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "AuditEvent" DROP CONSTRAINT "test_reject_erasure"`);
+    }
+  });
+
+  it("等待其他作業超過 Prisma 預設的 5 秒仍能完成", async () => {
+    const { id } = await pendingSubscription();
+    let operation!: Promise<string>;
+
+    await prisma.$transaction(async (tx) => {
+      await lockState(tx);
+      operation = erase(id);
+      operation.catch(() => undefined);
+      await waitUntilBlocked(tx);
+      // 持鎖超過預設交易逾時；這裡要驗證的就是經過時間
+      await new Promise((resolve) => setTimeout(resolve, 5_500));
+    }, { timeout: 15_000 });
+
+    expect(await operation).toBe("erased");
+  }, 20_000);
+
+  it("鎖等待逾時回報忙碌，資料完整保留", async () => {
+    const { id } = await pendingSubscription();
+    const impatient = createSubscriptionErasure({ repo: createSubscriptionErasureRepository({ lockTimeoutMs: 100 }) });
+    let result: unknown;
+
+    await prisma.$transaction(async (tx) => {
+      await lockState(tx);
+      result = await impatient.erase({ id, email: EMAIL, confirmedRequest: false, actorId: "admin-1" });
+    }, { timeout: 15_000 });
+
+    expect(result).toBe("busy");
+    expect(await prisma.newsletterSubscription.count()).toBe(1);
+    expect(await prisma.auditEvent.count()).toBe(0);
+  });
+
+  it("匯出寫入一筆稽核：操作者、狀態條件與筆數，不含搜尋字串", async () => {
+    await pendingSubscription();
+
+    const response = await exportByRoute({ status: "PENDING", q: "erase.me" });
+    expect(await response.text()).toContain(EMAIL);
+
+    const events = await prisma.auditEvent.findMany();
+    expect(events).toEqual([expect.objectContaining({
+      actorId: "admin-1", action: "newsletter.subscriptions_exported", resourceType: "newsletter-subscription",
+      summary: { filterStatus: "PENDING", affectedCount: 1 },
+    })]);
+    expect(JSON.stringify(events)).not.toContain("erase.me");
+  });
+
   it("匯出與名單使用相同的狀態與搜尋條件，逐批讀完", async () => {
     await prisma.newsletterSubscription.createMany({ data: Array.from({ length: 1201 }, (_, index) => ({
       id: `s${String(index).padStart(4, "0")}`, email: `bulk-${index}@example.test`, status: "CONFIRMED" as const,
@@ -192,7 +263,7 @@ describe("永久刪除訂閱者個資（資料庫）", () => {
     expect(new Set(emails).size).toBe(1201);
     expect(emails).toHaveLength(1201);
     expect(await newsletterExport.count(filter)).toBe(1201);
-    const response = await exportRoute(new Request("http://localhost/api/admin/subscribers/export?status=PENDING"));
+    const response = await exportByRoute({ status: "PENDING" });
     const csv = await response.text();
     expect(csv).toContain("other@example.test");
     expect(csv).not.toContain("bulk-");

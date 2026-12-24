@@ -23,7 +23,7 @@ describe("NewsletterAcquisition", () => {
   it("hides the complete placement when the global switch is off", async () => {
     vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "hidden", retentionDays: 365 });
 
-    const ui = await NewsletterAcquisition({ className: "placement" });
+    const ui = await NewsletterAcquisition({ placement: "HOME", className: "placement" });
     const { container } = render(ui);
 
     expect(container).toBeEmptyDOMElement();
@@ -31,7 +31,7 @@ describe("NewsletterAcquisition", () => {
 
   it("keeps deferred acquisition enabled", async () => {
     vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "deferred", retentionDays: 365 });
-    render(await NewsletterAcquisition({}));
+    render(await NewsletterAcquisition({ placement: "HOME" }));
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-name", "晴天");
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "true");
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-retention-days", "365");
@@ -40,7 +40,7 @@ describe("NewsletterAcquisition", () => {
   it("renders the shared form as available when all runtime settings are valid", async () => {
     vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "available", retentionDays: 365 });
 
-    render(await NewsletterAcquisition({ compact: true }));
+    render(await NewsletterAcquisition({ placement: "HOME", compact: true }));
 
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "true");
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-compact", "true");
@@ -49,7 +49,7 @@ describe("NewsletterAcquisition", () => {
   it("keeps the placement visible but fail-closed when enabled configuration is unavailable", async () => {
     vi.mocked(newsletterQueries.getAcquisitionState).mockResolvedValue({ state: "unavailable", retentionDays: 365 });
 
-    render(await NewsletterAcquisition({ className: "placement" }));
+    render(await NewsletterAcquisition({ placement: "HOME", className: "placement" }));
 
     expect(screen.getByRole("region", { name: "Newsletter 訂閱" })).toHaveClass("placement");
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "false");
@@ -58,7 +58,7 @@ describe("NewsletterAcquisition", () => {
   it("fails closed without hiding an enabled placement when state resolution throws", async () => {
     vi.mocked(newsletterQueries.getAcquisitionState).mockRejectedValue(new Error("settings unavailable"));
 
-    render(await NewsletterAcquisition({}));
+    render(await NewsletterAcquisition({ placement: "HOME" }));
 
     expect(screen.getByTestId("newsletter-form")).toHaveAttribute("data-available", "false");
     expect(logger.error).toHaveBeenCalledWith("newsletter.acquisition_state_failed", { code: "QUERY_FAILED" });

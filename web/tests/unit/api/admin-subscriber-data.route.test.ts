@@ -17,7 +17,7 @@ vi.mock("@/modules/newsletter", () => ({
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: state.audit }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
-import { GET as exportRoute } from "@/app/api/admin/subscribers/export/route";
+import * as exportModule from "@/app/api/admin/subscribers/export/route";
 import { DELETE as eraseRoute } from "@/app/api/admin/subscribers/[id]/route";
 import { logger } from "@/lib/logger";
 
@@ -46,8 +46,10 @@ function setup(current: { email: string; status: "PENDING" | "CONFIRMED" | "UNSU
   state.module.erasure = createSubscriptionErasure({ repo: { erase } });
 }
 
-const exportCsv = (query = "", headers: Record<string, string> = {}) =>
-  exportRoute(new Request(`http://localhost/api/admin/subscribers/export${query}`, { headers }));
+const exportCsv = (body: object = {}, headers: Record<string, string> = {}) =>
+  exportModule.POST(new Request("http://localhost/api/admin/subscribers/export", {
+    method: "POST", headers: { Origin: "http://localhost", "Content-Type": "application/json", ...headers }, body: JSON.stringify(body),
+  }));
 const remove = (body: unknown, headers: Record<string, string> = { Origin: "http://localhost", "Content-Type": "application/json" }, id = "s1") =>
   eraseRoute(new Request(`http://localhost/api/admin/subscribers/${id}`, { method: "DELETE", headers, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) });
 
@@ -72,7 +74,7 @@ describe("GET /api/admin/subscribers/export", () => {
   });
 
   it("依目前的狀態與搜尋條件匯出名單欄位，不可快取", async () => {
-    const response = await exportCsv("?status=CONFIRMED&q=%20reader%20");
+    const response = await exportCsv({ status: "CONFIRMED", q: " reader " });
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -85,7 +87,7 @@ describe("GET /api/admin/subscribers/export", () => {
   });
 
   it("稽核先寫入狀態條件與筆數，不含 Email 或搜尋文字", async () => {
-    await (await exportCsv("?status=PENDING&q=reader")).text();
+    await (await exportCsv({ status: "PENDING", q: "reader" })).text();
 
     expect(state.audit).toHaveBeenCalledWith({
       action: "newsletter.subscriptions_exported", resourceType: "newsletter-subscription", resourceId: "export",
@@ -104,10 +106,24 @@ describe("GET /api/admin/subscribers/export", () => {
     expect(list).not.toHaveBeenCalled();
   });
 
-  it.each(["?status=ALL", "?status=confirmed", "?status=UNKNOWN"])("不認得的篩選值 %s 回 400", async (query) => {
-    const response = await exportCsv(query);
+  it.each([{ status: "ALL" }, { status: "confirmed" }, { status: 1 }, { q: 1 }, { search: "reader" }])(
+    "不認得的篩選內容 %j 回 400",
+    async (body) => {
+      const response = await exportCsv(body);
 
-    expect(response.status).toBe(400);
+      expect(response.status).toBe(400);
+      expect(state.audit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("只接受 POST，搜尋字串不放進網址", () => {
+    expect(exportModule).not.toHaveProperty("GET");
+  });
+
+  it.each([{ Origin: "https://evil.example" }, { Origin: "" }])("來源不符（%j）時拒絕", async (headers) => {
+    const response = await exportCsv({}, headers);
+
+    expect(response.status).toBe(403);
     expect(state.audit).not.toHaveBeenCalled();
   });
 
@@ -117,7 +133,7 @@ describe("GET /api/admin/subscribers/export", () => {
   });
 
   it.each(["cross-site", "same-site"])("其他網站（%s）不能發起匯出", async (site) => {
-    const response = await exportCsv("", { "Sec-Fetch-Site": site });
+    const response = await exportCsv({}, { "Sec-Fetch-Site": site });
 
     expect(response.status).toBe(403);
     expect(state.audit).not.toHaveBeenCalled();
@@ -139,7 +155,7 @@ describe("DELETE /api/admin/subscribers/[id]", () => {
     expect(erase).not.toHaveBeenCalled();
   });
 
-  it("正確的 Email 刪除成功，稽核只有識別碼與結果", async () => {
+  it("正確的 Email 刪除成功，操作者交給同一交易寫稽核", async () => {
     state.permissions = CONFIGURE;
 
     const response = await remove({ email: EMAIL });
@@ -147,9 +163,30 @@ describe("DELETE /api/admin/subscribers/[id]", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(await response.json()).toEqual({ success: true, data: { erased: true } });
-    expect(state.audit).toHaveBeenCalledWith({
-      action: "newsletter.subscription_erased", resourceType: "newsletter-subscription", resourceId: "s1", summary: { affectedCount: 1 },
-    });
+    expect(erase).toHaveBeenCalledWith(expect.objectContaining({ id: "s1", actorId: "u1" }));
+    // 稽核由刪除交易寫入，路由不再另外盡力寫一次
+    expect(state.audit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["已取消需另外確認", () => setup({ email: EMAIL, status: "UNSUBSCRIBED" }), 400, "CONFIRMATION_REQUIRED"],
+    ["找不到", () => erase.mockResolvedValue("not-found"), 404, undefined],
+  ])("%s 時以錯誤代碼讓畫面分辨", async (_name, arrange, status, code) => {
+    arrange();
+
+    const response = await remove({ email: EMAIL });
+
+    expect(response.status).toBe(status);
+    expect((await response.json()).code).toBe(code);
+  });
+
+  it("鎖等待逾時回可理解的訊息", async () => {
+    erase.mockResolvedValue("busy");
+
+    const response = await remove({ email: EMAIL });
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain("請稍後再試");
   });
 
   it.each([

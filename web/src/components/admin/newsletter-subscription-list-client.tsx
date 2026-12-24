@@ -82,7 +82,6 @@ export function NewsletterSubscriptionListClient({
   const router = useRouter();
   const hydrated = useHydrated();
   const [erasing, setErasing] = useState<SubscriptionRow | null>(null);
-  const exportQuery = new URLSearchParams({ status: filters.status, ...(filters.search ? { q: filters.search } : {}) });
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const queryParams = {
     ...(filters.search ? { q: filters.search } : {}),
@@ -157,7 +156,8 @@ export function NewsletterSubscriptionListClient({
       {canExport && !loadError ? (
         <div className="flex flex-wrap items-center justify-end gap-3">
           <CsvExportButton
-            href={`/api/admin/subscribers/export?${exportQuery}`}
+            href="/api/admin/subscribers/export"
+            body={{ status: filters.status, ...(filters.search ? { q: filters.search } : {}) }}
             title="確認匯出訂閱者名單"
             description={`依目前的狀態與搜尋條件匯出。${IRREVERSIBLE_NOTICES.exportSubscribers}`}
             fallbackFilename="subscribers.csv"
@@ -263,7 +263,11 @@ export function NewsletterSubscriptionListClient({
       {erasing ? (
         <SubscriberEraseDialog
           subscriber={erasing}
-          onClose={() => setErasing(null)}
+          onClose={(stale) => {
+            setErasing(null);
+            // 被拒絕代表名單可能已過時
+            if (stale) router.refresh();
+          }}
           onErased={() => {
             setErasing(null);
             setFeedback({ tone: "success", message: "已永久刪除訂閱者個資。" });

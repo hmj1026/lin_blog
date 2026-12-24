@@ -16,8 +16,6 @@ type NewsletterFormProps = {
   deferred?: boolean;
   /** 伺服器提供的目前延後申請政策。 */
   retentionDays?: number;
-  /** 表單所在的版型位置，隨訂閱申請送出；各版型以固定代號指定。 */
-  placement?: NewsletterPlacement;
   /** 後台設定的標題；未填時用預設標題。 */
   title?: string | null;
   /** 後台設定的說明，顯示在寄送頻率承諾之前。 */
@@ -25,7 +23,11 @@ type NewsletterFormProps = {
   /** 寄信可用時，訂閱申請送出後附加的確認信提示。 */
   confirmHint?: string | null;
   /** 共用訂閱申請或管理連結申請流程；只有訂閱說明會顯示站點名稱。 */
-} & ({ mode?: "subscribe"; siteName: string } | { mode: "manage"; siteName?: never });
+} & (
+  /** `placement` 是表單所在的版型位置，隨訂閱申請送出；新版型漏傳時無法通過型別檢查。 */
+  | { mode?: "subscribe"; siteName: string; placement: NewsletterPlacement }
+  | { mode: "manage"; siteName?: never; placement?: never }
+);
 
 type Status = "idle" | "submitting" | "success" | "error";
 type ErrorKind = "validation" | "captcha" | "rate-limit" | "unavailable" | "generic" | null;

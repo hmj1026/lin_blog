@@ -31,13 +31,19 @@ describe("訂閱表單的位置與文案", () => {
     expect((await submit()).placement).toBe(placement);
   });
 
-  it("沒有指定位置時不送出欄位", async () => {
-    render(<NewsletterForm siteName="晴天" />);
-    expect(await submit()).not.toHaveProperty("placement");
+  it("版型放置訂閱表單時型別要求指定位置", () => {
+    // 由 typecheck 驗證：漏傳位置的新版型無法通過建置
+    const missing = () => [
+      // @ts-expect-error 訂閱模式必須指定位置
+      <NewsletterForm key="form" siteName="晴天" />,
+      // @ts-expect-error 招募入口必須指定位置
+      NewsletterAcquisition({}),
+    ];
+    expect(missing).toBeTypeOf("function");
   });
 
   it("使用後台的標題、說明與確認信提示，寄送頻率承諾維持顯示", async () => {
-    render(<NewsletterForm siteName="晴天" title="晴天週報" description="每週整理一篇實作筆記。" confirmHint="請一併查看垃圾信匣。" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" title="晴天週報" description="每週整理一篇實作筆記。" confirmHint="請一併查看垃圾信匣。" />);
 
     expect(screen.getByRole("heading", { name: "晴天週報" })).toBeInTheDocument();
     expect(screen.getByText("每週整理一篇實作筆記。")).toBeInTheDocument();
@@ -50,13 +56,13 @@ describe("訂閱表單的位置與文案", () => {
   });
 
   it("寄信尚未啟用時不顯示確認信提示", async () => {
-    render(<NewsletterForm siteName="晴天" deferred confirmHint="請一併查看垃圾信匣。" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" deferred confirmHint="請一併查看垃圾信匣。" />);
     await submit();
     expect(screen.getByRole("status")).not.toHaveTextContent("垃圾信匣");
   });
 
   it("後台未填時使用預設標題", () => {
-    render(<NewsletterForm siteName="晴天" title={null} description={null} />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" title={null} description={null} />);
     expect(screen.getByRole("heading", { name: "訂閱電子報" })).toBeInTheDocument();
   });
 

@@ -56,7 +56,7 @@ describe("NewsletterForm", () => {
   it("discloses deferred consent even when rendered online and remains honest if sending is later disabled", async () => {
     const grecaptcha = installGrecaptchaStub();
     fetchMock.mockResolvedValue({ ok: true, status: 202, json: async () => ({ success: true, data: { accepted: true } }) });
-    render(<NewsletterForm siteName="晴天" deferred={false} />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" deferred={false} />);
     expect(screen.getByText("最多每週一次，收到 晴天 的新文章摘要。")).toBeInTheDocument();
     expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
     await fillValidFormAndVerify(grecaptcha);
@@ -67,7 +67,7 @@ describe("NewsletterForm", () => {
   it("explains deferred confirmation before submission and never claims a confirmation was sent", async () => {
     const grecaptcha = installGrecaptchaStub();
     fetchMock.mockResolvedValue({ ok: true, status: 202, json: async () => ({ success: true }) });
-    render(<NewsletterForm siteName="晴天" deferred />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" deferred />);
     expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
     expect(screen.getByRole("link", { name: "聯絡本站" })).toHaveAttribute("href", "/#footer-contact");
     await fillValidFormAndVerify(grecaptcha);
@@ -78,14 +78,14 @@ describe("NewsletterForm", () => {
 
   it("has a visible, programmatically associated Email label and does not collect a name", () => {
     installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.queryByLabelText("姓名")).not.toBeInTheDocument();
   });
 
   it("renders the reCAPTCHA widget via window.grecaptcha.render with the public site key", async () => {
     const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
     await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
     expect(grecaptcha.render.mock.calls[0][1]).toMatchObject({ sitekey: "test-site-key" });
@@ -107,7 +107,7 @@ describe("NewsletterForm", () => {
     );
     vi.useFakeTimers();
     const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
     expect(observe).toHaveBeenCalled();
     // 超過元件等待 CAPTCHA 就緒的 10 秒期限，輪詢也不會再發生
@@ -129,7 +129,7 @@ describe("NewsletterForm", () => {
       }
     );
     const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
     expect(grecaptcha.render).not.toHaveBeenCalled();
     trigger!([{ isIntersecting: true }]);
@@ -139,7 +139,7 @@ describe("NewsletterForm", () => {
 
   it("shows field-level validation errors and moves focus to the first invalid field without submitting", async () => {
     const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
@@ -151,7 +151,7 @@ describe("NewsletterForm", () => {
 
   it("shows a validation error and moves focus to the Email field for malformed input", async () => {
     const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "invalid" } });
@@ -170,7 +170,7 @@ describe("NewsletterForm", () => {
       headers: new Headers(),
       json: async () => ({ success: true, data: { accepted: true } }),
     });
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
@@ -179,7 +179,7 @@ describe("NewsletterForm", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/newsletter/subscribe");
     const body = JSON.parse((init as RequestInit).body as string);
-    expect(body).toEqual({ email: "ada@example.com", captchaToken: "captcha-token", retentionDays: 180 });
+    expect(body).toEqual({ email: "ada@example.com", captchaToken: "captcha-token", retentionDays: 180, placement: "HOME" });
   });
 
   it("reuses the same Email/CAPTCHA form for a non-enumerating management-link request", async () => {
@@ -208,7 +208,7 @@ describe("NewsletterForm", () => {
     const grecaptcha = installGrecaptchaStub();
     let resolveFetch: (value: unknown) => void = () => {};
     fetchMock.mockReturnValueOnce(new Promise((resolve) => { resolveFetch = resolve; }));
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     const submitButton = screen.getByRole("button", { name: /訂閱/ });
@@ -234,7 +234,7 @@ describe("NewsletterForm", () => {
       headers: new Headers(),
       json: async () => ({ success: true, data: { accepted: true } }),
     });
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
@@ -255,7 +255,7 @@ describe("NewsletterForm", () => {
       headers: new Headers(),
       json: async () => ({ success: false, message: "internal error" }),
     });
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
@@ -274,7 +274,7 @@ describe("NewsletterForm", () => {
         throw new SyntaxError("Unexpected token");
       },
     });
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
@@ -291,7 +291,7 @@ describe("NewsletterForm", () => {
       headers: new Headers(),
       json: async () => ({ success: false, message: "provider error" }),
     });
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
@@ -308,7 +308,7 @@ describe("NewsletterForm", () => {
       headers: new Headers({ "Retry-After": "120" }),
       json: async () => ({ success: false, message: "rate limited" }),
     });
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
@@ -318,7 +318,7 @@ describe("NewsletterForm", () => {
 
   it("resets the captcha token and moves focus to a re-verify control after the reCAPTCHA widget expires, preserving inputs", async () => {
     const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     grecaptcha.expireToken();
@@ -333,7 +333,7 @@ describe("NewsletterForm", () => {
 
   it("resets the captcha token and moves focus to a re-verify control after the reCAPTCHA widget errors out, preserving inputs", async () => {
     const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm siteName="晴天" />);
+    render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
     grecaptcha.errorToken();
@@ -350,7 +350,7 @@ describe("NewsletterForm", () => {
     vi.doMock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: undefined } }));
     vi.resetModules();
     const { NewsletterForm: NewsletterFormNoKey } = await import("@/components/newsletter-form");
-    render(<NewsletterFormNoKey siteName="晴天" />);
+    render(<NewsletterFormNoKey placement="HOME" siteName="晴天" />);
 
     expect(screen.getByText(/目前無法使用|暫時無法使用/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /訂閱/ })).toBeDisabled();
@@ -369,7 +369,7 @@ describe("NewsletterForm", () => {
       vi.resetModules();
       installGrecaptchaStub();
       const { NewsletterForm: Form } = await import("@/components/newsletter-form");
-      render(<Form siteName="晴天" />);
+      render(<Form placement="HOME" siteName="晴天" />);
 
       expect(screen.queryByTestId("recaptcha-stub")).not.toBeInTheDocument();
       expect(screen.getByTestId("recaptcha-widget")).toBeInTheDocument();
@@ -381,7 +381,7 @@ describe("NewsletterForm", () => {
       }));
       vi.resetModules();
       const { NewsletterForm: Form } = await import("@/components/newsletter-form");
-      render(<Form siteName="晴天" />);
+      render(<Form placement="HOME" siteName="晴天" />);
 
       expect(screen.queryByTestId("recaptcha-stub")).not.toBeInTheDocument();
     });
@@ -393,7 +393,7 @@ describe("NewsletterForm", () => {
       vi.resetModules();
       installGrecaptchaStub();
       const { NewsletterForm: Form } = await import("@/components/newsletter-form");
-      render(<Form siteName="晴天" />);
+      render(<Form placement="HOME" siteName="晴天" />);
 
       expect(screen.queryByTestId("recaptcha-stub")).not.toBeInTheDocument();
     });
@@ -410,7 +410,7 @@ describe("NewsletterForm", () => {
         json: async () => ({ success: true, data: { accepted: true } }),
       });
       const { NewsletterForm: Form } = await import("@/components/newsletter-form");
-      render(<Form siteName="晴天" />);
+      render(<Form placement="HOME" siteName="晴天" />);
 
       expect(screen.getByTestId("recaptcha-stub")).toBeInTheDocument();
       expect(screen.queryByTestId("recaptcha-widget")).not.toBeInTheDocument();
@@ -439,7 +439,7 @@ describe("NewsletterForm", () => {
       vi.useFakeTimers();
       try {
         const readyQueue: Array<() => void> = [];
-        render(<NewsletterForm siteName="晴天" />);
+        render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
         // 兩段式載入：loader stub 提供 ready() 佇列但 release script 尚未提供 render。
         const renderMock = vi.fn((_container: unknown, _params: unknown) => 0);
@@ -473,7 +473,7 @@ describe("NewsletterForm", () => {
         throw new Error("provider boom");
       });
       (window as any).grecaptcha = { render: throwingRender, reset: vi.fn() };
-      render(<NewsletterForm siteName="晴天" />);
+      render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
       expect(await screen.findByTestId("recaptcha-load-failed")).toBeInTheDocument();
       expect(throwingRender).toHaveBeenCalledTimes(1);
@@ -490,7 +490,7 @@ describe("NewsletterForm", () => {
     it("fails via the readiness deadline when render never becomes callable; script load does not cancel it and polling stops (task 1.4)", async () => {
       vi.useFakeTimers();
       try {
-        render(<NewsletterForm siteName="晴天" />);
+        render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
         // grecaptcha 物件出現但 render 永遠不是 function，ready 也不 flush。
         (window as any).grecaptcha = { ready: (_cb: () => void) => {} };
@@ -523,7 +523,7 @@ describe("NewsletterForm", () => {
         const readyQueue: Array<() => void> = [];
         const renderMock = vi.fn(() => 0);
         (window as any).grecaptcha = { ready: (cb: () => void) => readyQueue.push(cb) };
-        const { unmount } = render(<NewsletterForm siteName="晴天" />);
+        const { unmount } = render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
         expect(readyQueue.length).toBeGreaterThan(0);
         unmount();
@@ -545,7 +545,7 @@ describe("NewsletterForm", () => {
         const readyQueue: Array<() => void> = [];
         const renderMock = vi.fn(() => 0);
         (window as any).grecaptcha = { ready: (cb: () => void) => readyQueue.push(cb) };
-        render(<NewsletterForm siteName="晴天" />);
+        render(<NewsletterForm placement="HOME" siteName="晴天" />);
 
         (window as any).grecaptcha.render = renderMock;
         // ready flush 先渲染，隨後 polling tick 也嘗試 → 仍只能 render 一次。
