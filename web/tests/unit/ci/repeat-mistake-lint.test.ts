@@ -25,7 +25,7 @@ describe("重複錯誤的 lint 規則", () => {
     ["丟掉按鈕操作的 Promise", "src/components/admin/x-client.tsx", "export const X = () => <Button onClick={() => void save()} />;", "onClick={() => save()}"],
     ["後台自行寫表格（1186b7d）", "src/components/admin/x-client.tsx", "export const X = () => <table className=\"min-w-full\" />;", "AdminTable"],
     ["快取頁攔截讀取錯誤（55ea93a）", "src/app/(frontend)/blog/[slug]/page.tsx", "async function f() { try { return await load(); } catch (error) { logger.error(\"x\"); return null; } }", "ADR-0008"],
-    ["共用導覽攔截讀取錯誤（55ea93a）", "src/components/navbar.tsx", "async function f() { try { return await load(); } catch (error) { logger.error(\"x\"); return null; } }", "ADR-0008"],
+    ["共用導覽攔截讀取錯誤（55ea93a）", "src/components/layouts/classic/navbar.tsx", "async function f() { try { return await load(); } catch (error) { logger.error(\"x\"); return null; } }", "ADR-0008"],
     ["分開量測元素（6d0055c）", "tests/e2e/x.spec.ts", "const box = await nav.boundingBox();", "readBoxes"],
     ["固定等待（6876f54）", "tests/e2e/x.spec.ts", "await page.waitForTimeout(500);", "expect.poll"],
     ["以網路閒置判斷可互動（3187a51）", "tests/e2e/x.spec.ts", "await page.waitForLoadState(\"networkidle\");", "waitForNoPendingRequests"],

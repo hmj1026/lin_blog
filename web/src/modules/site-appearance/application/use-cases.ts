@@ -1,29 +1,39 @@
 import { z } from "zod";
 import type { RevisionContext } from "@/modules/revisions";
-import { DEFAULT_SITE_LAYOUT, SITE_LAYOUTS, type SiteLayout } from "../domain";
-import { DEFAULT_HOMEPAGE, homepageSchema, homeSectionsSchema, navItemsSchema, type Homepage } from "../domain/homepage";
+import { DEFAULT_SITE_LAYOUT, isSiteLayout, SITE_LAYOUTS, type SiteLayout } from "../domain";
+import { DEFAULT_HOMEPAGE, homepageSchema, homeSectionSchema, navItemSchema, type Homepage } from "../domain/homepage";
+import { readStoredItems, type StoredItemProblem } from "../domain/stored-items";
 import type { SiteAppearanceRepository } from "./ports";
 
 const changeLayoutSchema = z.object({ layout: z.enum(SITE_LAYOUTS, "請選擇內建的版型") }).strict();
 
-/** 站點外觀：啟用的版型，以及編輯風的首頁與導覽。儲存內容無效時改用預設並呼叫 onInvalid。 */
+/** 已儲存但目前程式無法使用的內容；key 為版型、區塊或導覽項目的代號。 */
+export type AppearanceProblem = StoredItemProblem & { part: "layout" | keyof Homepage };
+
+/** 站點外觀：啟用的版型，以及編輯風的首頁與導覽。無法使用的儲存內容改用預設並呼叫 onInvalid。 */
 export function createSiteAppearanceUseCases({ repo, onInvalid = () => undefined }: {
   repo: SiteAppearanceRepository;
-  onInvalid?: (part: keyof Homepage) => void;
+  onInvalid?: (problem: AppearanceProblem) => void;
 }) {
-  /** 驗證一部分的儲存內容；兩部分各自回退，避免一處損壞就失去全部設定。 */
-  function readPart<T>(part: keyof Homepage, schema: z.ZodType<T>, stored: unknown, fallback: T): T {
-    if (stored == null) return fallback;
-    const parsed = schema.safeParse(stored);
-    if (parsed.success) return parsed.data;
-    onInvalid(part);
-    return fallback;
+  async function getLayout(): Promise<SiteLayout> {
+    const stored = await repo.getLayout();
+    if (stored === null) return DEFAULT_SITE_LAYOUT;
+    if (isSiteLayout(stored)) return stored;
+    onInvalid({ part: "layout", key: stored, reason: "unknown" });
+    return DEFAULT_SITE_LAYOUT;
   }
 
-  const getLayout = async (): Promise<SiteLayout> => (await repo.getLayout()) ?? DEFAULT_SITE_LAYOUT;
+  /** 把已儲存的首頁設定轉成目前版本的完整內容；先前版本保存的變更紀錄也用它還原。 */
+  function upgradeHomepage(stored: { sections?: unknown; navItems?: unknown } | null): Homepage {
+    return {
+      sections: readStoredItems(stored?.sections, homeSectionSchema, DEFAULT_HOMEPAGE.sections, (problem) => onInvalid({ part: "sections", ...problem })),
+      navItems: readStoredItems(stored?.navItems, navItemSchema, DEFAULT_HOMEPAGE.navItems, (problem) => onInvalid({ part: "navItems", ...problem })),
+    };
+  }
 
   return {
     getLayout,
+    upgradeHomepage,
 
     /** 切換版型並回報前後版型，供稽核使用。 */
     async changeLayout(payload: unknown): Promise<{ from: SiteLayout; to: SiteLayout }> {
@@ -33,13 +43,7 @@ export function createSiteAppearanceUseCases({ repo, onInvalid = () => undefined
       return { from, to: layout };
     },
 
-    async getHomepage(): Promise<Homepage> {
-      const stored = await repo.getHomepage();
-      return {
-        sections: readPart("sections", homeSectionsSchema, stored?.sections, DEFAULT_HOMEPAGE.sections),
-        navItems: readPart("navItems", navItemsSchema, stored?.navItems, DEFAULT_HOMEPAGE.navItems),
-      };
-    },
+    getHomepage: async (): Promise<Homepage> => upgradeHomepage(await repo.getHomepage()),
 
     async updateHomepage(payload: unknown, revision: RevisionContext = { actorId: null }): Promise<Homepage> {
       const homepage = homepageSchema.parse(payload);

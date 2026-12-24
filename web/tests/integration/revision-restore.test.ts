@@ -47,6 +47,15 @@ describe("還原變更紀錄（資料庫）", () => {
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(homepage);
   });
 
+  it("新增區塊前保存的首頁紀錄仍可還原，新區塊使用預設", async () => {
+    const older = structuredClone(DEFAULT_HOMEPAGE.sections).filter(({ key }) => key !== "topics").reverse();
+    await prisma.siteAppearance.create({ data: { key: "default", homeSections: older } });
+    await siteAppearanceUseCases.updateHomepage(DEFAULT_HOMEPAGE);
+    await restoreNewest("homepage");
+    const { sections } = await siteAppearanceUseCases.getHomepage();
+    expect(sections.map(({ key }) => key)).toEqual(["life", "about", "latest", "featured", "topics", "hero"]);
+  });
+
   it("站點設定、關於我與合作邀約各自還原，互不影響", async () => {
     await siteSettingsUseCases.getOrCreateDefault();
     await siteSettingsUseCases.updateDefault({ siteName: "甲" });
@@ -85,7 +94,7 @@ describe("還原變更紀錄（資料庫）", () => {
       homepage.sections.find(({ key }) => key === "featured")!.postIds = postIds;
       return homepage;
     };
-    const { id } = await prisma.contentRevision.create({ data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: withPosts([post.id, "missing"]) } });
+    const { id } = await prisma.contentRevision.create({ data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: withPosts([post.id, "cmissing00000"]) } });
     expect((await describeRevision("homepage", SINGLETON_ID, id)).changes)
       .toEqual([expect.objectContaining({ revision: "精選文章、已刪除的項目", current: "（空白）" })]);
   });

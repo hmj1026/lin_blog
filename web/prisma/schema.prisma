@@ -181,6 +181,9 @@ enum SiteLayout {
 // 與 SiteSetting 分開：GET /api/site-settings 是公開的，未啟用的版型不可外洩
 model SiteAppearance {
   key       String     @id
+  // 啟用的版型代號，內建清單見 site-appearance/domain
+  layoutKey String     @default("CLASSIC")
+  // 僅供退版：與 layoutKey 同步寫入，不讀取；無法表示的版型寫成 CLASSIC
   layout    SiteLayout @default(CLASSIC)
   // 編輯風首頁區塊與導覽；null 表示使用預設，格式見 site-appearance/domain/homepage.ts
   homeSections Json?

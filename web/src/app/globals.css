@@ -1,3 +1,7 @@
+/* 每種版型一份配色；經典版是預設值，須排在最前 */
+@import "../components/layouts/classic/theme.css";
+@import "../components/layouts/editorial/theme.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -60,112 +64,6 @@
   .wysiwyg a {
     @apply font-semibold text-accent-600 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-500;
   }
-}
-
-:root {
-  color-scheme: light;
-  /* 文字顏色 */
-  --color-primary: #232536;           /* 主要文字 */
-  --color-text-muted: #6d6e76;        /* 次要文字 (標籤、說明) */
-
-  /* 品牌色 */
-  --color-brand-bg: #232536;          /* 品牌背景 (CTA 按鈕) */
-  --color-brand-hover: color-mix(in srgb, var(--color-brand-bg) 90%, transparent);
-  --color-accent: #ffd050;            /* 強調色 (金色) */
-  --color-accent-rgb: 255 208 80;
-  --color-accent-hover: #edc14a;
-  --color-purple: #592ea9;            /* 紫色 accent */
-  --color-purple-rgb: 89 46 169;
-  --color-amber-400-rgb: 251 191 36;
-  --color-amber-500-rgb: 245 158 11;
-
-  /* 中性色 - 背景層次 */
-  --color-neutral-50: #f4f0f8;
-  --color-neutral-75: #fbf6ea;        /* 頁面背景 */
-  --color-neutral-100: #f4f4f4;       /* 卡片背景 */
-  --color-neutral-150: #ffffff;       /* 篩選卡片 */
-  --color-neutral-200: #e5e5e5;       /* 分隔線、邊框 */
-  --color-neutral-500: #6d6e76;       /* 次要文字 */
-  --color-neutral-600: #4c4c4c;
-
-  /* 功能色 */
-  --color-line: rgba(35, 37, 54, 0.12);
-  --color-control: #7f7d89;
-  --color-bg: #fbf6ea;
-  --color-card: #ffffff;
-}
-
-/* Dark Mode - 柔和暖色調設計（與 Light mode 同概念） */
-.dark {
-  color-scheme: dark;
-  /* 文字顏色 - 暖白色調，柔和不刺眼 */
-  --color-primary: #e7e5e4;           /* 主要文字 (stone-200) */
-  --color-text-muted: #a8a29e;        /* 次要文字 (stone-400) */
-
-  /* 品牌色 */
-  --color-brand-bg: #57534e;          /* 品牌背景 (stone-600) */
-  --color-accent: #fbbf24;            /* 金色 (amber-400) */
-  --color-accent-hover: #fcd34d;
-  --color-purple: #a78bfa;            /* 亮紫色 (violet-400) */
-  --color-purple-rgb: 167 139 250;
-
-  /* 中性色 - 四層背景（柔和區隔） */
-  --color-neutral-50: #353130;        /* navbar */
-  --color-neutral-75: #1a1816;        /* 最深：頁面背景 */
-  --color-neutral-100: #242120;       /* hero section */
-  --color-neutral-200: #3d3836;       /* 邊框、分隔 */
-  --color-neutral-150: #2d2928;       /* 篩選卡片（比 hero 稍亮） */
-  --color-neutral-500: #a8a29e;       /* 次要文字 (stone-400) */
-  --color-neutral-600: #d6d3d1;       /* 較強調的次要文字 (stone-300) */
-
-  /* 功能色 */
-  --color-line: rgba(168, 162, 158, 0.2);
-  --color-control: #8c857f;
-  --color-bg: #1a1816;
-  --color-card: #272322;
-}
-
-/* 編輯風版型配色 */
-:root:has([data-site-layout="editorial"]) {
-  --color-primary: #3a2f28;
-  --color-text-muted: #6a5f57;
-  --color-brand-bg: #5f6959;
-  --color-accent: #c7b7a7;
-  --color-accent-rgb: 199 183 167;
-  --color-accent-hover: #b8a592;
-  --color-purple: #5a6454;
-  --color-purple-rgb: 90 100 84;
-  --color-neutral-50: #f7f3ed;
-  --color-neutral-75: #fdfdfc;
-  --color-neutral-100: #f3ece3;
-  --color-neutral-200: #e3dcd1;
-  --color-neutral-500: #6a5f57;
-  --color-neutral-600: #4a4039;
-  --color-line: rgba(58, 47, 40, 0.14);
-  --color-control: #857868;
-  --color-bg: #fdfdfc;
-}
-
-.dark:has([data-site-layout="editorial"]),
-[data-site-layout="editorial"] .dark {
-  --color-primary: #ece6df;
-  --color-text-muted: #b5aaa0;
-  --color-brand-bg: #5f6959;
-  --color-purple: #b4c2aa;
-  --color-purple-rgb: 180 194 170;
-  --color-amber-400-rgb: 199 209 191;
-  --color-amber-500-rgb: 180 194 170;
-  --color-neutral-50: #2e2823;
-  --color-neutral-75: #1c1815;
-  --color-neutral-100: #26211d;
-  --color-neutral-150: #2f2924;
-  --color-neutral-200: #423a33;
-  --color-neutral-500: #b5aaa0;
-  --color-neutral-600: #d5ccc3;
-  --color-line: rgba(181, 170, 160, 0.2);
-  --color-control: #978d83;
-  --color-bg: #1c1815;
-  --color-card: #28221e;
 }
 
 * {

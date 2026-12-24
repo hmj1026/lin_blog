@@ -1,3 +1,4 @@
+import { SiteLayout as LegacyLayout } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { SINGLETON_ID, withRevision } from "@/modules/revisions/record";
@@ -8,12 +9,13 @@ const KEY = "default";
 
 export const siteAppearanceRepositoryPrisma: SiteAppearanceRepository = {
   async getLayout() {
-    const row = await prisma.siteAppearance.findUnique({ where: { key: KEY }, select: { layout: true } });
-    return row?.layout ?? null;
+    const row = await prisma.siteAppearance.findUnique({ where: { key: KEY }, select: { layoutKey: true } });
+    return row?.layoutKey ?? null;
   },
 
-  async setLayout(layout) {
-    await prisma.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, layout }, update: { layout } });
+  async setLayout(layoutKey) {
+    const layout = Object.values(LegacyLayout).find((value) => value === layoutKey) ?? "CLASSIC";
+    await prisma.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, layoutKey, layout }, update: { layoutKey, layout } });
   },
 
   async getHomepage() {

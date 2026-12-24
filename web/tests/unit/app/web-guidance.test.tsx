@@ -11,7 +11,7 @@ import FrontendLayout from "@/app/(frontend)/layout";
 import AdminLayout from "@/app/(admin)/layout";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { UserAdminClient } from "@/components/admin/user-admin-client";
-import { NavbarClient } from "@/components/navbar-client";
+import { NavbarClient } from "@/components/layouts/classic/navbar-client";
 import { Toc } from "@/components/toc";
 
 vi.mock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "test-site-key" } }));
@@ -34,10 +34,10 @@ vi.mock("@/lib/rbac", () => ({ sessionHasPermission: (_: unknown, key: string) =
 vi.mock("@/lib/admin-navigation", () => ({ buildAdminNavigation: () => [] }));
 vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
 vi.mock("@/components/admin/sidebar", () => ({ AdminSidebar: () => <button>側欄</button> }));
-vi.mock("@/components/navbar", () => ({ Navbar: () => <button>導覽</button> }));
-vi.mock("@/components/footer", () => ({ Footer: () => null }));
-vi.mock("@/components/editorial/header", () => ({ EditorialHeader: () => null }));
-vi.mock("@/components/editorial/footer", () => ({ EditorialFooter: () => null }));
+vi.mock("@/components/layouts/classic/navbar", () => ({ Navbar: () => <button>導覽</button> }));
+vi.mock("@/components/layouts/classic/footer", () => ({ Footer: () => null }));
+vi.mock("@/components/layouts/editorial/header", () => ({ EditorialHeader: () => null }));
+vi.mock("@/components/layouts/editorial/footer", () => ({ EditorialFooter: () => null }));
 
 // 先卸載再移除模擬物件：目錄可能還有未執行的 effect，會用到 IntersectionObserver。
 afterEach(() => {

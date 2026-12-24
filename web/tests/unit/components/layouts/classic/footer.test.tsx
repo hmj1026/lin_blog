@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Footer } from "@/components/footer";
+import { Footer } from "@/components/layouts/classic/footer";
 
 const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(),

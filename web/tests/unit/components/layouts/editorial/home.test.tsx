@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { EditorialHome } from "@/components/editorial/home";
+import { EditorialHome } from "@/components/layouts/editorial/home";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("next/image", () => ({

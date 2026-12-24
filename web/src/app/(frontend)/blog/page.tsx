@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { readPublicSettings } from "@/lib/frontend/public-settings";
 import Link from "next/link";
 import { PostCard } from "@/components/post-card";
@@ -18,26 +19,47 @@ type BlogPageProps = {
   }>;
 };
 
-export default async function BlogPage({ searchParams }: BlogPageProps) {
+const EMPTY_RESULT = { data: [], pagination: { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 0 } };
+
+/** 解析網址參數。分類先比對 slug 再比對名稱，讓以名稱組成的舊網址繼續有效。 */
+async function readFilters(searchParams: BlogPageProps["searchParams"]) {
   const params = await searchParams;
   // Next.js 已對 searchParams 完成 URL decode；再呼叫 decodeURIComponent 會對
   // 含 %（如「100%」）的值拋 URIError 使整頁 500，故直接使用原值。
-  const activeCategory = params?.category || undefined;
+  const requested = params?.category || undefined;
   const activeTag = params?.tag || undefined;
   const currentPage = Math.max(1, Number(params?.page) || 1);
+  const categories = await postsQueries.listActiveCategories();
+  const activeCategory = requested
+    ? categories.find(({ slug }) => slug === requested) ?? categories.find(({ name }) => name === requested)
+    : undefined;
+  return { categories, activeCategory, unknownCategory: Boolean(requested && !activeCategory), activeTag, currentPage };
+}
 
-  const [categoryRows, tagRows, paginatedResult] = await Promise.all([
-    postsQueries.listActiveCategories(),
+/** 以名稱開啟時不轉址，canonical 指向以 slug 組成的網址。 */
+export async function generateMetadata({ searchParams }: BlogPageProps): Promise<Metadata> {
+  const { activeCategory, unknownCategory, activeTag, currentPage } = await readFilters(searchParams);
+  if (unknownCategory) return {};
+  const query = new URLSearchParams();
+  if (activeCategory) query.set("category", activeCategory.slug);
+  if (activeTag) query.set("tag", activeTag);
+  if (currentPage > 1) query.set("page", String(currentPage));
+  return { alternates: { canonical: query.size ? `/blog?${query}` : "/blog" } };
+}
+
+export default async function BlogPage({ searchParams }: BlogPageProps) {
+  const { categories, activeCategory, unknownCategory, activeTag, currentPage } = await readFilters(searchParams);
+
+  const [tagRows, paginatedResult] = await Promise.all([
     postsQueries.listActiveTags(),
-    postsQueries.listPublishedPostsPaginated({
+    unknownCategory ? EMPTY_RESULT : postsQueries.listPublishedPostsPaginated({
       page: currentPage,
       pageSize: PAGE_SIZE,
-      categorySlug: activeCategory,
+      categorySlug: activeCategory?.slug,
       tag: activeTag,
     }),
   ]);
 
-  const categories = categoryRows.map((c) => c.name);
   const tags = Array.from(new Set(tagRows.map((t) => t.name)));
   const settings = await readPublicSettings();
   const filtered = paginatedResult.data.map((post) => toFrontendPost(post, settings));
@@ -45,7 +67,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
 
   // 構建分頁的 query params
   const paginationQueryParams: Record<string, string> = {};
-  if (activeCategory) paginationQueryParams.category = activeCategory;
+  if (activeCategory) paginationQueryParams.category = activeCategory.slug;
   if (activeTag) paginationQueryParams.tag = activeTag;
 
   return (
@@ -84,13 +106,13 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
             </div>
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
-                <FilterChip label="全部分類" href="/blog" active={!activeCategory} />
+                <FilterChip label="全部分類" href="/blog" active={!activeCategory && !unknownCategory} />
                 {categories.map((category) => (
                   <FilterChip
-                    key={category}
-                    label={category}
-                    href={`/blog?category=${encodeURIComponent(category)}`}
-                    active={activeCategory === category}
+                    key={category.id}
+                    label={category.name}
+                    href={`/blog?category=${encodeURIComponent(category.slug)}`}
+                    active={activeCategory?.id === category.id}
                   />
                 ))}
               </div>
@@ -119,6 +141,9 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
         {filtered.length === 0 && (
           <p className="rounded-2xl border border-line bg-white p-6 text-center text-base text-base-300 dark:bg-base-100 dark:text-base-600">
             找不到符合的文章，換個分類或標籤試試。
+            {(activeCategory || unknownCategory || activeTag) && (
+              <Link href="/blog" className="ml-2 font-semibold text-accent-600 underline underline-offset-4">清除篩選</Link>
+            )}
           </p>
         )}
         
@@ -147,6 +172,7 @@ function FilterChip({ label, href, active }: { label: string; href: string; acti
   return (
     <Link
       href={href as never}
+      aria-current={active || undefined}
       className={`${baseClasses} ${active ? activeClasses : `${inactiveClasses} ${inactiveDarkClasses}`}`}
     >
       {label}

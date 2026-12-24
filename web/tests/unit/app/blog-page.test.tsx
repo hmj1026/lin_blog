@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import BlogPage from "@/app/(frontend)/blog/page";
+import BlogPage, { generateMetadata } from "@/app/(frontend)/blog/page";
 import { postsQueries } from "@/lib/server-queries";
 
 // Mock dependencies
@@ -14,7 +14,7 @@ vi.mock("@/lib/server-queries", () => ({
 
 // Mock Link
 vi.mock("next/link", () => ({
-  default: ({ children, href }: any) => <a href={href}>{children}</a>,
+  default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a>,
 }));
 
 // Mock components
@@ -27,8 +27,10 @@ vi.mock("@/components/newsletter-form", () => ({
 }));
 
 vi.mock("@/components/pagination", () => ({
-  Pagination: () => <div>Pagination</div>,
+  Pagination: ({ queryParams }: any) => <div data-testid="pagination">{JSON.stringify(queryParams)}</div>,
 }));
+
+vi.mock("@/lib/frontend/public-settings", () => ({ readPublicSettings: vi.fn(async () => null) }));
 
 const mockCategories = [{ id: "1", name: "Tech", slug: "tech" }];
 const mockTags = [{ id: "1", name: "React", slug: "react" }];
@@ -92,5 +94,48 @@ describe("Blog Page", () => {
     render(ui);
 
     expect(screen.getByText("找不到符合的文章，換個分類或標籤試試。")).toBeInTheDocument();
+  });
+
+  describe("分類名稱與 slug 不同", () => {
+    const show = async (params: Record<string, string>) => render(await BlogPage({ searchParams: Promise.resolve(params) }));
+
+    beforeEach(() => {
+      vi.mocked(postsQueries.listActiveCategories).mockResolvedValue([
+        { id: "1", name: "內容策略", slug: "strategy" }, { id: "2", name: "strategy", slug: "other" },
+      ] as never);
+      vi.mocked(postsQueries.listPublishedPostsPaginated).mockResolvedValue({
+        ...mockPaginatedResult, pagination: { ...mockPaginatedResult.pagination, totalPages: 2 },
+      } as never);
+    });
+
+    it("連結以 slug 組成", async () => {
+      await show({});
+      expect(screen.getByRole("link", { name: "內容策略" })).toHaveAttribute("href", "/blog?category=strategy");
+    });
+
+    it.each([["slug（優先於同名分類）", "strategy"], ["舊網址的名稱", "內容策略"]])("以%s開啟時列出該分類並標示選取", async (_name, category) => {
+      await show({ category });
+      expect(postsQueries.listPublishedPostsPaginated).toHaveBeenCalledWith(expect.objectContaining({ categorySlug: "strategy" }));
+      expect(screen.getByRole("link", { name: "內容策略" })).toHaveAttribute("aria-current", "true");
+      expect(screen.getByRole("link", { name: "strategy" })).not.toHaveAttribute("aria-current");
+      expect(screen.getByTestId("pagination")).toHaveTextContent('{"category":"strategy"}');
+    });
+
+    it("不存在的分類顯示說明與清除連結，不查詢文章", async () => {
+      await show({ category: "已停用" });
+      expect(postsQueries.listPublishedPostsPaginated).not.toHaveBeenCalled();
+      expect(screen.getByText(/找不到符合的文章/)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "清除篩選" })).toHaveAttribute("href", "/blog");
+    });
+
+    it.each([
+      [{}, "/blog"],
+      [{ category: "內容策略" }, "/blog?category=strategy"],
+      [{ category: "strategy", tag: "a&b", page: "2" }, "/blog?category=strategy&tag=a%26b&page=2"],
+      [{ category: "已停用" }, undefined],
+    ])("%j 的 canonical 為 %s", async (params, canonical) => {
+      const metadata = await generateMetadata({ searchParams: Promise.resolve(params) });
+      expect(metadata.alternates?.canonical).toBe(canonical);
+    });
   });
 });

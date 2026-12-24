@@ -1,4 +1,4 @@
-import { EditorialHeaderClient } from "@/components/editorial/header-client";
+import { EditorialHeaderClient } from "@/components/layouts/editorial/header-client";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { getPublishedPages } from "@/lib/server/published-pages";
 import { siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";

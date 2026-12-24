@@ -196,7 +196,7 @@ function renderSection(section: HomeSectionView) {
 /** 編輯風首頁；區塊的順序與內容由後台決定。 */
 export function EditorialHome({ siteName, sections }: { siteName: string; sections: HomeSectionView[] }) {
   return (
-    <div data-editorial-home className="bg-base-75">
+    <div data-flush-bottom className="bg-base-75">
       {!sections.some((section) => section.key === "hero" && section.title) && <h1 className="sr-only">{siteName}</h1>}
       {sections.map(renderSection)}
     </div>

@@ -4,5 +4,5 @@ import { siteAppearanceRepositoryPrisma } from "./infrastructure/prisma/site-app
 
 export const siteAppearanceUseCases = createSiteAppearanceUseCases({
   repo: siteAppearanceRepositoryPrisma,
-  onInvalid: (part) => logger.error("appearance.homepage_invalid", { part }),
+  onInvalid: (problem) => logger.error("appearance.stored_value_invalid", problem),
 });

@@ -5,9 +5,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useAdminEntry } from "@/hooks/use-admin-entry";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { AdminEntryMenu, AdminEntryPanel } from "./admin-entry-menu";
-import { Logo } from "./logo";
-import { ThemeToggle } from "./theme-toggle";
+import { AdminEntryMenu, AdminEntryPanel } from "@/components/admin-entry-menu";
+import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export type NavItem = { href: string; label: string };
 

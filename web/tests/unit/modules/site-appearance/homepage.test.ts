@@ -30,13 +30,48 @@ describe("首頁設定", () => {
     expect(onInvalid).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["區塊", { sections: [{ key: "hero" }], navItems: null }],
-    ["導覽", { sections: null, navItems: "壞掉的資料" }],
-  ])("儲存的%s無效時，只有該部分改用預設值並回報", async (_name, stored) => {
-    const { useCases, onInvalid } = setup(stored);
-    expect(await useCases.getHomepage()).toEqual(DEFAULT_HOMEPAGE);
-    expect(onInvalid).toHaveBeenCalledTimes(1);
+  describe("逐項讀取已儲存的內容", () => {
+    const custom = DEFAULT_HOMEPAGE.sections.map((section) => ({ ...section, title: `自訂 ${section.key}` })).reverse();
+    const customNav = DEFAULT_HOMEPAGE.navItems.map((item) => ({ ...item, label: `選單 ${item.key}` })).reverse();
+    const defaultSection = (key: string) => DEFAULT_HOMEPAGE.sections.find((section) => section.key === key);
+
+    it("缺少的項目補在預設順序的前一項之後，其他內容與順序不變", async () => {
+      const { useCases, onInvalid } = setup({
+        sections: custom.filter(({ key }) => key !== "topics" && key !== "hero"),
+        navItems: customNav.filter(({ key }) => key !== "cases"),
+      });
+      const { sections, navItems } = await useCases.getHomepage();
+      expect(sections.map(({ key }) => key)).toEqual(["hero", "life", "about", "latest", "featured", "topics"]);
+      expect(sections.filter(({ key }) => key !== "topics" && key !== "hero")).toEqual(custom.filter(({ key }) => key !== "topics" && key !== "hero"));
+      expect(sections.at(-1)).toEqual(defaultSection("topics"));
+      expect(navItems.map(({ key }) => key)).toEqual(["contact", "collaboration", "about", "cases", "blog"]);
+      expect(navItems[0].label).toBe("選單 contact");
+      expect(onInvalid).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["不認得的區塊", [...custom.slice(0, 2), { key: "podcast", title: "新版區塊" }, ...custom.slice(2)], custom, { key: "podcast", reason: "unknown" }],
+      ["沒有代號的內容", [null, ...custom], custom, { key: undefined, reason: "unknown" }],
+      ["重複的區塊", [...custom, custom[1]], custom.map((item, index) => (index === 1 ? defaultSection("about") : item)), { key: "about", reason: "duplicate" }],
+      ["內容無效的區塊", custom.map((item, index) => (index === 0 ? { ...item, count: 99 } : item)), custom.map((item, index) => (index === 0 ? defaultSection("life") : item)), { key: "life", reason: "invalid" }],
+    ])("%s只影響該項並回報", async (_name, stored, expected, problem) => {
+      const { useCases, onInvalid } = setup({ sections: stored, navItems: customNav });
+      expect(await useCases.getHomepage()).toEqual({ sections: expected, navItems: customNav });
+      expect(onInvalid.mock.calls).toEqual([[{ part: "sections", ...problem }]]);
+    });
+
+    it("整份格式錯誤時只有該部分使用預設", async () => {
+      const { useCases, onInvalid } = setup({ sections: custom, navItems: "壞掉的資料" });
+      expect(await useCases.getHomepage()).toEqual({ sections: custom, navItems: DEFAULT_HOMEPAGE.navItems });
+      expect(onInvalid.mock.calls).toEqual([[{ part: "navItems", reason: "invalid" }]]);
+    });
+
+    it("先前版本保存的內容可轉成目前的格式並重新儲存", async () => {
+      const { useCases } = setup();
+      const upgraded = useCases.upgradeHomepage({ sections: custom.slice(1), navItems: customNav });
+      expect(homepageSchema.parse(upgraded)).toEqual(upgraded);
+      expect(upgraded.sections).toHaveLength(DEFAULT_HOMEPAGE.sections.length);
+    });
   });
 
   it("儲存調整後的順序、開關與文案", async () => {

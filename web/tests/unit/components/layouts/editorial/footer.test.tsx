@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorialFooter } from "@/components/editorial/footer";
+import { EditorialFooter } from "@/components/layouts/editorial/footer";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
