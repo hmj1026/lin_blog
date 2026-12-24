@@ -1,4 +1,4 @@
-import type { PostType } from "../../domain";
+import type { CategoryPurpose, PostType } from "../../domain";
 import { PostStatus, type Prisma } from "@prisma/client";
 import type { PostRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
@@ -130,16 +130,22 @@ function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postList
   };
 }
 
+/** 生活文章是屬於任一生活分類的文章；專業是其餘全部，含未分類。 */
+function purposeWhere(purpose?: CategoryPurpose): Prisma.PostWhereInput {
+  const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
+  if (purpose === "LIFE") return { categories: life };
+  if (purpose === "PROFESSIONAL") return { NOT: { categories: life } };
+  return {};
+}
+
 export const postRepositoryPrisma: PostRepository = {
   async listPublished(params) {
-    const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
     const posts = await prisma.post.findMany({
       where: {
         id: params?.ids && { in: params.ids },
         AND: [
           params?.categoryIds?.length ? { categories: { some: { id: { in: params.categoryIds }, deletedAt: null } } } : {},
-          params?.purpose === "LIFE" ? { categories: life } : {},
-          params?.purpose === "PROFESSIONAL" ? { NOT: { categories: life } } : {},
+          purposeWhere(params?.purpose),
         ],
         featured: params?.featured ?? undefined,
         ...publicPostWhere(new Date()),
@@ -164,6 +170,7 @@ export const postRepositoryPrisma: PostRepository = {
 
     const where = {
       ...publicPostWhere(new Date(), params.type),
+      AND: [purposeWhere(params.purpose)],
       categories: categorySlug ? { some: { slug: categorySlug } } : undefined,
       tags: tag
         ? {

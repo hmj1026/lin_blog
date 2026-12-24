@@ -41,6 +41,13 @@ export const postPath = (slug: string) => `/blog/${encodeURIComponent(slug)}` as
 /** 分類頁的站內路徑。 */
 export const categoryPath = (slug: string) => `/category/${encodeURIComponent(slug)}` as const;
 
+/** 生活文章總覽；給分類代稱時為單一生活分類。 */
+export const lifePath = (slug?: string) => (slug ? (`/life/${encodeURIComponent(slug)}` as const) : ("/life" as const));
+
+/** 分類的公開網址：生活分類在生活總覽底下。 */
+export const publicCategoryPath = (category: { slug: string; purpose?: string }) =>
+  category.purpose === "LIFE" ? lifePath(category.slug) : categoryPath(category.slug);
+
 /** 標籤頁的站內路徑。 */
 export const tagPath = (tag: string) => `/tag/${encodeURIComponent(tag)}` as const;
 

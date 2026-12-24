@@ -29,7 +29,8 @@ async function readFilters(searchParams: BlogPageProps["searchParams"]) {
   const requested = params?.category || undefined;
   const activeTag = params?.tag || undefined;
   const currentPage = Math.max(1, Number(params?.page) || 1);
-  const categories = await postsQueries.listActiveCategories({ visibleOnly: true });
+  // 生活文章改由 /life 瀏覽
+  const categories = await postsQueries.listActiveCategories({ purpose: "PROFESSIONAL" });
   const activeCategory = requested
     ? categories.find(({ slug }) => slug === requested) ?? categories.find(({ name }) => name === requested)
     : undefined;
@@ -57,6 +58,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
       pageSize: PAGE_SIZE,
       categorySlug: activeCategory?.slug,
       tag: activeTag,
+      purpose: "PROFESSIONAL",
     }),
   ]);
 

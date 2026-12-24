@@ -108,6 +108,7 @@ export const config = {
     "/blog/:slug",
     "/cases/:slug",
     "/category/:category",
+    "/life/:category",
     "/tag/:tag",
     { source: "/blog", has: [{ type: "query", key: "category" }] },
   ],

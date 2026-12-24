@@ -136,6 +136,8 @@ export interface PostRepository {
     pageSize: number;
     categorySlug?: string;
     tag?: string;
+    /** 與 `PublishedPostFilter.purpose` 相同的劃分。 */
+    purpose?: CategoryPurpose;
   }): Promise<PaginatedResult<PostListItemRecord>>;
   listForAdmin(params: AdminPostListParams): Promise<PaginatedResult<PostListItemRecord>>;
   countActive(): Promise<number>;

@@ -6,7 +6,7 @@ import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { Badge } from "@/components/ui/badge";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { categoryPath } from "@/lib/utils/url";
+import { publicCategoryPath } from "@/lib/utils/url";
 
 /** 經典版首頁；文案來自站點設定。 */
 export async function ClassicHome() {
@@ -127,7 +127,7 @@ export async function ClassicHome() {
           {categories.map((category) => (
             <Link
               key={category.id}
-              href={categoryPath(category.slug)}
+              href={publicCategoryPath(category)}
               className="group rounded-2xl border border-line bg-white p-6 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100"
             >
               <div className="flex items-center justify-between">

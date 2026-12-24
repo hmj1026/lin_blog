@@ -87,7 +87,7 @@ describe("舊代稱轉址", () => {
 
   it("matcher 涵蓋公開內容路徑，文章總覽僅在帶分類時比對", () => {
     expect(config.matcher).toEqual(expect.arrayContaining([
-      "/blog/:slug", "/cases/:slug", "/category/:category", "/tag/:tag",
+      "/blog/:slug", "/cases/:slug", "/category/:category", "/life/:category", "/tag/:tag",
       { source: "/blog", has: [{ type: "query", key: "category" }] },
     ]));
   });

@@ -1,5 +1,5 @@
 import { logger } from "@/lib/logger";
-import { contentPath, categoryPath, tagPath } from "@/lib/utils/url";
+import { contentPath, lifePath, publicCategoryPath, tagPath } from "@/lib/utils/url";
 import { isVisibleCategory, type CategoryPurpose } from "./category-purpose";
 import type { PostType } from "./post-type";
 
@@ -17,7 +17,7 @@ export type SlugRedirectSources = {
   livePostSlugs: string[];
 };
 
-type Section = "post" | "category" | "tag" | "blog";
+type Section = "post" | "category" | "life" | "tag" | "blog";
 /** 舊值對應目的網址；blog 以 `/blog?category=` 的值為鍵。 */
 export type SlugRedirects = Record<Section, ReadonlyMap<string, string>>;
 
@@ -27,7 +27,7 @@ export type SlugRedirects = Record<Section, ReadonlyMap<string, string>>;
  * 目前使用中的代稱優先；目的項目不可公開時不列入，避免透露目前代稱。
  */
 export function buildSlugRedirects({ history, posts, categories, tags, livePostSlugs }: SlugRedirectSources): SlugRedirects {
-  const table = { post: new Map<string, string>(), category: new Map<string, string>(), tag: new Map<string, string>(), blog: new Map<string, string>() };
+  const table: Record<Section, Map<string, string>> = { post: new Map(), category: new Map(), life: new Map(), tag: new Map(), blog: new Map() };
   const postById = new Map(posts.map((post) => [post.id, post]));
   const categoryById = new Map(categories.map((category) => [category.id, category]));
   const tagById = new Map(tags.map((tag) => [tag.id, tag]));
@@ -47,14 +47,31 @@ export function buildSlugRedirects({ history, posts, categories, tags, livePostS
     } else {
       const category = categoryById.get(resourceId);
       if (!category || !isVisibleCategory(category) || usedCategorySlugs.has(slug)) continue;
-      table.category.set(slug, categoryPath(category.slug));
-      if (!usedCategoryNames.has(slug)) table.blog.set(slug, `/blog?category=${encodeURIComponent(category.slug)}`);
+      const destination = publicCategoryPath(category);
+      table.category.set(slug, destination);
+      table.life.set(slug, destination);
+      if (!usedCategoryNames.has(slug)) {
+        table.blog.set(slug, category.purpose === "LIFE" ? destination : `/blog?category=${encodeURIComponent(category.slug)}`);
+      }
     }
   }
+  addLifeListings(table, categories);
   return table;
 }
 
-const SEGMENT_SECTIONS: Record<string, Section> = { blog: "post", cases: "post", category: "category", tag: "tag" };
+/** 生活分類只有 `/life/<分類>` 一個網址；`/blog` 也接受名稱，但其他分類的代稱與名稱優先。 */
+function addLifeListings(table: Record<"category" | "blog", Map<string, string>>, categories: SlugRedirectSources["categories"]) {
+  const others = categories.filter((category) => category.purpose !== "LIFE");
+  const taken = new Set([...categories.map(({ slug }) => slug), ...others.map(({ name }) => name)]);
+  for (const { slug, name, purpose } of categories) {
+    if (purpose !== "LIFE") continue;
+    table.category.set(slug, lifePath(slug));
+    table.blog.set(slug, lifePath(slug));
+    if (!taken.has(name)) table.blog.set(name, lifePath(slug));
+  }
+}
+
+const SEGMENT_SECTIONS: Record<string, Section> = { blog: "post", cases: "post", category: "category", life: "life", tag: "tag" };
 
 /** 網址中可能需要轉址的部分；其他路徑不需讀取對照表。 */
 export function toRedirectLookup(pathname: string, searchParams: URLSearchParams): { section: Section; key: string } | null {
