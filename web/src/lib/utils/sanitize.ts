@@ -1,3 +1,4 @@
+import { DomUtils, parseDocument } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
 
 export function sanitizePostHtml(html: string) {
@@ -43,38 +44,38 @@ export function sanitizePostHtml(html: string) {
  */
 export function stripDangerousCss(cssText: string): string {
   if (!cssText) return cssText;
+  // 移除的內容一律換成空白：直接刪除會把前後文字接成新的構造（例如結束標籤）。
+  // 順序不可調動：前面的步驟可能產生後面規則會匹配的空白，反過來排就要清理兩次才穩定
   return cssText
-    // 移除 CSS expression()（IE 遺留的可執行 CSS）
-    .replace(/expression\s*\(/gi, "/*blocked*/(")
-    // 移除的內容一律換成空白：直接刪除會把前後文字接成新的構造（例如結束標籤）
+    // 移除 @import（封鎖本地與遠端匯入）
+    .replace(/@import[^;]*;?/gi, " ")
+    // 移除 url() 內的 javascript:/vbscript:；兩段空白之間須隔著引號，否則會平方回溯
+    .replace(/url\(\s*(?:['"]\s*)?(?:javascript|vbscript):[^)]*(?:\)|$)/gi, "url()")
     // 移除 -moz-binding（XBL 綁定可執行腳本）
     .replace(/-moz-binding\s*:[^;}]*/gi, " ")
     // 移除 behavior:（含 -ms- 前綴；IE htc 行為）；以屬性名邊界錨定（含 } 收尾），避免誤刪 scroll-behavior
     .replace(/(^|[;{}\s])((?:-\w+-)?behavior)\s*:[^;}]*/gi, "$1 ")
-    // 移除 url() 內的 javascript:/vbscript:
-    .replace(/url\(\s*(['"]?)\s*(?:javascript|vbscript):[^)]*\1\s*\)/gi, "url()")
-    // 移除 @import（封鎖本地與遠端匯入）
-    .replace(/@import[^;]*;?/gi, " ");
-}
-
-/** 清理單一標籤的 style 屬性。 */
-function hardenStyleAttributes(tag: string): string {
-  return tag
-    .replace(/(\sstyle\s*=\s*")([^"]*)(")/gi, (_m, p, css, s) => `${p}${stripDangerousCss(css)}${s}`)
-    .replace(/(\sstyle\s*=\s*')([^']*)(')/gi, (_m, p, css, s) => `${p}${stripDangerousCss(css)}${s}`);
+    // 移除 CSS expression()（IE 遺留的可執行 CSS）
+    .replace(/expression\s*\(/gi, "/*blocked*/(");
 }
 
 /**
- * 只能用在 sanitize-html 的輸出：其中只有 `<style>` 內文未跳脫。
- * 逐一比對完整的樣式區塊或單一標籤，清理範圍不跨越標籤。
+ * 清理 `<style>` 內文。只能用在 sanitize-html 的輸出：其中只有這裡未跳脫。
+ *
+ * 邊界由解析器決定，不以字串比對；清理後的內文不含 `</`，因此無法提早結束元素。
  */
-function hardenEmbeddedCss(html: string): string {
-  return html.replace(
-    /(<style\b[^>]*>)([\s\S]*?)(<\/style>)|<[a-z][^>]*>/gi,
-    (tag: string, open?: string, css?: string, close?: string) => (
-      open === undefined ? hardenStyleAttributes(tag) : `${hardenStyleAttributes(open)}${stripDangerousCss(css!)}${close}`
-    ),
-  );
+function hardenStyleElements(html: string): string {
+  const document = parseDocument(html, { withStartIndices: true, withEndIndices: true });
+  let result = "";
+  let copiedTo = 0;
+  for (const style of DomUtils.getElementsByTagName("style", document)) {
+    if (!style.firstChild) continue;
+    const start = style.firstChild.startIndex!;
+    const end = style.lastChild!.endIndex! + 1;
+    result += html.slice(copiedTo, start) + stripDangerousCss(html.slice(start, end)).replace(/<\//g, "<\\/");
+    copiedTo = end;
+  }
+  return result + html.slice(copiedTo);
 }
 
 export function sanitizeRawPostHtml(html: string): string {
@@ -105,14 +106,22 @@ export function sanitizeRawPostHtml(html: string): string {
     allowedSchemesByTag: { img: ["http", "https", "data"] },
     allowedSchemesAppliedToAttributes: ["href", "src"],
     allowProtocolRelative: true,
-    // 保留 <style> 標籤內容：預設 nonTextTags 會丟棄 style 內文，這裡移除 style
-    nonTextTags: ["script", "textarea", "option", "noscript"],
-    // 明確承認允許 <style>（其 CSS 由 hardenEmbeddedCss 過濾，iframe sandbox 為第二道防線）
+    // 不允許的元素中，這些要連同整棵子樹丟棄：內容是原始文字或另一套解析規則。
+    // style 不列入，才能保留樣式內文。
+    nonTextTags: ["script", "textarea", "option", "noscript", "xmp", "svg", "math", "title", "noembed", "noframes", "plaintext", "iframe"],
+    // 明確承認允許 <style>（其 CSS 由 hardenStyleElements 過濾；iframe 的 sandbox 與 CSP 為第二道防線）
     allowVulnerableTags: true,
+    // 不重組 style 屬性：含註解時會被寫成無效宣告
+    parseStyleAttributes: false,
     transformTags: {
       a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+      // 清理解析後的屬性值，跳脫交給函式庫
+      "*": (tagName, attribs) => ({
+        tagName,
+        attribs: attribs.style ? { ...attribs, style: stripDangerousCss(attribs.style) } : attribs,
+      }),
     },
   });
-  return hardenEmbeddedCss(sanitized);
+  return hardenStyleElements(sanitized);
 }
 
