@@ -31,14 +31,14 @@ describe("編輯風頁首", () => {
   });
 
   it("依設定的名稱與順序列出已發布的頁面", async () => {
-    const [blog, about, cases, collaboration, contact] = DEFAULT_HOMEPAGE.navItems;
+    const [blog, about, cases, contact, collaboration] = DEFAULT_HOMEPAGE.navItems;
     vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue({
       ...DEFAULT_HOMEPAGE,
-      navItems: [contact, { ...about, label: "關於 Sing" }, blog, { ...cases, enabled: false }, collaboration],
+      navItems: [contact, { ...about, label: "關於 Sing" }, blog, { ...cases, enabled: false }, { ...collaboration, enabled: true }],
     });
     vi.mocked(getPublishedPages).mockResolvedValue({ ...published, collaboration: false });
     render(await EditorialHeader());
-    expect(navLabels()).toEqual(["聯絡我", "關於 Sing", "文章總覽"]);
+    expect(navLabels()).toEqual(["合作聯絡", "關於 Sing", "文章總覽"]);
   });
 
   it("文章總覽與關於我只由站點設定控制", async () => {

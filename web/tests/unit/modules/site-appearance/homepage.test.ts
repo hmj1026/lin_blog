@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSiteAppearanceUseCases } from "@/modules/site-appearance/application/use-cases";
-import { DEFAULT_HOMEPAGE, homepageSchema, type Homepage } from "@/modules/site-appearance/domain/homepage";
+import {
+  DEFAULT_HOMEPAGE, homepageDraftSchema, homepageSchema, parsePublishableHomepage, toRenderableHomepage, type Homepage,
+} from "@/modules/site-appearance/domain/homepage";
 
 /** 以記憶體保存首頁設定的假 repository。 */
 function setup(stored: { sections: unknown; navItems: unknown } | null = null) {
@@ -44,8 +46,8 @@ describe("首頁設定", () => {
       expect(sections.map(({ key }) => key)).toEqual(["hero", "life", "about", "latest", "featured", "topics"]);
       expect(sections.filter(({ key }) => key !== "topics" && key !== "hero")).toEqual(custom.filter(({ key }) => key !== "topics" && key !== "hero"));
       expect(sections.at(-1)).toEqual(defaultSection("topics"));
-      expect(navItems.map(({ key }) => key)).toEqual(["contact", "collaboration", "about", "cases", "blog"]);
-      expect(navItems[0].label).toBe("選單 contact");
+      expect(navItems.map(({ key }) => key)).toEqual(["collaboration", "contact", "about", "cases", "blog"]);
+      expect(navItems[0].label).toBe("選單 collaboration");
       expect(onInvalid).not.toHaveBeenCalled();
     });
 
@@ -88,6 +90,92 @@ describe("首頁設定", () => {
     const { repo, useCases } = setup();
     await useCases.updateHomepage(withSection("latest", { title: "", links: [] }));
     expect(repo.saveHomepage.mock.calls[0][0].sections.find((section) => section.key === "latest")).toMatchObject({ title: "", links: [] });
+  });
+
+  describe("眉標、貼紙、專用封面與排除精選", () => {
+    const postId = "c".padEnd(12, "x");
+    const override = { postId, image: "/api/files/abc", imageAlt: "封面說明" };
+    const added = ["sticker", "coverOverrides", "excludeFeatured"];
+    /** 移除本次新增的欄位，模擬舊版本保存的內容。 */
+    const legacy = DEFAULT_HOMEPAGE.sections.map((section) => ({
+      ...Object.fromEntries(Object.entries(section).filter(([field]) => !added.includes(field))), title: `舊 ${section.key}`,
+    }));
+
+    it("預設沒有貼紙與專用封面，並排除精選", () => {
+      for (const section of DEFAULT_HOMEPAGE.sections) {
+        expect(section).toMatchObject({ sticker: "", coverOverrides: [], excludeFeatured: true });
+      }
+    });
+
+    it("舊的首頁設定缺少新欄位時補上預設值，原有內容保留", async () => {
+      const { useCases, onInvalid } = setup({ sections: legacy, navItems: DEFAULT_HOMEPAGE.navItems });
+      const { sections } = await useCases.getHomepage();
+      expect(sections).toEqual(DEFAULT_HOMEPAGE.sections.map((section) => ({ ...section, title: `舊 ${section.key}` })));
+      expect(onInvalid).not.toHaveBeenCalled();
+    });
+
+    it("舊草稿缺少新欄位仍可通過草稿檢查與發布檢查", () => {
+      const content = { sections: legacy, navItems: DEFAULT_HOMEPAGE.navItems };
+      expect(homepageDraftSchema.parse(content).sections[0]).toMatchObject({ coverOverrides: [], excludeFeatured: true });
+      expect(parsePublishableHomepage(content as never).sections[0]).toMatchObject({ sticker: "", coverOverrides: [] });
+    });
+
+    it("預覽舊草稿時補齊新欄位", () => {
+      const rendered = toRenderableHomepage({ sections: legacy, navItems: DEFAULT_HOMEPAGE.navItems } as never);
+      expect(rendered.sections[0]).toMatchObject({ sticker: "", coverOverrides: [], excludeFeatured: true });
+    });
+
+    it("保存各區眉標、貼紙、專用封面與排除設定", async () => {
+      const { repo, useCases } = setup();
+      await useCases.updateHomepage(withSection("featured", { eyebrow: " 眉標 ", sticker: " 貼紙 ", coverOverrides: [override], excludeFeatured: false }));
+      expect(repo.saveHomepage.mock.calls[0][0].sections[1]).toMatchObject({
+        eyebrow: "眉標", sticker: "貼紙", coverOverrides: [override], excludeFeatured: false,
+      });
+    });
+
+    it.each([
+      ["缺少替代文字", { ...override, imageAlt: " " }],
+      ["站外圖片", { ...override, image: "https://example.com/a.png" }],
+      ["沒有圖片", { ...override, image: "" }],
+    ])("專用封面%s時不能儲存", async (_name, item) => {
+      const { repo, useCases } = setup();
+      await expect(useCases.updateHomepage(withSection("featured", { coverOverrides: [item] }))).rejects.toThrow();
+      expect(repo.saveHomepage).not.toHaveBeenCalled();
+    });
+
+    it("貼紙過長時不能儲存", async () => {
+      const { useCases } = setup();
+      await expect(useCases.updateHomepage(withSection("hero", { sticker: "字".repeat(41) }))).rejects.toThrow();
+    });
+
+    it("草稿可暫缺替代文字，發布時指出是哪一篇封面", () => {
+      const content = withSection("featured", { coverOverrides: [{ ...override, imageAlt: "" }] });
+      expect(homepageDraftSchema.parse(content).sections[1].coverOverrides).toHaveLength(1);
+      expect(() => parsePublishableHomepage(content)).toThrow("首頁區塊「編輯精選」專用封面 1 替代文字：請填寫替代文字");
+    });
+
+    it("預覽略過不是站內圖片的專用封面", () => {
+      const rendered = toRenderableHomepage(withSection("featured", {
+        coverOverrides: [override, { ...override, image: "https://example.com/a.png" }],
+      }));
+      expect(rendered.sections[1].coverOverrides).toEqual([override]);
+    });
+  });
+
+  it("新設定的導覽依序為文章總覽、關於我、實戰案例、合作聯絡，合作邀約預設不顯示", () => {
+    expect(DEFAULT_HOMEPAGE.navItems.filter((item) => item.enabled).map((item) => [item.key, item.label])).toEqual([
+      ["blog", "文章總覽"], ["about", "關於我"], ["cases", "實戰案例"], ["contact", "合作聯絡"],
+    ]);
+    expect(DEFAULT_HOMEPAGE.navItems.find((item) => item.key === "collaboration")?.enabled).toBe(false);
+  });
+
+  it("已儲存的導覽名稱與順序保持不變", async () => {
+    const navItems = [
+      { key: "contact", label: "聯絡我", enabled: true }, { key: "collaboration", label: "合作邀約", enabled: true },
+      { key: "cases", label: "案例", enabled: false }, { key: "about", label: "關於", enabled: true }, { key: "blog", label: "文章", enabled: true },
+    ];
+    const { useCases } = setup({ sections: DEFAULT_HOMEPAGE.sections, navItems });
+    expect((await useCases.getHomepage()).navItems).toEqual(navItems);
   });
 
   it.each([
