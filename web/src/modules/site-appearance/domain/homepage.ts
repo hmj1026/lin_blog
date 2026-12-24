@@ -38,7 +38,7 @@ function isSafeHref(href: string) {
 
 const copy = (max: number) => text.trim().max(max, `最多 ${max} 個字`);
 
-const homeSectionSchema = z.object({
+export const homeSectionSchema = z.object({
   key: z.enum(HOME_SECTION_KEYS, "未知的首頁區塊"),
   enabled: flag,
   eyebrow: copy(60),
@@ -55,15 +55,15 @@ const homeSectionSchema = z.object({
   postIds: z.array(cuid).max(3, "編輯精選最多三篇"),
 });
 
-const navItemSchema = z.object({ key: z.enum(NAV_ITEM_KEYS, "未知的導覽項目"), label: copy(20), enabled: flag });
+export const navItemSchema = z.object({ key: z.enum(NAV_ITEM_KEYS, "未知的導覽項目"), label: copy(20), enabled: flag });
 
 /** 每個內建項目必須剛好出現一次，陣列順序即顯示順序。 */
 function eachOnce(keys: readonly string[]) {
   return (items: { key: string }[]) => items.length === keys.length && new Set(items.map((item) => item.key)).size === keys.length;
 }
 
-export const homeSectionsSchema = z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次");
-export const navItemsSchema = z.array(navItemSchema).refine(eachOnce(NAV_ITEM_KEYS), "每個導覽項目必須剛好出現一次");
+const homeSectionsSchema = z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次");
+const navItemsSchema = z.array(navItemSchema).refine(eachOnce(NAV_ITEM_KEYS), "每個導覽項目必須剛好出現一次");
 export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema }).strict();
 
 export type HomeSection = z.infer<typeof homeSectionSchema>;

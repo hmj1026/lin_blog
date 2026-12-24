@@ -22,12 +22,14 @@ type Handler = {
   current: (id: string) => Promise<object | undefined>;
   /** 走該模組既有的更新流程，驗證與保護規則照常生效。 */
   update: (id: string, payload: never, revision: RevisionContext) => Promise<unknown>;
+  /** 把先前版本保存的內容轉成目前的格式。 */
+  upgrade?: (snapshot: Snapshot) => object;
 };
 
 const settings = { permission: "settings:manage", affectsPublic: true };
 
 const HANDLERS: Record<RevisionResource, Handler> = {
-  homepage: { ...settings, audit: "site-appearance", current: () => siteAppearanceUseCases.getHomepage(), update: (_id, data, by) => siteAppearanceUseCases.updateHomepage(data, by) },
+  homepage: { ...settings, audit: "site-appearance", current: () => siteAppearanceUseCases.getHomepage(), update: (_id, data, by) => siteAppearanceUseCases.updateHomepage(data, by), upgrade: siteAppearanceUseCases.upgradeHomepage },
   "site-settings": { ...settings, audit: "site-settings", current: () => siteSettingsUseCases.getOrCreateDefault(), update: (_id, data, by) => siteSettingsUseCases.updateDefault(data, by) },
   about: { ...settings, audit: "site-settings", current: () => siteSettingsUseCases.getOrCreateDefault(), update: (_id, data, by) => siteSettingsUseCases.updateAboutContent(data, by) },
   collaboration: { ...settings, audit: "site-page", current: () => sitePagesUseCases.getCollaboration(), update: (_id, data, by) => sitePagesUseCases.updateCollaboration(data, by) },
@@ -69,7 +71,7 @@ async function loadRevision(resource: RevisionResource, id: string, revisionId: 
   if (!revision) throw notFoundError("變更紀錄不存在，可能已超過保留上限");
   if (revision.kind === "MERGE") throw badRequest("合併紀錄請在垃圾桶撤銷");
   // 只採用目前允許的欄位；日後移除的欄位不會被寫回
-  return { ...revision, snapshot: toSnapshot(resource, revision.snapshot) };
+  return { ...revision, snapshot: toSnapshot(resource, HANDLERS[resource].upgrade?.(revision.snapshot) ?? revision.snapshot) };
 }
 
 /** 識別碼對應的名稱，讓畫面不直接顯示內部代碼。 */
