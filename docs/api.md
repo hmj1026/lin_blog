@@ -228,15 +228,16 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | POST | `/api/contact` | body `{submissionId,name,email,typeId,message,consent,captchaToken}`；`submissionId` 由瀏覽器產生（16–64 字元英數與連字號），重送回成功且不新增。上限：稱呼 100、Email 254、內容 5000 字 | Public（限流 + CAPTCHA） |
 | GET | `/api/admin/inquiries` | query `status`、`type`、`deleted=1`、`page`；每頁 20 筆，只回傳遮蔽後的 Email，不含內容與備註 | `inquiries:manage` |
 | GET | `/api/admin/inquiries/[id]` | 詳情，含完整 Email、內容與內部備註 | `inquiries:manage` |
-| PATCH | `/api/admin/inquiries/[id]` | `{status?,note?}`（狀態 `UNREAD`、`READ`、`REPLIED`、`CLOSED`、`ARCHIVED`），或 `{restore:true}` | `inquiries:manage` |
+| PATCH | `/api/admin/inquiries/[id]` | `{status?,note?,updatedAt}`（只送有變動的欄位；狀態 `UNREAD`、`READ`、`REPLIED`、`CLOSED`、`ARCHIVED`）、`{markRead:true,updatedAt}`（限目前未讀），或 `{restore:true}`。`updatedAt` 取自詳情，版本不符回 409 | `inquiries:manage` |
 | DELETE | `/api/admin/inquiries/[id]` | 軟刪除；封存的資料回 409 | `inquiries:manage` |
-| POST | `/api/admin/inquiries/[id]/notify` | 重寄管理通知；通知未啟用回 400 | `inquiries:manage` |
-| GET | `/api/admin/inquiries/export` | query `status`、`type`；串流 CSV。先寫入稽核紀錄，失敗時回 500 且不輸出 | `inquiries:manage` 與 `exports:download` |
+| POST | `/api/admin/inquiries/[id]/notify` | 重寄管理通知；通知未啟用回 400，60 秒內重複寄送回 429 | `inquiries:manage` |
+| GET | `/api/admin/inquiries/export` | query `status`、`type`；串流 CSV（台北時間）。先寫入稽核紀錄，失敗時回 500 且不輸出；`type` 格式不符回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `inquiries:manage` 與 `exports:download` |
 | PUT | `/api/admin/inquiries/settings` | partial：`showContact`、`contactTitle`、`contactDesc`、`showContactForm`、`contactSuccessMessage`、`inquiryNotifyEnabled`、`inquiryNotifyEmail` | `settings:manage` |
 | GET/POST/PUT | `/api/admin/inquiry-types` | 清單（含已刪除）、新增 `{name,slug,hint,enabled}`、以 `{ids}` 重新排序 | `settings:manage` |
 | PUT/DELETE/PATCH | `/api/admin/inquiry-types/[id]` | 更新、軟刪除、`{restore:true}` 還原；網址參數重複回 409 | `settings:manage` |
 
-`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。
+`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用、`413` 內容超過 64KB、`415` 不是 `application/json`、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。
+合作聯絡與邀約類型的後台寫入另需同源 `Origin`，不符回 403。
 管理通知信箱不出現在 `/api/site-settings`。到期（收件滿 180 天）的聯絡在所有後台端點視為不存在。
 
 ---

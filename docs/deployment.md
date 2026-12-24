@@ -229,7 +229,9 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 
 ### 合作聯絡上線步驟
 
-部署後表單與通知都是關閉的，`/contact` 畫面維持原樣。`inquiries:manage`、`exports:download` 與三個預設邀約類型由 `migrate deploy` 佈建，不需重跑 `init-admin.js`。
+部署後表單與通知都是關閉的。`/contact` 版面維持原樣，但沒有自訂標題時，預設標題由「聯絡我」變成「合作聯絡」。`inquiries:manage`、`exports:download` 與三個預設邀約類型由 `migrate deploy` 佈建，不需重跑 `init-admin.js`。
+
+後台合作聯絡的寫入操作會檢查瀏覽器的 `Origin` 是否等於 `NEXT_PUBLIC_SITE_URL`，請由該網址登入後台。
 
 開啟表單前逐項確認：
 
@@ -243,7 +245,7 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 - 管理通知信箱在「站點設定」，通知開關在「合作聯絡 → 表單設定」。
 - `docker-compose.yml` 有新增 `CONTACT_*` 環境變數，部署前先同步該檔。
 
-發生問題時關閉表單開關即可，已收到的資料仍可在後台處理。
+發生問題時關閉表單開關即可，已收到的資料仍可在後台處理。**優先用這個方式回退**：舊版程式沒有到期清除工作，退版期間已收到的聯絡資料超過 180 天也不會刪除。若非退版不可，退版期間須另行追蹤到期資料，並儘快升回。
 
 ## 🚀 完整部署步驟
 

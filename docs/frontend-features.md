@@ -121,4 +121,5 @@
    - Google 相關服務（GA4、GTM）是透過 Next.js 官方推薦的 `@next/third-parties/google` 套件進行最佳化載入。
    - Meta Pixel 是透過 `next/script` 元件，以 `strategy="afterInteractive"` 策略載入，確保前台首頁渲染優先，避免阻塞初始 Bundle。
    - `/newsletter/confirm` 與 `/newsletter/manage` 的網址會帶有訂閱憑證，直接開啟時不載入 GA、GTM 與 Meta Pixel，因此沒有流量統計。若從其他頁面以站內連結進入，先前載入的腳本仍在執行；憑證由 `useNewsletterFragmentToken` 在第三方監聽器讀取前移除。
+   - 後台（`/admin` 全部）與合作聯絡頁（`/contact`）含個資，直接開啟時同樣不載入。限制相同：從其他公開頁以站內換頁進入時，先前載入的腳本仍在執行。站內的文章瀏覽統計不受影響。
 
