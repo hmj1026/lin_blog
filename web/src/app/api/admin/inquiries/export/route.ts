@@ -31,7 +31,9 @@ export async function GET(request: Request) {
     const type = params.get("type");
     // 不能把格式不符的條件當成未篩選，否則匯出範圍比預期大
     if (type && !TYPE_ID.test(type)) return jsonError("邀約類型參數不正確", 400);
-    const filter = toInquiryFilter({ status: params.get("status"), typeId: type });
+    const status = params.get("status");
+    const filter = toInquiryFilter({ status, typeId: type });
+    if (status && !filter.status) return jsonError("狀態參數不正確", 400);
     const recorded = await recordAuditEventSafely({
       action: "inquiry.exported", resourceType: "contact-inquiry", resourceId: "export",
       summary: {

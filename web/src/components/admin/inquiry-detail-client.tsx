@@ -45,6 +45,18 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
   const [confirming, setConfirming] = useState<"delete" | "resend" | null>(null);
   const unsaved = useUnsavedChanges(!inquiry.deleted && (status !== saved.status || note !== saved.note));
 
+  // 刪除狀態改變（還原後重新讀取）時，欄位一律改用新讀到的資料
+  const [wasDeleted, setWasDeleted] = useState(inquiry.deleted);
+  if (wasDeleted !== inquiry.deleted) {
+    const next = { status: inquiry.status, note: inquiry.note ?? "" };
+    setWasDeleted(inquiry.deleted);
+    setSaved(next);
+    setStatus(next.status);
+    setNote(next.note);
+    setNotifyStatus(inquiry.notifyStatus);
+    setUpdatedAt(inquiry.updatedAt);
+  }
+
   /** 成功時回傳資料並重新讀取伺服器內容；失敗時保留輸入。 */
   async function call<T>(method: string, body: unknown, success: string, path = ""): Promise<T | undefined> {
     setBusy(true);

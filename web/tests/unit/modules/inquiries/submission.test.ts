@@ -115,14 +115,16 @@ describe("合作聯絡送出", () => {
     expect(await submission.submit(input)).toMatchObject({ status: "rate-limited" });
   });
 
-  it("人機驗證期間類型被停用時不寫入", async () => {
-    const types = memoryTypes();
+  /** 在人機驗證期間執行一段後台變更。 */
+  async function submitWhileChanging(change: (deps: { types: ReturnType<typeof memoryTypes>; settings: ReturnType<typeof memorySettings> }) => unknown) {
+    const types = memoryTypes([typeRecord(), typeRecord({ id: "type-2", slug: "lecture" })]);
+    const settings = memorySettings();
     const inquiries = memoryInquiries();
     const submission = createInquirySubmission({
-      inquiries: inquiries.repo, types: types.repo, settings: memorySettings().repo,
+      inquiries: inquiries.repo, types: types.repo, settings: settings.repo,
       captcha: () => ({
         verify: async () => {
-          types.rows.get("type-project")!.enabled = false;
+          await change({ types, settings });
           return { ok: true };
         },
       }),
@@ -130,9 +132,21 @@ describe("合作聯絡送出", () => {
       rateLimiter: () => ({ check: async () => ({ allowed: true }) }),
       now: () => NOW,
     });
+    return { result: await submission.submit(input), rows: inquiries.rows };
+  }
 
-    expect(await submission.submit(input)).toEqual({ status: "type-unavailable" });
-    expect(inquiries.rows.size).toBe(0);
+  it("人機驗證期間類型被停用時不寫入", async () => {
+    const { result, rows } = await submitWhileChanging(({ types }) => { types.rows.get("type-project")!.enabled = false; });
+
+    expect(result).toEqual({ status: "type-unavailable" });
+    expect(rows.size).toBe(0);
+  });
+
+  it.each([{ showContactForm: false }, { showContact: false }])("人機驗證期間表單被關閉（%j）時不收件", async (closed) => {
+    const { result, rows } = await submitWhileChanging(({ settings }) => settings.repo.update(closed));
+
+    expect(result).toEqual({ status: "unavailable" });
+    expect(rows.size).toBe(0);
   });
 
   it("所選類型已停用時不保存", async () => {

@@ -342,6 +342,17 @@ describe("匯出的來源與篩選檢查", () => {
     expect(state.audit).not.toHaveBeenCalled();
   });
 
+  it.each(["unread", "DELETED", "UNREAD "])("不認得的狀態 %j 回 400，不可退回匯出全部", async (status) => {
+    const response = await exportWith(`?status=${encodeURIComponent(status)}`, {});
+
+    expect(response.status).toBe(400);
+    expect(state.audit).not.toHaveBeenCalled();
+  });
+
+  it("空白狀態視為未篩選", async () => {
+    expect((await exportWith("?status=", {})).status).toBe(200);
+  });
+
   it("匯出內容的時間使用台北時間", async () => {
     vi.stubEnv("TZ", "UTC");
     setup([inquiryRecord({ createdAt: new Date("2026-12-24T16:30:00.000Z") })]);
@@ -362,5 +373,17 @@ describe("合作聯絡設定部分寫入", () => {
 
     expect(response.status).toBe(500);
     expect(state.revalidate).toHaveBeenCalled();
+    expect(state.audit).toHaveBeenCalledWith(expect.objectContaining({
+      action: "inquiry.settings_updated", summary: { changedFields: ["showContactForm"] },
+    }));
+  });
+
+  it("什麼都沒寫入時不留稽核", async () => {
+    state.permissions = TYPES;
+    state.updateSite.mockRejectedValueOnce(new Error("down"));
+
+    expect((await settingsRoute(request("/x", "PUT", { contactTitle: "來信" }))).status).toBe(500);
+    expect(state.audit).not.toHaveBeenCalled();
+    expect(state.revalidate).not.toHaveBeenCalled();
   });
 });

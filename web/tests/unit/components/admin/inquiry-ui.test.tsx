@@ -196,6 +196,24 @@ describe("聯絡詳情", () => {
     expect(screen.queryByRole("button", { name: "重寄通知" })).toBeNull();
   });
 
+  it("還原後欄位改用重新讀取的資料，下次儲存使用新版本", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async () => ok({ updatedAt: "v2" }));
+    const { rerender } = render(<InquiryDetailClient inquiry={{ ...detail, deleted: true }} notificationActive />);
+    await user.click(screen.getByRole("button", { name: "還原" }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+
+    // router.refresh 帶回的新資料：刪除期間另一人改過狀態、備註與通知結果
+    rerender(<InquiryDetailClient inquiry={{ ...detail, status: "CLOSED", note: "別人的備註", notifyStatus: "SENT", updatedAt: "v3" }} notificationActive />);
+
+    expect(screen.getByLabelText("處理狀態")).toHaveValue("CLOSED");
+    expect(screen.getByLabelText("內部備註")).toHaveValue("別人的備註");
+    expect(screen.getByText("通知已寄出")).toBeVisible();
+    await user.type(screen.getByLabelText("內部備註"), "！");
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    expect(sent(1)[2]).toEqual({ note: "別人的備註！", updatedAt: "v3" });
+  });
+
   it("已刪除的資料只能還原", async () => {
     const user = userEvent.setup();
     render(<InquiryDetailClient inquiry={{ ...detail, deleted: true }} notificationActive />);

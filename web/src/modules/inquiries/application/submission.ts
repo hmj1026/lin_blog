@@ -94,8 +94,10 @@ export function createInquirySubmission(deps: Dependencies) {
         return { status: "captcha-failed", reason: verified.reason };
       }
 
-      // 驗證需要對外呼叫，期間類型可能被停用或改名
-      const type = findType((await availability()).types);
+      // 驗證需要對外呼叫，期間表單可能被關閉，類型可能被停用或改名
+      const latest = await availability();
+      if (!latest.available) return { status: "unavailable" };
+      const type = findType(latest.types);
       if (!type) return { status: "type-unavailable" };
 
       const createdAt = deps.now();

@@ -25,24 +25,26 @@ export async function PUT(request: Request) {
       Object.entries({ showContact, contactTitle, contactDesc }).filter(([, value]) => value !== undefined)
     ));
 
-    // 表單設定先寫：驗證失敗時兩邊都不變。兩邊是各自的寫入，任一成功就要清除公開快取
-    let written = false;
+    // 表單設定先寫：驗證失敗時兩邊都不變。兩邊是各自的寫入，已寫入的部分一定清快取並稽核
+    const written: string[] = [];
     try {
       if (Object.keys(formSettings).length > 0) {
         await inquirySettings.update(formSettings);
-        written = true;
+        written.push(...changedFieldNames(formSettings));
       }
       if (Object.keys(page).length > 0) {
         await siteSettingsUseCases.updateDefault(page, await revisionContext());
-        written = true;
+        written.push(...changedFieldNames(page));
       }
     } finally {
-      if (written) revalidatePublicContent("inquiry.settings_updated");
+      if (written.length > 0) {
+        revalidatePublicContent("inquiry.settings_updated");
+        await recordAuditEventSafely({
+          action: "inquiry.settings_updated", resourceType: "site-settings", resourceId: "default",
+          summary: { changedFields: written },
+        });
+      }
     }
-    await recordAuditEventSafely({
-      action: "inquiry.settings_updated", resourceType: "site-settings", resourceId: "default",
-      summary: { changedFields: changedFieldNames(body) },
-    });
     return jsonOk(await inquirySettings.get());
   });
 }
