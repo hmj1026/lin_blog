@@ -57,9 +57,11 @@ describe("API: /api/site-settings", () => {
       vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
         ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);
       const response = await PUT(new Request("http://localhost/api/site-settings", {
-        method: "PUT", headers: { origin: "http://localhost" }, body: JSON.stringify({ [field]: "文案" }),
+        method: "PUT", body: JSON.stringify({ [field]: "文案" }),
       }));
       expect(response.status).toBe(403);
+      // 同源通過，拒絕來自訂閱設定權限
+      expect((await response.json()).message).toBe("Forbidden");
       expect(siteSettingsUseCases.updateDefault).not.toHaveBeenCalled();
     });
 
@@ -67,9 +69,10 @@ describe("API: /api/site-settings", () => {
       vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
         ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);
       const response = await PUT(new Request("http://localhost/api/site-settings", {
-        method: "PUT", headers: { origin: "http://localhost" }, body: JSON.stringify({ showNewsletter: true }),
+        method: "PUT", body: JSON.stringify({ showNewsletter: true }),
       }));
       expect(response.status).toBe(403);
+      expect((await response.json()).message).toBe("Forbidden");
       expect(siteSettingsUseCases.updateDefault).not.toHaveBeenCalled();
     });
 
