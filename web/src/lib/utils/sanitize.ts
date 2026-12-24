@@ -46,24 +46,35 @@ export function stripDangerousCss(cssText: string): string {
   return cssText
     // 移除 CSS expression()（IE 遺留的可執行 CSS）
     .replace(/expression\s*\(/gi, "/*blocked*/(")
+    // 移除的內容一律換成空白：直接刪除會把前後文字接成新的構造（例如結束標籤）
     // 移除 -moz-binding（XBL 綁定可執行腳本）
-    .replace(/-moz-binding\s*:[^;}]*/gi, "")
+    .replace(/-moz-binding\s*:[^;}]*/gi, " ")
     // 移除 behavior:（含 -ms- 前綴；IE htc 行為）；以屬性名邊界錨定（含 } 收尾），避免誤刪 scroll-behavior
-    .replace(/(^|[;{}\s])((?:-\w+-)?behavior)\s*:[^;}]*/gi, "$1")
+    .replace(/(^|[;{}\s])((?:-\w+-)?behavior)\s*:[^;}]*/gi, "$1 ")
     // 移除 url() 內的 javascript:/vbscript:
     .replace(/url\(\s*(['"]?)\s*(?:javascript|vbscript):[^)]*\1\s*\)/gi, "url()")
     // 移除 @import（封鎖本地與遠端匯入）
-    .replace(/@import[^;]*;?/gi, "");
+    .replace(/@import[^;]*;?/gi, " ");
 }
 
-function hardenEmbeddedCss(html: string): string {
-  return html
-    // <style>...</style> 區塊內容
-    .replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (_m, open, css, close) => `${open}${stripDangerousCss(css)}${close}`)
-    // style="..." 屬性值
+/** 清理單一標籤的 style 屬性。 */
+function hardenStyleAttributes(tag: string): string {
+  return tag
     .replace(/(\sstyle\s*=\s*")([^"]*)(")/gi, (_m, p, css, s) => `${p}${stripDangerousCss(css)}${s}`)
-    // style='...' 屬性值
     .replace(/(\sstyle\s*=\s*')([^']*)(')/gi, (_m, p, css, s) => `${p}${stripDangerousCss(css)}${s}`);
+}
+
+/**
+ * 只能用在 sanitize-html 的輸出：其中只有 `<style>` 內文未跳脫。
+ * 逐一比對完整的樣式區塊或單一標籤，清理範圍不跨越標籤。
+ */
+function hardenEmbeddedCss(html: string): string {
+  return html.replace(
+    /(<style\b[^>]*>)([\s\S]*?)(<\/style>)|<[a-z][^>]*>/gi,
+    (tag: string, open?: string, css?: string, close?: string) => (
+      open === undefined ? hardenStyleAttributes(tag) : `${hardenStyleAttributes(open)}${stripDangerousCss(css!)}${close}`
+    ),
+  );
 }
 
 export function sanitizeRawPostHtml(html: string): string {
