@@ -39,7 +39,7 @@ export function NewsletterTestClient({ initialStatus, canSend }: { initialStatus
     } finally { setBusy(false); }
   }
 
-  return <section aria-label="管理者寄信測試" className="space-y-4 rounded-2xl border border-line bg-white p-5 dark:bg-base-100">
+  return <section aria-label="管理者寄信測試" className="space-y-4 admin-card p-5">
     <h2 className="text-lg font-semibold text-primary">管理者寄信測試</h2>
     {status ? <>
       <p>寄信設定：{status.missingKeys.length ? `缺少或無效：${status.missingKeys.join("、")}` : "設定齊備"}；{status.emailEnabled ? "寄信已開啟" : "寄信已關閉"}</p>

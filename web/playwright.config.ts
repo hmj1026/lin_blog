@@ -25,6 +25,7 @@ const AUTHED_SPECS = [
   "admin-post-editor-layout.spec.ts",
   "admin-raw-media.spec.ts",
   "admin-subscribers.spec.ts",
+  "admin-visual.spec.ts",
 ];
 
 export default defineConfig({

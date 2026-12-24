@@ -191,6 +191,13 @@ describe("AdminPostForm", () => {
       expect(await screen.findByText("Earlier title")).toBeInTheDocument();
     });
 
+    it("沒有版本時說明目前沒有紀錄", async () => {
+      fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) });
+      renderDraft();
+      await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+      expect(await screen.findByText("目前沒有版本紀錄")).toBeInTheDocument();
+    });
+
     it("連續三次暫時性失敗後暫停自動儲存，不再無限重試", async () => {
       vi.useFakeTimers();
       fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({ success: false, message: "伺服器錯誤" }) });

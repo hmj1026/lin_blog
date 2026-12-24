@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
+import { useSavedRows } from "@/components/admin/use-saved-rows";
+import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
 import { PERMISSION_DEPENDENCIES, permissionDependencyViolations } from "@/modules/security-admin/client";
@@ -86,15 +89,25 @@ export function RoleAdminClient({
 }) {
   const [roles, setRoles] = useState<RoleRow[]>(initialRoles);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<RoleRow | null>(null);
+
+  const savedRows = useSavedRows(initialRoles, (role) => JSON.stringify([role.key, role.name, role.permissionKeys.toSorted()]));
+  const unsaved = useUnsavedChanges(roles.some(savedRows.isChanged));
+
+  /** 還原單一角色為上次儲存的內容。 */
+  function discard(role: RoleRow) {
+    const original = savedRows.original(role.id);
+    if (original) setRoles((previous) => previous.map((item) => item.id === role.id
+      ? { ...item, key: original.key, name: original.name, permissionKeys: original.permissionKeys } : item));
+  }
 
   const sorted = useMemo(() => roles.toSorted((a, b) => a.name.localeCompare(b.name, "zh-Hant")), [roles]);
   const permissionGroups = useMemo(() => groupPermissions(permissions), [permissions]);
 
   async function create(template?: RoleRow) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const res = await fetch("/api/roles", {
         method: "POST",
@@ -106,9 +119,10 @@ export function RoleAdminClient({
       const json = await parseApiResponse<RoleRow>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
       setRoles((prev) => [{ ...json.data, activeUserCount: 0 }, ...prev]);
-      setMessage("已新增");
+      savedRows.markSaved({ ...json.data, activeUserCount: 0 });
+      setFeedback({ tone: "success", message: "已新增" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "新增失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
     } finally {
       setSaving(false);
     }
@@ -116,7 +130,7 @@ export function RoleAdminClient({
 
   async function save(role: RoleRow) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       if (!role.key.trim() || !role.name.trim()) throw new Error("請填寫角色 key 與名稱");
       const res = await fetch(`/api/roles/${role.id}`, {
@@ -131,9 +145,10 @@ export function RoleAdminClient({
       const json = await parseApiResponse<RoleRow>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "儲存失敗"));
       setRoles((prev) => prev.map((r) => (r.id === role.id ? { ...json.data, activeUserCount: role.activeUserCount } : r)));
-      setMessage("已儲存");
+      savedRows.markSaved({ ...json.data, activeUserCount: role.activeUserCount });
+      setFeedback({ tone: "success", message: `已儲存「${json.data.name}」` });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "儲存失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
     } finally {
       setSaving(false);
     }
@@ -141,15 +156,15 @@ export function RoleAdminClient({
 
   async function remove(id: string) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/roles/${id}`, { method: "DELETE" });
       const json = await parseApiResponse<{ ok: boolean }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "刪除失敗"));
       setRoles((prev) => prev.filter((r) => r.id !== id));
-      setMessage("已刪除");
+      setFeedback({ tone: "success", message: "已刪除" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "刪除失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
     } finally {
       setSaving(false);
       setPendingDelete(null);
@@ -157,9 +172,9 @@ export function RoleAdminClient({
   }
 
   return (
-    <div className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-card">
-      <div className="flex items-center justify-between">
-        <div className="text-sm text-base-300">變更權限後，使用者需重新登入才會更新 session。</div>
+    <div className="space-y-6 admin-card p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm text-base-300">變更權限後，受影響的使用者下一次操作就會套用，不需重新登入。</div>
         <Button type="button" onClick={() => create()} disabled={saving}>
           新增角色
         </Button>
@@ -170,7 +185,7 @@ export function RoleAdminClient({
           const dependencyIssues = permissionDependencyIssues(role, permissions);
           const capabilityNames = permissions.filter((permission) => role.permissionKeys.includes(permission.key)).map((permission) => permission.name);
           return (
-          <div key={role.id} className="rounded-2xl border border-line bg-base-50 p-4 space-y-4">
+          <div key={role.id} role="group" aria-label={`角色 ${savedRows.original(role.id)?.name ?? role.name}`} className="space-y-4 rounded-lg border border-line bg-base-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-base-300">
               <span>{role.activeUserCount} 位啟用使用者</span>
               <Button type="button" size="sm" variant="secondary" disabled={saving} aria-label={`以 ${role.name} 為範本新增`} onClick={() => create(role)}>
@@ -182,7 +197,8 @@ export function RoleAdminClient({
               <label className="grid gap-2">
                 <span className="text-sm font-semibold text-primary">名稱</span>
                 <input
-                  className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+                  className="admin-input"
+                  disabled={saving}
                   value={role.name}
                   onChange={(e) =>
                     setRoles((prev) => prev.map((r) => (r.id === role.id ? { ...r, name: e.target.value } : r)))
@@ -192,7 +208,8 @@ export function RoleAdminClient({
               <label className="grid gap-2">
                 <span className="text-sm font-semibold text-primary">Key</span>
                 <input
-                  className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+                  className="admin-input"
+                  disabled={saving}
                   value={role.key}
                   onChange={(e) =>
                     setRoles((prev) => prev.map((r) => (r.id === role.id ? { ...r, key: e.target.value } : r)))
@@ -200,9 +217,10 @@ export function RoleAdminClient({
                 />
               </label>
               <div className="flex items-end justify-end gap-2">
-                <Button type="button" size="sm" variant="secondary" disabled={saving || dependencyIssues.length > 0} onClick={() => save(role)}>
+                <Button type="button" size="sm" variant="primary" disabled={saving || dependencyIssues.length > 0} onClick={() => save(role)}>
                   儲存
                 </Button>
+                {savedRows.isChanged(role) ? <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${savedRows.original(role.id)?.name}`} onClick={() => unsaved.requestDiscard(() => discard(role))}>取消</Button> : null}
                 <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => setPendingDelete(role)}>
                   刪除
                 </Button>
@@ -210,7 +228,7 @@ export function RoleAdminClient({
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              {permissionGroups.map((group) => <fieldset key={group.name} className="space-y-2 rounded-xl border border-line bg-white p-3">
+              {permissionGroups.map((group) => <fieldset key={group.name} className="space-y-2 rounded-lg border border-line bg-surface p-3">
                 <legend className="px-1 text-sm font-semibold text-primary">{group.name}</legend>
                 {group.permissions.map((p) => {
                 const checked = role.permissionKeys.includes(p.key);
@@ -218,6 +236,7 @@ export function RoleAdminClient({
                   <label key={p.key} className="flex items-center gap-3 text-sm text-primary">
                     <input
                       type="checkbox"
+                      disabled={saving}
                       className="h-4 w-4 accent-primary"
                       checked={checked}
                       onChange={(e) =>
@@ -238,14 +257,15 @@ export function RoleAdminClient({
               })}
               </fieldset>)}
             </div>
-            {dependencyIssues.length > 0 ? <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{dependencyIssues.join("；")}</div> : null}
+            {dependencyIssues.length > 0 ? <div role="alert" className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning">{dependencyIssues.join("；")}</div> : null}
           </div>
         );})}
         {sorted.length === 0 && <div className="text-sm text-base-300">尚無角色</div>}
       </div>
 
-      <div className="text-sm text-base-300">{message}</div>
+      {feedback ? <AdminFeedback {...feedback} /> : null}
 
+      {unsaved.dialog}
       <ConfirmationDialog
         open={pendingDelete !== null}
         title="確認刪除角色"

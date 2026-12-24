@@ -85,7 +85,7 @@ export function SettingsPanel({
       <div className="grid gap-4">
         <Field label="類型" htmlFor="post-type">
           <select id="post-type" value={type} onChange={event => onTypeChange(event.target.value as PostType)}
-            className="rounded-xl border border-control px-3 py-2" aria-describedby="post-type-description">
+            className="admin-input" aria-describedby="post-type-description">
             <option value="ARTICLE">文章</option>
             <option value="CASE">實戰案例</option>
           </select>
@@ -123,7 +123,7 @@ export function SettingsPanel({
               id="post-published-at"
               aria-invalid={publishedAtError ? true : undefined}
               aria-describedby={publishedAtError ? "post-published-at-error" : undefined}
-              className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+              className="w-full admin-input"
               value={publishedAt}
               onChange={(e) => onPublishedAtChange(e.target.value)}
             />
@@ -151,7 +151,7 @@ export function SettingsPanel({
         <Field label="閱讀時間（可空）" htmlFor="post-reading-time">
           <input
             id="post-reading-time"
-            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+            className="w-full admin-input"
             value={readingTime}
             onChange={(e) => onReadingTimeChange(e.target.value)}
             placeholder="例如：8 分鐘"
@@ -187,7 +187,7 @@ export function SettingsPanel({
         <Field label="SEO 標題" htmlFor="seo-title">
           <input
             id="seo-title"
-            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+            className="w-full admin-input"
             value={seoTitle}
             onChange={(e) => onSeoTitleChange(e.target.value)}
             placeholder="自訂搜尋引擎標題（留空使用文章標題）"
@@ -197,7 +197,7 @@ export function SettingsPanel({
         <Field label="SEO 描述" htmlFor="seo-description">
           <textarea
             id="seo-description"
-            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+            className="w-full admin-input"
             rows={2}
             value={seoDescription}
             onChange={(e) => onSeoDescriptionChange(e.target.value)}
@@ -208,14 +208,14 @@ export function SettingsPanel({
         <Field label="OG 圖片" htmlFor="og-image">
           <input
             id="og-image"
-            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+            className="w-full admin-input"
             value={ogImage}
             onChange={(e) => onOgImageChange(e.target.value)}
             placeholder="社群分享縮圖網址（留空使用封面）"
           />
         </Field>
-        <div data-testid="seo-preview" className="rounded-xl border border-line bg-white p-3">
-          <div className="truncate text-base text-blue-700">{seoTitle || previewTitle || "文章標題"}</div>
+        <div data-testid="seo-preview" className="rounded-lg border border-line bg-surface p-3">
+          <div className="truncate text-base text-info">{seoTitle || previewTitle || "文章標題"}</div>
           <div className="mt-1 line-clamp-2 text-xs text-base-300">{seoDescription || previewDescription || "文章摘要"}</div>
         </div>
       </div>

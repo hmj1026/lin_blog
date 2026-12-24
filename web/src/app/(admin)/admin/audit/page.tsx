@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { roleHasPermission } from "@/lib/rbac";
@@ -36,16 +37,15 @@ export default async function AdminAuditPage({ searchParams }: Props) {
   const queryParams = Object.fromEntries(Object.entries({ from, to, actor, resource }).filter((entry): entry is [string, string] => Boolean(entry[1])));
 
   return <div className="space-y-6">
-    <h1 className="font-display text-3xl text-primary">活動紀錄</h1>
-    <p className="text-sm text-base-300">僅顯示最近 365 天的高風險管理操作；摘要不保存密碼、token 或完整內容。</p>
-    <form method="get" aria-label="活動紀錄篩選" className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-5">
-      <label className="grid gap-1 text-sm font-semibold">起日<input type="date" name="from" defaultValue={from ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
-      <label className="grid gap-1 text-sm font-semibold">迄日<input type="date" name="to" defaultValue={to ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
-      <label className="grid gap-1 text-sm font-semibold">Actor<input name="actor" defaultValue={actor ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
-      <label className="grid gap-1 text-sm font-semibold">Resource<input name="resource" defaultValue={resource ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
+    <AdminPageHeader title="活動紀錄" section="系統管理" description="僅顯示最近 365 天的高風險管理操作；摘要不保存密碼、token 或完整內容。" />
+    <form method="get" aria-label="活動紀錄篩選" className="grid gap-3 admin-card p-4 sm:grid-cols-2 xl:grid-cols-5">
+      <label className="grid gap-1 text-sm font-semibold">起日<input type="date" name="from" defaultValue={from ?? ""} className="admin-input" /></label>
+      <label className="grid gap-1 text-sm font-semibold">迄日<input type="date" name="to" defaultValue={to ?? ""} className="admin-input" /></label>
+      <label className="grid gap-1 text-sm font-semibold">Actor<input name="actor" defaultValue={actor ?? ""} className="admin-input" /></label>
+      <label className="grid gap-1 text-sm font-semibold">Resource<input name="resource" defaultValue={resource ?? ""} className="admin-input" /></label>
       <div className="flex items-end"><button type="submit" className={buttonStyles({ variant: "primary" })}>套用篩選</button></div>
     </form>
-    <section className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-card">
+    <section className="space-y-4 admin-card p-6">
       <p className="text-sm text-base-300">共 {result.total} 筆，第 {result.page} / {result.totalPages} 頁</p>
       <AdminTable ariaLabel="活動紀錄資料表">
         <thead className="bg-base-100 text-left text-base-300"><tr><th className="px-4 py-3">時間</th><th className="px-4 py-3">Actor</th><th className="px-4 py-3">Action</th><th className="px-4 py-3">Resource</th><th className="px-4 py-3">安全摘要</th></tr></thead>

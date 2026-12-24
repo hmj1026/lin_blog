@@ -136,7 +136,7 @@ describe("Admin Post Analytics Page", () => {
     render(ui);
 
     expect(screen.getByText("文章統計")).toBeInTheDocument();
-    expect(screen.getByText("Test Post")).toBeInTheDocument();
+    expect(screen.getByText(/Test Post/)).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     expect(screen.getByText("+100%")).toBeInTheDocument();
     expect(screen.getByText("自然搜尋 70%")).toBeInTheDocument();
@@ -165,7 +165,7 @@ describe("Admin Post Analytics Page", () => {
     const ui = await AdminPostAnalyticsPage({ searchParams: Promise.resolve({ days: "7" }) });
     render(ui);
 
-    expect(screen.getByText("Test Post")).toBeInTheDocument();
+    expect(screen.getByText(/Test Post/)).toBeInTheDocument();
     expect(screen.getByText("自然搜尋 70%")).toBeInTheDocument();
     expect(screen.queryByText("進階稽核")).not.toBeInTheDocument();
   });
@@ -203,7 +203,7 @@ describe("Admin Post Event Browser Page", () => {
     render(ui);
 
     expect(screen.getByText("進階事件稽核")).toBeInTheDocument();
-    expect(screen.getByText("Test Post")).toBeInTheDocument();
+    expect(screen.getByText(/Test Post/)).toBeInTheDocument();
     expect(screen.getByText("Chrome")).toBeInTheDocument();
     expect(screen.getByText("127.0.0.xxx")).toBeInTheDocument();
     expect(screen.queryByText("127.0.0.1")).not.toBeInTheDocument();

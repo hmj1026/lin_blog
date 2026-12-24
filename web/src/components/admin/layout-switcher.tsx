@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
+import { StatusBadge } from "@/components/admin/status-badge";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { SITE_LAYOUT_LABELS, SITE_LAYOUTS, type SiteLayout } from "@/modules/site-appearance/client";
@@ -44,7 +45,7 @@ export function LayoutSwitcher({ activeLayout }: { activeLayout: SiteLayout }) {
   }
 
   return (
-    <section aria-labelledby="layout-heading" className="space-y-4 rounded-2xl border border-line bg-white p-5">
+    <section aria-labelledby="layout-heading" className="space-y-4 admin-card p-5">
       <h2 id="layout-heading" className="text-lg font-semibold text-primary">版型</h2>
       <ul className="grid gap-4 md:grid-cols-2">
         {SITE_LAYOUTS.map((layout) => {
@@ -55,7 +56,7 @@ export function LayoutSwitcher({ activeLayout }: { activeLayout: SiteLayout }) {
               <div className="flex-1 space-y-1">
                 <h3 className="font-semibold text-primary">
                   {label}
-                  {isActive && <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">使用中</span>}
+                  {isActive && <span className="ml-2"><StatusBadge tone="success">使用中</StatusBadge></span>}
                 </h3>
                 <p className="text-sm text-base-300">{DESCRIPTIONS[layout]}</p>
               </div>

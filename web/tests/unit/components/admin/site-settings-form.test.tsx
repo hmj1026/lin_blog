@@ -262,6 +262,8 @@ describe("SiteSettingsForm", () => {
     expect(screen.getByTestId("settings-preview-mobile")).toHaveTextContent("Pending Site");
 
     await userEvent.click(screen.getByRole("button", { name: "取消變更" }));
+    expect(input).toHaveValue("Pending Site");
+    await userEvent.click(screen.getByRole("button", { name: "放棄變更" }));
     expect(input).toHaveValue("Test Site");
   });
 });

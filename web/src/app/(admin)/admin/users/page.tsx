@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { UserAdminClient } from "@/components/admin/user-admin-client";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -17,7 +18,7 @@ export default async function AdminUsersPage() {
   ]);
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">使用者管理</h1>
+      <AdminPageHeader title="使用者管理" section="系統管理" />
       <UserAdminClient
         roles={roles.map((r) => ({ id: r.id, key: r.key, name: r.name }))}
         initialUsers={users.map((u) => ({

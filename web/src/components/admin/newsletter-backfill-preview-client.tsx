@@ -29,7 +29,7 @@ export function NewsletterBackfillPreviewClient({ canSend }: { canSend: boolean 
     finally { setBusy(false); }
   }
 
-  return <section aria-label="延後確認補寄預覽" className="space-y-4 rounded-2xl border border-line bg-white p-5 dark:bg-base-100">
+  return <section aria-label="延後確認補寄預覽" className="space-y-4 admin-card p-5">
     <h2 className="text-lg font-semibold text-primary">延後確認補寄預覽</h2>
     <p className="text-sm leading-6">只預覽接受新版延後確認說明的待確認申請，不會寄信或建立可執行批次。開始時會重新核對，之後的確認、取消或到期可能使筆數減少。</p>
     {canSend ? <Button type="button" disabled={busy} onClick={createPreview}>{busy ? "產生預覽中…" : "產生補寄預覽"}</Button> : <p>預覽需要訂閱服務寄送權限。</p>}

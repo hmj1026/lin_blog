@@ -28,7 +28,7 @@ export function ModeSelector({ mode, onChange }: ModeSelectorProps) {
         <label
           key={option.value}
           className={`flex min-h-[44px] cursor-pointer items-center gap-2 px-4 text-sm font-semibold transition-colors ${
-            mode === option.value ? "bg-primary text-white" : "bg-white text-primary"
+            mode === option.value ? "bg-brand text-white" : "bg-surface text-primary"
           } ${index > 0 ? "border-l border-line" : ""}`}
         >
           <input

@@ -3,6 +3,9 @@
 import { slugError } from "@/lib/validations/slug.schema";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
+import { useSavedRows } from "@/components/admin/use-saved-rows";
+import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminTable } from "@/components/admin/table";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
@@ -20,13 +23,22 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
   const [newSlug, setNewSlug] = useState("");
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"name-asc" | "usage-desc">("name-asc");
   const [showTrash, setShowTrash] = useState(false);
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
   const [pendingMerge, setPendingMerge] = useState<{ source: Row; target: Row } | null>(null);
+
+  const savedRows = useSavedRows(initialTags, (row) => JSON.stringify([row.name, row.slug]));
+  const unsaved = useUnsavedChanges(Boolean(newSlug || newName) || rows.some((row) => row.deletedAt == null && savedRows.isChanged(row)));
+
+  /** 還原單一標籤為上次儲存的內容。 */
+  function discard(row: Row) {
+    const original = savedRows.original(row.id);
+    if (original) setRows((previous) => previous.map((item) => item.id === row.id ? { ...item, name: original.name, slug: original.slug } : item));
+  }
 
   const activeOptions = useMemo(() => rows.filter((row) => row.deletedAt == null), [rows]);
   const visibleRows = useMemo(() => rows
@@ -37,7 +49,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
 
   async function create() {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const error = slugError(newSlug);
       if (error) throw new Error(error);
@@ -49,11 +61,12 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
       setRows((prev) => [{ ...json.data, postCount: 0, deletedAt: null }, ...prev]);
+      savedRows.markSaved({ ...json.data, postCount: 0, deletedAt: null });
       setNewSlug("");
       setNewName("");
-      setMessage("已新增");
+      setFeedback({ tone: "success", message: "已新增" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "新增失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
     } finally {
       setSaving(false);
     }
@@ -61,7 +74,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
 
   async function update(row: Row) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const error = slugError(row.slug);
       if (error) throw new Error(error);
@@ -75,9 +88,10 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
-      setMessage("已更新");
+      savedRows.markSaved(row);
+      setFeedback({ tone: "success", message: `已更新「${row.name}」` });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "更新失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
     } finally {
       setSaving(false);
     }
@@ -85,15 +99,15 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
 
   async function remove(id: string) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/tags/${id}`, { method: "DELETE" });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "刪除失敗"));
       setRows((prev) => prev.map((r) => (r.id === id ? { ...r, deletedAt: new Date().toISOString() } : r)));
-      setMessage("已刪除");
+      setFeedback({ tone: "success", message: "已刪除" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "刪除失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
     } finally {
       setSaving(false);
       setPendingDelete(null);
@@ -107,9 +121,9 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       const json = await parseApiResponse<{ id: string }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "復原失敗"));
       setRows((previous) => previous.map((item) => item.id === row.id ? { ...item, deletedAt: null } : item));
-      setMessage("已復原標籤");
+      setFeedback({ tone: "success", message: "已復原標籤" });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "復原失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
     } finally {
       setSaving(false);
     }
@@ -125,9 +139,9 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       setRows((previous) => previous.map((row) => row.id === pendingMerge.source.id
         ? { ...row, deletedAt: new Date().toISOString() }
         : row.id === pendingMerge.target.id ? { ...row, postCount: row.postCount + json.data.movedPosts } : row));
-      setMessage(`已合併 ${json.data.movedPosts} 篇文章關聯`);
+      setFeedback({ tone: "success", message: `已合併 ${json.data.movedPosts} 篇文章關聯` });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "合併失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "合併失敗" });
     } finally {
       setPendingMerge(null);
       setSaving(false);
@@ -135,15 +149,15 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
   }
 
   return (
-    <div className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-card">
+    <div className="space-y-6 admin-card p-6">
       <section className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新標籤 Slug
-          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：growth）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
+          <input className="admin-input" placeholder="slug（例如：growth）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新標籤名稱
-          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：Growth）" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input className="admin-input" placeholder="名稱（例如：Growth）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
         <Button className="self-end" type="button" onClick={create} disabled={saving || !newSlug.trim() || !newName.trim()}>
           新增
@@ -151,8 +165,8 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       </section>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-semibold">搜尋標籤<input type="search" aria-label="搜尋標籤" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-control px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">標籤排序<select aria-label="標籤排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-control px-3 py-2"><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold">搜尋標籤<input type="search" aria-label="搜尋標籤" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 admin-input" /></label>
+        <label className="grid gap-1 text-sm font-semibold">標籤排序<select aria-label="標籤排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 admin-input"><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
         <Button className="h-10 !py-2" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>{showTrash ? "返回標籤" : "垃圾桶"}</Button>
       </div>
 
@@ -171,7 +185,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                   <label className="grid gap-1 text-xs text-base-300">
                     名稱
                     <input
-                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full admin-input"
                       aria-label={`${row.name} 名稱`}
                       value={row.name}
                       onChange={(e) =>
@@ -182,7 +196,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                   <label className="grid gap-1 text-xs text-base-300">
                     Slug
                     <input
-                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full admin-input"
                       aria-label={`${row.name} Slug`}
                       value={row.slug}
                       onChange={(e) =>
@@ -190,7 +204,8 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                       }
                     />
                   </label>
-                  <span className="text-sm text-red-600">{slugError(row.slug)}</span>
+                  {slugError(row.slug) ? <span role="alert" className="text-sm text-danger">{slugError(row.slug)}</span> : null}
+                  {!row.name.trim() ? <span role="alert" className="block text-sm text-danger">請填寫名稱</span> : null}
                 </td>
                 <td className="w-px whitespace-nowrap px-2 py-3">{row.postCount} 篇文章</td>
                 <td className="px-2 py-3">
@@ -199,12 +214,13 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
                       <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
                         儲存
                       </Button>
+                      {savedRows.isChanged(row) ? <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${savedRows.original(row.id)?.name}`} onClick={() => unsaved.requestDiscard(() => discard(row))}>取消</Button> : null}
                       <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => setPendingDelete(row)}>
                         刪除
                       </Button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-control px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
+                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 admin-input"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
                       <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
                     </div>
                   </div>}
@@ -221,7 +237,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
           </tbody>
       </AdminTable>
 
-      <div className="text-sm text-base-300">{message}</div>
+      {feedback ? <AdminFeedback {...feedback} /> : null}
 
       <ConfirmationDialog
         open={pendingDelete !== null}
@@ -232,6 +248,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
         onConfirm={() => pendingDelete && remove(pendingDelete.id)}
         onCancel={() => setPendingDelete(null)}
       />
+      {unsaved.dialog}
       <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併標籤" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源標籤會移入垃圾桶。` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
     </div>
   );

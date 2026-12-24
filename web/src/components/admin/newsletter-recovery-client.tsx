@@ -45,7 +45,7 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
     } finally { setBusy(false); }
   }
 
-  return <section aria-label="寄送重試與核對" className="space-y-4 rounded-2xl border border-line bg-white p-5 dark:bg-base-100">
+  return <section aria-label="寄送重試與核對" className="space-y-4 admin-card p-5">
     <h2 className="text-lg font-semibold text-primary">寄送重試與核對</h2>
     <p className="text-sm leading-6">每件最多 4 次嘗試，依 5 分鐘、30 分鐘、2 小時退避，並遵守服務商要求的等待時間。重試使用原識別與原訊息，受首次嘗試後 23 小時及憑證／申請期限限制。</p>
     {items === null ? <p role="alert">工作暫時無法讀取。</p> : items.length === 0 ? <p>目前沒有需要處理的寄送工作。</p> : <ul className="space-y-3">{items.map((item) => <li key={item.id} className="space-y-2 rounded-lg border border-line p-4">

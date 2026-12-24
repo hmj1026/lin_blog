@@ -4,6 +4,8 @@ import { slugError } from "@/lib/validations/slug.schema";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
+import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { AdminTable } from "@/components/admin/table";
@@ -16,7 +18,7 @@ function PurposeSelect({ label, value, onChange }: {
   label: string; value: CategoryPurpose; onChange: (purpose: CategoryPurpose) => void;
 }) {
   return (
-    <select aria-label={label} className="rounded-lg border border-control bg-white px-3 py-2"
+    <select aria-label={label} className="admin-input"
       value={value} onChange={event => onChange(event.target.value as CategoryPurpose)}>
       {Object.entries(purposeLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
     </select>
@@ -41,7 +43,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   const [draftPurposes, setDraftPurposes] = useState<Record<string, CategoryPurpose>>({});
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{ row: Row; affectedPosts: number } | null>(null);
   const [deletedFeedback, setDeletedFeedback] = useState<{ row: Row; affectedPosts: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -49,6 +51,18 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   const [showTrash, setShowTrash] = useState(false);
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
   const [pendingMerge, setPendingMerge] = useState<{ source: Row; target: Row } | null>(null);
+
+  const savedRows = useSavedRows(initialCategories, (row) => JSON.stringify([row.name, row.slug, row.showInNav, row.navOrder]));
+  const isChanged = (row: Row) => savedRows.isChanged(row) || (draftPurposes[row.id] ?? row.purpose) !== row.purpose;
+  const unsaved = useUnsavedChanges(Boolean(newSlug || newName) || rows.some((row) => row.deletedAt == null && isChanged(row)));
+
+  /** 還原單一分類為上次儲存的內容。 */
+  function discard(row: Row) {
+    const original = savedRows.original(row.id);
+    if (original) setRows((previous) => previous.map((item) => item.id === row.id
+      ? { ...item, name: original.name, slug: original.slug, showInNav: original.showInNav, navOrder: original.navOrder } : item));
+    setDraftPurposes((previous) => ({ ...previous, [row.id]: row.purpose }));
+  }
 
   const activeOptions = useMemo(() => rows.filter((row) => row.deletedAt == null), [rows]);
   const visibleRows = useMemo(() => rows
@@ -63,7 +77,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
 
   async function create() {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const error = slugError(newSlug);
       if (error) throw new Error(error);
@@ -75,12 +89,13 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
       setRows((prev) => [{ ...json.data, postCount: 0, deletedAt: null }, ...prev]);
+      savedRows.markSaved({ ...json.data, postCount: 0, deletedAt: null });
       setNewPurpose("PROFESSIONAL");
       setNewSlug("");
       setNewName("");
-      setMessage("已新增");
+      setFeedback({ tone: "success", message: "已新增" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "新增失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
     } finally {
       setSaving(false);
     }
@@ -88,7 +103,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
 
   async function update(row: Row) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const error = slugError(row.slug);
       if (error) throw new Error(error);
@@ -104,9 +119,10 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
       setRows(previous => previous.map(item => item.id === row.id
         ? { ...item, purpose: draftPurposes[row.id] ?? row.purpose } : item));
-      setMessage("已更新");
+      savedRows.markSaved(row);
+      setFeedback({ tone: "success", message: `已更新「${row.name}」` });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "更新失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
     } finally {
       setSaving(false);
     }
@@ -114,14 +130,14 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
 
   async function requestRemove(row: Row) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/categories/${row.id}`, { method: "GET" });
       const json = await parseApiResponse<{ affectedPosts: number }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "無法取得刪除影響"));
       setPendingDelete({ row, affectedPosts: json.data.affectedPosts });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "無法取得刪除影響");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "無法取得刪除影響" });
     } finally {
       setSaving(false);
     }
@@ -130,7 +146,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   async function remove() {
     if (!pendingDelete) return;
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/categories/${pendingDelete.row.id}`, { method: "DELETE" });
       const json = await parseApiResponse<Row & { affectedPosts: number }>(res);
@@ -138,7 +154,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       setRows((prev) => prev.map((r) => (r.id === pendingDelete.row.id ? { ...r, deletedAt: new Date().toISOString() } : r)));
       setDeletedFeedback({ row: pendingDelete.row, affectedPosts: json.data.affectedPosts });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "刪除失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
     } finally {
       setPendingDelete(null);
       setSaving(false);
@@ -154,9 +170,9 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "復原失敗"));
       setRows((prev) => prev.map((item) => (item.id === row.id ? { ...item, deletedAt: null } : item)));
       setDeletedFeedback(null);
-      setMessage("已復原分類");
+      setFeedback({ tone: "success", message: "已復原分類" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "復原失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
     } finally {
       setSaving(false);
     }
@@ -176,9 +192,9 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       setRows((previous) => previous.map((row) => row.id === pendingMerge.source.id
         ? { ...row, deletedAt: new Date().toISOString(), showInNav: false }
         : row.id === pendingMerge.target.id ? { ...row, postCount: row.postCount + json.data.movedPosts } : row));
-      setMessage(`已合併 ${json.data.movedPosts} 篇文章關聯`);
+      setFeedback({ tone: "success", message: `已合併 ${json.data.movedPosts} 篇文章關聯` });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "合併失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "合併失敗" });
     } finally {
       setPendingMerge(null);
       setSaving(false);
@@ -186,15 +202,15 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   }
 
   return (
-    <div className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-card">
+    <div className="space-y-6 admin-card p-6">
       <section className="grid gap-3 lg:grid-cols-[1fr_1fr_auto_auto]">
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新分類 Slug
-          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：策略）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
+          <input className="admin-input" placeholder="slug（例如：策略）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新分類名稱
-          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input className="admin-input" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           首頁用途
@@ -207,8 +223,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       <p className="text-sm text-base-300">生活分類的文章只出現在編輯風首頁的「生活靈感」。</p>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-control px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">分類排序<select aria-label="分類排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-control px-3 py-2"><option value="nav-order">導覽排序</option><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 admin-input" /></label>
+        <label className="grid gap-1 text-sm font-semibold">分類排序<select aria-label="分類排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 admin-input"><option value="nav-order">導覽排序</option><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
         <Button className="h-10 !py-2" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>{showTrash ? "返回分類" : "垃圾桶"}</Button>
       </div>
 
@@ -241,7 +257,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                   <label className="grid gap-1 text-xs text-base-300">
                     名稱
                     <input
-                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full admin-input"
                       aria-label={`${row.name} 名稱`}
                       value={row.name}
                       onChange={(e) =>
@@ -252,7 +268,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                   <label className="grid gap-1 text-xs text-base-300">
                     Slug
                     <input
-                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full admin-input"
                       aria-label={`${row.name} Slug`}
                       value={row.slug}
                       onChange={(e) =>
@@ -260,13 +276,14 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                       }
                     />
                   </label>
-                  <span className="text-sm text-red-600">{slugError(row.slug)}</span>
+                  {slugError(row.slug) ? <span role="alert" className="text-sm text-danger">{slugError(row.slug)}</span> : null}
+                  {!row.name.trim() ? <span role="alert" className="block text-sm text-danger">請填寫名稱</span> : null}
                 </td>
                 <td className="px-2 py-3">
                   <input
                     type="number"
                     aria-label={`${row.name} 導覽排序`}
-                    className="w-20 rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                    className="w-20 admin-input"
                     value={row.navOrder}
                     onChange={(e) =>
                       setRows((prev) =>
@@ -292,12 +309,13 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                       <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
                         儲存
                       </Button>
+                      {isChanged(row) ? <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${savedRows.original(row.id)?.name}`} onClick={() => unsaved.requestDiscard(() => discard(row))}>取消</Button> : null}
                       <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => requestRemove(row)}>
                         刪除
                       </Button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-control px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
+                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 admin-input"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
                       <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
                     </div>
                   </div>}
@@ -314,7 +332,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           </tbody>
       </AdminTable>
 
-      <div className="text-sm text-base-300">{message}</div>
+      {feedback ? <AdminFeedback {...feedback} /> : null}
       {deletedFeedback ? (
         <AdminFeedback
           tone="success"
@@ -337,6 +355,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
         onConfirm={remove}
         onCancel={() => setPendingDelete(null)}
       />
+      {unsaved.dialog}
       <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併分類" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源分類會移入垃圾桶。${pendingMerge.source.purpose !== pendingMerge.target.purpose
         ? `合併後文章會改為目標分類的用途（${purposeLabels[pendingMerge.target.purpose]}）。` : ""}` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
     </div>

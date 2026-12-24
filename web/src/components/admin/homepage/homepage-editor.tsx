@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { HOME_SECTION_LABELS, NAV_ITEM_PATHS, type Homepage, type HomeSection, type NavItemSetting } from "@/modules/site-appearance/client";
 import { AdminFeedback } from "../admin-feedback";
+import { useUnsavedChanges } from "../use-unsaved-changes";
 import { MoveButtons } from "./move-buttons";
 import { SectionFields, type Choices } from "./section-fields";
 
@@ -15,6 +16,17 @@ export function HomepageEditor({ initial, ...choices }: Choices & { initial: Hom
   const [navItems, setNavItems] = useState(initial.navItems);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string }>();
+
+  const [saved, setSaved] = useState({ sections: initial.sections, navItems: initial.navItems });
+  const changed = JSON.stringify({ sections, navItems }) !== JSON.stringify(saved);
+  const unsaved = useUnsavedChanges(changed);
+
+  /** 還原為上次儲存的內容。 */
+  function discard() {
+    setSections(saved.sections);
+    setNavItems(saved.navItems);
+    setFeedback(undefined);
+  }
 
   /** 調整區塊順序後清除上次儲存的提示。 */
   function reorderSections(next: HomeSection[]) {
@@ -48,6 +60,7 @@ export function HomepageEditor({ initial, ...choices }: Choices & { initial: Hom
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "儲存首頁設定失敗"));
       setSections(json.data.sections);
       setNavItems(json.data.navItems);
+      setSaved({ sections: json.data.sections, navItems: json.data.navItems });
       setFeedback({ tone: "success", message: "已儲存首頁設定" });
     } catch (error) {
       setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存首頁設定失敗" });
@@ -69,7 +82,7 @@ export function HomepageEditor({ initial, ...choices }: Choices & { initial: Hom
             setSections(previous => previous.map(item => item.key === section.key ? { ...item, ...patch } : item));
           };
           return (
-            <section key={section.key} aria-label={name} className="space-y-4 rounded-2xl border border-line bg-white p-5">
+            <section key={section.key} aria-label={name} className="space-y-4 admin-card p-5">
               <div className="flex flex-wrap items-center gap-4">
                 <h3 className="mr-auto text-lg font-semibold">{name}</h3>
                 <label><input type="checkbox" aria-label={"顯示" + name} checked={section.enabled}
@@ -89,10 +102,10 @@ export function HomepageEditor({ initial, ...choices }: Choices & { initial: Hom
             setNavItems(previous => previous.map(nav => nav.key === item.key ? { ...nav, ...patch } : nav));
           };
           return (
-            <div key={item.key} className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-white p-4">
+            <div key={item.key} className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface p-4">
               <label className="grow">{path} 導覽名稱
                 <input required maxLength={20} value={item.label} aria-invalid={!item.label.trim()} onChange={e => update({ label: e.target.value })} />
-                {!item.label.trim() && <span role="alert" className="text-red-700">導覽名稱必填</span>}
+                {!item.label.trim() && <span role="alert" className="text-danger">導覽名稱必填</span>}
               </label>
               {item.key === "blog" || item.key === "about"
                 ? <p>由<Link href="/admin/settings" className="underline">站點設定</Link>控制</p>
@@ -104,7 +117,11 @@ export function HomepageEditor({ initial, ...choices }: Choices & { initial: Hom
         })}
       </fieldset>
       {feedback && <AdminFeedback {...feedback} />}
-      <Button type="submit" disabled={saving}>{saving ? "儲存中…" : "儲存首頁設定"}</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={saving}>{saving ? "儲存中…" : "儲存首頁設定"}</Button>
+        {changed ? <Button type="button" variant="ghost" disabled={saving} onClick={() => unsaved.requestDiscard(discard)}>取消變更</Button> : null}
+      </div>
+      {unsaved.dialog}
     </form>
   );
 }

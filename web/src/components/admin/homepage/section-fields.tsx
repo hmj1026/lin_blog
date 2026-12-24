@@ -33,8 +33,8 @@ export function SectionFields({ section, update, categories, posts }: Choices & 
           <div className="grid gap-3 sm:grid-cols-2">
             <label>文字<input required={!!link.href.trim()} pattern={link.href.trim() ? ".*\\S.*" : undefined} maxLength={40} value={link.label} onChange={e => editLink(index, { label: e.target.value })} /></label>
             <label>網址<input value={link.href} onChange={e => editLink(index, { href: e.target.value })} />
-              {section.key === "latest" && <small>留空時連到文章總覽</small>}
-              {section.key === "life" && <small>留空時連到生活分類</small>}
+              {section.key === "latest" && <span className="text-xs text-base-300">留空時連到文章總覽</span>}
+              {section.key === "life" && <span className="text-xs text-base-300">留空時連到生活分類</span>}
             </label>
           </div>
         </fieldset>

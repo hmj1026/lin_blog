@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import colors from "tailwindcss/colors";
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import { act, render, screen } from "@testing-library/react";
@@ -78,19 +77,19 @@ describe("Button", () => {
       const button = screen.getByRole("button", { name: "刪除" });
       expect(button).toBeInTheDocument();
       expect(button).toHaveClass("bg-white");
-      expect(button).toHaveClass("text-red-700");
+      expect(button).toHaveClass("text-danger");
     });
 
     it("懸停時顯示淡紅底", () => {
       render(<Button variant="danger">刪除</Button>);
       const button = screen.getByRole("button");
-      expect(button).toHaveClass("hover:bg-red-50");
+      expect(button).toHaveClass("hover:bg-danger-soft");
     });
 
     it("has red border", () => {
       render(<Button variant="danger">刪除</Button>);
       const button = screen.getByRole("button");
-      expect(button).toHaveClass("border-red-600");
+      expect(button).toHaveClass("border-danger");
     });
   });
 
@@ -152,7 +151,7 @@ describe("Button", () => {
     it("懸停時改變底色", () => {
       render(<Button variant="primary">Hover Test</Button>);
       const button = screen.getByRole("button");
-      expect(button).toHaveClass("hover:bg-brand/90");
+      expect(button).toHaveClass("hover:bg-brand-hover");
     });
 
     it("僅套用顏色過渡", () => {
@@ -184,9 +183,9 @@ describe("Button", () => {
 });
 
 it("後台各款按鈕文字對比至少 4.5，實色邊界與外側白底至少 3", () => {
-  const css = readFileSync("src/app/globals.css", "utf8").split(".admin-layout * {")[1].split("}")[0];
+  const css = readFileSync("src/app/admin.css", "utf8").split(".admin-layout {")[1].split("}")[0];
   const palette: Record<string, string> = {
-    white: "#ffffff", "red-600": colors.red[600], "red-700": colors.red[700],
+    white: "#ffffff",
     ...Object.fromEntries([...css.matchAll(/--color-([\w-]+): (#[\da-f]+)/gi)].map(([, key, value]) => [key, value])),
   };
   palette.brand = palette["brand-bg"];

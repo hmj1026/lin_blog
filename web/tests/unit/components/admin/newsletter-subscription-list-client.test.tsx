@@ -89,6 +89,13 @@ describe("NewsletterSubscriptionListClient", () => {
     expect(screen.getByRole("status")).toHaveTextContent("已複製");
   });
 
+  it("無法複製時提示手動選取", async () => {
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error("denied"));
+    render(<NewsletterSubscriptionListClient {...commonProps} />);
+    await userEvent.click(screen.getAllByRole("button", { name: /複製.*Email/ })[0]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("請手動選取");
+  });
+
   it("載入失敗時提供 retry 且不顯示 PII 或偽造零統計", async () => {
     render(
       <NewsletterSubscriptionListClient

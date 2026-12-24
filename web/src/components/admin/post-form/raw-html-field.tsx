@@ -118,7 +118,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
         aria-label="原始 HTML 內容"
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className="min-h-[360px] w-full rounded-2xl border border-control bg-white p-4 font-mono text-sm text-primary"
+        className="min-h-[360px] w-full rounded-2xl border border-control bg-surface p-4 font-mono text-sm text-primary"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="直接輸入 HTML（可含 <style>）；儲存時仍會移除 <script>、事件屬性與危險 CSS。"
@@ -150,14 +150,14 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
         />
 
         {uploadError && (
-          <p role="alert" className="text-xs text-red-600">
+          <p role="alert" className="text-xs text-danger">
             {uploadError}
           </p>
         )}
 
         {result && (
           <div className="flex w-full flex-wrap items-center gap-3">
-            <div className="overflow-hidden rounded-xl border border-line bg-white">
+            <div className="overflow-hidden rounded-lg border border-line bg-surface">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={result.src} alt="插入圖片預覽" className="h-16 w-24 object-cover" />
             </div>
@@ -166,7 +166,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
               替代文字（alt）
               <input
                 type="text"
-                className="rounded-lg border border-control bg-white px-2 py-1 text-sm"
+                className="admin-input"
                 value={alt}
                 onChange={(e) => setAlt(e.target.value)}
               />
@@ -191,7 +191,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
             </Button>
 
             {copyError && (
-              <p role="alert" className="w-full text-xs text-red-600">
+              <p role="alert" className="w-full text-xs text-danger">
                 {copyError}
               </p>
             )}

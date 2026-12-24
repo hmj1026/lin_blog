@@ -304,7 +304,7 @@ test.describe("admin-subscribers", () => {
 
       await expect(page.getByRole("heading", { name: "文章統計" })).toBeVisible();
       await expect(page.getByRole("link", { name: "進階稽核" })).toHaveCount(0);
-      await expect(page.getByRole("link", { name: "使用者管理" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "使用者", exact: true })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "角色權限" })).toHaveCount(0);
       await expect(page.getByText("編輯", { exact: true })).toBeVisible();
     });

@@ -1,0 +1,112 @@
+/*
+ * 後台專用設計變數與共用樣式，只在 .admin-layout 內生效，不影響前台。
+ * 後台固定為淺色；與業主示意圖的色碼差異見 docs/development.md。
+ */
+.admin-layout {
+  color-scheme: light;
+
+  /* 文字 */
+  --color-primary: #292d2a;
+  --color-text-muted: #626962;
+  --color-neutral-500: #626962;
+  --color-neutral-600: #454b46;
+
+  /* 操作與連結 */
+  --color-brand-bg: #657b69;
+  --color-brand-hover: #566b5a;
+  --color-purple: #566b5a;
+  --color-purple-rgb: 86 107 90;
+  --color-accent: #657b69;
+  --color-accent-rgb: 101 123 105;
+  --color-accent-hover: #566b5a;
+
+  /* 底色與線條 */
+  --color-bg: #f2f4f1;
+  --color-card: #ffffff;
+  --color-neutral-50: #f2f4f1;
+  --color-neutral-75: #f2f4f1;
+  --color-neutral-100: #eef2ee;
+  --color-neutral-150: #ffffff;
+  --color-neutral-200: #dce1dc;
+  --color-line: #dce1dc;
+  --color-control: #7f8880;
+
+  /* 狀態：文字、淺底、邊框 */
+  --color-success: #466049;
+  --color-success-soft: #e4eee4;
+  --color-success-line: #b5cbb6;
+  --color-warning: #7f5731;
+  --color-warning-soft: #f4eee5;
+  --color-warning-line: #dcc7a8;
+  --color-danger: #9f3a2f;
+  --color-danger-soft: #f8ebe8;
+  --color-danger-line: #ddb0a8;
+  --color-info: #3d5f6c;
+  --color-info-soft: #e4edf0;
+  --color-info-line: #b4c9d1;
+
+  /* 側欄 */
+  --color-rail: #26322e;
+  --color-rail-active: #3b4d43;
+  --color-rail-line: #45534b;
+  --color-rail-text: #c2cbc4;
+  --color-rail-muted: #9fb0a4;
+  --color-rail-focus: #96b7a0;
+  --color-rail-mark: #fffdfa;
+
+  background: var(--color-bg);
+  color: var(--color-primary);
+}
+
+/* 捲軸與超出內容的底色也維持淺色；不更動使用者的前台偏好 */
+:root:has(.admin-layout) {
+  color-scheme: light;
+}
+
+body:has(> .admin-layout) {
+  background: #f2f4f1;
+}
+
+/* 表單欄位隨格線縮放，不撐寬畫面 */
+.admin-layout label:is(.grid, .flex) {
+  min-width: 0;
+}
+
+.admin-layout label.grid > .admin-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.admin-input:disabled {
+  background: var(--color-neutral-100);
+  cursor: not-allowed;
+}
+
+.admin-layout :is(a, button, input, select, textarea, summary, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--color-purple);
+  outline-offset: 2px;
+}
+
+.admin-rail :is(a, button):focus-visible {
+  outline-color: var(--color-rail-focus);
+}
+
+.admin-layout :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--color-brand-bg);
+}
+
+/* 手機上的主要操作至少 44px 高 */
+@media (max-width: 767px) {
+  .admin-layout :is(.ui-button, select.admin-input, input.admin-input) {
+    min-height: 2.75rem;
+  }
+}
+
+/* 中文表頭不逐字折行；寬表格在自己的區域內捲動 */
+.admin-layout th {
+  white-space: nowrap;
+}

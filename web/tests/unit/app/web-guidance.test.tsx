@@ -62,7 +62,7 @@ it("新增與編輯他人帳號都停用個資填入並提示建立新密碼", (
     id: "2", email: "a@example.com", name: "甲", roleId: role.id,
     roleKey: role.key, roleName: role.name, deletedAt: null,
   }]} />);
-  fireEvent.click(screen.getByRole("button", { name: "編輯使用者" }));
+  fireEvent.click(screen.getByRole("button", { name: /^編輯使用者/ }));
   for (const label of ["新使用者 Email", "新使用者名稱", "使用者 Email", "使用者名稱"]) {
     expect(screen.getByLabelText(label)).toHaveAttribute("autocomplete", "off");
   }

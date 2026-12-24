@@ -3,6 +3,9 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Field } from "@/components/admin/post-form/field";
 import { ContentEditorField } from "@/components/admin/post-form/content-editor-field";
 import { type AuthoringMode } from "@/components/admin/post-form/mode-selector";
@@ -35,7 +38,7 @@ type Props =
   | { page: "about"; initial: Pick<SitePageRecord, "title" | "content" | "allowRawHtml" | "showRawHtmlToc"> }
   | { page: "collaboration"; initial: SitePageRecord };
 
-const inputClass = "w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary";
+const inputClass = "w-full admin-input";
 
 export function SitePageEditor({ page, initial }: Props) {
   const collaboration = page === "collaboration";
@@ -57,8 +60,28 @@ export function SitePageEditor({ page, initial }: Props) {
   const [pendingSwitchTarget, setPendingSwitchTarget] = useState<AuthoringMode | null>(null);
   const [showRawHtmlToc, setShowRawHtmlToc] = useState(initial.showRawHtmlToc ?? false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const stripConfirmation = useStripSaveConfirmation();
+  const current = { title, content, authoringMode, showRawHtmlToc, seoTitle, seoDescription, published };
+  const [saved, setSaved] = useState(current);
+  const [editorVersion, setEditorVersion] = useState(0);
+  const changed = JSON.stringify(current) !== JSON.stringify(saved);
+  const unsaved = useUnsavedChanges(changed);
+
+  /** 還原為上次儲存的內容；重新掛載編輯器，避免保留舊的輸入。 */
+  function discard() {
+    setTitle(saved.title);
+    setContent(saved.content);
+    setAuthoringMode(saved.authoringMode);
+    setShowRawHtmlToc(saved.showRawHtmlToc);
+    setSeoTitle(saved.seoTitle);
+    setSeoDescription(saved.seoDescription);
+    setPublished(saved.published);
+    draftsRef.current = { visual: null, raw: null, [saved.authoringMode]: saved.content };
+    setPendingSwitchTarget(null);
+    setFeedback(null);
+    setEditorVersion((version) => version + 1);
+  }
 
   const showRichHtmlWarning = useMemo(
     () => !allowRawHtml && detectStrippedRichHtml(content),
@@ -90,7 +113,7 @@ export function SitePageEditor({ page, initial }: Props) {
   }
 
   async function save() {
-    setMessage(null);
+    setFeedback(null);
     if (!allowRawHtml && detectStrippedRichHtml(content) && !(await stripConfirmation.ask())) return;
     setSaving(true);
     try {
@@ -117,10 +140,11 @@ export function SitePageEditor({ page, initial }: Props) {
       if (!res.ok || !json.success) {
         throw new Error(json?.message || "儲存失敗");
       }
-      setMessage("已儲存");
+      setSaved(current);
+      setFeedback({ tone: "success", message: "已儲存" });
       router.refresh();
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "儲存失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
     } finally {
       setSaving(false);
     }
@@ -128,13 +152,13 @@ export function SitePageEditor({ page, initial }: Props) {
 
   return (
     <div className="space-y-6" data-testid={`${page}-editor-form`}>
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl text-primary">{heading}</h1>
+      <AdminPageHeader title={heading} actions={<>
+        {changed ? <Button type="button" variant="ghost" onClick={() => unsaved.requestDiscard(discard)} disabled={saving}>取消變更</Button> : null}
         <Button type="button" onClick={save} disabled={saving}>
           {saving ? "儲存中..." : "儲存"}
         </Button>
-      </div>
-      {message && <p className="text-sm text-base-300">{message}</p>}
+      </>} />
+      {feedback ? <AdminFeedback {...feedback} /> : null}
       <Field label="標題" htmlFor={`${page}-title`}>
         <input
           id={`${page}-title`}
@@ -159,6 +183,7 @@ export function SitePageEditor({ page, initial }: Props) {
         </>
       )}
       <ContentEditorField
+        key={editorVersion}
         authoringMode={authoringMode}
         onModeChange={switchMode}
         pendingSwitchTarget={pendingSwitchTarget}
@@ -172,6 +197,7 @@ export function SitePageEditor({ page, initial }: Props) {
         showRichHtmlWarning={showRichHtmlWarning}
       />
       {stripConfirmation.dialog}
+      {unsaved.dialog}
     </div>
   );
 }

@@ -40,6 +40,7 @@ export default async function AdminPostsPage({ searchParams }: Props) {
 
   return (
     <PostListClient
+      canViewAnalytics={sessionHasPermission(session, "analytics:view")}
       posts={clientPosts}
       pagination={result.pagination}
       filters={filters}

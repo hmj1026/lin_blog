@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { AuthorChip } from "@/components/author-chip";
 import { Logo } from "@/components/logo";
 import { publicAuthor } from "@/lib/frontend/site-identity";
+import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
 import type { SiteSettingRecord } from "@/modules/site-settings";
@@ -60,15 +62,9 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
       }
 
       savedSettingsRef.current = { ...savedSettingsRef.current, ...changedSettings };
-      setDirtyFields((previous) => {
-        const next = new Set(previous);
-        // 僅在該欄位最新值等於剛儲存的值時才清除 dirty；請求期間被再次改成不同值者維持 dirty，
-        // 避免新值被誤標為已儲存（儲存鈕停用、取消變更反而還原成舊值）。
-        sectionKeys.forEach((key) => {
-          if (settingsRef.current[key] === savedSettingsRef.current[key]) next.delete(key);
-        });
-        return next;
-      });
+      // 依目前輸入與剛儲存的內容重算：請求期間再改成其他值，或改回舊值，都仍是未儲存。
+      const checkedKeys = new Set([...sectionKeys, ...(Object.keys(settingsRef.current) as Array<keyof SiteSettingRecord>)]);
+      setDirtyFields(new Set([...checkedKeys].filter((key) => settingsRef.current[key] !== savedSettingsRef.current[key])));
       setMessage(`上次儲存：${new Date().toLocaleTimeString("zh-TW")}`);
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "儲存失敗");
@@ -93,25 +89,24 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
   ];
   const author = publicAuthor(settings);
   const hasDirtyFields = dirtyFields.size > 0;
+  const unsaved = useUnsavedChanges(hasDirtyFields);
 
   return (
     <div className="space-y-6">
       {/* Error Message */}
-      {error && (
-        <div className="rounded-xl border border-red-500 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {error ? <AdminFeedback tone="error" message={error} /> : null}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-line">
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            type="button"
+            aria-pressed={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 text-sm font-semibold transition ${
+            className={`min-h-11 px-4 py-2 text-sm font-semibold transition-colors ${
               activeTab === tab.id
-                ? "border-b-2 border-primary text-primary"
+                ? "border-b-2 border-brand text-purple"
                 : "text-base-300 hover:text-primary"
             }`}
           >
@@ -120,7 +115,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
         ))}
       </div>
 
-      <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
+      <div className="admin-card p-6">
         {activeTab === "identity" && (
           <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
             <div className="space-y-5">
@@ -129,7 +124,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 <label key={key} className="block text-sm font-semibold text-primary">
                   {label}
                   <input
-                    className="mt-1 block w-full rounded-lg border border-control bg-white px-3 py-2 font-normal"
+                    className="mt-1 block w-full admin-input font-normal"
                     value={settings[key] ?? ""}
                     placeholder={key === "authorName" ? "留空時使用站點名稱" : "留空時隱藏頭銜"}
                     onChange={(event) => updateSetting(key, event.target.value || null)}
@@ -146,7 +141,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 )
               )}
             </div>
-            <aside aria-label="作者與品牌預覽" className="space-y-6 self-start rounded-xl border border-line bg-base-50 p-6 text-primary dark:bg-stone-900 dark:text-amber-100">
+            <aside aria-label="作者與品牌預覽" className="space-y-6 self-start rounded-xl border border-line bg-base-50 p-6 text-primary">
               <h3 className="font-semibold">即時預覽</h3>
               <Logo siteName={settings.siteName ?? undefined} brandLogo={settings.brandLogo} tagline={settings.brandLogo ? settings.siteTagline ?? undefined : undefined} />
               <div className="border-t border-line pt-6">
@@ -167,7 +162,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="text"
                   value={settings.siteName || ""}
                   onChange={(e) => updateSetting("siteName", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="站點名稱"
                 />
               </div>
@@ -178,7 +173,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="text"
                   value={settings.siteTagline || ""}
                   onChange={(e) => updateSetting("siteTagline", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="內容．社群．設計"
                 />
               </div>
@@ -189,7 +184,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   value={settings.siteDescription || ""}
                   onChange={(e) => updateSetting("siteDescription", e.target.value)}
                   rows={2}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="以社群為核心的繁體中文部落格"
                 />
               </div>
@@ -200,7 +195,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="email"
                   value={settings.contactEmail || ""}
                   onChange={(e) => updateSetting("contactEmail", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="hello@lin.blog"
                 />
               </div>
@@ -211,7 +206,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="text"
                   value={settings.copyrightText || ""}
                   onChange={(e) => updateSetting("copyrightText", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="以內容連結社群"
                 />
               </div>
@@ -260,7 +255,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
               <label className="grid gap-2 text-sm text-primary">
                 聯絡頁標題
                 <input
-                  className="rounded-xl border border-control px-4 py-3"
+                  className="admin-input"
                   value={settings.contactTitle ?? ""}
                   onChange={(e) => updateSetting("contactTitle", e.target.value)}
                 />
@@ -268,7 +263,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
               <label className="grid gap-2 text-sm text-primary">
                 聯絡頁說明
                 <textarea
-                  className="rounded-xl border border-control px-4 py-3"
+                  className="admin-input"
                   value={settings.contactDesc ?? ""}
                   onChange={(e) => updateSetting("contactDesc", e.target.value)}
                 />
@@ -288,7 +283,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 type="text"
                 value={settings.heroBadge || ""}
                 onChange={(e) => updateSetting("heroBadge", e.target.value)}
-                className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                className="w-full admin-input"
                 placeholder="Client-First Blog · 社群驅動"
               />
             </div>
@@ -299,7 +294,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 type="text"
                 value={settings.heroTitle || ""}
                 onChange={(e) => updateSetting("heroTitle", e.target.value)}
-                className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                className="w-full admin-input"
                 placeholder="打造以「社群參與」為核心的內容體驗"
               />
             </div>
@@ -310,7 +305,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 value={settings.heroSubtitle || ""}
                 onChange={(e) => updateSetting("heroSubtitle", e.target.value)}
                 rows={3}
-                className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                className="w-full admin-input"
                 placeholder="每篇文章都經過設計、敘事與互動的精修..."
               />
             </div>
@@ -334,7 +329,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="text"
                   value={settings.featuredTitle || "熱門精選：近期最受討論的文章"}
                   onChange={(e) => updateSetting("featuredTitle", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -345,7 +340,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   value={settings.featuredDesc || "從設計到營運的實戰拆解，帶你快速套用到自己的內容與社群場景。"}
                   onChange={(e) => updateSetting("featuredDesc", e.target.value)}
                   rows={2}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -362,7 +357,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="text"
                   value={settings.categoriesTitle || "三大主題，讓內容與社群形成循環"}
                   onChange={(e) => updateSetting("categoriesTitle", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -373,7 +368,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   value={settings.categoriesDesc || "從策略到設計、從社群到執行，這些分類幫助你快速找到需要的工具與視角。"}
                   onChange={(e) => updateSetting("categoriesDesc", e.target.value)}
                   rows={2}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -390,7 +385,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="text"
                   value={settings.latestTitle || "最新文章"}
                   onChange={(e) => updateSetting("latestTitle", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -401,7 +396,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   value={settings.latestDesc || "每篇都附上可落地的步驟、檢查清單與案例，直接帶回你的團隊。"}
                   onChange={(e) => updateSetting("latestDesc", e.target.value)}
                   rows={2}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -418,7 +413,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="text"
                   value={settings.communityTitle || "每週 AMA 與讀者共創"}
                   onChange={(e) => updateSetting("communityTitle", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -429,7 +424,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   value={settings.communityDesc || "提交你的問題，或分享你的執行成果。精選會被收錄進下一篇案例拆解。"}
                   onChange={(e) => updateSetting("communityDesc", e.target.value)}
                   rows={2}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                 />
                 <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
@@ -464,7 +459,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="url"
                   value={settings.facebookUrl || ""}
                   onChange={(e) => updateSetting("facebookUrl", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="https://facebook.com/yourpage"
                   aria-label="Facebook 連結網址"
                 />
@@ -490,7 +485,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="url"
                   value={settings.instagramUrl || ""}
                   onChange={(e) => updateSetting("instagramUrl", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="https://instagram.com/yourhandle"
                   aria-label="Instagram 連結網址"
                 />
@@ -506,7 +501,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   checked={settings.showThreads}
                   onChange={(e) => updateSetting("showThreads", e.target.checked)}
                 />
-                <svg className="h-5 w-5 text-black" fill="currentColor" viewBox="0 0 24 24">
+                <svg className="h-5 w-5 text-primary" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.96-.065-1.182.408-2.256 1.332-3.023.812-.674 1.928-1.077 3.486-1.264.93-.111 1.785-.105 2.479-.105h.197c-.106-.627-.343-1.074-.706-1.33-.44-.31-1.109-.479-1.994-.479-.913 0-1.643.159-2.119.46a1.458 1.458 0 0 0-.685 1.298h-2.045c.032-1.198.499-2.178 1.388-2.915.953-.79 2.181-1.19 3.461-1.19 1.474 0 2.67.347 3.551 1.032.94.731 1.417 1.81 1.417 3.208v.397c.666.063 1.29.186 1.86.369 1.705.545 2.953 1.511 3.717 2.878.865 1.548.997 3.627-.263 5.86-1.058 1.876-2.892 3.218-5.455 3.992-1.36.41-2.86.618-4.46.618zm-.222-9.67c-2.273.138-3.381 1.006-3.317 2.2.04.74.483 1.274 1.161 1.58.548.247 1.204.334 1.808.3 1.291-.07 2.088-.549 2.656-1.254.448-.557.77-1.31.897-2.283-.45-.02-.94-.04-1.475-.04h-.188l-1.542-.003z" />
                 </svg>
                 Threads
@@ -516,7 +511,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="url"
                   value={settings.threadsUrl || ""}
                   onChange={(e) => updateSetting("threadsUrl", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="https://threads.net/@yourhandle"
                   aria-label="Threads 連結網址"
                 />
@@ -542,7 +537,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   type="url"
                   value={settings.lineUrl || ""}
                   onChange={(e) => updateSetting("lineUrl", e.target.value)}
-                  className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                  className="w-full admin-input"
                   placeholder="https://line.me/ti/p/@yourlineid"
                   aria-label="LINE 連結網址"
                 />
@@ -554,22 +549,23 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
 
       {previewOpen ? (
         <div className="grid gap-4 rounded-2xl border border-line bg-base-50 p-4 md:grid-cols-2" aria-label="待儲存設定預覽">
-          <div data-testid="settings-preview-desktop" className="rounded-xl border border-line bg-white p-4"><strong>桌面預覽</strong><div className="mt-2 text-xl">{settings.siteName || "網站名稱"}</div><p>{settings.heroTitle || settings.siteTagline}</p></div>
-          <div data-testid="settings-preview-mobile" className="mx-auto w-full max-w-[375px] rounded-xl border border-line bg-white p-4"><strong>手機預覽</strong><div className="mt-2 text-lg">{settings.siteName || "網站名稱"}</div><p>{settings.heroTitle || settings.siteTagline}</p></div>
+          <div data-testid="settings-preview-desktop" className="rounded-lg border border-line bg-surface p-4"><strong>桌面預覽</strong><div className="mt-2 text-xl">{settings.siteName || "網站名稱"}</div><p>{settings.heroTitle || settings.siteTagline}</p></div>
+          <div data-testid="settings-preview-mobile" className="mx-auto w-full max-w-[375px] rounded-lg border border-line bg-surface p-4"><strong>手機預覽</strong><div className="mt-2 text-lg">{settings.siteName || "網站名稱"}</div><p>{settings.heroTitle || settings.siteTagline}</p></div>
         </div>
       ) : null}
 
       {/* Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-sm text-base-300">{dirtyFields.size > 0 ? "有未儲存變更" : message}</div>
+        <div role="status" className="text-sm text-base-300">{dirtyFields.size > 0 ? "有未儲存變更" : message}</div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => setPreviewOpen((open) => !open)}>預覽變更</Button>
-          <Button type="button" variant="ghost" onClick={cancelChanges} disabled={dirtyFields.size === 0}>取消變更</Button>
+          <Button type="button" variant="ghost" onClick={() => unsaved.requestDiscard(cancelChanges)} disabled={saving || dirtyFields.size === 0}>取消變更</Button>
           <Button onClick={save} disabled={saving || !hasDirtyFields}>
             {saving ? "儲存中..." : "儲存變更"}
           </Button>
         </div>
       </div>
+      {unsaved.dialog}
     </div>
   );
 }
