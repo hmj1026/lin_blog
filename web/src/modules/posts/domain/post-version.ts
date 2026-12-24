@@ -4,6 +4,8 @@ type Relation = { id: string; name: string };
 export type PostVersionSnapshot = {
   slug: string;
   coverImage: string | null;
+  /** 此欄位加入前建立的版本沒有。 */
+  coverImageAlt?: string | null;
   readingTime: string | null;
   featured: boolean;
   seoTitle: string | null;
@@ -26,9 +28,9 @@ const relations = (items: Relation[]) => items.map(({ id, name }) => ({ id, name
 /** 把目前的文章保存成一個版本；更新、還原與匯入覆寫共用，避免漏存欄位。 */
 export function toPostVersion(post: VersionedPost) {
   const { title, excerpt, content, allowRawHtml, showRawHtmlToc } = post;
-  const { slug, coverImage, readingTime, featured, seoTitle, seoDescription, ogImage } = post;
+  const { slug, coverImage, coverImageAlt, readingTime, featured, seoTitle, seoDescription, ogImage } = post;
   const snapshot: PostVersionSnapshot = {
-    slug, coverImage, readingTime, featured, seoTitle, seoDescription, ogImage,
+    slug, coverImage, coverImageAlt, readingTime, featured, seoTitle, seoDescription, ogImage,
     categories: relations(post.categories), tags: relations(post.tags),
   };
   return { title, excerpt, content, allowRawHtml, showRawHtmlToc, snapshot };
