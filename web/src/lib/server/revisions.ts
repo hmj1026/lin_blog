@@ -13,7 +13,8 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 import { revisionContext } from "./revision-context";
 import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, type RevisionChange } from "./revision-labels";
 
-type RestoreOptions = { replaceDraft?: boolean };
+/** draftRevision 是使用者看到的草稿修訂號，沒有草稿時為 0。 */
+type RestoreOptions = { replaceDraft?: boolean; draftRevision?: number };
 
 type Handler = {
   /** 多個權限代表具有任一項即可。 */
@@ -38,8 +39,8 @@ function draftPage(page: DraftPage, published: () => Promise<object>) {
     permission: PAGE_DRAFT_PERMISSIONS,
     affectsPublic: false,
     current: async () => (await pageDraftUseCases.get(page))?.content ?? published(),
-    update: (_id: string, data: never, by: RevisionContext, { replaceDraft = false }: RestoreOptions) => (
-      pageDraftUseCases.restore(page, data, { replace: replaceDraft, editorId: by.actorId })
+    update: (_id: string, data: never, by: RevisionContext, { replaceDraft = false, draftRevision = 0 }: RestoreOptions) => (
+      pageDraftUseCases.restore(page, data, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId })
     ),
   };
 }

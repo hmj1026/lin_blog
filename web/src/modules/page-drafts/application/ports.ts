@@ -19,7 +19,8 @@ export interface DraftSession {
   delete(): Promise<void>;
   publicRevision(): Promise<number>;
   /** 寫入公開資料並保留寫入前的內容；content 須已通過發布驗證。 */
-  publish(content: object, revision: RevisionContext): Promise<void>;
+  /** 回傳公開內容改變的欄位，供稽核使用。 */
+  publish(content: object, revision: RevisionContext): Promise<string[]>;
 }
 
 export interface PageDraftRepository {

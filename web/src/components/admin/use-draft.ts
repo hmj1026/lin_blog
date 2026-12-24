@@ -14,7 +14,8 @@ const THROTTLE_RETRY_MS = 30_000;
 export type DraftMeta = { revision: number; editorName: string | null; updatedAt: string | Date };
 export type DraftState<Content> = (DraftMeta & { content: Content }) | null;
 
-type Result<T> = { data: T } | { status: number; message: string };
+/** publicRevision 只有發布回 428 時有意義。 */
+type Result<T> = { data: T } | { status: number; message: string; publicRevision?: number };
 
 async function request<T>(url: string, fallback: string, method: string, body?: string): Promise<Result<T>> {
   try {
@@ -23,7 +24,11 @@ async function request<T>(url: string, fallback: string, method: string, body?: 
     return isApiSuccess(response, json)
       ? { data: json.data }
       // 限流訊息來自 proxy，是英文
-      : { status: response.status, message: response.status === 429 ? "操作次數過多，請稍後再試" : getApiErrorMessage(json, fallback) };
+      : {
+        status: response.status,
+        message: response.status === 429 ? "操作次數過多，請稍後再試" : getApiErrorMessage(json, fallback),
+        publicRevision: Number(response.headers.get("x-public-revision")),
+      };
   } catch (error) {
     console.warn(fallback, error);
     return { status: 0, message: fallback };
@@ -52,7 +57,7 @@ export function useDraft({ page, content, draft, publicRevision }: {
   const [failure, setFailure] = useState<{ json: string; message: string; throttled?: boolean } | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [overwrite, setOverwrite] = useState<string | null>(null);
+  const [overwrite, setOverwrite] = useState<{ message: string; publicRevision: number } | null>(null);
   const [published, setPublished] = useState(false);
   const [version, setVersion] = useState(0);
   const inFlight = useRef(false);
@@ -116,6 +121,7 @@ export function useDraft({ page, content, draft, publicRevision }: {
     overwrite,
     published,
     version,
+    revision: saved.revision,
     hasDraft: saved.revision > 0,
     editorName: saved.editorName,
     updatedAt: saved.updatedAt,
@@ -131,7 +137,8 @@ export function useDraft({ page, content, draft, publicRevision }: {
       else setFailure({ json, message: latest.message });
     }),
 
-    publish: (confirm?: boolean) => exclusively("publish", async () => {
+    /** confirm 是使用者同意取代的公開版本號。 */
+    publish: (confirm?: number) => exclusively("publish", async () => {
       setActionError(null);
       const result = await request<{ publicRevision: number }>(
         `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, confirm }),
@@ -142,7 +149,7 @@ export function useDraft({ page, content, draft, publicRevision }: {
         setSaved((value) => ({ json: value.json, revision: 0, editorName: null, updatedAt: null }));
         setPublished(true);
         setVersion((value) => value + 1);
-      } else if (result.status === 428) setOverwrite(result.message);
+      } else if (result.status === 428) setOverwrite({ message: result.message, publicRevision: result.publicRevision! });
       else if (result.status === 412) setConflict(result.message);
       else setActionError(result.message);
     }),

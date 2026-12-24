@@ -67,9 +67,15 @@ describe("還原變更紀錄（資料庫）", () => {
     await siteAppearanceUseCases.updateHomepage(published);
     await pageDraftUseCases.save("homepage", { content: editing, revision: 0 }, "actor");
 
-    await expect(restoreNewest("homepage")).rejects.toMatchObject({ status: 428 });
+    const { id } = await newest("homepage");
+    const seen = (await pageDraftUseCases.get("homepage"))!.revision;
+    const restore = (options: object) => restoreRevision("homepage", SINGLETON_ID, id, options);
+    await expect(restore({ draftRevision: seen })).rejects.toMatchObject({ status: 428 });
+    // 使用者看到的草稿不是最新的，即使同意取代也不覆蓋
+    await expect(restore({ replaceDraft: true, draftRevision: seen - 1 })).rejects.toMatchObject({ status: 412 });
+    await expect(restore({ replaceDraft: true })).rejects.toMatchObject({ status: 412 });
     expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(editing);
-    await restoreRevision("homepage", SINGLETON_ID, (await newest("homepage")).id, { replaceDraft: true });
+    await restore({ replaceDraft: true, draftRevision: seen });
     expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(DEFAULT_HOMEPAGE);
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(published);
   });

@@ -77,12 +77,12 @@ describe("變更紀錄 API", () => {
   it("取代草稿的同意由請求內容帶入，沒有內容時視為未同意", async () => {
     signIn("pages:draft");
     await restore(request(), params("homepage"));
-    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: false });
+    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: false, draftRevision: 0 });
     const confirmed = new Request("http://localhost/api/revisions", {
-      method: "POST", headers: { origin: "http://localhost" }, body: JSON.stringify({ replaceDraft: true }),
+      method: "POST", headers: { origin: "http://localhost" }, body: JSON.stringify({ replaceDraft: true, draftRevision: 4 }),
     });
     await restore(confirmed, params("homepage"));
-    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: true });
+    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: true, draftRevision: 4 });
   });
 
   it("還原後更新公開頁，稽核只記錄欄位名稱；草稿頁面、角色與使用者不影響公開頁", async () => {

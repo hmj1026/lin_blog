@@ -5,18 +5,18 @@ import { privateNoStore } from "@/lib/server/private-no-store";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
-import { siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { PAGE_PUBLISH_PERMISSION, isDraftPage, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
-import { changedFields, toSnapshot } from "@/modules/revisions";
+import {
+  PAGE_PUBLISH_PERMISSION, PublicContentChanged, isDraftPage, pageDraftUseCases, type DraftPage,
+} from "@/modules/page-drafts";
 
 type Context = { params: Promise<{ page: string }> };
 
 export const dynamic = "force-dynamic";
 
-/** 稽核沿用各頁直接更新時的名稱；published 用來列出這次改變的欄位。 */
-const PAGES: Record<DraftPage, { action: string; resourceType: string; published: () => Promise<object | null> }> = {
-  homepage: { action: "appearance.homepage_updated", resourceType: "site-appearance", published: () => siteAppearanceQueries.getHomepage() },
-  about: { action: "settings.about_updated", resourceType: "site-settings", published: () => siteSettingsQueries.getDefault() },
+/** 稽核沿用各頁直接更新時的名稱。 */
+const PAGES: Record<DraftPage, { action: string; resourceType: string }> = {
+  homepage: { action: "appearance.homepage_updated", resourceType: "site-appearance" },
+  about: { action: "settings.about_updated", resourceType: "site-settings" },
 };
 
 /** 發布草稿；只有管理者可以。 */
@@ -28,17 +28,17 @@ export async function POST(request: Request, context: Context) {
 
   try {
     const payload = await readJsonObject(request);
-    const { action, resourceType, published } = PAGES[page];
-    const before = await published();
     const { actorId } = await revisionContext();
-    const { content, publicRevision } = await pageDraftUseCases.publish(page, payload, actorId);
+    const { changedFields, publicRevision } = await pageDraftUseCases.publish(page, payload, actorId);
+    const { action, resourceType } = PAGES[page];
     revalidatePublicContent(action);
-    await recordAuditEventSafely({
-      action, resourceType, resourceId: "default",
-      summary: { changedFields: changedFields(page, toSnapshot(page, before ?? {}), toSnapshot(page, content)) },
-    });
+    await recordAuditEventSafely({ action, resourceType, resourceId: "default", summary: { changedFields } });
     return privateNoStore(jsonOk({ publicRevision }));
   } catch (error) {
+    // 確認時須帶回這個版本號
+    if (error instanceof PublicContentChanged) {
+      return privateNoStore(jsonError(error.message, error.status, { "X-Public-Revision": String(error.publicRevision) }));
+    }
     return privateNoStore(handleApiError(error));
   }
 }

@@ -9,7 +9,7 @@ import type { DraftPage } from "../../domain";
 
 type Tx = Prisma.TransactionClient;
 
-const PUBLISHERS: Record<DraftPage, (tx: Tx, content: object, revision: RevisionContext) => Promise<void>> = {
+const PUBLISHERS: Record<DraftPage, (tx: Tx, content: object, revision: RevisionContext) => Promise<string[]>> = {
   homepage: (tx, content, revision) => writeHomepage(tx, content as Homepage, revision),
   about: (tx, content, revision) => writeAbout(tx, content as AboutDraft, revision),
 };

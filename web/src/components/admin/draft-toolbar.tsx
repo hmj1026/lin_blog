@@ -43,6 +43,7 @@ export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: 
           </Button>
         )}
         {canPublish && (
+          // 不可直接傳入 draft.publish：點擊事件會被當成同意的版本號
           <Button type="button" disabled={blocked} onClick={() => draft.publish()}>
             {draft.busy === "publish" ? "發布中…" : "發布"}
           </Button>
@@ -81,10 +82,10 @@ export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: 
       <ConfirmationDialog
         open={draft.overwrite !== null}
         title="公開內容已更新"
-        description={draft.overwrite}
+        description={draft.overwrite?.message}
         confirmLabel="仍要發布"
         pending={draft.busy === "publish"}
-        onConfirm={() => void draft.publish(true)}
+        onConfirm={() => void draft.publish(draft.overwrite?.publicRevision)}
         onCancel={draft.dismissOverwrite}
       />
       {draft.unsaved.dialog}

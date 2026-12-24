@@ -164,7 +164,8 @@ describe("首頁草稿編輯", () => {
   });
 
   it("發布草稿；公開內容已更新時先確認", async () => {
-    const send = server(fail(428, "發布會取代較新的公開內容"), ok({ publicRevision: 4 }));
+    const changed = Response.json({ success: false, message: "發布會取代較新的公開內容" }, { status: 428, headers: { "X-Public-Revision": "12" } });
+    const send = server(changed, ok({ publicRevision: 13 }));
     const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
     await user.click(screen.getByRole("button", { name: "發布" }));
     const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
@@ -173,7 +174,7 @@ describe("首頁草稿編輯", () => {
     expect(await screen.findByText("已發布")).toBeVisible();
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
     expect(bodyOf(send, 0)).toEqual({ revision: 5 });
-    expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: true });
+    expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: 12 });
     expect(screen.queryByText("有未發布的變更")).toBeNull();
     expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
   });

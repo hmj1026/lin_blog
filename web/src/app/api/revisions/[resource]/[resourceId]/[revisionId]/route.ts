@@ -37,9 +37,10 @@ export async function POST(request: Request, context: Context) {
   if (denied) return denied;
 
   try {
-    const body: unknown = await request.json().catch(() => null);
+    const body = await request.json().catch(() => null) as { replaceDraft?: unknown; draftRevision?: unknown } | null;
     const restored = await restoreRevision(target.resource, target.resourceId, target.revisionId, {
-      replaceDraft: (body as { replaceDraft?: unknown } | null)?.replaceDraft === true,
+      replaceDraft: body?.replaceDraft === true,
+      draftRevision: Number.isInteger(body?.draftRevision) ? body!.draftRevision as number : 0,
     });
     if ("denied" in restored) return restored.denied;
     if (target.handler.affectsPublic) revalidatePublicContent("revision.restored");

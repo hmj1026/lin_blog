@@ -23,8 +23,8 @@ type Props = {
   /** 還原後重新載入頁面，取得還原後的內容。 */
   onReload: () => void;
   size?: "sm" | "md";
-  /** 有草稿流程的頁面：還原只放進草稿；exists 表示目前有未發布的草稿。 */
-  draft?: { exists: boolean };
+  /** 有草稿流程的頁面：還原只放進草稿；revision 是畫面上草稿的修訂號，沒有草稿時為 0。 */
+  draft?: { revision: number };
 };
 
 const KIND_LABELS = { UPDATE: "修改前", RESTORE: "還原前", MERGE: "合併到其他項目" };
@@ -32,7 +32,7 @@ const KIND_LABELS = { UPDATE: "修改前", RESTORE: "還原前", MERGE: "合併�
 async function request<T>(url: string, fallback: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const json = await parseApiResponse<T>(response);
-  if (!isApiSuccess(response, json)) throw Object.assign(new Error(getApiErrorMessage(json, fallback)), { status: response.status });
+  if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, fallback));
   return json.data;
 }
 
@@ -41,9 +41,7 @@ const messageOf = (error: unknown, fallback: string) => (error instanceof Error 
 /** 檢視某個項目先前的內容，並在比較差異後還原。 */
 export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, unsaved, onReload, size = "md", draft }: Props) {
   const url = `/api/revisions/${resource}/${encodeURIComponent(resourceId)}`;
-  // 開啟後才由其他人建立的草稿，由伺服器回應告知
-  const [draftFound, setDraftFound] = useState(false);
-  const replaceDraft = Boolean(draft?.exists || draftFound);
+  const replaceDraft = Boolean(draft?.revision);
   const [open, setOpen] = useState(false);
   const [revisions, setRevisions] = useState<Revision[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -81,20 +79,20 @@ export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, uns
     if (!detail) return;
     setBusy(true);
     setError(null);
-    let askAgain = false;
     try {
       await request(`${url}/${detail.id}`, "還原失敗", {
         method: "POST",
-        ...(draft ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replaceDraft }) } : {}),
+        ...(draft ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ replaceDraft, draftRevision: draft.revision }),
+        } : {}),
       });
       setRestored(true);
     } catch (error) {
-      askAgain = (error as { status?: number }).status === 428;
-      if (askAgain) setDraftFound(true);
-      else setError(messageOf(error, "還原失敗"));
+      setError(messageOf(error, "還原失敗"));
     } finally {
       setBusy(false);
-      setConfirming(askAgain);
+      setConfirming(false);
     }
   }
 

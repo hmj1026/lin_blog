@@ -134,11 +134,41 @@ describe("頁面草稿（資料庫）", () => {
   it("公開內容在草稿建立後已改變時，確認後才發布", async () => {
     const { revision } = await save(titled("草稿"));
     await siteAppearanceUseCases.updateHomepage(titled("直接更新"));
-    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 428 });
+    const seen = await pageDraftUseCases.publicRevision("homepage");
+    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor"))
+      .rejects.toMatchObject({ status: 428, publicRevision: seen });
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(titled("直接更新"));
-    await pageDraftUseCases.publish("homepage", { revision, confirm: true }, "actor");
+
+    // 確認之後公開內容又改變：同意的是舊版本，須再次確認
+    await siteAppearanceUseCases.updateHomepage(titled("又更新"));
+    const latest = await pageDraftUseCases.publicRevision("homepage");
+    await expect(pageDraftUseCases.publish("homepage", { revision, confirm: seen }, "actor"))
+      .rejects.toMatchObject({ status: 428, publicRevision: latest });
+    expect(await siteAppearanceUseCases.getHomepage()).toEqual(titled("又更新"));
+
+    await expect(pageDraftUseCases.publish("homepage", { revision, confirm: latest }, "actor"))
+      .resolves.toMatchObject({ changedFields: ["sections"] });
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(titled("草稿"));
-    expect(await history("homepage")).toHaveLength(2);
+    expect(await history("homepage")).toHaveLength(3);
+  });
+
+  it("沒有草稿時捨棄回可理解的錯誤", async () => {
+    await expect(pageDraftUseCases.discard("homepage", { revision: 0 })).rejects.toMatchObject({ status: 404 });
+    await expect(pageDraftUseCases.discard("homepage", { revision: 5 })).rejects.toMatchObject({ status: 412 });
+  });
+
+  it("兩個同時的發布只有一個成功，另一個回草稿已變更", async () => {
+    const { revision } = await save(titled("甲"));
+    let attempts: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('page-draft:homepage', 0))`;
+      attempts = Promise.allSettled([1, 2].map(() => pageDraftUseCases.publish("homepage", { revision }, "actor")));
+      await waitUntilBlocked(tx, 2);
+    });
+    const results = await attempts!;
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    expect(results.find(({ status }) => status === "rejected")).toMatchObject({ reason: { status: 412 } });
+    expect(await history("homepage")).toHaveLength(1);
   });
 
   it("以編輯畫面載入時的公開版本為基準，晚建立的草稿仍會提醒", async () => {

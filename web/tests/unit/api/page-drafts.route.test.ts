@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { ApiException } from "@/lib/errors";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { pageDraftUseCases } from "@/modules/page-drafts";
+import { PublicContentChanged, pageDraftUseCases } from "@/modules/page-drafts";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
@@ -49,7 +49,7 @@ describe("頁面草稿 API", () => {
     vi.spyOn(pageDraftUseCases, "get").mockResolvedValue(record);
     vi.spyOn(pageDraftUseCases, "save").mockResolvedValue(record);
     vi.spyOn(pageDraftUseCases, "discard").mockResolvedValue(undefined);
-    vi.spyOn(pageDraftUseCases, "publish").mockResolvedValue({ content: DEFAULT_HOMEPAGE, publicRevision: 1 });
+    vi.spyOn(pageDraftUseCases, "publish").mockResolvedValue({ changedFields: ["sections"], publicRevision: 1 });
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -101,11 +101,22 @@ describe("頁面草稿 API", () => {
     ["about", "settings.about_updated", "site-settings"],
   ])("發布 %s 清除公開快取並留下稽核紀錄", async (page, action, resourceType) => {
     signIn("settings:manage");
-    vi.mocked(pageDraftUseCases.publish).mockResolvedValue({ content: { sections: [], aboutTitle: "新" }, publicRevision: 2 });
+    const changedFields = [page === "homepage" ? "sections" : "aboutTitle"];
+    vi.mocked(pageDraftUseCases.publish).mockResolvedValue({ changedFields, publicRevision: 2 });
     const response = await publish(request("POST", { revision: 1 }), params(page));
     expect(await response.json()).toEqual({ success: true, data: { publicRevision: 2 } });
     expect(revalidatePublicContent).toHaveBeenCalledWith(action);
-    expect(recordAuditEventSafely).toHaveBeenCalledWith(expect.objectContaining({ action, resourceType, resourceId: "default" }));
+    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action, resourceType, resourceId: "default", summary: { changedFields } });
+  });
+
+  it("需要確認時以標頭回傳目前的公開版本號", async () => {
+    signIn("settings:manage");
+    vi.mocked(pageDraftUseCases.publish).mockRejectedValue(new PublicContentChanged(12));
+    const response = await publish(request("POST", { revision: 1 }), params());
+    expect(response.status).toBe(428);
+    expect(response.headers.get("x-public-revision")).toBe("12");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
   });
 
   it.each([412, 428])("發布被拒（%s）時不清除快取", async (status) => {

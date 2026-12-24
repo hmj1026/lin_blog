@@ -45,7 +45,7 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
     <div className="space-y-4 text-primary">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">首頁區塊</h2>
-        <RevisionHistory resource="homepage" name="首頁設定" unsaved={state.dirty} draft={{ exists: state.hasDraft }}
+        <RevisionHistory resource="homepage" name="首頁設定" unsaved={state.dirty} draft={{ revision: state.revision }}
           onReload={state.unsaved.reloadDiscardingChanges} />
       </div>
       <p>只影響使用共用首頁設定的版型。編輯會自動儲存為草稿，發布後訪客才看得到。</p>

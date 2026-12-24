@@ -56,7 +56,7 @@ export function AboutEditorForm({ initial, draft, publicRevision, canPublish }: 
   return (
     <div className="space-y-6" data-testid="about-editor-form">
       <AdminPageHeader title="關於我" description="編輯會自動儲存為草稿，發布後訪客才看得到。" actions={
-        <RevisionHistory resource="about" name="關於我" unsaved={state.dirty} draft={{ exists: state.hasDraft }}
+        <RevisionHistory resource="about" name="關於我" unsaved={state.dirty} draft={{ revision: state.revision }}
           onReload={state.unsaved.reloadDiscardingChanges} />
       } />
       <DraftToolbar draft={state} canPublish={canPublish} />
