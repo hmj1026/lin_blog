@@ -19,6 +19,15 @@ describe("siteSettingSchema", () => {
     expect(siteSettingSchema.parse({ siteName: "Only Name" })).toEqual({ siteName: "Only Name" });
   });
 
+  it.each([
+    ["newsletterTitle", 100],
+    ["newsletterDesc", 500],
+    ["newsletterConfirmHint", 200],
+  ])("訂閱區塊文案 %s 上限 %i 字，與電子報頁一致", (field, limit) => {
+    expect(() => siteSettingSchema.parse({ [field]: "字".repeat(limit) })).not.toThrow();
+    expect(() => siteSettingSchema.parse({ [field]: "字".repeat(limit + 1) })).toThrow();
+  });
+
   describe("social platforms", () => {
     it("accepts valid social platform settings", () => {
       const payload = {

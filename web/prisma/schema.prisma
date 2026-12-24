@@ -269,6 +269,8 @@ model SiteSetting {
   newsletterBackfillDailyLimit Int @default(60)
   newsletterTitle   String?
   newsletterDesc    String?
+  /// 寄信可用時，送出訂閱申請後附加的確認信提示
+  newsletterConfirmHint String?
   // 聯絡我頁面
   showContact       Boolean  @default(false)
   contactTitle      String?
@@ -359,6 +361,8 @@ model NewsletterSubscription {
   confirmedAt                     DateTime?
   lastUnsubscribedAt              DateTime?
   consentNoticeVersion            String           @default("2026-09-05-v1")
+  /// 本輪申請的表單位置；改版前的資料沒有值
+  subscribePlacement              String?
   requestId                       String?
   requestSource                   String?
   requestNoticeVersion            String?

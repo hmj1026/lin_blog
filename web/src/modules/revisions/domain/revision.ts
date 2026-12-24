@@ -15,7 +15,7 @@ export const REVISION_FIELDS = {
     "showBlogLink", "siteName", "authorName", "authorTitle", "authorAvatar", "brandLogo", "siteTagline", "siteDescription",
     "contactEmail", "copyrightText", "heroBadge", "heroTitle", "heroSubtitle", "heroImage",
     "statsArticles", "statsSubscribers", "statsRating", "featuredTitle", "featuredDesc", "categoriesTitle", "categoriesDesc",
-    "latestTitle", "latestDesc", "communityTitle", "communityDesc", "showNewsletter", "newsletterTitle", "newsletterDesc",
+    "latestTitle", "latestDesc", "communityTitle", "communityDesc", "showNewsletter", "newsletterTitle", "newsletterDesc", "newsletterConfirmHint",
     "showContact", "contactTitle", "contactDesc", "showFacebook", "facebookUrl", "showInstagram", "instagramUrl",
     "showThreads", "threadsUrl", "showLine", "lineUrl", "showAbout",
   ],

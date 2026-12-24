@@ -1,8 +1,9 @@
 # Newsletter Double Opt-in 部署與維運 Runbook
 
 本文件是 Newsletter lifecycle 與 #59–#65 無寄信收集、保存政策、持久化傳輸、測試、安全重試及延後確認補寄的部署 SSOT。適用於 Email-first 的
-`PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含文章 campaign、一般個資刪除、
-bounce／complaint webhook。本變更取代 `add-newsletter-integration` 的立即訂閱、
+`PENDING → CONFIRMED → UNSUBSCRIBED` 流程；本期不含文章 campaign、
+bounce／complaint webhook。當事人要求刪除個資時，由具 `subscribers:configure` 的管理者在電子報頁永久刪除，
+步驟與限制見[後台指南](../admin-guide.md#電子報)。本變更取代 `add-newsletter-integration` 的立即訂閱、
 可識別重複 Email、GET mutation 與 CSV 匯出衝突契約。所有範例只使用 placeholder，正式值不得
 寫入版控或日誌。
 
@@ -99,6 +100,31 @@ trap - EXIT
 ```
 
 此處只查 legacy 已存在的欄位，讓尚未部署 lifecycle schema 的備份也能驗證。將 restore 的 `subscriber_count`／`rows_with_name` 與來源同時點 aggregate 比對，記錄 encrypted checksum、PostgreSQL image digest 與結果。刪除暫存容器不等於完成正式 restore；正式環境只保留加密備份，passphrase 由既有機密管理流程保存。
+
+### 還原備份後重做個資刪除
+
+備份可能含有之後已依當事人要求永久刪除的訂閱者，還原會讓這些資料回來。稽核紀錄也會一併退回備份時間點，
+所以**清單必須在還原前**從現行資料庫取出。不要依備份時間篩選：清單上的識別碼都曾被刪除，多刪不會誤傷，
+時間或時區填錯卻會漏人。
+
+```sql
+SELECT "resourceId", "createdAt" FROM "AuditEvent"
+WHERE "action" = 'newsletter.subscription_erased'
+ORDER BY "createdAt";
+```
+
+用下面的 SQL 重刪不會補寫稽核紀錄，還原後的資料庫不再有這些刪除的紀錄。取出的清單必須保留到
+相關備份全部輪替完畢，之後再次還原時要沿用。
+
+清單只有訂閱識別碼與時間，不含 Email。還原後、重新開放網站與寄信之前，依清單刪除；
+寄送工作與補寄名單由外鍵一併移除：
+
+```sql
+DELETE FROM "Subscriber" WHERE "id" IN ('<識別碼 1>', '<識別碼 2>');
+```
+
+刪除筆數少於清單筆數是正常的：其餘的識別碼不在這份備份裡。現行資料庫已無法讀取時，清單無法重建，
+須改依隱私聯絡信箱的刪除要求紀錄逐筆核對。稽核紀錄保存 365 天。
 
 ## 3. Migration 與 legacy 資料驗證
 

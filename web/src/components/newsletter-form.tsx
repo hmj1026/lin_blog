@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useId, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { validateNewsletterSubscriptionInput, DEFAULT_DEFERRED_RETENTION_DAYS, type NewsletterSubscriptionFieldErrors } from "@/modules/newsletter/client";
+import { validateNewsletterSubscriptionInput, DEFAULT_DEFERRED_RETENTION_DAYS, type NewsletterPlacement, type NewsletterSubscriptionFieldErrors } from "@/modules/newsletter/client";
 import { RecaptchaField } from "@/components/captcha/recaptcha-field";
 import { useRecaptcha } from "@/components/captcha/use-recaptcha";
 
@@ -16,8 +16,18 @@ type NewsletterFormProps = {
   deferred?: boolean;
   /** 伺服器提供的目前延後申請政策。 */
   retentionDays?: number;
+  /** 後台設定的標題；未填時用預設標題。 */
+  title?: string | null;
+  /** 後台設定的說明，顯示在寄送頻率承諾之前。 */
+  description?: string | null;
+  /** 寄信可用時，訂閱申請送出後附加的確認信提示。 */
+  confirmHint?: string | null;
   /** 共用訂閱申請或管理連結申請流程；只有訂閱說明會顯示站點名稱。 */
-} & ({ mode?: "subscribe"; siteName: string } | { mode: "manage"; siteName?: never });
+} & (
+  /** `placement` 是表單所在的版型位置，隨訂閱申請送出；新版型漏傳時無法通過型別檢查。 */
+  | { mode?: "subscribe"; siteName: string; placement: NewsletterPlacement }
+  | { mode: "manage"; siteName?: never; placement?: never }
+);
 
 type Status = "idle" | "submitting" | "success" | "error";
 type ErrorKind = "validation" | "captcha" | "rate-limit" | "unavailable" | "generic" | null;
@@ -30,7 +40,7 @@ type ErrorKind = "validation" | "captcha" | "rate-limit" | "unavailable" | "gene
  * CAPTCHA token，最後才呼叫伺服器 API；所有狀態轉換透過 `aria-live` 宣告，
  * label 不因狀態變化被取代（design.md D5）。
  */
-export function NewsletterForm({ siteName, compact = false, available = true, deferred = false, retentionDays = DEFAULT_DEFERRED_RETENTION_DAYS, mode = "subscribe" }: NewsletterFormProps) {
+export function NewsletterForm({ siteName, compact = false, available = true, deferred = false, retentionDays = DEFAULT_DEFERRED_RETENTION_DAYS, mode = "subscribe", placement, title, description, confirmHint }: NewsletterFormProps) {
   // hydration gate：掛載完成前禁用輸入與送出，避免 controlled input 在
   // onChange 附掛前被寫值（值會停留在 SSR 初始 state）或送出走原生表單行為
   const hydrated = useHydrated();
@@ -82,7 +92,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
           body: JSON.stringify({
             email: validation.value.email,
             captchaToken,
-            ...(isManagementRequest ? {} : { retentionDays }),
+            ...(isManagementRequest ? {} : { retentionDays, placement }),
           }),
         }
       );
@@ -134,7 +144,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
         ? "申請已送出。若此 Email 有有效訂閱，請查看信箱中的管理連結。"
         : deferred
           ? "申請已送出。若此 Email 可訂閱，日後啟用寄信服務時才會安排確認；未確認前不會收到文章通知。"
-          : "申請已送出。若此 Email 可訂閱，寄信服務可用時會安排確認連結，請留意信箱；未確認前不會收到文章通知。";
+          : `申請已送出。若此 Email 可訂閱，寄信服務可用時會安排確認連結，請留意信箱；未確認前不會收到文章通知。${confirmHint ?? ""}`;
     }
     if (status === "error") {
       if (errorKind === "validation") return "請確認輸入內容後再送出。";
@@ -165,8 +175,11 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-600">Newsletter</p>
           <h3 className="font-display text-base text-primary leading-snug">
-            {isManagementRequest ? "取得管理連結" : "訂閱電子報"}
+            {isManagementRequest ? "取得管理連結" : title || "訂閱電子報"}
           </h3>
+          {!isManagementRequest && description ? (
+            <p className="whitespace-pre-line text-xs text-base-300 dark:text-base-600 leading-relaxed">{description}</p>
+          ) : null}
           <p className="text-xs text-base-300 dark:text-base-600 leading-relaxed">
             {isManagementRequest
               ? "輸入訂閱 Email，我們會寄出短效管理連結。"

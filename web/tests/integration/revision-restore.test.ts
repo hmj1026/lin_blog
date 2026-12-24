@@ -170,6 +170,29 @@ describe("還原變更紀錄（資料庫）", () => {
     expect((await siteSettingsUseCases.getDefault())?.showNewsletter).toBe(true);
   });
 
+  it.each(["newsletterTitle", "newsletterDesc", "newsletterConfirmHint"] as const)(
+    "沒有訂閱設定權限時，不能藉由還原改回 %s",
+    async (field) => {
+      await siteSettingsUseCases.getOrCreateDefault();
+      await siteSettingsUseCases.updateDefault({ [field]: "目前的文案" });
+      signIn("settings:manage");
+      const result = await restoreNewest("site-settings");
+      expect("denied" in result && result.denied.status).toBe(403);
+      expect((await siteSettingsUseCases.getDefault())?.[field]).toBe("目前的文案");
+    },
+  );
+
+  it("改版前存下的超長文案不擋只改其他欄位的儲存與還原", async () => {
+    const overlong = "字".repeat(101);
+    await prisma.siteSetting.create({ data: { key: "default", newsletterTitle: overlong } });
+    await siteSettingsUseCases.updateDefault({ siteName: "甲" });
+    signIn("settings:manage");
+
+    await restoreNewest("site-settings");
+
+    expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: null, newsletterTitle: overlong });
+  });
+
   it("網址代稱已被其他分類使用時，指出衝突的內容", async () => {
     const category = await postsUseCases.createCategory({ slug: "old", name: "分類", purpose: "LIFE" });
     await postsUseCases.updateCategory(category.id, { slug: "new", name: "分類", purpose: "PROFESSIONAL" });

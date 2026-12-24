@@ -45,6 +45,7 @@ export type SiteSettingRecord = {
   newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
+  newsletterConfirmHint: string | null;
   // Contact
   showContact: boolean;
   contactTitle: string | null;

@@ -3,6 +3,7 @@ import { readJsonObject } from "@/lib/server/read-json";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
+import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { recordAuditEventSafely, changedFieldNames } from "@/lib/server/audit-safe";
 import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -21,7 +22,7 @@ export async function PUT(request: Request) {
     if (Object.hasOwn(data ?? {}, "newsletterEmailEnabled") || Object.hasOwn(data ?? {}, "newsletterRetentionDays")) {
       return jsonError("請使用訂閱管理設定寄信開關", 400);
     }
-    if (Object.hasOwn(data ?? {}, "showNewsletter")) {
+    if (NEWSLETTER_SECTION_FIELDS.some((field) => Object.hasOwn(data ?? {}, field))) {
       const configureError = await requirePermission("subscribers:configure");
       if (configureError) return configureError;
     }

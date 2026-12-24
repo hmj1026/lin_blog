@@ -12,7 +12,7 @@ export const REVISION_FIELD_LABELS: Record<string, string> = {
   statsArticles: "統計：文章數", statsSubscribers: "統計：訂閱數", statsRating: "統計：評分",
   featuredTitle: "熱門精選標題", featuredDesc: "熱門精選說明", categoriesTitle: "分類區塊標題", categoriesDesc: "分類區塊說明",
   latestTitle: "最新文章標題", latestDesc: "最新文章說明", communityTitle: "社群區塊標題", communityDesc: "社群區塊說明",
-  showNewsletter: "顯示 Newsletter 訂閱區塊", newsletterTitle: "Newsletter 標題", newsletterDesc: "Newsletter 說明",
+  showNewsletter: "顯示 Newsletter 訂閱區塊", newsletterTitle: "Newsletter 標題", newsletterDesc: "Newsletter 說明", newsletterConfirmHint: "Newsletter 確認信提示",
   showContact: "發布聯絡我頁面", contactTitle: "聯絡頁標題", contactDesc: "聯絡頁說明",
   showFacebook: "顯示 Facebook", facebookUrl: "Facebook 網址", showInstagram: "顯示 Instagram", instagramUrl: "Instagram 網址",
   showThreads: "顯示 Threads", threadsUrl: "Threads 網址", showLine: "顯示 LINE", lineUrl: "LINE 網址", showAbout: "顯示「關於我」",

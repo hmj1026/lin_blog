@@ -52,7 +52,7 @@ vi.mock("@/components/section-header", () => ({
 }));
 
 vi.mock("@/components/newsletter-acquisition", () => ({
-  NewsletterAcquisition: () => <div>NewsletterAcquisition</div>,
+  NewsletterAcquisition: ({ placement }: { placement?: string }) => <div data-placement={placement}>NewsletterAcquisition</div>,
 }));
 
 const mockSettings = {
@@ -142,5 +142,11 @@ describe("Home Page", () => {
     render(ui);
 
     expect(screen.getByText("NewsletterAcquisition")).toBeInTheDocument();
+  });
+
+  it("首頁區塊的訂閱表單以固定位置代號送出", async () => {
+    render(await Home());
+
+    expect(screen.getByText("NewsletterAcquisition")).toHaveAttribute("data-placement", "HOME");
   });
 });

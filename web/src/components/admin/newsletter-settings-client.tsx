@@ -3,15 +3,23 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { IRREVERSIBLE_NOTICES, IrreversibleNotice } from "@/components/admin/irreversible-notice";
 import type { SiteSettingRecord } from "@/modules/site-settings";
-import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS, validateNewsletterBudgets } from "@/modules/newsletter/client";
+import { MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS, NEWSLETTER_COPY_LIMITS, validateNewsletterBudgets } from "@/modules/newsletter/client";
 
-type Settings = Pick<SiteSettingRecord, "showNewsletter" | "newsletterEmailEnabled" | "newsletterRetentionDays" | "newsletterDailyLimit" | "newsletterMonthlyLimit" | "newsletterBackfillDailyLimit">;
+type Settings = Pick<SiteSettingRecord, "showNewsletter" | "newsletterEmailEnabled" | "newsletterRetentionDays" | "newsletterDailyLimit" | "newsletterMonthlyLimit" | "newsletterBackfillDailyLimit">
+  & Partial<Pick<SiteSettingRecord, keyof typeof NEWSLETTER_COPY_LIMITS>>;
+
+const COPY_FIELDS = [
+  ["newsletterTitle", "訂閱區塊標題", "留空時顯示「訂閱電子報」。"],
+  ["newsletterDesc", "訂閱區塊說明", "顯示在寄送頻率說明之前；留空時不顯示。"],
+  ["newsletterConfirmHint", "確認信提示", "寄信可用時，接在申請送出後的訊息之後；例如提醒讀者查看垃圾信匣。"],
+] as const;
 type Props = { initialSettings: Settings; canConfigure: boolean };
 
 /** 訂閱管理中的獨立開關；伺服器再次驗證權限，表單只提交變更欄位。 */
@@ -25,6 +33,9 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
   const changedKeys = (Object.keys(saved) as Array<keyof Settings>).filter((key) => settings[key] !== saved[key]);
   const changed = changedKeys.length > 0;
   const unsaved = useUnsavedChanges(changed);
+  // hydration 完成前輸入不會被 React 接手，一律停用
+  const hydrated = useHydrated();
+  const locked = !hydrated || !canConfigure || saving;
 
   /** 儲存成功才更新基準，失敗保留編輯值供重試。 */
   async function save(confirmed = false) {
@@ -62,7 +73,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
 
   return <section aria-label="訂閱服務設定" className="space-y-4 admin-card p-5">
     <h2 className="text-lg font-semibold text-primary">訂閱服務設定</h2>
-    <fieldset disabled={!canConfigure || saving} className="space-y-3">
+    <fieldset disabled={locked} className="space-y-3">
       <legend className="sr-only">收集與寄信開關</legend>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-primary">
         <input type="checkbox" checked={settings.showNewsletter} onChange={(event) => setSettings({ ...settings, showNewsletter: event.target.checked })} />
@@ -82,6 +93,24 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
         <input type="number" min={1} max={2147483647} step={1} value={Number.isNaN(settings[key]) ? "" : settings[key]} onChange={(event) => setSettings({ ...settings, [key]: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-control bg-transparent px-3" />
       </label>)}
       <p className="text-sm text-base-300">日／月預算以 UTC 重置。補寄日預算不得超過全站日預算；調高本地限制不代表服務商帳號已升級，也不包含其他應用或服務商後台的用量。</p>
+    </fieldset>
+    <fieldset disabled={locked} className="space-y-3">
+      <legend className="font-semibold text-primary">訂閱區塊文案</legend>
+      {COPY_FIELDS.map(([key, label, help]) => {
+        const props = {
+          "aria-label": label,
+          value: settings[key] ?? "",
+          maxLength: NEWSLETTER_COPY_LIMITS[key],
+          className: "block w-full admin-input text-base",
+          // 清空與未設定相同，不算變更
+          onChange: (event: { target: { value: string } }) => setSettings({ ...settings, [key]: event.target.value || null }),
+        };
+        return <label key={key} className="block space-y-1 text-sm text-primary">
+          <span>{label}</span>
+          {key === "newsletterDesc" ? <textarea rows={3} {...props} /> : <input type="text" {...props} />}
+          <span className="block text-base-300">{help}</span>
+        </label>;
+      })}
     </fieldset>
     <p className="text-sm leading-6 text-base-300">停止收集會關閉新的公開申請。停止寄信會阻止後續寄送，已有有效連結仍可使用。開啟寄信還需要完整服務設定；不會自動補寄累積申請，後續須手動開始補寄。寄信首次就緒後，改版前的舊申請會開始計算 30 天保存期，之後關閉寄信也不會暫停。</p>
     {canConfigure ? <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => save()} disabled={saving || !changed}>{saving ? "儲存中…" : "儲存訂閱設定"}</Button>{changed ? <Button type="button" variant="ghost" disabled={saving} onClick={() => unsaved.requestDiscard(() => { setSettings(saved); setFeedback(null); })}>取消變更</Button> : null}</div> : <p className="text-sm text-base-300">你可以查看設定；修改需要訂閱服務設定權限。</p>}

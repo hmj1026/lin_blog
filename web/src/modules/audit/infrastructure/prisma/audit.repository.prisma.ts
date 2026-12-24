@@ -4,12 +4,12 @@ import type { AuditRepository } from "../../application/ports";
 import type { AuditSummary } from "../../domain/audit-summary";
 
 /** Prisma audit repository，僅持久化 application layer 已縮減的摘要。 */
-export const auditRepositoryPrisma: AuditRepository = {
-  create: (input) => prisma.auditEvent.create({
+export const createAuditRepository = (db: Prisma.TransactionClient): AuditRepository => ({
+  create: (input) => db.auditEvent.create({
     data: { ...input, summary: input.summary as Prisma.InputJsonValue },
   }),
   async deleteBefore(cutoff) {
-    const result = await prisma.auditEvent.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    const result = await db.auditEvent.deleteMany({ where: { createdAt: { lt: cutoff } } });
     return result.count;
   },
   async listPage(input) {
@@ -22,12 +22,14 @@ export const auditRepositoryPrisma: AuditRepository = {
       ] } : {}),
     };
     const [total, rows] = await Promise.all([
-      prisma.auditEvent.count({ where }),
-      prisma.auditEvent.findMany({ where, skip: input.skip, take: input.take, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+      db.auditEvent.count({ where }),
+      db.auditEvent.findMany({ where, skip: input.skip, take: input.take, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
     ]);
     return {
       total,
       items: rows.map((row) => ({ ...row, summary: row.summary as AuditSummary })),
     };
   },
-};
+});
+
+export const auditRepositoryPrisma = createAuditRepository(prisma);

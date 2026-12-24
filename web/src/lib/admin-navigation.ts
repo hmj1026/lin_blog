@@ -60,7 +60,7 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
       { href: "/admin/media", label: "媒體庫", permission: "uploads:write" },
       { href: "/admin/about", label: "關於我", permission: PAGE_DRAFT_PERMISSIONS, statusKey: "about" },
       { href: INQUIRY_PLACEHOLDER, label: "合作聯絡", permission: INQUIRY_PLACEHOLDER },
-      { href: "/admin/subscribers", label: "訂閱者名單", permission: "subscribers:view" },
+      { href: "/admin/subscribers", label: "電子報", permission: "subscribers:view" },
       { href: "/admin/appearance", label: "外觀與首頁", permission: PAGE_DRAFT_PERMISSIONS },
       { href: "/admin/settings", label: "站點設定", permission: "settings:manage" },
     ],

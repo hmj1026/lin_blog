@@ -91,6 +91,29 @@ describe("後台訂閱關係頁面的伺服器端權限檢查", () => {
     expect(newsletterQueries.listSubscriptions).toHaveBeenCalledWith(expect.objectContaining({ status: "CONFIRMED" }));
   });
 
+  it.each([
+    [[], false, false],
+    [["exports:download"], true, false],
+    [["subscribers:configure"], false, true],
+  ])("匯出與刪除入口依權限（%j）提供", async (extra, canExport, canErase) => {
+    (getSession as any).mockResolvedValue({ user: { ...authorizedSession.user, permissions: [...authorizedSession.user.permissions, ...extra] } });
+
+    render(await AdminSubscribersPage({}));
+
+    expect(screen.getByRole("heading", { level: 1, name: "電子報" })).toBeInTheDocument();
+    const props = JSON.parse(screen.getByTestId("newsletter-subscription-list-client").getAttribute("data-props")!);
+    expect(props).toMatchObject({ canExport, canErase });
+  });
+
+  it("有名單權限但沒有後台存取權限時不讀取任何資料", async () => {
+    (getSession as any).mockResolvedValue({ user: { ...authorizedSession.user, permissions: ["subscribers:view"] } });
+
+    render(await AdminSubscribersPage({}));
+
+    expect(screen.getByRole("heading", { name: "無法存取此頁面" })).toBeInTheDocument();
+    expect(newsletterQueries.listSubscriptions).not.toHaveBeenCalled();
+  });
+
   it("EDITOR 看到拒絕存取提示且看不到訂閱關係資料", async () => {
     (getSession as any).mockResolvedValue(editorSession);
 

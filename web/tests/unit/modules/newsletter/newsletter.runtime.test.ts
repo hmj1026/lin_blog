@@ -35,7 +35,7 @@ describe("Newsletter runtime isolation", () => {
     await expect(import("@/env")).resolves.toHaveProperty("env");
   });
   it("does not start a provider call after the email switch is disabled", async () => {
-    vi.mocked(siteSettingsUseCases.getNewsletterSettings).mockResolvedValue({ showNewsletter: true, newsletterEmailEnabled: false, newsletterRetentionDays: 180, newsletterDailyLimit: 80, newsletterMonthlyLimit: 2400, newsletterBackfillDailyLimit: 60 });
+    vi.mocked(siteSettingsUseCases.getNewsletterSettings).mockResolvedValue({ showNewsletter: true, newsletterEmailEnabled: false, newsletterRetentionDays: 180, newsletterDailyLimit: 80, newsletterMonthlyLimit: 2400, newsletterBackfillDailyLimit: 60, newsletterTitle: null, newsletterDesc: null, newsletterConfirmHint: null });
     vi.stubEnv("RESEND_API_KEY", "re_test");
     vi.stubEnv("NEWSLETTER_FROM_EMAIL", "newsletter@news.example.com");
     vi.stubEnv("NEWSLETTER_REPLY_TO_EMAIL", "reply@example.com");

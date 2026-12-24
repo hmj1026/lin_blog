@@ -240,9 +240,11 @@ test.describe("admin-subscribers", () => {
       await expect(page.getByRole("columnheader", { name: "生命週期時間" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "同意版本" })).toBeVisible();
 
-      // Non-Goals：不得出現匯出／刪除／群發等寫入操作入口（依可存取名稱檢查）。
+      // 只提供匯出與逐筆永久刪除；不得出現改狀態、批次刪除或群發入口（依可存取名稱檢查）。
       const main = page.getByRole("main");
-      for (const name of [/人工確認/, /復訂/, /取消訂閱/, /匯出/, /export/i, /刪除/, /delete/i, /群發/, /寄信/, /broadcast/i]) {
+      await expect(main.getByRole("button", { name: "匯出 CSV" })).toBeVisible();
+      await expect(main.getByRole("button", { name: `永久刪除 ${searchableEmail}` })).toBeVisible();
+      for (const name of [/人工確認/, /復訂/, /取消訂閱/, /批次刪除/, /delete/i, /群發/, /寄信/, /broadcast/i]) {
         await expect(main.getByRole("button", { name })).toHaveCount(0);
         await expect(main.getByRole("link", { name })).toHaveCount(0);
       }

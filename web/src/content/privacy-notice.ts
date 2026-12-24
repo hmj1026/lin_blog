@@ -6,7 +6,7 @@ import { NEWSLETTER_CONSENT_NOTICE_VERSION } from "@/modules/newsletter/client";
  * 有實質擴張時，必須另行更新 domain consent version 並要求重新確認。
  */
 export const PRIVACY_NOTICE = Object.freeze({
-  version: "2026-12-25-v5",
+  version: "2026-12-25-v6",
   effectiveDate: "2026-12-25",
   newsletterConsentVersion: NEWSLETTER_CONSENT_NOTICE_VERSION,
 });
