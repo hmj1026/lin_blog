@@ -1,0 +1,92 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/format";
+import { AdminFeedback } from "./admin-feedback";
+import { ConfirmationDialog } from "./confirmation-dialog";
+import { StatusBadge } from "./status-badge";
+import type { Draft } from "./use-draft";
+
+function statusText(draft: Draft) {
+  if (draft.busy === "save") return "儲存中…";
+  if (draft.dirty) return "尚未儲存";
+  if (draft.published) return "已發布";
+  return draft.hasDraft ? "草稿已儲存" : "沒有未發布的變更";
+}
+
+/** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
+export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: boolean }) {
+  const [discarding, setDiscarding] = useState(false);
+  const blocked = !draft.hydrated || !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null;
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 admin-card p-4">
+        <div className="mr-auto space-y-1 text-sm">
+          {/* 不用 role="status"：同頁另有操作結果訊息，狀態列只需朗讀變化 */}
+          <p aria-live="polite" className="font-semibold text-primary">{statusText(draft)}</p>
+          {draft.hasDraft && (
+            <p className="flex flex-wrap items-center gap-2 text-base-300">
+              <StatusBadge tone="warning">有未發布的變更</StatusBadge>
+              <span>
+                最後編輯者：{draft.editorName ?? "未知"}
+                {draft.updatedAt ? `（${formatDateTime(new Date(draft.updatedAt))}）` : ""}
+              </span>
+            </p>
+          )}
+          {!canPublish && <p className="text-base-300">發布需由管理者執行。</p>}
+        </div>
+        {draft.hasDraft && (
+          <Button type="button" variant="ghost" disabled={!draft.hydrated || draft.busy !== null} onClick={() => setDiscarding(true)}>
+            捨棄草稿
+          </Button>
+        )}
+        {canPublish && (
+          <Button type="button" disabled={blocked} onClick={() => draft.publish()}>
+            {draft.busy === "publish" ? "發布中…" : "發布"}
+          </Button>
+        )}
+      </div>
+
+      {draft.failure && <AdminFeedback tone="error" message={draft.failure} onRetry={() => void draft.save()} />}
+      {draft.actionError && <AdminFeedback tone="error" message={draft.actionError} />}
+      {draft.conflict && (
+        <div className="space-y-2">
+          <AdminFeedback tone="error" message={`${draft.conflict}。你的輸入還在畫面上，尚未覆蓋任何人的內容。`} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.reloadDiscardingChanges}>
+              載入最新草稿
+            </Button>
+            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.replaceWithMine()}>
+              以我的內容取代
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmationDialog
+        open={discarding}
+        title="捨棄草稿"
+        description="捨棄後編輯畫面回到目前公開的內容，草稿無法復原。"
+        confirmLabel="確認捨棄"
+        pending={draft.busy === "discard"}
+        onConfirm={async () => {
+          await draft.discard();
+          setDiscarding(false);
+        }}
+        onCancel={() => setDiscarding(false)}
+      />
+      <ConfirmationDialog
+        open={draft.overwrite !== null}
+        title="公開內容已更新"
+        description={draft.overwrite}
+        confirmLabel="仍要發布"
+        pending={draft.busy === "publish"}
+        onConfirm={() => void draft.publish(true)}
+        onCancel={draft.dismissOverwrite}
+      />
+      {draft.unsaved.dialog}
+    </div>
+  );
+}

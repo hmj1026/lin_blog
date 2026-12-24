@@ -75,9 +75,8 @@ test.describe("關於我頁面（about page）", () => {
     await visualEditor.click();
     await page.keyboard.type(visualContent);
 
-    const saveButton = page.getByRole("button", { name: "儲存" });
-    await saveButton.click();
-    await expect(page.getByText("已儲存")).toBeVisible();
+    // 停止輸入後自動存成草稿
+    await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
 
     // 切換到原始 HTML 模式，改用 raw markup 再次儲存（鏡射
     // admin-editor-modes.spec.ts 的模式切換 pattern）
@@ -90,8 +89,12 @@ test.describe("關於我頁面（about page）", () => {
     await expect(rawEditor).toBeVisible();
     await rawEditor.fill(rawHtmlContent);
 
-    await saveButton.click();
-    await expect(page.getByText("已儲存")).toBeVisible();
+    // 草稿儲存後預覽顯示新內容，發布後才公開
+    await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+    await expect(page.frameLocator("iframe[title='草稿預覽']").getByRole("heading", { name: title, level: 1 }))
+      .toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    await expect(page.getByText("已發布", { exact: true })).toBeVisible({ timeout: 15_000 });
 
     // 前台驗證：標題與（原始 HTML）內容正確呈現
     await gotoSettled(page, "/about");

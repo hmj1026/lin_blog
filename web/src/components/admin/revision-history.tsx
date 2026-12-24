@@ -23,6 +23,8 @@ type Props = {
   /** 還原後重新載入頁面，取得還原後的內容。 */
   onReload: () => void;
   size?: "sm" | "md";
+  /** 有草稿流程的頁面：還原只放進草稿；exists 表示目前有未發布的草稿。 */
+  draft?: { exists: boolean };
 };
 
 const KIND_LABELS = { UPDATE: "修改前", RESTORE: "還原前", MERGE: "合併到其他項目" };
@@ -30,15 +32,18 @@ const KIND_LABELS = { UPDATE: "修改前", RESTORE: "還原前", MERGE: "合併�
 async function request<T>(url: string, fallback: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const json = await parseApiResponse<T>(response);
-  if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, fallback));
+  if (!isApiSuccess(response, json)) throw Object.assign(new Error(getApiErrorMessage(json, fallback)), { status: response.status });
   return json.data;
 }
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 /** 檢視某個項目先前的內容，並在比較差異後還原。 */
-export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, unsaved, onReload, size = "md" }: Props) {
+export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, unsaved, onReload, size = "md", draft }: Props) {
   const url = `/api/revisions/${resource}/${encodeURIComponent(resourceId)}`;
+  // 開啟後才由其他人建立的草稿，由伺服器回應告知
+  const [draftFound, setDraftFound] = useState(false);
+  const replaceDraft = Boolean(draft?.exists || draftFound);
   const [open, setOpen] = useState(false);
   const [revisions, setRevisions] = useState<Revision[] | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -76,14 +81,20 @@ export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, uns
     if (!detail) return;
     setBusy(true);
     setError(null);
+    let askAgain = false;
     try {
-      await request(`${url}/${detail.id}`, "還原失敗", { method: "POST" });
+      await request(`${url}/${detail.id}`, "還原失敗", {
+        method: "POST",
+        ...(draft ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replaceDraft }) } : {}),
+      });
       setRestored(true);
     } catch (error) {
-      setError(messageOf(error, "還原失敗"));
+      askAgain = (error as { status?: number }).status === 428;
+      if (askAgain) setDraftFound(true);
+      else setError(messageOf(error, "還原失敗"));
     } finally {
       setBusy(false);
-      setConfirming(false);
+      setConfirming(askAgain);
     }
   }
 
@@ -99,7 +110,11 @@ export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, uns
             保存的是每次變更前的內容。{IRREVERSIBLE_NOTICES.revisionLimit(REVISION_LIMIT)}
           </p>
           {error ? <AdminFeedback tone="error" message={error} onRetry={revisions ? undefined : load} /> : null}
-          {restored ? <AdminFeedback tone="success" message="已還原。還原前的內容也保留在變更紀錄中。" /> : null}
+          {restored ? (
+            <AdminFeedback tone="success" message={draft
+              ? "已放進草稿，前台沒有改變。確認內容後再發布。"
+              : "已還原。還原前的內容也保留在變更紀錄中。"} />
+          ) : null}
           {!restored && !revisions && !error ? <p role="status">載入中…</p> : null}
           {!restored && revisions?.length === 0 ? <p>目前沒有變更紀錄。此功能啟用前的變更沒有保存。</p> : null}
           {!restored && revisions?.length ? (
@@ -128,7 +143,10 @@ export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, uns
       <ConfirmationDialog
         open={confirming}
         title="確認還原"
-        description={`將以選取的內容取代「${name}」目前的內容並立即生效。還原前的內容會保留在變更紀錄，可以再還原。${unsaved ? "畫面上尚未儲存的輸入會遺失。" : ""}`}
+        description={`${draft
+          ? `選取的內容會放進「${name}」的草稿，前台不變，發布後才公開。${replaceDraft ? "現有的未發布草稿會被取代。" : ""}`
+          : `將以選取的內容取代「${name}」目前的內容並立即生效。還原前的內容會保留在變更紀錄，可以再還原。`
+        }${unsaved ? "畫面上尚未儲存的輸入會遺失。" : ""}`}
         confirmLabel="確認還原"
         pending={busy}
         onConfirm={restore}

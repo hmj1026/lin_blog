@@ -4,7 +4,7 @@ import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getPublishedPages, isUnpublishedPage } from "@/lib/server/published-pages";
 import { categoryPath } from "@/lib/utils/url";
-import type { HomeSection } from "@/modules/site-appearance/client";
+import type { HomeSection, Homepage } from "@/modules/site-appearance/client";
 
 export type HomeSectionView = HomeSection & { posts: PostTile[]; topics: HomeSection["links"] };
 
@@ -37,10 +37,13 @@ function hasContent({ key, posts, topics, eyebrow, title, description, image }: 
   return key === "topics" ? topics.length > 0 : posts.length > 0;
 }
 
-/** 編輯風首頁的資料。讀取失敗直接拋錯，避免空白首頁被快取成正常結果（ADR-0008）。 */
-export async function getEditorialHome() {
+/**
+ * 編輯風首頁的資料。讀取失敗直接拋錯，避免空白首頁被快取成正常結果（ADR-0008）。
+ * 只有草稿預覽會傳入 homepage；公開頁一律讀取公開內容。
+ */
+export async function getEditorialHome(homepage?: Homepage) {
   const [{ sections }, settings, pages] = await Promise.all([
-    siteAppearanceQueries.getHomepage(),
+    homepage ?? siteAppearanceQueries.getHomepage(),
     siteSettingsQueries.getDefault(),
     getPublishedPages(),
   ]);

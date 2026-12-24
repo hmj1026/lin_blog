@@ -5,6 +5,7 @@ import { postsUseCases } from "@/modules/posts";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { pageDraftUseCases } from "@/modules/page-drafts";
 import { isReadablePost } from "@/modules/posts/domain";
 import { analyticsUseCases } from "@/modules/analytics";
 import { mediaUseCases } from "@/modules/media";
@@ -199,6 +200,12 @@ export const siteSettingsQueries = {
 export const siteAppearanceQueries = {
   getLayout: cacheFn(() => siteAppearanceUseCases.getLayout()),
   getHomepage: cacheFn(() => siteAppearanceUseCases.getHomepage()),
+};
+
+/** 頁面草稿：只供後台使用，公開頁不可讀取。 */
+export const pageDraftQueries = {
+  get: cacheFn(pageDraftUseCases.get),
+  publicRevision: cacheFn(pageDraftUseCases.publicRevision),
 };
 
 // --- Analytics read queries (per-request dedupe) ---

@@ -1,4 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { getEditorialHome } from "@/lib/server/editorial-home";
+import { toRenderableHomepage } from "@/modules/site-appearance/client";
 import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
@@ -48,8 +50,8 @@ describe("頁面草稿（資料庫）", () => {
     await expect(save(titled("丙"), 0)).rejects.toMatchObject({ status: 412 });
     expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(titled("乙"));
 
-    await expect(pageDraftUseCases.discard("homepage", first.revision)).rejects.toMatchObject({ status: 412 });
-    await pageDraftUseCases.discard("homepage", second.revision);
+    await expect(pageDraftUseCases.discard("homepage", { revision: first.revision })).rejects.toMatchObject({ status: 412 });
+    await pageDraftUseCases.discard("homepage", { revision: second.revision });
     expect(await pageDraftUseCases.get("homepage")).toBeNull();
     await expect(save(titled("丙"), second.revision)).rejects.toMatchObject({ status: 412 });
     expect((await save(titled("丙"))).revision).toBeGreaterThan(second.revision);
@@ -146,6 +148,18 @@ describe("頁面草稿（資料庫）", () => {
     await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 428 });
   });
 
+  it("首頁預覽指定未發布的文章時不顯示", async () => {
+    const data = { excerpt: "摘要", content: "內文" };
+    const published = await prisma.post.create({ data: { ...data, slug: "p", title: "公開文章", status: "PUBLISHED", publishedAt: new Date(0) } });
+    const hidden = await prisma.post.create({ data: { ...data, slug: "d", title: "未發布文章" } });
+    const content = titled("甲");
+    content.sections.find(({ key }) => key === "featured")!.postIds = [published.id, hidden.id];
+
+    const { sections } = await getEditorialHome(toRenderableHomepage(content));
+    expect(sections.find(({ key }) => key === "featured")?.posts.map(({ title }) => title)).toEqual(["公開文章"]);
+    expect(JSON.stringify(sections.map(({ posts }) => posts))).not.toContain("未發布文章");
+  });
+
   it.each([
     ["首頁", "homepage", (src: string) => { const home = titled("甲"); home.sections[0].image = src; return home; }],
     ["關於我", "about", (src: string) => about(`<img src="${src}">`)],
@@ -157,7 +171,7 @@ describe("頁面草稿（資料庫）", () => {
     expect(blocked).toMatchObject({ ok: false, reason: "referenced" });
     expect(JSON.stringify(blocked)).toContain(`${label}草稿`);
 
-    await pageDraftUseCases.discard(page, revision);
+    await pageDraftUseCases.discard(page, { revision });
     expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload.id)).toEqual({ ok: true });
   });
 });

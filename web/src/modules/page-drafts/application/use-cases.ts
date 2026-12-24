@@ -43,7 +43,7 @@ export function createPageDraftUseCases({ repo, rules }: {
     },
 
     async discard(page: DraftPage, payload: unknown) {
-      const { revision } = discardSchema.parse(typeof payload === "number" ? { revision: payload } : payload);
+      const { revision } = discardSchema.parse(payload);
       await repo.locked(page, async (session) => {
         assertCurrent(await session.get(), revision);
         await session.delete();

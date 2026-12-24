@@ -9,6 +9,8 @@ type Context = { params: Promise<{ page: string }> };
 
 export const dynamic = "force-dynamic";
 
+// 公開快取不受影響：這裡只寫入草稿，公開內容僅由 publish 寫入
+
 /** 回應只帶草稿的狀態，不回傳內容。 */
 const toMeta = ({ revision, editorName, updatedAt }: DraftRecord) => ({ revision, editorName, updatedAt });
 const unknownPage = () => privateNoStore(jsonError("不支援的頁面", 404));
