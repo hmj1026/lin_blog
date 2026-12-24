@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAdminNavigation, taxonomyTabs } from "@/lib/admin-navigation";
+import { buildAdminNavigation, inquiryTabs, taxonomyTabs } from "@/lib/admin-navigation";
 
 const ALL = [
   "admin:access", "posts:write", "categories:manage", "tags:manage", "uploads:write", "settings:manage",
   "subscribers:view", "analytics:view", "users:manage", "roles:manage", "audit:view",
 ];
-const build = (permissions: string[], options: { showAbout?: boolean; showCollaboration?: boolean } = {}) =>
+const build = (permissions: string[], options: { showAbout?: boolean } = {}) =>
   buildAdminNavigation({ permissions, showAbout: false, ...options });
 const hrefs = (permissions: string[]) => build(permissions).flatMap((group) => group.items).map((item) => item.href);
 
 describe("buildAdminNavigation", () => {
   it("管理者看到兩組選單，順序依業主規格", () => {
     expect(build(ALL).map((group) => [group.label, group.items.map((item) => item.label)])).toEqual([
-      ["工作台", ["儀表板", "文章", "分類與標籤", "媒體庫", "關於我", "合作邀約", "訂閱者名單", "外觀與首頁", "站點設定"]],
+      ["工作台", ["儀表板", "文章", "分類與標籤", "媒體庫", "關於我", "合作聯絡", "訂閱者名單", "外觀與首頁", "站點設定"]],
       ["系統管理", ["使用者", "角色權限", "活動紀錄"]],
     ]);
   });
@@ -48,11 +48,25 @@ describe("buildAdminNavigation", () => {
     expect(about).toMatchObject({ label: "關於我", statusLabel: "前台未啟用" });
   });
 
-  it.each([true, false])("合作邀約緊接關於我並獨立顯示發布狀態 %s", (showCollaboration) => {
-    const { items } = build(["settings:manage"], { showAbout: !showCollaboration, showCollaboration })[0];
-    expect(items[items.findIndex((item) => item.href === "/admin/about") + 1]).toMatchObject({
-      href: "/admin/collaboration", label: "合作邀約", statusLabel: showCollaboration ? "前台已啟用" : "前台未啟用",
-    });
+  it.each([
+    [["settings:manage", "inquiries:manage"], "/admin/inquiries"],
+    [["inquiries:manage"], "/admin/inquiries"],
+    [["settings:manage"], "/admin/collaboration"],
+  ])("合作聯絡是緊接關於我（或媒體庫）的單一入口，%j 連到 %s", (permissions, href) => {
+    const items = build(permissions)[0].items;
+    const entries = items.filter((item) => item.label === "合作聯絡" || item.label === "合作邀約");
+
+    expect(entries).toEqual([{ href, label: "合作聯絡", activePaths: ["/admin/inquiries", "/admin/collaboration"] }]);
+  });
+
+  it("沒有任一權限時不顯示合作聯絡", () => {
+    expect(build(["admin:access", "pages:draft", "exports:download"])[0].items.map((item) => item.label)).not.toContain("合作聯絡");
+  });
+
+  it("分頁只列出有權限的部分", () => {
+    expect(inquiryTabs(["inquiries:manage"]).map((tab) => tab.href)).toEqual(["/admin/inquiries"]);
+    expect(inquiryTabs(["settings:manage"]).map((tab) => tab.label)).toEqual(["表單設定", "邀約類型", "合作邀約頁面"]);
+    expect(inquiryTabs(["inquiries:manage", "settings:manage"])).toHaveLength(4);
   });
 
   it("只在具 audit:view 時顯示活動紀錄入口", () => {
