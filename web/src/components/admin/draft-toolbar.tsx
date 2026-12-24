@@ -70,7 +70,8 @@ export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: 
         title="捨棄草稿"
         description="捨棄後編輯畫面回到目前公開的內容，草稿無法復原。"
         confirmLabel="確認捨棄"
-        pending={draft.busy === "discard"}
+        // 儲存進行中時捨棄會被略過，須等它完成
+        pending={draft.busy !== null}
         onConfirm={async () => {
           await draft.discard();
           setDiscarding(false);

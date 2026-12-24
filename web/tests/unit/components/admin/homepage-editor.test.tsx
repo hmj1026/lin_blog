@@ -203,6 +203,21 @@ describe("首頁草稿編輯", () => {
     expect(bodyOf(send, 0)).toEqual({ revision: 5 });
   });
 
+  it("儲存進行中不可確認捨棄，完成後以最新修訂號捨棄", async () => {
+    let finish!: (response: Response) => void;
+    const send = server(new Promise<Response>(resolve => { finish = resolve; }), ok(null));
+    const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    type("修改中");
+    await user.click(screen.getByRole("button", { name: "捨棄草稿" }));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1), AUTOSAVE);
+    expect(screen.getByRole("button", { name: "確認捨棄" })).toBeDisabled();
+
+    await act(async () => finish(saved(6)));
+    await user.click(screen.getByRole("button", { name: "確認捨棄" }));
+    expect(send.mock.calls[1][1].method).toBe("DELETE");
+    expect(bodyOf(send, 1)).toEqual({ revision: 6 });
+  });
+
   it("儲存成功後才更新預覽並維持捲動位置，可切換寬度與版型", async () => {
     server(saved(1));
     const user = setup();
