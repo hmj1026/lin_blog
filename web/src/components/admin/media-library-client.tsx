@@ -10,13 +10,18 @@ import { buttonStyles } from "@/components/ui/button-styles";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Pagination } from "@/components/pagination";
+import { MediaMetadataForm, type MediaMetadata } from "@/components/admin/media-metadata-form";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { MEDIA_FILTER_TYPES } from "@/modules/media/presentation/media-filters";
 import type { MediaReference } from "@/modules/media/application/ports";
 
-type Upload = { id: string; originalName: string; mimeType: string; size: number; createdAt: string; src: string };
+type Upload = {
+  id: string; originalName: string; mimeType: string; size: number; createdAt: string; src: string;
+  altText?: string | null; caption?: string | null;
+};
 type Props = {
   initialUploads: Upload[];
-  filters: { search: string; type: string; deleted?: boolean };
+  filters: { search: string; type: string; deleted?: boolean; missingAlt?: boolean };
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 };
 
@@ -50,6 +55,40 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
   const [manualReviewRefs, setManualReviewRefs] = useState<MediaReference[]>([]);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; collaboration?: boolean; homepage?: boolean } | null>(null);
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement | null>(null);
+  // 尚未儲存的替代文字與說明，依媒體分開保存
+  const [drafts, setDrafts] = useState<Record<string, MediaMetadata>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const unsaved = useUnsavedChanges(Object.keys(drafts).length > 0);
+
+  async function saveMetadata(upload: Upload, metadata: MediaMetadata) {
+    setSavingId(upload.id);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/uploads/${upload.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(metadata),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.success) throw new Error(json.message || "儲存失敗");
+      setUploads((current) => current.map((item) => item.id === upload.id ? { ...item, ...metadata } : item));
+      setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== upload.id)));
+      setFeedback({ tone: "success", message: `已儲存「${upload.originalName}」。` });
+      router.refresh();
+    } catch (error) {
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  function metadataForm(upload: Upload) {
+    if (filters.deleted || !upload.mimeType.startsWith("image/")) return null;
+    const value = drafts[upload.id] ?? { altText: upload.altText ?? "", caption: upload.caption ?? "" };
+    return (
+      <MediaMetadataForm value={value} saving={savingId === upload.id}
+        onChange={(next) => setDrafts((current) => ({ ...current, [upload.id]: next }))}
+        onSave={() => saveMetadata(upload, value)} />
+    );
+  }
 
   const uploadFile = async (file: File) => {
     setUploading(true);
@@ -143,7 +182,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     }
   }
 
-  const queryParams = { ...(filters.search ? { q: filters.search } : {}), ...(filters.type ? { type: filters.type } : {}), ...(filters.deleted ? { deleted: "true" } : {}), pageSize: String(pagination.pageSize) };
+  const queryParams = { ...(filters.search ? { q: filters.search } : {}), ...(filters.type ? { type: filters.type } : {}), ...(filters.deleted ? { deleted: "true" } : {}), ...(filters.missingAlt ? { missingAlt: "true" } : {}), pageSize: String(pagination.pageSize) };
 
   return (
     <div className="space-y-6">
@@ -165,8 +204,9 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       } />
 
       <form method="get" className="flex flex-wrap items-end gap-3 admin-card p-4" aria-label="媒體篩選">
-        <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱" className="admin-input" /></label>
+        <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱或替代文字" className="admin-input" /></label>
         <label className="grid gap-1 text-sm font-semibold text-primary">媒體類型<select name="type" defaultValue={filters.type} className="admin-input"><option value="">所有類型</option>{MEDIA_FILTER_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-primary"><input type="checkbox" name="missingAlt" value="true" defaultChecked={filters.missingAlt} />只看沒有替代文字的圖片</label>
         {filters.deleted ? <input type="hidden" name="deleted" value="true" /> : null}
         <input type="hidden" name="pageSize" value={pagination.pageSize} />
         <Button type="submit">套用</Button>
@@ -179,7 +219,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       {feedback?.collaboration && collaborationLink}
       <p className="text-sm text-base-300">共 {pagination.total} 個{filters.deleted ? "已刪除的" : ""}檔案{filters.deleted ? "。原檔仍保留，復原後原網址可再次開啟。" : ""}</p>
       {uploads.length === 0 ? (
-        <div className="flex h-64 items-center justify-center text-base-300">{filters.search || filters.type ? "找不到符合的檔案" : filters.deleted ? "沒有已刪除的檔案" : "目前沒有上傳的檔案"}</div>
+        <div className="flex h-64 items-center justify-center text-base-300">{filters.search || filters.type || filters.missingAlt ? "找不到符合的檔案" : filters.deleted ? "沒有已刪除的檔案" : "目前沒有上傳的檔案"}</div>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {uploads.map((upload) => (
@@ -193,7 +233,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
                 <Button size="sm" variant="danger" aria-label="刪除" disabled={deleting === upload.id} onClick={() => handleDelete(upload)}>{deleting === upload.id ? "刪除中…" : "刪除"}</Button>
                 </>}
               </div>
-              {detailsId === upload.id ? <section role="region" aria-label={`${upload.originalName} 詳情`} className="space-y-1 border-t border-line p-3 text-xs text-base-300"><p>MIME：{upload.mimeType}</p><p>大小：{formatSize(upload.size)}</p><p>上傳時間：{new Date(upload.createdAt).toLocaleString("zh-TW")}</p><p className="break-all">網址：{upload.src}</p></section> : null}
+              {detailsId === upload.id ? <section role="region" aria-label={`${upload.originalName} 詳情`} className="space-y-1 border-t border-line p-3 text-xs text-base-300"><p>MIME：{upload.mimeType}</p><p>大小：{formatSize(upload.size)}</p><p>上傳時間：{new Date(upload.createdAt).toLocaleString("zh-TW")}</p><p className="break-all">網址：{upload.src}</p>{metadataForm(upload)}</section> : null}
             </article>
           ))}
         </div>
@@ -215,6 +255,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       />
+      {unsaved.dialog}
     </div>
   );
 }
