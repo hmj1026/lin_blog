@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 媒體庫填寫替代文字 → 各欄位用選擇器重複選用。 */
@@ -93,10 +94,10 @@ test("手機版的選擇器不超出畫面，取消後回到原按鈕", async ({
 
   const dialog = await openCoverPicker(page, name);
   await expect(dialog.getByRole("button", { name })).toBeVisible();
-  const box = (await dialog.boundingBox())!;
+  const { box, cancel } = await readBoxes({ box: dialog, cancel: dialog.getByRole("button", { name: "取消" }) });
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
-  expect((await dialog.getByRole("button", { name: "取消" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(cancel.height).toBeGreaterThanOrEqual(44);
   await dialog.getByRole("button", { name: "取消" }).click();
 
   await expect(page.getByRole("button", { name: "從媒體庫選擇封面" })).toBeFocused();
