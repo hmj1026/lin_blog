@@ -75,8 +75,8 @@ describe("舊代稱轉址", () => {
     };
 
     expect(await openAfterTimeout()).toBe(200);
-    // 快取到期與代稱異動都不可讓查詢堆積
-    vi.advanceTimersByTime(61_000);
+    // 查詢失效前，代稱異動不可讓查詢堆積
+    invalidateSlugRedirects();
     expect(await openAfterTimeout()).toBe(200);
     invalidateSlugRedirects();
     expect(await openAfterTimeout()).toBe(200);
@@ -84,6 +84,38 @@ describe("舊代稱轉址", () => {
 
     // 舊查詢結束後才讀取異動後的資料
     load.mockResolvedValue(sources("更新"));
+    finish(sources("舊結果"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await target()).toBe("/blog/更新");
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  /** 發出一個停住的查詢，等超過 30 秒後讓代稱異動。 */
+  async function abandonQuery(hung: Promise<ReturnType<typeof sources>>) {
+    vi.useFakeTimers();
+    load.mockReturnValueOnce(hung);
+    const response = open("/blog/anything");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect((await response).status).toBe(200);
+    vi.advanceTimersByTime(31_000);
+    invalidateSlugRedirects();
+    load.mockResolvedValue(sources("更新"));
+  }
+
+  it("查詢永不結束時，30 秒後允許新查詢", async () => {
+    await abandonQuery(new Promise(() => {}));
+    const next = target();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await next).toBe("/blog/更新");
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("失效的查詢晚回來時不覆寫較新的結果", async () => {
+    let finish: (value: ReturnType<typeof sources>) => void = () => {};
+    await abandonQuery(new Promise((resolve) => { finish = resolve; }));
+    const next = target();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await next).toBe("/blog/更新");
     finish(sources("舊結果"));
     await vi.advanceTimersByTimeAsync(0);
     expect(await target()).toBe("/blog/更新");

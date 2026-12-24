@@ -4,19 +4,22 @@ import { logger } from "@/lib/logger";
 const MAX_AGE_MS = 60_000;
 /** 讀取逾時即沿用上一份，避免資料庫無回應時擋住公開頁。 */
 const LOAD_TIMEOUT_MS = 2_000;
+const STALE_QUERY_MS = 30_000;
 
 type CacheState<T> = {
   version: number;
   value?: T;
   loadedVersion?: number;
   loadedAt: number;
-  inflight?: { version: number; done: Promise<void> };
+  inflight?: { version: number; startedAt: number; done: Promise<void> };
+  /** 最後一個發出的查詢序號。 */
+  sequence: number;
 };
 
 // proxy 與 route handler 分屬不同的打包結果，放在 globalThis 才能讓異動後立即失效。
 // 僅限單一行程；多個實例時其他實例最多延遲 MAX_AGE_MS。
 const globalWithState = globalThis as { __slugRedirectState?: CacheState<unknown> };
-const state: CacheState<unknown> = (globalWithState.__slugRedirectState ??= { version: 0, loadedAt: 0 });
+const state: CacheState<unknown> = (globalWithState.__slugRedirectState ??= { version: 0, loadedAt: 0, sequence: 0 });
 
 /** 代稱或公開狀態異動後呼叫，下一次查詢會重新讀取。 */
 export function invalidateSlugRedirects(): void {
@@ -45,22 +48,41 @@ function markLoaded(version: number) {
 
 const errorCode = (error: unknown) => (error instanceof Error ? error.name : "UNKNOWN");
 
-async function run<T>(load: () => Promise<T>, version: number): Promise<void> {
+/** 仍在等待的查詢；超過 STALE_QUERY_MS 視為失效，避免永不結束的查詢讓對照表停在舊版。 */
+function runningQuery() {
+  const query = state.inflight;
+  return query && Date.now() - query.startedAt < STALE_QUERY_MS ? query : undefined;
+}
+
+async function run<T>(load: () => Promise<T>, version: number, sequence: number): Promise<void> {
   try {
-    state.value = await load();
+    const value = await load();
+    // 已被較新的查詢取代時丟棄
+    if (sequence === state.sequence) state.value = value;
   } catch (error) {
     logger.error("slug_redirect.load_failed", { code: errorCode(error) });
   }
+  if (sequence !== state.sequence) return;
   markLoaded(version);
   state.inflight = undefined;
 }
 
+function startQuery<T>(load: () => Promise<T>, version: number) {
+  state.sequence += 1;
+  state.inflight = { version, startedAt: Date.now(), done: run(load, version, state.sequence) };
+  return state.inflight;
+}
+
 /** 同一時間只有一個查詢，資料庫緩慢時不堆積；查詢途中代稱異動，等它結束再讀一次。 */
 async function refresh<T>(load: () => Promise<T>, version: number): Promise<void> {
-  while (state.inflight && state.inflight.version < version) await state.inflight.done;
-  if (isFresh(version)) return;
-  state.inflight ??= { version, done: run(load, version) };
-  await state.inflight.done;
+  let query = runningQuery();
+  while (query && query.version < version) {
+    await query.done;
+    query = runningQuery();
+  }
+  // 一律讀目前版本：已放行的舊請求接手發查詢時，不必再為舊版本多讀一次
+  if (isFresh(state.version)) return;
+  await (query ?? startQuery(load, state.version)).done;
 }
 
 /** 取得快取的對照表；尚未成功讀取過時回傳 undefined。 */
