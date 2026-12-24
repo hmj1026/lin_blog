@@ -29,4 +29,4 @@ export type PostFormData = {
   updatedAt?: string | null;
 };
 
-export type ApiResponse<T> = { success: true; data: T } | { success: false; message?: string; data?: null };
+export type ApiResponse<T> = { success: true; data: T } | { success: false; message?: string; code?: string; data?: null };

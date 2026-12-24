@@ -7,6 +7,7 @@ import { getSession } from "@/lib/auth";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
+import { VERSION_CONFLICT_CODE } from "@/lib/errors";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -42,7 +43,7 @@ export async function PUT(request: Request, context: Context) {
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);
     if (!result.ok) {
       if (result.reason === "conflict") {
-        return jsonError("文章已被其他人更新，請重新整理後再試", 409);
+        return jsonError("文章已被其他人更新，請重新整理後再試", 409, undefined, VERSION_CONFLICT_CODE);
       }
       return jsonError("文章不存在", 404);
     }

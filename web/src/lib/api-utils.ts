@@ -24,10 +24,11 @@ export function jsonOk<T>(data: T, init?: ResponseInit) {
  * @param message - 錯誤訊息
  * @param status - HTTP 狀態碼 (預設 400)
  * @param headers - 額外的回應標頭，例如 429 的 Retry-After
+ * @param code - 選填的錯誤代碼，供畫面分辨同一狀態碼的不同原因
  * @returns Next.js 的 JSON 回應物件
  */
-export function jsonError(message: string, status = 400, headers?: HeadersInit) {
-  const body: ApiResponse<null> = { success: false, message };
+export function jsonError(message: string, status = 400, headers?: HeadersInit, code?: string) {
+  const body: ApiResponse<null> = { success: false, message, ...(code ? { code } : {}) };
   return NextResponse.json(body, { status, headers });
 }
 
@@ -40,7 +41,7 @@ export function jsonError(message: string, status = 400, headers?: HeadersInit) 
 export function handleApiError(error: unknown) {
   if (error instanceof ApiException) {
     logger.warn("API Exception", { message: error.message, status: error.status });
-    return jsonError(error.message, error.status);
+    return jsonError(error.message, error.status, undefined, error.code);
   }
   if (error instanceof ZodError) {
     const message = error.issues.map((e) => e.message).join("; ") || "輸入驗證失敗";

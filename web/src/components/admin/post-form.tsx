@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { VERSION_CONFLICT_CODE } from "@/lib/errors";
 import {
   type PostStatus,
   type CategoryOption,
@@ -296,7 +297,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
 
       const json = await parseJson<unknown>(res);
       if (!isApiSuccess(res, json)) {
-        if (res.status === 409) setConflict(true);
+        // 同為 409 的還有圖片已刪除；只有版本衝突需要停止自動儲存並重新載入
+        if (!json.success && json.code === VERSION_CONFLICT_CODE) setConflict(true);
         const saveError = new Error(getApiErrorMessage(json, "儲存失敗")) as Error & { status?: number };
         saveError.status = res.status;
         throw saveError;

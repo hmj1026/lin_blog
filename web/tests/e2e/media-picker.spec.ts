@@ -4,11 +4,16 @@ import { gotoSettled } from "./helpers/streaming";
 
 /** 媒體庫填寫替代文字 → 各欄位用選擇器重複選用。 */
 
+// page.request 不會自動帶 Origin，寫入端點要求同源
+const ORIGIN = "http://localhost:3000";
+
 const TEST_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
 async function uploadImage(page: Page, name: string) {
-  const response = await page.request.post("/api/uploads", { multipart: { file: { name, mimeType: "image/png", buffer: TEST_PNG } } });
+  const response = await page.request.post("/api/uploads", {
+    headers: { origin: ORIGIN }, multipart: { file: { name, mimeType: "image/png", buffer: TEST_PNG } },
+  });
   expect(response.ok()).toBe(true);
   return (await response.json()).data as { id: string; src: string };
 }
@@ -78,12 +83,18 @@ test("選用後圖片被刪除時拒絕儲存、保留輸入並提示重新選�
   await dialog.getByRole("button", { name }).click();
   await expect(dialog).toBeHidden();
 
-  expect((await page.request.delete(`/api/uploads/${id}`)).ok()).toBe(true);
+  expect((await page.request.delete(`/api/uploads/${id}`, { headers: { origin: ORIGIN } })).ok()).toBe(true);
   await page.getByRole("button", { name: "儲存", exact: true }).click();
 
   await expect(page.getByText("請重新選圖")).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/posts\/new$/);
   await expect(page.locator("#post-title")).toHaveValue(`選圖 deleted-${stamp}`);
+  await expect(page.getByText("偵測到版本衝突")).toHaveCount(0);
+
+  // 移除失效的圖片後可直接儲存
+  await page.getByRole("button", { name: "移除封面" }).click();
+  await page.getByRole("button", { name: "儲存", exact: true }).click();
+  await page.waitForURL(/\/admin\/posts(\?.*)?$/);
 });
 
 test("手機版的選擇器不超出畫面，取消後回到原按鈕", async ({ page }) => {
