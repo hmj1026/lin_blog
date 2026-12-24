@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
     search: searchParams.get("q") ?? searchParams.get("search") ?? undefined,
     type: searchParams.get("type") ?? undefined,
     deleted: searchParams.get("deleted") === "true",
+    missingAlt: searchParams.get("missingAlt") === "true" || undefined,
     page: Number(searchParams.get("page") ?? 1),
     pageSize: Number(searchParams.get("pageSize") ?? 20),
   });

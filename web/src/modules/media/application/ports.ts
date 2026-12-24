@@ -10,12 +10,18 @@ export type UploadRecord = {
   visibility: UploadVisibility;
   deletedAt: Date | null;
   createdAt: Date;
+  altText: string | null;
+  caption: string | null;
 };
+
+export type UploadMetadata = { altText?: string | null; caption?: string | null };
 
 export interface UploadRepository {
   list(params: { search?: string; type?: string; take: number }): Promise<UploadRecord[]>;
   /** 以資料庫層級的篩選與分頁取得管理端媒體。 */
-  listPage(params: { search?: string; type?: string; deleted?: boolean; page: number; pageSize: number }): Promise<{ items: UploadRecord[]; total: number }>;
+  listPage(params: { search?: string; type?: string; deleted?: boolean; missingAlt?: boolean; page: number; pageSize: number }): Promise<{ items: UploadRecord[]; total: number }>;
+  /** 只更新未刪除的媒體；回傳是否有改到。 */
+  updateMetadata(id: string, data: UploadMetadata): Promise<boolean>;
   getById(id: string): Promise<UploadRecord | null>;
   create(data: {
     originalName: string;

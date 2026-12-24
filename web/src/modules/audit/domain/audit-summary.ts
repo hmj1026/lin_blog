@@ -39,6 +39,8 @@ const ALLOWED_CHANGED_FIELDS = new Set([
   "visibility",
   "navigation",
   "metadata",
+  "altText",
+  "caption",
   ...SITE_SETTING_FIELD_KEYS,
 ]);
 
