@@ -4,6 +4,7 @@ import { aboutContentSchema } from "@/lib/validations/site-setting.schema";
 
 const MAX_TITLE = 200;
 const MAX_CONTENT = 1_000_000;
+const MAX_SANITIZE_PASSES = 5;
 
 export type AboutDraft = {
   aboutTitle: string | null;
@@ -19,10 +20,23 @@ export function parseAboutDraft(payload: unknown): AboutDraft {
   if ((aboutContent?.length ?? 0) > MAX_CONTENT) throw badRequest("內容過長");
   return {
     aboutTitle: aboutTitle ?? null,
-    aboutContent: sanitizeContentByMode(aboutContent ?? "", aboutAllowRawHtml),
+    aboutContent: sanitizeUntilStable(aboutContent ?? "", aboutAllowRawHtml),
     aboutAllowRawHtml,
     aboutShowRawHtmlToc,
   };
+}
+
+/**
+ * 少數畸形的巢狀標籤清理一次後仍會再改變，存下這種結果就永遠通不過發布時的一致性檢查。
+ */
+function sanitizeUntilStable(content: string, allowRawHtml: boolean): string {
+  let current = sanitizeContentByMode(content, allowRawHtml);
+  for (let attempt = 0; attempt < MAX_SANITIZE_PASSES; attempt++) {
+    const next = sanitizeContentByMode(current, allowRawHtml);
+    if (next === current) return current;
+    current = next;
+  }
+  throw badRequest("內容的標籤結構無法整理，請修正巢狀錯誤的標籤後再儲存");
 }
 
 /** 發布的必須就是預覽過的內容：清理規則更新後，舊草稿再清理的結果可能不同。 */
