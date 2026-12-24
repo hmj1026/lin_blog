@@ -1,7 +1,7 @@
 import { NavbarClient, type NavItem } from "./navbar-client";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { categoryPath } from "@/lib/utils/url";
+import { publicCategoryPath } from "@/lib/utils/url";
 
 /**
  * 公開頁導覽列。
@@ -11,14 +11,14 @@ import { categoryPath } from "@/lib/utils/url";
 export async function Navbar() {
   const [settings, categories] = await Promise.all([
     siteSettingsQueries.getDefault(),
-    postsQueries.listActiveCategories({ showInNav: true }),
+    postsQueries.listActiveCategories({ showInNav: true, visibleOnly: true }),
   ]);
 
   const navItems: NavItem[] = [{ href: "/", label: "首頁" }];
   if (settings?.showBlogLink ?? true) navItems.push({ href: "/blog", label: "部落格" });
   if (settings?.showAbout) navItems.push({ href: "/about", label: "關於我" });
   navItems.push(...categories.map((category) => ({
-    href: categoryPath(category.slug),
+    href: publicCategoryPath(category),
     label: category.name,
   })));
 

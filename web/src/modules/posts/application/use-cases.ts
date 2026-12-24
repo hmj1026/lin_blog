@@ -114,7 +114,7 @@ export function createPostsUseCases(deps: {
     getCategoryBySlug: (slug: string) => deps.categories.getBySlug(slug),
     
     /** 取得活躍標籤列表（有文章的標籤） */
-    listActiveTags: () => deps.tags.listActive(),
+    listActiveTags: (params?: Parameters<TagRepository["listActive"]>[0]) => deps.tags.listActive(params),
     /** 取得所有標籤列表 */
     listAllTags: () => deps.tags.listAll(),
     /** 根據名稱或 Slug 搜尋標籤 */

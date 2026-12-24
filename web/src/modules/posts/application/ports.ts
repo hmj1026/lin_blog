@@ -136,6 +136,8 @@ export interface PostRepository {
     pageSize: number;
     categorySlug?: string;
     tag?: string;
+    /** 與 `PublishedPostFilter.purpose` 相同的劃分。 */
+    purpose?: CategoryPurpose;
   }): Promise<PaginatedResult<PostListItemRecord>>;
   listForAdmin(params: AdminPostListParams): Promise<PaginatedResult<PostListItemRecord>>;
   countActive(): Promise<number>;
@@ -281,7 +283,8 @@ export interface PostVersionRepository {
 }
 
 export interface CategoryRepository {
-  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose }): Promise<CategoryRecord[]>;
+  /** `visibleOnly`：排除隱藏分類，公開畫面使用。 */
+  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;
@@ -300,7 +303,8 @@ export interface CategoryRepository {
 }
 
 export interface TagRepository {
-  listActive(): Promise<TagRecord[]>;
+  /** `professionalOnly`：只列有公開專業文章的標籤，文章總覽使用。 */
+  listActive(params?: { professionalOnly?: boolean }): Promise<TagRecord[]>;
   listAll(): Promise<TagRecord[]>;
   countActive(): Promise<number>;
   findBySlugOrName(value: string): Promise<TagRecord[]>;

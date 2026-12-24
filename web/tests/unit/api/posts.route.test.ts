@@ -12,7 +12,8 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
-vi.mock("@/modules/posts", () => ({
+vi.mock("@/modules/posts", async () => ({
+  isVisibleCategory: (await import("@/modules/posts/domain/category-purpose")).isVisibleCategory,
   postsUseCases: {
     createPost: vi.fn(),
   },
@@ -33,14 +34,15 @@ describe("API: /api/posts", () => {
 
   describe("GET", () => {
     it("returns published posts", async () => {
-      const mockPosts = [{ id: "1", title: "Test" }];
-      (postsQueries.listPublishedPosts as any).mockResolvedValue([{ ...mockPosts[0], author: { name: "私人帳號", email: "a@example.com" }, authorId: "u1" }]);
+      const post = { id: "1", title: "Test" };
+      const categories = [{ name: "公開", purpose: "PROFESSIONAL" }, { name: "隱藏", purpose: "HIDDEN" }];
+      (postsQueries.listPublishedPosts as any).mockResolvedValue([{ ...post, categories, author: { name: "私人帳號", email: "a@example.com" }, authorId: "u1" }]);
 
       const response = await GET();
       const json = await response.json();
 
       expect(response.status).toBe(200);
-      expect(json.data).toEqual(mockPosts);
+      expect(json.data).toEqual([{ ...post, categories: [categories[0]] }]);
       expect(postsQueries.listPublishedPosts).toHaveBeenCalled();
     });
   });

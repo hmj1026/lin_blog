@@ -29,7 +29,7 @@ export const NAV_ITEM_PATHS: Record<NavItemKey, string> = {
   blog: "/blog", about: "/about", cases: "/cases", collaboration: "/collaboration", contact: "/contact",
 };
 
-/** 網址留空時由區塊決定去處（最新文章到文章總覽、生活靈感到生活分類），其他區塊則不顯示該連結。 */
+/** 網址留空時由區塊決定去處（最新文章到文章總覽、生活靈感到生活總覽），其他區塊則不顯示該連結。 */
 function isSafeHref(href: string) {
   if (!href) return true;
   if (/[\\\s]/.test(href)) return false;

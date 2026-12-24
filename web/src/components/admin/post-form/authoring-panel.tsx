@@ -25,6 +25,8 @@ type AuthoringPanelProps = {
   onShowRawHtmlTocChange: (value: boolean) => void;
   showRichHtmlWarning: boolean;
   fieldError?: FieldError | null;
+  /** 代稱欄位下的靜態說明。 */
+  slugNotice?: React.ReactNode;
 };
 
 /**
@@ -49,6 +51,7 @@ export function AuthoringPanel({
   onShowRawHtmlTocChange,
   showRichHtmlWarning,
   fieldError,
+  slugNotice,
 }: AuthoringPanelProps) {
   const errorFor = (field: PostField) => (fieldError?.field === field ? fieldError.message : undefined);
   const titleError = errorFor("title");
@@ -82,6 +85,7 @@ export function AuthoringPanel({
             placeholder="例如：my-first-post"
           />
           {slug && !slugFieldError && <span className="text-sm text-danger">{slugError(slug)}</span>}
+          {slugNotice}
         </Field>
       </div>
 

@@ -23,6 +23,8 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
+vi.mock("@/lib/server/category-usage", () => ({ findHomepageReferences: async () => ["知識主題"] }));
+
 vi.mock("@/modules/posts", () => ({
   postsUseCases: {
     updateCategory: vi.fn(),
@@ -45,7 +47,7 @@ describe("Categories [id] API", () => {
 
     await getCategoryImpact(new Request("http://localhost/api/categories/1"), context);
 
-    expect(jsonOk).toHaveBeenCalledWith({ affectedPosts: 3 });
+    expect(jsonOk).toHaveBeenCalledWith({ affectedPosts: 3, homepageReferences: ["知識主題"] });
   });
 
   it("restores a soft-deleted category", async () => {

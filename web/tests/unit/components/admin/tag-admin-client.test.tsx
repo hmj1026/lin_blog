@@ -40,6 +40,7 @@ describe("TagAdminClient", () => {
     await userEvent.type(input, "新網址");
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...row, slug: "新網址" } }) });
     await userEvent.click(save);
+    await userEvent.click(screen.getByRole("button", { name: "確認儲存" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/tags/1", expect.objectContaining({
       method: "PUT", body: expect.stringContaining('"slug":"新網址"'),
     }));

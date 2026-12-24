@@ -38,8 +38,9 @@ describe("CategoryAdminClient", () => {
     const input = screen.getByDisplayValue(row.slug);
     await userEvent.clear(input);
     await userEvent.type(input, "新網址");
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...row, slug: "新網址" } }) });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...row, slug: "新網址", affectedPosts: 5, homepageReferences: [] } }) });
     await userEvent.click(save);
+    await userEvent.click(await screen.findByRole("button", { name: "確認儲存" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/categories/1", expect.objectContaining({
       method: "PUT", body: expect.stringContaining('"slug":"新網址"'),
     }));

@@ -3,6 +3,7 @@ import { getEditorialHome } from "@/lib/server/editorial-home";
 import { toRenderableHomepage } from "@/modules/site-appearance/client";
 import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { pageDraftUseCases } from "@/modules/page-drafts";
+import { postsUseCases } from "@/modules/posts";
 import { SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
@@ -212,6 +213,24 @@ describe("頁面草稿（資料庫）", () => {
     const { sections } = await getEditorialHome(toRenderableHomepage(content));
     expect(sections.find(({ key }) => key === "featured")?.posts.map(({ title }) => title)).toEqual(["公開文章"]);
     expect(JSON.stringify(sections.map(({ posts }) => posts))).not.toContain("未發布文章");
+  });
+
+  it("首頁草稿預覽不顯示隱藏分類，生活區塊的空連結指向 /life", async () => {
+    const hidden = await postsUseCases.createCategory({ slug: "secret", name: "隱藏分類名", purpose: "HIDDEN" });
+    const daily = await postsUseCases.createCategory({ slug: "daily", name: "生活分類名", purpose: "LIFE" });
+    const post = await postsUseCases.createPost({
+      slug: "d", title: "日常文章", excerpt: "摘要", content: "內文", status: "PUBLISHED",
+      publishedAt: new Date(0), categoryIds: [daily.id],
+    });
+    const content = titled("甲");
+    content.sections.find(({ key }) => key === "topics")!.categoryIds = [hidden.id];
+    content.sections.find(({ key }) => key === "life")!.categoryIds = [daily.id, hidden.id];
+
+    const { sections } = await getEditorialHome(toRenderableHomepage(content));
+
+    expect(post.id).toBeTruthy();
+    expect(JSON.stringify(sections.map(({ topics, links }) => ({ topics, links })))).not.toContain("隱藏分類名");
+    expect(sections.find(({ key }) => key === "life")?.links).toMatchObject([{ href: "/life" }]);
   });
 
   it.each([

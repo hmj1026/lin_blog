@@ -29,7 +29,7 @@ const NESTED_LABELS: Record<string, string> = {
 };
 
 const EMPTY = "（空白）";
-const PURPOSES: Record<string, string> = { PROFESSIONAL: "專業", LIFE: "生活" };
+const PURPOSES: Record<string, string> = { PROFESSIONAL: "專業", LIFE: "生活", HIDDEN: "隱藏" };
 
 type Names = ReadonlyMap<string, string>;
 

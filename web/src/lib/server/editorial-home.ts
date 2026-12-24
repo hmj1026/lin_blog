@@ -3,7 +3,7 @@ import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getPublishedPages, isUnpublishedPage } from "@/lib/server/published-pages";
-import { categoryPath } from "@/lib/utils/url";
+import { lifePath, publicCategoryPath } from "@/lib/utils/url";
 import type { HomeSection, Homepage } from "@/modules/site-appearance/client";
 
 export type HomeSectionView = HomeSection & { posts: PostTile[]; topics: HomeSection["links"] };
@@ -19,8 +19,8 @@ async function loadSection(section: HomeSection, pages: Awaited<ReturnType<typeo
     key === "topics" || key === "life" ? postsQueries.listActiveCategories({ purpose }) : [],
   ]);
   const chosen = categoryIds.length ? categoryIds.flatMap((id) => categories.find((category) => category.id === id) ?? []) : categories;
-  const topics = chosen.map((category) => ({ label: category.name, href: categoryPath(category.slug) }));
-  const defaultHref = key === "latest" ? "/blog" : key === "life" ? topics[0]?.href ?? "" : "";
+  const topics = chosen.map((category) => ({ label: category.name, href: publicCategoryPath(category) }));
+  const defaultHref = key === "latest" ? "/blog" : key === "life" ? lifePath() : "";
 
   return {
     ...section,

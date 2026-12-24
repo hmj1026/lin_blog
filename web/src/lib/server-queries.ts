@@ -141,7 +141,7 @@ const listRelatedPublishedPosts = cacheFn(async (key: string) => {
 const listActiveCategories = cacheByOptionalObject(postsUseCases.listActiveCategories);
 const listAllCategories = cacheFn(() => postsUseCases.listAllCategories());
 const getCategoryBySlug = cacheFn((slug: string) => postsUseCases.getCategoryBySlug(slug));
-const listActiveTags = cacheFn(() => postsUseCases.listActiveTags());
+const listActiveTags = cacheByOptionalObject(postsUseCases.listActiveTags);
 const listAllTags = cacheFn(() => postsUseCases.listAllTags());
 const findTagsBySlugOrName = cacheFn((value: string) => postsUseCases.findTagsBySlugOrName(value));
 const listPostVersions = cacheFn((postId: string) => postsUseCases.listPostVersions(postId));

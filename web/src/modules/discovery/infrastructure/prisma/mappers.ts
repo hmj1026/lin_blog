@@ -1,4 +1,4 @@
-import type { PostType } from "@/modules/posts";
+import { isVisibleCategory, type CategoryPurpose, type PostType } from "@/modules/posts";
 import type { PostSourceRecord } from "../../application/ports";
 
 /**
@@ -12,7 +12,7 @@ export type PrismaPostSourceRow = {
   excerpt: string;
   coverImage: string | null;
   publishedAt: Date | null;
-  categories: { name: string; deletedAt: Date | null }[];
+  categories: { name: string; deletedAt: Date | null; purpose?: CategoryPurpose }[];
 };
 
 /**
@@ -23,7 +23,7 @@ export type PrismaPostSourceRow = {
  * 允許 `category: string | null`，不像前台頁面需要「未分類」文案）。
  */
 export function toPostSourceRecord(row: PrismaPostSourceRow): PostSourceRecord {
-  const category = row.categories.find((c) => c.deletedAt === null)?.name ?? null;
+  const category = row.categories.find((c) => c.deletedAt === null && isVisibleCategory(c))?.name ?? null;
 
   return {
     id: row.id,
@@ -50,6 +50,6 @@ export const postSourceSelect = {
   coverImage: true,
   publishedAt: true,
   categories: {
-    select: { name: true, deletedAt: true },
+    select: { name: true, deletedAt: true, purpose: true },
   },
 } as const;

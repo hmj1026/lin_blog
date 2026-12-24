@@ -13,7 +13,8 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
-vi.mock("@/modules/posts", () => ({
+vi.mock("@/modules/posts", async () => ({
+  isVisibleCategory: (await import("@/modules/posts/domain/category-purpose")).isVisibleCategory,
   postsUseCases: {
     updatePostWithVersion: vi.fn(),
     updatePost: vi.fn(),
@@ -86,14 +87,30 @@ describe("API: /api/posts/[id]", () => {
       expect(json.data.title).toBe("T");
     });
 
-    it("anyone reads PUBLISHED -> 200 without checking permission", async () => {
+    it("anyone reads PUBLISHED -> 200", async () => {
       (postsQueries.getPostById as any).mockResolvedValue(published);
+      (requirePermission as any).mockResolvedValue(new Response(null, { status: 401 }));
       const req = new NextRequest("http://localhost/api/posts/post-1");
       const res = await GET(req, context);
       const json = await res.json();
       expect(res.status).toBe(200);
-      expect(requirePermission).not.toHaveBeenCalled();
       expect(json.data.title).toBe("T");
+    });
+
+    const categories = [
+      { id: "c1", slug: "work", name: "公開", purpose: "PROFESSIONAL" },
+      { id: "c2", slug: "secret", name: "隱藏", purpose: "HIDDEN" },
+    ];
+
+    it.each([
+      ["沒有 posts:write 時不回傳隱藏分類", new Response(null, { status: 403 }), ["c1"]],
+      ["有 posts:write 時回傳完整分類，儲存時不掉分類", null, ["c1", "c2"]],
+    ])("%s", async (_name, denied, ids) => {
+      (postsQueries.getPostById as any).mockResolvedValue({ ...published, categories });
+      (requirePermission as any).mockResolvedValue(denied);
+      const res = await GET(new NextRequest("http://localhost/api/posts/post-1"), context);
+      expect((await res.json()).data.categories.map((category: { id: string }) => category.id)).toEqual(ids);
+      expect(requirePermission).toHaveBeenCalledWith("posts:write");
     });
 
     it("PUBLISHED response omits author credentials", async () => {

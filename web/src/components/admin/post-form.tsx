@@ -20,6 +20,8 @@ import { ActionBar } from "./post-form/action-bar";
 import { AuthoringPanel } from "./post-form/authoring-panel";
 import { SettingsPanel } from "./post-form/settings-panel";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+import { SlugChangeNotice } from "@/components/admin/taxonomy-change";
+import { contentPath } from "@/lib/utils/url";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
@@ -80,6 +82,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [showRawHtmlToc, setShowRawHtmlToc] = useState(initial.showRawHtmlToc ?? false);
   const [type, setType] = useState(initial.type);
   const [status, setStatus] = useState<PostStatus>(initial.status);
+  // 訪客看過的網址（載入時或本次第一次發布）；之後改代稱時在欄位旁說明轉址
+  const [publicUrl, setPublicUrl] = useState(initial.status === "PUBLISHED" ? { slug: initial.slug, type: initial.type } : null);
   const [publishedAt, setPublishedAt] = useState(initial.publishedAt ?? "");
   const [categoryIds, setCategoryIds] = useState<string[]>(initial.categoryIds);
   const [tagIds, setTagIds] = useState<string[]>(initial.tagIds);
@@ -297,6 +301,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       const savedUpdatedAt = (json.data as { updatedAt?: string } | null)?.updatedAt;
       if (savedUpdatedAt) expectedUpdatedAtRef.current = savedUpdatedAt;
       persistedStatusRef.current = payload.status;
+      if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
       autoSaveFailureCountRef.current = 0;
       // savedSnapshotRef 記錄「實際送出並儲存的快照」；dirty 則以最新快照（含請求期間的新編輯）重算，
       // 讓請求進行中產生的變更仍保持 dirty、續發自動儲存與離開警告，不會被舊快照誤清。
@@ -583,6 +588,11 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           onShowRawHtmlTocChange={setShowRawHtmlToc}
           showRichHtmlWarning={showRichHtmlWarning}
           fieldError={fieldError}
+          slugNotice={publicUrl && status === "PUBLISHED" && slug.trim() && slug.trim() !== publicUrl.slug ? (
+            <p role="status" data-testid="slug-change-notice" className="text-sm text-primary">
+              <SlugChangeNotice from={contentPath(publicUrl.slug, publicUrl.type)} to={contentPath(slug.trim(), type)} />
+            </p>
+          ) : null}
         />
         <SettingsPanel
           type={type}

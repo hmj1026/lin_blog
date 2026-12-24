@@ -20,6 +20,9 @@ import { categoryRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/
 import { tagRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/tag.repository.prisma";
 import { ApiException } from "@/lib/errors";
 
+/** 舊代稱紀錄由整合測試驗證。 */
+const slugHistory = () => ({ findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() });
+
 describe("taxonomy repositories", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -46,6 +49,7 @@ describe("taxonomy repositories", () => {
         update: vi.fn().mockResolvedValue({ id: "c1" }),
       },
       post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      slugHistory: slugHistory(),
       $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
@@ -76,6 +80,7 @@ describe("taxonomy repositories", () => {
         update: vi.fn().mockResolvedValue({ id: "c1" }),
       },
       post: { update: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
+      slugHistory: slugHistory(),
       $queryRaw: vi.fn(),
     };
     prismaMock.$transaction.mockImplementation((callback) => callback(tx));
