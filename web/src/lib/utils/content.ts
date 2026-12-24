@@ -16,7 +16,8 @@ export function resolveUploadUrl(value: string) {
 }
 
 function rewriteImgSrc(html: string) {
-  return html.replace(/(<img\b[^>]*?\ssrc\s*=\s*)(["'])([^"']*)(\2)/gi, (_match, prefix, quote, src) => {
+  // 比對不可越過下一個 `<`，否則大量未結束的 `<img` 會讓耗時隨長度平方成長
+  return html.replace(/(<img\b[^<>]*?\ssrc\s*=\s*)(["'])([^"'<>]*)(\2)/gi, (_match, prefix, quote, src) => {
     const resolved = resolveUploadUrl(src);
     return `${prefix}${quote}${resolved}${quote}`;
   });
