@@ -1,10 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#8B5CF6;stop-opacity:1" />
-      <stop offset="50%" style="stop-color:#EC4899;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#F97316;stop-opacity:1" />
-    </linearGradient>
-  </defs>
-  <circle cx="256" cy="256" r="180" fill="none" stroke="url(#ringGradient)" stroke-width="100" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="210 210 780 780">
+  <path fill="#5f6a5b" d="M226.6 511.3C415.3 510.1 597.6 641 592.5 963.3C487.4 880.1 368.5 852.1 226.5 852.6Z"/>
+  <path fill="#ceb4a0" d="M959.4 541.6C798 539.2 613.5 648.8 618.3 962.9C723.7 880.3 838.7 859.5 959.5 860.1Z"/>
+  <path fill="#ceb4a0" d="M417.3 396.9C520.1 413.5 600.3 498.9 623 611L610 791.5C581.2 661.9 503.5 575.1 412.1 533.3Z"/>
+  <path fill="#e5c7b3" d="M766 436.4C720.7 454.3 660.9 522.3 620.7 614.7C614.8 632.2 614.6 633.8 612.4 641.9L608.9 794.9L612 776.3C652.6 660.1 741.4 575.9 773.9 562.4Z"/>
+  <path fill="#bf9c80" d="M873.5 237 905 305.5 973.5 337 905 368.5 873.5 437.5 842 368.5 773 337 842 305.5Z"/>
 </svg>
