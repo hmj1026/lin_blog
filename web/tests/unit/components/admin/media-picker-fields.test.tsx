@@ -12,6 +12,9 @@ import { libraryImage, mediaLibraryFetch } from "./media-library-fetch";
 import { mockInitial } from "./post-form/fixtures";
 
 const fetchMock = vi.fn();
+// jsdom 沒有版面量測；視覺編輯器插入內容後會在下一個畫格捲到游標
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
 vi.mock("next/image", () => ({ default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img {...props} alt={props.alt} /> }));
 vi.mock("@/components/admin/post-form/preview-modal", async () => (await import("./post-form/mocks")).previewModalMock);
 
