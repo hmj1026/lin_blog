@@ -5,7 +5,8 @@ import { gotoSettled } from "./helpers/streaming";
 
 /**
  * 直接寫入資料庫、未經消毒的原始 HTML（模擬較早版本已存下的內容），
- * 在公開頁上仍不可執行指令碼或自行導頁，系統的目錄、連結與高度調整照常運作。
+ * 在公開頁上仍不可執行指令碼與事件屬性，因此無法要求父頁面導頁；系統的目錄、連結與高度調整照常運作。
+ * CSP 不擋 `meta refresh`：內嵌框本身仍可能被內容導向別處，父頁面不受影響（sandbox 不允許）。
  */
 const prisma = new PrismaClient({ datasources: { db: { url: loadDatabaseUrl() } } });
 const slug = `raw-csp-${Date.now()}`;
@@ -41,7 +42,7 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("已存的指令碼與事件屬性在公開頁不執行也不導頁，系統功能正常", async ({ page }) => {
+test("已存的指令碼與事件屬性在公開頁不執行、父頁面不被導走，系統功能正常", async ({ page }) => {
   await page.route("https://example.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>站外</p>" }));
   await gotoSettled(page, `/blog/${slug}`);
   const iframe = page.locator("iframe[title='post-content']");
