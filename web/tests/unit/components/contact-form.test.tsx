@@ -153,6 +153,31 @@ describe("ContactForm", () => {
     expect(screen.getByLabelText("邀約類型")).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("只用鍵盤即可填寫並送出", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockReturnValue(reply(201, { success: true, data: { message: "已收到" } }));
+    render(<ContactForm types={types} typeParam="project" />);
+    const tabTo = async (element: HTMLElement) => {
+      for (let step = 0; step < 20 && document.activeElement !== element; step++) await user.tab();
+      expect(element).toHaveFocus();
+    };
+
+    await tabTo(screen.getByLabelText("稱呼"));
+    await user.keyboard("王小明");
+    await tabTo(screen.getByLabelText("Email"));
+    await user.keyboard("visitor@example.test");
+    await tabTo(screen.getByLabelText("內容"));
+    await user.keyboard("想談合作");
+    await tabTo(screen.getByRole("checkbox", { name: /我同意/ }));
+    await user.keyboard(" ");
+    await tabTo(screen.getByTestId("recaptcha-stub-token-e2e-pass"));
+    await user.keyboard("{Enter}");
+    await tabTo(screen.getByRole("button", { name: "送出" }));
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("已收到"));
+  });
+
   it("送出中重複點擊只送出一次", async () => {
     const user = userEvent.setup();
     fetchMock.mockReturnValue(new Promise(() => {}));
