@@ -1,5 +1,6 @@
 // proxy 使用，不可匯入 "server-only"
 import { NextResponse, type NextRequest } from "next/server";
+import { logger } from "@/lib/logger";
 import { readCachedRedirects } from "@/lib/slug-redirect-cache";
 import { buildSlugRedirects, loadSlugRedirectSources, resolveSlugRedirect, toRedirectLookup } from "@/modules/posts";
 
@@ -9,7 +10,14 @@ import { buildSlugRedirects, loadSlugRedirectSources, resolveSlugRedirect, toRed
  */
 export async function redirectRenamedSlug(request: NextRequest): Promise<NextResponse | null> {
   const { pathname, searchParams } = request.nextUrl;
-  const lookup = toRedirectLookup(pathname, searchParams);
+  let lookup: ReturnType<typeof toRedirectLookup>;
+  try {
+    lookup = toRedirectLookup(pathname, searchParams);
+  } catch (error) {
+    // 編碼不正確的網址交給頁面回應
+    logger.warn("slug_redirect.decode_failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
+    return null;
+  }
   if (!lookup) return null;
   const table = await readCachedRedirects(async () => buildSlugRedirects(await loadSlugRedirectSources()));
   const destination = table && resolveSlugRedirect(table, lookup, searchParams);

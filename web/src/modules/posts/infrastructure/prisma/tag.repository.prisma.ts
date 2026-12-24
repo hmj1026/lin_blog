@@ -1,13 +1,19 @@
 import type { TagRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
 import { badRequest, notFoundError } from "@/lib/errors";
+import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
+import { purposeWhere } from "./post.repository.prisma";
 import { findUndoableMerges, lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
 import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, planUndo } from "./taxonomy-merge";
 import { changingSlugs, claimSlug, recordSlugChange, redirectMergedSlugs, restoreMergedSlugs } from "./slug-history";
 
 export const tagRepositoryPrisma: TagRepository = {
-  async listActive() {
-    return prisma.tag.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } });
+  async listActive(params) {
+    const professional = { some: { ...publicPostWhere(new Date()), AND: [purposeWhere("PROFESSIONAL")] } };
+    return prisma.tag.findMany({
+      where: { deletedAt: null, posts: params?.professionalOnly ? professional : undefined },
+      orderBy: { name: "asc" },
+    });
   },
   async listAll() {
     const tags = await prisma.tag.findMany({

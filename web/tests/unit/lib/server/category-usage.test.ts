@@ -18,9 +18,24 @@ it("列出指定該分類或連到分類網址的首頁區塊，含停用的區�
   mocks.getHomepage.mockResolvedValue({
     ...DEFAULT_HOMEPAGE, sections: DEFAULT_HOMEPAGE.sections.map((section) => ({ ...section, ...patches[section.key] })),
   });
-  mocks.listAllCategories.mockResolvedValue([{ id: "c1", slug: "daily" }, { id: "c2", slug: "舊分類" }]);
+  mocks.listAllCategories.mockResolvedValue([{ id: "c1", slug: "daily", name: "日常" }, { id: "c2", slug: "舊分類", name: "舊" }]);
 
   expect(await findHomepageReferences("c1")).toEqual(["知識主題", "生活靈感"]);
   expect(await findHomepageReferences("c2")).toEqual(["主視覺"]);
   expect(await findHomepageReferences("missing")).toEqual([]);
+});
+
+it.each([
+  ["代稱", "/blog?category=daily", ["主視覺"]],
+  ["名稱", `/blog?page=2&category=${encodeURIComponent("日常")}`, ["主視覺"]],
+  ["其他分類", "/blog?category=other", []],
+  ["站外網址", "https://example.com/blog?category=daily", []],
+])("以 /blog?category= 連結（%s）也算引用", async (_name, href, expected) => {
+  mocks.getHomepage.mockResolvedValue({
+    ...DEFAULT_HOMEPAGE,
+    sections: DEFAULT_HOMEPAGE.sections.map((section) => (section.key === "hero" ? { ...section, links: [{ label: "看", href }] } : section)),
+  });
+  mocks.listAllCategories.mockResolvedValue([{ id: "c1", slug: "daily", name: "日常" }]);
+
+  expect(await findHomepageReferences("c1")).toEqual(expected);
 });

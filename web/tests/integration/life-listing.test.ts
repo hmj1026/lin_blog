@@ -68,6 +68,21 @@ describe("文章總覽排除生活文章", () => {
   });
 });
 
+describe("文章總覽的標籤按鈕", () => {
+  it("只列有公開專業文章的標籤", async () => {
+    const attach = async (name: string, slug: string) =>
+      db.tag.create({ data: { slug: name, name, posts: { connect: { slug } } } });
+    await attach("tag-work", "work-1");
+    await attach("tag-life", "life-only");
+    await attach("tag-both", "both");
+    await db.tag.create({ data: { slug: "tag-unused", name: "tag-unused" } });
+
+    const html = await overview();
+    expect(html).toContain("#tag-work");
+    for (const name of ["tag-life", "tag-both", "tag-unused"]) expect(html).not.toContain(`#${name}`);
+  });
+});
+
 describe("專業分類頁", () => {
   it("不列出雙用途文章", async () => {
     const html = renderToStaticMarkup(await CategoryPage({ params: Promise.resolve({ category: "work" }) }));

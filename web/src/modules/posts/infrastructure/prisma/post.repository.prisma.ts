@@ -131,7 +131,7 @@ function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postList
 }
 
 /** 生活文章是屬於任一生活分類的文章；專業是其餘全部，含未分類。 */
-function purposeWhere(purpose?: CategoryPurpose): Prisma.PostWhereInput {
+export function purposeWhere(purpose?: CategoryPurpose): Prisma.PostWhereInput {
   const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
   if (purpose === "LIFE") return { categories: life };
   if (purpose === "PROFESSIONAL") return { NOT: { categories: life } };

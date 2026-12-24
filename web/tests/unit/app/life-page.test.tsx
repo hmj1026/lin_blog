@@ -62,6 +62,13 @@ describe("/life", () => {
     expect(screen.getByRole("navigation", { name: "分頁" })).toHaveTextContent("/life 第 2 頁");
   });
 
+  it("超出頁碼時 canonical 使用實際顯示的頁碼", async () => {
+    found([post], 3, 3);
+    expect((await lifeMetadata(search("99"))).alternates?.canonical).toBe("/life?page=3");
+    found([post], 1, 1);
+    expect((await lifeMetadata(search("99"))).alternates?.canonical).toBe("/life");
+  });
+
   it("沒有生活文章時說明內容整理中，並要求不要收錄", async () => {
     found([], 0);
     render(await LifePage(search()));
@@ -71,7 +78,7 @@ describe("/life", () => {
 
   it.each([
     ["總覽", () => lifeMetadata(search()), "生活文章", "/life"],
-    ["總覽第二頁", () => lifeMetadata(search("2")), "生活文章", "/life?page=2"],
+    ["總覽第二頁", () => { found([post], 2, 2); return lifeMetadata(search("2")); }, "生活文章", "/life?page=2"],
     ["分類", () => categoryMetadata(inCategory("旅行")), "旅行｜生活文章", `/life/${encodeURIComponent("旅行")}`],
   ])("%s的標題與 canonical", async (_name, metadata, title, canonical) => {
     const result = await metadata();

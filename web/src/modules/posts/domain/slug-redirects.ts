@@ -1,4 +1,3 @@
-import { logger } from "@/lib/logger";
 import { contentPath, lifePath, publicCategoryPath, tagPath } from "@/lib/utils/url";
 import { isVisibleCategory, type CategoryPurpose } from "./category-purpose";
 import type { PostType } from "./post-type";
@@ -73,7 +72,7 @@ function addLifeListings(table: Record<"category" | "blog", Map<string, string>>
 
 const SEGMENT_SECTIONS: Record<string, Section> = { blog: "post", cases: "post", category: "category", life: "life", tag: "tag" };
 
-/** 網址中可能需要轉址的部分；其他路徑不需讀取對照表。 */
+/** 網址中可能需要轉址的部分；其他路徑不需讀取對照表。編碼不正確時拋 `URIError`。 */
 export function toRedirectLookup(pathname: string, searchParams: URLSearchParams): { section: Section; key: string } | null {
   if (pathname === "/blog") {
     const key = searchParams.get("category");
@@ -82,13 +81,7 @@ export function toRedirectLookup(pathname: string, searchParams: URLSearchParams
   const match = /^\/([^/]+)\/([^/]+)$/.exec(pathname);
   const section = match && SEGMENT_SECTIONS[match[1]];
   if (!match || !section) return null;
-  try {
-    return { section, key: decodeURIComponent(match[2]) };
-  } catch (error) {
-    // 編碼不正確的網址交給頁面回應
-    logger.warn("slug_redirect.decode_failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
-    return null;
-  }
+  return { section, key: decodeURIComponent(match[2]) };
 }
 
 /** 查出目的路徑與查詢字串；原本的查詢參數保留，`/blog` 的分類參數由目的網址取代。 */

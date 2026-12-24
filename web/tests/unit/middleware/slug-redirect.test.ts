@@ -122,8 +122,9 @@ describe("舊代稱轉址", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
-  it("網址編碼不正確時放行", async () => {
+  it("網址編碼不正確時放行並記錄", async () => {
     expect((await open("/blog/%E0%A4%A")).status).toBe(200);
+    expect(logger.warn).toHaveBeenCalledWith("slug_redirect.decode_failed", { code: "URIError" });
   });
 
   it("轉址不計入 API 限流，其他路徑不讀對照表", async () => {

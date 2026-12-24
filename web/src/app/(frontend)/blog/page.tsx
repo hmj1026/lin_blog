@@ -52,7 +52,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
   const { categories, activeCategory, unknownCategory, activeTag, currentPage } = await readFilters(searchParams);
 
   const [tagRows, paginatedResult] = await Promise.all([
-    postsQueries.listActiveTags(),
+    postsQueries.listActiveTags({ professionalOnly: true }),
     unknownCategory ? EMPTY_RESULT : postsQueries.listPublishedPostsPaginated({
       page: currentPage,
       pageSize: PAGE_SIZE,

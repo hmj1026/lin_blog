@@ -303,7 +303,8 @@ export interface CategoryRepository {
 }
 
 export interface TagRepository {
-  listActive(): Promise<TagRecord[]>;
+  /** `professionalOnly`：只列有公開專業文章的標籤，文章總覽使用。 */
+  listActive(params?: { professionalOnly?: boolean }): Promise<TagRecord[]>;
   listAll(): Promise<TagRecord[]>;
   countActive(): Promise<number>;
   findBySlugOrName(value: string): Promise<TagRecord[]>;

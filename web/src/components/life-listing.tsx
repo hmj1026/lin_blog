@@ -28,13 +28,13 @@ async function requireLifeCategory(rawSlug: string) {
 /** 生活總覽與分類頁的 metadata；沒有文章時要求搜尋引擎不要收錄。 */
 export async function lifeMetadata(searchParams: LifeSearchParams, rawSlug?: string): Promise<Metadata> {
   const category = rawSlug === undefined ? undefined : await requireLifeCategory(rawSlug);
-  const page = await readPage(searchParams);
-  const { pagination } = await listPosts(page, category?.slug);
+  // 超出頁碼時查詢會改給最後一頁，canonical 跟著實際頁碼
+  const { pagination } = await listPosts(await readPage(searchParams), category?.slug);
   const path = lifePath(category?.slug);
   return {
     title: category ? `${category.name}｜${TITLE}` : TITLE,
     description: category?.description || `工作之外的日常紀錄與生活靈感${category ? `：${category.name}` : ""}。`,
-    alternates: { canonical: page > 1 ? `${path}?page=${page}` : path },
+    alternates: { canonical: pagination.page > 1 ? `${path}?page=${pagination.page}` : path },
     ...(pagination.total === 0 ? { robots: { index: false } } : {}),
   };
 }
