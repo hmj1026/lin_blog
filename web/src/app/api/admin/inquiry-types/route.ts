@@ -1,7 +1,8 @@
 import { jsonOk } from "@/lib/api-utils";
 import { guardedRoute } from "@/lib/server/inquiry-admin";
+import { auditInquiryType } from "@/lib/server/inquiry-type-changes";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { readJsonObject } from "@/lib/server/read-json";
-import { inquiryTypeChanged } from "@/lib/server/inquiry-type-changes";
 import { inquiryTypes } from "@/modules/inquiries";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,8 @@ export async function GET() {
 export async function POST(request: Request) {
   return guardedRoute(PERMISSION, "admin.inquiry_types.create_failed", async () => {
     const created = await inquiryTypes.create(await readJsonObject(request));
-    await inquiryTypeChanged("inquiry_type.created", created.id);
+    revalidatePublicContent("inquiry_type.created");
+    await auditInquiryType("inquiry_type.created", created.id);
     return jsonOk(created, { status: 201 });
   });
 }
@@ -24,7 +26,8 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   return guardedRoute(PERMISSION, "admin.inquiry_types.reorder_failed", async () => {
     await inquiryTypes.reorder((await readJsonObject(request)).ids);
-    await inquiryTypeChanged("inquiry_type.reordered", "all");
+    revalidatePublicContent("inquiry_type.reordered");
+    await auditInquiryType("inquiry_type.reordered", "all");
     return jsonOk({ reordered: true });
   });
 }

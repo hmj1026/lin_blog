@@ -4,6 +4,7 @@ import { guardedRoute, INQUIRY_PERMISSION } from "@/lib/server/inquiry-admin";
 import { readJsonObject } from "@/lib/server/read-json";
 import { inquiryHandling } from "@/modules/inquiries";
 
+// 公開快取不受影響：聯絡資料不顯示在公開頁
 export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };

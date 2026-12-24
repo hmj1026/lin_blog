@@ -227,6 +227,24 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 
 ---
 
+### 合作聯絡上線步驟
+
+部署後表單與通知都是關閉的，`/contact` 畫面維持原樣。`inquiries:manage`、`exports:download` 與三個預設邀約類型由 `migrate deploy` 佈建，不需重跑 `init-admin.js`。
+
+開啟表單前逐項確認：
+
+1. reCAPTCHA 的 site key（build-time）、secret 與 `RECAPTCHA_ALLOWED_HOSTNAMES` 已設定，且允許的網域包含聯絡頁的網域（與 Newsletter 共用同一組）。
+2. 排程維護工作有在執行（範例見 `ops/cron/lin-blog-maintenance.cron.example`）。到期清除只由這個工作執行；後台清單顯示最近一次清除時間。
+3. 已確認 `/privacy` 的合作聯絡說明與 180 天保存期限，以及資料庫備份的保留週期是否可接受。
+
+開啟表單後以測試資料驗證收件、處理、刪除與還原，再視需要開啟通知：
+
+- 寄信沿用 `RESEND_API_KEY`；寄件人為 `CONTACT_FROM_EMAIL`，未設定時用 `NEWSLETTER_FROM_EMAIL`。後台連結使用 `NEXT_PUBLIC_SITE_URL`。
+- 管理通知信箱在「站點設定」，通知開關在「合作聯絡 → 表單設定」。
+- `docker-compose.yml` 有新增 `CONTACT_*` 環境變數，部署前先同步該檔。
+
+發生問題時關閉表單開關即可，已收到的資料仍可在後台處理。
+
 ## 🚀 完整部署步驟
 
 ### 0. Release 前檢查：build-time secrets
@@ -528,6 +546,9 @@ docker exec blog_app node node_modules/prisma/build/index.js migrate status
 | `BLOG_PORT` | Docker 容器對外對接埠 | ❌ 選填 | `3100` | Docker Compose 對外埠口 |
 | `NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS` | Newsletter 訂閱限流視窗 | ❌ 選填 | 秒，預設 `600` | 訂閱 API 防刷限流 |
 | `NEWSLETTER_RATE_LIMIT_MAX` | Newsletter 訂閱限流視窗內最大請求數 | ❌ 選填 | 預設 `5` | 訂閱 API 防刷限流 |
+| `CONTACT_FROM_EMAIL` | 合作聯絡通知的寄件人 | ❌ 選填 | 留空時沿用 `NEWSLETTER_FROM_EMAIL` | 新聯絡通知 |
+| `CONTACT_RATE_LIMIT_WINDOW_SECONDS` | 合作聯絡限流視窗 | ❌ 選填 | 秒，預設 `600` | 聯絡 API 防刷限流 |
+| `CONTACT_RATE_LIMIT_MAX` | 合作聯絡限流視窗內最大請求數 | ❌ 選填 | 預設 `5` | 聯絡 API 防刷限流 |
 | `APP_REPLICA_COUNT` | 目前部署 replica 數 | ❌ 選填 | 預設 `1`（大於 1 時限流器需改用共享 store） | 系統部署規模 |
 | `NEWSLETTER_SOURCE_HASH_SECRET` | 限流器來源雜湊用的 HMAC 密鑰 | ❌ 選填 | 留空時自動產生 per-process 隨機密鑰 | 限流安全性 |
 

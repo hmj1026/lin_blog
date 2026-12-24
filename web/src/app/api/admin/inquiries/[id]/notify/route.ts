@@ -3,6 +3,7 @@ import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { guardedRoute, INQUIRY_PERMISSION } from "@/lib/server/inquiry-admin";
 import { inquiryNotification } from "@/modules/inquiries";
 
+// 公開快取不受影響：通知結果只在後台顯示
 export const dynamic = "force-dynamic";
 
 /** POST — 重寄管理通知。 */
