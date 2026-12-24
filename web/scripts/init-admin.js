@@ -28,6 +28,7 @@ async function main() {
     { key: "users:manage", name: "使用者管理" },
     { key: "roles:manage", name: "角色權限管理" },
     { key: "settings:manage", name: "站點設定" },
+    { key: "pages:draft", name: "頁面草稿" },
     { key: "subscribers:view", name: "訂閱者名單" },
   { key: "subscribers:configure", name: "訂閱服務設定" },
   { key: "subscribers:send", name: "訂閱服務寄送" },
@@ -75,6 +76,9 @@ async function main() {
       { roleId: editorRole.id, permissionKey: "posts:write" },
       { roleId: editorRole.id, permissionKey: "uploads:write" },
       { roleId: editorRole.id, permissionKey: "analytics:view" },
+      { roleId: editorRole.id, permissionKey: "categories:manage" },
+      { roleId: editorRole.id, permissionKey: "tags:manage" },
+      { roleId: editorRole.id, permissionKey: "pages:draft" },
     ],
     skipDuplicates: true,
   });

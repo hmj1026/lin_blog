@@ -23,7 +23,7 @@ it("拒絕錯誤型別、空白與超長內容", async () => {
   expect((await preview("字".repeat(1_000_001))).status).toBe(413);
 });
 
-it.each(["settings:manage", "posts:write"])("%s 可預覽，移除腳本並產生目錄且禁止快取", async key => {
+it.each(["settings:manage", "posts:write", "pages:draft"])("%s 可預覽，移除腳本並產生目錄且禁止快取", async key => {
   const response = await preview("<h2>標題</h2><script>alert(1)</script>", [key]);
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("no-store");

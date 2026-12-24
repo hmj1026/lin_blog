@@ -1,3 +1,5 @@
+import { PAGE_DRAFT_PERMISSIONS } from "@/modules/page-drafts/client";
+
 export type AdminNavigationItem = {
   href: string;
   label: string;
@@ -12,7 +14,8 @@ export type AdminNavigationGroup = {
 };
 
 type NavigationDefinition = AdminNavigationItem & {
-  permission: string;
+  /** 多個權限代表具有任一項即顯示。 */
+  permission: string | string[];
   statusKey?: "about" | "collaboration";
 };
 
@@ -41,10 +44,10 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
       },
       { href: TAXONOMY_PLACEHOLDER, label: "分類與標籤", permission: TAXONOMY_PLACEHOLDER },
       { href: "/admin/media", label: "媒體庫", permission: "uploads:write" },
-      { href: "/admin/about", label: "關於我", permission: "settings:manage", statusKey: "about" },
+      { href: "/admin/about", label: "關於我", permission: PAGE_DRAFT_PERMISSIONS, statusKey: "about" },
       { href: "/admin/collaboration", label: "合作邀約", permission: "settings:manage", statusKey: "collaboration" },
       { href: "/admin/subscribers", label: "訂閱者名單", permission: "subscribers:view" },
-      { href: "/admin/appearance", label: "外觀與首頁", permission: "settings:manage" },
+      { href: "/admin/appearance", label: "外觀與首頁", permission: PAGE_DRAFT_PERMISSIONS },
       { href: "/admin/settings", label: "站點設定", permission: "settings:manage" },
     ],
   },
@@ -79,7 +82,7 @@ export function buildAdminNavigation({
           ? [{ href: tabs[0].href, label: item.label, activePaths: tabs.map((tab) => tab.href) }]
           : [];
       }
-      if (!permissionSet.has(item.permission)) return [];
+      if (![item.permission].flat().some((key) => permissionSet.has(key))) return [];
       return [{
         href: item.href,
         label: item.label,

@@ -43,6 +43,7 @@ describe("buildAdminNavigation", () => {
   });
 
   it("關於我未公開時仍顯示並標示狀態", () => {
+    expect(build(["pages:draft"])[0].items.map((item) => item.href)).toEqual(["/admin/about", "/admin/appearance"]);
     const about = build(["settings:manage"])[0].items.find((item) => item.href === "/admin/about");
     expect(about).toMatchObject({ label: "關於我", statusLabel: "前台未啟用" });
   });
