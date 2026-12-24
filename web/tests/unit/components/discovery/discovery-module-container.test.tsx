@@ -9,7 +9,7 @@ vi.mock("next/link", () => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: undefined } }));
 vi.mock("@/components/newsletter-acquisition", () => ({
-  NewsletterAcquisition: () => <div>Newsletter</div>,
+  NewsletterAcquisition: ({ placement }: { placement?: string }) => <div data-placement={placement}>Newsletter</div>,
 }));
 
 const summary = (slug: string) => ({
@@ -41,6 +41,12 @@ describe("DiscoveryModuleContainer", () => {
     expect(searchIdx).toBeLessThan(newsletterIdx);
     expect(newsletterIdx).toBeLessThan(popularIdx);
     expect(popularIdx).toBeLessThan(latestIdx);
+  });
+
+  it("文章頁的訂閱表單以固定位置代號送出", () => {
+    render(<DiscoveryModuleContainer popular={content(["p1"])} latest={content(["l1"])} />);
+
+    expect(screen.getByText("Newsletter")).toHaveAttribute("data-placement", "ARTICLE");
   });
 
   it("caps popular and latest lists at 5 items each with stable slug keys", () => {

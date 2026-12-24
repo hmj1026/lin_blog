@@ -42,6 +42,7 @@ function toRecord(data: {
   newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
+  newsletterConfirmHint: string | null;
   showContact: boolean;
   contactTitle: string | null;
   contactDesc: string | null;
@@ -93,6 +94,7 @@ function toRecord(data: {
     newsletterBackfillDailyLimit: data.newsletterBackfillDailyLimit,
     newsletterTitle: data.newsletterTitle,
     newsletterDesc: data.newsletterDesc,
+    newsletterConfirmHint: data.newsletterConfirmHint,
     showContact: data.showContact,
     contactTitle: data.contactTitle,
     contactDesc: data.contactDesc,
@@ -182,6 +184,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         newsletterBackfillDailyLimit: params.create.newsletterBackfillDailyLimit,
         newsletterTitle: params.create.newsletterTitle,
         newsletterDesc: params.create.newsletterDesc,
+        newsletterConfirmHint: params.create.newsletterConfirmHint,
         showContact: params.create.showContact ?? false,
         contactTitle: params.create.contactTitle,
         contactDesc: params.create.contactDesc,
@@ -233,6 +236,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         newsletterBackfillDailyLimit: params.update.newsletterBackfillDailyLimit,
         newsletterTitle: params.update.newsletterTitle,
         newsletterDesc: params.update.newsletterDesc,
+        newsletterConfirmHint: params.update.newsletterConfirmHint,
         showContact: params.update.showContact,
         contactTitle: params.update.contactTitle,
         contactDesc: params.update.contactDesc,

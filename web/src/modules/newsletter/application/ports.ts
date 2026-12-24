@@ -2,6 +2,7 @@ import type { RateLimitCheckResult, RateLimiter } from "@/lib/rate-limit/types";
 import type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 export type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 import type { NewsletterSubscriptionStatus } from "../domain";
+import type { NewsletterPlacement } from "../domain/placement";
 
 /** 每輪申請的伺服器來源與不可追溯延長的保存承諾。 */
 export type SubscriptionRequest = Readonly<{
@@ -56,6 +57,8 @@ export type NewsletterSubscriptionRecord = Readonly<{
   request?: SubscriptionRequest | null;
   /** 舊申請尚未起算保存期；寄信就緒後由 maintenance 解除。 */
   retentionHeld?: boolean;
+  /** 本輪申請的表單位置；舊資料沒有值。 */
+  placement?: NewsletterPlacement | null;
   id: string;
   name: string | null;
   email: string;
@@ -123,6 +126,8 @@ export type NewsletterSubscriptionListItem = Readonly<{
   email: string;
   status: NewsletterSubscriptionStatus;
   consentNoticeVersion: string;
+  /** 訂閱表單位置；舊資料沒有值。 */
+  placement?: NewsletterPlacement | null;
   createdAt: Date;
   requestedAt: Date;
   confirmedAt: Date | null;

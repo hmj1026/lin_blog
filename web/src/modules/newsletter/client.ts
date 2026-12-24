@@ -25,4 +25,8 @@ export { DEFAULT_DEFERRED_RETENTION_DAYS, DEFERRED_NOTICE_VERSION, MIN_DEFERRED_
 
 export { validateNewsletterBudgets } from "./domain/delivery-policy";
 
+export { NEWSLETTER_COPY_LIMITS } from "./application/section-copy";
+
+export { NEWSLETTER_PLACEMENTS, newsletterPlacementLabel, type NewsletterPlacement } from "./domain/placement";
+
 export { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE } from "./application/newsletter-subscription-query-actions";

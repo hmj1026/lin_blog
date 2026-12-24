@@ -5,7 +5,7 @@ import { siteSettingsQueries } from "@/lib/server-queries";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
-vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: () => <form aria-label="訂閱" /> }));
+vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: ({ placement }: { placement?: string }) => <form aria-label="訂閱" data-placement={placement} /> }));
 vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getDefault: vi.fn() } }));
 
 /** 以指定設定與路徑顯示頁尾。 */
@@ -39,7 +39,7 @@ describe("編輯風頁尾", () => {
 
   it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 顯示訂閱表單", async (pathname) => {
     await renderFooter(null, pathname);
-    expect(screen.getByRole("form", { name: "訂閱" })).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "訂閱" })).toHaveAttribute("data-placement", "FOOTER");
   });
 
   it.each(["/blog/demo", "/cases/demo", "/newsletter/confirm", "/newsletter/manage"])("%s 不顯示訂閱表單", async (pathname) => {

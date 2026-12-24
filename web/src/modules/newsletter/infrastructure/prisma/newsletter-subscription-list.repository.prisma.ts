@@ -1,5 +1,6 @@
 /** `NewsletterSubscriptionListRepository` 的 Prisma 唯讀、安全 DTO 實作。 */
 import { prisma } from "@/lib/db";
+import { isNewsletterPlacement } from "../../domain/placement";
 import type { NewsletterSubscriptionListItem, NewsletterSubscriptionListRepository, NewsletterSubscriptionListResult } from "../../application/ports";
 
 /** 後台名單唯一允許離開 infrastructure 邊界的欄位。 */
@@ -13,7 +14,26 @@ const newsletterSubscriptionListItemSelect = {
   requestedAt: true,
   confirmedAt: true,
   lastUnsubscribedAt: true,
+  subscribePlacement: true,
 } as const;
+
+type ListRow = Omit<NewsletterSubscriptionListItem, "placement"> & { subscribePlacement: string | null };
+
+/** 逐欄映射，不讓白名單以外的欄位隨 row 流出。 */
+function toListItem(row: ListRow): NewsletterSubscriptionListItem {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    status: row.status,
+    consentNoticeVersion: row.consentNoticeVersion,
+    placement: isNewsletterPlacement(row.subscribePlacement) ? row.subscribePlacement : null,
+    createdAt: row.createdAt,
+    requestedAt: row.requestedAt,
+    confirmedAt: row.confirmedAt,
+    lastUnsubscribedAt: row.lastUnsubscribedAt,
+  };
+}
 
 export const newsletterSubscriptionListRepositoryPrisma: NewsletterSubscriptionListRepository = {
   async list(params): Promise<NewsletterSubscriptionListResult> {
@@ -49,19 +69,7 @@ export const newsletterSubscriptionListRepositoryPrisma: NewsletterSubscriptionL
       prisma.newsletterSubscription.count({ where }),
     ]);
 
-    const items: NewsletterSubscriptionListItem[] = rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      status: row.status,
-      consentNoticeVersion: row.consentNoticeVersion,
-      createdAt: row.createdAt,
-      requestedAt: row.requestedAt,
-      confirmedAt: row.confirmedAt,
-      lastUnsubscribedAt: row.lastUnsubscribedAt,
-    }));
-
-    return { items, total };
+    return { items: rows.map(toListItem), total };
   },
 
   async countByStatus() {

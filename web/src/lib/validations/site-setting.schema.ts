@@ -46,6 +46,7 @@ export const siteSettingSchema = z.object({
   showNewsletter: flag.optional(),
   newsletterTitle: text.nullish(),
   newsletterDesc: text.nullish(),
+  newsletterConfirmHint: text.nullish(),
   // Contact
   showContact: flag.optional(),
   contactTitle: text.nullish(),
