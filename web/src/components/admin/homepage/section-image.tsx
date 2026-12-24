@@ -5,7 +5,8 @@ import { CoverUploader } from "../post-form/cover-uploader";
 
 /** 首頁圖片可上傳、從媒體庫挑選或直接填入站內網址。 */
 export function SectionImage({ name, value, onChange, onPick }: {
-  name: string; value: string; onChange: (url: string) => void; onPick: (image: PickedImage) => void;
+  name: string; value: string; onPick: (image: PickedImage) => void;
+  onChange: (url: string, change?: { sameImage: boolean }) => void;
 }) {
   const [error, setError] = useState("");
 

@@ -151,9 +151,10 @@ export function SettingsPanel({
 
       {/* 封面上傳 */}
       <CoverUploader coverImage={coverImage} onError={onCoverError}
-        onCoverChange={(url) => {
+        onCoverChange={(url, change) => {
           onCoverChange(url);
-          if (!url) onCoverImageAltChange("");
+          // 換了另一張圖，原本的描述不再適用
+          if (!change?.sameImage) onCoverImageAltChange("");
         }}
         onPick={({ src, alt }) => {
           onCoverChange(src);
