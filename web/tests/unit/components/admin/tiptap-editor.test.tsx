@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TiptapEditor } from "@/components/admin/tiptap-editor";
+import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { cropImageToBlob, type ImageCropperModal } from "@/components/admin/image-cropper-modal";
 
 // Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
@@ -62,6 +63,10 @@ vi.mock("@/components/admin/image-cropper-modal", () => ({
   cropImageToBlob: vi.fn().mockResolvedValue(new Blob(["cropped"], { type: "image/jpeg" })),
 }));
 
+const Uploader = ({ children }: { children: React.ReactNode }) => (
+  <UploadPermissionProvider canUpload>{children}</UploadPermissionProvider>
+);
+
 describe("TiptapEditor", () => {
   const onChange = vi.fn();
 
@@ -71,7 +76,7 @@ describe("TiptapEditor", () => {
   });
 
   it("renders editor and toolbar with icon buttons", () => {
-    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />);
+    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />, { wrapper: Uploader });
     expect(screen.getByTestId("editor-content")).toBeInTheDocument();
     // 圖示按鈕應使用 aria-label
     expect(screen.getByRole("button", { name: "粗體" })).toBeInTheDocument();
@@ -85,7 +90,7 @@ describe("TiptapEditor", () => {
   });
 
   it("executes formatting commands", async () => {
-    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />);
+    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />, { wrapper: Uploader });
 
     await userEvent.click(screen.getByRole("button", { name: "粗體" }));
     expect(mockChain.toggleBold).toHaveBeenCalled();
@@ -96,7 +101,7 @@ describe("TiptapEditor", () => {
   });
 
   it("toggles the internal 視覺內容原始碼 source view", async () => {
-    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />);
+    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />, { wrapper: Uploader });
 
     // Switch to source-view mode
     await userEvent.click(screen.getByRole("button", { name: "視覺內容原始碼" }));
@@ -124,14 +129,14 @@ describe("TiptapEditor", () => {
   });
 
   it("labels the source-view control distinctly from the article-level raw HTML mode naming", () => {
-    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />);
+    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />, { wrapper: Uploader });
     expect(screen.getByRole("button", { name: "視覺內容原始碼" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "HTML" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "原始 HTML" })).not.toBeInTheDocument();
   });
 
   it("handles image upload with crop modal", async () => {
-    const { container } = render(<TiptapEditor value="" onChange={onChange} />);
+    const { container } = render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     
     // Use container to find the hidden input since it's not accessible via label
     const input = container.querySelector('input[type="file"]');
@@ -163,7 +168,7 @@ describe("TiptapEditor", () => {
   });
 
   it("shows a retryable inline error when image cropping fails", async () => {
-    const { container } = render(<TiptapEditor value="" onChange={onChange} />);
+    const { container } = render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     const input = container.querySelector('input[type="file"]');
     if (!input) throw new Error("File input not found");
 
@@ -176,7 +181,7 @@ describe("TiptapEditor", () => {
   });
 
   it("handles link insertion", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />);
+    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     
     promptMock.mockReturnValue("https://example.com");
     await userEvent.click(screen.getByRole("button", { name: "連結" }));
@@ -185,25 +190,25 @@ describe("TiptapEditor", () => {
   });
 
   it("toggles underline", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />);
+    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     await userEvent.click(screen.getByRole("button", { name: "底線" }));
     expect(mockChain.toggleUnderline).toHaveBeenCalled();
   });
 
   it("toggles strikethrough", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />);
+    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     await userEvent.click(screen.getByRole("button", { name: "刪除線" }));
     expect(mockChain.toggleStrike).toHaveBeenCalled();
   });
 
   it("sets text alignment", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />);
+    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     await userEvent.click(screen.getByRole("button", { name: "置中" }));
     expect(mockChain.setTextAlign).toHaveBeenCalledWith("center");
   });
 
   it("inserts horizontal rule", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />);
+    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     await userEvent.click(screen.getByRole("button", { name: "分隔線" }));
     expect(mockChain.setHorizontalRule).toHaveBeenCalled();
   });

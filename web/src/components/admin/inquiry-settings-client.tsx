@@ -7,7 +7,7 @@ import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { DEFAULT_SUCCESS_MESSAGE, INQUIRY_LIMITS } from "@/modules/inquiries/client";
 import type { FormUnavailableReason, NotificationInactiveReason } from "@/modules/inquiries";
 
@@ -73,7 +73,7 @@ export function InquirySettingsClient({ initial, formReasons, notificationReason
       setFeedback({ tone: "success", message: "已儲存" });
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "儲存失敗") });
     }
   }
 

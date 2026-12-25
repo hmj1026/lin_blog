@@ -13,7 +13,7 @@ export function rejectCrossSiteExport(request: Request): Response | null {
 
 /** 個資匯出共用流程：稽核寫入成功才開始輸出 CSV。摘要只放條件與筆數。 */
 export async function auditedCsvExport(options: {
-  audit: { action: string; resourceType: string; summary: Record<string, string | number> };
+  audit: { action: string; resourceType: string; summary: Record<string, string | number | boolean> };
   filenamePrefix: string;
   header: string[];
   rows: AsyncIterable<CsvValue[]>;

@@ -1,0 +1,77 @@
+import { expect, test } from "@playwright/test";
+import { SAME_ORIGIN } from "./helpers/auth";
+import { gotoSettled } from "./helpers/streaming";
+
+test("經典版文案在外觀與首頁儲存後立即公開，站點設定只留入口", async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  const { data } = await (await page.request.get("/api/site-settings")).json();
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    await gotoSettled(page, "/admin/appearance");
+    const field = page.getByLabel("Hero 主標題", { exact: true });
+    await expect(field).toBeEnabled();
+    await field.fill("搬移後的主標題");
+    await page.getByRole("button", { name: "儲存經典版文案", exact: true }).click();
+    await expect(page.getByText(/上次儲存/)).toBeVisible();
+
+    const home = await visitor.newPage();
+    await gotoSettled(home, "/");
+    await expect(home.getByRole("heading", { level: 1, name: "搬移後的主標題" })).toBeVisible();
+
+    await gotoSettled(page, "/admin/settings");
+    await expect(page.getByRole("button", { name: "Hero 區塊", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "其他設定的位置" }).getByRole("link", { name: "外觀與首頁" }))
+      .toHaveAttribute("href", "/admin/appearance");
+  } finally {
+    await visitor.close();
+    const restored = await page.request.put("/api/site-settings", { headers: SAME_ORIGIN, data: { heroTitle: data.heroTitle } });
+    expect(restored.ok()).toBeTruthy();
+  }
+});
+
+test("儀表板列出首頁健康提醒，經典版下標示為準備項目", async ({ page }) => {
+  await gotoSettled(page, "/admin");
+
+  const health = page.getByRole("region", { name: "首頁健康提醒" });
+  await expect(health).toContainText("切換版型前的準備項目");
+  await expect(health.getByRole("link", { name: "指定精選案例", exact: true })).toHaveAttribute("href", "/admin/appearance");
+});
+
+test("導覽開關關閉案例頁後立即回應 404", async ({ page, browser }) => {
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    await gotoSettled(page, "/admin/appearance#navigation-switches");
+    const toggle = page.getByRole("checkbox", { name: "實戰案例：公開案例頁並顯示在導覽", exact: true });
+    await expect(toggle).toBeEnabled();
+    await toggle.uncheck();
+    await page.getByRole("button", { name: "儲存導覽開關", exact: true }).click();
+    await expect(page.getByText(/上次儲存/)).toBeVisible();
+
+    const cases = await visitor.newPage();
+    expect((await cases.goto("/cases"))?.status()).toBe(404);
+  } finally {
+    await visitor.close();
+    const restored = await page.request.put("/api/site-settings", { headers: SAME_ORIGIN, data: { showCases: true } });
+    expect(restored.ok()).toBeTruthy();
+  }
+});
+
+test("文章列表可只看已發布且未分類的文章", async ({ page }) => {
+  await gotoSettled(page, "/admin/posts?status=PUBLISHED&category=none");
+
+  await expect(page.getByRole("combobox", { name: "分類", exact: true })).toHaveValue("none");
+  await expect(page.getByRole("combobox", { name: "狀態", exact: true })).toHaveValue("PUBLISHED");
+});
+
+test("活動紀錄依目前篩選匯出 CSV", async ({ page }) => {
+  await gotoSettled(page, "/admin/audit?resource=site-settings");
+  const button = page.getByRole("button", { name: "匯出 CSV", exact: true });
+  await expect(button).toBeEnabled();
+  await button.click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "確認匯出", exact: true }).click(),
+  ]);
+
+  expect(download.suggestedFilename()).toMatch(/^audit-\d{4}-\d{2}-\d{2}\.csv$/);
+});

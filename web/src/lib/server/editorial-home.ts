@@ -21,19 +21,25 @@ function withCover(post: Article, covers: HomeSection["coverOverrides"]): Articl
   return cover ? { ...post, coverImage: cover.image, coverImageAlt: cover.imageAlt } : post;
 }
 
+/** 最新文章與生活靈感區塊實際列出的文章。首頁健康提醒也以此判斷，兩邊條件一致。 */
+export function listSectionPosts(section: HomeSection, featured: Article[] = []) {
+  const { key, categoryIds } = section;
+  const excludeIds = key === "latest" && section.excludeFeatured && featured.length
+    ? featured.map((post) => post.id) : undefined;
+  return postsQueries.listPublishedPosts({
+    purpose: key === "life" ? "LIFE" : "PROFESSIONAL", categoryIds, excludeIds, take: section.count,
+  });
+}
+
 /** 讀取一個區塊要顯示的文章、分類與可用的連結。featured 是目前顯示中的精選。 */
 async function loadSection(
   section: HomeSection, pages: Awaited<ReturnType<typeof getPublishedPages>>, featured: Article[], showCases: boolean,
 ): Promise<HomeSectionView> {
   const { key, categoryIds } = section;
   const purpose = key === "life" ? "LIFE" : "PROFESSIONAL";
-  const excludeIds = key === "latest" && section.excludeFeatured && featured.length
-    ? featured.map((post) => post.id) : undefined;
   const [posts, categories] = await Promise.all([
     key === "featured" ? featured.map((post) => withCover(post, section.coverOverrides))
-      : key === "latest" || key === "life"
-        ? postsQueries.listPublishedPosts({ purpose, categoryIds, excludeIds, take: section.count })
-        : [],
+      : key === "latest" || key === "life" ? listSectionPosts(section, featured) : [],
     key === "topics" || key === "life"
       ? postsQueries.listActiveCategories({ purpose, ...(key === "topics" && { withPublicPosts: true }) })
       : [],
@@ -54,7 +60,7 @@ async function loadSection(
 }
 
 /** 只有顯示中的精選區才讀取；最新文章依此排除。 */
-async function loadFeatured(sections: HomeSection[]) {
+export async function loadFeatured(sections: HomeSection[]) {
   const section = sections.find((item) => item.key === "featured");
   return section ? postsQueries.listPublishedPostsByIds(section.postIds) : [];
 }

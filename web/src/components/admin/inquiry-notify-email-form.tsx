@@ -5,7 +5,7 @@ import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 
 /** 站點設定頁的管理通知信箱；不公開，留空時不寄通知。 */
 export function InquiryNotifyEmailForm({ initialEmail }: { initialEmail: string }) {
@@ -27,7 +27,7 @@ export function InquiryNotifyEmailForm({ initialEmail }: { initialEmail: string 
       setEmail(email.trim());
       setFeedback({ tone: "success", message: "已儲存通知信箱" });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "儲存失敗") });
     }
   }
 

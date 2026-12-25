@@ -6,7 +6,7 @@ import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Button } from "@/components/ui/button";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { SITE_LAYOUT_REGISTRY, SITE_LAYOUTS, type SiteLayout } from "@/modules/site-appearance/client";
 
 /** 版型的預覽、啟用與切回。 */
@@ -32,7 +32,7 @@ export function LayoutSwitcher({ activeLayout }: { activeLayout: SiteLayout }) {
       setFeedback({ tone: "success", message: `已啟用「${label}」版型` });
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "版型切換失敗，請稍後重試" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "版型切換失敗，請稍後重試") });
     } finally {
       setSaving(false);
       setPending(null);

@@ -19,6 +19,11 @@ const ALLOWED_KEYS = new Set([
   "referenceIds",
   "filterStatus",
   "filterTypeId",
+  // 活動紀錄匯出自己的篩選條件
+  "filterFrom",
+  "filterTo",
+  "filterActor",
+  "filterResource",
 ]);
 
 // 站點設定與 About 的欄位名皆為非敏感識別字（值不會進 changedFields），

@@ -26,6 +26,10 @@ vi.mock("@/components/admin/inquiry-notify-email-form", () => ({
   InquiryNotifyEmailForm: ({ initialEmail }: { initialEmail: string }) => <div>{initialEmail}</div>,
 }));
 
+vi.mock("@/components/admin/settings-module-links", () => ({
+  SettingsModuleLinks: ({ permissions }: { permissions: string[] }) => <div data-testid="links" data-count={permissions.length} />,
+}));
+
 describe("站點設定頁權限", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -46,5 +50,6 @@ describe("站點設定頁權限", () => {
 
     expect(screen.getByText("owner@example.test")).toBeVisible();
     expect(screen.getByTestId("form")).toHaveAttribute("data-upload", canUpload);
+    expect(screen.getByTestId("links")).toHaveAttribute("data-count", String(state.permissions.length));
   });
 });

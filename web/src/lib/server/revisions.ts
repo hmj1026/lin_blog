@@ -13,7 +13,7 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { hideUnreadableTitles } from "./featured-post-titles";
 import { revisionContext } from "./revision-context";
-import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, type RevisionChange } from "./revision-labels";
+import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, isBlankChange, type RevisionChange } from "./revision-labels";
 
 /** draftRevision 是使用者看到的草稿修訂號，沒有草稿時為 0。 */
 type RestoreOptions = { replaceDraft?: boolean; draftRevision?: number };
@@ -134,7 +134,8 @@ export async function describeRevision(resource: RevisionResource, id: string, r
       return describeKeyedItems(label, snapshot[field] as never, current[field] as never, labels, names);
     }
     return [{ label, revision: formatRevisionValue(field, snapshot[field], names), current: formatRevisionValue(field, current[field], names) }];
-  });
+    // 只影響顯示：null 與空字串對讀者沒有差別；還原仍依原始值寫入
+  }).filter((change) => !isBlankChange(change));
   return { ...revision, changes };
 }
 

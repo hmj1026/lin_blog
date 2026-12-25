@@ -193,6 +193,8 @@ export interface PostRepository {
   /** 匯入用：代稱是否為某篇案例改名前使用的代稱。 */
   isFormerCaseSlug(slug: string): Promise<boolean>;
   countActive(): Promise<number>;
+  /** 公開中但沒有任何未刪除分類的文章數。 */
+  countPublishedUncategorized(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
   getBySlug(slug: string): Promise<PostRecord | null>;
   /** 僅供後台辨識已選精選，包含軟刪除項目。 */

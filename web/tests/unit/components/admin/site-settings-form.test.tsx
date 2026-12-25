@@ -51,13 +51,18 @@ describe("SiteSettingsForm", () => {
 
   it("switches tabs", async () => {
     render(<SiteSettingsForm initialSettings={mockSettings} />);
-    
-    // Switch to Hero tab
-    await userEvent.click(screen.getByText("Hero 區塊"));
-    expect(screen.getByText("Hero 區塊設定")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("Hero Title")).toBeInTheDocument();
 
-    expect(screen.queryByText("分類管理")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "社群平台" }));
+    expect(screen.getByRole("heading", { name: "社群平台設定" })).toBeInTheDocument();
+  });
+
+  it("經典版文案、首頁區塊與導覽開關已移到外觀與首頁", () => {
+    render(<SiteSettingsForm initialSettings={mockSettings} />);
+
+    for (const name of ["Hero 區塊", "首頁區塊"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const label of [/部落格|文章總覽/, /關於我/, /案例/]) expect(screen.queryByRole("checkbox", { name: label })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "功能開關" })).toBeNull();
+    expect(screen.getByText(/全站的 SEO 預設值/)).toBeVisible();
   });
 
   it("updates site name", async () => {
@@ -119,42 +124,6 @@ describe("SiteSettingsForm", () => {
     render(<SiteSettingsForm initialSettings={mockSettings} />);
 
     expect(screen.queryByLabelText(/Newsletter|訂閱/)).toBeNull();
-    expect(screen.getByRole("link", { name: "電子報" })).toHaveAttribute("href", "/admin/subscribers");
-  });
-
-  it("將關於我開關納入一般設定 dirty state 與分區保存", async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-
-    await userEvent.click(screen.getByLabelText("顯示「關於我」"));
-    const saveButton = screen.getByRole("button", { name: "儲存變更" });
-    expect(saveButton).toBeEnabled();
-    await userEvent.click(saveButton);
-
-    expect(JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string)).toEqual({ showAbout: true });
-  });
-
-  it("僅在 showBlogLink 實際變動時送出，不覆寫其他管理員的併發變更", async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-
-    // 只變更 Hero 分區欄位並儲存：payload 不應包含未變動的 showBlogLink。
-    await userEvent.click(screen.getByText("Hero 區塊"));
-    const heroTitle = screen.getByDisplayValue("Hero Title");
-    await userEvent.clear(heroTitle);
-    await userEvent.type(heroTitle, "New Hero");
-    await userEvent.click(screen.getByRole("button", { name: "儲存變更" }));
-
-    const heroBody = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string);
-    expect(heroBody).toEqual({ heroTitle: "New Hero" });
-    expect(heroBody).not.toHaveProperty("showBlogLink");
-
-    // 實際切換 showBlogLink 後儲存：payload 才會帶上該欄位。
-    await userEvent.click(screen.getByText("一般設定"));
-    await userEvent.click(screen.getByLabelText("顯示「部落格」連結"));
-    await userEvent.click(screen.getByRole("button", { name: "儲存變更" }));
-
-    expect(JSON.parse(fetchMock.mock.calls[1]?.[1]?.body as string)).toEqual({ showBlogLink: false });
   });
 
   it("儲存請求進行中再次修改同欄位時，新值仍維持 dirty（不被誤標為已儲存）", async () => {
@@ -190,35 +159,27 @@ describe("SiteSettingsForm", () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
     render(<SiteSettingsForm initialSettings={mockSettings} />);
 
-    // 於一般設定分頁改站點名稱。
     const siteName = screen.getByDisplayValue("Test Site");
     await userEvent.clear(siteName);
     await userEvent.type(siteName, "Cross Tab Site");
+    await userEvent.click(screen.getByRole("button", { name: "作者與品牌" }));
+    await userEvent.type(screen.getByLabelText("作者名稱"), "小雨");
 
-    // 切到 Hero 分頁改主標題（跨分頁的 dirty 欄位）。
-    await userEvent.click(screen.getByText("Hero 區塊"));
-    const heroTitle = screen.getByDisplayValue("Hero Title");
-    await userEvent.clear(heroTitle);
-    await userEvent.type(heroTitle, "Cross Tab Hero");
-
-    // 單次儲存須同時持久化兩個分頁的變更，而非僅目前分頁。
     await userEvent.click(screen.getByRole("button", { name: "儲存變更" }));
 
     const body = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body as string);
-    expect(body).toEqual({ siteName: "Cross Tab Site", heroTitle: "Cross Tab Hero" });
+    expect(body).toEqual({ siteName: "Cross Tab Site", authorName: "小雨" });
   });
 
   it("跨分頁尚有 dirty 欄位時，即使目前分頁未變動仍可儲存 (C1)", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
     render(<SiteSettingsForm initialSettings={mockSettings} />);
 
-    // 只在一般設定分頁改值，再切到未變動的 Hero 分頁。
     const siteName = screen.getByDisplayValue("Test Site");
     await userEvent.clear(siteName);
     await userEvent.type(siteName, "Only General");
-    await userEvent.click(screen.getByText("Hero 區塊"));
+    await userEvent.click(screen.getByRole("button", { name: "社群平台" }));
 
-    // 儲存鈕須因整體仍有 dirty 而啟用，並送出一般設定的變更。
     const saveButton = screen.getByRole("button", { name: "儲存變更" });
     expect(saveButton).toBeEnabled();
     await userEvent.click(saveButton);
@@ -261,8 +222,7 @@ it("聯絡頁設定已移到合作聯絡，不再重複提供，儲存其他欄�
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
   render(<SiteSettingsForm initialSettings={{ ...mockSettings, contactTitle: "聯絡", contactDesc: "來信" }} />);
   for (const label of ["發布聯絡我頁面", "聯絡頁標題", "聯絡頁說明"]) expect(screen.queryByLabelText(label)).toBeNull();
-  expect(screen.getByText(/聯絡頁的發布、標題與說明已移到「合作聯絡」/)).toBeVisible();
-  await userEvent.click(screen.getByLabelText("顯示「關於我」"));
+  await userEvent.type(screen.getByLabelText("站點名稱"), "2");
   await userEvent.click(screen.getByRole("button", { name: "儲存變更" }));
-  expect(Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body))).toEqual(["showAbout"]);
+  expect(Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body))).toEqual(["siteName"]);
 });

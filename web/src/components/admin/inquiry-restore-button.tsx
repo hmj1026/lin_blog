@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 
 /** 清單上的還原操作；完成後重新讀取清單與未讀數。 */
 export function InquiryRestoreButton({ id, name }: { id: string; name: string }) {
@@ -22,7 +22,7 @@ export function InquiryRestoreButton({ id, name }: { id: string; name: string })
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "還原失敗"));
       router.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "還原失敗");
+      setError(requestErrorMessage(failure, "還原失敗"));
     }
   }
 

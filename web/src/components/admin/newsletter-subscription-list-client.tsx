@@ -94,7 +94,8 @@ export function NewsletterSubscriptionListClient({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-lg font-semibold text-primary">訂閱生命週期</h2>
         <form method="get" className="flex flex-wrap items-end gap-2" aria-label="訂閱者搜尋">
-          <label className="grid gap-1 text-sm font-semibold text-primary">
+          {/* key：清除或切換篩選後讓欄位回到網址上的值 */}
+          <label key={filters.search} className="grid gap-1 text-sm font-semibold text-primary">
             搜尋姓名或 Email
             <input
               name="q"

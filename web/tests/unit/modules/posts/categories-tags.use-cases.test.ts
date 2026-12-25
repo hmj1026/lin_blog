@@ -24,6 +24,7 @@ describe("categories use cases", () => {
     listPublicIndustries: vi.fn(),
     findIndustryIdBySlug: vi.fn(),
     isFormerCaseSlug: vi.fn(),
+    countPublishedUncategorized: vi.fn(),
   };
   const versions = {
     listByPostId: vi.fn(),
@@ -183,6 +184,7 @@ describe("tags use cases", () => {
     listPublicIndustries: vi.fn(),
     findIndustryIdBySlug: vi.fn(),
     isFormerCaseSlug: vi.fn(),
+    countPublishedUncategorized: vi.fn(),
   };
   const versions = {
     listByPostId: vi.fn(),

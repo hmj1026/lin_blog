@@ -8,6 +8,7 @@ import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { findHomepageReferences } from "@/lib/server/category-usage";
+import { toNotFound, toSlugConflict } from "@/lib/server/write-errors";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -38,7 +39,9 @@ export async function PUT(request: Request, context: Context) {
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
-    const updated = await postsUseCases.updateCategory(id, parsed.data, await revisionContext());
+    const updated = await postsUseCases.updateCategory(id, parsed.data, await revisionContext()).catch(async (error) => {
+      throw await toSlugConflict(error, "分類", parsed.data.slug, postsUseCases.listAllCategories);
+    });
     revalidatePublicContent("category.updated");
     return jsonOk(updated);
   } catch (error: unknown) {
@@ -52,7 +55,9 @@ export async function DELETE(request: Request, context: Context) {
 
   try {
     const { id } = await context.params;
-    const removed = await postsUseCases.removeCategory(id);
+    const removed = await postsUseCases.removeCategory(id).catch((error) => {
+      throw toNotFound(error, "分類不存在");
+    });
     revalidatePublicContent("category.deleted");
     await recordAuditEventSafely({ action: "category.deleted", resourceType: "category", resourceId: id, summary: {} });
     return jsonOk(removed);

@@ -4,7 +4,7 @@ import { slugError } from "@/lib/validations/slug.schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { isApiSuccess, getApiErrorMessage, requestErrorMessage } from "@/lib/api-client";
 import { CASE_INDUSTRY_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
 import {
   type PostStatus,
@@ -120,6 +120,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
   // UI 狀態
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // 失敗訊息另外保存，以紅色 alert 呈現
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [timeFormat, setTimeFormat] = useState<"24h" | "12h">("24h");
   const [dirty, setDirty] = useState(false);
@@ -270,9 +272,15 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
     return formatDateTime(date, timeFormat);
   }
 
+  function showError(text: string) {
+    setMessage(null);
+    setErrorMessage(text);
+  }
+
   // 執行實際儲存（POST/PUT），成功時更新 dirty 快照；不處理導頁或預覽，交由呼叫端決定
   async function performSave(kind: "manual" | "auto" = "manual"): Promise<boolean> {
     setMessage(null);
+    setErrorMessage(null);
     const invalid = validateBeforeSubmit();
     // 自動儲存不標示欄位，也不移動焦點。
     if (kind === "manual") setFieldError(invalid);
@@ -285,7 +293,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       // 自動儲存為背景流程，不得彈出確認對話框：偵測到會被剝除的區塊結構或
       // inline 樣式時，暫停自動儲存並提示使用者改用手動儲存或原始 HTML 模式。
       if (kind === "auto") {
-        setMessage("偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。");
+        showError("偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。");
         return false;
       }
       if (!(await stripConfirmation.ask())) return false;
@@ -348,8 +356,11 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         if (!json.success && json.code === CASE_INDUSTRY_CODE && kind === "manual") {
           setFieldError({ field: "industry", message: getApiErrorMessage(json, "請選擇產業") });
         }
-        const saveError = new Error(getApiErrorMessage(json, "儲存失敗")) as Error & { status?: number };
+        const saveError = new Error(getApiErrorMessage(json, "儲存失敗")) as Error & { status?: number; shownElsewhere?: boolean };
         saveError.status = res.status;
+        // 版本衝突與產業錯誤另有紅色區塊或欄位訊息，不重複以 alert 播報
+        saveError.shownElsewhere = !json.success
+          && (json.code === VERSION_CONFLICT_CODE || (json.code === CASE_INDUSTRY_CODE && kind === "manual"));
         throw saveError;
       }
       // 以伺服器回傳的新 updatedAt 更新樂觀鎖 token，讓連續儲存不誤判衝突。
@@ -370,7 +381,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       setValidationSummary(null);
       return true;
     } catch (error: unknown) {
-      const baseMessage = error instanceof Error ? error.message : "儲存失敗";
+      const baseMessage = requestErrorMessage(error, "儲存失敗");
+      const report = (error as { shownElsewhere?: boolean }).shownElsewhere ? setMessage : showError;
       // 自動儲存僅對「暫時性」失敗（fetch 拋出的網路錯誤 status undefined、或 5xx）重試，
       // 且連續失敗達上限即暫停：4xx（如重複 slug）重送相同內容必然再失敗，不應無限重打 API；
       // 版本衝突（409）另由 conflict 旗標阻擋自動儲存，不會在此重試。
@@ -381,12 +393,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         if (transient && autoSaveFailureCountRef.current < 3) {
           lastAutoSaveCandidateRef.current = null;
           setAutoSaveRetryNonce((nonce) => nonce + 1);
-          setMessage(baseMessage);
+          report(baseMessage);
         } else {
-          setMessage(`${baseMessage}（自動儲存已暫停，請手動儲存）`);
+          report(`${baseMessage}（自動儲存已暫停，請手動儲存）`);
         }
       } else {
-        setMessage(baseMessage);
+        report(baseMessage);
       }
       return false;
     } finally {
@@ -489,13 +501,14 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
     }
     if (!postId) return;
     setVersionsLoading(true);
+    setErrorMessage(null);
     try {
       const response = await fetch(`/api/posts/${postId}/versions`);
       const json = await parseJson<Array<{ id: string; title: string; editorName: string; createdAt: string }>>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本載入失敗"));
       setVersions(json.data);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "版本載入失敗");
+      showError(requestErrorMessage(error, "版本載入失敗"));
     } finally {
       setVersionsLoading(false);
     }
@@ -509,13 +522,14 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       return;
     }
     setVersionDetailLoading(versionId);
+    setErrorMessage(null);
     try {
       const response = await fetch(`/api/posts/${postId}/versions/${versionId}`);
       const json = await parseJson<VersionDetail>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本詳情載入失敗"));
       setVersionDetail(json.data);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "版本詳情載入失敗");
+      showError(requestErrorMessage(error, "版本詳情載入失敗"));
     } finally {
       setVersionDetailLoading(null);
     }
@@ -524,6 +538,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
   /** 開啟還原確認；案例另列出還原後會改為不公開的項目。 */
   async function askRestore({ id, title }: { id: string; title: string }) {
     let hidden: string[] = [];
+    setErrorMessage(null);
     if (type === "CASE" && postId) {
       try {
         const response = await fetch(`/api/posts/${postId}/versions/${id}`);
@@ -531,7 +546,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本詳情載入失敗"));
         hidden = keepPrivate(json.data.snapshot ?? {}, persistedCaseRef.current).hidden;
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "版本詳情載入失敗");
+        showError(requestErrorMessage(error, "版本詳情載入失敗"));
         return;
       }
     }
@@ -542,6 +557,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
   async function restoreVersion() {
     if (!postId || !pendingRestoreVersion) return;
     setRestoring(true);
+    setErrorMessage(null);
     try {
       const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
       const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[]; warnings?: string[] }>(response);
@@ -552,7 +568,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       setPendingRestoreVersion(null);
       setRestoreNotes({ skipped, warnings });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "版本還原失敗");
+      showError(requestErrorMessage(error, "版本還原失敗"));
       setRestoring(false);
       setPendingRestoreVersion(null);
     }
@@ -579,6 +595,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         showPreviewButton={mode === "edit" && Boolean(slug.trim())}
         onPreviewClick={handlePreviewClick}
         message={message}
+        error={errorMessage}
         saving={saving}
         onSubmit={submit}
         onBackClick={dirty ? () => unsaved.requestLeave(listPath) : undefined}
@@ -723,7 +740,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
           onTimeFormatChange={setTimeFormat}
           coverImage={coverImage}
           onCoverChange={setCoverImage}
-          onCoverError={setMessage}
+          onCoverError={showError}
           coverImageAlt={coverImageAlt}
           onCoverImageAltChange={setCoverImageAlt}
           readingTime={readingTime}

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import {
   fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_LABELS, NAV_ITEM_PATHS, SITE_LAYOUT_REGISTRY,
@@ -86,7 +85,9 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
                   {!item.label.trim() && <span role="alert" className="text-danger">導覽名稱必填</span>}
                 </label>
                 {item.key === "blog" || item.key === "about"
-                  ? <p>由<Link href="/admin/settings" className="underline">站點設定</Link>控制</p>
+                  ? canPublish
+                    ? <p>由上方的<a href="#navigation-switches" className="underline">導覽開關</a>控制</p>
+                    : <p>由管理者在「導覽開關」控制</p>
                   : <label><input type="checkbox" aria-label={"顯示" + path} checked={item.enabled}
                       onChange={(e) => update({ enabled: e.target.checked })} /> 顯示（頁面未發布時不會顯示）</label>}
                 <MoveButtons name={item.label || path} items={navItems} index={index} onChange={setNavItems} />

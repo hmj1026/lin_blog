@@ -57,6 +57,20 @@ describe("PostListClient", () => {
     expect(screen.getByRole("link", { name: /檢視/ })).toHaveAttribute("href", "/cases/post-one");
   });
 
+  it("分類篩選提供未分類，分頁與網址保留條件", () => {
+    render(<PostListClient
+      posts={mockPosts}
+      filters={{ status: "PUBLISHED", categoryId: "none", deleted: false, sort: "updated-desc", page: 1, pageSize: 2 }}
+      pagination={{ page: 1, pageSize: 2, total: 4, totalPages: 2 }}
+    />);
+
+    expect(screen.getByRole("combobox", { name: "分類" })).toHaveValue("none");
+    expect(screen.getByRole("option", { name: "未分類" })).toBeInTheDocument();
+    const next = screen.getByRole("link", { name: "2" }).getAttribute("href");
+    expect(next).toContain("category=none");
+    expect(next).toContain("status=PUBLISHED");
+  });
+
   it("文章列表表格放在可鍵盤捲動的具名區域", () => {
     render(<PostListClient posts={mockPosts} />);
     const region = screen.getByRole("region", { name: "文章列表資料表" });

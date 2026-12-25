@@ -92,7 +92,9 @@
 | POST | `/api/categories` | 新增分類 | `categories:manage` |
 | PUT | `/api/categories/[id]` | 更新分類 | `categories:manage` |
 | PATCH | `/api/categories/[id]` | 復原、合併或撤銷合併，見下方說明 | `categories:manage` |
-| DELETE | `/api/categories/[id]` | 刪除分類（可復原） | `categories:manage` |
+| DELETE | `/api/categories/[id]` | 刪除分類（可復原）；不存在回 404 | `categories:manage` |
+
+分類與標籤的 `POST`、`PUT` 代稱重複（含垃圾桶中的項目）回 409；占用者在垃圾桶時訊息會指明。
 
 ---
 
@@ -104,7 +106,7 @@
 | POST | `/api/tags` | 新增標籤 | `tags:manage` |
 | PUT | `/api/tags/[id]` | 更新標籤 | `tags:manage` |
 | PATCH | `/api/tags/[id]` | 復原、合併或撤銷合併，見下方說明 | `tags:manage` |
-| DELETE | `/api/tags/[id]` | 刪除標籤（可復原） | `tags:manage` |
+| DELETE | `/api/tags/[id]` | 刪除標籤（可復原）；不存在回 404 | `tags:manage` |
 
 分類與標籤的 `PATCH` 依 body 決定動作：
 
@@ -123,7 +125,7 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
-| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415。需同源 | `uploads:write` |
+| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415；非 `multipart/form-data` 回 400。需同源 | `uploads:write` |
 | GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；`view=metadata` 只回檔案資料、不查引用。已刪除回 404 | `uploads:write` |
 | PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
@@ -149,8 +151,8 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/roles` | 取得角色列表 | `roles:manage` |
-| POST | `/api/roles` | 新增角色 | `roles:manage` |
-| PUT | `/api/roles/[id]` | 更新角色 | `roles:manage` |
+| POST | `/api/roles` | 新增角色；代稱重複（含已刪除的角色）回 409 | `roles:manage` |
+| PUT | `/api/roles/[id]` | 更新角色；代稱重複同上 | `roles:manage` |
 | PATCH | `/api/roles/[id]` | 復原已刪除的角色，權限與刪除前相同。需同源 | `roles:manage` |
 | DELETE | `/api/roles/[id]` | 刪除角色（可復原） | `roles:manage` |
 
@@ -212,6 +214,8 @@
 | GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription` | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
 
+`PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定、外觀與首頁的導覽開關（`showBlogLink`、`showAbout`、`showCases`）與經典版專用文案。欄位名稱與公開回應不因編輯位置搬移而改變；`communityTitle`、`communityDesc` 與統計欄位仍可由 API 讀寫，但前台沒有使用，後台不提供編輯。經典版文案的空字串與未設定相同，前台顯示預設內容。
+
 `PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?}`。後三欄未帶時保留目前值；SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400，空字串視為未填。
 
 `showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
@@ -224,6 +228,16 @@
 |------|------|------|------|
 | POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章） | Public |
 | GET | `/api/analytics/stats` | 取得統計數據 | `analytics:view` |
+
+---
+
+## 活動紀錄（後台）
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| POST | `/api/admin/audit/export` | JSON body `{from?,to?,actor?,resource?}`，條件與活動紀錄頁相同（日期為台北時間 `YYYY-MM-DD`，文字各 100 字內，空字串視為未指定）。串流 CSV：時間、Actor、Action、Resource 類型、Resource ID、安全摘要；只含 365 天內、匯出當下以前的紀錄。先寫入 `audit.exported`（日期條件、筆數，以及 `filterActor`、`filterResource` 是否使用的布林值；不記 Actor 與 Resource 的文字），失敗時回 500 且不輸出；不認得的欄位或值回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `audit:view` 與 `exports:download` |
+
+回應一律 `private, no-store`。沒有修改或刪除活動紀錄的端點。
 
 ---
 

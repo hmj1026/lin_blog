@@ -90,7 +90,11 @@ export function SettingsPanel({
       {/* 狀態與發佈時間 */}
       <div className="grid gap-4">
         <Field label="類型" htmlFor="post-type">
-          <select id="post-type" value={type} onChange={event => onTypeChange(event.target.value as PostType)}
+          <select id="post-type" value={type} onChange={event => {
+              // 點選選單不一定讓控制項取得焦點；確認視窗關閉後要能返回這裡
+              event.currentTarget.focus();
+              onTypeChange(event.target.value as PostType);
+            }}
             className="admin-input" aria-describedby="post-type-description">
             <option value="ARTICLE">文章</option>
             <option value="CASE">實戰案例</option>

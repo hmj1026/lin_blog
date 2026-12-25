@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "./admin-feedback";
@@ -13,6 +14,7 @@ const purposeLabels: Record<string, string> = { confirmation: "確認信", manag
 
 /** 逐筆安全重試及核對結案，不提供未區分資格的全部重寄。 */
 export function NewsletterRecoveryClient({ initialItems, canSend }: { initialItems: NewsletterRecoveryItem[] | null; canSend: boolean }) {
+  const router = useRouter();
   const [items, setItems] = useState(initialItems);
   const [retryId, setRetryId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,8 @@ export function NewsletterRecoveryClient({ initialItems, canSend }: { initialIte
         if (!isApiSuccess(response, result)) throw new Error("OPERATION_UNAVAILABLE");
         setReviewId(null);
         setChecked(false);
+        // 同頁「寄信工作狀態」的計數由伺服器端產生
+        router.refresh();
         setFeedback({ tone: "success", message: action === "close" ? "已停止此工作的後續重試；不代表送達，未知預算仍保留。" : "已保留原工作安排安全重試；仍須等待退避及寄送限制解除。" });
       }
       await refresh();

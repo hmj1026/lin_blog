@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import AdminAppearancePage from "@/app/(admin)/admin/appearance/page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
-import { postsQueries } from "@/lib/server-queries";
+import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
@@ -12,12 +12,22 @@ vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: vi.fn(async () => null), publicRevision: vi.fn(async () => 0) },
   siteAppearanceQueries: { getLayout: vi.fn(async () => "CLASSIC"), getHomepage: vi.fn(async () => DEFAULT_HOMEPAGE) },
   postsQueries: { listAllCategories: vi.fn(async () => []), listFeaturedPostChoices: vi.fn(), listPublishedPosts: vi.fn(async () => []) },
-  siteSettingsQueries: { getDefault: vi.fn(async () => null) },
+  siteSettingsQueries: { getDefault: vi.fn(async () => null), getOrCreateDefault: vi.fn(async () => ({ showBlogLink: true, showAbout: false, showCases: false, heroTitle: "主標" })) },
+}));
+vi.mock("@/components/admin/navigation-switches-form", () => ({
+  NavigationSwitchesForm: ({ initialSettings }: { initialSettings: object }) => (
+    <div data-testid="group" data-switches={JSON.stringify(initialSettings)}>導覽開關</div>
+  ),
+}));
+vi.mock("@/components/admin/classic-copy-form", () => ({
+  ClassicCopyForm: ({ active, initialSettings }: { active: boolean; initialSettings: object }) => (
+    <div data-testid="group" data-keys={Object.keys(initialSettings).length}>經典版文案{active ? "（啟用中）" : ""}</div>
+  ),
 }));
 vi.mock("@/components/admin/layout-switcher", () => ({ LayoutSwitcher: () => <div>版型切換</div> }));
 vi.mock("@/components/admin/homepage/homepage-editor", () => ({
   HomepageEditor: ({ canPublish, posts }: { canPublish: boolean; posts: Array<{ title: string }> }) => (
-    <div>{canPublish ? "可發布" : "僅草稿"}：{posts.map(({ title }) => title).join("、")}</div>
+    <div data-testid="group">{canPublish ? "可發布" : "僅草稿"}：{posts.map(({ title }) => title).join("、")}</div>
   ),
 }));
 
@@ -49,6 +59,30 @@ describe("外觀與首頁頁面", () => {
     render(await AdminAppearancePage());
     expect(screen.getByText("版型切換")).toBeInTheDocument();
     expect(screen.getByText("可發布：公開文章、未公開的機密標題")).toBeInTheDocument();
+  });
+
+  it("只有草稿權限時看不到經典版文案與導覽開關，也不讀取站點設定全文", async () => {
+    grant("pages:draft");
+    render(await AdminAppearancePage());
+    expect(screen.queryByText("導覽開關")).toBeNull();
+    expect(screen.queryByText(/經典版文案/)).toBeNull();
+    expect(siteSettingsQueries.getOrCreateDefault).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["CLASSIC", ["導覽開關", "經典版文案（啟用中）", "可發布"]],
+    ["EDITORIAL", ["導覽開關", "可發布", "經典版文案"]],
+    ["NOTEBOOK", ["導覽開關", "可發布", "經典版文案"]],
+  ])("啟用 %s 時，目前版型用的內容排在前面", async (layout, order) => {
+    grant("settings:manage");
+    vi.mocked(siteAppearanceQueries.getLayout).mockResolvedValueOnce(layout as never);
+    render(await AdminAppearancePage());
+    const groups = screen.getAllByTestId("group").map((node) => node.textContent!.split("：")[0]);
+    expect(groups).toEqual(order);
+    // 只把經典版文案需要的 10 個欄位交給瀏覽器
+    expect(screen.getByText(/經典版文案/)).toHaveAttribute("data-keys", "10");
+    expect(JSON.parse(screen.getByText("導覽開關").getAttribute("data-switches")!))
+      .toEqual({ showBlogLink: true, showAbout: false, showCases: false });
   });
 
   it("沒有任一權限時拒絕", async () => {

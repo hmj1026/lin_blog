@@ -41,3 +41,15 @@ export function isApiSuccess<T>(
 ): json is { success: true; data: T } {
   return res.ok && json.success;
 }
+
+/**
+ * 把請求過程拋出的錯誤轉成可顯示的訊息。
+ *
+ * 斷線（`fetch` 拋 TypeError）與非 JSON 回應（SyntaxError）的訊息是瀏覽器的英文原文，
+ * 不直接顯示。
+ */
+export function requestErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof TypeError) return `${fallback}：無法連線，請檢查網路後再試`;
+  if (error instanceof SyntaxError) return fallback;
+  return error instanceof Error ? error.message : fallback;
+}

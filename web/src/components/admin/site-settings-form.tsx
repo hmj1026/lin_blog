@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useState } from "react";
 import { AuthorChip } from "@/components/author-chip";
 import { Logo } from "@/components/logo";
 import { publicAuthor } from "@/lib/frontend/site-identity";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { RevisionHistory } from "@/components/admin/revision-history";
-import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
+import { useSettingsFields } from "@/components/admin/use-settings-fields";
 import { Button } from "@/components/ui/button";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
 import type { SiteSettingRecord } from "@/modules/site-settings";
@@ -17,81 +16,20 @@ type Props = {
   initialSettings: SiteSettingRecord;
 };
 
-type Tab = "identity" | "general" | "hero" | "sections" | "social";
+type Tab = "identity" | "general" | "social";
 
 export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>("general");
-  const [settings, setSettings] = useState(initialSettings);
-  const savedSettingsRef = useRef(initialSettings);
-  // 永遠反映最新的 settings，供儲存完成時比對「請求期間是否被再次修改」。
-  const settingsRef = useRef(initialSettings);
-  useEffect(() => {
-    settingsRef.current = settings;
-  }, [settings]);
-  const [dirtyFields, setDirtyFields] = useState<Set<keyof SiteSettingRecord>>(new Set());
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-
-  const updateSetting = <K extends keyof SiteSettingRecord>(key: K, value: SiteSettingRecord[K]) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-    setDirtyFields((prev) => {
-      const next = new Set(prev);
-      if (savedSettingsRef.current[key] === value) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
-
-  async function save() {
-    setSaving(true);
-    setMessage(null);
-    setError(null);
-    try {
-      const sectionKeys = [...dirtyFields];
-      const changedSettings = Object.fromEntries(sectionKeys.map((key) => [key, settings[key]]));
-      // 送出所有分頁實際變動的欄位（真正的 partial payload），使單次儲存能持久化跨分頁的編輯；
-      // 未變動的欄位一律不送出，避免覆寫其他管理員的併發變更。
-      const settingsRes = await fetch("/api/site-settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(changedSettings),
-      });
-      const settingsJson = await settingsRes.json();
-      if (!settingsRes.ok || !settingsJson.success) {
-        throw new Error(settingsJson.message || "更新站點設定失敗");
-      }
-
-      savedSettingsRef.current = { ...savedSettingsRef.current, ...changedSettings };
-      // 依目前輸入與剛儲存的內容重算：請求期間再改成其他值，或改回舊值，都仍是未儲存。
-      const checkedKeys = new Set([...sectionKeys, ...(Object.keys(settingsRef.current) as Array<keyof SiteSettingRecord>)]);
-      setDirtyFields(new Set([...checkedKeys].filter((key) => settingsRef.current[key] !== savedSettingsRef.current[key])));
-      setMessage(`上次儲存：${new Date().toLocaleTimeString("zh-TW")}`);
-    } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "儲存失敗");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function cancelChanges() {
-    setSettings(savedSettingsRef.current);
-    setDirtyFields(new Set());
-    setError(null);
-    setMessage("已取消未儲存變更");
-  }
+  const { hydrated, settings, updateSetting, dirty, saving, message, error, setError, save, unsaved, requestCancel } =
+    useSettingsFields(initialSettings);
 
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "general", label: "一般設定" },
     { id: "identity", label: "作者與品牌" },
-    { id: "hero", label: "Hero 區塊" },
-    { id: "sections", label: "首頁區塊" },
     { id: "social", label: "社群平台" },
   ];
   const author = publicAuthor(settings);
-  const hasDirtyFields = dirtyFields.size > 0;
-  const unsaved = useUnsavedChanges(hasDirtyFields);
 
   return (
     <div className="space-y-6">
@@ -99,7 +37,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
       {error ? <AdminFeedback tone="error" message={error} /> : null}
 
       <div className="flex justify-end">
-        <RevisionHistory resource="site-settings" name="站點設定" unsaved={hasDirtyFields} onReload={unsaved.reloadDiscardingChanges} />
+        <RevisionHistory resource="site-settings" name="站點設定" unsaved={dirty} onReload={unsaved.reloadDiscardingChanges} />
       </div>
 
       {/* Tabs */}
@@ -121,7 +59,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
         ))}
       </div>
 
-      <div className="admin-card p-6">
+      <fieldset disabled={!hydrated} className="min-w-0 admin-card p-6">
         {activeTab === "identity" && (
           <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
             <div className="space-y-5">
@@ -193,6 +131,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   className="w-full admin-input"
                   placeholder="以社群為核心的繁體中文部落格"
                 />
+                <p className="mt-1 text-xs text-base-300">站點名稱、標語與站點描述同時是全站的 SEO 預設值。</p>
               </div>
               <div>
                 <label htmlFor="setting-contactEmail" className="mb-1 block text-sm font-semibold text-primary">聯絡信箱</label>
@@ -215,204 +154,6 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                   className="w-full admin-input"
                   placeholder="以內容連結社群"
                 />
-              </div>
-            </div>
-
-            <hr className="border-line" />
-            <h2 className="font-semibold text-primary">功能開關</h2>
-            <div className="space-y-2">
-              <label className="flex items-center gap-3 text-sm text-primary">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-primary"
-                  checked={settings.showBlogLink}
-                  onChange={(e) => updateSetting("showBlogLink", e.target.checked)}
-                />
-                顯示「部落格」連結
-              </label>
-              <label className="flex items-center gap-3 text-sm text-primary">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-primary"
-                  checked={settings.showAbout}
-                  onChange={(e) => updateSetting("showAbout", e.target.checked)}
-                />
-                顯示「關於我」
-              </label>
-              <label className="flex items-center gap-3 text-sm text-primary">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-primary"
-                  checked={settings.showCases}
-                  onChange={(e) => updateSetting("showCases", e.target.checked)}
-                />
-                顯示實戰案例頁
-              </label>
-              <p className="text-sm text-base-300">關閉後案例列表與內頁回應 404，導覽、搜尋與網站地圖不再列出；後台資料保留。</p>
-              <p className="text-sm text-base-300">聯絡頁的發布、標題與說明已移到「合作聯絡」的表單設定。</p>
-              <p className="text-sm text-base-300">
-                訂閱區塊的開關、標題、說明與確認信提示在<Link href="/admin/subscribers" className="underline">電子報</Link>頁設定。
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Hero Tab */}
-        {activeTab === "hero" && (
-          <div className="space-y-4">
-            <h2 className="font-semibold text-primary">Hero 區塊設定</h2>
-            <div>
-              <label htmlFor="setting-heroBadge" className="mb-1 block text-sm font-semibold text-primary">Badge 文字</label>
-              <input
-                id="setting-heroBadge"
-                type="text"
-                value={settings.heroBadge || ""}
-                onChange={(e) => updateSetting("heroBadge", e.target.value)}
-                className="w-full admin-input"
-                placeholder="Client-First Blog · 社群驅動"
-              />
-            </div>
-            <div>
-              <label htmlFor="setting-heroTitle" className="mb-1 block text-sm font-semibold text-primary">主標題</label>
-              <input
-                id="setting-heroTitle"
-                type="text"
-                value={settings.heroTitle || ""}
-                onChange={(e) => updateSetting("heroTitle", e.target.value)}
-                className="w-full admin-input"
-                placeholder="打造以「社群參與」為核心的內容體驗"
-              />
-            </div>
-            <div>
-              <label htmlFor="setting-heroSubtitle" className="mb-1 block text-sm font-semibold text-primary">副標題</label>
-              <textarea
-                id="setting-heroSubtitle"
-                value={settings.heroSubtitle || ""}
-                onChange={(e) => updateSetting("heroSubtitle", e.target.value)}
-                rows={3}
-                className="w-full admin-input"
-                placeholder="每篇文章都經過設計、敘事與互動的精修..."
-              />
-            </div>
-            <CoverUploader
-              coverImage={settings.heroImage || ""}
-              onCoverChange={(url) => updateSetting("heroImage", url)}
-              onError={setError}
-              pickerLabel="Hero 圖片"
-            />
-          </div>
-        )}
-
-        {/* Sections Tab */}
-        {activeTab === "sections" && (
-          <div className="space-y-6">
-            <div className="space-y-4">
-              <h3 className="font-semibold text-primary">Featured（熱門精選）</h3>
-              <div>
-                <label htmlFor="setting-featuredTitle" className="mb-1 block text-sm font-semibold text-primary">區塊標題</label>
-                <input
-                  id="setting-featuredTitle"
-                  type="text"
-                  value={settings.featuredTitle || "熱門精選：近期最受討論的文章"}
-                  onChange={(e) => updateSetting("featuredTitle", e.target.value)}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
-              </div>
-              <div>
-                <label htmlFor="setting-featuredDesc" className="mb-1 block text-sm font-semibold text-primary">區塊描述</label>
-                <textarea
-                  id="setting-featuredDesc"
-                  value={settings.featuredDesc || "從設計到營運的實戰拆解，帶你快速套用到自己的內容與社群場景。"}
-                  onChange={(e) => updateSetting("featuredDesc", e.target.value)}
-                  rows={2}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
-              </div>
-            </div>
-
-            <hr className="border-line" />
-
-            <div className="space-y-4">
-              <h3 className="font-semibold text-primary">Categories（分類）</h3>
-              <div>
-                <label htmlFor="setting-categoriesTitle" className="mb-1 block text-sm font-semibold text-primary">區塊標題</label>
-                <input
-                  id="setting-categoriesTitle"
-                  type="text"
-                  value={settings.categoriesTitle || "三大主題，讓內容與社群形成循環"}
-                  onChange={(e) => updateSetting("categoriesTitle", e.target.value)}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
-              </div>
-              <div>
-                <label htmlFor="setting-categoriesDesc" className="mb-1 block text-sm font-semibold text-primary">區塊描述</label>
-                <textarea
-                  id="setting-categoriesDesc"
-                  value={settings.categoriesDesc || "從策略到設計、從社群到執行，這些分類幫助你快速找到需要的工具與視角。"}
-                  onChange={(e) => updateSetting("categoriesDesc", e.target.value)}
-                  rows={2}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
-              </div>
-            </div>
-
-            <hr className="border-line" />
-
-            <div className="space-y-4">
-              <h3 className="font-semibold text-primary">Latest（最新文章）</h3>
-              <div>
-                <label htmlFor="setting-latestTitle" className="mb-1 block text-sm font-semibold text-primary">區塊標題</label>
-                <input
-                  id="setting-latestTitle"
-                  type="text"
-                  value={settings.latestTitle || "最新文章"}
-                  onChange={(e) => updateSetting("latestTitle", e.target.value)}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
-              </div>
-              <div>
-                <label htmlFor="setting-latestDesc" className="mb-1 block text-sm font-semibold text-primary">區塊描述</label>
-                <textarea
-                  id="setting-latestDesc"
-                  value={settings.latestDesc || "每篇都附上可落地的步驟、檢查清單與案例，直接帶回你的團隊。"}
-                  onChange={(e) => updateSetting("latestDesc", e.target.value)}
-                  rows={2}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
-              </div>
-            </div>
-
-            <hr className="border-line" />
-
-            <div className="space-y-4">
-              <h3 className="font-semibold text-primary">Community（社群）</h3>
-              <div>
-                <label htmlFor="setting-communityTitle" className="mb-1 block text-sm font-semibold text-primary">區塊標題</label>
-                <input
-                  id="setting-communityTitle"
-                  type="text"
-                  value={settings.communityTitle || "每週 AMA 與讀者共創"}
-                  onChange={(e) => updateSetting("communityTitle", e.target.value)}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
-              </div>
-              <div>
-                <label htmlFor="setting-communityDesc" className="mb-1 block text-sm font-semibold text-primary">區塊描述</label>
-                <textarea
-                  id="setting-communityDesc"
-                  value={settings.communityDesc || "提交你的問題，或分享你的執行成果。精選會被收錄進下一篇案例拆解。"}
-                  onChange={(e) => updateSetting("communityDesc", e.target.value)}
-                  rows={2}
-                  className="w-full admin-input"
-                />
-                <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p>
               </div>
             </div>
           </div>
@@ -531,22 +272,22 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
             </div>
           </div>
         )}
-      </div>
+      </fieldset>
 
       {previewOpen ? (
         <div className="grid gap-4 rounded-2xl border border-line bg-base-50 p-4 md:grid-cols-2" aria-label="待儲存設定預覽">
-          <div data-testid="settings-preview-desktop" className="rounded-lg border border-line bg-surface p-4"><strong>桌面預覽</strong><div className="mt-2 text-xl">{settings.siteName || "網站名稱"}</div><p>{settings.heroTitle || settings.siteTagline}</p></div>
-          <div data-testid="settings-preview-mobile" className="mx-auto w-full max-w-[375px] rounded-lg border border-line bg-surface p-4"><strong>手機預覽</strong><div className="mt-2 text-lg">{settings.siteName || "網站名稱"}</div><p>{settings.heroTitle || settings.siteTagline}</p></div>
+          <div data-testid="settings-preview-desktop" className="rounded-lg border border-line bg-surface p-4"><strong>桌面預覽</strong><div className="mt-2 text-xl">{settings.siteName || "網站名稱"}</div><p>{settings.siteTagline}</p></div>
+          <div data-testid="settings-preview-mobile" className="mx-auto w-full max-w-[375px] rounded-lg border border-line bg-surface p-4"><strong>手機預覽</strong><div className="mt-2 text-lg">{settings.siteName || "網站名稱"}</div><p>{settings.siteTagline}</p></div>
         </div>
       ) : null}
 
       {/* Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="status" className="text-sm text-base-300">{dirtyFields.size > 0 ? "有未儲存變更" : message}</div>
+        <div role="status" className="text-sm text-base-300">{dirty ? "有未儲存變更" : message}</div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => setPreviewOpen((open) => !open)}>預覽變更</Button>
-          <Button type="button" variant="ghost" onClick={() => unsaved.requestDiscard(cancelChanges)} disabled={saving || dirtyFields.size === 0}>取消變更</Button>
-          <Button onClick={save} disabled={saving || !hasDirtyFields}>
+          <Button type="button" variant="ghost" onClick={requestCancel} disabled={saving || !dirty}>取消變更</Button>
+          <Button onClick={() => save()} disabled={saving || !dirty}>
             {saving ? "儲存中..." : "儲存變更"}
           </Button>
         </div>

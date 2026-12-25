@@ -9,7 +9,7 @@ import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { RevisionHistory } from "@/components/admin/revision-history";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminTable } from "@/components/admin/table";
-import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { parseApiResponse, isApiSuccess, getApiErrorMessage, requestErrorMessage } from "@/lib/api-client";
 import { SlugChangeNotice, TaxonomyUsage } from "@/components/admin/taxonomy-change";
 import { tagPath } from "@/lib/utils/url";
 
@@ -49,11 +49,13 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
   }
 
   const activeOptions = useMemo(() => rows.filter((row) => row.deletedAt == null), [rows]);
-  const visibleRows = useMemo(() => rows
+  // 搜尋與排序依已儲存的內容，編輯中列不移動也不消失
+  const saved = (row: Row) => savedRows.original(row.id) ?? row;
+  const byName = (a: Row, b: Row) => saved(a).name.localeCompare(saved(b).name, "zh-Hant");
+  const visibleRows = rows
     .filter((row) => showTrash ? row.deletedAt != null : row.deletedAt == null)
-    .filter((row) => !query.trim() || `${row.name} ${row.slug}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-    .sort((a, b) => sort === "usage-desc" ? b.postCount - a.postCount || a.name.localeCompare(b.name, "zh-Hant") : a.name.localeCompare(b.name, "zh-Hant")),
-  [rows, showTrash, query, sort]);
+    .filter((row) => !query.trim() || `${saved(row).name} ${saved(row).slug}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .sort((a, b) => sort === "usage-desc" ? b.postCount - a.postCount || byName(a, b) : byName(a, b));
 
   async function create() {
     setSaving(true);
@@ -74,7 +76,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       setNewName("");
       setFeedback({ tone: "success", message: "已新增" });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "新增失敗") });
     } finally {
       setSaving(false);
     }
@@ -99,7 +101,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       savedRows.markSaved(row);
       setFeedback({ tone: "success", message: `已更新「${row.name}」` });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "更新失敗") });
     } finally {
       setPendingSave(null);
       setSaving(false);
@@ -125,7 +127,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       setRows((prev) => prev.map((r) => (r.id === id ? { ...r, deletedAt: new Date().toISOString() } : r)));
       setFeedback({ tone: "success", message: "已刪除" });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "刪除失敗") });
     } finally {
       setSaving(false);
       setPendingDelete(null);
@@ -141,7 +143,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
       setRows((previous) => previous.map((item) => item.id === row.id ? { ...item, deletedAt: null, mergedInto: undefined } : item));
       setFeedback({ tone: "success", message: "已復原標籤" });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "復原失敗") });
     } finally {
       setSaving(false);
     }
@@ -159,7 +161,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
         : row.id === pendingMerge.target.id ? { ...row, postCount: row.postCount + json.data.movedPosts } : row));
       setFeedback({ tone: "success", message: `已合併 ${json.data.movedPosts} 篇文章關聯` });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "合併失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "合併失敗") });
     } finally {
       setPendingMerge(null);
       setSaving(false);
@@ -181,7 +183,7 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
         message: `已撤銷合併，搬回 ${movedPosts} 篇文章${skippedPosts ? `；${skippedPosts} 篇在合併後調整過，維持目前標籤` : ""}。使用量會在重新整理後更新。`,
       });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "撤銷合併失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "撤銷合併失敗") });
     } finally {
       setPendingUndo(null);
       setSaving(false);

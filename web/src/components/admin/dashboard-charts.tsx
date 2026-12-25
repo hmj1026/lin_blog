@@ -201,7 +201,7 @@ export function DashboardCharts() {
                 type="button"
                 aria-pressed={activeTab === tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                  className={`min-h-11 min-w-11 rounded-md px-3 py-1 text-xs font-medium transition md:min-h-0 md:min-w-0 ${
                     activeTab === tab ? "bg-surface text-primary shadow-sm" : "text-base-300 hover:text-primary"
                   }`}
                 >
