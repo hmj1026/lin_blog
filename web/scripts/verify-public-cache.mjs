@@ -162,7 +162,9 @@ async function main() {
   const tag = await api("POST", "/api/tags", { slug: "vp-tag", name: "VPTagAlpha" });
   const inBoth = { categoryIds: [category.id], tagIds: [tag.id] };
   const base = await api("POST", "/api/posts", postBody("vp-base", "VPBasePost", inBoth));
-  await api("POST", "/api/posts", postBody("vp-case", "VPCase", { type: "CASE" }));
+  // 已發布的案例需要產業
+  const industry = await api("POST", "/api/admin/industries", { slug: "vp-industry", name: "VPIndustry", enabled: true });
+  await api("POST", "/api/posts", postBody("vp-case", "VPCase", { type: "CASE", industryId: industry.id }));
   const CAT = "/category/vp-cat";
   const TAG = "/tag/vp-tag";
 

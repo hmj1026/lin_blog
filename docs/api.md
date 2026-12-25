@@ -45,6 +45,43 @@
 
 文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
 
+### 實戰案例欄位
+
+新增與更新文章接受下列欄位；更新時省略代表保留原值：
+
+| 欄位 | 說明 |
+|------|------|
+| `industryId` | 產業識別碼或 `null`；新選的產業須啟用中且未刪除 |
+| `metrics` | 最多六筆 `{name,value,period,basis,sourceNote,public}`；`public` 預設 `false`，長度上限依序為 30、20、40、120、300 字 |
+| `brandName`、`brandPublic` | 品牌名稱（80 字內）與是否公開，預設不公開 |
+
+- 發布與排程的案例須有產業、標題不含「【範例】」，公開指標須填寫名稱、數值、期間與口徑；不符回 400。匯入與版本還原套用同一規則。
+- `POST /api/posts/batch` 的 `publish` 逐篇檢查，不符者在 `results` 回 `{ok:false,error:"blocked",reason}`。
+- 排程時間到了仍不符者維持排程中，原因記在文章上，不影響其他文章。
+- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，與已公開的 `brandName`），文章為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
+- 匯出入以 `industry`（產業代稱）、`metrics`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入時產業代稱等於該篇目前的產業（含已刪除）就沿用；其他情況產業不存在或已刪除時該篇回報錯誤，不自動建立。
+- 覆寫匯入不會把目前不公開的品牌名稱或指標改為公開：該項維持不公開，列在回應的 `notices`。新建案例照匯出檔保留公開狀態。`notices` 另列出內容含未公開品牌名稱的篇目（不阻擋）。
+- `POST /api/posts/batch` 發布成功但內容含未公開品牌名稱時，該筆結果帶 `warning`。
+- 版本 `snapshot` 另含 `industry`、`metrics`、`brandName`、`brandPublic`；較早的版本沒有，還原時保留目前值。還原只能維持或收緊公開狀態：品牌名稱僅在目前也公開且名稱相同時公開，指標僅在目前有名稱、數值、期間、口徑相同的公開指標時公開。還原回應的 `warnings` 列出內容含未公開品牌名稱等提醒。
+- 匯入的代稱屬於某篇改名過的案例時，新建的內容以「目前全部不公開」處理，原案例不受影響。
+- 目前指標有無法讀取的項目時，版本還原與覆寫匯入不寫入 `metrics`，並回提醒。
+- 匯出、版本詳情與有 `posts:write` 權限的單篇讀取回應 `Cache-Control: private, no-store`。
+- 已發布且沒有產業的案例儲存時須選產業；產業問題的 400 回應帶 `code: "CASE_INDUSTRY_REQUIRED"`。只有原本就是已發布案例可沿用已刪除的產業。
+- 更新產業時省略 `enabled` 不改變啟用狀態。
+
+### 案例產業 Industries
+
+回應一律 `Cache-Control: private, no-store`；修改型方法需同源，成功後清除公開快取並寫入稽核紀錄。
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/admin/industries` | 全部產業（含已刪除）與各自的案例數 | `settings:manage` |
+| POST | `/api/admin/industries` | 新增 `{name,slug,enabled}`；代稱重複（含已刪除）回 409 | `settings:manage` |
+| PUT | `/api/admin/industries` | 依 `{ids}` 排序 | `settings:manage` |
+| PUT | `/api/admin/industries/[id]` | 改名、改代稱、啟停 | `settings:manage` |
+| DELETE | `/api/admin/industries/[id]` | 軟刪除，案例保留關聯 | `settings:manage` |
+| PATCH | `/api/admin/industries/[id]` | `{restore:true}` 還原 | `settings:manage` |
+
 ---
 
 ## 分類 Categories
@@ -133,6 +170,7 @@
 | `site-settings`、`collaboration` | `default` | `settings:manage` |
 | `category` | 分類 ID | `categories:manage` |
 | `tag` | 標籤 ID | `tags:manage` |
+| `industry` | 產業 ID | `settings:manage` |
 | `role` | 角色 ID | `roles:manage` |
 | `user` | 使用者 ID | `users:manage` |
 
@@ -163,6 +201,7 @@
 - 400：內容未通過發布驗證，或「關於我」草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
+- 首頁的精選案例區塊（`key: "cases"`）以 `caseId` 指定一筆案例，空字串代表未指定；改選時只接受已公開且標題不含「【範例】」的案例，否則回 400。
 
 ---
 
@@ -172,6 +211,8 @@
 |------|------|------|------|
 | GET | `/api/site-settings` | 取得網站設定 | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
+
+`showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
 
 ---
 

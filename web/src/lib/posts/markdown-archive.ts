@@ -31,6 +31,11 @@ export interface ArchivePost {
   ogImage?: string | null;
   categories?: string[];
   tags?: string[];
+  /** 案例欄位；匯出檔含不公開的指標、來源備註與品牌名稱。 */
+  industry?: string | null;
+  metrics?: unknown[];
+  brandName?: string | null;
+  brandPublic?: boolean;
 }
 
 // Frontmatter keys, in stable output order. `content` is the Markdown body, not frontmatter.
@@ -52,18 +57,25 @@ const FRONTMATTER_KEYS: Array<keyof ArchivePost> = [
   "ogImage",
   "categories",
   "tags",
+  "industry",
+  "metrics",
+  "brandName",
+  "brandPublic",
 ];
+
+const KEEP_NULL: ReadonlySet<keyof ArchivePost> = new Set(["industry", "brandName"]);
 
 const FENCE = "---";
 
 /**
  * Serialize one post to a Markdown document: `---\n<frontmatter>\n---\n\n<content>`.
  * Null/undefined fields are omitted. Every value is JSON-encoded for lossless parsing.
+ * 例外：產業與品牌名稱的 null 代表「沒有」，照寫出（與 JSON 匯出一致）；省略才代表不變動。
  */
 export function serializePostToMarkdown(post: ArchivePost): string {
   const lines = FRONTMATTER_KEYS.reduce<string[]>((acc, key) => {
     const value = post[key];
-    if (value === undefined || value === null) return acc;
+    if (value === undefined || (value === null && !KEEP_NULL.has(key))) return acc;
     return [...acc, `${key}: ${JSON.stringify(value)}`];
   }, []);
 
@@ -132,6 +144,11 @@ export function parseMarkdown(text: string): ArchivePost {
     ogImage: frontmatter.ogImage as string | null | undefined,
     categories: Array.isArray(frontmatter.categories) ? (frontmatter.categories as string[]) : undefined,
     tags: Array.isArray(frontmatter.tags) ? (frontmatter.tags as string[]) : undefined,
+    // 原樣交給匯入驗證，格式不符時回報該篇錯誤
+    industry: frontmatter.industry as string | null | undefined,
+    metrics: frontmatter.metrics as unknown[] | undefined,
+    brandName: frontmatter.brandName as string | null | undefined,
+    brandPublic: frontmatter.brandPublic as boolean | undefined,
   };
 }
 

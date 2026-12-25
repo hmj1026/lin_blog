@@ -1,5 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { AUTH_FILE, SAME_ORIGIN } from "./helpers/auth";
+import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 let adminContext: BrowserContext;
@@ -202,8 +203,7 @@ test.describe("後台鍵盤與手機導覽", () => {
 
     try {
       const copy = actions.getByRole("button", { name: "複製連結" });
-      await copy.focus();
-      await page.keyboard.press("Enter");
+      await pressWhenHydrated(copy, "Enter");
       await expect(page.getByRole("main").getByRole("status")).toContainText("已複製");
 
       const remove = actions.getByRole("button", { name: "刪除" });
@@ -235,8 +235,7 @@ test.describe("後台鍵盤與手機導覽", () => {
     await gotoSettled(page, "/admin");
 
     const openNavigation = page.getByRole("button", { name: "開啟導覽選單" });
-    await openNavigation.focus();
-    await page.keyboard.press("Enter");
+    await pressWhenHydrated(openNavigation, "Enter");
     const navigation = page.getByRole("dialog", { name: "後台導覽選單" });
     await expect(navigation).toBeVisible();
     await page.keyboard.press("Escape");

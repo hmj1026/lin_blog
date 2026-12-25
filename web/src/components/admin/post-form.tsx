@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
-import { VERSION_CONFLICT_CODE } from "@/lib/errors";
+import { CASE_INDUSTRY_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
 import {
   type PostStatus,
   type CategoryOption,
@@ -26,8 +26,11 @@ import { contentPath } from "@/lib/utils/url";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
-import type { PostVersionSnapshot } from "@/modules/posts";
+import type { PostType, PostVersionSnapshot } from "@/modules/posts";
+import { findBrandNameMentions, keepPrivate, type CaseMetric } from "@/modules/posts/client";
+import { CaseFields, type IndustryOption } from "./post-form/case-fields";
 import { useStripSaveConfirmation } from "@/components/admin/use-strip-save-confirmation";
+import { useBrandMentionConfirmation } from "@/components/admin/use-brand-mention-confirmation";
 import { type FieldError, type PostField, fieldElementId } from "./post-form/field-error";
 
 type VersionDetail = {
@@ -42,16 +45,36 @@ type VersionDetail = {
   createdAt: string;
 };
 
+/** 還原不會讓目前不公開的內容重新公開；列出會因此改為不公開的項目。 */
+function restoreDisclosureNotice(hidden: string[]) {
+  const rule = "目前不公開的品牌名稱與指標，還原後維持不公開。舊版標題、摘要與內文若含客戶名稱，仍會公開。";
+  return hidden.length ? `${rule}以下項目會改為不公開：${hidden.join("、")}。需要公開時，請回編輯畫面重新勾選並確認授權。` : rule;
+}
+
 type Props = {
   mode: "create" | "edit";
   postId?: string;
   initial: PostFormData;
   categories: CategoryOption[];
   tags: TagOption[];
+  industries?: IndustryOption[];
+  /** 排程時間到了卻沒有發布的原因。 */
+  publishBlockedReason?: string | null;
 };
 
-export function AdminPostForm({ mode, postId, initial, categories, tags }: Props) {
+export function AdminPostForm({ mode, postId, initial, categories, tags, industries = [], publishBlockedReason }: Props) {
   const router = useRouter();
+  const [industryId, setIndustryId] = useState(initial.industryId ?? "");
+  const [metrics, setMetrics] = useState<CaseMetric[]>(initial.metrics ?? []);
+  const [brandName, setBrandName] = useState(initial.brandName ?? "");
+  const [brandPublic, setBrandPublic] = useState(initial.brandPublic ?? false);
+  const [unreadableMetrics, setUnreadableMetrics] = useState(initial.unreadableMetrics ?? 0);
+  // 伺服器目前保存的公開狀態，還原版本前據此說明會改為不公開的項目
+  const persistedCaseRef = useRef({
+    metrics: initial.metrics ?? [], brandName: initial.brandName ?? null, brandPublic: initial.brandPublic ?? false,
+  });
+  const [pendingType, setPendingType] = useState<PostType | null>(null);
+  const brandWarning = useBrandMentionConfirmation();
 
   // 表單狀態
   const [slug, setSlug] = useState(initial.slug);
@@ -111,9 +134,10 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [versionDetail, setVersionDetail] = useState<VersionDetail | null>(null);
   const [versionDetailLoading, setVersionDetailLoading] = useState<string | null>(null);
-  const [pendingRestoreVersion, setPendingRestoreVersion] = useState<{ id: string; title: string } | null>(null);
+  const [pendingRestoreVersion, setPendingRestoreVersion] = useState<{ id: string; title: string; hidden: string[] } | null>(null);
   const [restoring, setRestoring] = useState(false);
-  const [skippedRelations, setSkippedRelations] = useState<string[] | null>(null);
+  // 還原後需要讀過才重新載入的事項
+  const [restoreNotes, setRestoreNotes] = useState<{ skipped: string[]; warnings: string[] } | null>(null);
 
   // 表單快照：用來判斷自上次成功儲存以來是否有變更（dirty）
   function buildSnapshot(statusOverride: PostStatus = status) {
@@ -136,6 +160,11 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       seoTitle,
       seoDescription,
       ogImage,
+      industryId,
+      metrics,
+      brandName,
+      brandPublic,
+      unreadableMetrics,
     });
   }
   const savedSnapshotRef = useRef(buildSnapshot());
@@ -166,6 +195,11 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     seoTitle,
     seoDescription,
     ogImage,
+    industryId,
+    metrics,
+    brandName,
+    brandPublic,
+    unreadableMetrics,
   ]);
 
   const unsaved = useUnsavedChanges(dirty);
@@ -257,6 +291,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       if (!(await stripConfirmation.ask())) return false;
     }
 
+    // 只提醒、不阻擋：內容中的客戶名稱由編輯者判斷
+    if (kind === "manual" && type === "CASE" && status !== "DRAFT" && !brandPublic) {
+      const places = findBrandNameMentions(brandName, { title, excerpt, content, seoTitle, seoDescription, coverImageAlt, metrics });
+      if (places.length && !(await brandWarning.ask(places))) return false;
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -278,6 +318,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         seoTitle: seoTitle.trim() ? seoTitle.trim() : null,
         seoDescription: seoDescription.trim() ? seoDescription.trim() : null,
         ogImage: ogImage.trim() ? ogImage.trim() : null,
+        // 文章也一併帶上，切換類型不遺失已填資料
+        industryId: industryId || null,
+        // 有無法讀取的項目時不送出指標，避免儲存時默默丟棄
+        ...(unreadableMetrics ? {} : { metrics }),
+        brandName: brandName.trim() || null,
+        brandPublic,
         // edit 模式帶上樂觀鎖 token；create 模式為 null（後端視為未提供）。
         updatedAt: expectedUpdatedAtRef.current,
       };
@@ -299,6 +345,9 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       if (!isApiSuccess(res, json)) {
         // 同為 409 的還有圖片已刪除；只有版本衝突需要停止自動儲存並重新載入
         if (!json.success && json.code === VERSION_CONFLICT_CODE) setConflict(true);
+        if (!json.success && json.code === CASE_INDUSTRY_CODE && kind === "manual") {
+          setFieldError({ field: "industry", message: getApiErrorMessage(json, "請選擇產業") });
+        }
         const saveError = new Error(getApiErrorMessage(json, "儲存失敗")) as Error & { status?: number };
         saveError.status = res.status;
         throw saveError;
@@ -307,6 +356,9 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       const savedUpdatedAt = (json.data as { updatedAt?: string } | null)?.updatedAt;
       if (savedUpdatedAt) expectedUpdatedAtRef.current = savedUpdatedAt;
       persistedStatusRef.current = payload.status;
+      persistedCaseRef.current = {
+        metrics: payload.metrics ?? persistedCaseRef.current.metrics, brandName: payload.brandName, brandPublic: payload.brandPublic,
+      };
       if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
       autoSaveFailureCountRef.current = 0;
       // savedSnapshotRef 記錄「實際送出並儲存的快照」；dirty 則以最新快照（含請求期間的新編輯）重算，
@@ -354,12 +406,21 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     // performSave/buildSnapshot intentionally use the current render snapshot.
     // autoSaveRetryNonce 讓失敗後（表單欄位未變、saving 因批次淨值不變）仍能重新觸發此 effect 排程重試。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
+  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage, industryId, metrics, brandName, brandPublic, unreadableMetrics]);
+
+  const listPath = type === "CASE" ? "/admin/cases" : "/admin/posts";
+  const noun = type === "CASE" ? "案例" : "文章";
+
+  /** 既有內容換類型會改變網址與顯示位置，先說明。 */
+  function handleTypeChange(next: PostType) {
+    if (mode === "edit" && next !== type) setPendingType(next);
+    else setType(next);
+  }
 
   async function submit() {
     const success = await performSave();
     if (success) {
-      router.push("/admin/posts");
+      router.push(listPath as never);
       router.refresh();
     }
   }
@@ -460,18 +521,36 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     }
   }
 
+  /** 開啟還原確認；案例另列出還原後會改為不公開的項目。 */
+  async function askRestore({ id, title }: { id: string; title: string }) {
+    let hidden: string[] = [];
+    if (type === "CASE" && postId) {
+      try {
+        const response = await fetch(`/api/posts/${postId}/versions/${id}`);
+        const json = await parseJson<VersionDetail>(response);
+        if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本詳情載入失敗"));
+        hidden = keepPrivate(json.data.snapshot ?? {}, persistedCaseRef.current).hidden;
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "版本詳情載入失敗");
+        return;
+      }
+    }
+    setPendingRestoreVersion({ id, title, hidden });
+  }
+
   /** 還原到選定版本；成功後整頁重新載入以取得還原後內容與新的樂觀鎖 token。 */
   async function restoreVersion() {
     if (!postId || !pendingRestoreVersion) return;
     setRestoring(true);
     try {
       const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
-      const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[] }>(response);
+      const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[]; warnings?: string[] }>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本還原失敗"));
       const skipped = [...(json.data?.skippedCategories ?? []), ...(json.data?.skippedTags ?? [])];
-      if (skipped.length === 0) return unsaved.reloadDiscardingChanges();
+      const warnings = json.data?.warnings ?? [];
+      if (skipped.length === 0 && warnings.length === 0) return unsaved.reloadDiscardingChanges();
       setPendingRestoreVersion(null);
-      setSkippedRelations(skipped);
+      setRestoreNotes({ skipped, warnings });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "版本還原失敗");
       setRestoring(false);
@@ -495,14 +574,19 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   return (
     <div className="space-y-4">
       <ActionBar
-        title={mode === "create" ? "新增文章" : "編輯文章"}
+        title={`${mode === "create" ? "新增" : "編輯"}${noun}`}
+        listPath={listPath}
         showPreviewButton={mode === "edit" && Boolean(slug.trim())}
         onPreviewClick={handlePreviewClick}
         message={message}
         saving={saving}
         onSubmit={submit}
-        onBackClick={dirty ? () => unsaved.requestLeave("/admin/posts") : undefined}
+        onBackClick={dirty ? () => unsaved.requestLeave(listPath) : undefined}
       />
+
+      {publishBlockedReason
+        ? <p className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning">排程未發布：{publishBlockedReason}</p>
+        : null}
 
       {validationSummary ? <div role="alert" tabIndex={-1} className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">{validationSummary}</div> : null}
       {conflict ? (
@@ -525,7 +609,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
                     <Button type="button" size="sm" variant="ghost" onClick={() => viewVersion(version.id)} disabled={versionDetailLoading !== null}>
                       {versionDetail?.id === version.id ? "收合" : versionDetailLoading === version.id ? "載入中..." : "檢視"}
                     </Button>
-                    <Button type="button" size="sm" variant="secondary" onClick={() => setPendingRestoreVersion({ id: version.id, title: version.title })} disabled={restoring}>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => askRestore(version)} disabled={restoring}>
                       還原
                     </Button>
                   </div>
@@ -539,6 +623,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
                           {" · "}分類：{versionDetail.snapshot.categories.map(({ name }) => name).join("、") || "無"} · 標籤：{versionDetail.snapshot.tags.map(({ name }) => name).join("、") || "無"}
                         </p>
                       ) : <p>此版本沒有保存封面、閱讀時間、精選、SEO、分類與標籤，還原時維持目前內容。</p>}
+                      {versionDetail.snapshot?.metrics ? (
+                        <p>
+                          產業：{versionDetail.snapshot.industry?.name ?? "無"} · 成果指標：{versionDetail.snapshot.metrics.map((metric) => `${metric.name} ${metric.value}（${metric.public ? "公開" : "不公開"}）`).join("、") || "無"}
+                          {" · "}品牌名稱：{versionDetail.snapshot.brandName ? `${versionDetail.snapshot.brandName}（${versionDetail.snapshot.brandPublic ? "公開" : "不公開"}）` : "無"}
+                        </p>
+                      ) : null}
                       <p className="text-primary">{versionDetail.excerpt}</p>
                       <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-base-100 p-2">{versionDetail.content}</pre>
                     </div>
@@ -575,34 +665,55 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
 
       {/* 表單 */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <AuthoringPanel
-          title={title}
-          onTitleChange={handleTitleChange}
-          slug={slug}
-          onSlugChange={handleSlugChange}
-          excerpt={excerpt}
-          onExcerptChange={handleExcerptChange}
-          authoringMode={authoringMode}
-          onModeChange={switchMode}
-          pendingSwitchTarget={pendingSwitchTarget}
-          onConfirmPendingSwitch={confirmPendingSwitch}
-          onCancelPendingSwitch={cancelPendingSwitch}
-          content={content}
-          onContentChange={handleContentChange}
-          allowRawHtml={allowRawHtml}
-          showRawHtmlToc={showRawHtmlToc}
-          onShowRawHtmlTocChange={setShowRawHtmlToc}
-          showRichHtmlWarning={showRichHtmlWarning}
-          fieldError={fieldError}
-          slugNotice={publicUrl && status === "PUBLISHED" && slug.trim() && slug.trim() !== publicUrl.slug ? (
-            <p role="status" data-testid="slug-change-notice" className="text-sm text-primary">
-              <SlugChangeNotice from={contentPath(publicUrl.slug, publicUrl.type)} to={contentPath(slug.trim(), type)} />
-            </p>
+        {/* 外層固定存在：切換類型時編輯器不重新掛載 */}
+        <div className="min-w-0 space-y-6">
+          <AuthoringPanel
+            title={title}
+            onTitleChange={handleTitleChange}
+            slug={slug}
+            onSlugChange={handleSlugChange}
+            excerpt={excerpt}
+            onExcerptChange={handleExcerptChange}
+            authoringMode={authoringMode}
+            onModeChange={switchMode}
+            pendingSwitchTarget={pendingSwitchTarget}
+            onConfirmPendingSwitch={confirmPendingSwitch}
+            onCancelPendingSwitch={cancelPendingSwitch}
+            content={content}
+            onContentChange={handleContentChange}
+            allowRawHtml={allowRawHtml}
+            showRawHtmlToc={showRawHtmlToc}
+            onShowRawHtmlTocChange={setShowRawHtmlToc}
+            showRichHtmlWarning={showRichHtmlWarning}
+            fieldError={fieldError}
+            slugNotice={publicUrl && status === "PUBLISHED" && slug.trim() && slug.trim() !== publicUrl.slug ? (
+              <p role="status" data-testid="slug-change-notice" className="text-sm text-primary">
+                <SlugChangeNotice from={contentPath(publicUrl.slug, publicUrl.type)} to={contentPath(slug.trim(), type)} />
+              </p>
+            ) : null}
+          />
+          {type === "CASE" ? (
+            <CaseFields
+              industries={industries}
+              industryId={industryId}
+              onIndustryChange={(next) => { setIndustryId(next); clearFieldError("industry"); }}
+              industryError={fieldError?.field === "industry" ? fieldError.message : undefined}
+              unreadableMetrics={unreadableMetrics}
+              onDiscardUnreadable={() => setUnreadableMetrics(0)}
+              metrics={metrics}
+              onMetricsChange={setMetrics}
+              brandName={brandName}
+              onBrandNameChange={setBrandName}
+              brandPublic={brandPublic}
+              onBrandPublicChange={setBrandPublic}
+              title={title}
+              excerpt={excerpt}
+            />
           ) : null}
-        />
+        </div>
         <SettingsPanel
           type={type}
-          onTypeChange={setType}
+          onTypeChange={handleTypeChange}
           status={status}
           onStatusChange={handleStatusChange}
           publishedAt={publishedAt}
@@ -641,12 +752,22 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       {/* 預覽 Modal */}
       {previewOpen && <PreviewModal slug={slug} onClose={() => setPreviewOpen(false)} />}
       {stripConfirmation.dialog}
+      {brandWarning.dialog}
+      <ConfirmationDialog open={pendingType !== null} title="轉換內容類型？" confirmLabel="確認轉換"
+        description={pendingType
+          ? `儲存後公開網址由 ${contentPath(publicUrl?.slug ?? initial.slug, type)} 改為 ${contentPath(slug.trim() || initial.slug, pendingType)}，顯示位置改到${pendingType === "CASE" ? "實戰案例頁，不再出現在文章列表、分類、標籤與 RSS" : "文章列表、分類、標籤與 RSS"}。已填的資料會保留。`
+          : ""}
+        onConfirm={() => { if (pendingType) setType(pendingType); setPendingType(null); }}
+        onCancel={() => setPendingType(null)} />
       {unsaved.dialog}
-      <AdminDialog open={skippedRelations !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
+      <AdminDialog open={restoreNotes !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
         actions={<div className="mt-6 flex justify-end"><Button type="button" onClick={unsaved.reloadDiscardingChanges}>重新載入文章</Button></div>}>
-        <p className="mt-2 text-sm">以下分類或標籤已刪除，沒有還原：{skippedRelations?.join("、")}。如需使用，請先從垃圾桶復原。</p>
+        {restoreNotes?.skipped.length
+          ? <p className="mt-2 text-sm">以下分類或標籤已刪除，沒有還原：{restoreNotes.skipped.join("、")}。如需使用，請先從垃圾桶復原。</p>
+          : null}
+        {restoreNotes?.warnings.map((warning) => <p key={warning} className="mt-2 text-sm text-warning">{warning}</p>)}
       </AdminDialog>
-      <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失；還原前已儲存的內容會另存一個版本。網址與發布狀態不變，已刪除的分類與標籤會略過。` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
+      <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失；還原前已儲存的內容會另存一個版本。網址與發布狀態不變，已刪除的分類與標籤會略過。${type === "CASE" ? restoreDisclosureNotice(pendingRestoreVersion.hidden) : ""}` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
     </div>
   );
 }

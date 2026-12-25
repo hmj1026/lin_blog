@@ -16,6 +16,7 @@ export const siteSettingSchema = z.object({
   // optional 讓表單可送出真正的 partial payload：僅傳送實際變動的欄位，
   // 避免分區儲存時無條件覆寫其他管理員剛改過的 showBlogLink。
   showBlogLink: flag.optional(),
+  showCases: flag.optional(),
   // 站點基本資訊
   siteName: text.nullish(),
   authorName: optionalText,

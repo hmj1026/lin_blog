@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 /** 變更紀錄畫面使用的欄位名稱，與各編輯表單一致；測試確認可保存的欄位都有名稱。 */
 export const REVISION_FIELD_LABELS: Record<string, string> = {
   sections: "首頁區塊", navItems: "導覽項目",
-  showBlogLink: "顯示「部落格」連結", siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",
+  showBlogLink: "顯示「部落格」連結", showCases: "顯示實戰案例頁",siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",
   authorAvatar: "作者頭像", brandLogo: "品牌標誌", siteTagline: "站點標語", siteDescription: "站點描述",
   contactEmail: "聯絡信箱", copyrightText: "版權文字",
   heroBadge: "Hero Badge 文字", heroTitle: "Hero 主標題", heroSubtitle: "Hero 副標題", heroImage: "Hero 圖片",
@@ -19,13 +19,13 @@ export const REVISION_FIELD_LABELS: Record<string, string> = {
   aboutTitle: "標題", aboutContent: "內容", aboutAllowRawHtml: "原始 HTML 模式", aboutShowRawHtmlToc: "顯示系統目錄",
   title: "標題", content: "內容", allowRawHtml: "原始 HTML 模式", showRawHtmlToc: "顯示系統目錄",
   seoTitle: "SEO 標題", seoDescription: "SEO 說明", published: "發布此頁",
-  slug: "網址代稱", name: "名稱", showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",
+  slug: "網址代稱", name: "名稱", enabled: "啟用",showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",
   key: "識別鍵", permissionKeys: "權限", email: "Email", roleId: "角色",
 };
 
 const NESTED_LABELS: Record<string, string> = {
   enabled: "顯示", eyebrow: "眉標", title: "標題", description: "說明", image: "圖片", imageAlt: "圖片替代文字",
-  links: "連結", count: "篇數", categoryIds: "指定分類", postIds: "指定文章", label: "名稱",
+  links: "連結", count: "篇數", categoryIds: "指定分類", postIds: "指定文章", caseId: "精選案例",label: "名稱",
 };
 
 const EMPTY = "（空白）";

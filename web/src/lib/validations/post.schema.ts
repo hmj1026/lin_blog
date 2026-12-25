@@ -1,4 +1,5 @@
 import { POST_TYPES } from "@/modules/posts/domain/post-type";
+import { caseBrandNameSchema, caseMetricsSchema } from "@/modules/posts/domain/case-study";
 import { cuid, error, flag, requiredText, text } from "@/lib/validations/fields";
 import { slugSchema } from "./slug.schema";
 import { altTextSchema } from "./alt-text";
@@ -12,6 +13,17 @@ const timestamp = text.refine(value =>
 
 /** 空字串存為 null，前台改用標題。 */
 const coverImageAlt = altTextSchema("封面替代文字").transform((value) => value || null).nullable().optional();
+
+/**
+ * 案例欄位。省略代表不變動，舊用戶端與舊匯出檔不會清掉既有資料。
+ * 產業識別碼由 migration 產生，只限制長度；是否存在由寫入端確認。
+ */
+const caseFields = {
+  metrics: caseMetricsSchema.optional(),
+  brandName: caseBrandNameSchema.nullable().optional(),
+  brandPublic: flag.optional(),
+};
+const industryId = text.max(40, "產業識別碼過長").nullable().optional();
 
 /**
  * 文章資料庫 Schema (Zod)
@@ -37,6 +49,8 @@ export const postSchema = z.object({
   authorId: cuid.nullable().optional(),
   categoryIds: z.array(cuid, { error }).optional(),
   tagIds: z.array(cuid, { error }).optional(),
+  industryId,
+  ...caseFields,
   // 樂觀鎖 token：前端載入文章時的 updatedAt，用於偵測並行更新衝突。
   expectedUpdatedAt: z.date({ error }).nullable().optional(),
 }, { error });
@@ -64,6 +78,8 @@ export const postApiSchema = z.object({
   authorId: cuid.nullable().optional(),
   categoryIds: z.array(cuid, { error }).optional(),
   tagIds: z.array(cuid, { error }).optional(),
+  industryId,
+  ...caseFields,
   // 樂觀鎖 token（ISO 字串）：前端載入文章時的 updatedAt。
   updatedAt: timestamp.nullable().optional(),
 }, { error });
@@ -94,6 +110,9 @@ export const importPostSchema = z.object({
   ogImage: text.nullable().optional(),
   allowRawHtml: flag.optional(),
   showRawHtmlToc: flag.optional(),
+  /** 產業以代稱表示；null 代表沒有產業。 */
+  industry: slugSchema.nullable().optional(),
+  ...caseFields,
 }, { error });
 
 export type ImportPostInput = z.infer<typeof importPostSchema>;

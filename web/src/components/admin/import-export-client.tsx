@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { IrreversibleNotice } from "@/components/admin/irreversible-notice";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function ImportExportClient() {
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [importMode, setImportMode] = useState<"skip" | "overwrite">("skip");
-  const [result, setResult] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [result, setResult] = useState<{ tone: "success" | "error" | "info"; message: string } | null>(null);
   // 匯入前預覽：解析後的文章與來源檔名，使用者確認後才實際寫入。
   const [preview, setPreview] = useState<{ fileName: string; posts: ArchivePost[] } | null>(null);
 
@@ -88,7 +89,8 @@ export function ImportExportClient() {
       const json = await res.json();
       if (json.success) {
         const errors: string[] = json.data.errors ?? [];
-        setResult({ tone: errors.length > 0 ? "error" : "success", message: [json.data.message, ...errors].join("\n") });
+        const notices: string[] = json.data.notices ?? [];
+        setResult({ tone: errors.length > 0 ? "error" : notices.length > 0 ? "info" : "success", message: [json.data.message, ...errors, ...notices].join("\n") });
         setPreview(null);
         router.refresh();
       } else {
@@ -113,7 +115,10 @@ export function ImportExportClient() {
       {/* 匯出區塊 */}
       <div className="admin-card p-6">
         <h2 className="mb-4 font-semibold text-primary">匯出文章</h2>
-        <p className="mb-4 text-sm text-base-300">將所有文章匯出為備份檔案（Markdown 匯出為可再匯入的 ZIP）。</p>
+        <p className="mb-4 text-sm text-base-300">將所有文章與實戰案例匯出為備份檔案（Markdown 匯出為可再匯入的 ZIP）。</p>
+        <div className="mb-4">
+          <IrreversibleNotice>匯出檔含未公開的成果指標、來源備註與品牌名稱，下載後無法收回，請自行妥善保管。</IrreversibleNotice>
+        </div>
         <div className="flex flex-wrap gap-3">
           <Button onClick={() => handleExport("json")} disabled={exporting} variant="primary">
             {exporting ? "匯出中..." : "匯出為 JSON"}
@@ -127,7 +132,7 @@ export function ImportExportClient() {
       {/* 匯入區塊 */}
       <div className="admin-card p-6">
         <h2 className="mb-4 font-semibold text-primary">匯入文章</h2>
-        <p className="mb-4 text-sm text-base-300">從 JSON、Markdown 或 ZIP 檔案匯入文章。</p>
+        <p className="mb-4 text-sm text-base-300">從 JSON、Markdown 或 ZIP 檔案匯入文章。覆蓋既有案例時，檔案中的公開設定不會把目前不公開的品牌名稱或指標改為公開，匯入結果會列出需重新確認的項目。</p>
 
         <div className="mb-4 flex items-center gap-4">
           <span className="text-sm text-primary">重複處理：</span>

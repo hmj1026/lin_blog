@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AuthorChip } from "@/components/author-chip";
 import { Badge } from "@/components/ui/badge";
 import { PostCard } from "@/components/post-card";
+import { CaseSummary } from "@/components/case-summary";
 import { InlineToc } from "@/components/inline-toc";
 import { StreamedPostDiscoveryPanel } from "@/components/discovery/streamed-post-discovery-panel";
 import { ReadingProgress } from "@/components/reading-progress";
@@ -16,12 +17,22 @@ import { getSiteUrl, contentPath, tagPath } from "@/lib/utils/url";
 import type { FrontendPost } from "@/lib/frontend/post";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
-export function PostDetail({ post, postView, related = [], allowDraft }: {
+/** 標籤頁只列文章，案例的標籤只顯示文字，避免連到沒有內容的頁面。 */
+function TagChip({ tag, linked }: { tag: string; linked: boolean }) {
+  const className = "rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary";
+  if (!linked) return <span className={className}>#{tag}</span>;
+  return <Link href={tagPath(tag)} className={`${className} transition hover:border-primary/40`}>#{tag}</Link>;
+}
+
+export function PostDetail({ post, postView, related = [], allowDraft, contactHref = null }: {
   post: PostRecord;
   postView: FrontendPost;
   related?: FrontendPost[];
   allowDraft: boolean;
+  /** 案例內頁的合作聯絡連結；沒有已發布的聯絡頁時為 null。 */
+  contactHref?: string | null;
 }) {
+  const isCase = post.type === "CASE";
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     postView.content,
     postView.allowRawHtml
@@ -50,7 +61,7 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
           <div className="section-shell grid gap-8 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3 text-xs text-base-300 dark:text-amber-200/60">
-                <Badge variant="accent">{postView.category}</Badge>
+                <Badge variant="accent">{isCase ? "實戰案例" : postView.category}</Badge>
                 <span>{postView.date}</span>
                 <span aria-hidden>•</span>
                 <span>{postView.readingTime}</span>
@@ -72,6 +83,8 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
             </div>
           </div>
         </header>
+
+        {isCase && post.caseInfo ? <CaseSummary info={post.caseInfo} contactHref={contactHref} /> : null}
 
         {isRawHtmlPost ? (
           <>
@@ -95,15 +108,7 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="font-semibold text-primary">標籤</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {postView.tags.map((tag) => (
-                    <Link
-                      key={tag}
-                      href={tagPath(tag)}
-                      className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
-                    >
-                      #{tag}
-                    </Link>
-                  ))}
+                  {postView.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
                 </div>
               </div>
             </section>
@@ -136,15 +141,7 @@ export function PostDetail({ post, postView, related = [], allowDraft }: {
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="font-semibold text-primary">標籤</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {postView.tags.map((tag) => (
-                    <Link
-                      key={tag}
-                      href={tagPath(tag)}
-                      className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
-                    >
-                      #{tag}
-                    </Link>
-                  ))}
+                  {postView.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
                 </div>
               </div>
             </aside>

@@ -3,10 +3,15 @@ import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { getPublishedPages, isUnpublishedPage } from "@/lib/server/published-pages";
+import { readFeaturedCase, type FeaturedCaseView } from "@/lib/server/featured-case";
 import { lifePath, publicCategoryPath } from "@/lib/utils/url";
 import type { HomeSection, Homepage } from "@/modules/site-appearance/client";
 
-export type HomeSectionView = HomeSection & { posts: PostTile[]; topics: HomeSection["links"] };
+export type HomeSectionView = HomeSection & {
+  posts: PostTile[]; topics: HomeSection["links"];
+  /** 只有精選案例區塊會填。 */
+  featuredCase?: FeaturedCaseView | null;
+};
 
 type Article = Awaited<ReturnType<typeof postsQueries.listPublishedPostsByIds>>[number];
 
@@ -18,7 +23,7 @@ function withCover(post: Article, covers: HomeSection["coverOverrides"]): Articl
 
 /** 讀取一個區塊要顯示的文章、分類與可用的連結。featured 是目前顯示中的精選。 */
 async function loadSection(
-  section: HomeSection, pages: Awaited<ReturnType<typeof getPublishedPages>>, featured: Article[],
+  section: HomeSection, pages: Awaited<ReturnType<typeof getPublishedPages>>, featured: Article[], showCases: boolean,
 ): Promise<HomeSectionView> {
   const { key, categoryIds } = section;
   const purpose = key === "life" ? "LIFE" : "PROFESSIONAL";
@@ -35,10 +40,11 @@ async function loadSection(
   ]);
   const chosen = categoryIds.length ? categoryIds.flatMap((id) => categories.find((category) => category.id === id) ?? []) : categories;
   const topics = chosen.map((category) => ({ label: category.name, href: publicCategoryPath(category) }));
-  const defaultHref = key === "latest" ? "/blog" : key === "life" ? lifePath() : "";
+  const defaultHref = key === "latest" ? "/blog" : key === "life" ? lifePath() : key === "cases" ? "/cases" : "";
 
   return {
     ...section,
+    featuredCase: key === "cases" ? await readFeaturedCase(section.caseId, showCases) : null,
     posts: posts.map(toPostTile),
     topics,
     links: section.links
@@ -54,7 +60,8 @@ async function loadFeatured(sections: HomeSection[]) {
 }
 
 /** 只有貼紙的區塊視為沒有內容：貼紙只是裝飾。 */
-function hasContent({ key, posts, topics, eyebrow, title, description, image }: HomeSectionView) {
+function hasContent({ key, posts, topics, eyebrow, title, description, image, featuredCase }: HomeSectionView) {
+  if (key === "cases") return Boolean(featuredCase);
   if (key === "hero" || key === "about") return Boolean(eyebrow || title || description || image);
   return key === "topics" ? topics.length > 0 : posts.length > 0;
 }
@@ -71,6 +78,7 @@ export async function getEditorialHome(homepage?: Homepage) {
   ]);
   const enabled = sections.filter((section) => section.enabled);
   const featured = await loadFeatured(enabled);
-  const loaded = await Promise.all(enabled.map((section) => loadSection(section, pages, featured)));
+  const showCases = settings?.showCases ?? true;
+  const loaded = await Promise.all(enabled.map((section) => loadSection(section, pages, featured, showCases)));
   return { siteName: siteDisplayName(settings?.siteName), sections: loaded.filter(hasContent) };
 }

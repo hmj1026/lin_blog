@@ -10,6 +10,8 @@ describe("posts use cases", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     posts.updateWithVersion.mockResolvedValue({ ok: true, id: "existing", updatedAt: new Date() });
+    // 覆寫匯入另讀完整資料，以保存版本並檢查發布條件
+    posts.getById.mockResolvedValue({ ...existingPost, type: "ARTICLE", status: "DRAFT" });
   });
 
   describe("importPosts", () => {

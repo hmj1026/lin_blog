@@ -239,6 +239,16 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 />
                 顯示「關於我」
               </label>
+              <label className="flex items-center gap-3 text-sm text-primary">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-primary"
+                  checked={settings.showCases}
+                  onChange={(e) => updateSetting("showCases", e.target.checked)}
+                />
+                顯示實戰案例頁
+              </label>
+              <p className="text-sm text-base-300">關閉後案例列表與內頁回應 404，導覽、搜尋與網站地圖不再列出；後台資料保留。</p>
               <p className="text-sm text-base-300">聯絡頁的發布、標題與說明已移到「合作聯絡」的表單設定。</p>
               <p className="text-sm text-base-300">
                 訂閱區塊的開關、標題、說明與確認信提示在<Link href="/admin/subscribers" className="underline">電子報</Link>頁設定。

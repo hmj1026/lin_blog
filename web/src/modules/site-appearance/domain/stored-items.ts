@@ -35,9 +35,14 @@ export function readStoredItems<T extends { key: string }>(
     items.set(key, duplicate || !parsed.success ? fallback : parsed.data);
   }
 
+  return insertMissing([...items.values()], defaults);
+}
+
+/** 缺少的項目補在預設順序的前一項之後，既有項目的順序與內容不變。 */
+export function insertMissing<T extends { key: string }>(items: readonly T[], defaults: readonly T[]): T[] {
   return defaults.reduce<T[]>((result, item, index) => {
-    if (items.has(item.key)) return result;
+    if (result.some(({ key }) => key === item.key)) return result;
     const previous = defaults[index - 1]?.key;
     return result.toSpliced(result.findIndex(({ key }) => key === previous) + 1, 0, item);
-  }, [...items.values()]);
+  }, [...items]);
 }

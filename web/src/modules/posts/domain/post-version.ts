@@ -1,3 +1,5 @@
+import type { CaseMetric } from "./case-study";
+
 type Relation = { id: string; name: string };
 
 /** 版本除了標題、摘要與內文外的欄位。slug 只供查看，還原時不套用，避免既有網址失效。 */
@@ -13,14 +15,25 @@ export type PostVersionSnapshot = {
   ogImage: string | null;
   categories: Relation[];
   tags: Relation[];
+  /** 以下案例欄位在此功能加入前建立的版本沒有。 */
+  industry?: Relation | null;
+  metrics?: CaseMetric[];
+  brandName?: string | null;
+  brandPublic?: boolean;
 };
 
-type VersionedPost = PostVersionSnapshot & {
+type VersionedPost = Omit<PostVersionSnapshot, "industry" | "metrics" | "brandName" | "brandPublic"> & {
   title: string;
   excerpt: string;
   content: string;
   allowRawHtml: boolean;
   showRawHtmlToc: boolean;
+  caseData?: {
+    industry: Relation | null;
+    metrics: CaseMetric[];
+    brandName: string | null;
+    brandPublic: boolean;
+  };
 };
 
 const relations = (items: Relation[]) => items.map(({ id, name }) => ({ id, name }));
@@ -33,5 +46,9 @@ export function toPostVersion(post: VersionedPost) {
     slug, coverImage, coverImageAlt, readingTime, featured, seoTitle, seoDescription, ogImage,
     categories: relations(post.categories), tags: relations(post.tags),
   };
+  if (post.caseData) {
+    const { industry, metrics, brandName, brandPublic } = post.caseData;
+    Object.assign(snapshot, { industry: industry && relations([industry])[0], metrics, brandName, brandPublic });
+  }
   return { title, excerpt, content, allowRawHtml, showRawHtmlToc, snapshot };
 }

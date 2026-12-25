@@ -3,7 +3,7 @@ import "server-only";
 import { requirePermission } from "@/lib/api-utils";
 import { badRequest, conflict, notFoundError } from "@/lib/errors";
 import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
-import { postsUseCases } from "@/modules/posts";
+import { industriesUseCases, postsUseCases } from "@/modules/posts";
 import { changedFields, revisionsUseCases, toSnapshot, type RevisionContext, type RevisionResource, type Snapshot } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -62,6 +62,11 @@ const HANDLERS: Record<RevisionResource, Handler> = {
     current: async (id) => (await postsUseCases.listAllTags()).find((item) => item.id === id && !item.deletedAt),
     update: postsUseCases.updateTag,
   },
+  industry: {
+    permission: "settings:manage", audit: "industry", affectsPublic: true,
+    current: async (id) => (await industriesUseCases.list()).find((item) => item.id === id && !item.deletedAt),
+    update: industriesUseCases.update,
+  },
   role: {
     permission: "roles:manage", audit: "role", affectsPublic: false,
     current: async (id) => {
@@ -96,10 +101,11 @@ async function loadRevision(resource: RevisionResource, id: string, revisionId: 
 /** 識別碼對應的名稱，讓畫面不直接顯示內部代碼。 */
 async function loadNames(resource: RevisionResource, contents: Snapshot[]): Promise<Map<string, string>> {
   if (resource === "homepage") {
-    const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[] }>);
+    const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[]; caseId?: string }>);
     const [categories, posts, noPostAccess] = await Promise.all([
       postsUseCases.listAllCategories(),
-      postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds }) => postIds ?? []))]),
+      // 精選案例一併查名稱；沒有文章權限的人只看得到「未公開的文章」
+      postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds, caseId }) => [...(postIds ?? []), ...(caseId ? [caseId] : [])]))]),
       requirePermission("posts:write"),
     ]);
     const visible = hideUnreadableTitles(posts, noPostAccess === null);

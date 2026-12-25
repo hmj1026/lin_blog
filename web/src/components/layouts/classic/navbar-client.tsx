@@ -87,6 +87,8 @@ export function NavbarClient({
   siteInfo?: { brandLogo?: string | null; siteName?: string; tagline?: string };
 }) {
   const [open, setOpen] = useState(false);
+  // hydration 前點擊沒有作用，按鈕在此之前維持停用
+  const hydrated = useHydrated();
   const adminUser = useAdminEntry();
   const navGap = adminUser ? "gap-6" : "gap-8";
   const actionGap = adminUser ? "gap-2" : "gap-3";
@@ -114,6 +116,7 @@ export function NavbarClient({
         <button
           className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line text-primary lg:hidden"
           onClick={() => setOpen((v) => !v)}
+          disabled={!hydrated}
           aria-label="切換選單"
         >
           <span className="sr-only">開啟選單</span>

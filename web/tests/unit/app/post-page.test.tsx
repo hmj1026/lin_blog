@@ -25,6 +25,10 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
+vi.mock("@/lib/server/published-pages", () => ({
+  getPublishedPages: async () => ({ blog: true, about: false, cases: true, collaboration: false, contact: false }),
+}));
+
 vi.mock("next/headers", () => ({
   draftMode: vi.fn(),
   cookies: vi.fn(),
@@ -122,6 +126,31 @@ describe("Post Page", () => {
     expect(postsQueries.listRelatedPublishedPosts).not.toHaveBeenCalled();
     expect(container.querySelector('script[type="application/ld+json"]')?.textContent).toContain("/cases/test-post");
     expect((await generateMetadata({ params })).openGraph?.url).toContain("/cases/test-post");
+  });
+
+  it.each([false, true])("案例的標籤不帶連結（原始 HTML 模式：%s）", async (allowRawHtml) => {
+    vi.mocked(postsQueries.getReadablePostBySlug).mockResolvedValueOnce({ ...mockPost, type: "CASE", allowRawHtml } as never);
+
+    render(await CasePage({ params: Promise.resolve({ slug: mockPost.slug }) }));
+
+    expect(screen.getByText("#React")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "#React" })).toBeNull();
+  });
+
+  it("案例頁關閉時，草稿預覽仍帶案例標題；訪客不帶", async () => {
+    const post = { ...mockPost, type: "CASE" };
+    vi.mocked(postsQueries.getPostBySlug).mockResolvedValue(post as never);
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ showCases: false } as never);
+    const params = Promise.resolve({ slug: mockPost.slug });
+
+    expect((await generateMetadata({ params })).title).toBe("文章不存在");
+
+    vi.mocked(draftMode).mockResolvedValue({ isEnabled: true, enable: vi.fn(), disable: vi.fn() } as never);
+    vi.mocked(cookies).mockResolvedValue({ get: () => ({ value: "1" }) } as never);
+    vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["admin:access", "posts:write"] } } as never);
+    expect((await generateMetadata({ params })).title).toContain("Test Post");
+    vi.mocked(siteSettingsQueries.getDefault).mockReset();
+    vi.mocked(postsQueries.getPostBySlug).mockReset();
   });
 
   it.each([PostPage, CasePage])("未授權的草稿網址回傳找不到，不轉址", async page => {

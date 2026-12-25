@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HomeCaseText } from "@/components/home-case-text";
 import type { PostTile } from "@/lib/frontend/post";
 import type { HomeSectionView } from "@/lib/server/editorial-home";
 import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
@@ -170,6 +171,24 @@ function PostGrid({ section, className, showCategory = true }: { section: HomeSe
   );
 }
 
+/** 指定的一筆案例；沒有封面時只呈現文字。 */
+function FeaturedCase({ section }: { section: HomeSectionView }) {
+  const item = section.featuredCase;
+  if (!item) return null;
+  return (
+    <Section section={section}>
+      <Link href={item.href as never} className={`group grid items-center gap-6 border border-line bg-surface p-5 ${item.image ? "md:grid-cols-2 lg:gap-10" : ""}`}>
+        {item.image && (
+          <div className="relative aspect-[4/3] overflow-hidden">
+            <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-cover" />
+          </div>
+        )}
+        <HomeCaseText item={item} titleClass="text-xl font-semibold lg:text-2xl" />
+      </Link>
+    </Section>
+  );
+}
+
 function About({ section }: { section: HomeSectionView }) {
   const { eyebrow, sticker, title, description, image, imageAlt, links } = section;
   return (
@@ -202,6 +221,7 @@ function renderSection(section: HomeSectionView) {
     case "featured": return <Featured key={section.key} section={section} />;
     case "topics": return <Topics key={section.key} section={section} />;
     case "latest": return <PostGrid key={section.key} section={section} />;
+    case "cases": return <FeaturedCase key={section.key} section={section} />;
     case "about": return <About key={section.key} section={section} />;
     case "life": return <PostGrid key={section.key} section={section} showCategory={false} className="bg-[#f9f2f2] dark:bg-[#2a2022]" />;
   }
