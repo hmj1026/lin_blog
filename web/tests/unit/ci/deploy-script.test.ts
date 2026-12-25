@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -30,9 +30,10 @@ describe("deploy.sh", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  function deploy(env: Record<string, string> = {}) {
+  function deploy(env: Record<string, string> = {}, script = SCRIPT, cwd = dir) {
     const calls = path.join(dir, "calls");
-    const { status, stderr } = spawnSync("bash", [SCRIPT], {
+    const { status, stderr } = spawnSync("bash", [script], {
+      cwd,
       encoding: "utf8",
       env: {
         PATH: `${dir}:${process.env.PATH}`, HOME: dir, CALLS: calls, PROJECT_DIR: dir, NODE_ENV: "test",
@@ -64,6 +65,20 @@ describe("deploy.sh", () => {
     const { status, at } = deploy({ FAIL_ON: command });
     expect(status).not.toBe(0);
     expect(at("docker-compose")).toBe(-1);
+  });
+
+  it.each([
+    ["在腳本目錄以 ./ 執行", "host", "./deploy.sh"],
+    ["由上層目錄以相對路徑執行", ".", "host/deploy.sh"],
+  ])("%s時，使用同一目錄的備份腳本", (_name, cwd, command) => {
+    const host = path.join(dir, "host");
+    const project = path.join(host, "lin_blog");
+    mkdirSync(project, { recursive: true });
+    copyFileSync(SCRIPT, path.join(host, "deploy.sh"));
+    writeFileSync(path.join(host, "backup-db.sh"), STUB);
+    const { status, at } = deploy({ PROJECT_DIR: project, BACKUP_SCRIPT: "" }, command, path.join(dir, cwd));
+    expect(status).toBe(0);
+    expect(at("backup-db.sh")).toBeGreaterThan(-1);
   });
 
   it("可明確略過備份，用於資料庫未啟動時重新部署", () => {

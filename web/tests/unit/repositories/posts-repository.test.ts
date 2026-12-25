@@ -457,7 +457,7 @@ describe("postRepositoryPrisma", () => {
         expect.objectContaining({
           where: expect.objectContaining({
             deletedAt: null,
-            status: "DRAFT",
+            AND: [{ status: "DRAFT" }],
             featured: true,
             categories: { some: { id: "cat-1" } },
             tags: { some: { id: "tag-1" } },

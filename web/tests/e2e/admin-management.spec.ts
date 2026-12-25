@@ -341,3 +341,57 @@ test("1280 寬度下長標題與中文網址不會擠出編輯和刪除按鈕", 
     await fixture.close();
   }
 });
+
+test("未來時間的已發佈文章列為已排程", async () => {
+  const fixture = await adminContext.newPage();
+  const key = `future-${Date.now()}`;
+  let id: string | undefined;
+  try {
+    const response = await fixture.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
+      data: {
+        title: key, slug: key, status: "PUBLISHED", publishedAt: new Date(Date.now() + 86_400_000).toISOString(),
+        content: "<p>內容</p>", excerpt: "摘要", allowRawHtml: false, categoryIds: [], tagIds: [],
+      },
+    });
+    expect(response.ok()).toBeTruthy();
+    id = (await response.json()).data.id;
+    const row = fixture.getByRole("region", { name: "文章列表資料表" }).getByRole("row").filter({ hasText: key });
+
+    await gotoSettled(fixture, `/admin/posts?q=${key}&status=SCHEDULED`);
+    await expect(row).toContainText("已排程");
+    await expect(row.getByRole("link", { name: /^檢視/ })).toHaveCount(0);
+
+    await gotoSettled(fixture, `/admin/posts?q=${key}&status=PUBLISHED`);
+    await expect(fixture.getByText("共 0 篇")).toBeVisible();
+
+    await gotoSettled(fixture, `/admin/posts/${id}`);
+    await expect(fixture.getByText(/儲存後列為「已排程」/)).toBeVisible();
+  } finally {
+    if (id) await fixture.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+    await fixture.close();
+  }
+});
+
+test("新增與儲存角色後，鍵盤焦點留在原按鈕", async () => {
+  const fixture = await adminContext.newPage();
+  let id: string | undefined;
+  try {
+    await gotoSettled(fixture, "/admin/roles");
+    const create = fixture.getByRole("button", { name: "新增角色" });
+    const created = fixture.waitForResponse((response) => response.url().endsWith("/api/roles") && response.request().method() === "POST");
+    await pressWhenHydrated(create, "Enter");
+    id = (await (await created).json()).data.id;
+    await expect(fixture.getByText("已新增", { exact: true })).toBeVisible();
+    await expect(create).toBeFocused();
+
+    const card = fixture.getByRole("group", { name: "角色 新角色", exact: true });
+    await card.getByLabel("名稱").fill("焦點測試角色");
+    await card.getByRole("button", { name: "儲存" }).press("Enter");
+    await expect(fixture.getByText("已儲存「焦點測試角色」")).toBeVisible();
+    await expect(fixture.getByRole("group", { name: "角色 焦點測試角色" }).getByRole("button", { name: "儲存" })).toBeFocused();
+  } finally {
+    if (id) await fixture.request.delete(`/api/roles/${id}`, { headers: SAME_ORIGIN });
+    await fixture.close();
+  }
+});

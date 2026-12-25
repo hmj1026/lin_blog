@@ -50,3 +50,14 @@ export function isReadablePost(
   if (params.allowDraft && input.status === "DRAFT") return true;
   return false;
 }
+
+/**
+ * 後台顯示的文章狀態：已發佈但發布時間未到的文章前台看不到，視為已排程。
+ * 只用於顯示，不改變儲存的狀態；篩選條件見 repository 的 `adminStatusWhere`。
+ */
+export function displayedPostStatus(
+  post: { status: PostStatus; publishedAt: Date | null },
+  now: Date = new Date()
+): PostStatus {
+  return post.status === "PUBLISHED" && post.publishedAt !== null && post.publishedAt > now ? "SCHEDULED" : post.status;
+}

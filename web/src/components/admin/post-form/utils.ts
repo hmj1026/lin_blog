@@ -1,3 +1,4 @@
+import { parseTaipeiDateTimeInput } from "@/lib/format";
 import type { ApiResponse } from "./types";
 
 export function slugify(value: string): string {
@@ -13,6 +14,11 @@ export function slugify(value: string): string {
 export async function parseJson<T>(res: Response): Promise<ApiResponse<T>> {
   const json = (await res.json()) as ApiResponse<T>;
   return json;
+}
+
+/** `datetime-local` 欄位的時間是否晚於現在；空白或格式不正確時為 false。 */
+export function isFutureTime(value: string): boolean {
+  return parseTaipeiDateTimeInput(value).getTime() > Date.now();
 }
 
 export function pad2(value: number): string {
