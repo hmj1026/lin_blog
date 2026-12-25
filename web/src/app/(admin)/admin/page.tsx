@@ -4,6 +4,9 @@ import { postsQueries, securityAdminQueries, analyticsQueries, inquiryQueries } 
 import { DashboardInquiries } from "@/components/admin/dashboard-inquiries";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
 import { DashboardWorkSummary } from "@/components/admin/dashboard-work-summary";
+import { DashboardHomepageHealth } from "@/components/admin/dashboard-homepage-health";
+import { getHomepageHealth } from "@/lib/server/homepage-health";
+import { logger } from "@/lib/logger";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
 import Link from "next/link";
@@ -19,7 +22,13 @@ export default async function AdminDashboardPage() {
   const canManageUsers = sessionHasPermission(session, "users:manage");
   const canViewAnalytics = sessionHasPermission(session, "analytics:view");
   const listParams = { query: undefined, categoryId: undefined, tagId: undefined, featured: undefined, deleted: false, sort: "updated-desc" as const, page: 1, pageSize: 5 };
-  const [unread, postCount, categoryCount, tagCount, userCount, viewCount7d, drafts, scheduled, recent, analytics] = await Promise.all([
+  const healthPermissions = sessionHasPermission(session, "admin:access") ? session?.user?.permissions ?? [] : [];
+  const [health, unread, postCount, categoryCount, tagCount, userCount, viewCount7d, drafts, scheduled, recent, analytics] = await Promise.all([
+    // 讀取失敗只讓提醒區塊顯示錯誤，不影響整個儀表板
+    getHomepageHealth(healthPermissions).catch(() => {
+      logger.error("admin.dashboard.homepage_health_failed", { code: "QUERY_FAILED" });
+      return "error" as const;
+    }),
     sessionHasPermission(session, "admin:access") && sessionHasPermission(session, "inquiries:manage") ? inquiryQueries.unreadSummary() : Promise.resolve(null),
     canManagePosts ? postsQueries.countActivePosts() : Promise.resolve(null),
     canManageCategories ? postsQueries.countActiveCategories() : Promise.resolve(null),
@@ -69,6 +78,7 @@ export default async function AdminDashboardPage() {
         </div>
       ) : null}
       {unread ? <DashboardInquiries {...unread} /> : null}
+      {health ? <DashboardHomepageHealth health={health} /> : null}
       {canManagePosts ? (
         <DashboardWorkSummary
           drafts={{ total: drafts?.pagination.total ?? 0, items: drafts?.data.map((item) => ({ id: item.id, title: item.title })) ?? [] }}

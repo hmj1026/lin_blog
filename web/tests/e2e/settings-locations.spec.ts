@@ -28,3 +28,11 @@ test("經典版文案在外觀與首頁儲存後立即公開，站點設定只�
     expect(restored.ok()).toBeTruthy();
   }
 });
+
+test("儀表板列出首頁健康提醒，經典版下標示為準備項目", async ({ page }) => {
+  await gotoSettled(page, "/admin");
+
+  const health = page.getByRole("region", { name: "首頁健康提醒" });
+  await expect(health).toContainText("切換版型前的準備項目");
+  await expect(health.getByRole("link", { name: "指定精選案例", exact: true })).toHaveAttribute("href", "/admin/appearance");
+});

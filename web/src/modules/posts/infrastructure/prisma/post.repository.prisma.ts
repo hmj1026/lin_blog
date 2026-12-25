@@ -343,6 +343,9 @@ export const postRepositoryPrisma: PostRepository = {
   async countActive() {
     return prisma.post.count({ where: { deletedAt: null } });
   },
+  async countPublishedUncategorized() {
+    return prisma.post.count({ where: { ...publicPostWhere(new Date()), categories: { none: { deletedAt: null } } } });
+  },
   async listPublishedForSitemap() {
     return prisma.post.findMany({
       where: publicPostWhere(new Date(), "ALL"),

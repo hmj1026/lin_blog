@@ -162,6 +162,9 @@ export function createPostsUseCases(deps: {
     /** 計算活躍標籤總數 */
     countActiveTags: () => deps.tags.countActive(),
     
+    /** 公開中未分類的文章數。 */
+    countPublishedUncategorized: () => deps.posts.countPublishedUncategorized(),
+
     /** 取得給 Sitemap 使用的已發布文章列表 */
     listPublishedForSitemap: () => deps.posts.listPublishedForSitemap(),
     
