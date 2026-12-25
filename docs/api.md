@@ -209,10 +209,12 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/site-settings` | 取得網站設定 | Public |
+| GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription` | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
 
 `PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定、外觀與首頁的導覽開關（`showBlogLink`、`showAbout`、`showCases`）與經典版專用文案。欄位名稱與公開回應不因編輯位置搬移而改變；`communityTitle`、`communityDesc` 與統計欄位仍可由 API 讀寫，但前台沒有使用，後台不提供編輯。經典版文案的空字串與未設定相同，前台顯示預設內容。
+
+`PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?}`。後三欄未帶時保留目前值；SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400，空字串視為未填。
 
 `showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
 

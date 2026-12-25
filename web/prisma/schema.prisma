@@ -322,6 +322,9 @@ model SiteSetting {
   aboutContent        String?
   aboutAllowRawHtml   Boolean  @default(false)
   aboutShowRawHtmlToc Boolean  @default(false)
+  aboutSeoTitle       String?
+  aboutSeoDescription String?
+  aboutHideTitle      Boolean  @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

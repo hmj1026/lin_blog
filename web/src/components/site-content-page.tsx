@@ -10,9 +10,11 @@ type Props = {
   testId: string;
   /** 只由草稿預覽傳入：原始 HTML 內容的連結不導頁。 */
   previewing?: boolean;
+  /** 不顯示標題區，標題只提供給搜尋引擎與輔助科技。 */
+  hideTitle?: boolean;
 };
 
-export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, testId, previewing }: Props) {
+export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, testId, previewing, hideTitle }: Props) {
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     content ?? "",
     allowRawHtml
@@ -20,14 +22,16 @@ export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, 
   const isRawHtml = strategy === "iframe";
 
   return (
-    <article className="space-y-16" data-testid={testId}>
-      <header className="bg-white/70 dark:bg-[#2a2320]/60">
-        <div className="section-shell py-12">
-          <h1 className="font-display text-4xl leading-tight text-primary dark:text-amber-100">
-            {title}
-          </h1>
-        </div>
-      </header>
+    <article className={hideTitle ? "pt-4" : "space-y-16"} data-testid={testId}>
+      {hideTitle ? <h1 className="sr-only">{title}</h1> : (
+        <header className="bg-white/70 dark:bg-[#2a2320]/60">
+          <div className="section-shell py-12">
+            <h1 className="font-display text-4xl leading-tight text-primary dark:text-amber-100">
+              {title}
+            </h1>
+          </div>
+        </header>
+      )}
 
       {isRawHtml ? (
         <RawHtmlPostFrame

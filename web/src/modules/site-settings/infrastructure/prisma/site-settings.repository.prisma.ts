@@ -60,6 +60,9 @@ function toRecord(data: {
   aboutContent: string | null;
   aboutAllowRawHtml: boolean;
   aboutShowRawHtmlToc: boolean;
+  aboutSeoTitle: string | null;
+  aboutSeoDescription: string | null;
+  aboutHideTitle: boolean;
 }): SiteSettingRecord {
   return {
     showBlogLink: data.showBlogLink,
@@ -113,6 +116,9 @@ function toRecord(data: {
     aboutContent: data.aboutContent,
     aboutAllowRawHtml: data.aboutAllowRawHtml,
     aboutShowRawHtmlToc: data.aboutShowRawHtmlToc,
+    aboutSeoTitle: data.aboutSeoTitle,
+    aboutSeoDescription: data.aboutSeoDescription,
+    aboutHideTitle: data.aboutHideTitle,
   };
 }
 
@@ -204,6 +210,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         aboutContent: params.create.aboutContent,
         aboutAllowRawHtml: params.create.aboutAllowRawHtml ?? false,
         aboutShowRawHtmlToc: params.create.aboutShowRawHtmlToc ?? false,
+        aboutSeoTitle: params.create.aboutSeoTitle,
+        aboutSeoDescription: params.create.aboutSeoDescription,
+        aboutHideTitle: params.create.aboutHideTitle ?? false,
       },
       update: {
         showBlogLink: params.update.showBlogLink,
@@ -257,6 +266,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         aboutContent: params.update.aboutContent,
         aboutAllowRawHtml: params.update.aboutAllowRawHtml,
         aboutShowRawHtmlToc: params.update.aboutShowRawHtmlToc,
+        aboutSeoTitle: params.update.aboutSeoTitle,
+        aboutSeoDescription: params.update.aboutSeoDescription,
+        aboutHideTitle: params.update.aboutHideTitle,
       },
       });
     })));
