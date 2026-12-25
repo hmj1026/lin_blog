@@ -1,10 +1,10 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 import { AdminFeedback } from "./admin-feedback";
 import { RevisionHistory } from "./revision-history";
+import { SettingsFormActions } from "./settings-form-actions";
 import { useSettingsFields } from "./use-settings-fields";
 
 export type ClassicCopyValues = Pick<SiteSettingRecord,
@@ -93,14 +93,7 @@ export function ClassicCopyForm({ initialSettings, active }: { initialSettings: 
           </div>
         ))}
       </fieldset>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" disabled={form.saving || !form.dirty} onClick={() => form.save()}>
-          {form.saving ? "儲存中..." : "儲存經典版文案"}
-        </Button>
-        {form.dirty ? <Button type="button" variant="ghost" disabled={form.saving} onClick={form.requestCancel}>取消經典版變更</Button> : null}
-        <p role="status" className="text-sm text-base-300">{form.dirty ? "有未儲存變更" : form.message}</p>
-      </div>
-      {form.unsaved.dialog}
+      <SettingsFormActions form={form} saveLabel="儲存經典版文案" cancelLabel="取消經典版變更" />
     </section>
   );
 }

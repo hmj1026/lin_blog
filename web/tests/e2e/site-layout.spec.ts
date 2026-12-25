@@ -11,7 +11,8 @@ async function activate(page: Page, layout: SiteLayout) {
   await page.goto("/admin/appearance");
   await page.getByRole("button", { name: `啟用「${label}」` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "確認啟用" }).click();
-  await expect(page.getByRole("status")).toContainText(`已啟用「${label}」版型`);
+  // 同頁的其他設定表單各有自己的狀態訊息
+  await expect(page.getByRole("region", { name: "版型", exact: true }).getByRole("status")).toContainText(`已啟用「${label}」版型`);
 }
 
 /** 由後台開啟版型預覽；只影響這個瀏覽器。 */
