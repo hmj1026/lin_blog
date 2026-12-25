@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SiteContentPage } from "@/components/site-content-page";
 import { logger } from "@/lib/logger";
@@ -5,20 +6,38 @@ import { siteSettingsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
 
-export default async function AboutPage() {
+/** 未啟用或讀取失敗時回傳 null，頁面回 404。 */
+async function getAbout() {
   let settings;
   try {
     settings = await siteSettingsQueries.getDefault();
   } catch {
     logger.error("about.settings_load_failed", { code: "QUERY_FAILED" });
-    return notFound();
+    return null;
   }
-  if (!settings?.showAbout) return notFound();
+  if (!settings?.showAbout) return null;
+  return { settings, title: settings.aboutTitle?.trim() ? settings.aboutTitle : "關於我" };
+}
 
-  const title = settings.aboutTitle?.trim() ? settings.aboutTitle : "關於我";
+export async function generateMetadata(): Promise<Metadata> {
+  const about = await getAbout();
+  if (!about) return {};
+  const { settings } = about;
+  const title = settings.aboutSeoTitle || about.title;
+  const description = settings.aboutSeoDescription || settings.siteDescription?.trim();
+  // 沒有說明時整個省略，沿用網站預設
+  const summary = { title, ...(description ? { description } : {}) };
+  return { ...summary, openGraph: { ...summary, url: "/about", type: "website" } };
+}
+
+export default async function AboutPage() {
+  const about = await getAbout();
+  if (!about) return notFound();
+  const { settings, title } = about;
   return (
     <SiteContentPage
       title={title}
+      hideTitle={settings.aboutHideTitle}
       content={settings.aboutContent}
       allowRawHtml={settings.aboutAllowRawHtml}
       showRawHtmlToc={settings.aboutShowRawHtmlToc}
