@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { restoreRevision } from "@/lib/server/revisions";
+import { describeRevision, restoreRevision } from "@/lib/server/revisions";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { SINGLETON_ID, revisionsUseCases } from "@/modules/revisions";
 import { siteSettingsUseCases } from "@/modules/site-settings";
@@ -79,6 +79,19 @@ describe("關於我 SEO 與標題區欄位（資料庫）", () => {
     await publish();
 
     expect(await current()).toMatchObject(seo);
+  });
+
+  it("舊草稿沒有新欄位時，版本比較與還原以目前公開的值為準", async () => {
+    await siteSettingsUseCases.updateAboutContent({ ...base, ...seo });
+    await save(base);
+    const { id } = await prisma.contentRevision.create({
+      data: { resourceType: "about", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: { ...base, ...seo, aboutSeoTitle: "以前" } },
+    });
+
+    expect((await describeRevision("about", SINGLETON_ID, id)).changes)
+      .toEqual([{ label: "SEO 標題", revision: "以前", current: "搜尋標題" }]);
+    expect(await restoreRevision("about", SINGLETON_ID, id, { replaceDraft: true, draftRevision: (await draft())!.revision }))
+      .toMatchObject({ fields: ["aboutSeoTitle"] });
   });
 
   it("還原沒有新欄位的舊紀錄時保留目前值", async () => {

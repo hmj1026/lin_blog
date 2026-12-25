@@ -50,7 +50,12 @@ function draftPage(page: DraftPage, published: () => Promise<object>) {
 const HANDLERS: Record<RevisionResource, Handler> = {
   homepage: { ...draftPage("homepage", () => siteAppearanceUseCases.getHomepage()), audit: "site-appearance", upgrade: siteAppearanceUseCases.upgradeHomepage },
   "site-settings": { ...settings, audit: "site-settings", current: () => siteSettingsUseCases.getOrCreateDefault(), update: (_id, data, by) => siteSettingsUseCases.updateDefault(data, by) },
-  about: { ...draftPage("about", () => siteSettingsUseCases.getOrCreateDefault()), audit: "site-settings" },
+  about: {
+    ...draftPage("about", () => siteSettingsUseCases.getOrCreateDefault()),
+    audit: "site-settings",
+    // 較早儲存的草稿缺少後來新增的欄位，發布時沿用公開值；比較與還原也以同一份內容為「目前」
+    current: async () => ({ ...await siteSettingsUseCases.getOrCreateDefault(), ...(await pageDraftUseCases.get("about"))?.content }),
+  },
   collaboration: { ...settings, audit: "site-page", current: () => sitePagesUseCases.getCollaboration(), update: (_id, data, by) => sitePagesUseCases.updateCollaboration(data, by) },
   category: {
     permission: "categories:manage", audit: "category", affectsPublic: true,
