@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { loadDatabaseUrl } from "./helpers/db";
+import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 /** E2E：電子報頁的文案、訂閱位置、匯出與永久刪除。 */
@@ -82,10 +83,8 @@ test.describe("newsletter admin", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoSettled(page, `/admin/subscribers?status=PENDING&q=${encodeURIComponent(email)}`);
     const open = page.getByRole("button", { name: `永久刪除 ${email}` });
-    await expect(open).toBeEnabled();
 
-    await open.focus();
-    await page.keyboard.press("Enter");
+    await pressWhenHydrated(open, "Enter");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("無法還原");
     await page.keyboard.press("Escape");
