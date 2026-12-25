@@ -90,7 +90,7 @@
   background-color: var(--color-card);
 }
 
-[data-site-layout="notebook"] :is(main, footer) :is(.rounded-3xl, .rounded-2xl, .rounded-xl) {
+[data-site-layout="notebook"] main :is(.rounded-3xl, .rounded-2xl, .rounded-xl) {
   border-radius: 4px;
 }
 
@@ -99,16 +99,16 @@
 }
 
 /* 表單與按鈕 */
-[data-site-layout="notebook"] :is(main, footer) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+[data-site-layout="notebook"] main :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   border-radius: 3px;
   background-color: var(--color-card);
 }
 
-[data-site-layout="notebook"] :is(main, footer) :is(input[type="checkbox"], input[type="radio"]) {
+[data-site-layout="notebook"] main :is(input[type="checkbox"], input[type="radio"]) {
   accent-color: var(--color-purple);
 }
 
-[data-site-layout="notebook"] :is(main, footer) button[type="submit"] {
+[data-site-layout="notebook"] main button[type="submit"] {
   border-radius: 2px;
   background-color: var(--color-brand-bg);
   color: #fff;
