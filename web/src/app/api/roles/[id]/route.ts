@@ -1,7 +1,9 @@
-import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toRoleDto } from "@/modules/security-admin/presentation/dto";
+import { revisionContext } from "@/lib/server/revision-context";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
 // 公開快取不受影響：角色不顯示在公開頁
@@ -11,7 +13,7 @@ type Context = { params: Promise<{ id: string }> };
 export const dynamic = "force-dynamic";
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requirePermission("roles:manage");
+  const authError = await requireAdminMutation(request, "roles:manage");
   if (authError) return authError;
 
   try {
@@ -20,7 +22,7 @@ export async function PUT(request: Request, context: Context) {
     // 先取更新前 key/name/權限快照，才能只在欄位實際變動時記錄，而非無條件宣稱。
     const before = await securityAdminUseCases.getRoleAuditState(id);
     const beforePermissions = new Set(before?.permissionKeys ?? []);
-    const role = await securityAdminUseCases.updateRole(id, payload);
+    const role = await securityAdminUseCases.updateRole(id, payload, await revisionContext());
     // 以去重集合比對，避免重複的 permissionKeys（如 ["a","a"]）在集合相同時誤記 permissions 變更。
     const nextPermissions = new Set(payload.permissionKeys ?? role.permissionKeys ?? []);
     const permissionsChanged =
@@ -46,8 +48,8 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const authError = await requirePermission("roles:manage");
+export async function DELETE(request: Request, context: Context) {
+  const authError = await requireAdminMutation(request, "roles:manage");
   if (authError) return authError;
 
   try {
@@ -55,6 +57,21 @@ export async function DELETE(_request: Request, context: Context) {
     const role = await securityAdminUseCases.softDeleteRole(id);
     await recordAuditEventSafely({ action: "role.deleted", resourceType: "role", resourceId: id, summary: {} });
     return jsonOk({ id: role.id, ok: true });
+  } catch (error: unknown) {
+    return handleApiError(error);
+  }
+}
+
+/** 復原已刪除的角色。 */
+export async function PATCH(request: Request, context: Context) {
+  const denied = await requireAdminMutation(request, "roles:manage");
+  if (denied) return denied;
+
+  try {
+    const { id } = await context.params;
+    const role = await securityAdminUseCases.restoreRole(id);
+    await recordAuditEventSafely({ action: "role.restored", resourceType: "role", resourceId: id, summary: {} });
+    return jsonOk(role);
   } catch (error: unknown) {
     return handleApiError(error);
   }

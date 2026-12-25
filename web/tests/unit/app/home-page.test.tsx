@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
 import HomeView, { generateStaticParams } from "@/app/(frontend)/home/[view]/page";
 import { getActiveLayout } from "@/lib/server/active-layout";
@@ -11,8 +12,11 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-/** 以 rewrite 目的路徑的參數呈現首頁。 */
-const Home = (view = "index") => HomeView({ params: Promise.resolve({ view }) });
+/** 以 rewrite 目的路徑的參數呈現首頁；首頁是非同步元件，測試環境須先取得內容。 */
+const Home = async (view = "index") => {
+  const { type, props } = await HomeView({ params: Promise.resolve({ view }) }) as ReactElement<object, (props: object) => ReactElement>;
+  return type(props);
+};
 
 vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: vi.fn() }));
 vi.mock("@/lib/server/editorial-home", () => ({ getEditorialHome: vi.fn() }));
@@ -48,7 +52,7 @@ vi.mock("@/components/section-header", () => ({
 }));
 
 vi.mock("@/components/newsletter-acquisition", () => ({
-  NewsletterAcquisition: () => <div>NewsletterAcquisition</div>,
+  NewsletterAcquisition: ({ placement }: { placement?: string }) => <div data-placement={placement}>NewsletterAcquisition</div>,
 }));
 
 const mockSettings = {
@@ -138,5 +142,11 @@ describe("Home Page", () => {
     render(ui);
 
     expect(screen.getByText("NewsletterAcquisition")).toBeInTheDocument();
+  });
+
+  it("首頁區塊的訂閱表單以固定位置代號送出", async () => {
+    render(await Home());
+
+    expect(screen.getByText("NewsletterAcquisition")).toHaveAttribute("data-placement", "HOME");
   });
 });

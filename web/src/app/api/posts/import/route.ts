@@ -1,6 +1,8 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type ImportPost = {
@@ -9,6 +11,7 @@ type ImportPost = {
   excerpt: string;
   content: string;
   coverImage?: string | null;
+  coverImageAlt?: string | null;
   readingTime?: string | null;
   featured?: boolean;
   type?: string;
@@ -29,8 +32,8 @@ type ImportPost = {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const authError = await requirePermission("posts:write");
-  if (authError) return authError;
+  const denied = await requireAdminMutation(request, "posts:write");
+  if (denied) return denied;
 
   let body: unknown;
   try {
@@ -55,7 +58,7 @@ export async function POST(request: Request) {
       return jsonError("mode 僅支援 skip 或 overwrite", 400);
     }
 
-    const results = await postsUseCases.importPosts({ posts, mode });
+    const results = await postsUseCases.importPosts({ posts, mode, editorId: (await revisionContext()).actorId });
     if (results.created + results.updated > 0) revalidatePublicContent("post.imported");
     if (mode === "overwrite") {
       await recordAuditEventSafely({

@@ -186,9 +186,14 @@ BLOG_IMAGE_TAG=v1.4.0 /var/www/products/deploy.sh
 
 這會完成：
 1. 拉取指定 immutable Docker image
-2. 停止並更新容器
-3. 執行資料庫遷移（如有）
-4. 健康檢查（`curl http://localhost:3100`）
+2. 備份資料庫到 `~/backups/lin_blog`（保留 14 天）；失敗就中止，現有服務不受影響
+3. 停止服務，以新版 image 執行資料庫遷移
+4. 遷移成功後啟動新版；失敗則不啟動，並顯示恢復舊版的指令
+5. 健康檢查（`curl http://localhost:3100`）
+
+停機時間從第 3 步到新版啟動完成。資料庫未啟動、無法備份時，可加上 `SKIP_BACKUP=1` 重新部署。
+
+> 主機上的腳本不會隨 image 更新。`scripts/deploy.sh` 或 `scripts/backup-db.sh` 有變更時，須依[安裝維運腳本](#4-安裝維運腳本)重新複製，兩者放在同一目錄。
 
 ### Newsletter 訂閱功能先決條件（v1.4.x+）
 
@@ -216,11 +221,38 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 
 1. 確認上述 reCAPTCHA env 已設定並重啟容器。
 2. 首頁訂閱區塊預設隱藏（`showNewsletter` 預設 `false`）：管理者於
-   **後台 → 站台設定 → 功能開關** 勾選「顯示 Newsletter 訂閱區塊」並儲存。
+   **後台 → 電子報 → 訂閱服務設定** 勾選「接受訂閱申請」並儲存。
 3. `subscribers:view` 權限由 migration 於 `migrate deploy` 自動佈建（冪等），
    既有登入工作階段會在下次請求自動刷新權限，無需重跑 `init-admin.js`。
 
+**舊示範文案的清除**：前台原本不顯示訂閱區塊的標題與說明，改由電子報頁編輯後會公開顯示。
+舊版 `seed.ts` 寫入的示範文案寫著「每週兩封」，與訂閱同意聲明的「最多每週一次」矛盾，
+因此 migration `20261225060100_clear_legacy_newsletter_copy` 會把與舊示範字串**完全相同**的
+標題、說明各自清為空值（前台改用預設文字）。改過任何一個字的文案不動。這是「既有文案維持原值」的例外；
+部署後請在電子報頁確認兩個欄位的內容。
+站點設定的「變更紀錄」若還原到部署前的內容，會帶回舊示範文案；還原前請看差異。
+
 ---
+
+### 合作聯絡上線步驟
+
+部署後表單與通知都是關閉的。`/contact` 版面維持原樣，但沒有自訂標題時，預設標題由「聯絡我」變成「合作聯絡」。`inquiries:manage`、`exports:download` 與三個預設邀約類型由 `migrate deploy` 佈建，不需重跑 `init-admin.js`。
+
+**所有後台寫入操作**（文章、分類、使用者、設定、媒體、合作聯絡等）都會檢查瀏覽器的 `Origin` 是否等於 `NEXT_PUBLIC_SITE_URL`，必須從該網域登入後台操作，其他網域一律回 403。這個值在建置時寫入映像，更改後需重新建置映像並部署。其他網域的後台入口可依[下方範例](#後台只從一個網域進入)在主機 nginx 轉址。
+
+開啟表單前逐項確認：
+
+1. reCAPTCHA 的 site key（build-time）、secret 與 `RECAPTCHA_ALLOWED_HOSTNAMES` 已設定，且允許的網域包含聯絡頁的網域（與 Newsletter 共用同一組）。
+2. 排程維護工作有在執行（範例見 `ops/cron/lin-blog-maintenance.cron.example`）。到期清除只由這個工作執行；後台清單顯示最近一次清除時間。
+3. 已確認 `/privacy` 的合作聯絡說明與 180 天保存期限，以及資料庫備份的保留週期是否可接受。
+
+開啟表單後以測試資料驗證收件、處理、刪除與還原，再視需要開啟通知：
+
+- 寄信沿用 `RESEND_API_KEY`；寄件人為 `CONTACT_FROM_EMAIL`，未設定時用 `NEWSLETTER_FROM_EMAIL`。後台連結使用 `NEXT_PUBLIC_SITE_URL`。
+- 管理通知信箱在「站點設定」，通知開關在「合作聯絡 → 表單設定」。
+- `docker-compose.yml` 有新增 `CONTACT_*` 環境變數，部署前先同步該檔。
+
+發生問題時關閉表單開關即可，已收到的資料仍可在後台處理。**優先用這個方式回退**：舊版程式沒有到期清除工作，退版期間已收到的聯絡資料超過 180 天也不會刪除。若非退版不可，退版期間須另行追蹤到期資料，並儘快升回。
 
 ## 🚀 完整部署步驟
 
@@ -282,12 +314,15 @@ cd /var/www/products/lin_blog
 # 若 docker-compose.yml 有變更（如新增 environment 變數），先同步：
 git pull origin main
 
-# 重啟容器（主機僅安裝 docker-compose v1）
+# 備份後停止服務，只先啟動資料庫（主機僅安裝 docker-compose v1）
+BACKUP_DIR="$HOME/backups/lin_blog" bash /var/www/products/backup-db.sh
 docker-compose down
-BLOG_IMAGE_TAG="${BLOG_IMAGE_TAG}" docker-compose up -d
+docker-compose up -d postgres
+docker-compose exec -T postgres pg_isready   # 顯示 accepting connections 才繼續
 
-# 執行資料庫遷移（如有 schema 變更）
-docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
+# 先執行資料庫遷移，成功後才啟動新版
+docker-compose run --rm --no-deps -T blog node node_modules/prisma/build/index.js migrate deploy
+docker-compose up -d --remove-orphans
 ```
 
 ### 3. 驗證部署
@@ -414,12 +449,26 @@ sudo chmod +x /var/www/products/{deploy,backup-db,start-all-services,check-servi
 # 查看本機已有的 image 版本
 docker images ghcr.io/hmj1026/lin_blog
 
-# 回滾 / 部署到指定版本（版本 tag 或裸短 sha）——deploy.sh 會 pull + readiness + migrate + 健檢
+# 回滾 / 部署到指定版本（版本 tag 或裸短 sha）——deploy.sh 會 pull + 備份 + migrate + 啟動 + 健檢
 BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 # 或指定 commit：BLOG_IMAGE_TAG=f08e7b7 /var/www/products/deploy.sh
 ```
 
 回滾只換應用程式版本，不回滾資料庫：新增的 table、欄位與權限保留。`AuditEvent` 是稽核證據，移除會永久刪除紀錄，需先備份、人工核准並另寫演練過的 migration；不得在正式環境手動 `DROP TABLE` 或刪除 Prisma migration history。
+
+### 退版到沒有「隱藏」分類用途的版本
+
+舊版程式讀到「隱藏」用途會發生錯誤，**換版本之前**要先處理：
+
+1. 在「分類管理」把用途為「隱藏」的分類改回「專業」並儲存。
+2. 「垃圾桶」中的隱藏分類也要處理：先復原，改回「專業」，再刪除。
+3. 在專案目錄確認結果為 0 筆：
+
+   ```bash
+   docker-compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT slug FROM \"Category\" WHERE purpose = '\''HIDDEN'\'';"'
+   ```
+
+舊代稱紀錄表 `SlugHistory` 保留即可，舊版程式不讀取。退版期間沒有 301 轉址，改掉的代稱也不會記錄；再升版後，退版前留下的舊紀錄可能不準。
 
 ---
 
@@ -506,6 +555,9 @@ docker exec blog_app node node_modules/prisma/build/index.js migrate status
 | `BLOG_PORT` | Docker 容器對外對接埠 | ❌ 選填 | `3100` | Docker Compose 對外埠口 |
 | `NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS` | Newsletter 訂閱限流視窗 | ❌ 選填 | 秒，預設 `600` | 訂閱 API 防刷限流 |
 | `NEWSLETTER_RATE_LIMIT_MAX` | Newsletter 訂閱限流視窗內最大請求數 | ❌ 選填 | 預設 `5` | 訂閱 API 防刷限流 |
+| `CONTACT_FROM_EMAIL` | 合作聯絡通知的寄件人 | ❌ 選填 | 留空時沿用 `NEWSLETTER_FROM_EMAIL` | 新聯絡通知 |
+| `CONTACT_RATE_LIMIT_WINDOW_SECONDS` | 合作聯絡限流視窗 | ❌ 選填 | 秒，預設 `600` | 聯絡 API 防刷限流 |
+| `CONTACT_RATE_LIMIT_MAX` | 合作聯絡限流視窗內最大請求數 | ❌ 選填 | 預設 `5` | 聯絡 API 防刷限流 |
 | `APP_REPLICA_COUNT` | 目前部署 replica 數 | ❌ 選填 | 預設 `1`（大於 1 時限流器需改用共享 store） | 系統部署規模 |
 | `NEWSLETTER_SOURCE_HASH_SECRET` | 限流器來源雜湊用的 HMAC 密鑰 | ❌ 選填 | 留空時自動產生 per-process 隨機密鑰 | 限流安全性 |
 
@@ -686,6 +738,19 @@ gunzip -c backup.sql.gz | docker exec -i blog_db sh -c 'exec psql -U "$POSTGRES_
 - 每日 03:00 由 root cron 跑 `scripts/backup-db.sh` 自動備份；憑證由 certbot.timer 自動續期
   + `renewal-hooks/deploy/reload-nginx.sh` 續期後自動 reload nginx。
 - 伺服器專屬細節（IP、機密、搬遷手冊）見 `docs/private/`（本機限定，未版控）。
+
+### 後台只從一個網域進入
+
+後台寫入只接受 `NEXT_PUBLIC_SITE_URL` 的網域（建置時寫入映像），`NEXTAUTH_URL` 也應使用同一個網域。多個網域導向同一個應用時，可在**其他網域**的 nginx `server` 區塊把 `/admin` 與 `/login` 以 302 轉到正式後台網域：
+
+```nginx
+# 放在「非正式後台網域」的 server 區塊；<後台網域> 換成 NEXT_PUBLIC_SITE_URL 的網域
+location = /login  { return 302 https://<後台網域>$request_uri; }
+location = /admin  { return 302 https://<後台網域>$request_uri; }
+location ^~ /admin/ { return 302 https://<後台網域>$request_uri; }
+```
+
+這段設定須由管理者在主機上套用（`nginx -t` 通過後再 reload）；本專案不會自動部署它。套用前請先確認正式映像建置時的 `NEXT_PUBLIC_SITE_URL` 與後台實際使用的網域一致，正式後台網域的區塊不可加入這些轉址，否則會形成轉址迴圈。
 
 ## 🔗 延伸閱讀
 

@@ -1,4 +1,5 @@
-import { handleApiError, jsonOk, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, requireAnyPermission } from "@/lib/api-utils";
+import { PAGE_DRAFT_PERMISSIONS } from "@/modules/page-drafts/client";
 import { postsQueries } from "@/lib/server-queries";
 import { parseSearchPage } from "@/modules/discovery/application/parse-search-page";
 import { isReadablePost } from "@/modules/posts";
@@ -6,7 +7,7 @@ import { isReadablePost } from "@/modules/posts";
 /** 精選候選清單只提供目前可公開閱讀的文章標題與識別碼。 */
 export async function GET(request: Request) {
   try {
-    const denied = await requirePermission("settings:manage");
+    const denied = await requireAnyPermission(PAGE_DRAFT_PERMISSIONS);
     if (denied) return denied;
 
     const params = new URL(request.url).searchParams;

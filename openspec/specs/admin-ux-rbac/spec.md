@@ -2,7 +2,9 @@
 
 ## Purpose
 定義後台管理體驗與角色權限控管的需求，涵蓋編輯器 HTML 原始碼模式切換、側邊欄簡化與響應式版面、可設定的角色權限、文章預覽彈窗，以及前台管理連結、帳號資訊與載入狀態呈現。
+
 ## Requirements
+
 ### Requirement: Editor Can Toggle HTML Source Mode
 後台文章表單 SHALL 清楚區分兩個層級：文章層級的互斥「視覺編輯器／原始 HTML」撰寫模式，以及只在
 視覺編輯器內使用的進階 source view。進階 source view SHALL 使用不同於「原始 HTML 模式」的名稱與說明，
@@ -199,3 +201,33 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 - **THEN** the page SHALL show relevant draft, scheduled, and recently updated content counts
 - **AND** shortcuts SHALL only target operations the editor can perform
 
+### Requirement: Site Settings Save Persists Cross-Tab Edits
+後台站台設定表單以分頁（tabs）組織欄位時，單次「儲存」SHALL 持久化使用者在**所有分頁**所做的待存編輯，
+而非僅送出當前作用中分頁的欄位。系統 MUST NOT 因使用者存檔時停留在某一分頁，而靜默丟棄其他分頁的編輯。
+
+#### Scenario: Saving persists edits made across multiple tabs
+- **GIVEN** 管理者於「一般」分頁修改站台名稱，並於「首頁」分頁修改 Hero 標題
+- **WHEN** 管理者在其中任一分頁點擊「儲存」
+- **THEN** 系統 SHALL 一併持久化兩個分頁的編輯（站台名稱與 Hero 標題皆更新）
+- **AND** MUST NOT 因當前停留分頁不同而丟棄其他分頁的變更
+
+#### Scenario: No pending edits results in a no-op save
+- **GIVEN** 管理者未做任何修改
+- **WHEN** 點擊「儲存」
+- **THEN** 系統 SHALL 不變更任何設定值（或送出等價於無變更的請求）
+
+### Requirement: Dashboard Work Summary Reflects Poster Visibility
+後台儀表板的「工作摘要」面板（草稿數、排程數、近期文章）SHALL 僅在使用者具備文章讀取權限
+（`posts:write` 或等價的文章可視性）時呈現文章工作狀態。當使用者不具文章可視性時，系統 MUST NOT
+以 `0` 假冒的計數呈現「0 篇草稿 / 0 篇排程」，以免對僅具分析權限者（`analytics:view`）誤示不存在的空狀態。
+
+#### Scenario: Analytics-only user does not see fabricated post counts
+- **GIVEN** 使用者具備 `analytics:view` 但不具 `posts:write`（無文章可視性）
+- **WHEN** 開啟後台儀表板
+- **THEN** 工作摘要面板 SHALL NOT 呈現以 `0` 假冒的草稿/排程計數
+- **AND** 系統 SHALL 隱藏該面板或明示「無文章可視權限」，而非宣稱「0 篇草稿 / 0 篇排程」
+
+#### Scenario: Poster sees real work summary counts
+- **GIVEN** 使用者具備 `posts:write`
+- **WHEN** 開啟後台儀表板
+- **THEN** 工作摘要面板 SHALL 呈現真實的草稿數、排程數與近期文章

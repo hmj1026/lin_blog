@@ -19,9 +19,13 @@ export default async function AdminMediaPage({ searchParams }: Props) {
   const query = (await searchParams) ?? {};
   const requestedType = first(query.type) ?? "";
   const type = MEDIA_FILTER_TYPE_VALUES.includes(requestedType) ? requestedType : "";
+  const deleted = first(query.deleted) === "true";
+  const missingAlt = first(query.missingAlt) === "true";
   const result = await mediaQueries.listUploadsPage({
     search: first(query.q),
     type,
+    deleted,
+    missingAlt: missingAlt || undefined,
     page: Number(first(query.page) ?? 1),
     pageSize: Number(first(query.pageSize) ?? 20),
   });
@@ -29,7 +33,7 @@ export default async function AdminMediaPage({ searchParams }: Props) {
   return (
     <MediaLibraryClient
       initialUploads={result.items.map(toUploadListItemDto)}
-      filters={{ search: first(query.q)?.trim().slice(0, 100) ?? "", type }}
+      filters={{ search: first(query.q)?.trim().slice(0, 100) ?? "", type, deleted, missingAlt }}
       pagination={{ page: result.page, pageSize: result.pageSize, total: result.total, totalPages: result.totalPages }}
     />
   );

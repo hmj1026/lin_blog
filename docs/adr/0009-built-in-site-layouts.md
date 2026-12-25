@@ -2,7 +2,7 @@
 
 ## Status
 
-已採納（2026-12，issue #82）
+已採納（2026-12，issue #82）。「只有兩種版型」與版型的儲存方式由 [ADR-0010](0010-site-layout-registry.md) 取代。
 
 ## Context
 

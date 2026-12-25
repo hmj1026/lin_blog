@@ -13,6 +13,7 @@ export type PublicPostSummary = Readonly<{
   title: string;
   excerpt: string;
   coverImage: string | null;
+  coverImageAlt: string | null;
   publishedAt: string | null;
   category: string | null;
 }>;
@@ -29,6 +30,7 @@ export function toPublicPostSummary(record: PostSourceRecord): PublicPostSummary
     title: record.title,
     excerpt: record.excerpt,
     coverImage: record.coverImage,
+    coverImageAlt: record.coverImageAlt,
     publishedAt: record.publishedAt ? record.publishedAt.toISOString() : null,
     category: record.category,
   });

@@ -38,8 +38,9 @@ describe("CategoryAdminClient", () => {
     const input = screen.getByDisplayValue(row.slug);
     await userEvent.clear(input);
     await userEvent.type(input, "新網址");
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...row, slug: "新網址" } }) });
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { ...row, slug: "新網址", affectedPosts: 5, homepageReferences: [] } }) });
     await userEvent.click(save);
+    await userEvent.click(await screen.findByRole("button", { name: "確認儲存" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/categories/1", expect.objectContaining({
       method: "PUT", body: expect.stringContaining('"slug":"新網址"'),
     }));
@@ -180,7 +181,7 @@ describe("CategoryAdminClient", () => {
     }));
 
     await waitFor(() => {
-        expect(screen.getByText("已更新")).toBeInTheDocument();
+        expect(screen.getByText(/^已更新/)).toBeInTheDocument();
     });
   });
 
@@ -339,7 +340,7 @@ describe("CategoryAdminClient 請求進行中與完成後", () => {
 
     expect(screen.getByRole("button", { name: "下一頁" })).toBeInTheDocument();
     response.succeed(mockCategories[0]);
-    expect(await screen.findByText("已更新")).toBeInTheDocument();
+    expect(await screen.findByText(/^已更新/)).toBeInTheDocument();
   });
 
   it("刪除後復原時，請求完成前不可重複送出", async () => {

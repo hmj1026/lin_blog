@@ -14,6 +14,7 @@ function makePost(overrides: Partial<PostSourceRecord>): PostSourceRecord {
     title: "title",
     excerpt: "excerpt",
     coverImage: null,
+    coverImageAlt: null,
     publishedAt: new Date("2026-01-01T00:00:00.000Z"),
     category: null,
     ...overrides,

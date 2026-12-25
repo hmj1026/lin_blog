@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
 import { uploadImageBlob } from "@/lib/media/upload-image";
+import { MediaPicker, type PickedImage } from "@/components/admin/media-picker";
+import { PickedImagePanel } from "@/components/admin/picked-image-panel";
 import {
   Bold,
   Italic,
@@ -72,6 +74,8 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
   const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
   const [selectedFileName, setSelectedFileName] = useState<string>("");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // 媒體庫選出、尚未插入的圖片
+  const [picked, setPicked] = useState<PickedImage | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -97,7 +101,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       attributes: {
         "aria-label": "文章內容編輯器",
         class:
-          "min-h-[360px] rounded-2xl border border-control bg-white p-6 shadow-card focus:outline-none wysiwyg",
+          "min-h-[360px] rounded-2xl border border-control bg-surface p-6 shadow-card focus:outline-none wysiwyg",
       },
     },
     onUpdate({ editor }) {
@@ -313,7 +317,16 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             e.target.value = "";
           }}
         />
+        <MediaPicker label="內文圖片" disabled={mode === "html"} onSelect={setPicked} />
       </div>
+
+      {picked && (
+        <PickedImagePanel key={picked.src} image={picked} disabled={mode === "html"} onCancel={() => setPicked(null)}
+          onInsert={({ src, alt }) => {
+            editor.chain().focus().setImage({ src, alt }).run();
+            setPicked(null);
+          }} />
+      )}
 
       {/* 圖片裁切模態框 */}
       <ImageCropperModal
@@ -366,9 +379,13 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             id={id}
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
-            className="min-h-[360px] w-full rounded-2xl border border-control bg-white p-6 text-sm text-primary shadow-card focus:outline-none font-mono"
+            className="min-h-[360px] w-full rounded-2xl border border-control bg-surface p-6 text-sm text-primary shadow-card focus:outline-none font-mono"
             value={htmlDraft}
-            onChange={(e) => setHtmlDraft(e.target.value)}
+            onChange={(e) => {
+              setHtmlDraft(e.target.value);
+              // 立即回報，讓未切回視覺模式的修改也能儲存並觸發未儲存提醒
+              onChange(e.target.value);
+            }}
           />
           <p className="text-xs text-base-300">
             進階「視覺內容原始碼」檢視：僅供編輯目前視覺內容的 HTML，儲存時仍會嚴格 sanitize；

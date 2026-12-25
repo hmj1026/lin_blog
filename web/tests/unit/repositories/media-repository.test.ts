@@ -11,6 +11,7 @@ vi.mock("@/lib/db", () => ({
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
   },
 }));
@@ -61,7 +62,10 @@ describe("uploadRepositoryPrisma", () => {
       expect(prisma.upload.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            originalName: { contains: "test", mode: "insensitive" },
+            AND: expect.arrayContaining([{ OR: [
+              { originalName: { contains: "test", mode: "insensitive" } },
+              { altText: { contains: "test", mode: "insensitive" } },
+            ] }]),
             deletedAt: null,
           }),
         })
@@ -76,11 +80,41 @@ describe("uploadRepositoryPrisma", () => {
       expect(prisma.upload.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            mimeType: { startsWith: "image/" },
+            AND: expect.arrayContaining([{ mimeType: { startsWith: "image/" } }]),
             deletedAt: null,
           }),
         })
       );
+    });
+
+    it("跳脫搜尋字串中的 LIKE 萬用字元", async () => {
+      (prisma.upload.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+
+      await uploadRepositoryPrisma.list({ search: "a%_\\b", take: 10 });
+
+      const [{ where }] = vi.mocked(prisma.upload.findMany).mock.calls[0] as never as [{ where: unknown }];
+      expect(JSON.stringify(where)).toContain(JSON.stringify("a\\%\\_\\\\b"));
+    });
+
+    it("可只查沒有替代文字的圖片", async () => {
+      (prisma.upload.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+
+      await uploadRepositoryPrisma.list({ missingAlt: true, take: 10 } as never);
+
+      expect(prisma.upload.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({
+          AND: expect.arrayContaining([{ mimeType: { startsWith: "image/" }, OR: [{ altText: null }, { altText: "" }] }]),
+        }),
+      }));
+    });
+  });
+
+  describe("updateMetadata", () => {
+    it.each([[1, true], [0, false]])("只更新未刪除的媒體（改到 %i 筆回傳 %s）", async (count, expected) => {
+      vi.mocked(prisma.upload.updateMany).mockResolvedValue({ count });
+
+      expect(await uploadRepositoryPrisma.updateMetadata("upload-123", { altText: "山" })).toBe(expected);
+      expect(prisma.upload.updateMany).toHaveBeenCalledWith({ where: { id: "upload-123", deletedAt: null }, data: { altText: "山" } });
     });
   });
 
@@ -96,8 +130,13 @@ describe("uploadRepositoryPrisma", () => {
       expect(prisma.upload.count).toHaveBeenCalledWith({
         where: expect.objectContaining({
           deletedAt: null,
-          originalName: { contains: "hero", mode: "insensitive" },
-          mimeType: { startsWith: "image/" },
+          AND: expect.arrayContaining([
+            { OR: [
+              { originalName: { contains: "hero", mode: "insensitive" } },
+              { altText: { contains: "hero", mode: "insensitive" } },
+            ] },
+            { mimeType: { startsWith: "image/" } },
+          ]),
         }),
       });
     });

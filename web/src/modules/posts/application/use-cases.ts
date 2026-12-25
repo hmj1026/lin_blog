@@ -5,6 +5,8 @@ import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { tagSchema } from "@/lib/validations/tag.schema";
 import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug } from "../domain";
+import { toPostVersion } from "../domain/post-version";
+import type { RevisionContext } from "@/modules/revisions";
 import type { AdminPostListParams, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
 
 export type PostsUseCases = ReturnType<typeof createPostsUseCases>;
@@ -15,6 +17,23 @@ export type PostsUseCases = ReturnType<typeof createPostsUseCases>;
  */
 function normalizeShowRawHtmlToc(allowRawHtml: boolean, showRawHtmlToc: boolean): boolean {
   return allowRawHtml ? showRawHtmlToc : false;
+}
+
+type CoverText = { coverImage: string | null; coverImageAlt?: string | null };
+
+/** 舊版本與舊匯出檔沒有封面替代文字：封面沒換才沿用目前的，避免描述到另一張圖。 */
+function restoredCoverAlt(saved: CoverText, current: CoverText) {
+  if (saved.coverImageAlt !== undefined) return saved.coverImageAlt;
+  return saved.coverImage === current.coverImage ? current.coverImageAlt : null;
+}
+
+/** 還原版本時略過已刪除的分類或標籤，並回報名稱。 */
+function keepActive(saved: Array<{ id: string; name: string }>, active: Array<{ id: string }>) {
+  const ids = new Set(active.map(({ id }) => id));
+  return {
+    kept: saved.filter(({ id }) => ids.has(id)).map(({ id }) => id),
+    skipped: saved.filter(({ id }) => !ids.has(id)).map(({ name }) => name),
+  };
 }
 
 /**
@@ -103,7 +122,7 @@ export function createPostsUseCases(deps: {
     getCategoryBySlug: (slug: string) => deps.categories.getBySlug(slug),
     
     /** 取得活躍標籤列表（有文章的標籤） */
-    listActiveTags: () => deps.tags.listActive(),
+    listActiveTags: (params?: Parameters<TagRepository["listActive"]>[0]) => deps.tags.listActive(params),
     /** 取得所有標籤列表 */
     listAllTags: () => deps.tags.listAll(),
     /** 根據名稱或 Slug 搜尋標籤 */
@@ -123,6 +142,7 @@ export function createPostsUseCases(deps: {
         allowRawHtml,
         showRawHtmlToc,
         coverImage: data.coverImage,
+        coverImageAlt: data.coverImageAlt,
         readingTime: data.readingTime,
         featured: data.featured ?? false,
         type: data.type,
@@ -151,6 +171,7 @@ export function createPostsUseCases(deps: {
         allowRawHtml,
         showRawHtmlToc,
         coverImage: data.coverImage,
+        coverImageAlt: data.coverImageAlt,
         readingTime: data.readingTime,
         featured: data.featured ?? false,
         type: data.type,
@@ -184,11 +205,7 @@ export function createPostsUseCases(deps: {
         id,
         expectedUpdatedAt,
         version: {
-          title: current.title,
-          excerpt: current.excerpt,
-          content: current.content,
-          allowRawHtml: current.allowRawHtml,
-          showRawHtmlToc: current.showRawHtmlToc,
+          ...toPostVersion(current),
           editorId,
         },
         update: {
@@ -199,6 +216,7 @@ export function createPostsUseCases(deps: {
           allowRawHtml,
           showRawHtmlToc,
           coverImage: data.coverImage,
+          coverImageAlt: data.coverImageAlt,
           readingTime: data.readingTime,
           featured: data.featured ?? false,
           type: data.type,
@@ -231,16 +249,21 @@ export function createPostsUseCases(deps: {
       const post = await deps.posts.getById(postId);
       if (!post) return { ok: false as const, error: "post-not-found" as const };
 
+      // 較早的版本沒有這些欄位，保留文章目前的值
+      const extra = version.snapshot ?? post;
+      const [categories, tags] = version.snapshot
+        ? [
+            keepActive(version.snapshot.categories, await deps.categories.listActive()),
+            keepActive(version.snapshot.tags, await deps.tags.listActive()),
+          ]
+        : [];
+
       // 原子地快照當前文章 + 還原到選定版本；並行更新導致 updatedAt 變動時回 conflict。
       const result = await deps.posts.updateWithVersion({
         id: postId,
         expectedUpdatedAt: post.updatedAt,
         version: {
-          title: post.title,
-          excerpt: post.excerpt,
-          content: post.content,
-          allowRawHtml: post.allowRawHtml,
-          showRawHtmlToc: post.showRawHtmlToc,
+          ...toPostVersion(post),
           editorId,
         },
         update: {
@@ -250,23 +273,24 @@ export function createPostsUseCases(deps: {
           content: version.content,
           allowRawHtml: version.allowRawHtml,
           showRawHtmlToc: normalizeShowRawHtmlToc(version.allowRawHtml, version.showRawHtmlToc),
-          coverImage: post.coverImage,
-          readingTime: post.readingTime,
-          featured: post.featured,
           status: post.status,
           publishedAt: post.publishedAt,
-          seoTitle: post.seoTitle,
-          seoDescription: post.seoDescription,
-          ogImage: post.ogImage,
-          categoryIds: null,
-          tagIds: null,
+          coverImage: extra.coverImage,
+          coverImageAlt: restoredCoverAlt(extra, post),
+          readingTime: extra.readingTime,
+          featured: extra.featured,
+          seoTitle: extra.seoTitle,
+          seoDescription: extra.seoDescription,
+          ogImage: extra.ogImage,
+          categoryIds: categories?.kept ?? null,
+          tagIds: tags?.kept ?? null,
         },
       });
 
       if (!result.ok) {
         return { ok: false as const, error: result.reason === "conflict" ? ("conflict" as const) : ("post-not-found" as const) };
       }
-      return { ok: true as const };
+      return { ok: true as const, skippedCategories: categories?.skipped ?? [], skippedTags: tags?.skipped ?? [] };
     },
 
     batchPostAction: (params: { action: "publish" | "draft" | "delete"; postIds: string[] }) => deps.posts.batchAction(params),
@@ -282,6 +306,7 @@ export function createPostsUseCases(deps: {
         excerpt: string;
         content: string;
         coverImage?: string | null;
+        coverImageAlt?: string | null;
         readingTime?: string | null;
         featured?: boolean;
         type?: string;
@@ -294,6 +319,7 @@ export function createPostsUseCases(deps: {
         showRawHtmlToc?: boolean;
       }>;
       mode?: "skip" | "overwrite";
+      editorId?: string | null;
     }) => {
       const mode = params.mode ?? "skip";
       const results = { created: 0, updated: 0, skipped: 0, errors: [] as string[] };
@@ -324,25 +350,32 @@ export function createPostsUseCases(deps: {
               continue;
             }
 
-            await deps.posts.update(existing.id, {
-              slug,
-              title: p.title,
-              excerpt: p.excerpt,
-              content: sanitizeContentByMode(p.content, allowRawHtml),
-              allowRawHtml,
-              showRawHtmlToc,
-              coverImage: p.coverImage ?? null,
-              readingTime: p.readingTime ?? null,
-              featured: p.featured ?? false,
-              type: p.type,
-              status,
-              publishedAt,
-              seoTitle: p.seoTitle ?? null,
-              seoDescription: p.seoDescription ?? null,
-              ogImage: p.ogImage ?? null,
-              categoryIds: null,
-              tagIds: null,
+            const saved = await deps.posts.updateWithVersion({
+              id: existing.id,
+              expectedUpdatedAt: existing.updatedAt,
+              version: { ...toPostVersion(existing), editorId: params.editorId },
+              update: {
+                slug,
+                title: p.title,
+                excerpt: p.excerpt,
+                content: sanitizeContentByMode(p.content, allowRawHtml),
+                allowRawHtml,
+                showRawHtmlToc,
+                coverImage: p.coverImage ?? null,
+                coverImageAlt: restoredCoverAlt({ coverImage: p.coverImage ?? null, coverImageAlt: p.coverImageAlt }, existing),
+                readingTime: p.readingTime ?? null,
+                featured: p.featured ?? false,
+                type: p.type,
+                status,
+                publishedAt,
+                seoTitle: p.seoTitle ?? null,
+                seoDescription: p.seoDescription ?? null,
+                ogImage: p.ogImage ?? null,
+                categoryIds: null,
+                tagIds: null,
+              },
             });
+            if (!saved.ok) throw new Error("文章在匯入期間被更新，請重新匯入");
             results.updated += 1;
             continue;
           }
@@ -355,6 +388,7 @@ export function createPostsUseCases(deps: {
             allowRawHtml,
             showRawHtmlToc,
             coverImage: p.coverImage ?? null,
+            coverImageAlt: p.coverImageAlt ?? null,
             readingTime: p.readingTime ?? null,
             featured: p.featured ?? false,
             type: p.type,
@@ -378,9 +412,9 @@ export function createPostsUseCases(deps: {
       const data = categorySchema.parse(payload);
       return deps.categories.create(data);
     },
-    updateCategory: async (id: string, payload: z.infer<typeof categorySchema>) => {
+    updateCategory: async (id: string, payload: z.infer<typeof categorySchema>, revision: RevisionContext = { actorId: null }) => {
       const data = categorySchema.parse(payload);
-      return deps.categories.update(id, data);
+      return deps.categories.update(id, data, revision);
     },
     getCategoryDeletionImpact: async (id: string) => ({
       affectedPosts: await deps.categories.countPostsByCategory(id),
@@ -391,23 +425,25 @@ export function createPostsUseCases(deps: {
       return { ...removed, affectedPosts };
     },
     restoreCategory: (id: string) => deps.categories.restore(id),
-    mergeCategory: async (sourceId: string, targetId: string) => {
+    mergeCategory: async (sourceId: string, targetId: string, actorId: string | null = null) => {
       if (sourceId === targetId) throw badRequest("分類不能合併到自身");
-      return await deps.categories.merge(sourceId, targetId);
+      return await deps.categories.merge(sourceId, targetId, actorId);
     },
+    undoCategoryMerge: (sourceId: string) => deps.categories.undoMerge(sourceId),
     createTag: async (payload: z.infer<typeof tagSchema>) => {
       const data = tagSchema.parse(payload);
       return deps.tags.create(data);
     },
-    updateTag: async (id: string, payload: z.infer<typeof tagSchema>) => {
+    updateTag: async (id: string, payload: z.infer<typeof tagSchema>, revision: RevisionContext = { actorId: null }) => {
       const data = tagSchema.parse(payload);
-      return deps.tags.update(id, data);
+      return deps.tags.update(id, data, revision);
     },
     removeTag: (id: string) => deps.tags.softDelete(id),
     restoreTag: (id: string) => deps.tags.restore(id),
-    mergeTag: async (sourceId: string, targetId: string) => {
+    mergeTag: async (sourceId: string, targetId: string, actorId: string | null = null) => {
       if (sourceId === targetId) throw badRequest("標籤不能合併到自身");
-      return await deps.tags.merge(sourceId, targetId);
+      return await deps.tags.merge(sourceId, targetId, actorId);
     },
+    undoTagMerge: (sourceId: string) => deps.tags.undoMerge(sourceId),
   };
 }

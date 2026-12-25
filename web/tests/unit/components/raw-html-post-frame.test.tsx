@@ -93,6 +93,14 @@ it("預覽只捲動指定容器，僅轉交通過檢查的連結", () => {
   expect(current.scrollTo).toHaveBeenCalledWith({ top: 120, behavior: "smooth" });
 });
 
+it("停用導頁時忽略內容送來的導頁訊息", () => {
+  const onNavigate = vi.fn();
+  render(<RawHtmlPostFrame html="" tocItems={[]} onNavigate={onNavigate} navigationDisabled />);
+  const source = (screen.getByTitle("post-content") as HTMLIFrameElement).contentWindow;
+  fireEvent(window, new MessageEvent("message", { source, data: { type: "raw-html-frame:navigate", href: "https://example.org/" } }));
+  expect(onNavigate).not.toHaveBeenCalled();
+});
+
 it("使用者偏好減少動態時，目錄跳轉不使用平滑捲動", () => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   try {

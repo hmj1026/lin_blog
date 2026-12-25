@@ -9,7 +9,7 @@
 
 | 腳本 | 用途 |
 |------|------|
-| `deploy.sh` | 一鍵部署 / 回滾：指定 immutable image tag → `docker-compose up -d` → readiness → prisma migrate → healthcheck。必須設定 `BLOG_IMAGE_TAG`。 |
+| `deploy.sh` | 一鍵部署 / 回滾：下載指定的 immutable image → 備份資料庫 → 停止服務 → prisma migrate → 啟動新版 → healthcheck。必須設定 `BLOG_IMAGE_TAG`，並與 `backup-db.sh` 放在同一目錄。 |
 | `backup-db.sh` | PostgreSQL 每日備份（gzip + 保留輪替），含 restore 說明。**補上目前缺少的自動 DB 備份。** |
 | `start-all-services.sh` | 開機啟動（WP/n8n 下線後僅啟 lin_blog），供 `@reboot` cron。 |
 | `run-maintenance.sh` | 每 5 分鐘呼叫受保護的文章／audit／Newsletter maintenance endpoint；secret 只放 Authorization header。 |

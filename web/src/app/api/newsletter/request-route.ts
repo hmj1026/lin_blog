@@ -10,7 +10,7 @@ import {
   maskNewsletterEmail,
   type NewsletterRequestResult,
 } from "@/modules/newsletter";
-import { MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS } from "@/modules/newsletter/client";
+import { MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH, MIN_DEFERRED_RETENTION_DAYS, MAX_DEFERRED_RETENTION_DAYS, NEWSLETTER_PLACEMENTS, type NewsletterPlacement } from "@/modules/newsletter/client";
 
 const GENERIC_INVALID_MESSAGE = "輸入內容有誤，請確認後再試";
 const GENERIC_RATE_LIMIT_MESSAGE = "請求過於頻繁，請稍後再試";
@@ -21,12 +21,15 @@ const requestSchema = z.object({
   email: z.string().max(MAX_NEWSLETTER_SUBSCRIPTION_EMAIL_LENGTH),
   captchaToken: z.string().max(4096),
   retentionDays: z.number().int().min(MIN_DEFERRED_RETENTION_DAYS).max(MAX_DEFERRED_RETENTION_DAYS).optional(),
+  // 只接受固定代號；不收網址或來路
+  placement: z.enum(NEWSLETTER_PLACEMENTS).optional(),
 });
 
 type AcquisitionRequest = Readonly<{
   email: string;
   captchaToken: string;
   retentionDays?: number;
+  placement?: NewsletterPlacement;
   sourceKey: string;
   hostname?: string;
 }>;
@@ -74,6 +77,7 @@ export async function handleNewsletterAcquisitionRequest(
       email: parsed.data.email,
       captchaToken: parsed.data.captchaToken,
       ...(parsed.data.retentionDays === undefined ? {} : { retentionDays: parsed.data.retentionDays }),
+      ...(parsed.data.placement ? { placement: parsed.data.placement } : {}),
       // 原始 IP 只傳入限流器，不得寫入日誌或資料庫
       sourceKey: getRateLimitSource(request.headers),
       hostname: getNewsletterHostname(request.headers),

@@ -1,3 +1,5 @@
+import { TaxonomyTabs } from "@/components/admin/taxonomy-tabs";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { TagAdminClient } from "@/components/admin/tag-admin-client";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -14,7 +16,8 @@ export default async function AdminTagsPage() {
   const tags = await postsQueries.listAllTags();
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">標籤管理</h1>
+      <AdminPageHeader title="標籤管理" />
+      <TaxonomyTabs current="/admin/tags" permissions={session.user.permissions ?? []} />
       <TagAdminClient
         initialTags={tags.map((t) => ({
           id: t.id,
@@ -22,6 +25,7 @@ export default async function AdminTagsPage() {
           name: t.name,
           postCount: t.postCount ?? 0,
           deletedAt: t.deletedAt ? t.deletedAt.toISOString() : null,
+          mergedInto: t.mergedInto,
         }))}
       />
     </div>

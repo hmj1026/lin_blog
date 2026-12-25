@@ -1,4 +1,5 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { readJsonObject } from "@/lib/server/read-json";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { postsQueries } from "@/lib/server-queries";
@@ -6,12 +7,12 @@ import { postsUseCases } from "@/modules/posts";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
-  const categories = await postsQueries.listActiveCategories();
+  const categories = await postsQueries.listActiveCategories({ visibleOnly: true });
   return jsonOk(categories);
 }
 
 export async function POST(request: Request) {
-  const authError = await requirePermission("categories:manage");
+  const authError = await requireAdminMutation(request, "categories:manage");
   if (authError) return authError;
 
   try {

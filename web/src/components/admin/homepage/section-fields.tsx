@@ -24,7 +24,9 @@ export function SectionFields({ section, update, categories, posts }: Choices & 
       <label>標題<input aria-label={name + "標題"} maxLength={80} value={section.title} onChange={e => update({ title: e.target.value })} /></label>
       {fields.description && <label>描述<textarea rows={3} maxLength={400} value={section.description} onChange={e => update({ description: e.target.value })} /></label>}
       {fields.image && <>
-        <SectionImage name={name} value={section.image} onChange={image => update({ image })} />
+        <SectionImage name={name} value={section.image}
+          onChange={(image, change) => update(change?.sameImage ? { image } : { image, imageAlt: "" })}
+          onPick={({ src, alt }) => update({ image: src, imageAlt: alt })} />
         <label>圖片替代文字<input maxLength={120} value={section.imageAlt} onChange={e => update({ imageAlt: e.target.value })} /></label>
       </>}
       {links.map((link, index) => (
@@ -33,8 +35,8 @@ export function SectionFields({ section, update, categories, posts }: Choices & 
           <div className="grid gap-3 sm:grid-cols-2">
             <label>文字<input required={!!link.href.trim()} pattern={link.href.trim() ? ".*\\S.*" : undefined} maxLength={40} value={link.label} onChange={e => editLink(index, { label: e.target.value })} /></label>
             <label>網址<input value={link.href} onChange={e => editLink(index, { href: e.target.value })} />
-              {section.key === "latest" && <small>留空時連到文章總覽</small>}
-              {section.key === "life" && <small>留空時連到生活分類</small>}
+              {section.key === "latest" && <span className="text-xs text-base-300">留空時連到文章總覽</span>}
+              {section.key === "life" && <span className="text-xs text-base-300">留空時連到生活分類</span>}
             </label>
           </div>
         </fieldset>

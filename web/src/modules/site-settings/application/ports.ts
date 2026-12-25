@@ -1,3 +1,5 @@
+import type { RevisionContext } from "@/modules/revisions";
+
 /**
  * 站點設定完整資料結構
  */
@@ -43,6 +45,7 @@ export type SiteSettingRecord = {
   newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
+  newsletterConfirmHint: string | null;
   // Contact
   showContact: boolean;
   contactTitle: string | null;
@@ -74,5 +77,7 @@ export interface SiteSettingsRepository {
     key: string;
     create: Partial<SiteSettingRecord>;
     update: Partial<SiteSettingRecord>;
+    /** 站點設定與「關於我」存在同一筆資料，但各自保留變更紀錄。 */
+    revision: RevisionContext & { resource: "site-settings" | "about" };
   }): Promise<SiteSettingRecord>;
 }

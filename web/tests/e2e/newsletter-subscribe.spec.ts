@@ -1,7 +1,7 @@
 import { capturedNewsletterToken } from "./helpers/newsletter-mail";
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { loginAsAdmin } from "./helpers/auth";
+import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -41,6 +41,7 @@ test.describe("newsletter consent lifecycle", () => {
     const page = await context.newPage();
     await loginAsAdmin(page);
     const response = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
       data: {
         slug,
         title: "Newsletter Lifecycle E2E Host",

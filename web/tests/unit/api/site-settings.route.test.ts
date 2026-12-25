@@ -4,7 +4,9 @@ import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { requirePermission } from "@/lib/api-utils";
 import { NextResponse } from "next/server";
+import { Request } from "./helpers/same-origin-request";
 
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({
   recordAuditEventSafely: vi.fn().mockResolvedValue(true),
   changedFieldNames: (payload: unknown) =>
@@ -51,13 +53,26 @@ describe("API: /api/site-settings", () => {
   });
 
   describe("PUT", () => {
+    it.each(["newsletterTitle", "newsletterDesc", "newsletterConfirmHint"])("修改訂閱文案 %s 同樣需要訂閱設定權限", async (field) => {
+      vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
+        ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);
+      const response = await PUT(new Request("http://localhost/api/site-settings", {
+        method: "PUT", body: JSON.stringify({ [field]: "文案" }),
+      }));
+      expect(response.status).toBe(403);
+      // 同源通過，拒絕來自訂閱設定權限
+      expect((await response.json()).message).toBe("Forbidden");
+      expect(siteSettingsUseCases.updateDefault).not.toHaveBeenCalled();
+    });
+
     it("requires configure permission to change acquisition through the existing settings API", async () => {
       vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
         ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);
       const response = await PUT(new Request("http://localhost/api/site-settings", {
-        method: "PUT", headers: { origin: "http://localhost" }, body: JSON.stringify({ showNewsletter: true }),
+        method: "PUT", body: JSON.stringify({ showNewsletter: true }),
       }));
       expect(response.status).toBe(403);
+      expect((await response.json()).message).toBe("Forbidden");
       expect(siteSettingsUseCases.updateDefault).not.toHaveBeenCalled();
     });
 
@@ -76,7 +91,7 @@ describe("API: /api/site-settings", () => {
 
       expect(response.status).toBe(200);
       expect(json.data).toEqual(mockSettings);
-      expect(siteSettingsUseCases.updateDefault).toHaveBeenCalledWith(expect.objectContaining({ siteName: "Updated Blog" }));
+      expect(siteSettingsUseCases.updateDefault).toHaveBeenCalledWith(expect.objectContaining({ siteName: "Updated Blog" }), { actorId: "u1" });
     });
 
     it("returns error when unauthorized", async () => {

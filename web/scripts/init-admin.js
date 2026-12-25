@@ -28,10 +28,13 @@ async function main() {
     { key: "users:manage", name: "使用者管理" },
     { key: "roles:manage", name: "角色權限管理" },
     { key: "settings:manage", name: "站點設定" },
+    { key: "pages:draft", name: "頁面草稿" },
     { key: "subscribers:view", name: "訂閱者名單" },
   { key: "subscribers:configure", name: "訂閱服務設定" },
   { key: "subscribers:send", name: "訂閱服務寄送" },
     { key: "audit:view", name: "活動紀錄" },
+    { key: "inquiries:manage", name: "合作聯絡管理" },
+    { key: "exports:download", name: "匯出下載" },
   ];
 
   for (const p of permissions) {
@@ -75,6 +78,9 @@ async function main() {
       { roleId: editorRole.id, permissionKey: "posts:write" },
       { roleId: editorRole.id, permissionKey: "uploads:write" },
       { roleId: editorRole.id, permissionKey: "analytics:view" },
+      { roleId: editorRole.id, permissionKey: "categories:manage" },
+      { roleId: editorRole.id, permissionKey: "tags:manage" },
+      { roleId: editorRole.id, permissionKey: "pages:draft" },
     ],
     skipDuplicates: true,
   });
@@ -136,6 +142,20 @@ async function main() {
     });
   }
   console.log("✅ 預設分類已建立");
+
+  // 預設邀約類型；須與 web/prisma/default-inquiry-types.ts 及 seed_inquiry_types migration 一致。
+  // 只在完全沒有類型（含已刪除）時建立，改過代稱的預設類型不會被補回來。
+  if ((await prisma.inquiryType.count()) === 0) {
+    await prisma.inquiryType.createMany({
+      data: [
+        { slug: "project", name: "接案合作", hint: "請說明專案內容、期望時程與預算範圍。", sortOrder: 10 },
+        { slug: "lecture", name: "講課邀約", hint: "請說明主題、對象、人數、時間與地點。", sortOrder: 20 },
+        { slug: "experience", name: "日常體驗合作", hint: "請說明體驗內容、品牌與合作方式。", sortOrder: 30 },
+      ],
+      skipDuplicates: true,
+    });
+    console.log("✅ 預設邀約類型已建立");
+  }
 
   // 全域權限版本遞增，使既有 JWT 權限快取失效
   // 重跑本腳本後，已登入的管理者 session 會依版本號自動重新載入權限

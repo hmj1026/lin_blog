@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { VERSION_CONFLICT_CODE } from "@/lib/errors";
 import {
   type PostStatus,
   type CategoryOption,
@@ -20,7 +21,12 @@ import { ActionBar } from "./post-form/action-bar";
 import { AuthoringPanel } from "./post-form/authoring-panel";
 import { SettingsPanel } from "./post-form/settings-panel";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+import { SlugChangeNotice } from "@/components/admin/taxonomy-change";
+import { contentPath } from "@/lib/utils/url";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
+import { AdminDialog } from "@/components/admin/admin-dialog";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
+import type { PostVersionSnapshot } from "@/modules/posts";
 import { useStripSaveConfirmation } from "@/components/admin/use-strip-save-confirmation";
 import { type FieldError, type PostField, fieldElementId } from "./post-form/field-error";
 
@@ -29,6 +35,7 @@ type VersionDetail = {
   title: string;
   excerpt: string;
   content: string;
+  snapshot?: PostVersionSnapshot | null;
   allowRawHtml: boolean;
   showRawHtmlToc: boolean;
   editorName: string;
@@ -52,6 +59,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [excerpt, setExcerpt] = useState(initial.excerpt);
   const [content, setContent] = useState(initial.content);
   const [coverImage, setCoverImage] = useState(initial.coverImage ?? "");
+  const [coverImageAlt, setCoverImageAlt] = useState(initial.coverImageAlt ?? "");
   const [readingTime, setReadingTime] = useState(initial.readingTime ?? "");
   const [featured, setFeatured] = useState(initial.featured);
   // 文章層級的 authoring mode（單一擁有者）：allowRawHtml 由此推導，不另存分歧欄位。
@@ -69,14 +77,6 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const expectedUpdatedAtRef = useRef<string | null>(initial.updatedAt ?? null);
   const persistedStatusRef = useRef<PostStatus>(initial.status);
   const lastAutoSaveCandidateRef = useRef<string | null>(null);
-  // 意圖性整頁重載（版本還原成功／衝突重載）時設為 true，讓 beforeunload 警告放行。
-  const bypassUnloadGuardRef = useRef(false);
-
-  /** 使用者已明確同意放棄未儲存變更時的整頁重載：略過 beforeunload 攔截。 */
-  function reloadDiscardingChanges() {
-    bypassUnloadGuardRef.current = true;
-    window.location.reload();
-  }
   // 自動儲存失敗後遞增此 nonce 以強制重新觸發自動儲存 effect，讓相同內容得以重試。
   const [autoSaveRetryNonce, setAutoSaveRetryNonce] = useState(0);
   // 連續自動儲存失敗次數：僅暫時性失敗（網路中斷、5xx）重試，且達上限即暫停，避免無限重打 API。
@@ -84,6 +84,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [showRawHtmlToc, setShowRawHtmlToc] = useState(initial.showRawHtmlToc ?? false);
   const [type, setType] = useState(initial.type);
   const [status, setStatus] = useState<PostStatus>(initial.status);
+  // 訪客看過的網址（載入時或本次第一次發布）；之後改代稱時在欄位旁說明轉址
+  const [publicUrl, setPublicUrl] = useState(initial.status === "PUBLISHED" ? { slug: initial.slug, type: initial.type } : null);
   const [publishedAt, setPublishedAt] = useState(initial.publishedAt ?? "");
   const [categoryIds, setCategoryIds] = useState<string[]>(initial.categoryIds);
   const [tagIds, setTagIds] = useState<string[]>(initial.tagIds);
@@ -100,7 +102,6 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [dirty, setDirty] = useState(false);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
   // 待確認的離開目標路徑：null 表示未顯示離開確認；由返回連結或站內導覽攔截設定。
-  const [leaveTarget, setLeaveTarget] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [validationSummary, setValidationSummary] = useState<string | null>(null);
   // 手動儲存驗證失敗的欄位；每次失敗都是新物件，讓焦點能再次移過去。
@@ -112,6 +113,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
   const [versionDetailLoading, setVersionDetailLoading] = useState<string | null>(null);
   const [pendingRestoreVersion, setPendingRestoreVersion] = useState<{ id: string; title: string } | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [skippedRelations, setSkippedRelations] = useState<string[] | null>(null);
 
   // 表單快照：用來判斷自上次成功儲存以來是否有變更（dirty）
   function buildSnapshot(statusOverride: PostStatus = status) {
@@ -121,6 +123,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       excerpt,
       content,
       coverImage,
+      coverImageAlt,
       readingTime,
       featured,
       allowRawHtml,
@@ -150,6 +153,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     excerpt,
     content,
     coverImage,
+    coverImageAlt,
     readingTime,
     featured,
     authoringMode,
@@ -164,39 +168,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     ogImage,
   ]);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      // 使用者已在確認框同意放棄變更（版本還原／衝突重載）時，不再二次攔截。
-      if (bypassUnloadGuardRef.current) return;
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [dirty]);
-
-  // App Router 的 <Link> 站內導覽只做 client-side transition，不會觸發 beforeunload；
-  // 以 capture 階段攔截同站錨點點擊，改走離開確認對話框，避免未儲存內容直接遺失。
-  useEffect(() => {
-    if (!dirty) return;
-    function handleClickCapture(event: MouseEvent) {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = (event.target as HTMLElement | null)?.closest?.<HTMLAnchorElement>("a[href]");
-      if (!anchor) return;
-      const href = anchor.getAttribute("href") ?? "";
-      if (anchor.target === "_blank" || anchor.hasAttribute("download") || href.startsWith("#")) return;
-      const url = new URL(anchor.href, window.location.href);
-      // 跨站導覽會整頁卸載，由 beforeunload 警告涵蓋。
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setLeaveTarget(url.pathname + url.search + url.hash);
-    }
-    document.addEventListener("click", handleClickCapture, true);
-    return () => document.removeEventListener("click", handleClickCapture, true);
-  }, [dirty]);
+  const unsaved = useUnsavedChanges(dirty);
 
   const showRichHtmlWarning = useMemo(
     () => !allowRawHtml && detectStrippedRichHtml(content),
@@ -293,6 +265,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         excerpt: excerpt.trim(),
         content,
         coverImage: coverImage.trim() ? coverImage.trim() : null,
+        coverImageAlt: coverImageAlt.trim() || null,
         readingTime: readingTime.trim() ? readingTime.trim() : null,
         featured,
         allowRawHtml,
@@ -324,7 +297,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
 
       const json = await parseJson<unknown>(res);
       if (!isApiSuccess(res, json)) {
-        if (res.status === 409) setConflict(true);
+        // 同為 409 的還有圖片已刪除；只有版本衝突需要停止自動儲存並重新載入
+        if (!json.success && json.code === VERSION_CONFLICT_CODE) setConflict(true);
         const saveError = new Error(getApiErrorMessage(json, "儲存失敗")) as Error & { status?: number };
         saveError.status = res.status;
         throw saveError;
@@ -333,6 +307,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       const savedUpdatedAt = (json.data as { updatedAt?: string } | null)?.updatedAt;
       if (savedUpdatedAt) expectedUpdatedAtRef.current = savedUpdatedAt;
       persistedStatusRef.current = payload.status;
+      if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
       autoSaveFailureCountRef.current = 0;
       // savedSnapshotRef 記錄「實際送出並儲存的快照」；dirty 則以最新快照（含請求期間的新編輯）重算，
       // 讓請求進行中產生的變更仍保持 dirty、續發自動儲存與離開警告，不會被舊快照誤清。
@@ -379,7 +354,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     // performSave/buildSnapshot intentionally use the current render snapshot.
     // autoSaveRetryNonce 讓失敗後（表單欄位未變、saving 因批次淨值不變）仍能重新觸發此 effect 排程重試。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
+  }, [mode, postId, dirty, saving, conflict, autoSaveRetryNonce, slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, featured, authoringMode, showRawHtmlToc, type, status, publishedAt, categoryIds, tagIds, seoTitle, seoDescription, ogImage]);
 
   async function submit() {
     const success = await performSave();
@@ -491,9 +466,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
     setRestoring(true);
     try {
       const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
-      const json = await parseJson<unknown>(response);
+      const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[] }>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本還原失敗"));
-      reloadDiscardingChanges();
+      const skipped = [...(json.data?.skippedCategories ?? []), ...(json.data?.skippedTags ?? [])];
+      if (skipped.length === 0) return unsaved.reloadDiscardingChanges();
+      setPendingRestoreVersion(null);
+      setSkippedRelations(skipped);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "版本還原失敗");
       setRestoring(false);
@@ -523,19 +501,20 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
         message={message}
         saving={saving}
         onSubmit={submit}
-        onBackClick={dirty ? () => setLeaveTarget("/admin/posts") : undefined}
+        onBackClick={dirty ? () => unsaved.requestLeave("/admin/posts") : undefined}
       />
 
-      {validationSummary ? <div role="alert" tabIndex={-1} className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{validationSummary}</div> : null}
+      {validationSummary ? <div role="alert" tabIndex={-1} className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">{validationSummary}</div> : null}
       {conflict ? (
-        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+        <div role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">
           <p>偵測到版本衝突；自動儲存已停止，請重新載入最新版本後比較本機內容。</p>
-          <Button type="button" size="sm" className="mt-2" onClick={reloadDiscardingChanges}>重新載入最新版本</Button>
+          <Button type="button" size="sm" className="mt-2" onClick={unsaved.reloadDiscardingChanges}>重新載入最新版本</Button>
         </div>
       ) : null}
       {mode === "edit" ? (
-        <div className="rounded-xl border border-line bg-white p-3">
+        <div className="rounded-lg border border-line bg-surface p-3">
           <Button type="button" size="sm" variant="secondary" onClick={toggleVersions} disabled={versionsLoading}>{versionsLoading ? "載入版本中..." : "版本歷史"}</Button>
+          {versions?.length === 0 ? <p className="mt-3 text-sm text-base-300">目前沒有版本紀錄</p> : null}
           {versions ? (
             <ul className="mt-3 space-y-2 text-sm">
               {versions.map((version) => (
@@ -553,6 +532,13 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
                   {versionDetail?.id === version.id ? (
                     <div className="mt-2 space-y-1 text-xs text-base-300">
                       <p>Raw HTML：{versionDetail.allowRawHtml ? "啟用" : "停用"} · TOC：{versionDetail.showRawHtmlToc ? "顯示" : "隱藏"}</p>
+                      {versionDetail.snapshot ? (
+                        <p>
+                          網址代稱：{versionDetail.snapshot.slug}（還原時不變更）· 封面：{versionDetail.snapshot.coverImage || "無"} · 封面替代文字：{versionDetail.snapshot.coverImageAlt || "無"} · 閱讀時間：{versionDetail.snapshot.readingTime || "無"} · 精選：{versionDetail.snapshot.featured ? "是" : "否"}
+                          {" · "}SEO 標題：{versionDetail.snapshot.seoTitle || "無"} · SEO 說明：{versionDetail.snapshot.seoDescription || "無"} · 分享圖片：{versionDetail.snapshot.ogImage || "無"}
+                          {" · "}分類：{versionDetail.snapshot.categories.map(({ name }) => name).join("、") || "無"} · 標籤：{versionDetail.snapshot.tags.map(({ name }) => name).join("、") || "無"}
+                        </p>
+                      ) : <p>此版本沒有保存封面、閱讀時間、精選、SEO、分類與標籤，還原時維持目前內容。</p>}
                       <p className="text-primary">{versionDetail.excerpt}</p>
                       <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-base-100 p-2">{versionDetail.content}</pre>
                     </div>
@@ -568,7 +554,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       {showSavePrompt && (
         <div
           data-testid="save-first-prompt"
-          className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800"
+          className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning"
         >
           <p>表單有尚未儲存的變更，預覽只會顯示最近一次成功儲存的內容。</p>
           <div className="mt-2 flex gap-2">
@@ -608,6 +594,11 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           onShowRawHtmlTocChange={setShowRawHtmlToc}
           showRichHtmlWarning={showRichHtmlWarning}
           fieldError={fieldError}
+          slugNotice={publicUrl && status === "PUBLISHED" && slug.trim() && slug.trim() !== publicUrl.slug ? (
+            <p role="status" data-testid="slug-change-notice" className="text-sm text-primary">
+              <SlugChangeNotice from={contentPath(publicUrl.slug, publicUrl.type)} to={contentPath(slug.trim(), type)} />
+            </p>
+          ) : null}
         />
         <SettingsPanel
           type={type}
@@ -622,6 +613,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
           coverImage={coverImage}
           onCoverChange={setCoverImage}
           onCoverError={setMessage}
+          coverImageAlt={coverImageAlt}
+          onCoverImageAltChange={setCoverImageAlt}
           readingTime={readingTime}
           onReadingTimeChange={setReadingTime}
           featured={featured}
@@ -648,8 +641,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags }: Props
       {/* 預覽 Modal */}
       {previewOpen && <PreviewModal slug={slug} onClose={() => setPreviewOpen(false)} />}
       {stripConfirmation.dialog}
-      <ConfirmationDialog open={leaveTarget !== null} title="尚有未儲存變更" description="離開後可能遺失尚未安全保存的內容。" confirmLabel="仍要離開" onConfirm={() => { const target = leaveTarget; setLeaveTarget(null); if (target) router.push(target as Parameters<typeof router.push>[0]); }} onCancel={() => setLeaveTarget(null)} />
-      <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失。` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
+      {unsaved.dialog}
+      <AdminDialog open={skippedRelations !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
+        actions={<div className="mt-6 flex justify-end"><Button type="button" onClick={unsaved.reloadDiscardingChanges}>重新載入文章</Button></div>}>
+        <p className="mt-2 text-sm">以下分類或標籤已刪除，沒有還原：{skippedRelations?.join("、")}。如需使用，請先從垃圾桶復原。</p>
+      </AdminDialog>
+      <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失；還原前已儲存的內容會另存一個版本。網址與發布狀態不變，已刪除的分類與標籤會略過。` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
     </div>
   );
 }

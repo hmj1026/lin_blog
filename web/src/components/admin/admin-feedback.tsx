@@ -18,13 +18,13 @@ export function AdminFeedback({ tone, message, onRetry, retryLabel = "重試", r
       aria-live={isError ? "assertive" : "polite"}
       className={`rounded-xl border p-4 text-sm ${
         isError
-          ? "border-red-300 bg-red-50 text-red-800"
+          ? "border-danger-line bg-danger-soft text-danger"
           : tone === "success"
-            ? "border-green-300 bg-green-50 text-green-800"
+            ? "border-success-line bg-success-soft text-success"
             : "border-line bg-base-50 text-primary"
       }`}
     >
-      <p>{message}</p>
+      <p className="whitespace-pre-line">{message}</p>
       {onRetry ? (
         <Button type="button" size="sm" variant="secondary" className="mt-3" disabled={retryDisabled} onClick={onRetry}>
           {retryLabel}

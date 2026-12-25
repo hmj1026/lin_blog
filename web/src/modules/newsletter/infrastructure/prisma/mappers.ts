@@ -7,6 +7,7 @@ import type {
   NewsletterSubscriptionRecord,
 } from "../../application/ports";
 import type { NewsletterSubscriptionStatus } from "../../domain";
+import { isNewsletterPlacement } from "../../domain/placement";
 
 /** Prisma read path 使用的完整 NewsletterSubscription aggregate 欄位白名單。 */
 export const newsletterSubscriptionRecordSelect = {
@@ -23,6 +24,7 @@ export const newsletterSubscriptionRecordSelect = {
   requestFirstAcceptedAt: true,
   requestInitialDeliveryId: true,
   retentionHeld: true,
+  subscribePlacement: true,
   confirmedAt: true,
   lastUnsubscribedAt: true,
   consentNoticeVersion: true,
@@ -53,6 +55,7 @@ type NewsletterSubscriptionRow = {
   requestFirstAcceptedAt?: Date | null;
   requestInitialDeliveryId?: string | null;
   retentionHeld?: boolean;
+  subscribePlacement?: string | null;
   confirmedAt: Date | null;
   lastUnsubscribedAt: Date | null;
   consentNoticeVersion: string;
@@ -117,6 +120,7 @@ export function toNewsletterSubscriptionRecord(row: NewsletterSubscriptionRow): 
     id: row.id,
     request: toSubscriptionRequest(row),
     retentionHeld: row.retentionHeld ?? false,
+    ...(isNewsletterPlacement(row.subscribePlacement) ? { placement: row.subscribePlacement } : {}),
     name: row.name,
     email: row.email,
     status: row.status,
@@ -153,6 +157,8 @@ export function toNewsletterSubscriptionPersistenceData(record: NewsletterSubscr
     requestFirstAcceptedAt: record.request?.firstAcceptedAt ?? null,
     requestInitialDeliveryId: record.request?.initialDeliveryId ?? null,
     retentionHeld: record.retentionHeld ?? false,
+    // 未帶位置的 record（改版前的資料）不改動欄位
+    ...(record.placement === undefined ? {} : { subscribePlacement: record.placement }),
     name: record.name,
     email: record.email,
     status: record.status,

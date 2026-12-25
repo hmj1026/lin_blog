@@ -24,8 +24,10 @@
 4. 公開內容異動後，route handler 呼叫 `revalidatePublicContent()`（`revalidatePath("/", "layout")`），
    整站公開頁一起失效。草稿改草稿不失效。失效失敗只記錄，不改變 API 回應。
 5. 快取路由讀取失敗一律拋錯，不回退成預設內容。探索清單與訂閱表單維持原有的失敗隔離。
-6. `/about`、`/privacy`、`/newsletter/*`、`/blog`、`/search`、`/sitemap.xml` 維持動態。
+6. `/about`、`/contact`、`/privacy`、`/newsletter/*`、`/blog`、`/life`、`/search`、`/sitemap.xml` 維持動態。
 7. 文章頁僅在草稿預覽模式下讀取 session 並逐次確認 `posts:write`，未登入或撤權時依一般訪客規則顯示。
+8. 舊代稱的 301 轉址由 `proxy.ts` 負責（頁面的 `permanentRedirect` 只能回 308）。轉址回應標示 `no-store`，
+   對照表存在行程記憶體，最長 60 秒更新，代稱或公開狀態異動後同一行程立即失效；不轉址的請求仍由 ISR 快取回應。
 
 ## Consequences
 

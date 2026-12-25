@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import LoginPage from "@/app/login/page";
@@ -11,7 +11,7 @@ import FrontendLayout from "@/app/(frontend)/layout";
 import AdminLayout from "@/app/(admin)/layout";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { UserAdminClient } from "@/components/admin/user-admin-client";
-import { NavbarClient } from "@/components/navbar-client";
+import { NavbarClient } from "@/components/layouts/classic/navbar-client";
 import { Toc } from "@/components/toc";
 
 vi.mock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "test-site-key" } }));
@@ -34,12 +34,16 @@ vi.mock("@/lib/rbac", () => ({ sessionHasPermission: (_: unknown, key: string) =
 vi.mock("@/lib/admin-navigation", () => ({ buildAdminNavigation: () => [] }));
 vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
 vi.mock("@/components/admin/sidebar", () => ({ AdminSidebar: () => <button>側欄</button> }));
-vi.mock("@/components/navbar", () => ({ Navbar: () => <button>導覽</button> }));
-vi.mock("@/components/footer", () => ({ Footer: () => null }));
-vi.mock("@/components/editorial/header", () => ({ EditorialHeader: () => null }));
-vi.mock("@/components/editorial/footer", () => ({ EditorialFooter: () => null }));
+vi.mock("@/components/layouts/classic/navbar", () => ({ Navbar: () => <button>導覽</button> }));
+vi.mock("@/components/layouts/classic/footer", () => ({ Footer: () => null }));
+vi.mock("@/components/layouts/editorial/header", () => ({ EditorialHeader: () => null }));
+vi.mock("@/components/layouts/editorial/footer", () => ({ EditorialFooter: () => null }));
 
-afterEach(() => vi.unstubAllGlobals());
+// 先卸載再移除模擬物件：目錄可能還有未執行的 effect，會用到 IntersectionObserver。
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 it("登入使用帳號與目前密碼的自動填入提示", () => {
   const { container } = render(<LoginPage />);
@@ -48,7 +52,7 @@ it("登入使用帳號與目前密碼的自動填入提示", () => {
 });
 
 it("電子報訂閱允許填入信箱", () => {
-  const { container } = render(<NewsletterForm siteName="晴天" />);
+  const { container } = render(<NewsletterForm placement="HOME" siteName="晴天" />);
   expect(container.querySelector('[type="email"]')).toHaveAttribute("autocomplete", "email");
 });
 
@@ -58,7 +62,7 @@ it("新增與編輯他人帳號都停用個資填入並提示建立新密碼", (
     id: "2", email: "a@example.com", name: "甲", roleId: role.id,
     roleKey: role.key, roleName: role.name, deletedAt: null,
   }]} />);
-  fireEvent.click(screen.getByRole("button", { name: "編輯使用者" }));
+  fireEvent.click(screen.getByRole("button", { name: /^編輯使用者/ }));
   for (const label of ["新使用者 Email", "新使用者名稱", "使用者 Email", "使用者名稱"]) {
     expect(screen.getByLabelText(label)).toHaveAttribute("autocomplete", "off");
   }

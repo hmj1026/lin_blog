@@ -1,60 +1,81 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAdminNavigation } from "@/lib/admin-navigation";
+import { buildAdminNavigation, inquiryTabs, taxonomyTabs } from "@/lib/admin-navigation";
+
+const ALL = [
+  "admin:access", "posts:write", "categories:manage", "tags:manage", "uploads:write", "settings:manage",
+  "subscribers:view", "analytics:view", "users:manage", "roles:manage", "audit:view",
+];
+const build = (permissions: string[], options: { showAbout?: boolean } = {}) =>
+  buildAdminNavigation({ permissions, showAbout: false, ...options });
+const hrefs = (permissions: string[]) => build(permissions).flatMap((group) => group.items).map((item) => item.href);
 
 describe("buildAdminNavigation", () => {
-  it("groups editor destinations and includes media plus import/export", () => {
-    const groups = buildAdminNavigation({
-      permissions: ["admin:access", "posts:write", "categories:manage", "tags:manage", "uploads:write"],
-      showAbout: false,
-    });
-    const items = groups.flatMap((group) => group.items);
-
-    expect(groups.map((group) => group.label)).toEqual(["總覽", "內容管理", "內容資源"]);
-    expect(items.map((item) => item.href)).toEqual(
-      expect.arrayContaining(["/admin/posts", "/admin/media", "/admin/import-export"])
-    );
-    expect(items.map((item) => item.href)).not.toContain("/admin/users");
-  });
-
-  it("keeps an analytics-only session inside its permission boundary", () => {
-    const groups = buildAdminNavigation({
-      permissions: ["admin:access", "analytics:view"],
-      showAbout: false,
-    });
-
-    expect(groups.flatMap((group) => group.items).map((item) => item.href)).toEqual([
-      "/admin",
-      "/admin/analytics/posts",
+  it("管理者看到兩組選單，順序依業主規格", () => {
+    expect(build(ALL).map((group) => [group.label, group.items.map((item) => item.label)])).toEqual([
+      ["工作台", ["儀表板", "文章", "分類與標籤", "媒體庫", "關於我", "合作聯絡", "電子報", "外觀與首頁", "站點設定"]],
+      ["系統管理", ["使用者", "角色權限", "活動紀錄"]],
     ]);
   });
 
-  it("keeps About management visible and reports its separate frontend state", () => {
-    const groups = buildAdminNavigation({
-      permissions: ["admin:access", "settings:manage"],
-      showAbout: false,
-    });
-    const about = groups.flatMap((group) => group.items).find((item) => item.href === "/admin/about");
+  it("編輯者看不到系統管理", () => {
+    const groups = build(["admin:access", "posts:write", "categories:manage", "tags:manage", "uploads:write"]);
+    expect(groups.map((group) => group.label)).toEqual(["工作台"]);
+    expect(groups[0].items.map((item) => item.href)).toEqual([
+      "/admin", "/admin/posts", "/admin/categories", "/admin/media",
+    ]);
+  });
 
-    expect(about).toEqual({
-      href: "/admin/about",
-      label: "關於我",
-      statusLabel: "前台未啟用",
-    });
+  it("匯入匯出與文章統計由文章項目涵蓋，不另列選單", () => {
+    expect(hrefs(ALL)).not.toContain("/admin/import-export");
+    expect(hrefs(ALL)).not.toContain("/admin/analytics/posts");
+    expect(build(ALL)[0].items.find((item) => item.href === "/admin/posts")?.activePaths)
+      .toEqual(["/admin/posts", "/admin/import-export", "/admin/analytics"]);
+  });
+
+  it("只有統計權限時只顯示儀表板，由儀表板進入統計", () => {
+    expect(hrefs(["admin:access", "analytics:view"])).toEqual(["/admin"]);
+  });
+
+  it("分類與標籤連到第一個有權限的頁面", () => {
+    expect(hrefs(["categories:manage", "tags:manage"])).toEqual(["/admin/categories"]);
+    expect(hrefs(["tags:manage"])).toEqual(["/admin/tags"]);
+  });
+
+  it("關於我未公開時仍顯示並標示狀態", () => {
+    expect(build(["pages:draft"])[0].items.map((item) => item.href)).toEqual(["/admin/about", "/admin/appearance"]);
+    const about = build(["settings:manage"])[0].items.find((item) => item.href === "/admin/about");
+    expect(about).toMatchObject({ label: "關於我", statusLabel: "前台未啟用" });
+  });
+
+  it.each([
+    [["settings:manage", "inquiries:manage"], "/admin/inquiries"],
+    [["inquiries:manage"], "/admin/inquiries"],
+    [["settings:manage"], "/admin/collaboration"],
+  ])("合作聯絡是緊接關於我（或媒體庫）的單一入口，%j 連到 %s", (permissions, href) => {
+    const items = build(permissions)[0].items;
+    const entries = items.filter((item) => item.label === "合作聯絡" || item.label === "合作邀約");
+
+    expect(entries).toEqual([{ href, label: "合作聯絡", activePaths: ["/admin/inquiries", "/admin/collaboration"] }]);
+  });
+
+  it("沒有任一權限時不顯示合作聯絡", () => {
+    expect(build(["admin:access", "pages:draft", "exports:download"])[0].items.map((item) => item.label)).not.toContain("合作聯絡");
+  });
+
+  it("分頁只列出有權限的部分", () => {
+    expect(inquiryTabs(["inquiries:manage"]).map((tab) => tab.href)).toEqual(["/admin/inquiries"]);
+    expect(inquiryTabs(["settings:manage"]).map((tab) => tab.label)).toEqual(["表單設定", "邀約類型", "合作邀約頁面"]);
+    expect(inquiryTabs(["inquiries:manage", "settings:manage"])).toHaveLength(4);
   });
 
   it("只在具 audit:view 時顯示活動紀錄入口", () => {
-    const withoutAudit = buildAdminNavigation({ permissions: ["admin:access", "users:manage"], showAbout: false });
-    const withAudit = buildAdminNavigation({ permissions: ["admin:access", "audit:view"], showAbout: false });
-    expect(withoutAudit.flatMap((group) => group.items).map((item) => item.href)).not.toContain("/admin/audit");
-    expect(withAudit.flatMap((group) => group.items).map((item) => item.href)).toContain("/admin/audit");
+    expect(hrefs(["admin:access", "users:manage"])).not.toContain("/admin/audit");
+    expect(hrefs(["admin:access", "audit:view"])).toContain("/admin/audit");
   });
 });
 
-it.each([true, false])("合作邀約緊接關於我並獨立顯示發布狀態 %s", (showCollaboration) => {
-  const groups = buildAdminNavigation({ permissions: ["settings:manage"], showAbout: !showCollaboration, showCollaboration });
-  const items = groups.find(group => group.label === "內容管理")!.items;
-  expect(items[items.findIndex(item => item.href === "/admin/about") + 1]).toEqual({
-    href: "/admin/collaboration", label: "合作邀約", statusLabel: showCollaboration ? "前台已啟用" : "前台未啟用",
-  });
+it("頁籤只列出有權限的分類或標籤頁", () => {
+  expect(taxonomyTabs(["categories:manage", "tags:manage"]).map((tab) => tab.label)).toEqual(["分類", "標籤"]);
+  expect(taxonomyTabs(["tags:manage"]).map((tab) => tab.href)).toEqual(["/admin/tags"]);
 });

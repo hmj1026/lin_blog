@@ -11,11 +11,19 @@ function mapVisibilityFromPrisma(value: PrismaUploadVisibility): UploadVisibilit
   return value === PrismaUploadVisibility.PRIVATE ? "PRIVATE" : "PUBLIC";
 }
 
-function buildListWhere(params: { search?: string; type?: string }) {
+/** Prisma 的 contains 不會跳脫 LIKE 萬用字元。 */
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
+function buildListWhere(params: { search?: string; type?: string; deleted?: boolean; missingAlt?: boolean }) {
+  const contains = params.search && { contains: escapeLike(params.search), mode: "insensitive" as const };
   return {
-    deletedAt: null,
-    ...(params.search ? { originalName: { contains: params.search, mode: "insensitive" as const } } : {}),
-    ...(params.type ? { mimeType: { startsWith: params.type } } : {}),
+    deletedAt: params.deleted ? { not: null } : null,
+    AND: [
+      contains ? { OR: [{ originalName: contains }, { altText: contains }] } : {},
+      // 只有圖片需要替代文字
+      params.missingAlt ? { mimeType: { startsWith: "image/" }, OR: [{ altText: null }, { altText: "" }] } : {},
+      params.type ? { mimeType: { startsWith: params.type } } : {},
+    ],
   };
 }
 
@@ -29,6 +37,8 @@ function mapUpload(u: Awaited<ReturnType<typeof prisma.upload.findMany>>[number]
     visibility: mapVisibilityFromPrisma(u.visibility),
     deletedAt: u.deletedAt,
     createdAt: u.createdAt,
+    altText: u.altText,
+    caption: u.caption,
   };
 }
 
@@ -53,17 +63,12 @@ export const uploadRepositoryPrisma: UploadRepository = {
 
   async getById(id) {
     const upload = await prisma.upload.findUnique({ where: { id } });
-    if (!upload) return null;
-    return {
-      id: upload.id,
-      originalName: upload.originalName,
-      storageKey: upload.storageKey,
-      mimeType: upload.mimeType,
-      size: upload.size,
-      visibility: mapVisibilityFromPrisma(upload.visibility),
-      deletedAt: upload.deletedAt,
-      createdAt: upload.createdAt,
-    };
+    return upload && mapUpload(upload);
+  },
+
+  async updateMetadata(id, data) {
+    const { count } = await prisma.upload.updateMany({ where: { id, deletedAt: null }, data });
+    return count > 0;
   },
 
   async create(data) {
@@ -81,5 +86,9 @@ export const uploadRepositoryPrisma: UploadRepository = {
 
   async softDelete(id) {
     return prisma.upload.update({ where: { id }, data: { deletedAt: new Date() }, select: { id: true } });
+  },
+
+  async restore(id) {
+    return prisma.upload.update({ where: { id }, data: { deletedAt: null }, select: { id: true } });
   },
 };

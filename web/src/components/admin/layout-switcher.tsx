@@ -4,14 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
+import { StatusBadge } from "@/components/admin/status-badge";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
-import { SITE_LAYOUT_LABELS, SITE_LAYOUTS, type SiteLayout } from "@/modules/site-appearance/client";
-
-const DESCRIPTIONS: Record<SiteLayout, string> = {
-  CLASSIC: "原有的首頁、導覽與頁尾。",
-  EDITORIAL: "以留白與大小圖文交錯呈現的首頁，區塊可調整。",
-};
+import { SITE_LAYOUT_REGISTRY, SITE_LAYOUTS, type SiteLayout } from "@/modules/site-appearance/client";
 
 /** 版型的預覽、啟用與切回。 */
 export function LayoutSwitcher({ activeLayout }: { activeLayout: SiteLayout }) {
@@ -23,7 +19,7 @@ export function LayoutSwitcher({ activeLayout }: { activeLayout: SiteLayout }) {
 
   /** 啟用確認對話框中的版型；失敗時維持原版型。 */
   async function activate(layout: SiteLayout) {
-    const label = SITE_LAYOUT_LABELS[layout];
+    const { label } = SITE_LAYOUT_REGISTRY[layout];
     setSaving(true);
     setFeedback(null);
     try {
@@ -44,20 +40,20 @@ export function LayoutSwitcher({ activeLayout }: { activeLayout: SiteLayout }) {
   }
 
   return (
-    <section aria-labelledby="layout-heading" className="space-y-4 rounded-2xl border border-line bg-white p-5">
+    <section aria-labelledby="layout-heading" className="space-y-4 admin-card p-5">
       <h2 id="layout-heading" className="text-lg font-semibold text-primary">版型</h2>
       <ul className="grid gap-4 md:grid-cols-2">
         {SITE_LAYOUTS.map((layout) => {
-          const label = SITE_LAYOUT_LABELS[layout];
+          const { label, description } = SITE_LAYOUT_REGISTRY[layout];
           const isActive = layout === active;
           return (
             <li key={layout} className="flex flex-col gap-4 rounded-xl border border-line p-4">
               <div className="flex-1 space-y-1">
                 <h3 className="font-semibold text-primary">
                   {label}
-                  {isActive && <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">使用中</span>}
+                  {isActive && <span className="ml-2"><StatusBadge tone="success">使用中</StatusBadge></span>}
                 </h3>
-                <p className="text-sm text-base-300">{DESCRIPTIONS[layout]}</p>
+                <p className="text-sm text-base-300">{description}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <form method="post" action="/api/preview/layout" target="_blank">
@@ -79,7 +75,7 @@ export function LayoutSwitcher({ activeLayout }: { activeLayout: SiteLayout }) {
       <ConfirmationDialog
         open={pending !== null}
         title="啟用版型"
-        description={pending ? `啟用「${SITE_LAYOUT_LABELS[pending]}」後，所有訪客會立即看到。之後可以隨時切回。` : ""}
+        description={pending ? `啟用「${SITE_LAYOUT_REGISTRY[pending].label}」後，所有訪客會立即看到。之後可以隨時切回。` : ""}
         confirmLabel="確認啟用"
         pending={saving}
         onConfirm={() => pending && activate(pending)}

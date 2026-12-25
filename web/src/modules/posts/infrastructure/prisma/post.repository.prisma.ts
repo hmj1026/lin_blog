@@ -1,4 +1,4 @@
-import type { PostType } from "../../domain";
+import type { CategoryPurpose, PostType } from "../../domain";
 import { PostStatus, type Prisma } from "@prisma/client";
 import type { PostRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
@@ -7,6 +7,8 @@ import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { loadPage } from "@/lib/pagination-utils";
 import { mapPostTypeFromPrisma, mapPostTypeToPrisma, mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
+import { changingSlugs, claimSlug, recordSlugChange } from "./slug-history";
+import { lockPosts } from "./taxonomy-merge";
 
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
 class VersionConflictError extends Error {}
@@ -19,6 +21,7 @@ function toScalarUpdateData(data: {
   excerpt: string;
   content: string;
   coverImage?: string | null;
+  coverImageAlt?: string | null;
   readingTime?: string | null;
   featured?: boolean;
   allowRawHtml?: boolean;
@@ -37,6 +40,7 @@ function toScalarUpdateData(data: {
     excerpt: data.excerpt,
     content: data.content,
     coverImage: data.coverImage,
+    coverImageAlt: data.coverImageAlt,
     readingTime: data.readingTime,
     featured: data.featured ?? false,
     allowRawHtml: data.allowRawHtml ?? false,
@@ -96,6 +100,7 @@ const postListItemSelect = {
   title: true,
   excerpt: true,
   coverImage: true,
+  coverImageAlt: true,
   readingTime: true,
   featured: true,
   allowRawHtml: true,
@@ -128,16 +133,22 @@ function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postList
   };
 }
 
+/** 生活文章是屬於任一生活分類的文章；專業是其餘全部，含未分類。 */
+export function purposeWhere(purpose?: CategoryPurpose): Prisma.PostWhereInput {
+  const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
+  if (purpose === "LIFE") return { categories: life };
+  if (purpose === "PROFESSIONAL") return { NOT: { categories: life } };
+  return {};
+}
+
 export const postRepositoryPrisma: PostRepository = {
   async listPublished(params) {
-    const life = { some: { purpose: "LIFE" as const, deletedAt: null } };
     const posts = await prisma.post.findMany({
       where: {
         id: params?.ids && { in: params.ids },
         AND: [
           params?.categoryIds?.length ? { categories: { some: { id: { in: params.categoryIds }, deletedAt: null } } } : {},
-          params?.purpose === "LIFE" ? { categories: life } : {},
-          params?.purpose === "PROFESSIONAL" ? { NOT: { categories: life } } : {},
+          purposeWhere(params?.purpose),
         ],
         featured: params?.featured ?? undefined,
         ...publicPostWhere(new Date()),
@@ -162,6 +173,7 @@ export const postRepositoryPrisma: PostRepository = {
 
     const where = {
       ...publicPostWhere(new Date(), params.type),
+      AND: [purposeWhere(params.purpose)],
       categories: categorySlug ? { some: { slug: categorySlug } } : undefined,
       tags: tag
         ? {
@@ -289,17 +301,18 @@ export const postRepositoryPrisma: PostRepository = {
   },
   async create(data) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    return prisma.$transaction(async (tx) => {
+    return changingSlugs(async (tx) => {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
-      return tx.post.create({
+      const created = await tx.post.create({
         data: {
           slug: data.slug,
           title: data.title,
           excerpt: data.excerpt,
           content: data.content,
           coverImage: data.coverImage,
+          coverImageAlt: data.coverImageAlt,
           readingTime: data.readingTime,
           featured: data.featured ?? false,
           allowRawHtml: data.allowRawHtml ?? false,
@@ -316,27 +329,35 @@ export const postRepositoryPrisma: PostRepository = {
         },
         select: { id: true },
       });
+      // 寫入後才清除：同時改名的交易提交前，唯一索引讓新建在此等候，之後看得到它留下的舊紀錄
+      await claimSlug(tx, "POST", data.slug);
+      return created;
     });
   },
   async update(id, data) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    return prisma.$transaction(async (tx) => {
+    return changingSlugs(async (tx) => {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
+      // 先鎖住文章：避免同時改名時漏記舊代稱；寫入關聯後才加鎖會互相死結
+      await lockPosts(tx, [id]);
       await replaceTaxonomy(tx, id, data);
-      return tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
+      const before = await tx.post.findUnique({ where: { id }, select: { slug: true } });
+      const updated = await tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
+      await recordSlugChange(tx, "POST", id, before?.slug, data.slug);
+      return updated;
     });
   },
   async updateWithVersion({ id, expectedUpdatedAt, version, update }) {
     try {
       let nextUpdatedAt: Date | null = null;
-      await prisma.$transaction(async (tx) => {
+      await changingSlugs(async (tx) => {
         // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
         await lockMediaReferencesShared(tx);
         // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
         await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
-        const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+        const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true } });
         if (!existing) throw new PostNotFoundError();
 
         // 1) 先在同一 transaction 內快照當前版本
@@ -348,6 +369,7 @@ export const postRepositoryPrisma: PostRepository = {
             content: version.content,
             allowRawHtml: version.allowRawHtml ?? false,
             showRawHtmlToc: version.showRawHtmlToc ?? false,
+            snapshot: version.snapshot,
             editorId: version.editorId ?? null,
           },
         });
@@ -361,6 +383,7 @@ export const postRepositoryPrisma: PostRepository = {
 
         // 3) 關聯欄位（updateMany 不支援），在樂觀鎖確認後於同一 transaction 內寫入
         await replaceTaxonomy(tx, id, update);
+        await recordSlugChange(tx, "POST", id, existing.slug, update.slug);
 
         const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
         nextUpdatedAt = row?.updatedAt ?? null;
@@ -444,6 +467,7 @@ export const postRepositoryPrisma: PostRepository = {
       excerpt: p.excerpt,
       content: p.content,
       coverImage: p.coverImage,
+      coverImageAlt: p.coverImageAlt,
       readingTime: p.readingTime,
       featured: p.featured,
       allowRawHtml: p.allowRawHtml,

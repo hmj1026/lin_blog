@@ -16,6 +16,8 @@ model User {
   roleId       String
   posts        Post[]
   postVersions PostVersion[]
+  /// 早於此時間的登入一律失效；帳號復原時更新，避免停用前的登入恢復
+  sessionsValidFrom DateTime?
   deletedAt    DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
@@ -77,6 +79,57 @@ model AuditEvent {
   @@index([action])
 }
 
+// 後台設定與資料的變更紀錄：保存「變更前」的內容，每個項目最多 50 筆。
+// id 遞增即先後順序；createdAt 是交易開始時間，同時儲存時不能用來排序。
+model ContentRevision {
+  id           Int                 @id @default(autoincrement())
+  resourceType String
+  resourceId   String
+  kind         ContentRevisionKind
+  snapshot     Json
+  actorId      String?
+  createdAt    DateTime            @default(now())
+
+  @@index([resourceType, resourceId, id])
+}
+
+// 尚未發布的首頁設定與關於我；公開查詢只讀原本的資料表，不會讀到這裡
+model PageDraft {
+  page         String   @id
+  content      Json
+  // 每次儲存都取序列的下一個值：捨棄後重建也不會與舊分頁持有的修訂號相同
+  revision     Int      @default(autoincrement())
+  // 建立草稿時公開內容的版本（最新一筆 ContentRevision 的 id，沒有紀錄時為 0）
+  baseRevision Int
+  // 內容來自還原舊版本；發布時的紀錄標為「還原前」
+  restored     Boolean  @default(false)
+  editorId     String?
+  updatedAt    DateTime @updatedAt
+}
+
+enum ContentRevisionKind {
+  UPDATE
+  RESTORE
+  MERGE
+}
+
+// 舊代稱屬於哪個項目；目的網址在查詢時依項目目前的代稱組成，連續改名仍只轉一次。
+model SlugHistory {
+  resourceType SlugResource
+  slug         String
+  resourceId   String
+  createdAt    DateTime     @default(now())
+
+  @@id([resourceType, slug])
+  @@index([resourceType, resourceId])
+}
+
+enum SlugResource {
+  POST
+  CATEGORY
+  TAG
+}
+
 model Post {
   id             String         @id @default(cuid())
   slug           String         @unique
@@ -84,6 +137,8 @@ model Post {
   excerpt        String
   content        String
   coverImage     String?
+  /// 留空時前台以標題作為封面替代文字
+  coverImageAlt  String?
   readingTime    String?
   featured       Boolean        @default(false)
   allowRawHtml   Boolean        @default(false)
@@ -120,6 +175,8 @@ model PostVersion {
   content   String
   allowRawHtml Boolean @default(false)
   showRawHtmlToc Boolean @default(false)
+  // 封面、SEO、分類等欄位；此欄位加入前建立的版本為 null
+  snapshot  Json?
   editor    User?    @relation(fields: [editorId], references: [id])
   editorId  String?
   createdAt DateTime @default(now())
@@ -147,6 +204,7 @@ model Category {
 enum CategoryPurpose {
   PROFESSIONAL
   LIFE
+  HIDDEN
 }
 
 enum SiteLayout {
@@ -157,6 +215,9 @@ enum SiteLayout {
 // 與 SiteSetting 分開：GET /api/site-settings 是公開的，未啟用的版型不可外洩
 model SiteAppearance {
   key       String     @id
+  // 啟用的版型代號，內建清單見 site-appearance/domain
+  layoutKey String     @default("CLASSIC")
+  // 僅供退版：與 layoutKey 同步寫入，不讀取；無法表示的版型寫成 CLASSIC
   layout    SiteLayout @default(CLASSIC)
   // 編輯風首頁區塊與導覽；null 表示使用預設，格式見 site-appearance/domain/homepage.ts
   homeSections Json?
@@ -208,10 +269,17 @@ model SiteSetting {
   newsletterBackfillDailyLimit Int @default(60)
   newsletterTitle   String?
   newsletterDesc    String?
+  /// 寄信可用時，送出訂閱申請後附加的確認信提示
+  newsletterConfirmHint String?
   // 聯絡我頁面
   showContact       Boolean  @default(false)
   contactTitle      String?
   contactDesc       String?
+  // 合作聯絡表單。通知信箱不公開：不可加進 SiteSettingRecord
+  showContactForm       Boolean @default(false)
+  contactSuccessMessage String?
+  inquiryNotifyEnabled  Boolean @default(false)
+  inquiryNotifyEmail    String?
   // Social Platforms
   showFacebook      Boolean  @default(false)
   facebookUrl       String?
@@ -246,6 +314,9 @@ model Tag {
 model Upload {
   id           String           @id @default(cuid())
   originalName String
+  /// 選用圖片時複製到各欄位，之後修改不影響已使用處
+  altText      String?
+  caption      String?
   storageKey   String           @unique
   mimeType     String
   size         Int
@@ -290,6 +361,8 @@ model NewsletterSubscription {
   confirmedAt                     DateTime?
   lastUnsubscribedAt              DateTime?
   consentNoticeVersion            String           @default("2026-09-05-v1")
+  /// 本輪申請的表單位置；改版前的資料沒有值
+  subscribePlacement              String?
   requestId                       String?
   requestSource                   String?
   requestNoticeVersion            String?
@@ -476,4 +549,70 @@ model SitePage {
   published      Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// 邀約類型。slug 是 /contact?type= 的參數，含已刪除的類型也不可重複
+model InquiryType {
+  id        String           @id @default(cuid())
+  slug      String           @unique
+  name      String
+  hint      String?
+  sortOrder Int              @default(0)
+  enabled   Boolean          @default(true)
+  deletedAt DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  inquiries ContactInquiry[]
+
+  @@index([deletedAt, sortOrder])
+}
+
+enum InquiryStatus {
+  UNREAD
+  READ
+  REPLIED
+  CLOSED
+  ARCHIVED
+}
+
+enum InquiryNotifyStatus {
+  DISABLED
+  SENT
+  FAILED
+}
+
+// 合作聯絡收件。含個資：不寫入日誌、稽核或 ContentRevision，expiresAt 到期後永久刪除
+model ContactInquiry {
+  id             String               @id @default(cuid())
+  // 瀏覽器產生的識別碼，唯一約束擋下重複送出
+  submissionId   String               @unique
+  type           InquiryType          @relation(fields: [typeId], references: [id])
+  typeId         String
+  // 送出當時的類型名稱
+  typeName       String
+  name           String
+  email          String
+  message        String
+  note           String?
+  status         InquiryStatus        @default(UNREAD)
+  consentVersion String
+  // null 代表尚未嘗試寄送通知
+  notifyStatus   InquiryNotifyStatus?
+  // 最近一次嘗試寄送通知的時間，供重寄冷卻
+  notifyAttemptedAt DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  expiresAt      DateTime
+  deletedAt      DateTime?
+
+  @@index([expiresAt])
+  @@index([deletedAt, status, createdAt])
+  @@index([deletedAt, createdAt])
+  @@index([typeId])
+}
+
+// 到期清除最近一次成功執行的時間
+model InquiryRetentionState {
+  id           String   @id
+  lastPurgedAt DateTime
 }

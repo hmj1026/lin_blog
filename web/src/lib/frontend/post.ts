@@ -1,6 +1,7 @@
 import { publicAuthor } from "./site-identity";
 import { contentPath } from "@/lib/utils/url";
 import type { PostRecord } from "@/modules/posts/application/ports";
+import { isVisibleCategory, type CategoryPurpose } from "@/modules/posts/domain/category-purpose";
 
 export type PostWithRelations = {
   type: PostRecord["type"];
@@ -8,6 +9,7 @@ export type PostWithRelations = {
   title: string;
   excerpt: string;
   coverImage: string | null;
+  coverImageAlt?: string | null;
   content?: string;
   seoTitle: string | null;
   seoDescription: string | null;
@@ -18,7 +20,7 @@ export type PostWithRelations = {
   showRawHtmlToc?: boolean;
   publishedAt: Date | null;
   createdAt: Date;
-  categories: Array<{ name: string }>;
+  categories: Array<{ name: string; purpose?: CategoryPurpose }>;
   tags: Array<{ name: string }>;
   author: { name: string | null } | null;
 };
@@ -34,6 +36,7 @@ export type FrontendPost = {
   readingTime: string;
   author: { name: string; avatar?: string | null; title?: string | null; initials?: string | null; tone?: "amber" | "teal" | "blue" | "rose" | null };
   hero: string;
+  heroAlt: string;
   featured?: boolean;
   allowRawHtml: boolean;
   showRawHtmlToc: boolean;
@@ -50,9 +53,14 @@ function formatDate(value: Date | null | undefined) {
   return new Date(value).toISOString().slice(0, 10);
 }
 
+/** 沒有封面時顯示的是預設圖，不套用封面的文字。 */
+export function coverAltText(post: { coverImage: string | null; coverImageAlt?: string | null }) {
+  return post.coverImage ? post.coverImageAlt?.trim() ?? "" : "";
+}
+
 export function toFrontendPost(post: PostWithRelations, settings?: Parameters<typeof publicAuthor>[0]): FrontendPost {
   const tags = Array.from(new Set(post.tags.map((tag) => tag.name)));
-  const category = post.categories[0]?.name ?? "未分類";
+  const category = post.categories.find(isVisibleCategory)?.name ?? "未分類";
   const hero = post.coverImage ?? "/images/hero-community.svg";
 
   return {
@@ -66,6 +74,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
     readingTime: post.readingTime ?? "",
     author: publicAuthor(settings),
     hero,
+    heroAlt: coverAltText(post) || post.title,
     featured: post.featured,
     allowRawHtml: post.allowRawHtml ?? false,
     showRawHtmlToc: post.showRawHtmlToc ?? false,
@@ -79,14 +88,19 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
 }
 
 /** 編輯風首頁的文章卡片；沒有分類或封面時為 null，由畫面決定如何留白。 */
-export type PostTile = { href: string; title: string; category: string | null; image: string | null };
+export type PostTile = {
+  href: string; title: string; category: string | null; image: string | null;
+  /** 留空時圖片視為裝飾：同一連結內已有標題。 */
+  imageAlt?: string;
+};
 
-export function toPostTile(post: Pick<PostWithRelations, "slug" | "type" | "title" | "categories" | "coverImage">): PostTile {
+export function toPostTile(post: Pick<PostWithRelations, "slug" | "type" | "title" | "categories" | "coverImage" | "coverImageAlt">): PostTile {
   return {
     href: contentPath(post.slug, post.type),
     title: post.title,
-    category: post.categories[0]?.name ?? null,
+    category: post.categories.find(isVisibleCategory)?.name ?? null,
     image: post.coverImage,
+    imageAlt: coverAltText(post) || undefined,
   };
 }
 
@@ -98,6 +112,7 @@ export type PostByIdResponse = {
   excerpt: string;
   content: string;
   coverImage: string | null;
+  coverImageAlt: string | null;
   readingTime: string | null;
   featured: boolean;
   allowRawHtml: boolean;
@@ -122,6 +137,7 @@ export function toPostByIdResponse(post: PostRecord): PostByIdResponse {
     excerpt: post.excerpt,
     content: post.content,
     coverImage: post.coverImage,
+    coverImageAlt: post.coverImageAlt,
     readingTime: post.readingTime,
     featured: post.featured,
     allowRawHtml: post.allowRawHtml,

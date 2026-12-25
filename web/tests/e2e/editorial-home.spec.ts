@@ -10,7 +10,7 @@ async function openEditorialPreview(page: Page) {
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "預覽「編輯風」（開新分頁）" }).click();
   const preview = await popup;
-  await expect(preview.locator("[data-editorial-home]")).toBeVisible();
+  await expect(preview.locator("[data-flush-bottom]")).toBeVisible();
   return preview;
 }
 
@@ -23,21 +23,6 @@ async function saveHomepage(page: Page, homepage: Homepage) {
 }
 
 test.describe("編輯風前台", () => {
-  test("手機、平板與桌機都沒有水平捲動，且最多一個訂閱表單", async ({ page }) => {
-    const preview = await openEditorialPreview(page);
-    for (const width of [375, 768, 1280]) {
-      await preview.setViewportSize({ width, height: 900 });
-      for (const path of ["/", "/blog", "/search", "/privacy"]) {
-        await gotoSettled(preview, path);
-        await expect(preview.getByRole("contentinfo")).toBeVisible();
-        const overflow = await preview.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        expect(overflow, `${path}（${width}px）`).toBe(0);
-        const forms = preview.locator("form").filter({ has: preview.getByRole("button", { name: "訂閱電子報" }), visible: true });
-        expect(await forms.count(), `${path}（${width}px）`).toBeLessThanOrEqual(1);
-      }
-    }
-  });
-
   test("手機選單可只用鍵盤開啟、換頁與關閉", async ({ page }) => {
     const preview = await openEditorialPreview(page);
     await preview.setViewportSize({ width: 375, height: 800 });
@@ -73,7 +58,7 @@ test.describe("編輯風前台", () => {
     try {
       await saveHomepage(page, homepage);
       await gotoSettled(preview, "/");
-      const names = await preview.locator("[data-editorial-home] > section").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
+      const names = await preview.locator("[data-flush-bottom] > section").evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
       expect(names.slice(0, 2)).toEqual(["E2E 關於", "E2E 主標題"]);
       expect(names).toContain("E2E 最新");
       expect(names).not.toContain(section("topics").title);

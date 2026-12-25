@@ -27,7 +27,7 @@ export function AdminTable({ children, className, ariaLabel, stickyActions, tabl
           "md:[&_tr>:last-child:not([colspan])]:shadow-[-1px_0_var(--color-line)]",
           "md:[&_th:last-child:not([colspan])]:w-[var(--actions-width,14rem)]",
           "md:[&_th:last-child:not([colspan])]:bg-base-100",
-          "md:[&_td:last-child:not([colspan])]:bg-white"
+          "md:[&_td:last-child:not([colspan])]:bg-surface"
         ),
         className
       )}

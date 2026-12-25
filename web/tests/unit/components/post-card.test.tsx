@@ -13,6 +13,7 @@ const mockPost: FrontendPost = {
   date: "2024-01-01",
   readingTime: "5 min",
   hero: "/images/hero.jpg",
+  heroAlt: "Test Post Title",
   featured: false,
   allowRawHtml: false,
   showRawHtmlToc: false,

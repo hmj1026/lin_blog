@@ -80,9 +80,10 @@ describe("編輯風首頁資料", () => {
 
   it("網址留空時由區塊決定去處", async () => {
     vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([post("a")]);
-    vi.mocked(postsQueries.listActiveCategories).mockResolvedValue([category("1")]);
+    vi.mocked(postsQueries.listActiveCategories).mockImplementation(async (params) => [{ ...(category("1") as object), purpose: params?.purpose } as never]);
     expect((await section("latest"))?.links).toEqual([{ label: "所有文章", href: "/blog" }]);
-    expect((await section("life"))?.links).toEqual([{ label: "更多日常", href: "/category/slug-1" }]);
+    expect((await section("life"))?.links).toEqual([{ label: "更多日常", href: "/life" }]);
+    expect((await section("life"))?.topics).toEqual([{ label: "分類 1", href: "/life/slug-1" }]);
   });
 
   it("不連到未發布的頁面", async () => {

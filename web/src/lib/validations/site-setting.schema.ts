@@ -2,6 +2,11 @@ import { email, error, flag, text, url } from "@/lib/validations/fields";
 import { z } from "zod";
 
 import { isSiteImage } from "@/lib/frontend/site-identity";
+import { NEWSLETTER_COPY_LIMITS } from "@/modules/newsletter/application/section-copy";
+
+/** 只驗證這次送出的值，改版前存下的超長文案不影響其他欄位。 */
+const newsletterCopy = (field: keyof typeof NEWSLETTER_COPY_LIMITS) =>
+  text.max(NEWSLETTER_COPY_LIMITS[field], `訂閱區塊文案最多 ${NEWSLETTER_COPY_LIMITS[field]} 字`).nullish();
 
 const socialUrl = z.union([url.nullish(), z.literal("")], { error: "Invalid input" });
 const optionalText = text.trim().transform((value) => value || null).nullish();
@@ -44,8 +49,9 @@ export const siteSettingSchema = z.object({
   communityDesc: text.nullish(),
   // Newsletter
   showNewsletter: flag.optional(),
-  newsletterTitle: text.nullish(),
-  newsletterDesc: text.nullish(),
+  newsletterTitle: newsletterCopy("newsletterTitle"),
+  newsletterDesc: newsletterCopy("newsletterDesc"),
+  newsletterConfirmHint: newsletterCopy("newsletterConfirmHint"),
   // Contact
   showContact: flag.optional(),
   contactTitle: text.nullish(),

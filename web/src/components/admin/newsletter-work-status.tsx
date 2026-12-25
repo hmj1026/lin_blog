@@ -5,7 +5,7 @@ import type { DeliveryStatus } from "@/modules/newsletter/application/delivery-p
 export function NewsletterWorkStatus({ status }: { status: DeliveryStatus | null }) {
   if (!status) return <p role="alert">寄信工作狀態暫時無法讀取，請重新整理。</p>;
 
-  return <section aria-label="寄信工作狀態" className="space-y-3 rounded-2xl border border-line bg-white p-5 dark:bg-base-100">
+  return <section aria-label="寄信工作狀態" className="space-y-3 admin-card p-5">
     <h2 className="text-lg font-semibold text-primary">寄信工作狀態</h2>
     <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{Object.entries(labels).map(([key, label]) => <div key={key}><dt>{label}</dt><dd className="mt-1 text-xl font-semibold">{status.counts[key] ?? 0}</dd></div>)}</dl>
     <p className="text-sm">Provider 已接受不代表讀者已收到或完成確認。結果不明只在安全期限內以原識別重試，不能改成新識別重送。</p>

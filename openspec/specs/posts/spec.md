@@ -2,17 +2,23 @@
 
 ## Purpose
 定義文章（posts）管理相關的核心需求，包括版本歷史儲存與還原、列表多選與批次操作、後台搜尋、排程發佈、狀態管理、匯入匯出、SEO 自訂欄位，以及列表查詢的授權範圍、資料精簡與分頁上限控制。
+
 ## Requirements
+
 ### Requirement: Post Version Storage
-The system SHALL automatically save a version when a post is updated. Each version SHALL preserve the content and the raw HTML presentation settings that determine how that content is edited and rendered.
+The system SHALL automatically save a version when a post is updated. Each version SHALL preserve the content, the raw HTML presentation settings that determine how that content is edited and rendered, and the post's cover image, reading time, featured flag, SEO fields, categories, and tags.
 
 #### Scenario: Auto-save version on update
-- **WHEN** a post content, title, `allowRawHtml`, or `showRawHtmlToc` value is updated
+- **WHEN** a post content, title, excerpt, cover image, reading time, featured flag, SEO field, category, tag, `allowRawHtml`, or `showRawHtmlToc` value is updated
 - **THEN** the previous version SHALL be saved to the PostVersion table before the update
 
 #### Scenario: Version metadata
 - **WHEN** a version is saved
-- **THEN** it SHALL include title, content, excerpt, `allowRawHtml`, `showRawHtmlToc`, createdAt, and editor info
+- **THEN** it SHALL include title, content, excerpt, `allowRawHtml`, `showRawHtmlToc`, cover image, reading time, featured flag, SEO fields, categories, tags, the slug at that time, createdAt, and editor info
+
+#### Scenario: Import overwrite keeps the previous version
+- **WHEN** an import overwrites an existing post
+- **THEN** the previous version SHALL be saved before the overwrite, attributed to the importing admin
 
 ### Requirement: Version History List
 The system SHALL display a list of versions for each post and SHALL provide enough version data to preview the content with the authoring and presentation settings active at that version.
@@ -27,15 +33,26 @@ The system SHALL display a list of versions for each post and SHALL provide enou
 - **AND** the preview SHALL use that version's `allowRawHtml` and `showRawHtmlToc` values
 
 ### Requirement: Version Restore
-The system SHALL allow restoring a post to a previous version, including the raw HTML authoring mode and system TOC preference stored with that version.
+The system SHALL allow restoring a post to a previous version, including the raw HTML authoring mode and system TOC preference stored with that version. Restore SHALL NOT change the slug, publication status, or publication time.
 
 #### Scenario: Restore to version
 - **WHEN** an admin selects restore on a version
 - **THEN** the post title, excerpt, content, `allowRawHtml`, and `showRawHtmlToc` SHALL be replaced with the version values
+- **AND** cover image, reading time, featured flag, SEO fields, categories, and tags SHALL be replaced when the version contains them
 
 #### Scenario: Restore creates new version
 - **WHEN** a post is restored
-- **THEN** the current title, excerpt, content, `allowRawHtml`, and `showRawHtmlToc` SHALL be saved as a new version before restore
+- **THEN** every versioned field of the current post SHALL be saved as a new version before restore
+
+#### Scenario: Restore a version saved before the expanded fields existed
+- **GIVEN** a version that does not contain the cover image, SEO, category, or tag fields
+- **WHEN** an admin restores that version
+- **THEN** those fields SHALL keep their current values
+- **AND** the UI SHALL tell the admin which fields the version does not contain
+
+#### Scenario: Version refers to deleted categories or tags
+- **WHEN** a version contains a category or tag that has since been deleted
+- **THEN** the restore SHALL skip that relation and report it, without restoring the category or tag
 
 ### Requirement: Post List Multi-select
 The system SHALL support selecting multiple posts in the admin post list.
@@ -52,7 +69,11 @@ The system SHALL support selecting multiple posts in the admin post list.
 - **WHEN** at least one post is selected
 - **THEN** a batch action toolbar SHALL appear
 
----
+#### Scenario: Select-all accessible name reflects current-page scope
+- **GIVEN** a keyboard or screen-reader user encounters the select-all header checkbox
+- **WHEN** its accessible name (aria-label) is announced
+- **THEN** the name SHALL describe selecting the posts on the current page, matching what the control actually does
+- **AND** it SHALL NOT announce that it selects all filtered posts across pages
 
 ### Requirement: Batch Action Toolbar
 The system SHALL display a toolbar when posts are selected.
@@ -209,7 +230,7 @@ The system SHALL support batch operations on posts.
 - **THEN** all selected posts SHALL be soft-deleted
 
 ### Requirement: Batch Post Operations
-The system SHALL support batch operations on multiple posts.
+The system SHALL support batch operations on multiple posts and SHALL distinguish changed, unchanged, and failed items in the result.
 
 #### Scenario: Select multiple posts
 - **WHEN** an admin checks multiple posts in the list
@@ -226,6 +247,12 @@ The system SHALL support batch operations on multiple posts.
 #### Scenario: Batch delete
 - **WHEN** an admin selects posts and confirms deletion
 - **THEN** all selected posts SHALL be soft-deleted
+
+#### Scenario: Batch action on posts already in the target status
+- **GIVEN** an admin selects a mix of posts where some already have the target status (e.g. already-PUBLISHED posts in a batch publish)
+- **WHEN** the batch action runs and those posts match zero rows to update
+- **THEN** the already-in-target-status posts SHALL be reported as unchanged/skipped, NOT counted as failures
+- **AND** they SHALL NOT be re-selected or presented to the admin as failed items
 
 ### Requirement: Post List Loads Summary Only
 The system SHALL load summary fields for post lists and SHALL NOT fetch full `Post.content` for list views.
@@ -303,4 +330,3 @@ The admin post workflow SHALL expose soft-deleted posts in a trash view and SHAL
 - **WHEN** an authorized admin confirms deletion of a post
 - **THEN** the post SHALL disappear from active lists and appear in trash
 - **AND** the operation result SHALL identify success or failure per target
-

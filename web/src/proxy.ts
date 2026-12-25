@@ -4,10 +4,14 @@ import type { NextRequest } from "next/server";
 import { authEnv } from "@/env.auth";
 import { getRateLimitSource } from "@/lib/client-ip";
 import { normalizeRoutePattern } from "@/lib/rate-limit-key";
+import { redirectRenamedSlug } from "@/lib/server/slug-redirect";
+import { redirectUnpublishedCollaboration } from "@/lib/server/collaboration-redirect";
 
 const protectedPaths = ["/admin"];
 const apiRateLimitWindowMs = 5 * 60 * 1000;
 const apiRateLimitMax = 100;
+const autosaveRateLimitMax = 300;
+const fileRateLimitMax = 1000;
 const cleanupIntervalMs = 60 * 1000; // 清理間隔
 
 // 注意：僅限單一實例（single-instance only）。
@@ -45,7 +49,7 @@ function cleanupRateLimitStore() {
   }
 }
 
-function rateLimit(key: string) {
+function rateLimit(key: string, max: number) {
   const now = Date.now();
   const windowStart = now - apiRateLimitWindowMs;
 
@@ -53,7 +57,7 @@ function rateLimit(key: string) {
   cleanupRateLimitStore();
 
   const timestamps = (rateLimitStore.get(key) || []).filter((t) => t > windowStart);
-  if (timestamps.length >= apiRateLimitMax) return false;
+  if (timestamps.length >= max) return false;
   timestamps.push(now);
   rateLimitStore.set(key, timestamps);
   return true;
@@ -70,8 +74,14 @@ export async function proxy(req: NextRequest) {
 
   // Rate limiting for API routes
   if (pathname.startsWith("/api/")) {
-    const key = `${getRateLimitSource(req.headers)}:${normalizeRoutePattern(pathname)}`;
-    if (!rateLimit(key)) {
+    // 草稿自動儲存在每次停止輸入時送出，使用獨立且較高的額度
+    const autosave = req.method === "PUT" && /^\/api\/page-drafts\/(homepage|about)$/.test(pathname);
+    // 一個頁面就會讀多張圖：讀檔使用獨立額度，所有檔案合併計算。只認單一區段的識別碼字元，
+    // 編碼或多餘區段一律回到一般額度
+    const fileRead = (req.method === "GET" || req.method === "HEAD") && /^\/api\/files\/[\w-]+$/.test(pathname);
+    const bucket = fileRead ? "files" : `${autosave ? "autosave:" : ""}${normalizeRoutePattern(pathname)}`;
+    const max = fileRead ? fileRateLimitMax : autosave ? autosaveRateLimitMax : apiRateLimitMax;
+    if (!rateLimit(`${getRateLimitSource(req.headers)}:${bucket}`, max)) {
       return NextResponse.json(
         { success: false, message: "Too many requests" },
         { status: 429 }
@@ -79,6 +89,10 @@ export async function proxy(req: NextRequest) {
     }
     return NextResponse.next();
   }
+
+  // 變更過代稱的公開網址轉到目前網址；未發布的合作邀約轉到合作聯絡
+  const redirect = await redirectUnpublishedCollaboration(req) ?? await redirectRenamedSlug(req);
+  if (redirect) return redirect;
 
   // Protect admin routes
   const isProtected = protectedPaths.some((path) => pathname.startsWith(path));
@@ -96,5 +110,16 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/:path*", "/home/:path*"],
+  matcher: [
+    "/admin/:path*",
+    "/api/:path*",
+    "/home/:path*",
+    "/blog/:slug",
+    "/cases/:slug",
+    "/category/:category",
+    "/life/:category",
+    "/tag/:tag",
+    "/collaboration",
+    { source: "/blog", has: [{ type: "query", key: "category" }] },
+  ],
 };

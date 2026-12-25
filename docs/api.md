@@ -16,6 +16,8 @@
 
 需登入的 API 使用 NextAuth.js Session Cookie 認證。未授權請求回傳 `401`。
 
+後台的寫入端點（POST、PUT、PATCH、DELETE）另需同源 `Origin`，缺少或不符回 `403`。瀏覽器的 `fetch` 會自動帶上；指令稿等其他用戶端需自行帶入站台網址。
+
 登入/登出/Session 交握由 NextAuth 內建路由處理：
 
 | 方法 | 端點 | 說明 | 權限 |
@@ -30,16 +32,18 @@
 |------|------|------|------|
 | GET | `/api/posts` | 取得已發布文章列表 | Public |
 | POST | `/api/posts` | 新增文章 | `posts:write` |
-| GET | `/api/posts/[id]` | 取得單篇文章（已發布為 Public；未發布需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
+| GET | `/api/posts/[id]` | 取得單篇文章（已公開為 Public；未發布或未到發布時間需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
 | PUT | `/api/posts/[id]` | 更新文章（含版本快照） | `posts:write` |
 | PATCH | `/api/posts/[id]` | 局部更新文章（目前僅支援切換 `featured`） | `posts:write` |
 | DELETE | `/api/posts/[id]` | 刪除文章 | `posts:write` |
 | POST | `/api/posts/batch` | 批次操作 | `posts:write` |
 | GET | `/api/posts/export` | 匯出文章（JSON/Markdown） | `posts:write` |
-| POST | `/api/posts/import` | 匯入文章 | `posts:write` |
+| POST | `/api/posts/import` | 匯入文章；覆寫既有文章前先保留版本。需同源 | `posts:write` |
 | GET | `/api/posts/[id]/versions` | 取得版本歷史 | `posts:write` |
-| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本 | `posts:write` |
-| POST | `/api/posts/[id]/versions/[vId]` | 還原版本 | `posts:write` |
+| GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本；`snapshot` 為封面、封面替代文字、閱讀時間、精選、SEO、分類與標籤；更早的版本沒有 `coverImageAlt` 或整個為 `null` | `posts:write` |
+| POST | `/api/posts/[id]/versions/[vId]` | 還原版本，網址與發布狀態不變；回傳因已刪除而略過的 `skippedCategories`、`skippedTags` 名稱 | `posts:write` |
+
+文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
 
 ---
 
@@ -50,7 +54,8 @@
 | GET | `/api/categories` | 取得分類列表 | Public |
 | POST | `/api/categories` | 新增分類 | `categories:manage` |
 | PUT | `/api/categories/[id]` | 更新分類 | `categories:manage` |
-| DELETE | `/api/categories/[id]` | 刪除分類 | `categories:manage` |
+| PATCH | `/api/categories/[id]` | 復原、合併或撤銷合併，見下方說明 | `categories:manage` |
+| DELETE | `/api/categories/[id]` | 刪除分類（可復原） | `categories:manage` |
 
 ---
 
@@ -61,7 +66,18 @@
 | GET | `/api/tags` | 取得標籤列表 | Public |
 | POST | `/api/tags` | 新增標籤 | `tags:manage` |
 | PUT | `/api/tags/[id]` | 更新標籤 | `tags:manage` |
-| DELETE | `/api/tags/[id]` | 刪除標籤 | `tags:manage` |
+| PATCH | `/api/tags/[id]` | 復原、合併或撤銷合併，見下方說明 | `tags:manage` |
+| DELETE | `/api/tags/[id]` | 刪除標籤（可復原） | `tags:manage` |
+
+分類與標籤的 `PATCH` 依 body 決定動作：
+
+| Body | 動作 | 回傳 |
+|------|------|------|
+| 無 | 復原已刪除的項目，不搬動文章 | 復原的項目 |
+| `{ "mergeIntoId": "<id>" }` | 合併到另一個項目 | `movedPosts` |
+| `{ "undoMerge": true }` | 撤銷合併並把文章搬回；合併後調整過的文章不動。需同源 | `movedPosts`、`skippedPosts` |
+
+合併後來源已另行復原，或合併紀錄已超過保留筆數時，無法撤銷。目標已被刪除或再次合併，或較晚的合併動過相同文章時回 409，須先處理較晚的操作。篇數不含垃圾桶中的文章。
 
 ---
 
@@ -69,10 +85,13 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/uploads` | 取得上傳列表 | `uploads:write` |
-| POST | `/api/uploads` | 上傳檔案 | `uploads:write` |
-| DELETE | `/api/uploads/[id]` | 刪除檔案 | `uploads:write` |
-| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403） | Public |
+| GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
+| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415。需同源 | `uploads:write` |
+| GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；`view=metadata` 只回檔案資料、不查引用。已刪除回 404 | `uploads:write` |
+| PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
+| PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
+| DELETE | `/api/uploads/[id]` | 刪除檔案（原檔保留，可復原）。需同源 | `uploads:write` |
+| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403）。常見圖片、影片、MP3 與 PDF 可直接開啟，其他類型以附件下載；PDF 以外的回應帶沙箱 CSP | Public |
 
 ---
 
@@ -83,7 +102,8 @@
 | GET | `/api/users` | 取得使用者列表 | `users:manage` |
 | POST | `/api/users` | 新增使用者 | `users:manage` |
 | PUT | `/api/users/[id]` | 更新使用者 | `users:manage` |
-| DELETE | `/api/users/[id]` | 刪除使用者 | `users:manage` |
+| PATCH | `/api/users/[id]` | 復原已停用的使用者，停用前的登入不會恢復；所屬角色已刪除時拒絕。需同源 | `users:manage` |
+| DELETE | `/api/users/[id]` | 停用使用者（可復原） | `users:manage` |
 
 ---
 
@@ -94,7 +114,55 @@
 | GET | `/api/roles` | 取得角色列表 | `roles:manage` |
 | POST | `/api/roles` | 新增角色 | `roles:manage` |
 | PUT | `/api/roles/[id]` | 更新角色 | `roles:manage` |
-| DELETE | `/api/roles/[id]` | 刪除角色 | `roles:manage` |
+| PATCH | `/api/roles/[id]` | 復原已刪除的角色，權限與刪除前相同。需同源 | `roles:manage` |
+| DELETE | `/api/roles/[id]` | 刪除角色（可復原） | `roles:manage` |
+
+---
+
+## 變更紀錄 Revisions
+
+| 方法 | 端點 | 說明 |
+|------|------|------|
+| GET | `/api/revisions/[resource]/[resourceId]` | 列出變更紀錄的時間、操作者與類型（`UPDATE`、`RESTORE`、`MERGE`），不含內容 |
+| GET | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 列出還原後會改變的欄位，以及該筆紀錄與目前的內容 |
+| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage` 與 `about` 只放進草稿：body `{draftRevision,replaceDraft?}`，`draftRevision` 是看到的草稿修訂號（沒有草稿時 0），不符回 412；已有草稿且未帶 `replaceDraft: true` 回 428 |
+
+| `resource` | `resourceId` | 權限 |
+|------|------|------|
+| `homepage`、`about` | `default` | `settings:manage` 或 `pages:draft` |
+| `site-settings`、`collaboration` | `default` | `settings:manage` |
+| `category` | 分類 ID | `categories:manage` |
+| `tag` | 標籤 ID | `tags:manage` |
+| `role` | 角色 ID | `roles:manage` |
+| `user` | 使用者 ID | `users:manage` |
+
+- 兩個 GET 的回應一律 `Cache-Control: private, no-store`。沒有 `posts:write` 的人，比較結果中不可公開文章的標題以「未公開的文章」取代。
+- 每個項目保留最近 50 筆。密碼與寄信設定不會保存，還原也不會改變它們。
+- 還原會重新執行欄位驗證、媒體引用檢查與最後一位管理員保護。
+- 稽核紀錄 `revision.restored` 記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
+- 還原會改變訂閱區塊的開關、標題、說明或確認信提示時，另需 `subscribers:configure`。
+- 項目已刪除、紀錄不存在或 `resource` 不支援時回 404；`MERGE` 紀錄須以 `undoMerge` 撤銷。
+
+---
+
+## 頁面草稿 Page Drafts
+
+`page` 為 `homepage` 或 `about`。回應一律 `Cache-Control: private, no-store`，且不回傳草稿內容。修改型方法需同源。
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/page-drafts/[page]` | 草稿的修訂號、最後編輯者與時間；沒有草稿時為 `null` | `settings:manage` 或 `pages:draft` |
+| PUT | `/api/page-drafts/[page]` | 儲存草稿；body `{content,revision,publicRevision?}`，`revision` 為目前看到的修訂號（沒有草稿時 0）。只檢查結構與長度，原始 HTML 會消毒 | `settings:manage` 或 `pages:draft` |
+| DELETE | `/api/page-drafts/[page]` | 捨棄草稿（無法復原）；body `{revision}` | `settings:manage` 或 `pages:draft` |
+| POST | `/api/page-drafts/[page]/publish` | 驗證並發布；body `{revision,confirm?}`。成功後清除公開快取並寫入稽核紀錄 | `settings:manage` |
+
+- 412：草稿已被其他人修改、發布或捨棄；同時發布時後者也回 412。
+- 404：沒有草稿時捨棄或發布（`revision` 為 0）。
+- 428：草稿依據的公開版本已經過時。回應標頭 `X-Public-Revision` 是目前的公開版本號，確認後以 `confirm: <版本號>` 重送；期間公開內容又改變會再回 428。
+- 409：引用的媒體已被刪除。
+- 400：內容未通過發布驗證，或「關於我」草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
+- 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
+- 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
 
 ---
 
@@ -129,7 +197,7 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken,retentionDays?}`，可選保存上限為 30–365 整數且只能縮短伺服器政策；缺省時另以舊表單的 180 天為上限。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時，申請與寄送工作在同一交易保存；由 maintenance 統一寄送 | Public（限流 + CAPTCHA） |
+| POST | `/api/newsletter/subscribe` | Email-only 申請；body `{email,captchaToken,retentionDays?,placement?}`；`placement` 只接受 `FOOTER`、`ARTICLE`、`HOME`（表單位置，其他值回 `400`，不影響寄信資格）。可選保存上限為 30–365 整數且只能縮短伺服器政策；缺省時另以舊表單的 180 天為上限。接受時固定 `202`，不揭露 Email 狀態；寄信關閉或設定缺漏時保存延後申請，零 token／provider 呼叫；完整設定且開啟時，申請與寄送工作在同一交易保存；由 maintenance 統一寄送 | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/confirm` | body `{token,name?}`；持有效 confirmation token 明確確認，姓名只在此選填；有效重播維持成功 | Public |
 | POST | `/api/newsletter/manage-request` | body `{email,captchaToken}`；寄信就緒時泛化 `202`，只有目前 `CONFIRMED` 才原子排入短效管理信工作；收集或寄信關閉／未就緒回泛化 `503` | Public（限流 + CAPTCHA） |
 | POST | `/api/newsletter/unsubscribe` | body `{token}`；持有效 management token 明確取消；不受招募開關或 Email provider availability 阻擋 | Public |
@@ -145,17 +213,39 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
+| GET | `/api/admin/subscribers` | 有界名單；query `q`、`page`、`pageSize`（上限 50）與三種 `status`（預設 `CONFIRMED`）。回傳 safe lifecycle DTO（識別碼、姓名、Email、狀態、同意版本、訂閱位置與時間；不含 CAPTCHA、來路、IP 或權杖）、三狀態 counts 與只按 `confirmedAt` 計算的 7/30 日成長；`Cache-Control: private, no-store` | `subscribers:view`（預設僅 ADMIN） |
+| POST | `/api/admin/subscribers/export` | JSON body `{status?,q?}`（`status` 預設 `CONFIRMED`；搜尋字串可能是 Email，不放網址）；串流 CSV（台北時間），欄位為 Email、姓名、狀態、同意版本、訂閱位置、申請／確認／取消時間。先寫入只含狀態條件與筆數的稽核紀錄，失敗時回 500 且不輸出；不認得的欄位或 `status` 回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `subscribers:view` 與 `exports:download` |
+| DELETE | `/api/admin/subscribers/[id]` | 永久刪除訂閱者個資；JSON body `{email,confirmedRequest?}`。需同源；Email 不符回 400，已取消者未確認回 400（`code: CONFIRMATION_REQUIRED`），找不到回 404，信件寄送中或鎖等待逾時回 409。稽核（操作者、訂閱識別碼、結果）與刪除同一交易寫入，寫入失敗回 500 且不刪除 | `subscribers:configure` |
+| GET | `/api/admin/subscribers/settings` | 讀取 `newsletterTitle`、`newsletterDesc`、`newsletterConfirmHint`、`showNewsletter`、`newsletterEmailEnabled`、`newsletterRetentionDays` 與日／月／補寄日本地預算；禁止共用快取 | `subscribers:view` |
+| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON，可更新訂閱區塊文案（標題 100、說明 500、確認信提示 200 字內，空字串清除）、兩個開關、30–365 天保存政策與正整數 `newsletterDailyLimit`／`newsletterMonthlyLimit`／`newsletterBackfillDailyLimit`；補寄日預算不得高於全站日預算；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
 
-| GET | `/api/admin/subscribers/settings` | 讀取 `showNewsletter`、`newsletterEmailEnabled`、`newsletterRetentionDays` 與日／月／補寄日本地預算；禁止共用快取 | `subscribers:view` |
-| PATCH | `/api/admin/subscribers/settings` | 嚴格 partial JSON，可更新兩個開關、30–365 天保存政策與正整數 `newsletterDailyLimit`／`newsletterMonthlyLimit`／`newsletterBackfillDailyLimit`；補寄日預算不得高於全站日預算；同源 Origin 與安全稽核 | `subscribers:configure`（預設僅 ADMIN） |
-
-寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
+寄信開關預設 false。修改舊 `/api/site-settings` 的 `showNewsletter`、`newsletterTitle`、`newsletterDesc`、`newsletterConfirmHint` 另需 `subscribers:configure` 與同源檢查；舊 API 不接受 `newsletterEmailEnabled` 或 `newsletterRetentionDays`，避免權限旁路。欄位錯誤回 400、未登入 401、權限／來源不符 403、非預期失敗 500。
 延後新申請保存伺服器輪次、來源、聲明版本、當時保存天數政策快照與絕對期限；同輪重送不延長期限，一般線上維持 30 天，legacy 於寄信就緒後才起算 30 天；confirmation 工作第一次可能被 provider 接受後另以 30 天為上限，與原期限取較早者。成功以實際接受時間為準；UNKNOWN 或 lease 到期以該 logical job 的最早 attempt 時間保守計算，且不代表已確認或已送達。切換開關、填 key 或重啟不自動補寄。
 
 後台頁另顯示寄送工作 aggregate（待寄、處理中、provider 已接受、失敗、結果不明、略過／到期）與最近 worker 完成時間。暫時錯誤由 #63 依固定退避有限重試；結果不明或不符合安全條件的工作必須由管理員逐筆核對。
 
 `status` 的合法值為 `PENDING | CONFIRMED | UNSUBSCRIBED`；非法或缺省值回到 `CONFIRMED`。
+
+---
+
+## 合作聯絡
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| POST | `/api/contact` | body `{submissionId,name,email,typeId,message,consent,captchaToken}`；`submissionId` 由瀏覽器產生（16–64 字元英數與連字號），重送回成功且不新增。上限：稱呼 100、Email 254、內容 5000 字 | Public（限流 + CAPTCHA） |
+| GET | `/api/admin/inquiries` | query `status`、`type`、`deleted=1`、`page`；每頁 20 筆，只回傳遮蔽後的 Email，不含內容與備註 | `inquiries:manage` |
+| GET | `/api/admin/inquiries/[id]` | 詳情，含完整 Email、內容與內部備註 | `inquiries:manage` |
+| PATCH | `/api/admin/inquiries/[id]` | `{status?,note?,updatedAt}`（只送有變動的欄位；狀態 `UNREAD`、`READ`、`REPLIED`、`CLOSED`、`ARCHIVED`）、`{markRead:true,updatedAt}`（限目前未讀），或 `{restore:true}`。`updatedAt` 取自詳情，版本不符回 409 | `inquiries:manage` |
+| DELETE | `/api/admin/inquiries/[id]` | 軟刪除；封存的資料回 409 | `inquiries:manage` |
+| POST | `/api/admin/inquiries/[id]/notify` | 重寄管理通知；通知未啟用回 400，60 秒內重複寄送回 429 | `inquiries:manage` |
+| GET | `/api/admin/inquiries/export` | query `status`、`type`；串流 CSV（台北時間）。先寫入稽核紀錄，失敗時回 500 且不輸出；`type` 格式不符回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `inquiries:manage` 與 `exports:download` |
+| PUT | `/api/admin/inquiries/settings` | partial：`showContact`、`contactTitle`、`contactDesc`、`showContactForm`、`contactSuccessMessage`、`inquiryNotifyEnabled`、`inquiryNotifyEmail` | `settings:manage` |
+| GET/POST/PUT | `/api/admin/inquiry-types` | 清單（含已刪除）、新增 `{name,slug,hint,enabled}`、以 `{ids}` 重新排序 | `settings:manage` |
+| PUT/DELETE/PATCH | `/api/admin/inquiry-types/[id]` | 更新、軟刪除、`{restore:true}` 還原；網址參數重複回 409 | `settings:manage` |
+
+`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用、`413` 內容超過 64KB、`415` 不是 `application/json`、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。
+合作聯絡與邀約類型的後台寫入另需同源 `Origin`，不符回 403。
+管理通知信箱不出現在 `/api/site-settings`。到期（收件滿 180 天）的聯絡在所有後台端點視為不存在。
 
 ---
 
@@ -165,7 +255,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 |------|------|------|------|
 | GET | `/api/search` | 全站搜尋 | Public |
 | GET | `/api/nav` | 取得導覽列分類 | Public |
-| GET/POST | `/api/cron/publish-scheduled` | 單一 maintenance orchestrator：排程文章、audit retention、逾期 pending、credential cleanup 與持久化寄信工作（`deliveryAccepted` 為 provider 接受數，非送達數）。需 `Authorization: Bearer <CRON_SECRET>`；回應只含 aggregate counts 與固定 failed job 代號；任一工作失敗回 500，其餘工作仍會執行 | Cron Secret |
+| GET/POST | `/api/cron/publish-scheduled` | 單一 maintenance orchestrator：排程文章、audit retention、逾期 pending、credential cleanup、到期合作聯絡清除與持久化寄信工作（`deliveryAccepted` 為 provider 接受數，非送達數）。需 `Authorization: Bearer <CRON_SECRET>`；回應只含 aggregate counts 與固定 failed job 代號；任一工作失敗回 500，其餘工作仍會執行 | Cron Secret |
 
 ---
 
@@ -181,6 +271,12 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 409 | 資源、準備條件或安全重試狀態已改變 |
 | 429 | 請求過多（Rate Limit） |
 | 500 | 伺服器錯誤 |
+
+限流以來源與路由樣式計算，每 5 分鐘：
+
+- 一般 API：100 次。
+- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`：各自獨立的 300 次。
+- `GET`、`HEAD /api/files/[id]`：所有檔案合計 1000 次，與上列分開計算。
 
 ### Newsletter 管理者測試
 

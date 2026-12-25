@@ -1,28 +1,45 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LayoutSwitcher } from "@/components/admin/layout-switcher";
 import { getSession } from "@/lib/auth";
-import { roleHasPermission } from "@/lib/rbac";
+import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
+import { hideUnreadableTitles } from "@/lib/server/featured-post-titles";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
-import { postsQueries, siteAppearanceQueries } from "@/lib/server-queries";
+import { pageDraftQueries, postsQueries, siteAppearanceQueries } from "@/lib/server-queries";
+import { PAGE_DRAFT_PERMISSIONS, PAGE_PUBLISH_PERMISSION } from "@/modules/page-drafts/client";
+import type { Homepage } from "@/modules/site-appearance/client";
 
 export default async function AdminAppearancePage() {
   const session = await getSession();
   if (!session?.user?.email) redirect("/login");
-  if (!session.user.roleId) return <AdminAccessDenied />;
-  if (!(await roleHasPermission(session.user.roleId, "settings:manage"))) return <AdminAccessDenied />;
+  const roleId = session.user.roleId;
+  if (!roleId) return <AdminAccessDenied />;
+  if (!(await roleHasAnyPermission(roleId, PAGE_DRAFT_PERMISSIONS))) return <AdminAccessDenied />;
 
-  const [layout, homepage, categories] = await Promise.all([
-    siteAppearanceQueries.getLayout(), siteAppearanceQueries.getHomepage(), postsQueries.listAllCategories(),
+  // 先讀公開版本號再讀內容：中途有人發布時，基準只會偏舊而多一次確認
+  const publicRevision = await pageDraftQueries.publicRevision("homepage");
+  const [canPublish, layout, homepage, draft, categories] = await Promise.all([
+    roleHasPermission(roleId, PAGE_PUBLISH_PERMISSION),
+    siteAppearanceQueries.getLayout(),
+    siteAppearanceQueries.getHomepage(),
+    pageDraftQueries.get("homepage"),
+    postsQueries.listAllCategories(),
   ]);
-  const ids = homepage.sections.find(section => section.key === "featured")?.postIds ?? [];
-  const posts = await postsQueries.listFeaturedPostChoices(ids);
+  const content = (draft?.content ?? homepage) as Homepage;
+  const ids = content.sections.find((section) => section.key === "featured")?.postIds ?? [];
+  const [choices, canWritePosts] = await Promise.all([
+    postsQueries.listFeaturedPostChoices(ids), roleHasPermission(roleId, "posts:write"),
+  ]);
+  const posts = hideUnreadableTitles(choices, canWritePosts);
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">外觀與首頁</h1>
-      <LayoutSwitcher activeLayout={layout} />
+      <AdminPageHeader title="外觀與首頁" />
+      {canPublish && <LayoutSwitcher activeLayout={layout} />}
       <HomepageEditor initial={homepage}
+        draft={draft && { content, revision: draft.revision, editorName: draft.editorName, updatedAt: draft.updatedAt }}
+        publicRevision={publicRevision} canPublish={canPublish} previewLayout={layout}
         categories={categories.map(({ id, name, purpose, deletedAt }) => ({ id, name, purpose, active: !deletedAt }))}
         posts={posts} />
     </div>

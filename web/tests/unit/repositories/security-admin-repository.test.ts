@@ -36,6 +36,14 @@ vi.mock("@/lib/db", () => {
   return { prisma: mockPrisma };
 });
 
+// 變更紀錄由整合測試驗證；這裡只看被包住的寫入
+vi.mock("@/modules/revisions/record", async (original) => ({
+  ...(await original<typeof import("@/modules/revisions/record")>()),
+  withRevision: (_tx: unknown, _target: unknown, _read: unknown, write: () => unknown) => write(),
+  lockRevisions: vi.fn(),
+  recordMerge: vi.fn(),
+}));
+
 // Import after mock
 import { securityAdminRepositoryPrisma } from "@/modules/security-admin/infrastructure/prisma/security-admin.repository.prisma";
 
@@ -130,6 +138,7 @@ describe("securityAdminRepositoryPrisma", () => {
       (prisma.role.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(mockRole);
 
       await securityAdminRepositoryPrisma.updateRole({
+        revision: { actorId: null },
         id: "role-1",
         key: "admin",
         name: "Admin Updated",
@@ -183,6 +192,7 @@ describe("securityAdminRepositoryPrisma", () => {
     it("updates user fields", async () => {
       (prisma.user.update as ReturnType<typeof vi.fn>).mockResolvedValue(mockUser);
       await securityAdminRepositoryPrisma.updateUser({
+        revision: { actorId: null },
         id: "user-1",
         email: "new@example.com",
         roleId: "role-2",
@@ -204,6 +214,7 @@ describe("securityAdminRepositoryPrisma", () => {
       (prisma.user.count as ReturnType<typeof vi.fn>).mockResolvedValue(0);
       await expect(
         securityAdminRepositoryPrisma.updateUser({
+          revision: { actorId: null },
           id: "user-1",
           email: "new@example.com",
           roleId: "role-2",
@@ -217,6 +228,7 @@ describe("securityAdminRepositoryPrisma", () => {
       (prisma.user.update as ReturnType<typeof vi.fn>).mockResolvedValue(mockUser);
       (prisma.user.count as ReturnType<typeof vi.fn>).mockResolvedValue(1);
       const result = await securityAdminRepositoryPrisma.updateUser({
+        revision: { actorId: null },
         id: "user-1",
         email: "new@example.com",
         roleId: "role-2",
@@ -232,6 +244,7 @@ describe("securityAdminRepositoryPrisma", () => {
       );
       await expect(
         securityAdminRepositoryPrisma.updateUser({
+          revision: { actorId: null },
           id: "user-1",
           email: "new@example.com",
           roleId: "role-2",

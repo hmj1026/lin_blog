@@ -155,8 +155,8 @@ export function ImageCropperModal({
                   type="button"
                   className={`rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${
                     Math.abs(p.aspect - aspect) < 0.0001
-                      ? "border-primary bg-white text-primary shadow-card"
-                      : "border-line bg-white text-primary hover:border-primary/40"
+                      ? "border-primary bg-surface text-primary shadow-card"
+                      : "border-line bg-surface text-primary hover:border-primary/40"
                   }`}
                   onClick={() => setAspect(p.aspect)}
                 >

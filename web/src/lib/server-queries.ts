@@ -5,6 +5,7 @@ import { postsUseCases } from "@/modules/posts";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { pageDraftUseCases } from "@/modules/page-drafts";
 import { isReadablePost } from "@/modules/posts/domain";
 import { analyticsUseCases } from "@/modules/analytics";
 import { mediaUseCases } from "@/modules/media";
@@ -22,6 +23,7 @@ import {
   newsletterUseCases,
 } from "@/modules/newsletter";
 import { auditUseCases } from "@/modules/audit";
+import { inquiryHandling, inquiryNotification, inquirySettings, inquirySubmission, inquiryTypes } from "@/modules/inquiries";
 import { logger } from "@/lib/logger";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
 
@@ -140,7 +142,7 @@ const listRelatedPublishedPosts = cacheFn(async (key: string) => {
 const listActiveCategories = cacheByOptionalObject(postsUseCases.listActiveCategories);
 const listAllCategories = cacheFn(() => postsUseCases.listAllCategories());
 const getCategoryBySlug = cacheFn((slug: string) => postsUseCases.getCategoryBySlug(slug));
-const listActiveTags = cacheFn(() => postsUseCases.listActiveTags());
+const listActiveTags = cacheByOptionalObject(postsUseCases.listActiveTags);
 const listAllTags = cacheFn(() => postsUseCases.listAllTags());
 const findTagsBySlugOrName = cacheFn((value: string) => postsUseCases.findTagsBySlugOrName(value));
 const listPostVersions = cacheFn((postId: string) => postsUseCases.listPostVersions(postId));
@@ -201,6 +203,12 @@ export const siteAppearanceQueries = {
   getHomepage: cacheFn(() => siteAppearanceUseCases.getHomepage()),
 };
 
+/** 頁面草稿：只供後台使用，公開頁不可讀取。 */
+export const pageDraftQueries = {
+  get: cacheFn(pageDraftUseCases.get),
+  publicRevision: cacheFn(pageDraftUseCases.publicRevision),
+};
+
 // --- Analytics read queries (per-request dedupe) ---
 const getPostSummary = cacheFn((postId: string) => analyticsUseCases.getPostSummary(postId));
 type PostAnalyticsSummaryParams = { days: number; categoryId?: string; tagId?: string; publishedFrom?: Date; publishedTo?: Date };
@@ -244,7 +252,7 @@ export const analyticsQueries = {
 
 // --- Media read queries (per-request dedupe) ---
 const listUploads = cacheByObject((params: { search?: string; type?: string; take?: number }) => mediaUseCases.listUploads(params));
-const listUploadsPage = cacheByObject((params: { search?: string; type?: string; page?: number; pageSize?: number }) => mediaUseCases.listUploadsPage(params));
+const listUploadsPage = cacheByObject((params: { search?: string; type?: string; deleted?: boolean; missingAlt?: boolean; page?: number; pageSize?: number }) => mediaUseCases.listUploadsPage(params));
 const getUploadById = cacheFn((id: string) => mediaUseCases.getUploadById(id));
 
 /**
@@ -260,6 +268,7 @@ export const mediaQueries = {
 const countActiveUsers = cacheFn(() => securityAdminUseCases.countActiveUsers());
 const listUsers = cacheByOptionalObject((params?: { includeDeleted?: boolean }) => securityAdminUseCases.listUsers(params));
 const listActiveRoles = cacheFn(() => securityAdminUseCases.listActiveRoles());
+const listDeletedRoles = cacheFn(() => securityAdminUseCases.listDeletedRoles());
 const listRolesAndPermissions = cacheFn(() => securityAdminUseCases.listRolesAndPermissions());
 
 /**
@@ -269,6 +278,7 @@ export const securityAdminQueries = {
   countActiveUsers,
   listUsers,
   listActiveRoles,
+  listDeletedRoles,
   listRolesAndPermissions,
 };
 
@@ -376,6 +386,22 @@ export const newsletterQueries = {
   getBackfillPreview,
   getBackfillBatch,
   listBackfillBatches,
+};
+
+// --- Inquiry read queries (per-request dedupe) ---
+/**
+ * 合作聯絡讀取。`getFormAvailability` 供公開頁使用，不含聯絡資料與通知信箱；
+ * 其餘為後台查詢，呼叫端須先檢查 `inquiries:manage`（類型與設定為 `settings:manage`）。
+ */
+export const inquiryQueries = {
+  getFormAvailability: cacheFn(() => inquirySubmission.availability()),
+  list: cacheByObject((params: Parameters<typeof inquiryHandling.list>[0]) => inquiryHandling.list(params)),
+  detail: cacheFn((id: string) => inquiryHandling.detail(id)),
+  unreadSummary: cacheFn(() => inquiryHandling.unreadSummary()),
+  lastPurgedAt: cacheFn(() => inquiryHandling.lastPurgedAt()),
+  listTypes: cacheFn(() => inquiryTypes.list()),
+  getSettings: cacheFn(() => inquirySettings.get()),
+  notificationStatus: cacheFn(() => inquiryNotification.status()),
 };
 
 // --- Audit read queries (per-request dedupe) ---

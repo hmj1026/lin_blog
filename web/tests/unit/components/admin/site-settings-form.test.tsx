@@ -115,33 +115,11 @@ describe("SiteSettingsForm", () => {
     expect(screen.getByDisplayValue("Test Site unsaved")).toBeInTheDocument();
   });
 
-  it("renders newsletter checkbox reflecting initial state", () => {
+  it("訂閱區塊的開關與文案只在電子報頁編輯", () => {
     render(<SiteSettingsForm initialSettings={mockSettings} />);
 
-    const checkbox = screen.getByLabelText("顯示 Newsletter 訂閱區塊");
-    expect(checkbox).toBeInTheDocument();
-    expect(checkbox).not.toBeChecked();
-  });
-
-  it("toggles newsletter checkbox and submits updated value", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true }),
-    });
-
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-
-    const checkbox = screen.getByLabelText("顯示 Newsletter 訂閱區塊");
-    await userEvent.click(checkbox);
-    expect(checkbox).toBeChecked();
-
-    const saveButton = screen.getByRole("button", { name: "儲存變更" });
-    await userEvent.click(saveButton);
-
-    expect(fetchMock).toHaveBeenCalledWith("/api/site-settings", expect.objectContaining({
-      method: "PUT",
-      body: expect.stringContaining('"showNewsletter":true'),
-    }));
+    expect(screen.queryByLabelText(/Newsletter|訂閱/)).toBeNull();
+    expect(screen.getByRole("link", { name: "電子報" })).toHaveAttribute("href", "/admin/subscribers");
   });
 
   it("將關於我開關納入一般設定 dirty state 與分區保存", async () => {
@@ -262,6 +240,8 @@ describe("SiteSettingsForm", () => {
     expect(screen.getByTestId("settings-preview-mobile")).toHaveTextContent("Pending Site");
 
     await userEvent.click(screen.getByRole("button", { name: "取消變更" }));
+    expect(input).toHaveValue("Pending Site");
+    await userEvent.click(screen.getByRole("button", { name: "放棄變更" }));
     expect(input).toHaveValue("Test Site");
   });
 });
@@ -277,12 +257,12 @@ it("只有設定權限時可預覽文字與移除標誌，並說明上傳限制"
   expect(screen.queryByAltText("Test Site的品牌標誌")).toBeNull();
 });
 
-it("可取消發布聯絡頁並清空標題和說明", async () => {
+it("聯絡頁設定已移到合作聯絡，不再重複提供，儲存其他欄位不帶聯絡欄位", async () => {
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
   render(<SiteSettingsForm initialSettings={{ ...mockSettings, contactTitle: "聯絡", contactDesc: "來信" }} />);
-  await userEvent.click(screen.getByLabelText("發布聯絡我頁面"));
-  await userEvent.clear(screen.getByLabelText("聯絡頁標題"));
-  await userEvent.clear(screen.getByLabelText("聯絡頁說明"));
+  for (const label of ["發布聯絡我頁面", "聯絡頁標題", "聯絡頁說明"]) expect(screen.queryByLabelText(label)).toBeNull();
+  expect(screen.getByText(/聯絡頁的發布、標題與說明已移到「合作聯絡」/)).toBeVisible();
+  await userEvent.click(screen.getByLabelText("顯示「關於我」"));
   await userEvent.click(screen.getByRole("button", { name: "儲存變更" }));
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ showContact: false, contactTitle: "", contactDesc: "" });
+  expect(Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body))).toEqual(["showAbout"]);
 });

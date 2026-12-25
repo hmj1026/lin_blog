@@ -19,6 +19,14 @@ vi.mock("@/lib/db", () => {
   return { prisma };
 });
 
+// 變更紀錄由整合測試驗證；這裡只看被包住的寫入
+vi.mock("@/modules/revisions/record", async (original) => ({
+  ...(await original<typeof import("@/modules/revisions/record")>()),
+  withRevision: (_tx: unknown, _target: unknown, _read: unknown, write: () => unknown) => write(),
+  lockRevisions: vi.fn(),
+  recordMerge: vi.fn(),
+}));
+
 // Import after mock
 import { siteSettingsRepositoryPrisma } from "@/modules/site-settings/infrastructure/prisma/site-settings.repository.prisma";
 
@@ -99,6 +107,7 @@ describe("siteSettingsRepositoryPrisma", () => {
         key: "default",
         create: { siteName: "New Name" },
         update: { siteName: "Updated Name" },
+        revision: { actorId: null, resource: "site-settings" as const },
       };
 
       const updatedSettings = { ...mockSettings, siteName: "Updated Name" };
@@ -120,7 +129,7 @@ describe("siteSettingsRepositoryPrisma", () => {
       // Hero/About 內容可能引用媒體；與媒體刪除的排他鎖互斥，避免寫入指向已軟刪除媒體。
       (prisma.siteSetting.upsert as ReturnType<typeof vi.fn>).mockResolvedValue(mockSettings);
 
-      await siteSettingsRepositoryPrisma.upsert({ key: "default", create: {}, update: { heroImage: "/api/files/up-1" } });
+      await siteSettingsRepositoryPrisma.upsert({ key: "default", create: {}, update: { heroImage: "/api/files/up-1" }, revision: { actorId: null, resource: "site-settings" as const } });
 
       const raw = prisma.$executeRaw as ReturnType<typeof vi.fn>;
       const sql = raw.mock.calls.map((call: unknown[]) => (call[0] as readonly string[]).join("?")).join("\n");
@@ -134,7 +143,7 @@ describe("siteSettingsRepositoryPrisma", () => {
       (prisma.upload.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([{ id: "up-1" }]);
 
       await expect(
-        siteSettingsRepositoryPrisma.upsert({ key: "default", create: {}, update: { heroImage: "/api/files/up-1" } })
+        siteSettingsRepositoryPrisma.upsert({ key: "default", create: {}, update: { heroImage: "/api/files/up-1" }, revision: { actorId: null, resource: "site-settings" as const } })
       ).rejects.toThrow(/媒體已被刪除/);
       expect(prisma.siteSetting.upsert).not.toHaveBeenCalled();
     });
@@ -145,6 +154,7 @@ it.each(["authorAvatar", "brandLogo"])("持有共享鎖後拒絕已刪除的 %s"
   vi.clearAllMocks();
   vi.mocked(prisma.upload.findMany).mockResolvedValueOnce([{ id: "gone" } as never]);
   await expect(siteSettingsRepositoryPrisma.upsert({
+    revision: { actorId: null, resource: "site-settings" as const },
     key: "default", create: {}, update: { [field]: "/api/files/gone" },
   })).rejects.toThrow(/媒體已被刪除/);
   expect(prisma.$executeRaw).toHaveBeenCalledBefore(vi.mocked(prisma.upload.findMany));

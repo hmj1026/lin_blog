@@ -2,6 +2,7 @@ import { PrismaClient, PostStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { posts as samplePosts } from "./sample-posts";
 import { PERMISSIONS, EDITOR_PERMISSION_KEYS } from "./permission-catalog";
+import { createDefaultInquiryTypes } from "./default-inquiry-types";
 
 const prisma = new PrismaClient();
 
@@ -121,14 +122,14 @@ async function main() {
       statsRating: "4.8 ★",
       // Newsletter (暫時隱藏)
       showNewsletter: false,
-      newsletterTitle: "每週兩封，帶你精讀內容策略與設計實務",
-      newsletterDesc: "以繁體中文精選案例、框架與模板。訂閱後將收到最新文章與工作坊第一手資訊。",
       // Contact (暫時隱藏)
       showContact: false,
       contactTitle: "需要內容策略、設計審視或社群啟動？",
       contactDesc: "簡述你的需求與時程，我們將提供一份初步建議與時間表。表單送出後會在 48 小時內回覆。",
     },
   });
+
+  await createDefaultInquiryTypes(prisma);
 
   // 分類資料，包含描述
   const categoryData: Array<{ name: string; showInNav: boolean; navOrder: number; description: string }> = [

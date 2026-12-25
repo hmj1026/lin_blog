@@ -1,0 +1,56 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { EditorialHome } from "@/components/layouts/editorial/home";
+import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
+
+vi.mock("next/image", () => ({
+  default: ({ src, alt }: { src: string; alt: string }) => <span data-testid="image" data-src={src} aria-label={alt} />,
+}));
+
+const tile = (n: number) => ({ href: `/blog/${n}`, title: `文章 ${n}`, category: n === 1 ? "策略" : null, image: n === 1 ? "/api/files/a" : null });
+
+/** 以預設設定建立一個可顯示的區塊。 */
+function view(key: HomeSection["key"], patch: object = {}) {
+  return { ...DEFAULT_HOMEPAGE.sections.find((section) => section.key === key)!, links: [], posts: [], topics: [], ...patch };
+}
+
+describe("編輯風首頁", () => {
+  it("主視覺標題是唯一的主標題", () => {
+    render(<EditorialHome siteName="行銷靈感誌" sections={[view("hero", { title: "讓知識成為靈感", links: [{ label: "探索文章", href: "/blog" }] }), view("latest", { posts: [tile(1)] })]} />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: "讓知識成為靈感" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "探索文章" })).toHaveAttribute("href", "/blog");
+  });
+
+  it.each([
+    ["沒有主視覺", []],
+    ["主視覺沒有標題", [view("hero", { image: "/images/a.png", imageAlt: "主視覺" })]],
+  ])("%s時以站名作為主標題", (_name, sections) => {
+    render(<EditorialHome siteName="行銷靈感誌" sections={sections} />);
+    expect(screen.getByRole("heading", { level: 1, name: "行銷靈感誌" })).toBeInTheDocument();
+  });
+
+  it("留空的文案不顯示，也不改用程式內的文案", () => {
+    render(<EditorialHome siteName="站名" sections={[view("latest", { title: "", posts: [tile(2)] })]} />);
+    const region = screen.getByRole("region", { name: "最新文章" });
+    expect(within(region).queryByRole("heading", { level: 2 })).toBeNull();
+    expect(region).toHaveTextContent(/^文章 2$/);
+  });
+
+  it("卡片只有圖片、分類與標題，沒有封面時不載入圖片", () => {
+    render(<EditorialHome siteName="站名" sections={[view("featured", { posts: [tile(1), tile(2), tile(3)] })]} />);
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["策略文章 1", "文章 2", "文章 3"]);
+    expect(screen.getAllByTestId("image")).toHaveLength(1);
+  });
+
+  it("站外連結不使用站內導覽", () => {
+    render(<EditorialHome siteName="站名" sections={[view("about", { title: "嗨", links: [{ label: "寫信", href: "mailto:a@example.com" }, { label: "作品", href: "https://example.com" }] })]} />);
+    expect(screen.getByRole("link", { name: "寫信" })).toHaveAttribute("href", "mailto:a@example.com");
+    expect(screen.getByRole("link", { name: "作品" })).toHaveAttribute("href", "https://example.com");
+  });
+
+  it("知識主題列出分類連結", () => {
+    render(<EditorialHome siteName="站名" sections={[view("topics", { topics: [{ label: "SEO／AIO／GEO", href: "/category/seo-aio-geo" }] })]} />);
+    expect(within(screen.getByRole("region", { name: "探索知識主題" })).getByRole("link", { name: "SEO／AIO／GEO" })).toHaveAttribute("href", "/category/seo-aio-geo");
+  });
+});

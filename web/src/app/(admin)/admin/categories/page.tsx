@@ -1,3 +1,5 @@
+import { TaxonomyTabs } from "@/components/admin/taxonomy-tabs";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { CategoryAdminClient } from "@/components/admin/category-admin-client";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -14,7 +16,8 @@ export default async function AdminCategoriesPage() {
   const categories = await postsQueries.listAllCategories();
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">分類管理</h1>
+      <AdminPageHeader title="分類管理" />
+      <TaxonomyTabs current="/admin/categories" permissions={session.user.permissions ?? []} />
       <CategoryAdminClient
         initialCategories={categories.map((c) => ({
           id: c.id,
@@ -25,6 +28,7 @@ export default async function AdminCategoriesPage() {
           navOrder: c.navOrder,
           postCount: c.postCount ?? 0,
           deletedAt: c.deletedAt ? c.deletedAt.toISOString() : null,
+          mergedInto: c.mergedInto,
         }))}
       />
     </div>

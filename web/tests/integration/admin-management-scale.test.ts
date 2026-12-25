@@ -73,7 +73,7 @@ describe("admin management scale fixtures", () => {
     expect(result.items).toHaveLength(20);
     expect(Object.keys(result.items[0]).sort()).toEqual([
       "confirmedAt", "consentNoticeVersion", "createdAt", "email", "id", "lastUnsubscribedAt",
-      "name", "requestedAt", "status",
+      "name", "placement", "requestedAt", "status",
     ]);
   });
 });

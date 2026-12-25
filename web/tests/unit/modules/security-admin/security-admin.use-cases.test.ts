@@ -21,6 +21,9 @@ describe("security-admin use cases", () => {
     userHasPermission: vi.fn(),
     countActiveUsersWithPermission: vi.fn(),
     getPermissionsVersion: vi.fn(),
+    restoreRole: vi.fn(),
+    listDeletedRoles: vi.fn(),
+    restoreUser: vi.fn(),
     getUserAuthSnapshot: vi.fn(),
   };
 
@@ -98,6 +101,7 @@ describe("security-admin use cases", () => {
         name: "編輯者 Updated",
         permissionKeys: ["posts:read"],
         enforceAdminFloor: false,
+        revision: { actorId: null },
       });
     });
 
@@ -225,6 +229,7 @@ describe("security-admin use cases", () => {
         roleId: "clyxxxxxxxxxxxxxxxxxxxxxx2",
         passwordHash: undefined,
         enforceAdminFloor: false,
+        revision: { actorId: null },
       });
     });
 

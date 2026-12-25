@@ -6,7 +6,9 @@ import { requirePermission } from "@/lib/api-utils";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { Request } from "./helpers/same-origin-request";
 
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 
 // Mock dependencies
@@ -110,7 +112,7 @@ describe("API: /api/users/[id]", () => {
       const json = await response.json();
 
       expect(response.status).toBe(200);
-      expect(securityAdminUseCases.updateUser).toHaveBeenCalledWith("1", expect.anything());
+      expect(securityAdminUseCases.updateUser).toHaveBeenCalledWith("1", expect.anything(), { actorId: "u1" });
     });
 
     it("audits only fields that actually changed and surfaces password resets", async () => {

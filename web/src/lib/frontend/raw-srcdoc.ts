@@ -4,28 +4,8 @@ export const RAW_HTML_FRAME_SCROLL_MESSAGE = "raw-html-frame:scrollTo";
 export const RAW_HTML_FRAME_SCROLL_RESULT_MESSAGE = "raw-html-frame:scrollResult";
 export const RAW_HTML_FRAME_NAVIGATE_MESSAGE = "raw-html-frame:navigate";
 
-/**
- * 組出 iframe 的完整 HTML 文件字串。內容已消毒（無 <script>），
- * 這裡只加入「應用程式自寫」的高度回報 + 捲動控制小腳本。
- *
- * 系統 CSS reset 讓 iframe 使用完整畫布（無 body 內距、無內容 max-width），
- * 讓作者原始 HTML（含 inline style，如 grid/auto-fit/minmax）原樣呈現，不被系統樣式覆蓋。
- */
-export function buildRawPostSrcDoc(html: string): string {
-  return `<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<style>
-  html, body { margin: 0; padding: 0; }
-  body { font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; line-height: 1.7; word-break: break-word; overflow-x: hidden; }
-  img { max-width: 100%; height: auto; }
-</style>
-</head>
-<body>
-${html}
-<script>
+/** iframe 內唯一允許執行的指令碼；內容固定，CSP 以它的雜湊放行。 */
+const FRAME_SCRIPT = `
 (function () {
   var HEIGHT_MESSAGE = ${JSON.stringify(RAW_HTML_FRAME_HEIGHT_MESSAGE)};
   var HEIGHT_REQUEST_MESSAGE = ${JSON.stringify(RAW_HTML_FRAME_HEIGHT_REQUEST_MESSAGE)};
@@ -87,7 +67,36 @@ ${html}
   });
   reportHeight();
 })();
-</script>
+`;
+
+/** FRAME_SCRIPT 的 sha256；改動指令碼後，raw-srcdoc 測試會指出新的值。 */
+const FRAME_SCRIPT_HASH = "sha256-I9HYdi/xSK7Ofqnu8lVmbQZA2jQ4dMwaCnCJYJ3vi3k=";
+
+/**
+ * 組出 iframe 的完整 HTML 文件字串，只加入應用程式自寫的高度回報與捲動控制指令碼。
+ *
+ * 內容在儲存時已消毒，但較早儲存的內容不會重新處理，因此另以 CSP 限制只有系統指令碼可執行
+ * （一併擋下事件屬性與 javascript: 網址）。不限制圖片、樣式與字型，避免影響既有內容。
+ *
+ * 系統 CSS reset 讓 iframe 使用完整畫布（無 body 內距、無內容 max-width），
+ * 讓作者原始 HTML（含 inline style，如 grid/auto-fit/minmax）原樣呈現，不被系統樣式覆蓋。
+ */
+export function buildRawPostSrcDoc(html: string): string {
+  return `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta http-equiv="Content-Security-Policy" content="script-src '${FRAME_SCRIPT_HASH}'; object-src 'none'; base-uri 'none'" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  html, body { margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif; line-height: 1.7; word-break: break-word; overflow-x: hidden; }
+  img { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+${html}
+<script>${FRAME_SCRIPT}</script>
 </body>
 </html>`;
 }

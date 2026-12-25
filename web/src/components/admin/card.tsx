@@ -13,7 +13,7 @@ export function AdminCard({ children, className }: AdminCardProps) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-line bg-white p-6 shadow-card",
+        "admin-card p-6",
         className
       )}
     >

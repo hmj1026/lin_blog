@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { loginAsAdmin, login } from "./helpers/auth";
+import { loginAsAdmin, login, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { capturedNewsletterToken } from "./helpers/newsletter-mail";
 import { DEFERRED_NOTICE_VERSION } from "../../src/modules/newsletter/domain/request-policy";
@@ -74,7 +74,8 @@ test.describe("admin-subscribers", () => {
     const editorRoleId = await findRoleId(page.request, "EDITOR");
     editorEmail = `e2e-subscribers-editor-${runId}@example.com`;
     const createRes = await page.request.post("/api/users", {
-      data: { email: editorEmail, password: editorPassword, name: "E2E Editor", roleId: editorRoleId },
+      headers: SAME_ORIGIN,
+      data:{ email: editorEmail, password: editorPassword, name: "E2E Editor", roleId: editorRoleId },
     });
     expect(createRes.ok(), `建立 EDITOR 測試帳號失敗：${createRes.status()}`).toBeTruthy();
     const created = await createRes.json();
@@ -91,7 +92,7 @@ test.describe("admin-subscribers", () => {
       const context = await browser.newContext();
       const page = await context.newPage();
       await loginAsAdmin(page);
-      await page.request.delete(`/api/users/${editorUserId}`);
+      await page.request.delete(`/api/users/${editorUserId}`, { headers: SAME_ORIGIN });
       await context.close();
     }
   });
@@ -114,6 +115,7 @@ test.describe("admin-subscribers", () => {
         await gotoSettled(page, "/admin/subscribers");
         const testPanel = page.getByRole("region", { name: "管理者寄信測試" });
         await testPanel.getByRole("button", { name: "提出管理者測試信" }).click();
+        await page.getByRole("button", { name: "確認寄出" }).click();
         await expect(testPanel.getByRole("status")).toContainText("測試工作已建立");
         testId = (await (await page.request.get("/api/admin/subscribers/test")).json()).data.latestTest.id;
         expect((await cron()).ok()).toBeTruthy();
@@ -123,6 +125,7 @@ test.describe("admin-subscribers", () => {
         previewId = (await (await previewResponse).json()).data.id;
         const batchResponse = page.waitForResponse(r => r.url().endsWith("/backfill/batches") && r.request().method() === "POST");
         await preview.getByRole("button", { name: "開始補寄" }).click();
+        await page.getByRole("button", { name: "確認開始" }).click();
         batchId = (await (await batchResponse).json()).data.id;
         const batches = page.getByRole("region", { name: "補寄批次進度" });
         await expect(batches.getByRole("status")).toContainText("已建立批次");
@@ -206,6 +209,7 @@ test.describe("admin-subscribers", () => {
         const panel = page.getByRole("region", { name: "管理者寄信測試" });
         await expect(panel.getByText(/設定齊備/)).toBeVisible();
         await panel.getByRole("button", { name: "提出管理者測試信" }).click();
+        await page.getByRole("button", { name: "確認寄出" }).click();
         await expect(panel.getByRole("status")).toContainText("測試工作已建立");
         await expect(panel.getByText("最近測試：待寄送")).toBeVisible();
         const pending = (await (await page.request.get("/api/admin/subscribers/test")).json()).data;
@@ -236,9 +240,11 @@ test.describe("admin-subscribers", () => {
       await expect(page.getByRole("columnheader", { name: "生命週期時間" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "同意版本" })).toBeVisible();
 
-      // Non-Goals：不得出現匯出／刪除／群發等寫入操作入口（依可存取名稱檢查）。
+      // 只提供匯出與逐筆永久刪除；不得出現改狀態、批次刪除或群發入口（依可存取名稱檢查）。
       const main = page.getByRole("main");
-      for (const name of [/人工確認/, /復訂/, /取消訂閱/, /匯出/, /export/i, /刪除/, /delete/i, /群發/, /寄信/, /broadcast/i]) {
+      await expect(main.getByRole("button", { name: "匯出 CSV" })).toBeVisible();
+      await expect(main.getByRole("button", { name: `永久刪除 ${searchableEmail}` })).toBeVisible();
+      for (const name of [/人工確認/, /復訂/, /取消訂閱/, /批次刪除/, /delete/i, /群發/, /寄信/, /broadcast/i]) {
         await expect(main.getByRole("button", { name })).toHaveCount(0);
         await expect(main.getByRole("link", { name })).toHaveCount(0);
       }
@@ -304,7 +310,7 @@ test.describe("admin-subscribers", () => {
 
       await expect(page.getByRole("heading", { name: "文章統計" })).toBeVisible();
       await expect(page.getByRole("link", { name: "進階稽核" })).toHaveCount(0);
-      await expect(page.getByRole("link", { name: "使用者管理" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "使用者", exact: true })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "角色權限" })).toHaveCount(0);
       await expect(page.getByText("編輯", { exact: true })).toBeVisible();
     });

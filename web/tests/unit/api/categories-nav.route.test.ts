@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 import { GET as getCategoryImpact, PUT, PATCH, DELETE } from "@/app/api/categories/[id]/route";
 import { GET as getNav } from "@/app/api/nav/route";
 import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-utils";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
+import { Request } from "./helpers/same-origin-request";
 
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
@@ -21,6 +23,8 @@ vi.mock("@/lib/server-queries", () => ({
     getDefault: vi.fn(),
   },
 }));
+
+vi.mock("@/lib/server/category-usage", () => ({ findHomepageReferences: async () => ["知識主題"] }));
 
 vi.mock("@/modules/posts", () => ({
   postsUseCases: {
@@ -44,7 +48,7 @@ describe("Categories [id] API", () => {
 
     await getCategoryImpact(new Request("http://localhost/api/categories/1"), context);
 
-    expect(jsonOk).toHaveBeenCalledWith({ affectedPosts: 3 });
+    expect(jsonOk).toHaveBeenCalledWith({ affectedPosts: 3, homepageReferences: ["知識主題"] });
   });
 
   it("restores a soft-deleted category", async () => {
@@ -68,7 +72,7 @@ describe("Categories [id] API", () => {
       body: JSON.stringify({ mergeIntoId: "2" }),
     }), context);
 
-    expect(postsUseCases.mergeCategory).toHaveBeenCalledWith("1", "2");
+    expect(postsUseCases.mergeCategory).toHaveBeenCalledWith("1", "2", "u1");
     expect(jsonOk).toHaveBeenCalledWith({ id: "1", movedPosts: 4 });
   });
 

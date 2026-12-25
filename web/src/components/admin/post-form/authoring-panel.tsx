@@ -25,6 +25,8 @@ type AuthoringPanelProps = {
   onShowRawHtmlTocChange: (value: boolean) => void;
   showRichHtmlWarning: boolean;
   fieldError?: FieldError | null;
+  /** 代稱欄位下的靜態說明。 */
+  slugNotice?: React.ReactNode;
 };
 
 /**
@@ -49,6 +51,7 @@ export function AuthoringPanel({
   onShowRawHtmlTocChange,
   showRichHtmlWarning,
   fieldError,
+  slugNotice,
 }: AuthoringPanelProps) {
   const errorFor = (field: PostField) => (fieldError?.field === field ? fieldError.message : undefined);
   const titleError = errorFor("title");
@@ -63,7 +66,7 @@ export function AuthoringPanel({
             id="post-title"
             aria-invalid={titleError ? true : undefined}
             aria-describedby={titleError ? "post-title-error" : undefined}
-            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+            className="w-full admin-input"
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
             placeholder="文章標題"
@@ -76,12 +79,13 @@ export function AuthoringPanel({
             id="post-slug"
             aria-invalid={slugFieldError ? true : undefined}
             aria-describedby={slugFieldError ? "post-slug-error" : undefined}
-            className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+            className="w-full admin-input"
             value={slug}
             onChange={(e) => onSlugChange(e.target.value)}
             placeholder="例如：my-first-post"
           />
-          {slug && !slugFieldError && <span className="text-sm text-red-600">{slugError(slug)}</span>}
+          {slug && !slugFieldError && <span className="text-sm text-danger">{slugError(slug)}</span>}
+          {slugNotice}
         </Field>
       </div>
 
@@ -91,7 +95,7 @@ export function AuthoringPanel({
           id="post-excerpt"
           aria-invalid={excerptError ? true : undefined}
           aria-describedby={excerptError ? "post-excerpt-error" : undefined}
-          className="w-full rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary"
+          className="w-full admin-input"
           value={excerpt}
           onChange={(e) => onExcerptChange(e.target.value)}
           rows={3}

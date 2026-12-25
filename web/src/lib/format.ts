@@ -10,6 +10,20 @@ export function pad2(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+const taipeiParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Taipei", hourCycle: "h23",
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+
+/** 台北時間的 YYYY-MM-DD HH:mm:ss；不受伺服器或瀏覽器時區影響。 */
+export function formatTaipeiDateTime(date: Date): string {
+  const parts = Object.fromEntries(taipeiParts.formatToParts(date).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+/** 台北時間的 YYYY-MM-DD。 */
+export const formatTaipeiDate = (date: Date): string => formatTaipeiDateTime(date).slice(0, 10);
+
 /**
  * 格式化日期時間為 YYYY-MM-DD HH:mm:ss
  * 用於後台列表顯示

@@ -4,24 +4,31 @@ import { slugError } from "@/lib/validations/slug.schema";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
+import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { RevisionHistory } from "@/components/admin/revision-history";
 import { AdminTable } from "@/components/admin/table";
+import { SlugChangeNotice, TaxonomyUsage } from "@/components/admin/taxonomy-change";
+import { publicCategoryPath } from "@/lib/utils/url";
 import type { CategoryPurpose } from "@/modules/posts";
 
-const purposeLabels = { PROFESSIONAL: "專業", LIFE: "生活" };
+const purposeLabels = { PROFESSIONAL: "專業", LIFE: "生活", HIDDEN: "隱藏" };
 
 /** 新增與編輯分類共用相同的用途選項。 */
 function PurposeSelect({ label, value, onChange }: {
   label: string; value: CategoryPurpose; onChange: (purpose: CategoryPurpose) => void;
 }) {
   return (
-    <select aria-label={label} className="rounded-lg border border-control bg-white px-3 py-2"
+    <select aria-label={label} className="admin-input"
       value={value} onChange={event => onChange(event.target.value as CategoryPurpose)}>
       {Object.entries(purposeLabels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
     </select>
   );
 }
+
+type Usage = { affectedPosts: number; homepageReferences: string[] };
 
 type Row = {
   purpose: CategoryPurpose;
@@ -32,6 +39,8 @@ type Row = {
   navOrder: number;
   postCount: number;
   deletedAt: string | null;
+  /** 因合併而刪除且仍可撤銷時，為目標的名稱。 */
+  mergedInto?: string;
 };
 
 export function CategoryAdminClient({ initialCategories }: { initialCategories: Row[] }) {
@@ -41,14 +50,30 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   const [draftPurposes, setDraftPurposes] = useState<Record<string, CategoryPurpose>>({});
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<{ row: Row; affectedPosts: number } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<({ row: Row } & Usage) | null>(null);
+  const [pendingSave, setPendingSave] = useState<({ row: Row } & Usage) | null>(null);
   const [deletedFeedback, setDeletedFeedback] = useState<{ row: Row; affectedPosts: number } | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"name-asc" | "usage-desc" | "nav-order">("nav-order");
   const [showTrash, setShowTrash] = useState(false);
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
+  const [pendingUndo, setPendingUndo] = useState<Row | null>(null);
   const [pendingMerge, setPendingMerge] = useState<{ source: Row; target: Row } | null>(null);
+
+  const savedRows = useSavedRows(initialCategories, (row) => JSON.stringify([row.name, row.slug, row.showInNav, row.navOrder]));
+  const draftPurpose = (row: Row) => draftPurposes[row.id] ?? row.purpose;
+  const isChanged = (row: Row) => savedRows.isChanged(row) || draftPurpose(row) !== row.purpose;
+  const hasUnsaved = Boolean(newSlug || newName) || rows.some((row) => row.deletedAt == null && isChanged(row));
+  const unsaved = useUnsavedChanges(hasUnsaved);
+
+  /** 還原單一分類為上次儲存的內容。 */
+  function discard(row: Row) {
+    const original = savedRows.original(row.id);
+    if (original) setRows((previous) => previous.map((item) => item.id === row.id
+      ? { ...item, name: original.name, slug: original.slug, showInNav: original.showInNav, navOrder: original.navOrder } : item));
+    setDraftPurposes((previous) => ({ ...previous, [row.id]: row.purpose }));
+  }
 
   const activeOptions = useMemo(() => rows.filter((row) => row.deletedAt == null), [rows]);
   const visibleRows = useMemo(() => rows
@@ -63,7 +88,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
 
   async function create() {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const error = slugError(newSlug);
       if (error) throw new Error(error);
@@ -75,20 +100,52 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
       setRows((prev) => [{ ...json.data, postCount: 0, deletedAt: null }, ...prev]);
+      savedRows.markSaved({ ...json.data, postCount: 0, deletedAt: null });
       setNewPurpose("PROFESSIONAL");
       setNewSlug("");
       setNewName("");
-      setMessage("已新增");
+      setFeedback({ tone: "success", message: "已新增" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "新增失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
     } finally {
       setSaving(false);
     }
   }
 
+  async function readUsage(row: Row): Promise<Usage> {
+    const res = await fetch(`/api/categories/${row.id}`, { method: "GET" });
+    const json = await parseApiResponse<Usage>(res);
+    if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "無法取得使用量"));
+    return json.data;
+  }
+
+  /** 查詢使用量後開啟確認視窗。 */
+  async function confirmWithUsage(row: Row, open: (pending: { row: Row } & Usage) => void) {
+    setSaving(true);
+    setFeedback(null);
+    try {
+      open({ row, ...(await readUsage(row)) });
+    } catch (error: unknown) {
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "無法取得使用量" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const savedSlug = (row: Row) => (savedRows.original(row.id)?.slug ?? row.slug).trim();
+
+  /** 改代稱或改為隱藏會影響公開網址，先說明影響再儲存。 */
+  async function requestSave(row: Row) {
+    const slugChanged = savedSlug(row) !== row.slug.trim();
+    const hiding = draftPurpose(row) === "HIDDEN" && row.purpose !== "HIDDEN";
+    const invalid = slugError(row.slug) || !row.name.trim();
+    if (!invalid && (slugChanged || hiding)) await confirmWithUsage(row, setPendingSave);
+    else await update(row);
+  }
+
   async function update(row: Row) {
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const error = slugError(row.slug);
       if (error) throw new Error(error);
@@ -98,31 +155,18 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch(`/api/categories/${row.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose: draftPurposes[row.id] ?? row.purpose, slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
+        body: JSON.stringify({ purpose: draftPurpose(row), slug: row.slug.trim(), name: row.name, showInNav: row.showInNav, navOrder: row.navOrder }),
       });
       const json = await parseApiResponse<Row>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "更新失敗"));
       setRows(previous => previous.map(item => item.id === row.id
-        ? { ...item, purpose: draftPurposes[row.id] ?? row.purpose } : item));
-      setMessage("已更新");
+        ? { ...item, purpose: draftPurpose(row) } : item));
+      savedRows.markSaved(row);
+      setFeedback({ tone: "success", message: `已更新「${row.name}」` });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "更新失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
     } finally {
-      setSaving(false);
-    }
-  }
-
-  async function requestRemove(row: Row) {
-    setSaving(true);
-    setMessage(null);
-    try {
-      const res = await fetch(`/api/categories/${row.id}`, { method: "GET" });
-      const json = await parseApiResponse<{ affectedPosts: number }>(res);
-      if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "無法取得刪除影響"));
-      setPendingDelete({ row, affectedPosts: json.data.affectedPosts });
-    } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "無法取得刪除影響");
-    } finally {
+      setPendingSave(null);
       setSaving(false);
     }
   }
@@ -130,7 +174,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   async function remove() {
     if (!pendingDelete) return;
     setSaving(true);
-    setMessage(null);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/categories/${pendingDelete.row.id}`, { method: "DELETE" });
       const json = await parseApiResponse<Row & { affectedPosts: number }>(res);
@@ -138,7 +182,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       setRows((prev) => prev.map((r) => (r.id === pendingDelete.row.id ? { ...r, deletedAt: new Date().toISOString() } : r)));
       setDeletedFeedback({ row: pendingDelete.row, affectedPosts: json.data.affectedPosts });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "刪除失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
     } finally {
       setPendingDelete(null);
       setSaving(false);
@@ -152,11 +196,11 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const res = await fetch(`/api/categories/${row.id}`, { method: "PATCH" });
       const json = await parseApiResponse<{ id: string }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "復原失敗"));
-      setRows((prev) => prev.map((item) => (item.id === row.id ? { ...item, deletedAt: null } : item)));
+      setRows((prev) => prev.map((item) => (item.id === row.id ? { ...item, deletedAt: null, mergedInto: undefined } : item)));
       setDeletedFeedback(null);
-      setMessage("已復原分類");
+      setFeedback({ tone: "success", message: "已復原分類" });
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? error.message : "復原失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
     } finally {
       setSaving(false);
     }
@@ -174,27 +218,57 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       const json = await parseApiResponse<{ id: string; movedPosts: number }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "合併失敗"));
       setRows((previous) => previous.map((row) => row.id === pendingMerge.source.id
-        ? { ...row, deletedAt: new Date().toISOString(), showInNav: false }
+        ? { ...row, deletedAt: new Date().toISOString(), showInNav: false, mergedInto: pendingMerge.target.name }
         : row.id === pendingMerge.target.id ? { ...row, postCount: row.postCount + json.data.movedPosts } : row));
-      setMessage(`已合併 ${json.data.movedPosts} 篇文章關聯`);
+      markNavSaved(pendingMerge.source.id, false);
+      setFeedback({ tone: "success", message: `已合併 ${json.data.movedPosts} 篇文章關聯` });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "合併失敗");
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "合併失敗" });
     } finally {
       setPendingMerge(null);
       setSaving(false);
     }
   }
 
+  /** 合併與撤銷會改變伺服器上的導覽顯示，同步更新「上次儲存的內容」。 */
+  function markNavSaved(id: string, showInNav: boolean) {
+    const original = savedRows.original(id);
+    if (original) savedRows.markSaved({ ...original, showInNav });
+  }
+
+  /** 撤銷後以伺服器回傳的導覽設定更新該列，避免之後儲存時寫回舊值。 */
+  async function undoMerge() {
+    if (!pendingUndo) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/categories/${pendingUndo.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ undoMerge: true }) });
+      const json = await parseApiResponse<{ movedPosts: number; skippedPosts: number; showInNav?: boolean }>(res);
+      if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "撤銷合併失敗"));
+      const { movedPosts, skippedPosts, showInNav = false } = json.data;
+      markNavSaved(pendingUndo.id, showInNav);
+      setRows((previous) => previous.map((row) => row.id === pendingUndo.id ? { ...row, deletedAt: null, mergedInto: undefined, showInNav } : row));
+      setFeedback({
+        tone: "success",
+        message: `已撤銷合併，搬回 ${movedPosts} 篇文章${skippedPosts ? `；${skippedPosts} 篇在合併後調整過，維持目前分類` : ""}。使用量會在重新整理後更新。`,
+      });
+    } catch (error) {
+      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "撤銷合併失敗" });
+    } finally {
+      setPendingUndo(null);
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className="space-y-6 rounded-2xl border border-line bg-white p-6 shadow-card">
+    <div className="space-y-6 admin-card p-6">
       <section className="grid gap-3 lg:grid-cols-[1fr_1fr_auto_auto]">
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新分類 Slug
-          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="slug（例如：策略）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
+          <input className="admin-input" placeholder="slug（例如：策略）" value={newSlug} onChange={(e) => setNewSlug(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           新分類名稱
-          <input className="rounded-xl border border-control bg-white px-4 py-3 text-sm text-primary" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input className="admin-input" placeholder="名稱（例如：策略）" value={newName} onChange={(e) => setNewName(e.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-semibold text-primary">
           首頁用途
@@ -204,11 +278,11 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           新增
         </Button>
       </section>
-      <p className="text-sm text-base-300">生活分類的文章只出現在編輯風首頁的「生活靈感」。</p>
+      <p className="text-sm text-base-300">生活分類的文章列在「/life」與編輯風首頁的「生活靈感」，不列在文章總覽。隱藏分類不對訪客顯示，其中的文章仍可閱讀。</p>
 
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 rounded-xl border border-control px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">分類排序<select aria-label="分類排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 rounded-xl border border-control px-3 py-2"><option value="nav-order">導覽排序</option><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold">搜尋分類<input type="search" aria-label="搜尋分類" value={query} onChange={(event) => setQuery(event.target.value)} className="h-10 admin-input" /></label>
+        <label className="grid gap-1 text-sm font-semibold">分類排序<select aria-label="分類排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} className="h-10 admin-input"><option value="nav-order">導覽排序</option><option value="name-asc">名稱</option><option value="usage-desc">文章數</option></select></label>
         <Button className="h-10 !py-2" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>{showTrash ? "返回分類" : "垃圾桶"}</Button>
       </div>
 
@@ -241,7 +315,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                   <label className="grid gap-1 text-xs text-base-300">
                     名稱
                     <input
-                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full admin-input"
                       aria-label={`${row.name} 名稱`}
                       value={row.name}
                       onChange={(e) =>
@@ -252,7 +326,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                   <label className="grid gap-1 text-xs text-base-300">
                     Slug
                     <input
-                      className="w-full rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                      className="w-full admin-input"
                       aria-label={`${row.name} Slug`}
                       value={row.slug}
                       onChange={(e) =>
@@ -260,13 +334,14 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                       }
                     />
                   </label>
-                  <span className="text-sm text-red-600">{slugError(row.slug)}</span>
+                  {slugError(row.slug) ? <span role="alert" className="text-sm text-danger">{slugError(row.slug)}</span> : null}
+                  {!row.name.trim() ? <span role="alert" className="block text-sm text-danger">請填寫名稱</span> : null}
                 </td>
                 <td className="px-2 py-3">
                   <input
                     type="number"
                     aria-label={`${row.name} 導覽排序`}
-                    className="w-20 rounded-lg border border-control bg-white px-3 py-2 text-sm text-primary"
+                    className="w-20 admin-input"
                     value={row.navOrder}
                     onChange={(e) =>
                       setRows((prev) =>
@@ -281,25 +356,33 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                 </td>
                 <td className="px-2 py-3">
                   {showTrash ? purposeLabels[row.purpose] : (
-                    <PurposeSelect label={`${row.name} 首頁用途`} value={draftPurposes[row.id] ?? row.purpose}
+                    <PurposeSelect label={`${row.name} 首頁用途`} value={draftPurpose(row)}
                       onChange={purpose => setDraftPurposes(previous => ({ ...previous, [row.id]: purpose }))} />
                   )}
                 </td>
                 <td className="w-px whitespace-nowrap px-2 py-3">{row.postCount} 篇文章</td>
                 <td className="px-2 py-3">
-                  {showTrash ? <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>復原</Button> : <div className="grid w-52 gap-2">
+                  {showTrash ? <div className="grid w-52 justify-items-start gap-2">
+                    {row.mergedInto !== undefined ? <>
+                      <p className="text-xs text-base-300">已合併至「{row.mergedInto}」</p>
+                      <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => setPendingUndo(row)} aria-label={`撤銷合併 ${row.name}`}>撤銷合併</Button>
+                    </> : null}
+                    <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>{row.mergedInto !== undefined ? "只復原項目" : "復原"}</Button>
+                  </div> : <div className="grid w-52 gap-2">
                     <div className="flex gap-2">
-                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => update(row)}>
+                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => requestSave(row)}>
                         儲存
                       </Button>
-                      <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => requestRemove(row)}>
+                      {isChanged(row) ? <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${savedRows.original(row.id)?.name}`} onClick={() => unsaved.requestDiscard(() => discard(row))}>取消</Button> : null}
+                      <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => confirmWithUsage(row, setPendingDelete)}>
                         刪除
                       </Button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 rounded-lg border border-control px-2 py-2 text-sm"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
+                      <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} onChange={(event) => setMergeTargets((previous) => ({ ...previous, [row.id]: event.target.value }))} className="w-36 admin-input"><option value="">合併至…</option>{activeOptions.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}</select>
                       <Button type="button" size="sm" variant="secondary" disabled={!mergeTargets[row.id] || saving} aria-label={`合併 ${row.name}`} onClick={() => { const target = activeOptions.find((item) => item.id === mergeTargets[row.id]); if (target) setPendingMerge({ source: row, target }); }}>合併</Button>
                     </div>
+                    <RevisionHistory resource="category" resourceId={row.id} name={savedRows.original(row.id)?.name ?? row.name} size="sm" unsaved={hasUnsaved} onReload={unsaved.reloadDiscardingChanges} />
                   </div>}
                 </td>
               </tr>
@@ -314,7 +397,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
           </tbody>
       </AdminTable>
 
-      <div className="text-sm text-base-300">{message}</div>
+      {feedback ? <AdminFeedback {...feedback} /> : null}
       {deletedFeedback ? (
         <AdminFeedback
           tone="success"
@@ -328,17 +411,46 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
         open={Boolean(pendingDelete)}
         title="確認刪除分類"
         description={
-          pendingDelete
-            ? `「${pendingDelete.row.name}」目前用於 ${pendingDelete.affectedPosts} 篇文章。刪除分類不會刪除文章。`
-            : ""
+          pendingDelete ? (
+            <>
+              <span className="block">即將刪除分類「{pendingDelete.row.name}」。</span>
+              <TaxonomyUsage postCount={pendingDelete.affectedPosts} homepage={pendingDelete.homepageReferences} />
+              <span className="block">刪除分類不會刪除文章，之後可從垃圾桶復原。</span>
+            </>
+          ) : ""
         }
         confirmLabel="確認刪除"
         pending={saving}
         onConfirm={remove}
         onCancel={() => setPendingDelete(null)}
       />
-      <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併分類" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源分類會移入垃圾桶。${pendingMerge.source.purpose !== pendingMerge.target.purpose
+      <ConfirmationDialog
+        open={Boolean(pendingSave)}
+        title="確認儲存分類"
+        description={pendingSave ? (
+          <>
+            {savedSlug(pendingSave.row) !== pendingSave.row.slug.trim() ? (
+              <SlugChangeNotice
+                from={publicCategoryPath({ slug: savedSlug(pendingSave.row), purpose: pendingSave.row.purpose })}
+                to={publicCategoryPath({ slug: pendingSave.row.slug.trim(), purpose: draftPurpose(pendingSave.row) })}
+                redirects={draftPurpose(pendingSave.row) !== "HIDDEN"}
+              />
+            ) : null}
+            <TaxonomyUsage postCount={pendingSave.affectedPosts} homepage={pendingSave.homepageReferences} />
+            {draftPurpose(pendingSave.row) === "HIDDEN" ? (
+              <span className="block">隱藏分類不對訪客顯示，分類網址與舊網址回應 404；其中的文章仍可閱讀。</span>
+            ) : null}
+          </>
+        ) : ""}
+        confirmLabel="確認儲存"
+        pending={saving}
+        onConfirm={() => pendingSave && update(pendingSave.row)}
+        onCancel={() => setPendingSave(null)}
+      />
+      {unsaved.dialog}
+      <ConfirmationDialog open={Boolean(pendingMerge)} title="確認合併分類" description={pendingMerge ? `將「${pendingMerge.source.name}」的文章關聯移至「${pendingMerge.target.name}」，來源分類會移入垃圾桶，之後可在垃圾桶撤銷合併。${pendingMerge.source.purpose !== pendingMerge.target.purpose
         ? `合併後文章會改為目標分類的用途（${purposeLabels[pendingMerge.target.purpose]}）。` : ""}` : ""} confirmLabel="確認合併" pending={saving} onConfirm={merge} onCancel={() => setPendingMerge(null)} />
+      <ConfirmationDialog open={Boolean(pendingUndo)} title="確認撤銷合併" description={pendingUndo ? `將復原「${pendingUndo.name}」，並把合併到「${pendingUndo.mergedInto}」的文章搬回。合併後調整過分類的文章維持現狀。` : ""} confirmLabel="確認撤銷" pending={saving} onConfirm={undoMerge} onCancel={() => setPendingUndo(null)} />
     </div>
   );
 }

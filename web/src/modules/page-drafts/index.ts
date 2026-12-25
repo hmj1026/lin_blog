@@ -1,0 +1,19 @@
+import { homepageDraftSchema, parsePublishableHomepage, type Homepage } from "@/modules/site-appearance/draft";
+import { parseAboutDraft, parsePublishableAbout } from "@/modules/site-settings/draft";
+import { createPageDraftUseCases } from "./application/use-cases";
+import { pageDraftRepositoryPrisma } from "./infrastructure/prisma/page-draft.repository.prisma";
+
+export type { DraftRecord } from "./application/ports";
+export { PublicContentChanged } from "./application/use-cases";
+export * from "./client";
+
+export const pageDraftUseCases = createPageDraftUseCases({
+  repo: pageDraftRepositoryPrisma,
+  rules: {
+    homepage: {
+      parseDraft: (payload) => homepageDraftSchema.parse(payload),
+      parsePublish: (content) => parsePublishableHomepage(content as Homepage),
+    },
+    about: { parseDraft: parseAboutDraft, parsePublish: parsePublishableAbout },
+  },
+});

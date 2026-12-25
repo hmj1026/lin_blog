@@ -1,10 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { GET, PUT } from "@/app/api/site-pages/collaboration/route";
 import { sanitizeAuditSummary } from "@/modules/audit/domain/audit-summary";
+import { Request } from "./helpers/same-origin-request";
 
 const { permission, get, update, audit, refresh } = vi.hoisted(() => ({
   permission: vi.fn(), get: vi.fn(), update: vi.fn(), audit: vi.fn(), refresh: vi.fn(),
 }));
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: permission, jsonOk: (data: unknown) => Response.json({ data }),
 }));
@@ -31,7 +33,7 @@ it("管理員可讀寫草稿，儲存後重驗公開頁且稽核只記欄位名"
   update.mockResolvedValue(draft);
   expect(await (await GET()).json()).toEqual({ data: draft });
   expect(await (await PUT(request())).json()).toEqual({ data: draft });
-  expect(update).toHaveBeenCalledWith(draft);
+  expect(update).toHaveBeenCalledWith(draft, { actorId: "u1" });
   expect(refresh).toHaveBeenCalledWith("page.collaboration_updated");
   const summary = { changedFields: ["title", "content", "seoDescription", "published"] };
   expect(audit).toHaveBeenCalledWith({ action: "page.collaboration_updated", resourceType: "site-page", resourceId: "collaboration", summary });

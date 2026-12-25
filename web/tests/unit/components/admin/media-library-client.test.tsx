@@ -97,6 +97,13 @@ describe("MediaLibraryClient", () => {
     expect(screen.getByRole("status")).toHaveTextContent("已複製");
   });
 
+  it("無法複製連結時說明替代做法", async () => {
+    vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error("denied"));
+    renderLibrary();
+    await userEvent.click(screen.getAllByRole("button", { name: "複製連結" })[0]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("手動複製網址");
+  });
+
   it("確認無引用後刪除媒體", async () => {
     fetchMock
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { upload: uploads[0], references: [] } }) })

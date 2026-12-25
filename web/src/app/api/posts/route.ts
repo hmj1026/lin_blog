@@ -1,8 +1,9 @@
-import { jsonOk, jsonError, handleApiError, requirePermission } from "@/lib/api-utils";
+import { jsonOk, jsonError, handleApiError } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { readJsonObject } from "@/lib/server/read-json";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries } from "@/lib/server-queries";
-import { postsUseCases } from "@/modules/posts";
+import { isVisibleCategory, postsUseCases } from "@/modules/posts";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
@@ -11,12 +12,12 @@ export async function GET() {
     const result: Partial<typeof post> & { authorId?: string } = { ...post };
     delete result.author;
     delete result.authorId;
-    return result;
+    return { ...result, categories: post.categories.filter(isVisibleCategory) };
   }));
 }
 
 export async function POST(request: Request) {
-  const authError = await requirePermission("posts:write");
+  const authError = await requireAdminMutation(request, "posts:write");
   if (authError) return authError;
 
   try {

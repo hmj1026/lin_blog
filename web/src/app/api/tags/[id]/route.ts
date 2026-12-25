@@ -1,15 +1,17 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { readJsonObject } from "@/lib/server/read-json";
 import { tagSchema } from "@/lib/validations/tag.schema";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
+import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requirePermission("tags:manage");
+  const authError = await requireAdminMutation(request, "tags:manage");
   if (authError) return authError;
 
   try {
@@ -19,7 +21,7 @@ export async function PUT(request: Request, context: Context) {
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
-    const updated = await postsUseCases.updateTag(id, parsed.data);
+    const updated = await postsUseCases.updateTag(id, parsed.data, await revisionContext());
     revalidatePublicContent("tag.updated");
     return jsonOk(updated);
   } catch (error: unknown) {
@@ -27,8 +29,8 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const authError = await requirePermission("tags:manage");
+export async function DELETE(request: Request, context: Context) {
+  const authError = await requireAdminMutation(request, "tags:manage");
   if (authError) return authError;
 
   try {
@@ -46,7 +48,8 @@ export async function PATCH(request: Request, context: Context) {
   return handleTaxonomyPatch(request, context, {
     permission: "tags:manage",
     resourceType: "tag",
-    merge: (id, targetId) => postsUseCases.mergeTag(id, targetId),
+    merge: async (id, targetId) => postsUseCases.mergeTag(id, targetId, (await revisionContext()).actorId),
+    undoMerge: (id) => postsUseCases.undoTagMerge(id),
     restore: (id) => postsUseCases.restoreTag(id),
   });
 }

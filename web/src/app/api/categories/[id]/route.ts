@@ -4,7 +4,10 @@ import { categorySchema } from "@/lib/validations/category.schema";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
+import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
+import { findHomepageReferences } from "@/lib/server/category-usage";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -14,14 +17,18 @@ export async function GET(_request: Request, context: Context) {
 
   try {
     const { id } = await context.params;
-    return jsonOk(await postsUseCases.getCategoryDeletionImpact(id));
+    const [impact, homepageReferences] = await Promise.all([
+      postsUseCases.getCategoryDeletionImpact(id),
+      findHomepageReferences(id),
+    ]);
+    return jsonOk({ ...impact, homepageReferences });
   } catch (error: unknown) {
     return handleApiError(error);
   }
 }
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requirePermission("categories:manage");
+  const authError = await requireAdminMutation(request, "categories:manage");
   if (authError) return authError;
 
   try {
@@ -31,7 +38,7 @@ export async function PUT(request: Request, context: Context) {
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
-    const updated = await postsUseCases.updateCategory(id, parsed.data);
+    const updated = await postsUseCases.updateCategory(id, parsed.data, await revisionContext());
     revalidatePublicContent("category.updated");
     return jsonOk(updated);
   } catch (error: unknown) {
@@ -39,8 +46,8 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
-export async function DELETE(_request: Request, context: Context) {
-  const authError = await requirePermission("categories:manage");
+export async function DELETE(request: Request, context: Context) {
+  const authError = await requireAdminMutation(request, "categories:manage");
   if (authError) return authError;
 
   try {
@@ -58,7 +65,8 @@ export async function PATCH(request: Request, context: Context) {
   return handleTaxonomyPatch(request, context, {
     permission: "categories:manage",
     resourceType: "category",
-    merge: (id, targetId) => postsUseCases.mergeCategory(id, targetId),
+    merge: async (id, targetId) => postsUseCases.mergeCategory(id, targetId, (await revisionContext()).actorId),
+    undoMerge: (id) => postsUseCases.undoCategoryMerge(id),
     restore: (id) => postsUseCases.restoreCategory(id),
   });
 }

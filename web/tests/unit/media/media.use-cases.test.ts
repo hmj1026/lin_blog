@@ -9,6 +9,8 @@ const createMockRepo = (): UploadRepository => ({
   getById: vi.fn(),
   create: vi.fn(),
   softDelete: vi.fn(),
+  restore: vi.fn(),
+  updateMetadata: vi.fn(),
 });
 
 const createMockStorage = (): StoragePort => ({
@@ -29,6 +31,8 @@ const mockUpload: UploadRecord = {
   visibility: "PUBLIC",
   deletedAt: null,
   createdAt: new Date(),
+  altText: null,
+  caption: null,
 };
 
 describe("mediaUseCases", () => {
@@ -55,6 +59,28 @@ describe("mediaUseCases", () => {
       imageProcessor: mockImageProcessor,
       references: mockReferences,
     } as any);
+  });
+
+  describe("restoreUpload", () => {
+    const deleted = { id: "1", storageKey: "uploads/a.png", deletedAt: new Date() } as UploadRecord;
+
+    it("原檔仍在時復原，並釋放未讀取的串流", async () => {
+      const stream = { destroy: vi.fn() };
+      vi.mocked(mockRepo.getById).mockResolvedValue(deleted);
+      vi.mocked(mockStorage.getObjectStream).mockResolvedValue({ ok: true, stream: stream as never });
+      expect(await useCases.restoreUpload("1")).toEqual({ ok: true });
+      expect(mockRepo.restore).toHaveBeenCalledWith("1");
+      expect(stream.destroy).toHaveBeenCalled();
+    });
+
+    it("原檔遺失或檔案未刪除時不復原", async () => {
+      vi.mocked(mockRepo.getById).mockResolvedValue(deleted);
+      vi.mocked(mockStorage.getObjectStream).mockResolvedValue({ ok: false, reason: "not-found" });
+      expect(await useCases.restoreUpload("1")).toEqual({ ok: false, error: "file-missing" });
+      vi.mocked(mockRepo.getById).mockResolvedValue({ ...deleted, deletedAt: null });
+      expect(await useCases.restoreUpload("1")).toEqual({ ok: false, error: "not-found" });
+      expect(mockRepo.restore).not.toHaveBeenCalled();
+    });
   });
 
   describe("listUploads", () => {

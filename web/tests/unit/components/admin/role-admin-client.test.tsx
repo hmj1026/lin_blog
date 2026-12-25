@@ -68,7 +68,7 @@ describe("RoleAdminClient", () => {
 
   it("權限缺少相依項目時顯示警告並阻擋儲存", async () => {
     render(<RoleAdminClient permissions={mockPermissions} initialRoles={mockRoles} />);
-    const card = screen.getByDisplayValue("Role One").closest(".rounded-2xl") as HTMLElement;
+    const card = screen.getByDisplayValue("Role One").closest('[role="group"]') as HTMLElement;
 
     await userEvent.click(within(card).getByRole("checkbox", { name: /後台存取/ }));
 
@@ -110,7 +110,7 @@ describe("RoleAdminClient", () => {
 
     // Find Role One card
     const nameInput = screen.getByDisplayValue("Role One");
-    const card = nameInput.closest(".rounded-2xl"); // The parent card
+    const card = nameInput.closest('[role="group"]'); // The parent card
     expect(card).not.toBeNull();
     
     // Toggle uploads:write (檔案上傳)
@@ -128,7 +128,7 @@ describe("RoleAdminClient", () => {
     }));
     
     await waitFor(() => {
-        expect(screen.getByText("已儲存")).toBeInTheDocument();
+        expect(screen.getByText(/^已儲存/)).toBeInTheDocument();
     });
   });
 

@@ -1,6 +1,8 @@
+import type { RateLimitCheckResult, RateLimiter } from "@/lib/rate-limit/types";
 import type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 export type { TransactionalEmailSendResult } from "../domain/delivery-outcome";
 import type { NewsletterSubscriptionStatus } from "../domain";
+import type { NewsletterPlacement } from "../domain/placement";
 
 /** 每輪申請的伺服器來源與不可追溯延長的保存承諾。 */
 export type SubscriptionRequest = Readonly<{
@@ -55,6 +57,8 @@ export type NewsletterSubscriptionRecord = Readonly<{
   request?: SubscriptionRequest | null;
   /** 舊申請尚未起算保存期；寄信就緒後由 maintenance 解除。 */
   retentionHeld?: boolean;
+  /** 本輪申請的表單位置；舊資料沒有值。 */
+  placement?: NewsletterPlacement | null;
   id: string;
   name: string | null;
   email: string;
@@ -93,29 +97,11 @@ export interface NewsletterSubscriptionWriteRepository {
   }): Promise<Result | null>;
 }
 
-/** CAPTCHA 驗證失敗原因；只供內部判斷，不得原樣回傳。 */
-export type CaptchaFailureReason =
-  | "missing-token"
-  | "invalid-token"
-  | "hostname-mismatch"
-  | "provider-error"
-  | "not-configured";
-
-/** CAPTCHA 驗證結果。 */
-export type CaptchaVerifyResult = { ok: true } | { ok: false; reason: CaptchaFailureReason };
-
-/** CAPTCHA 驗證 port。 */
-export interface CaptchaVerifier {
-  verify(token: string | null | undefined, context?: { hostname?: string }): Promise<CaptchaVerifyResult>;
-}
-
-/** 限流檢查結果。 */
-export type RateLimitCheckResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
+export type { CaptchaFailureReason, CaptchaVerifyResult, CaptchaVerifier } from "@/lib/captcha/types";
+export type { RateLimitCheckResult };
 
 /** Newsletter 專用限流 port；`sourceKey` 不得是可記錄的原始 IP。 */
-export interface NewsletterRateLimiter {
-  check(sourceKey: string): Promise<RateLimitCheckResult>;
-}
+export type NewsletterRateLimiter = RateLimiter;
 
 /** 可交給交易信 provider 的完整訊息；不得包含 provider-specific 欄位。 */
 export type TransactionalEmailMessage = Readonly<{
@@ -140,6 +126,8 @@ export type NewsletterSubscriptionListItem = Readonly<{
   email: string;
   status: NewsletterSubscriptionStatus;
   consentNoticeVersion: string;
+  /** 訂閱表單位置；舊資料沒有值。 */
+  placement?: NewsletterPlacement | null;
   createdAt: Date;
   requestedAt: Date;
   confirmedAt: Date | null;

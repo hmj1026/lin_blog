@@ -1,3 +1,4 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -38,20 +39,18 @@ export default async function AdminPostAnalyticsPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl text-primary">文章統計</h1>
-      </div>
+      <AdminPageHeader title="文章統計" />
 
-      <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 md:grid-cols-3 lg:grid-cols-6" aria-label="文章統計篩選">
-        <label className="grid gap-1 text-sm font-semibold">期間<select name="days" defaultValue={safeDays} className="rounded-xl border border-control px-3 py-2"><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option><option value="90">90 天</option></select></label>
-        <label className="grid gap-1 text-sm font-semibold">分類<select name="category" aria-label="分類篩選" defaultValue={categoryId ?? ""} className="rounded-xl border border-control px-3 py-2"><option value="">全部分類</option>{categories.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">標籤<select name="tag" aria-label="標籤篩選" defaultValue={tagId ?? ""} className="rounded-xl border border-control px-3 py-2"><option value="">全部標籤</option>{tags.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">發布起日<input name="publishedFrom" type="date" defaultValue={publishedFromRaw ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
-        <label className="grid gap-1 text-sm font-semibold">發布迄日<input name="publishedTo" type="date" defaultValue={publishedToRaw ?? ""} className="rounded-xl border border-control px-3 py-2" /></label>
+      <form method="get" className="grid gap-3 admin-card p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" aria-label="文章統計篩選">
+        <label className="grid gap-1 text-sm font-semibold">期間<select name="days" defaultValue={safeDays} className="admin-input"><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option><option value="90">90 天</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold">分類<select name="category" aria-label="分類篩選" defaultValue={categoryId ?? ""} className="admin-input"><option value="">全部分類</option>{categories.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm font-semibold">標籤<select name="tag" aria-label="標籤篩選" defaultValue={tagId ?? ""} className="admin-input"><option value="">全部標籤</option>{tags.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm font-semibold">發布起日<input name="publishedFrom" type="date" defaultValue={publishedFromRaw ?? ""} className="admin-input" /></label>
+        <label className="grid gap-1 text-sm font-semibold">發布迄日<input name="publishedTo" type="date" defaultValue={publishedToRaw ?? ""} className="admin-input" /></label>
         <div className="flex items-end"><button type="submit" className={buttonStyles({ variant: "primary" })}>套用篩選</button></div>
       </form>
 
-      <div className="rounded-2xl border border-line bg-white p-6 shadow-card">
+      <div className="admin-card p-6">
         <div className="text-sm text-base-300">期間：最近 {safeDays} 個 Asia/Taipei 日曆日，包含完整資料庫事件。</div>
         <div className="mt-2 text-sm font-semibold text-primary">成長 {growthCount} 篇・衰退 {declineCount} 篇</div>
         <AdminTable stickyActions ariaLabel="文章統計資料表" className="mt-4">

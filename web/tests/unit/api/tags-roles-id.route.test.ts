@@ -5,7 +5,9 @@ import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-
 import { postsUseCases } from "@/modules/posts";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toRoleDto } from "@/modules/security-admin/presentation/dto";
+import { Request } from "./helpers/same-origin-request";
 
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 
 vi.mock("@/lib/api-utils", () => ({
@@ -154,7 +156,7 @@ describe("Tags [id] API", () => {
 
       await patchTag(new Request("http://localhost/api/tags/1", { method: "PATCH", body: JSON.stringify({ mergeIntoId: "2" }) }), context);
 
-      expect(postsUseCases.mergeTag).toHaveBeenCalledWith("1", "2");
+      expect(postsUseCases.mergeTag).toHaveBeenCalledWith("1", "2", "u1");
     });
 
     it("rejects malformed merge target instead of silently restoring", async () => {

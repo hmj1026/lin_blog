@@ -1,9 +1,13 @@
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { StatsCard } from "@/components/admin/stats-card";
-import { postsQueries, securityAdminQueries, analyticsQueries } from "@/lib/server-queries";
+import { postsQueries, securityAdminQueries, analyticsQueries, inquiryQueries } from "@/lib/server-queries";
+import { DashboardInquiries } from "@/components/admin/dashboard-inquiries";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
 import { DashboardWorkSummary } from "@/components/admin/dashboard-work-summary";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
+import Link from "next/link";
+import { buttonStyles } from "@/components/ui/button-styles";
 
 export default async function AdminDashboardPage() {
   const session = await getSession();
@@ -15,7 +19,8 @@ export default async function AdminDashboardPage() {
   const canManageUsers = sessionHasPermission(session, "users:manage");
   const canViewAnalytics = sessionHasPermission(session, "analytics:view");
   const listParams = { query: undefined, categoryId: undefined, tagId: undefined, featured: undefined, deleted: false, sort: "updated-desc" as const, page: 1, pageSize: 5 };
-  const [postCount, categoryCount, tagCount, userCount, viewCount7d, drafts, scheduled, recent, analytics] = await Promise.all([
+  const [unread, postCount, categoryCount, tagCount, userCount, viewCount7d, drafts, scheduled, recent, analytics] = await Promise.all([
+    sessionHasPermission(session, "admin:access") && sessionHasPermission(session, "inquiries:manage") ? inquiryQueries.unreadSummary() : Promise.resolve(null),
     canManagePosts ? postsQueries.countActivePosts() : Promise.resolve(null),
     canManageCategories ? postsQueries.countActiveCategories() : Promise.resolve(null),
     canManageTags ? postsQueries.countActiveTags() : Promise.resolve(null),
@@ -50,14 +55,20 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-primary">儀表板</h1>
+      <AdminPageHeader
+        title="儀表板"
+        actions={canViewAnalytics
+          ? <Link href="/admin/analytics/posts" className={buttonStyles({ variant: "secondary", size: "sm" })}>文章統計</Link>
+          : null}
+      />
       {statCards.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           {statCards.map((card) => (
             <StatsCard key={card.label} label={card.label} value={card.value ?? 0} />
           ))}
         </div>
       ) : null}
+      {unread ? <DashboardInquiries {...unread} /> : null}
       {canManagePosts ? (
         <DashboardWorkSummary
           drafts={{ total: drafts?.pagination.total ?? 0, items: drafts?.data.map((item) => ({ id: item.id, title: item.title })) ?? [] }}

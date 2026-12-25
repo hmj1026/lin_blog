@@ -147,7 +147,7 @@ describe("AdminPostForm", () => {
       fetchMock.mockResolvedValue({
         ok: false,
         status: 409,
-        json: async () => ({ success: false, message: "文章已被其他人更新" }),
+        json: async () => ({ success: false, code: "VERSION_CONFLICT", message: "文章已被其他人更新" }),
       });
       try {
         renderDraft();
@@ -189,6 +189,13 @@ describe("AdminPostForm", () => {
 
       expect(fetchMock).toHaveBeenCalledWith("/api/posts/123/versions");
       expect(await screen.findByText("Earlier title")).toBeInTheDocument();
+    });
+
+    it("沒有版本時說明目前沒有紀錄", async () => {
+      fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) });
+      renderDraft();
+      await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+      expect(await screen.findByText("目前沒有版本紀錄")).toBeInTheDocument();
     });
 
     it("連續三次暫時性失敗後暫停自動儲存，不再無限重試", async () => {
@@ -275,6 +282,51 @@ describe("AdminPostForm", () => {
       await waitFor(() =>
         expect(fetchMock).toHaveBeenCalledWith("/api/posts/123/versions/v1", expect.objectContaining({ method: "POST" }))
       );
+    });
+
+    describe("版本保存的完整欄位", () => {
+      const version = { id: "v1", title: "Earlier title", editorName: "Editor", createdAt: "2026-01-01T00:00:00.000Z" };
+      const succeed = (data: unknown) => ({ ok: true, json: async () => ({ success: true, data }) });
+
+      async function openVersion(snapshot: unknown) {
+        fetchMock
+          .mockResolvedValueOnce(succeed([version]))
+          .mockResolvedValueOnce(succeed({ ...version, excerpt: "", content: "<p>old</p>", allowRawHtml: false, showRawHtmlToc: false, snapshot }));
+        renderDraft();
+        await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+        await userEvent.click(await screen.findByRole("button", { name: "檢視" }));
+      }
+
+      it("顯示當時的網址、封面、SEO、分類與標籤", async () => {
+        await openVersion({
+          slug: "earlier-slug", coverImage: "/api/files/cover", readingTime: "5 分鐘", featured: true,
+          seoTitle: "搜尋用標題", seoDescription: null, ogImage: null,
+          categories: [{ id: "c", name: "策略" }], tags: [{ id: "t1", name: "甲" }, { id: "t2", name: "乙" }],
+        });
+        const detail = await screen.findByText(/網址代稱：earlier-slug（還原時不變更）/);
+        for (const text of ["封面：/api/files/cover", "精選：是", "SEO 標題：搜尋用標題", "SEO 說明：無", "分類：策略", "標籤：甲、乙"]) {
+          expect(detail).toHaveTextContent(text);
+        }
+      });
+
+      it("舊版本說明哪些欄位沒有保存、還原時維持目前內容", async () => {
+        await openVersion(null);
+        expect(await screen.findByText(/此版本沒有保存封面、閱讀時間、精選、SEO、分類與標籤，還原時維持目前內容/)).toBeInTheDocument();
+        expect(screen.queryByText(/網址代稱：/)).not.toBeInTheDocument();
+      });
+
+      it("還原時略過已刪除的分類與標籤並列出名稱", async () => {
+        fetchMock
+          .mockResolvedValueOnce(succeed([version]))
+          .mockResolvedValueOnce(succeed({ skippedCategories: ["舊分類"], skippedTags: ["舊標籤"] }));
+        renderDraft();
+        await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+        await userEvent.click(await screen.findByRole("button", { name: "還原" }));
+        await userEvent.click(screen.getByRole("button", { name: "確認還原" }));
+        const dialog = await screen.findByRole("dialog", { name: "已還原版本" });
+        expect(dialog).toHaveTextContent("沒有還原：舊分類、舊標籤");
+        expect(screen.getByRole("button", { name: "重新載入文章" })).toBeEnabled();
+      });
     });
 
     it("dirty 表單經確認還原成功後的重載不再被 beforeunload 攔截", async () => {

@@ -14,6 +14,8 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { authOptions } from "@/lib/auth";
+
+const jwt = authOptions.callbacks.jwt as any;
 import { prisma } from "@/lib/db";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { requirePermission } from "@/lib/api-utils";
@@ -137,5 +139,30 @@ describe("以密碼登入", () => {
 
   it("密碼錯誤時拒絕", async () => {
     await expect(login("既有密碼 old-2b")).resolves.toBeNull();
+  });
+});
+
+describe("帳號復原後的舊登入", () => {
+  const snapshot = { roleId: "r", roleKey: "R", roleName: "角色", permissionKeys: ["admin:access"], sessionsValidFrom: new Date("2026-01-02") };
+  const refresh = (token: object) => jwt({ token: { sub: "u", permissionsVersion: 1, ...token } });
+
+  beforeEach(() => {
+    (securityAdminUseCases.getPermissionsVersion as any).mockResolvedValue(2);
+    (securityAdminUseCases.getUserAuthSnapshot as any).mockResolvedValue(snapshot);
+  });
+
+  it.each([
+    ["復原前的登入失效", { loginAt: Date.parse("2026-01-01") }, true],
+    ["沒有登入時間的舊憑證失效", {}, true],
+    ["復原後的登入有效", { loginAt: Date.parse("2026-01-03") }, false],
+  ])("%s", async (_name, token, invalid) => {
+    const result = await refresh(token);
+    expect(result.invalid).toBe(invalid);
+    expect(result.permissions).toEqual(invalid ? [] : ["admin:access"]);
+  });
+
+  it("從未復原過的帳號不受影響", async () => {
+    (securityAdminUseCases.getUserAuthSnapshot as any).mockResolvedValue({ ...snapshot, sessionsValidFrom: null });
+    expect((await refresh({})).invalid).toBe(false);
   });
 });

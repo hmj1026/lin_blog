@@ -38,6 +38,7 @@ export function createPostsFixture() {
     softDelete: vi.fn(),
     restore: vi.fn(),
     merge: vi.fn(),
+    undoMerge: vi.fn(),
     countPostsByCategory: vi.fn(),
   };
   const tags = {
@@ -50,6 +51,7 @@ export function createPostsFixture() {
     softDelete: vi.fn(),
     restore: vi.fn(),
     merge: vi.fn(),
+    undoMerge: vi.fn(),
   };
 
   const useCases = createPostsUseCases({

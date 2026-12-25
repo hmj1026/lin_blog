@@ -69,5 +69,6 @@ describe("assertReferencedMediaUsable", () => {
     expect(error).toBeInstanceOf(DeletedMediaReferenceError);
     expect(error.status).toBe(409);
     expect(error.uploadIds).toEqual(["u1"]);
+    expect(error.message).toContain("請重新選圖");
   });
 });

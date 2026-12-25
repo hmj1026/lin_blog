@@ -5,12 +5,18 @@ import type { UrlObject } from "node:url";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDateTime } from "@/lib/format";
+import { StatusBadge, type StatusTone } from "@/components/admin/status-badge";
 import { AdminTable } from "@/components/admin/table";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Pagination } from "@/components/pagination";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import type { NewsletterSubscriptionListItem, NewsletterSubscriptionStatus } from "@/modules/newsletter";
+import { NEWSLETTER_STATUS_LABELS, newsletterPlacementLabel } from "@/modules/newsletter/client";
+import { CsvExportButton } from "@/components/admin/csv-export-button";
+import { IRREVERSIBLE_NOTICES } from "@/components/admin/irreversible-notice";
+import { SubscriberEraseDialog } from "@/components/admin/subscriber-erase-dialog";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 /** 安全名單 DTO 序列化後的形狀，日期以 ISO 字串傳入 client。 */
 type SubscriptionRow = Readonly<
@@ -28,16 +34,20 @@ type Props = Readonly<{
   counts: Record<NewsletterSubscriptionStatus, number>;
   growth: { last7Days: number; last30Days: number };
   loadError?: boolean;
+  /** 具匯出權限；伺服器另行檢查。 */
+  canExport?: boolean;
+  /** 具訂閱設定權限，可依當事人要求永久刪除；伺服器另行檢查。 */
+  canErase?: boolean;
 }>;
 
 const STATUS_META: ReadonlyArray<{
   value: NewsletterSubscriptionStatus;
   label: string;
-  badgeClass: string;
+  tone: StatusTone;
 }> = [
-  { value: "PENDING", label: "待確認", badgeClass: "border-accent/60 bg-accent/15 text-primary" },
-  { value: "CONFIRMED", label: "已確認", badgeClass: "border-green-600/30 bg-green-50 text-green-800" },
-  { value: "UNSUBSCRIBED", label: "已取消", badgeClass: "border-line bg-base-100 text-base-300" },
+  { value: "PENDING", label: NEWSLETTER_STATUS_LABELS.PENDING, tone: "warning" },
+  { value: "CONFIRMED", label: NEWSLETTER_STATUS_LABELS.CONFIRMED, tone: "success" },
+  { value: "UNSUBSCRIBED", label: NEWSLETTER_STATUS_LABELS.UNSUBSCRIBED, tone: "neutral" },
 ];
 
 /** 取得狀態的可見名稱與不只靠顏色辨識的 badge 樣式。 */
@@ -58,7 +68,7 @@ function displayDate(value: string | null): string {
   return value ? formatDateTime(new Date(value)) : "—";
 }
 
-/** 唯讀生命週期名單：URL filters、aggregate counts、複製與可重試錯誤。 */
+/** 生命週期名單：URL filters、aggregate counts、複製、匯出、個資刪除與可重試錯誤；不提供修改狀態。 */
 export function NewsletterSubscriptionListClient({
   items,
   filters,
@@ -66,9 +76,13 @@ export function NewsletterSubscriptionListClient({
   counts,
   growth,
   loadError = false,
+  canExport = false,
+  canErase = false,
 }: Props) {
   const router = useRouter();
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const hydrated = useHydrated();
+  const [erasing, setErasing] = useState<SubscriptionRow | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const queryParams = {
     ...(filters.search ? { q: filters.search } : {}),
     status: filters.status,
@@ -78,10 +92,7 @@ export function NewsletterSubscriptionListClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-base-300">Newsletter</p>
-          <h1 className="font-display text-3xl text-primary">訂閱生命週期</h1>
-        </div>
+        <h2 className="text-lg font-semibold text-primary">訂閱生命週期</h2>
         <form method="get" className="flex flex-wrap items-end gap-2" aria-label="訂閱者搜尋">
           <label className="grid gap-1 text-sm font-semibold text-primary">
             搜尋姓名或 Email
@@ -91,7 +102,7 @@ export function NewsletterSubscriptionListClient({
               aria-label="搜尋姓名或 Email"
               defaultValue={filters.search}
               placeholder="搜尋姓名或 Email..."
-              className="min-h-11 rounded-xl border border-control bg-white px-4 py-2 text-base"
+              className="min-h-11 admin-input text-base"
             />
           </label>
           <input type="hidden" name="status" value={filters.status} />
@@ -115,10 +126,10 @@ export function NewsletterSubscriptionListClient({
                 key={item.value}
                 href={statusHref(item.value, filters.search, pagination.pageSize)}
                 aria-current={selected ? "page" : undefined}
-                className={`flex min-h-11 items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/50 focus-visible:ring-offset-2 ${
+                className={`flex min-h-11 items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold transition ${
                   selected
-                    ? "border-primary bg-primary text-white shadow-card"
-                    : "border-line bg-white text-primary hover:border-primary/40"
+                    ? "border-brand bg-brand text-white shadow-card"
+                    : "border-line bg-surface text-primary hover:border-primary/40"
                 }`}
               >
                 <span>{item.label}</span>
@@ -131,18 +142,30 @@ export function NewsletterSubscriptionListClient({
 
       {!loadError ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <p className="rounded-xl border border-line bg-white p-4 font-semibold text-primary">
+          <p className="rounded-lg border border-line bg-surface p-4 font-semibold text-primary">
             近 7 天確認 {growth.last7Days} 位
           </p>
-          <p className="rounded-xl border border-line bg-white p-4 font-semibold text-primary">
+          <p className="rounded-lg border border-line bg-surface p-4 font-semibold text-primary">
             近 30 天確認 {growth.last30Days} 位
           </p>
         </div>
       ) : null}
 
-      {feedback ? <AdminFeedback tone="success" message={feedback} /> : null}
+      {feedback ? <AdminFeedback {...feedback} /> : null}
 
-      <div className="rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6">
+      {canExport && !loadError ? (
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <CsvExportButton
+            href="/api/admin/subscribers/export"
+            body={{ status: filters.status, ...(filters.search ? { q: filters.search } : {}) }}
+            title="確認匯出訂閱者名單"
+            description={`依目前的狀態與搜尋條件匯出。${IRREVERSIBLE_NOTICES.exportSubscribers}`}
+            fallbackFilename="subscribers.csv"
+          />
+        </div>
+      ) : null}
+
+      <div className="admin-card p-4 sm:p-6">
         {loadError ? (
           <AdminFeedback
             tone="error"
@@ -162,6 +185,7 @@ export function NewsletterSubscriptionListClient({
                 <th className="px-4 py-3">聯絡資料</th>
                 <th className="px-4 py-3">生命週期時間</th>
                 <th className="px-4 py-3">同意版本</th>
+                <th className="px-4 py-3">訂閱位置</th>
                 <th className="px-4 py-3">操作</th>
               </tr>
             </thead>
@@ -171,9 +195,7 @@ export function NewsletterSubscriptionListClient({
                 return (
                   <tr key={item.id} className="border-t border-line align-top">
                     <td className="px-4 py-3">
-                      <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${meta.badgeClass}`}>
-                        {meta.label}
-                      </span>
+                      <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-semibold text-primary">{item.name || "未提供"}</p>
@@ -187,18 +209,36 @@ export function NewsletterSubscriptionListClient({
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-base-300">
                       {item.consentNoticeVersion}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-base-300">
+                      {newsletterPlacementLabel(item.placement)}
+                    </td>
+                    <td className="space-y-2 px-4 py-3">
                       <Button
                         size="sm"
                         variant="secondary"
                         aria-label={`複製 ${item.email} Email`}
                         onClick={async () => {
-                          await navigator.clipboard.writeText(item.email);
-                          setFeedback(`已複製「${item.email}」。`);
+                          try {
+                            await navigator.clipboard.writeText(item.email);
+                            setFeedback({ tone: "success", message: `已複製「${item.email}」。` });
+                          } catch {
+                            setFeedback({ tone: "error", message: "無法複製 Email，請手動選取。" });
+                          }
                         }}
                       >
                         複製 Email
                       </Button>
+                      {canErase ? (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={!hydrated}
+                          aria-label={`永久刪除 ${item.email}`}
+                          onClick={() => { setFeedback(null); setErasing(item); }}
+                        >
+                          永久刪除
+                        </Button>
+                      ) : null}
                     </td>
                   </tr>
                 );
@@ -220,6 +260,21 @@ export function NewsletterSubscriptionListClient({
           </div>
         ) : null}
       </div>
+      {erasing ? (
+        <SubscriberEraseDialog
+          subscriber={erasing}
+          onClose={(stale) => {
+            setErasing(null);
+            // 被拒絕代表名單可能已過時
+            if (stale) router.refresh();
+          }}
+          onErased={() => {
+            setErasing(null);
+            setFeedback({ tone: "success", message: "已永久刪除訂閱者個資。" });
+            router.refresh();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

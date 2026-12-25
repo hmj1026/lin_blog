@@ -48,7 +48,7 @@ describe("UserAdminClient", () => {
   it("選取使用者後在獨立面板分開儲存基本資料與角色", async () => {
     fetchMock.mockResolvedValue(ok(users[0]));
     render(<UserAdminClient initialUsers={users} roles={roles} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "編輯使用者" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^編輯使用者/ })[0]);
     const panel = screen.getByRole("region", { name: "編輯 user1@example.com" });
 
     expect(within(panel).getByRole("button", { name: "儲存基本資料" })).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe("UserAdminClient", () => {
   it("儲存基本資料不會提交未按『更新角色』的角色草稿", async () => {
     fetchMock.mockResolvedValue(ok(users[0]));
     render(<UserAdminClient initialUsers={users} roles={roles} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "編輯使用者" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^編輯使用者/ })[0]);
     const panel = screen.getByRole("region", { name: "編輯 user1@example.com" });
 
     // 在角色下拉調整草稿（role2 → role1），但改按「儲存基本資料」
@@ -78,7 +78,7 @@ describe("UserAdminClient", () => {
   it("更新角色不會把尚未儲存的 Email/名稱草稿還原成舊值", async () => {
     fetchMock.mockResolvedValue(ok(users[0]));
     render(<UserAdminClient initialUsers={users} roles={roles} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "編輯使用者" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^編輯使用者/ })[0]);
     const panel = screen.getByRole("region", { name: "編輯 user1@example.com" });
     const emailInput = within(panel).getByLabelText("使用者 Email");
 
@@ -90,12 +90,21 @@ describe("UserAdminClient", () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(emailInput).toHaveValue("changed@example.com");
+    // 未儲存的 Email 不可顯示成已儲存，關閉前仍要提醒，後續操作也不可一併送出
+    expect(screen.queryByText("changed@example.com")).not.toBeInTheDocument();
+    await userEvent.type(within(panel).getByLabelText("新密碼"), "123456");
+    await userEvent.click(within(panel).getByRole("button", { name: "重設密碼" }));
+    await userEvent.click(screen.getByRole("button", { name: "確認重設" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).email).toBe("user1@example.com");
+    await userEvent.click(within(panel).getByRole("button", { name: "關閉編輯" }));
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toBeVisible();
   });
 
   it("密碼重設是獨立操作且至少六字", async () => {
     fetchMock.mockResolvedValue(ok(users[0]));
     render(<UserAdminClient initialUsers={users} roles={roles} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "編輯使用者" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^編輯使用者/ })[0]);
     const panel = screen.getByRole("region", { name: "編輯 user1@example.com" });
     const password = within(panel).getByLabelText("新密碼");
 
@@ -103,6 +112,7 @@ describe("UserAdminClient", () => {
     expect(within(panel).getByRole("button", { name: "重設密碼" })).toBeDisabled();
     await userEvent.type(password, "6");
     await userEvent.click(within(panel).getByRole("button", { name: "重設密碼" }));
+    await userEvent.click(screen.getByRole("button", { name: "確認重設" }));
 
     expect(fetchMock).toHaveBeenCalledWith("/api/users/user1", expect.objectContaining({ body: expect.stringContaining('"password":"123456"') }));
   });
@@ -110,12 +120,13 @@ describe("UserAdminClient", () => {
   it("重設密碼成功後清空密碼輸入框，避免殘留舊密碼字串", async () => {
     fetchMock.mockResolvedValue(ok(users[0]));
     render(<UserAdminClient initialUsers={users} roles={roles} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "編輯使用者" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^編輯使用者/ })[0]);
     const panel = screen.getByRole("region", { name: "編輯 user1@example.com" });
     const password = within(panel).getByLabelText("新密碼");
 
     await userEvent.type(password, "123456");
     await userEvent.click(within(panel).getByRole("button", { name: "重設密碼" }));
+    await userEvent.click(screen.getByRole("button", { name: "確認重設" }));
 
     await waitFor(() => expect(password).toHaveValue(""));
   });
@@ -123,7 +134,7 @@ describe("UserAdminClient", () => {
   it("停用維持獨立高風險確認", async () => {
     fetchMock.mockResolvedValue(ok({ ...users[0], deletedAt: new Date().toISOString() }));
     render(<UserAdminClient initialUsers={users} roles={roles} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "編輯使用者" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: /^編輯使用者/ })[0]);
     await userEvent.click(screen.getByRole("button", { name: "停用帳號" }));
 
     expect(fetchMock).not.toHaveBeenCalled();

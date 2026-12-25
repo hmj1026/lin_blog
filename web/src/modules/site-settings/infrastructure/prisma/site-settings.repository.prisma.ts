@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { afterActiveDelivery } from "@/modules/newsletter/application/delivery-coordination";
 import { assertNoActiveDelivery } from "@/modules/newsletter/delivery-lock";
+import { SINGLETON_ID, withRevision } from "@/modules/revisions/record";
 import type { SiteSettingsRepository, SiteSettingRecord } from "../../application/ports";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 
@@ -41,6 +42,7 @@ function toRecord(data: {
   newsletterBackfillDailyLimit: number;
   newsletterTitle: string | null;
   newsletterDesc: string | null;
+  newsletterConfirmHint: string | null;
   showContact: boolean;
   contactTitle: string | null;
   contactDesc: string | null;
@@ -92,6 +94,7 @@ function toRecord(data: {
     newsletterBackfillDailyLimit: data.newsletterBackfillDailyLimit,
     newsletterTitle: data.newsletterTitle,
     newsletterDesc: data.newsletterDesc,
+    newsletterConfirmHint: data.newsletterConfirmHint,
     showContact: data.showContact,
     contactTitle: data.contactTitle,
     contactDesc: data.contactDesc,
@@ -125,7 +128,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
 
   async upsert(params) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    const result = await afterActiveDelivery(() => prisma.$transaction(async (tx) => {
+    const result = await afterActiveDelivery(() => prisma.$transaction((tx) => withRevision(tx, { id: SINGLETON_ID, ...params.revision }, () => (
+      tx.siteSetting.findUnique({ where: { key: params.key } })
+    ), async () => {
       if (params.update.newsletterEmailEnabled === false) {
         await tx.$queryRaw`SELECT "key" FROM "SiteSetting" WHERE "key" = ${params.key} FOR UPDATE`;
         await assertNoActiveDelivery(tx);
@@ -179,6 +184,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         newsletterBackfillDailyLimit: params.create.newsletterBackfillDailyLimit,
         newsletterTitle: params.create.newsletterTitle,
         newsletterDesc: params.create.newsletterDesc,
+        newsletterConfirmHint: params.create.newsletterConfirmHint,
         showContact: params.create.showContact ?? false,
         contactTitle: params.create.contactTitle,
         contactDesc: params.create.contactDesc,
@@ -230,6 +236,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         newsletterBackfillDailyLimit: params.update.newsletterBackfillDailyLimit,
         newsletterTitle: params.update.newsletterTitle,
         newsletterDesc: params.update.newsletterDesc,
+        newsletterConfirmHint: params.update.newsletterConfirmHint,
         showContact: params.update.showContact,
         contactTitle: params.update.contactTitle,
         contactDesc: params.update.contactDesc,
@@ -248,7 +255,7 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         aboutShowRawHtmlToc: params.update.aboutShowRawHtmlToc,
       },
       });
-    }));
+    })));
     return toRecord(result);
   },
 };

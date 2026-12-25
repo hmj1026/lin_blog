@@ -7,6 +7,7 @@
 | [本地開發指南](development.md) | 環境設定、常用指令、資料庫、應用管理腳本 |
 | [前台功能](frontend-features.md) | 公開頁面與後台設定的對照 |
 | [後台指南](admin-guide.md) | 後台頁面、權限模型、統計定義、活動紀錄 |
+| [後台互動項目驗收表](admin-interactions.md) | 每個後台操作的結果、權限與驗收依據 |
 | [API 文件](api.md) | API 端點 |
 
 ## 部署與維運

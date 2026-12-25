@@ -1,4 +1,6 @@
+import type { RevisionContext } from "@/modules/revisions";
 import type { CategoryPurpose, PostStatus, PostType } from "../domain";
+import type { PostVersionSnapshot } from "../domain/post-version";
 
 export type PostAuthorRecord = {
   id: string;
@@ -22,6 +24,8 @@ export type CategoryRecord = {
   purpose: CategoryPurpose;
   deletedAt: Date | null;
   postCount?: number;
+  /** 因合併而刪除且仍可撤銷時，為目標的名稱。 */
+  mergedInto?: string;
 };
 
 export type TagRecord = {
@@ -30,14 +34,16 @@ export type TagRecord = {
   name: string;
   deletedAt: Date | null;
   postCount?: number;
+  /** 因合併而刪除且仍可撤銷時，為目標的名稱。 */
+  mergedInto?: string;
 };
 
 /**
  * 文章上的分類與標籤，只含使用中的項目。
  * 由 repository 排除已刪除的，所以沒有 `deletedAt`，使用端不必再過濾。
  */
-export type PostCategoryRecord = Omit<CategoryRecord, "deletedAt" | "postCount">;
-export type PostTagRecord = Omit<TagRecord, "deletedAt" | "postCount">;
+export type PostCategoryRecord = Omit<CategoryRecord, "deletedAt" | "postCount" | "mergedInto">;
+export type PostTagRecord = Omit<TagRecord, "deletedAt" | "postCount" | "mergedInto">;
 
 export type PostRecord = {
   type: PostType;
@@ -47,6 +53,7 @@ export type PostRecord = {
   excerpt: string;
   content: string;
   coverImage: string | null;
+  coverImageAlt: string | null;
   readingTime: string | null;
   featured: boolean;
   allowRawHtml: boolean;
@@ -75,6 +82,8 @@ export type PostVersionRecord = {
   content: string;
   allowRawHtml: boolean;
   showRawHtmlToc: boolean;
+  /** 封面、SEO、分類等欄位；較早的版本沒有保存，為 null。 */
+  snapshot: PostVersionSnapshot | null;
   editor: PostVersionEditorRecord | null;
   createdAt: Date;
 };
@@ -117,6 +126,9 @@ export type PublishedPostFilter = {
   take?: number;
 };
 
+/** 篇數不含垃圾桶中的文章；分類另回傳復原後是否顯示於導覽。 */
+export type MergeUndoResult = { id: string; movedPosts: number; skippedPosts: number; showInNav?: boolean };
+
 export interface PostRepository {
   listPublished(params?: PublishedPostFilter): Promise<PostListItemRecord[]>;
   listPublishedPaginated(params: {
@@ -125,6 +137,8 @@ export interface PostRepository {
     pageSize: number;
     categorySlug?: string;
     tag?: string;
+    /** 與 `PublishedPostFilter.purpose` 相同的劃分。 */
+    purpose?: CategoryPurpose;
   }): Promise<PaginatedResult<PostListItemRecord>>;
   listForAdmin(params: AdminPostListParams): Promise<PaginatedResult<PostListItemRecord>>;
   countActive(): Promise<number>;
@@ -146,6 +160,7 @@ export interface PostRepository {
     content: string;
     type?: PostType;
     coverImage?: string | null;
+    coverImageAlt?: string | null;
     readingTime?: string | null;
     featured?: boolean;
     allowRawHtml?: boolean;
@@ -168,6 +183,7 @@ export interface PostRepository {
       content: string;
       type?: PostType;
       coverImage?: string | null;
+      coverImageAlt?: string | null;
       readingTime?: string | null;
       featured?: boolean;
       allowRawHtml?: boolean;
@@ -200,6 +216,7 @@ export interface PostRepository {
       content: string;
       allowRawHtml?: boolean;
       showRawHtmlToc?: boolean;
+      snapshot?: PostVersionSnapshot;
       editorId?: string | null;
     };
     update: {
@@ -209,6 +226,7 @@ export interface PostRepository {
       content: string;
       type?: PostType;
       coverImage?: string | null;
+      coverImageAlt?: string | null;
       readingTime?: string | null;
       featured?: boolean;
       allowRawHtml?: boolean;
@@ -236,6 +254,7 @@ export interface PostRepository {
       excerpt: string;
       content: string;
       coverImage: string | null;
+      coverImageAlt: string | null;
       readingTime: string | null;
       featured: boolean;
       allowRawHtml: boolean;
@@ -269,29 +288,36 @@ export interface PostVersionRepository {
 }
 
 export interface CategoryRepository {
-  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose }): Promise<CategoryRecord[]>;
+  /** `visibleOnly`：排除隱藏分類，公開畫面使用。 */
+  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;
   create(data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number }): Promise<{ id: string }>;
   update(
     id: string,
-    data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number; deletedAt?: Date | null }
+    data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number; deletedAt?: Date | null },
+    revision: RevisionContext
   ): Promise<{ id: string }>;
   softDelete(id: string): Promise<{ id: string }>;
   restore(id: string): Promise<{ id: string }>;
   countPostsByCategory(categoryId: string): Promise<number>;
-  merge(sourceId: string, targetId: string): Promise<{ id: string; movedPosts: number }>;
+  merge(sourceId: string, targetId: string, actorId: string | null): Promise<{ id: string; movedPosts: number }>;
+  /** 撤銷使來源被刪除的那次合併；合併後調整過的文章保持現狀並計入 skippedPosts。 */
+  undoMerge(sourceId: string): Promise<MergeUndoResult>;
 }
 
 export interface TagRepository {
-  listActive(): Promise<TagRecord[]>;
+  /** `professionalOnly`：只列有公開專業文章的標籤，文章總覽使用。 */
+  listActive(params?: { professionalOnly?: boolean }): Promise<TagRecord[]>;
   listAll(): Promise<TagRecord[]>;
   countActive(): Promise<number>;
   findBySlugOrName(value: string): Promise<TagRecord[]>;
   create(data: { slug: string; name: string }): Promise<{ id: string }>;
-  update(id: string, data: { slug: string; name: string; deletedAt?: Date | null }): Promise<{ id: string }>;
+  update(id: string, data: { slug: string; name: string; deletedAt?: Date | null }, revision: RevisionContext): Promise<{ id: string }>;
   softDelete(id: string): Promise<{ id: string }>;
   restore(id: string): Promise<{ id: string }>;
-  merge(sourceId: string, targetId: string): Promise<{ id: string; movedPosts: number }>;
+  merge(sourceId: string, targetId: string, actorId: string | null): Promise<{ id: string; movedPosts: number }>;
+  /** 撤銷使來源被刪除的那次合併；合併後調整過的文章保持現狀並計入 skippedPosts。 */
+  undoMerge(sourceId: string): Promise<MergeUndoResult>;
 }

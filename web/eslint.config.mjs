@@ -252,7 +252,7 @@ const config = [
       "src/app/(frontend)/layout.tsx",
       "src/app/(frontend)/{home,category,tag}/**/*.{ts,tsx}",
       "src/app/(frontend)/blog/\\[slug\\]/**/*.{ts,tsx}",
-      "src/components/{navbar,footer}.tsx",
+      "src/components/layouts/**/*.{ts,tsx}",
     ],
     [
       ...shared,

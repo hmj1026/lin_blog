@@ -7,8 +7,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/admin/status-badge";
 import { formatDateTime } from "@/lib/format";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminTable } from "@/components/admin/table";
@@ -41,6 +42,7 @@ type Post = {
 };
 
 type PostListClientProps = {
+  canViewAnalytics?: boolean;
   posts: Post[];
   pagination?: { page: number; pageSize: number; total: number; totalPages: number };
   filters?: AdminPostListParams;
@@ -72,7 +74,7 @@ function toQueryParams(filters: AdminPostListParams): Record<string, string> {
 }
 
 export function PostListClient({
-  posts,
+  canViewAnalytics = false, posts,
   pagination = { page: 1, pageSize: 20, total: posts.length, totalPages: 1 },
   filters = defaultFilters,
   categories = [],
@@ -190,30 +192,29 @@ export function PostListClient({
   return (
     <div className="space-y-4">
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message} /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl text-primary">文章列表</h1>
-        <div className="flex items-center gap-2">
+      <AdminPageHeader title="文章列表" actions={<>
+          {canViewAnalytics ? <Link href="/admin/analytics/posts" className={buttonStyles({ variant: "secondary" })}>文章統計</Link> : null}
+          <Link href="/admin/import-export" className={buttonStyles({ variant: "secondary" })}>匯入／匯出</Link>
           <Link href={filters.deleted ? "/admin/posts" : "/admin/posts?view=trash"} className={buttonStyles({ variant: "secondary" })}>
             {filters.deleted ? "返回文章" : "垃圾桶"}
           </Link>
           <Link href="/admin/posts/new" className={buttonStyles({ variant: "primary" })}>新增文章</Link>
-        </div>
-      </div>
+      </>} />
 
-      <form method="get" className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="文章篩選">
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">搜尋文章<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="w-full min-w-0 rounded-xl border border-control px-3 py-2" /></label>
+      <form method="get" className="grid gap-3 admin-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="文章篩選">
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">搜尋文章<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="w-full min-w-0 admin-input" /></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">類型
-          <select name="type" defaultValue={filters.type ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2">
+          <select name="type" defaultValue={filters.type ?? ""} className="w-full min-w-0 admin-input">
             <option value="">全部</option>
             <option value="ARTICLE">文章</option>
             <option value="CASE">實戰案例</option>
           </select>
         </label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 rounded-xl border border-control px-3 py-2"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 admin-input"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
         <input type="hidden" name="view" value={filters.deleted ? "trash" : ""} />
         <div className="flex items-end gap-2 self-end"><Button type="submit">套用</Button><Link href={filters.deleted ? "/admin/posts?view=trash" : "/admin/posts"} className={buttonStyles({ variant: "ghost" })}>清除</Link></div>
       </form>
@@ -228,7 +229,7 @@ export function PostListClient({
 
       <p className="text-sm text-base-300">共 {pagination.total} 篇</p>
       <AdminTable stickyActions ariaLabel="文章列表資料表"
-        className="rounded-2xl bg-white shadow-card [--actions-width:13rem]"
+        className="admin-card [--actions-width:13rem]"
         tableClassName="w-full table-fixed min-w-[59rem] [&_th]:px-2 [&_th]:py-3">
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
@@ -246,7 +247,7 @@ export function PostListClient({
             const href = contentPath(post.slug, post.type);
             const path = displayPath(href);
             const star = post.featured ? "★" : "☆";
-            const starClass = post.featured ? "text-xl text-amber-700" : "text-xl text-base-300";
+            const starClass = post.featured ? "text-xl text-warning" : "text-xl text-base-300";
             return (
               <tr key={post.id} className={`border-t border-line ${selected.has(post.id) ? "bg-accent-500/5" : ""}`}>
                 <td className="px-2 py-3"><input type="checkbox" aria-label={`選取文章「${post.title}」`} checked={selected.has(post.id)} onChange={() => toggleOne(post.id)} /></td>
@@ -263,8 +264,8 @@ export function PostListClient({
                     ? <span title={post.title} className="line-clamp-2 break-words">{post.title}</span>
                     : <Link title={post.title} className="line-clamp-2 break-words hover:underline" href={`/admin/posts/${post.id}`}>{post.title}</Link>}
                   <div className="flex flex-wrap gap-2">
-                    {post.type === "CASE" && <Badge>實戰案例</Badge>}
-                    {post.allowRawHtml ? <Badge>Raw HTML</Badge> : null}
+                    {post.type === "CASE" && <StatusBadge>實戰案例</StatusBadge>}
+                    {post.allowRawHtml ? <StatusBadge>Raw HTML</StatusBadge> : null}
                   </div>
                   <div className="text-xs font-normal text-base-300">
                     {post.status === "PUBLISHED" && !filters.deleted
@@ -273,7 +274,7 @@ export function PostListClient({
                   </div>
                 </td>
                 <td className="break-words px-2 py-3 text-base-300">{post.categories.map((item) => item.name).join("、")} / {post.tags.map((item) => item.name).join("、")}</td>
-                <td className="px-2 py-3"><Badge variant={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "default"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</Badge></td>
+                <td className="px-2 py-3"><StatusBadge tone={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "neutral"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</StatusBadge></td>
                 <td className="whitespace-nowrap px-2 py-3 text-xs text-base-300">
                   <div>發布 <span>{post.publishedAt ? formatDateTime(new Date(post.publishedAt)) : "未發布"}</span></div>
                   <div>更新 <span>{formatDateTime(new Date(post.updatedAt))}</span></div>
@@ -288,7 +289,7 @@ export function PostListClient({
 
       <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} baseUrl="/admin/posts" queryParams={queryParams} />
       <ConfirmationDialog open={pendingBatchDelete} title="確認批次刪除文章" description={`即將刪除 ${selected.size} 篇文章，之後可從垃圾桶復原。`} confirmLabel="確認刪除" pending={loading} onConfirm={() => handleBatch("delete")} onCancel={() => setPendingBatchDelete(false)} />
-      <ConfirmationDialog open={Boolean(pendingSingleDelete)} title="確認刪除文章" description={pendingSingleDelete ? `將「${pendingSingleDelete.title}」移至垃圾桶？` : ""} confirmLabel="移至垃圾桶" pending={loading} onConfirm={deleteSingle} onCancel={() => setPendingSingleDelete(null)} />
+      <ConfirmationDialog open={Boolean(pendingSingleDelete)} title="確認刪除文章" description={pendingSingleDelete ? `將「${pendingSingleDelete.title}」移至垃圾桶？之後可從垃圾桶復原。` : ""} confirmLabel="移至垃圾桶" pending={loading} onConfirm={deleteSingle} onCancel={() => setPendingSingleDelete(null)} />
     </div>
   );
 }

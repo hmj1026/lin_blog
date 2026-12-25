@@ -23,8 +23,13 @@ export function AdminDialog({
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!open || !dialog) return;
+    const trigger = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      // React 會先移除 dialog 再執行這裡，瀏覽器因此不會還原焦點。
+      if (document.activeElement === document.body && trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
   }, [open]);
 
   if (!open) return null;
@@ -36,10 +41,12 @@ export function AdminDialog({
       aria-describedby={size === "small" ? id + "-description" : undefined}
       {...{ closedby: !dismissible ? "none" : size === "small" ? "closerequest" : "any" }}
       onCancel={event => {
+        // 對話框內檔案欄位取消選檔的 cancel 事件也會冒泡到這裡
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (dismissible) onClose();
       }}
-      className={`!m-auto max-h-[90dvh] w-[calc(100%-2rem)] rounded-2xl border border-line bg-white p-0 text-primary shadow-soft ${widths[size]}`}
+      className={`!m-auto max-h-[90dvh] w-[calc(100%-2rem)] admin-card p-0 text-primary shadow-soft ${widths[size]}`}
     >
       <div className={size === "small" ? "p-6" : "flex max-h-[89dvh] flex-col"}>
         <div className={size === "small" ? "" : "flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3"}>

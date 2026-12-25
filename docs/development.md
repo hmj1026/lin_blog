@@ -82,7 +82,7 @@ Prisma schema 在 `web/prisma/schema.prisma`。
 
 | 腳本 | 用途 |
 |---|---|
-| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值** |
+| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值**；EDITOR 預設含分類、標籤與頁面草稿（`pages:draft`），不含發布首頁與關於我 |
 | `create-user.js` | 建立使用者 |
 | `migrate-storage.js` | 把本機媒體搬到 R2／S3／GCS，見 [Storage 指南](storage.md#遷移既有檔案) |
 | `generate-secret.js` | 產生 `NEXTAUTH_SECRET` |
@@ -100,3 +100,45 @@ ADMIN_PASSWORD=your-password node scripts/create-user.js \
 ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
   node scripts/create-user.js --email=admin@example.com --name="Admin" --role=ADMIN
 ```
+
+## 新增版型
+
+版型只決定頁首、頁尾、首頁編排與配色，內頁共用；原因見 [ADR-0010](adr/0010-site-layout-registry.md)。以代號 `NOTEBOOK` 為例，不需 migration，也不需修改後台切換與預覽：
+
+1. 在 `web/src/modules/site-appearance/domain/index.ts` 的 `SITE_LAYOUT_REGISTRY` 登錄代號、名稱、說明，以及是否使用共用首頁設定（`usesHomepage`）。使用者的頁首與首頁須接受 `homepage` 屬性並以它取代公開內容，草稿預覽才會正確。
+2. 建立 `web/src/components/layouts/notebook/`，放頁首、頁尾與首頁元件，不從其他版型的資料夾匯入。讀取失敗須往外拋，不可顯示預設內容（ADR-0008）。
+3. 在 `web/src/components/layouts/index.tsx` 的 `LAYOUT_COMPONENTS` 加入這三個元件；漏掉任何一項就無法通過型別檢查。
+4. 在同一資料夾建立 `theme.css`，選擇器比照 `editorial/theme.css`，並由 `web/src/app/globals.css` 匯入。必要的顏色與對比由 `control-contrast.test.ts` 檢查。
+5. 執行 `npm run check`、`npm run test` 與 `npx playwright test site-layout`；切換、預覽、手機版與深色模式會依登錄清單逐一測試。
+
+- `data-site-layout` 的值是代號的小寫。
+- 首頁最後一個區塊要緊接頁尾時，在首頁根節點加上 `data-flush-bottom`。
+- 移除版型前先在後台切換到其他版型；不認得的代號會顯示經典版，並記錄 `appearance.stored_value_invalid`。
+
+## 後台外觀
+
+後台配色集中在 `web/src/app/admin.css`，只在 `.admin-layout` 內生效；後台頁面不使用寫死的色階或 `dark:` 樣式，由 `web/tests/unit/ci/admin-theme.test.ts` 檢查。
+
+| 需要 | 使用 |
+|---|---|
+| 頁面標題與主要操作 | `AdminPageHeader` |
+| 卡片、輸入欄位 | `admin-card`、`admin-input` 樣式 |
+| 狀態標籤 | `StatusBadge`，文字須能單獨說明狀態 |
+| 操作結果 | `AdminFeedback` |
+| 確認視窗 | `ConfirmationDialog` |
+| 取消與離開提醒 | `useUnsavedChanges`；逐列編輯搭配 `useSavedRows` |
+
+新增後台頁面時，把路徑加入 `web/tests/e2e/admin-visual.spec.ts`，並更新 [互動項目驗收表](admin-interactions.md)。
+
+與業主示意圖（2026-12-24）的差異：
+
+| 項目 | 示意圖 | 採用 | 原因 |
+|---|---|---|---|
+| 字級 | 多為 8–11px | 內文 14px、輔助文字 12px 以上 | 可讀性 |
+| 次要文字 | `#737a73` | `#626962` | 對比至少 4.5:1 |
+| 綠色文字與連結 | `#657b69` | `#566b5a` | 同上 |
+| 待處理標籤文字 | `#93683e` | `#7f5731` | 同上 |
+| 輸入框外框 | `#d9dfd9` | `#7f8880` | 對比至少 3:1 |
+| 側欄分組文字 | `#8e9b92` | `#9fb0a4` | 小字更清楚 |
+| 選單 | 一組 10 項 | 兩組，另含使用者、角色與活動紀錄 | 示意圖缺少現有功能 |
+| 側欄品牌圖 | 「靈」字方框 | 與分頁圖示相同的書本圖形 | 全站一致 |
