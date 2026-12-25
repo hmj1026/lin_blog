@@ -86,3 +86,34 @@ The system SHALL support switching the upload storage backend via environment co
 - **WHEN** an admin uploads an image
 - **THEN** the file SHALL be persisted to the configured GCS bucket
 - **AND** the image SHALL be readable via `/api/files/<id>`
+
+### Requirement: Media Descriptions
+系統 SHALL 允許具有上傳權限的人為每張圖片填寫替代文字與圖片說明，並能以檔名或替代文字搜尋。
+
+#### Scenario: 編輯替代文字
+- **WHEN** 編輯者在媒體庫儲存替代文字
+- **THEN** 之後選用該圖片時會帶入新文字
+- **AND** 已使用該圖片的頁面不受影響
+
+#### Scenario: 找出尚未填寫的圖片
+- **WHEN** 編輯者篩選沒有替代文字的圖片
+- **THEN** 媒體庫只列出這些圖片
+
+### Requirement: Shared Media Picker
+所有後台圖片欄位 SHALL 使用同一個媒體選擇器，可搜尋既有圖片或上傳新圖片後直接選用。
+
+#### Scenario: 選用既有圖片
+- **WHEN** 編輯者在任一圖片欄位選用媒體庫的圖片
+- **THEN** 欄位帶入圖片與替代文字，且替代文字可以改寫
+
+#### Scenario: 取消選擇
+- **WHEN** 編輯者按 Esc 或取消
+- **THEN** 欄位維持原值，焦點回到開啟選擇器的按鈕
+
+#### Scenario: 圖片已被刪除
+- **WHEN** 編輯者儲存時，選用的圖片已被刪除
+- **THEN** 系統拒絕儲存、保留其他輸入，並提示重新選圖
+
+#### Scenario: 沒有上傳權限
+- **WHEN** 使用者沒有上傳權限
+- **THEN** 系統不提供選擇器，也拒絕讀取媒體清單

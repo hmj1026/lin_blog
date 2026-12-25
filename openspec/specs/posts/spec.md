@@ -330,3 +330,15 @@ The admin post workflow SHALL expose soft-deleted posts in a trash view and SHAL
 - **WHEN** an authorized admin confirms deletion of a post
 - **THEN** the post SHALL disappear from active lists and appear in trash
 - **AND** the operation result SHALL identify success or failure per target
+
+### Requirement: Cover Alternative Text
+文章與實戰案例 SHALL 可設定封面替代文字；留空時 SHALL 使用標題。
+
+#### Scenario: 顯示封面
+- **WHEN** 訪客瀏覽有封面的文章或案例
+- **THEN** 輔助科技讀出封面替代文字，未填寫時讀出標題
+
+#### Scenario: 版本與搬移
+- **WHEN** 管理者還原文章版本，或匯出後再匯入
+- **THEN** 封面替代文字一併保留
+- **AND** 沒有此欄位的舊匯出檔仍可匯入

@@ -2,7 +2,9 @@
 
 ## Purpose
 定義前台進階功能與效能優化的需求，涵蓋目錄導覽、閱讀進度、社群分享、程式碼語法高亮、深色模式、SEO metadata、文章卡片版面與截斷、頁尾社群連結、頁面增量靜態再生（ISR）、打包優化、請求去重、串流渲染與 404 頁面樣式。
+
 ## Requirements
+
 ### Requirement: Table of Contents Navigation
 The system SHALL provide one automatically generated inline table of contents in the main content column for normal blog posts with multiple headings, preserving anchor navigation and active-section highlighting without reserving the reader-discovery sidebar. For posts where `allowRawHtml = true`, the system-generated table of contents SHALL be explicitly opt-in through the per-post `showRawHtmlToc` flag and SHALL be hidden by default so author-provided HTML navigation is not duplicated. When enabled, the raw HTML TOC SHALL render in a standard `section-shell` immediately before the wide iframe and SHALL NOT reserve a fixed column beside it.
 
@@ -402,9 +404,34 @@ MUST NOT 顯示。
 - **WHEN** 使用者直接造訪 `/about`
 - **THEN** 系統回應 404（styled not-found），不顯示任何「關於我」內容
 
+#### Scenario: 自訂 SEO
+
+- **GIVEN** 管理者已發布關於我的 SEO 標題與說明
+- **WHEN** 搜尋引擎或社群平台讀取 `/about`
+- **THEN** 頁面提供該標題與說明；留空時分別使用頁面標題與站點說明
+
+#### Scenario: 隱藏頁面標題區
+
+- **GIVEN** 管理者已開啟「隱藏頁面標題區」並發布
+- **WHEN** 訪客開啟 `/about`
+- **THEN** 畫面不顯示系統標題區，內容從版型本身開始
+- **AND** 頁面仍有一個供搜尋引擎與輔助科技讀取的主標題
+
+#### Scenario: 既有頁面不受影響
+
+- **GIVEN** 管理者尚未設定新欄位
+- **WHEN** 部署新版本
+- **THEN** 關於我的標題區與內容和部署前相同
+
+#### Scenario: 頁面未啟用
+
+- **GIVEN** `showAbout` 為 `false`
+- **WHEN** 讀取 `/about` 或公開 API
+- **THEN** 回應不含關於我的標題、內容與 SEO 欄位
+
 ### Requirement: Case Studies
 系統 SHALL 以文章的「類型」欄位區分文章與實戰案例，預設為文章。案例沿用文章的編輯、媒體、版本、SEO 與排程
-功能，公開網址為 `/cases` 與 `/cases/<slug>`。
+功能，公開網址為 `/cases` 與 `/cases/<slug>`。後台「外觀與首頁」的導覽開關 SHALL 提供案例頁的顯示控制，預設開啟。
 
 #### Scenario: 案例不混入文章
 - **GIVEN** 一篇已發布的案例與文章屬於相同的分類與標籤
@@ -423,7 +450,19 @@ MUST NOT 顯示。
 #### Scenario: 尚無案例
 - **GIVEN** 沒有任何已發布的案例
 - **WHEN** 訪客開啟 `/cases`
-- **THEN** 系統回應 404
+- **THEN** 頁面說明案例整理中，並要求搜尋引擎不要收錄
+- **AND** 導覽與 sitemap 不列出 `/cases`
+
+#### Scenario: 關閉案例頁
+- **GIVEN** 管理者已關閉案例頁
+- **WHEN** 訪客開啟 `/cases`、任一案例網址，或瀏覽導覽、搜尋與 sitemap
+- **THEN** 案例網址回應 404，其餘位置不出現案例
+- **AND** 後台的案例資料保持不變，重新開啟後恢復顯示
+
+#### Scenario: 舊作品集網址
+- **WHEN** 訪客開啟 `/portfolio`
+- **THEN** 案例頁開啟時，系統以單次 301 轉到 `/cases`，且瀏覽器不長期記住
+- **AND** 案例頁關閉時回應 404
 
 #### Scenario: 匯出再匯入
 - **WHEN** 管理者匯出文章與案例後再匯入
@@ -455,4 +494,3 @@ MUST NOT 顯示。
 - **GIVEN** `showContact` 為 `false`
 - **WHEN** 訪客開啟 `/contact`
 - **THEN** 系統回應 404
-

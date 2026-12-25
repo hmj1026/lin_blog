@@ -15,10 +15,13 @@
 #
 # 還原（restore）：
 #   # 解壓後灌回（會覆蓋現有資料，請先確認）；角色/DB 以容器內環境為準
-#   gunzip -c /var/backups/lin_blog/lin_blog_YYYYMMDD_HHMMSS.sql.gz \
+#   sudo gunzip -c /var/backups/lin_blog/lin_blog_YYYYMMDD_HHMMSS.sql.gz \
 #     | docker exec -i blog_db sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 # ===================================================
 set -euo pipefail
+
+# 備份含個人資料：新建的目錄與檔案只允許執行帳號存取
+umask 077
 
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/lin_blog}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"   # 保留天數
@@ -34,6 +37,8 @@ fi
 DB_NAME="$(docker exec "$DB_CONTAINER" printenv POSTGRES_DB 2>/dev/null || echo lin_blog)"
 
 mkdir -p "$BACKUP_DIR"
+# umask 不影響既有檔案，舊版腳本留下的備份在此一併收緊
+find "$BACKUP_DIR" -name "${DB_NAME}_*.sql.gz" -type f -exec chmod 600 {} +
 STAMP="$(date '+%Y%m%d_%H%M%S')"
 OUT="${BACKUP_DIR}/${DB_NAME}_${STAMP}.sql.gz"
 

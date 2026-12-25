@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.12.1 — 2026-12-25 — 備份權限與依賴修正
+
+收緊資料庫備份的檔案權限，並更換有已知弱點的間接依賴。網站功能與畫面沒有變更。
+
+### 升級注意事項
+
+- **資料庫、環境變數與 `docker-compose.yml`**：沒有變更
+- **部署腳本**：`scripts/backup-db.sh` 有變更，須重新複製到主機的 `/var/www/products/`，與 `deploy.sh` 放在同一目錄
+- **備份目錄**：舊主機執行一次 `sudo chmod 700 /var/backups/lin_blog`。之後由非 root 帳號還原每日備份時需要 `sudo`
+- **退版**：可直接退回 v1.12.0 映像
+
+### 安全修正 (security)
+
+- **scripts**: 資料庫備份只允許執行帳號讀寫，並在每次備份時收緊保留期內的舊檔（#211）
+- **deps**: Google Cloud Storage 用戶端使用的 `uuid` 換成修補版（GHSA-w5hq-g745-h8pq）；網站沒有呼叫有弱點的函式，實際不受影響（#212）
+
 ## 1.12.0 — 2026-12-25 — 筆記風版型、實戰案例與後台整理
 
 新增筆記風版型與完整的實戰案例管理；「關於我」可設定搜尋顯示文字，後台設定重新歸位，並修正逐頁操作找到的問題。
