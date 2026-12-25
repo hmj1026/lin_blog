@@ -267,17 +267,19 @@ for (const scheme of ["light", "dark"] as const) {
 
       await gotoSettled(page, `/blog/${PREFIX}-work-1`);
       await setScheme(page, scheme);
+      // 文章頁的側欄與文末各有一份，依寬度只顯示其中一份
       const main = page.getByRole("main");
-      const title = main.getByRole("heading", { name: "版型測試週報" });
-      const description = main.getByText("版型測試說明。");
+      const shown = { visible: true };
+      const title = main.getByRole("heading", { name: "版型測試週報" }).filter(shown);
+      const description = main.getByText("版型測試說明。").filter(shown);
       for (const text of [title, description]) {
         await expect(text).toBeVisible();
         await expect.poll(() => contrast(text)).toBeGreaterThanOrEqual(4.5);
       }
-      await main.getByLabel("Email").fill(email);
-      await main.getByTestId("recaptcha-stub-token-e2e-pass").click();
-      await main.getByRole("button", { name: "訂閱電子報" }).click();
-      const status = main.getByRole("status").filter({ hasText: "版型測試提示。" });
+      await main.getByLabel("Email").filter(shown).fill(email);
+      await main.getByTestId("recaptcha-stub-token-e2e-pass").filter(shown).click();
+      await main.getByRole("button", { name: "訂閱電子報" }).filter(shown).click();
+      const status = main.getByRole("status").filter({ hasText: "版型測試提示。", ...shown });
       await expect(status).toBeVisible();
       await expect.poll(() => contrast(status)).toBeGreaterThanOrEqual(4.5);
       const saved = await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email } });
