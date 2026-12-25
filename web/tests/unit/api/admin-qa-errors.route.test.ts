@@ -4,7 +4,7 @@ import { DELETE as deleteCategory, PUT as putCategory } from "@/app/api/categori
 import { POST as postTag } from "@/app/api/tags/route";
 import { DELETE as deleteTag, PUT as putTag } from "@/app/api/tags/[id]/route";
 import { POST as postRole } from "@/app/api/roles/route";
-import { PUT as putRole } from "@/app/api/roles/[id]/route";
+import { DELETE as deleteRole, PUT as putRole } from "@/app/api/roles/[id]/route";
 import { POST as postUpload } from "@/app/api/uploads/route";
 import { postsUseCases } from "@/modules/posts";
 import { securityAdminUseCases } from "@/modules/security-admin";
@@ -22,7 +22,7 @@ vi.mock("@/modules/posts", () => ({
   },
 }));
 vi.mock("@/modules/security-admin", () => ({
-  securityAdminUseCases: { createRole: vi.fn(), updateRole: vi.fn(), getRoleAuditState: vi.fn(), listDeletedRoles: vi.fn() },
+  securityAdminUseCases: { createRole: vi.fn(), updateRole: vi.fn(), softDeleteRole: vi.fn(), getRoleAuditState: vi.fn(), listDeletedRoles: vi.fn() },
 }));
 
 const prismaError = (code: string) => Object.assign(new Error(code), { code });
@@ -68,7 +68,7 @@ describe.each([
   });
 });
 
-describe("角色代稱重複", () => {
+describe("角色的錯誤回應", () => {
   const role = { key: "USED", name: "角色", permissionKeys: [] };
 
   it("新增與更新回 409", async () => {
@@ -77,6 +77,15 @@ describe("角色代稱重複", () => {
 
     for (const response of [await postRole(request(role)), await putRole(request(role), context)]) {
       expect(await result(response)).toEqual({ status: 409, message: "角色代稱已被使用" });
+    }
+  });
+
+  it("修改或刪除不存在的角色回 404", async () => {
+    vi.mocked(securityAdminUseCases.updateRole).mockRejectedValue(prismaError("P2025"));
+    vi.mocked(securityAdminUseCases.softDeleteRole).mockRejectedValue(prismaError("P2025"));
+
+    for (const response of [await putRole(request(role), context), await deleteRole(request(), context)]) {
+      expect(await result(response)).toEqual({ status: 404, message: "角色不存在" });
     }
   });
 

@@ -43,7 +43,11 @@ export function NewsletterBackfillBatchClient({ canSend, preview }: { canSend: b
   useEffect(() => {
     if (!cancelId || busy || pendingSend) return;
     // 開啟確認區後焦點仍在原按鈕，所以在 document 監聽
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") closeCancel(); };
+    const onKeyDown = (event: KeyboardEvent) => {
+      // 輸入法取消選字與其他對話框的 Esc 不算
+      if (event.key !== "Escape" || event.isComposing || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      closeCancel();
+    };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [cancelId, busy, pendingSend]);

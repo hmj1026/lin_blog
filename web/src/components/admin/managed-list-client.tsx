@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { useSavedRows } from "@/components/admin/use-saved-rows";
@@ -52,12 +52,14 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
   const active = rows.filter((row) => !row.deletedAt);
   const dirty = JSON.stringify(draft) !== JSON.stringify(blank()) || active.some((row) => saved.isChanged(row));
   const unsaved = useUnsavedChanges(dirty);
-  const [moved, setMoved] = useState<{ button: HTMLElement } | null>(null);
+  const movedButton = useRef<HTMLElement | null>(null);
 
-  // 排序中按鈕停用而失去焦點，完成後交還
+  // 排序中按鈕停用而失去焦點，完成後交還一次；留著會讓之後的操作也跳回這裡
   useEffect(() => {
-    if (!busy && document.activeElement === document.body) moved?.button.focus();
-  }, [moved, busy]);
+    if (busy || !movedButton.current) return;
+    if (document.activeElement === document.body) movedButton.current.focus();
+    movedButton.current = null;
+  }, [busy]);
 
   const nameOf = (item: ManagedItem) => String((saved.original(item.id) ?? item)[nameKey]);
   const patchRow = (id: string, change: Partial<ManagedItem>) =>
@@ -112,9 +114,8 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
     const to = from + offset;
     if (busy || to < 0 || to >= ids.length) return;
     [ids[from], ids[to]] = [ids[to], ids[from]];
-    const done = await call(apiPath, "PUT", { ids }, "已更新順序");
-    setMoved({ button });
-    if (!done) return;
+    movedButton.current = button;
+    if (!(await call(apiPath, "PUT", { ids }, "已更新順序"))) return;
     setRows((previous) => [...ids.map((key) => previous.find((row) => row.id === key)!), ...previous.filter((row) => !ids.includes(row.id))]);
   }
 

@@ -13,6 +13,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   redirect: vi.fn(() => {
     throw new Error("Redirected");
   }),

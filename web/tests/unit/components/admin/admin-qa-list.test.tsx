@@ -5,6 +5,7 @@ import { CategoryAdminClient } from "@/components/admin/category-admin-client";
 import { InquiryTypeList } from "@/components/admin/inquiry-type-list";
 import { NewsletterBackfillBatchClient } from "@/components/admin/newsletter-backfill-batch-client";
 import { PostListClient } from "@/components/admin/post-list-client";
+import { DraftToolbar } from "@/components/admin/draft-toolbar";
 import { RoleAdminClient } from "@/components/admin/role-admin-client";
 import { TagAdminClient } from "@/components/admin/tag-admin-client";
 
@@ -81,6 +82,24 @@ it("上移後焦點留在同一列的原按鈕", async () => {
   await waitFor(() => expect(up).toHaveFocus());
 });
 
+it("排序後再儲存其他列，焦點不跳回排序按鈕", async () => {
+  const items = ["甲", "乙"].map((name, index) => ({ id: `t${index}`, name, slug: `s${index}`, hint: null, enabled: true, deletedAt: null }));
+  render(<InquiryTypeList items={items} />);
+  const up = within(screen.getByRole("group", { name: "乙" })).getByRole("button", { name: "上移" });
+  await userEvent.click(up);
+  await waitFor(() => expect(up).toBeEnabled());
+
+  const save = within(screen.getByRole("group", { name: "甲" })).getByRole("button", { name: "儲存" });
+  fetchMock.mockImplementation(async () => {
+    save.blur();
+    return ok(items[0]);
+  });
+  await userEvent.click(save);
+  await waitFor(() => expect(save).toBeEnabled());
+
+  expect(up).not.toHaveFocus();
+});
+
 describe("取消補寄批次的確認區", () => {
   const counts = { QUEUED: 1, ACCEPTED: 0, UNKNOWN: 0, SENDING: 0, RETRYABLE: 0, FAILED: 0, CANCELLED: 0, EXPIRED: 0 };
   const batch = { id: "b", status: "ACTIVE", included: 1, skipped: 0, progressAt: "2026-09-05T00:00:00Z", updatedAt: "2026-09-05T00:00:00Z", pauseCode: null, counts };
@@ -99,6 +118,21 @@ describe("取消補寄批次的確認區", () => {
     expect(screen.queryByRole("button", { name: "返回" })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+});
+
+it("公開內容已更新的確認視窗取消後，焦點回「發布」", async () => {
+  const draft = { hydrated: true, hasDraft: true, dirty: false, busy: null, conflict: null, overwrite: null, unsaved: { dialog: null },
+    publish: vi.fn(), dismissOverwrite: vi.fn() };
+  const { rerender } = render(<DraftToolbar draft={draft as never} canPublish />);
+  const publish = screen.getByRole("button", { name: "發布" });
+  await userEvent.click(publish);
+  // 瀏覽器會在按鈕停用時移除焦點
+  publish.blur();
+  rerender(<DraftToolbar draft={{ ...draft, overwrite: { message: "已更新", publicRevision: 2 } } as never} canPublish />);
+
+  rerender(<DraftToolbar draft={draft as never} canPublish />);
+
+  expect(publish).toHaveFocus();
 });
 
 const post = { id: "1", slug: "one", title: "One", type: "ARTICLE" as const, status: "PUBLISHED", featured: false, updatedAt: "2026-01-01T00:00:00Z", publishedAt: null, categories: [], tags: [], deletedAt: null, allowRawHtml: false, showRawHtmlToc: false };

@@ -5,7 +5,7 @@ import { toRoleDto } from "@/modules/security-admin/presentation/dto";
 import { revisionContext } from "@/lib/server/revision-context";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
-import { toRoleKeyConflict } from "@/lib/server/write-errors";
+import { toNotFound, toRoleKeyConflict } from "@/lib/server/write-errors";
 
 // 公開快取不受影響：角色不顯示在公開頁
 
@@ -24,7 +24,7 @@ export async function PUT(request: Request, context: Context) {
     const before = await securityAdminUseCases.getRoleAuditState(id);
     const beforePermissions = new Set(before?.permissionKeys ?? []);
     const role = await securityAdminUseCases.updateRole(id, payload, await revisionContext()).catch(async (error) => {
-      throw await toRoleKeyConflict(error, payload.key, securityAdminUseCases.listDeletedRoles);
+      throw toNotFound(await toRoleKeyConflict(error, payload.key, securityAdminUseCases.listDeletedRoles), "角色不存在");
     });
     // 以去重集合比對，避免重複的 permissionKeys（如 ["a","a"]）在集合相同時誤記 permissions 變更。
     const nextPermissions = new Set(payload.permissionKeys ?? role.permissionKeys ?? []);
@@ -57,7 +57,9 @@ export async function DELETE(request: Request, context: Context) {
 
   try {
     const { id } = await context.params;
-    const role = await securityAdminUseCases.softDeleteRole(id);
+    const role = await securityAdminUseCases.softDeleteRole(id).catch((error) => {
+      throw toNotFound(error, "角色不存在");
+    });
     await recordAuditEventSafely({ action: "role.deleted", resourceType: "role", resourceId: id, summary: {} });
     return jsonOk({ id: role.id, ok: true });
   } catch (error: unknown) {
