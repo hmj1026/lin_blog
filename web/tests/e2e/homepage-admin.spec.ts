@@ -6,7 +6,7 @@ test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async
   await loginAsAdmin(page);
   await page.goto("/admin/appearance");
   const headings = page.locator("section[aria-label] > div > h3");
-  await expect(headings).toHaveCount(6);
+  await expect(headings).toHaveCount(7);
   const name = await headings.first().innerText();
   const title = page.getByLabel(name + "標題", { exact: true });
   const saved = async () => expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
