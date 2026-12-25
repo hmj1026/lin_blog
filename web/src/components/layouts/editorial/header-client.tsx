@@ -31,7 +31,7 @@ export function EditorialHeaderClient({ siteName, brandLogo, navItems }: {
   brandLogo?: string | null;
   navItems: NavItem[];
 }) {
-  const { open, menuId, buttonRef, toggle, onKeyDown } = useMobileMenu();
+  const { open, ready, menuId, buttonRef, toggle, onKeyDown } = useMobileMenu();
   const adminUser = useAdminEntry();
 
   return (
@@ -60,6 +60,7 @@ export function EditorialHeaderClient({ siteName, brandLogo, navItems }: {
             aria-expanded={open}
             aria-controls={menuId}
             onClick={toggle}
+            disabled={!ready}
             className="flex size-11 items-center justify-center text-primary lg:hidden"
           >
             <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
