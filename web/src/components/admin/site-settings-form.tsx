@@ -156,21 +156,6 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
                 />
               </div>
             </div>
-
-            <hr className="border-line" />
-            <h2 className="font-semibold text-primary">功能開關</h2>
-            <div className="space-y-2">
-              <label className="flex items-center gap-3 text-sm text-primary">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-primary"
-                  checked={settings.showCases}
-                  onChange={(e) => updateSetting("showCases", e.target.checked)}
-                />
-                顯示實戰案例頁
-              </label>
-              <p className="text-sm text-base-300">關閉後案例列表與內頁回應 404，導覽、搜尋與網站地圖不再列出；後台資料保留。</p>
-            </div>
           </div>
         )}
 

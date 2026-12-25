@@ -15,6 +15,7 @@ import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { AdminTable } from "@/components/admin/table";
 import { Pagination } from "@/components/pagination";
 import type { AdminPostListParams } from "@/modules/posts";
+import { UNCATEGORIZED_CATEGORY } from "@/modules/posts/client";
 
 function displayPath(path: string) {
   try {
@@ -231,7 +232,7 @@ export function PostListClient({
           <label className="grid min-w-0 gap-1 text-sm font-semibold">產業<select name="industry" defaultValue={filters.industryId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{industries.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         ) : null}
         <label className="grid min-w-0 gap-1 text-sm font-semibold">狀態<select name="status" defaultValue={filters.status ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="DRAFT">草稿</option><option value="PUBLISHED">已發佈</option><option value="SCHEDULED">已排程</option></select></label>
-        <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option><option value={UNCATEGORIZED_CATEGORY}>未分類</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 admin-input"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>

@@ -5,14 +5,15 @@ import { AdminFeedback } from "./admin-feedback";
 import { SettingsFormActions } from "./settings-form-actions";
 import { useSettingsFields } from "./use-settings-fields";
 
-export type NavigationSwitchValues = Pick<SiteSettingRecord, "showBlogLink" | "showAbout">;
+export type NavigationSwitchValues = Pick<SiteSettingRecord, "showBlogLink" | "showAbout" | "showCases">;
 
 const SWITCHES = [
   ["showBlogLink", "文章總覽：顯示在導覽"],
   ["showAbout", "關於我：公開頁面並顯示在導覽"],
+  ["showCases", "實戰案例：公開案例頁並顯示在導覽"],
 ] as const;
 
-/** 文章總覽與關於我的開關；儲存即生效，不經首頁草稿。 */
+/** 文章總覽、關於我與實戰案例的開關；儲存即生效，不經首頁草稿。 */
 export function NavigationSwitchesForm({ initialSettings }: { initialSettings: NavigationSwitchValues }) {
   const form = useSettingsFields(initialSettings);
 
@@ -20,7 +21,8 @@ export function NavigationSwitchesForm({ initialSettings }: { initialSettings: N
     <section id="navigation-switches" aria-labelledby="navigation-switches-heading" className="space-y-3 admin-card p-5">
       <h2 id="navigation-switches-heading" className="text-lg font-semibold text-primary">導覽開關</h2>
       <p className="text-sm text-base-300">
-        儲存後立即生效，沒有草稿，適用所有版型。「關於我」同時決定頁面是否公開：關閉「關於我」後 /about 回應 404。
+        儲存後立即生效，沒有草稿，適用所有版型。「關於我」與「實戰案例」同時決定頁面是否公開：關閉「關於我」後 /about 回應 404；
+        關閉「實戰案例」後案例列表與內頁回應 404，導覽、搜尋與網站地圖不再列出，後台資料保留。
       </p>
       {form.error ? <AdminFeedback tone="error" message={form.error} /> : null}
       <fieldset disabled={!form.hydrated} className="space-y-1">

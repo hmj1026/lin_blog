@@ -60,7 +60,8 @@ describe("SiteSettingsForm", () => {
     render(<SiteSettingsForm initialSettings={mockSettings} />);
 
     for (const name of ["Hero 區塊", "首頁區塊"]) expect(screen.queryByRole("button", { name })).toBeNull();
-    for (const label of [/部落格|文章總覽/, /關於我/]) expect(screen.queryByRole("checkbox", { name: label })).toBeNull();
+    for (const label of [/部落格|文章總覽/, /關於我/, /案例/]) expect(screen.queryByRole("checkbox", { name: label })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "功能開關" })).toBeNull();
     expect(screen.getByText(/全站的 SEO 預設值/)).toBeVisible();
   });
 

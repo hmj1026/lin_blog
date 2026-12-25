@@ -87,7 +87,7 @@ describe("POST /api/admin/audit/export", () => {
     expect(text).not.toContain("a@b.c");
   });
 
-  it("依條件篩選，匯出前先記下操作條件與筆數", async () => {
+  it("依條件篩選，匯出前記下日期、筆數與有無使用文字篩選，不記文字", async () => {
     repo.count.mockResolvedValue(7);
 
     await exportWith({ from: "2026-12-01", to: "2026-12-02", actor: " actor-1 ", resource: "user" });
@@ -98,7 +98,7 @@ describe("POST /api/admin/audit/export", () => {
     }));
     expect(recordAuditEventSafely).toHaveBeenCalledWith({
       action: "audit.exported", resourceType: "audit-log", resourceId: "export",
-      summary: { affectedCount: 7, filterFrom: "2026-12-01", filterTo: "2026-12-02", filterActor: "actor-1", filterResource: "user" },
+      summary: { affectedCount: 7, filterFrom: "2026-12-01", filterTo: "2026-12-02", filterActor: true, filterResource: true },
     });
   });
 
@@ -107,7 +107,8 @@ describe("POST /api/admin/audit/export", () => {
 
     const [{ until }] = repo.count.mock.calls[0];
     expect(until.getTime()).toBeLessThan(Date.now());
-    expect(vi.mocked(recordAuditEventSafely).mock.calls[0][0].summary).toEqual({ affectedCount: 1 });
+    expect(vi.mocked(recordAuditEventSafely).mock.calls[0][0].summary)
+      .toEqual({ affectedCount: 1, filterActor: false, filterResource: false });
   });
 
   it("稽核寫入失敗時不輸出任何資料", async () => {

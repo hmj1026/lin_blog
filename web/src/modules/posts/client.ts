@@ -9,3 +9,4 @@ export {
   type PublicCaseInfo,
 } from "./domain/case-study";
 export { INDUSTRY_LIMITS, industryInputErrors, type IndustryInput } from "./domain/industry";
+export { UNCATEGORIZED_CATEGORY } from "./domain/category-purpose";

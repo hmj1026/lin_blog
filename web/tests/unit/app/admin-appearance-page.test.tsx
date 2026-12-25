@@ -12,9 +12,13 @@ vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: vi.fn(async () => null), publicRevision: vi.fn(async () => 0) },
   siteAppearanceQueries: { getLayout: vi.fn(async () => "CLASSIC"), getHomepage: vi.fn(async () => DEFAULT_HOMEPAGE) },
   postsQueries: { listAllCategories: vi.fn(async () => []), listFeaturedPostChoices: vi.fn(), listPublishedPosts: vi.fn(async () => []) },
-  siteSettingsQueries: { getDefault: vi.fn(async () => null), getOrCreateDefault: vi.fn(async () => ({ showBlogLink: true, showAbout: false, heroTitle: "主標" })) },
+  siteSettingsQueries: { getDefault: vi.fn(async () => null), getOrCreateDefault: vi.fn(async () => ({ showBlogLink: true, showAbout: false, showCases: false, heroTitle: "主標" })) },
 }));
-vi.mock("@/components/admin/navigation-switches-form", () => ({ NavigationSwitchesForm: () => <div data-testid="group">導覽開關</div> }));
+vi.mock("@/components/admin/navigation-switches-form", () => ({
+  NavigationSwitchesForm: ({ initialSettings }: { initialSettings: object }) => (
+    <div data-testid="group" data-switches={JSON.stringify(initialSettings)}>導覽開關</div>
+  ),
+}));
 vi.mock("@/components/admin/classic-copy-form", () => ({
   ClassicCopyForm: ({ active, initialSettings }: { active: boolean; initialSettings: object }) => (
     <div data-testid="group" data-keys={Object.keys(initialSettings).length}>經典版文案{active ? "（啟用中）" : ""}</div>
@@ -75,8 +79,10 @@ describe("外觀與首頁頁面", () => {
     render(await AdminAppearancePage());
     const groups = screen.getAllByTestId("group").map((node) => node.textContent!.split("：")[0]);
     expect(groups).toEqual(order);
-    // 只把經典版文案需要的 12 個欄位交給瀏覽器
-    expect(screen.getByText(/經典版文案/)).toHaveAttribute("data-keys", "12");
+    // 只把經典版文案需要的 10 個欄位交給瀏覽器
+    expect(screen.getByText(/經典版文案/)).toHaveAttribute("data-keys", "10");
+    expect(JSON.parse(screen.getByText("導覽開關").getAttribute("data-switches")!))
+      .toEqual({ showBlogLink: true, showAbout: false, showCases: false });
   });
 
   it("沒有任一權限時拒絕", async () => {

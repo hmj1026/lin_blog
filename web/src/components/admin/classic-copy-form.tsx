@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
+import { CLASSIC_COPY_DEFAULTS } from "@/lib/frontend/classic-copy";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 import { AdminFeedback } from "./admin-feedback";
 import { RevisionHistory } from "./revision-history";
@@ -9,62 +11,54 @@ import { useSettingsFields } from "./use-settings-fields";
 
 export type ClassicCopyValues = Pick<SiteSettingRecord,
   "heroBadge" | "heroTitle" | "heroSubtitle" | "heroImage" | "featuredTitle" | "featuredDesc" | "categoriesTitle"
-  | "categoriesDesc" | "latestTitle" | "latestDesc" | "communityTitle" | "communityDesc">;
+  | "categoriesDesc" | "latestTitle" | "latestDesc">;
 
 type TextKey = Exclude<keyof ClassicCopyValues, "heroImage">;
-type CopyField = {
-  key: TextKey;
-  label: string;
-  multiline?: boolean;
-  placeholder?: string;
-  /** 未設定時前台顯示的文字，直接帶入欄位。 */
-  fallback?: string;
-};
+type CopyField = { key: TextKey; label: string; multiline?: boolean };
 
 const HERO: CopyField[] = [
-  { key: "heroBadge", label: "Hero Badge 文字", placeholder: "Client-First Blog · 社群驅動" },
-  { key: "heroTitle", label: "Hero 主標題", placeholder: "打造以「社群參與」為核心的內容體驗" },
-  { key: "heroSubtitle", label: "Hero 副標題", placeholder: "每篇文章都經過設計、敘事與互動的精修...", multiline: true },
+  { key: "heroBadge", label: "Hero Badge 文字" },
+  { key: "heroTitle", label: "Hero 主標題" },
+  { key: "heroSubtitle", label: "Hero 副標題", multiline: true },
 ];
 
 const SECTIONS: Array<[heading: string, fields: CopyField[]]> = [
   ["Featured（熱門精選）", [
-    { key: "featuredTitle", label: "熱門精選標題", fallback: "熱門精選：近期最受討論的文章" },
-    { key: "featuredDesc", label: "熱門精選說明", multiline: true, fallback: "從設計到營運的實戰拆解，帶你快速套用到自己的內容與社群場景。" },
+    { key: "featuredTitle", label: "熱門精選標題" },
+    { key: "featuredDesc", label: "熱門精選說明", multiline: true },
   ]],
   ["Categories（分類）", [
-    { key: "categoriesTitle", label: "分類區塊標題", fallback: "三大主題，讓內容與社群形成循環" },
-    { key: "categoriesDesc", label: "分類區塊說明", multiline: true, fallback: "從策略到設計、從社群到執行，這些分類幫助你快速找到需要的工具與視角。" },
+    { key: "categoriesTitle", label: "分類區塊標題" },
+    { key: "categoriesDesc", label: "分類區塊說明", multiline: true },
   ]],
   ["Latest（最新文章）", [
-    { key: "latestTitle", label: "最新文章區塊標題", fallback: "最新文章" },
-    { key: "latestDesc", label: "最新文章區塊說明", multiline: true, fallback: "每篇都附上可落地的步驟、檢查清單與案例，直接帶回你的團隊。" },
-  ]],
-  ["Community（社群）", [
-    { key: "communityTitle", label: "社群區塊標題", fallback: "每週 AMA 與讀者共創" },
-    { key: "communityDesc", label: "社群區塊說明", multiline: true, fallback: "提交你的問題，或分享你的執行成果。精選會被收錄進下一篇案例拆解。" },
+    { key: "latestTitle", label: "最新文章區塊標題" },
+    { key: "latestDesc", label: "最新文章區塊說明", multiline: true },
   ]],
 ];
 
 /** 經典版首頁的主視覺與區塊文案；儲存即公開。`active` 表示目前啟用的是經典版。 */
 export function ClassicCopyForm({ initialSettings, active }: { initialSettings: ClassicCopyValues; active: boolean }) {
   const form = useSettingsFields(initialSettings);
+  // 正在編輯的欄位清空時保持空白，方便直接輸入；離開後顯示前台實際使用的預設文字
+  const [editing, setEditing] = useState<TextKey | null>(null);
 
-  const field = ({ key, label, multiline, placeholder, fallback }: CopyField) => {
+  const field = ({ key, label, multiline }: CopyField) => {
+    const stored = form.settings[key];
+    const fallback = CLASSIC_COPY_DEFAULTS[key];
     const props = {
       className: "mt-1 block w-full admin-input font-normal",
-      value: form.settings[key] || fallback || "",
-      placeholder,
+      value: editing === key ? stored ?? fallback : stored || fallback,
+      placeholder: fallback,
+      onFocus: () => setEditing(key),
+      onBlur: () => setEditing(null),
       onChange: (event: { target: { value: string } }) => form.updateSetting(key, event.target.value),
     };
     return (
-      <div key={key}>
-        <label className="block text-sm font-semibold text-primary">
-          {label}
-          {multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}
-        </label>
-        {fallback ? <p className="mt-1 text-xs text-base-300">顯示目前前台使用的值</p> : null}
-      </div>
+      <label key={key} className="block text-sm font-semibold text-primary">
+        {label}
+        {multiline ? <textarea rows={2} {...props} /> : <input type="text" {...props} />}
+      </label>
     );
   };
 
@@ -78,6 +72,7 @@ export function ClassicCopyForm({ initialSettings, active }: { initialSettings: 
       <p className="text-sm text-primary">
         只影響經典版首頁。儲存後立即公開，沒有草稿與發布步驟；可由「變更紀錄」比較並還原（變更紀錄與站點設定共用）。
       </p>
+      <p className="text-sm text-base-300">欄位顯示的是前台使用的內容；清空後儲存，前台改用預設文字與預設圖片。</p>
       {active ? null : <p className="text-sm text-base-300">目前啟用的不是經典版，修改在切回經典版後才會顯示。</p>}
       {form.error ? <AdminFeedback tone="error" message={form.error} /> : null}
       <fieldset disabled={!form.hydrated} className="min-w-0 space-y-4">

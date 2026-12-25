@@ -10,6 +10,7 @@ export function DashboardHomepageHealth({ health }: { health: HomepageHealth | "
         <p role="alert" className="text-sm text-danger">首頁健康提醒暫時無法讀取，請重新整理頁面。</p>
       ) : (
         <>
+          <p className="text-sm text-base-300">依已發布的首頁設定判斷，尚未發布的草稿不列入。</p>
           {health.preparation ? (
             <p className="text-sm text-base-300">切換版型前的準備項目：啟用中的版型不使用共用首頁設定，以下項目不影響目前的網站。</p>
           ) : null}

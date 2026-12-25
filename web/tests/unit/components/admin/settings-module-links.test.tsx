@@ -14,6 +14,12 @@ describe("站點設定的模組入口", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("外觀與首頁的說明包含案例頁開關", () => {
+    render(<SettingsModuleLinks permissions={["settings:manage"]} />);
+
+    expect(screen.getByRole("link", { name: "外觀與首頁" }).closest("li")).toHaveTextContent("案例頁開關");
+  });
+
   it("沒有權限的入口不顯示", () => {
     render(<SettingsModuleLinks permissions={["settings:manage"]} />);
 

@@ -2,15 +2,18 @@ import "server-only";
 import { listSectionPosts, loadFeatured } from "@/lib/server/editorial-home";
 import { describeFeaturedCaseProblem, readFeaturedCase } from "@/lib/server/featured-case";
 import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { UNCATEGORIZED_CATEGORY } from "@/modules/posts/client";
 import { SITE_LAYOUT_REGISTRY, type HomeSection } from "@/modules/site-appearance/client";
 
 const FEATURED_TARGET = 3;
+/** 文章列表的「已發布＋未分類」篩選；與計數使用相同的未分類判斷。 */
+const UNCATEGORIZED_HREF = `/admin/posts?status=PUBLISHED&category=${UNCATEGORIZED_CATEGORY}` as const;
 
 export type HomepageNotice = {
   key: "featured" | "life" | "uncategorized" | "case";
   message: string;
   count: number;
-  href: "/admin/appearance" | "/admin/settings" | "/admin/posts/new" | "/admin/posts?status=PUBLISHED";
+  href: "/admin/appearance" | "/admin/appearance#navigation-switches" | "/admin/posts/new" | typeof UNCATEGORIZED_HREF;
   action: string;
 };
 
@@ -47,19 +50,19 @@ async function checkUncategorized(can: Can): Promise<HomepageNotice | null> {
   if (!can.posts) return null;
   const count = await postsQueries.countPublishedUncategorized();
   return count === 0 ? null : {
-    key: "uncategorized", count, href: "/admin/posts?status=PUBLISHED", action: "到文章列表補上分類",
+    key: "uncategorized", count, href: UNCATEGORIZED_HREF, action: "到文章列表補上分類",
     message: `${count} 篇已發布文章未分類`,
   };
 }
 
-/** 案例頁關閉要改站點設定，其他原因在首頁設定改選案例。 */
+/** 案例頁關閉要改導覽開關，其他原因在首頁設定改選案例。 */
 async function checkCase(sections: HomeSection[], showCases: boolean, can: Can): Promise<HomepageNotice | null> {
   const section = shown(sections, "cases");
   if (!section || !(showCases ? can.appearance : can.settings)) return null;
   if (await readFeaturedCase(section.caseId, showCases)) return null;
   const notice = { key: "case", count: 0 } as const;
   if (!showCases) {
-    return { ...notice, href: "/admin/settings", action: "開啟案例頁", message: "案例頁已關閉，首頁沒有可公開的精選案例（目前 0 篇）" };
+    return { ...notice, href: "/admin/appearance#navigation-switches", action: "開啟案例頁", message: "案例頁已關閉，首頁沒有可公開的精選案例（目前 0 篇）" };
   }
   const reason = await describeFeaturedCaseProblem(section.caseId) ?? "尚未指定精選案例";
   return { ...notice, href: "/admin/appearance", action: "指定精選案例", message: `${reason}（目前 0 篇）` };

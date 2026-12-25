@@ -37,6 +37,32 @@ test("儀表板列出首頁健康提醒，經典版下標示為準備項目", as
   await expect(health.getByRole("link", { name: "指定精選案例", exact: true })).toHaveAttribute("href", "/admin/appearance");
 });
 
+test("導覽開關關閉案例頁後立即回應 404", async ({ page, browser }) => {
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    await gotoSettled(page, "/admin/appearance#navigation-switches");
+    const toggle = page.getByRole("checkbox", { name: "實戰案例：公開案例頁並顯示在導覽", exact: true });
+    await expect(toggle).toBeEnabled();
+    await toggle.uncheck();
+    await page.getByRole("button", { name: "儲存導覽開關", exact: true }).click();
+    await expect(page.getByText(/上次儲存/)).toBeVisible();
+
+    const cases = await visitor.newPage();
+    expect((await cases.goto("/cases"))?.status()).toBe(404);
+  } finally {
+    await visitor.close();
+    const restored = await page.request.put("/api/site-settings", { headers: SAME_ORIGIN, data: { showCases: true } });
+    expect(restored.ok()).toBeTruthy();
+  }
+});
+
+test("文章列表可只看已發布且未分類的文章", async ({ page }) => {
+  await gotoSettled(page, "/admin/posts?status=PUBLISHED&category=none");
+
+  await expect(page.getByRole("combobox", { name: "分類", exact: true })).toHaveValue("none");
+  await expect(page.getByRole("combobox", { name: "狀態", exact: true })).toHaveValue("PUBLISHED");
+});
+
 test("活動紀錄依目前篩選匯出 CSV", async ({ page }) => {
   await gotoSettled(page, "/admin/audit?resource=site-settings");
   const button = page.getByRole("button", { name: "匯出 CSV", exact: true });

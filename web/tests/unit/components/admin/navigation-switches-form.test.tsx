@@ -17,9 +17,10 @@ describe("導覽開關", () => {
   });
 
   it("儲存前就說明會立即影響頁面公開狀態", () => {
-    render(<NavigationSwitchesForm initialSettings={{ showBlogLink: true, showAbout: true }} />);
+    render(<NavigationSwitchesForm initialSettings={{ showBlogLink: true, showAbout: true, showCases: true }} />);
 
     expect(screen.getByText(/儲存後立即生效/)).toHaveTextContent("關閉「關於我」後 /about 回應 404");
+    expect(screen.getByText(/儲存後立即生效/)).toHaveTextContent("關閉「實戰案例」後案例列表與內頁回應 404");
     expect(save()).toBeDisabled();
   });
 
@@ -27,7 +28,7 @@ describe("導覽開關", () => {
     ["關於我", about, { showAbout: false }],
     ["文章總覽", blog, { showBlogLink: false }],
   ])("關閉%s只送出該開關", async (_name, toggle, payload) => {
-    render(<NavigationSwitchesForm initialSettings={{ showBlogLink: true, showAbout: true }} />);
+    render(<NavigationSwitchesForm initialSettings={{ showBlogLink: true, showAbout: true, showCases: true }} />);
 
     await userEvent.click(toggle());
     await userEvent.click(save());

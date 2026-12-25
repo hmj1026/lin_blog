@@ -45,8 +45,9 @@ describe("儀表板的首頁健康提醒", () => {
     expect(health()).toHaveTextContent("沒有已公開的生活文章（目前 0 篇）");
     expect(health()).toHaveTextContent("2 篇已發布文章未分類");
     expect(health()).toHaveTextContent("尚未指定精選案例（目前 0 篇）");
-    expect(links()).toEqual(["/admin/appearance", "/admin/posts/new", "/admin/posts?status=PUBLISHED", "/admin/appearance"]);
+    expect(links()).toEqual(["/admin/appearance", "/admin/posts/new", "/admin/posts?status=PUBLISHED&category=none", "/admin/appearance"]);
     expect(health()).not.toHaveTextContent("切換版型前的準備項目");
+    expect(health()).toHaveTextContent("依已發布的首頁設定判斷");
   });
 
   it("編輯者只看到自己能處理的項目；案例頁關閉需要站點設定權限", async () => {
@@ -54,18 +55,18 @@ describe("儀表板的首頁健康提醒", () => {
     vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ showCases: false } as never);
     render(await AdminDashboardPage());
 
-    expect(links()).toEqual(["/admin/posts/new", "/admin/posts?status=PUBLISHED"]);
+    expect(links()).toEqual(["/admin/posts/new", "/admin/posts?status=PUBLISHED&category=none"]);
     expect(health()).not.toHaveTextContent("編輯精選");
     expect(health()).not.toHaveTextContent("案例");
   });
 
-  it("案例頁關閉時引導管理者到站點設定", async () => {
+  it("案例頁關閉時引導管理者到導覽開關", async () => {
     signIn("admin:access", "settings:manage");
     vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ showCases: false } as never);
     render(await AdminDashboardPage());
 
     expect(health()).toHaveTextContent("案例頁已關閉");
-    expect(links()).toContain("/admin/settings");
+    expect(links()).toContain("/admin/appearance#navigation-switches");
   });
 
   it("啟用經典版時標示為切換版型前的準備項目", async () => {

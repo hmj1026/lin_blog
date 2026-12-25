@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getEditorialHome } from "@/lib/server/editorial-home";
 import { getHomepageHealth } from "@/lib/server/homepage-health";
+import { normalizeAdminPostListQuery, postsUseCases } from "@/modules/posts";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE, type Homepage, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 import { siteSettingsUseCases } from "@/modules/site-settings";
@@ -95,6 +96,22 @@ describe("首頁健康提醒與前台公開規則（資料庫）", () => {
     await publish({ type: "CASE" });
 
     expect(await notices()).toMatchObject({ uncategorized: 2 });
+  });
+
+  it("提醒連到的「已發布＋未分類」清單與計數是同一批文章", async () => {
+    const bare = await publish();
+    const gone = await publish(within(await category("gone", "PROFESSIONAL", new Date())));
+    await publish(within(await category("kept")));
+    await publish(within(await category("hidden", "HIDDEN")));
+    await publish({ status: "DRAFT" });
+    await publish({ type: "CASE" });
+    const filter = normalizeAdminPostListQuery({ status: "PUBLISHED", category: "none", pageSize: "1" });
+
+    const first = await postsUseCases.listAdminPosts({ ...filter, type: "ARTICLE" });
+    const second = await postsUseCases.listAdminPosts({ ...filter, type: "ARTICLE", page: 2 });
+
+    expect(first.pagination.total).toBe((await notices()).uncategorized);
+    expect([...first.data, ...second.data].map(({ id }) => id).sort()).toEqual([bare.id, gone.id].sort());
   });
 
   it("精選案例公開時不提醒；下架或案例頁關閉時與前台一起隱藏", async () => {

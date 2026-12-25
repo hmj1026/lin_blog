@@ -95,19 +95,24 @@ const forms: Array<[string, () => Promise<string[]>]> = [
   }],
 ];
 
-/** 沒有任何表單可編輯的欄位：系統欄位，以及前台未顯示的統計數字。 */
-const NOT_EDITABLE = ["key", "createdAt", "updatedAt", "statsArticles", "statsSubscribers", "statsRating"];
+/**
+ * 沒有任何表單可編輯的欄位：系統欄位，以及前台沒有任何版型或 metadata 使用的欄位
+ * （統計數字、社群區塊文案）。資料欄位與公開 API 仍保留。
+ */
+const NOT_EDITABLE = [
+  "key", "createdAt", "updatedAt", "statsArticles", "statsSubscribers", "statsRating", "communityTitle", "communityDesc",
+];
 
 const OWNERS: Record<string, string[]> = {
   站點設定: [
     "siteName", "siteTagline", "siteDescription", "contactEmail", "copyrightText",
-    "authorName", "authorTitle", "authorAvatar", "brandLogo", "showCases",
+    "authorName", "authorTitle", "authorAvatar", "brandLogo",
     "showFacebook", "facebookUrl", "showInstagram", "instagramUrl", "showThreads", "threadsUrl", "showLine", "lineUrl",
   ],
-  導覽開關: ["showBlogLink", "showAbout"],
+  導覽開關: ["showBlogLink", "showAbout", "showCases"],
   經典版文案: [
     "heroBadge", "heroTitle", "heroSubtitle", "heroImage", "featuredTitle", "featuredDesc", "categoriesTitle", "categoriesDesc",
-    "latestTitle", "latestDesc", "communityTitle", "communityDesc",
+    "latestTitle", "latestDesc",
   ],
   通知信箱: ["inquiryNotifyEmail"],
   合作聯絡表單設定: ["showContact", "contactTitle", "contactDesc", "showContactForm", "contactSuccessMessage", "inquiryNotifyEnabled"],

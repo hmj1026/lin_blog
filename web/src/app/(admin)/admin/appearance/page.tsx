@@ -18,11 +18,11 @@ import { SITE_LAYOUT_REGISTRY, type Homepage } from "@/modules/site-appearance/c
 function pickClassicCopy(settings: ClassicCopyValues): ClassicCopyValues {
   const {
     heroBadge, heroTitle, heroSubtitle, heroImage, featuredTitle, featuredDesc,
-    categoriesTitle, categoriesDesc, latestTitle, latestDesc, communityTitle, communityDesc,
+    categoriesTitle, categoriesDesc, latestTitle, latestDesc,
   } = settings;
   return {
     heroBadge, heroTitle, heroSubtitle, heroImage, featuredTitle, featuredDesc,
-    categoriesTitle, categoriesDesc, latestTitle, latestDesc, communityTitle, communityDesc,
+    categoriesTitle, categoriesDesc, latestTitle, latestDesc,
   };
 }
 
@@ -76,7 +76,8 @@ export default async function AdminAppearancePage() {
       <AdminPageHeader title="外觀與首頁" />
       {canPublish && <LayoutSwitcher activeLayout={layout} />}
       {canPublish && settings && (
-        <NavigationSwitchesForm initialSettings={{ showBlogLink: settings.showBlogLink, showAbout: settings.showAbout }} />
+        <NavigationSwitchesForm
+          initialSettings={{ showBlogLink: settings.showBlogLink, showAbout: settings.showAbout, showCases: settings.showCases }} />
       )}
       {/* 目前版型用到的內容排在前面；以 key 保留切換版型時兩邊尚未儲存的輸入 */}
       {usesHomepage ? [shared, classic] : [classic, shared]}

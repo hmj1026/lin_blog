@@ -143,7 +143,8 @@ export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, uns
         title="確認還原"
         description={`${draft
           ? `選取的內容會放進「${name}」的草稿，前台不變，發布後才公開。${replaceDraft ? "現有的未發布草稿會被取代。" : ""}`
-          : `將以選取的內容取代「${name}」目前的內容並立即生效。還原前的內容會保留在變更紀錄，可以再還原。`
+          // 站點設定的紀錄是整份資料，從哪個入口還原都會一併取代經典版文案
+          : `將以選取的內容取代「${resource === "site-settings" ? "站點設定（含經典版文案）" : name}」目前的內容並立即生效。還原前的內容會保留在變更紀錄，可以再還原。`
         }${unsaved ? "畫面上尚未儲存的輸入會遺失。" : ""}`}
         confirmLabel="確認還原"
         pending={busy}

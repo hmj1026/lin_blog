@@ -52,14 +52,17 @@ export async function POST(request: Request) {
     const events = auditUseCases.exportAuditEvents({
       since: parseDate(from), until: until && until < asOf ? until : asOf, actor, resource,
     });
-    const conditions = Object.fromEntries(
-      Object.entries({ filterFrom: from, filterTo: to, filterActor: actor, filterResource: resource })
-        .filter((entry): entry is [string, string] => Boolean(entry[1])),
-    );
     return auditedCsvExport({
       audit: {
         action: "audit.exported", resourceType: "audit-log",
-        summary: { affectedCount: await events.count(), ...conditions },
+        // Actor 與 Resource 是自由輸入，可能含 Email 等個資，只記有沒有使用
+        summary: {
+          affectedCount: await events.count(),
+          ...(from ? { filterFrom: from } : {}),
+          ...(to ? { filterTo: to } : {}),
+          filterActor: Boolean(actor),
+          filterResource: Boolean(resource),
+        },
       },
       filenamePrefix: "audit",
       header: HEADER,

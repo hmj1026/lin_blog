@@ -1,4 +1,4 @@
-import type { CategoryPurpose, PostType } from "../../domain";
+import { UNCATEGORIZED_CATEGORY, type CategoryPurpose, type PostType } from "../../domain";
 import { PostStatus, type Prisma } from "@prisma/client";
 import type { BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
 import { brandMentionWarning, casePublishProblems, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
@@ -190,6 +190,9 @@ function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postList
   };
 }
 
+/** 未分類：沒有任何使用中的分類。首頁提醒的計數與後台列表篩選共用。 */
+const WITHOUT_ACTIVE_CATEGORY = { none: { deletedAt: null } } satisfies Prisma.CategoryListRelationFilter;
+
 /** 後台紀錄：另附完整案例資料。 */
 function mapAdminPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(post: T) {
   return {
@@ -291,7 +294,8 @@ export const postRepositoryPrisma: PostRepository = {
       type: params.type,
       featured: params.featured,
       industryId: params.industryId,
-      categories: params.categoryId ? { some: { id: params.categoryId } } : undefined,
+      categories: params.categoryId === UNCATEGORIZED_CATEGORY ? WITHOUT_ACTIVE_CATEGORY
+        : params.categoryId ? { some: { id: params.categoryId } } : undefined,
       tags: params.tagId ? { some: { id: params.tagId } } : undefined,
       OR: query ? [
         { title: { contains: query, mode: "insensitive" as const } },
@@ -344,7 +348,7 @@ export const postRepositoryPrisma: PostRepository = {
     return prisma.post.count({ where: { deletedAt: null } });
   },
   async countPublishedUncategorized() {
-    return prisma.post.count({ where: { ...publicPostWhere(new Date()), categories: { none: { deletedAt: null } } } });
+    return prisma.post.count({ where: { ...publicPostWhere(new Date()), categories: WITHOUT_ACTIVE_CATEGORY } });
   },
   async listPublishedForSitemap() {
     return prisma.post.findMany({
