@@ -88,8 +88,11 @@ const forms: Array<[string, () => Promise<string[]>]> = [
   }],
   ["關於我", async () => {
     render(<AboutEditorForm publicRevision={0} draft={null} canPublish
-      initial={{ aboutTitle: null, aboutContent: "", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false }} />);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "改過的標題" } });
+      initial={{
+        aboutTitle: null, aboutContent: "", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
+        aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
+      }} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "標題" }), { target: { value: "改過的標題" } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
     return Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body as string).content);
   }],
@@ -120,7 +123,9 @@ const OWNERS: Record<string, string[]> = {
     "showNewsletter", "newsletterEmailEnabled", "newsletterRetentionDays", "newsletterDailyLimit", "newsletterMonthlyLimit",
     "newsletterBackfillDailyLimit", "newsletterTitle", "newsletterDesc", "newsletterConfirmHint",
   ],
-  關於我: ["aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc"],
+  關於我: [
+    "aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc", "aboutSeoTitle", "aboutSeoDescription", "aboutHideTitle",
+  ],
 };
 
 describe("每個站點設定欄位只有一個編輯位置", () => {
