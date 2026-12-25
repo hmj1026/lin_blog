@@ -17,7 +17,8 @@ export async function writeAbout(tx: Prisma.TransactionClient, content: AboutDra
     await assertReferencedMediaUsable(tx, [content.aboutContent]);
     const before = await tx.siteSetting.findUniqueOrThrow({ where: { key: KEY } });
     await tx.siteSetting.update({ where: { key: KEY }, data: content });
-    changed = changedFields("about", toSnapshot("about", before), content);
+    // 以這次寫入的欄位為準比較：舊草稿沒有的欄位不算變化
+    changed = changedFields("about", toSnapshot("about", content), toSnapshot("about", before));
   });
   return changed;
 }

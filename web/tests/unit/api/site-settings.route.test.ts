@@ -50,6 +50,19 @@ describe("API: /api/site-settings", () => {
       expect(response.status).toBe(200);
       expect(json.data).toEqual(mockSettings);
     });
+
+    it.each([[false, []], [true, ["aboutSeoDescription", "aboutSeoTitle"]]])(
+      "顯示「關於我」為 %s 時回應的 SEO 欄位為 %j",
+      async (showAbout, expected) => {
+        vi.mocked(siteSettingsQueries.getOrCreateDefault).mockResolvedValue({
+          showAbout, aboutSeoTitle: "搜尋標題", aboutSeoDescription: "搜尋說明",
+        } as never);
+
+        const { data } = await (await GET()).json();
+
+        expect(Object.keys(data).filter((key) => key.startsWith("aboutSeo")).sort()).toEqual(expected);
+      },
+    );
   });
 
   describe("PUT", () => {

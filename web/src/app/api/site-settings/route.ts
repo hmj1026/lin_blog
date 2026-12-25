@@ -10,7 +10,9 @@ import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
   const settings = await siteSettingsQueries.getOrCreateDefault();
-  return jsonOk(settings);
+  if (settings.showAbout) return jsonOk(settings);
+  // 這個端點不需登入：「關於我」未啟用時不透露它的 SEO 文字
+  return jsonOk({ ...settings, aboutSeoTitle: undefined, aboutSeoDescription: undefined });
 }
 
 export async function PUT(request: Request) {
