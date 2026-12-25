@@ -19,6 +19,8 @@
 # ===================================================
 set -euo pipefail
 
+# 須在 cd 之前取得：以 ./deploy.sh 執行時，切換目錄後相對路徑會指向錯誤位置
+SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 PROJECT_DIR="${PROJECT_DIR:-/var/www/products/lin_blog}"
 IMAGE="ghcr.io/hmj1026/lin_blog"
 TAG="${BLOG_IMAGE_TAG:?BLOG_IMAGE_TAG must be set to an immutable version or SHA tag}"
@@ -64,7 +66,7 @@ fi
 if [[ "${SKIP_BACKUP:-}" == "1" ]]; then
   echo "WARN: SKIP_BACKUP=1，未備份資料庫" >&2
 else
-  BACKUP_SCRIPT="${BACKUP_SCRIPT:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/backup-db.sh}"
+  BACKUP_SCRIPT="${BACKUP_SCRIPT:-${SCRIPT_DIR}/backup-db.sh}"
   # 備份含個人資料，只允許目前使用者讀取
   if ! (umask 077 && BACKUP_DIR="${DEPLOY_BACKUP_DIR:-$HOME/backups/lin_blog}" bash "$BACKUP_SCRIPT"); then
     echo "備份失敗，已中止部署，現有服務未變動。資料庫未啟動時可加上 SKIP_BACKUP=1" >&2
