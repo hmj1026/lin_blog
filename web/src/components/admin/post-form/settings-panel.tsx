@@ -6,6 +6,7 @@ import { Picker } from "./picker";
 import { CoverUploader } from "./cover-uploader";
 import { MediaPicker } from "../media-picker";
 import { ALT_TEXT_MAX_LENGTH } from "@/modules/media/presentation/media-filters";
+import { isFutureTime } from "./utils";
 import type { PostStatus, CategoryOption, TagOption } from "./types";
 
 type SettingsPanelProps = {
@@ -84,6 +85,7 @@ export function SettingsPanel({
   estimatedReadingMinutes,
   publishedAtError,
 }: SettingsPanelProps) {
+  const waiting = status !== "DRAFT" && isFutureTime(publishedAt);
   const purposes = new Set(categories.filter(c => categoryIds.includes(c.id)).map(c => c.purpose));
   return (
     <div data-testid="post-form-settings" className="space-y-6">
@@ -118,12 +120,13 @@ export function SettingsPanel({
               <input
                 type="radio"
                 className="h-4 w-4 accent-primary"
-                checked={status === "PUBLISHED"}
+                checked={status !== "DRAFT"}
                 onChange={() => onStatusChange("PUBLISHED")}
               />
               已發佈
             </label>
           </div>
+          {waiting ? <p className="text-xs text-base-300">發佈時間未到，儲存後列為「已排程」，時間到才會公開。</p> : null}
         </Field>
         <Field label="發佈時間（可空）" htmlFor="post-published-at" error={publishedAtError} errorId="post-published-at-error">
           <div className="space-y-2">

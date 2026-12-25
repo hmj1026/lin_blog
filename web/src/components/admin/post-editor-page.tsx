@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminPostForm } from "@/components/admin/post-form";
-import { formatLocalDateTimeInput } from "@/lib/format";
+import { formatTaipeiDateTimeInput } from "@/lib/format";
 import { requireAdminPage } from "@/lib/server/require-admin-page";
 import { industryQueries, postsQueries } from "@/lib/server-queries";
 import type { PostType } from "@/modules/posts";
@@ -48,7 +48,7 @@ export async function PostEditorPage({ kind, id }: { kind: PostType; id?: string
         showRawHtmlToc: post?.showRawHtmlToc ?? false,
         type: post?.type ?? kind,
         status: post?.status ?? "DRAFT",
-        publishedAt: post?.publishedAt ? formatLocalDateTimeInput(new Date(post.publishedAt)) : "",
+        publishedAt: post?.publishedAt ? formatTaipeiDateTimeInput(new Date(post.publishedAt)) : "",
         categoryIds: post?.categories.map((c) => c.id) ?? [],
         tagIds: post?.tags.map((t) => t.id) ?? [],
         seoTitle: post?.seoTitle ?? null,

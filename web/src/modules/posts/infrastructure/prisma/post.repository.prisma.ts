@@ -1,6 +1,6 @@
 import { UNCATEGORIZED_CATEGORY, type CategoryPurpose, type PostType } from "../../domain";
 import { PostStatus, type Prisma } from "@prisma/client";
-import type { BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
+import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
 import { brandMentionWarning, casePublishProblems, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
 import { ApiException, CASE_INDUSTRY_CODE, badRequest } from "@/lib/errors";
 import { prisma } from "@/lib/db";
@@ -11,6 +11,13 @@ import { loadPage } from "@/lib/pagination-utils";
 import { mapPostTypeFromPrisma, mapPostTypeToPrisma, mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
 import { changingSlugs, claimSlug, recordSlugChange } from "./slug-history";
 import { lockPosts } from "./taxonomy-merge";
+
+/** 後台的狀態篩選，與 `displayedPostStatus` 相同：已發佈但時間未到算已排程。 */
+function adminStatusWhere(status: NonNullable<AdminPostListParams["status"]>, now: Date) {
+  if (status === "PUBLISHED") return { status, OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] };
+  if (status === "SCHEDULED") return { OR: [{ status }, { status: PostStatus.PUBLISHED, publishedAt: { gt: now } }] };
+  return { status };
+}
 
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
 class VersionConflictError extends Error {}
@@ -290,7 +297,7 @@ export const postRepositoryPrisma: PostRepository = {
     const query = params.query?.trim();
     const where = {
       deletedAt: params.deleted ? { not: null } : null,
-      status: params.status ? mapPostStatusToPrisma(params.status) : undefined,
+      AND: params.status ? [adminStatusWhere(params.status, new Date())] : undefined,
       type: params.type,
       featured: params.featured,
       industryId: params.industryId,

@@ -1,6 +1,7 @@
 "use client";
 
 import { slugError } from "@/lib/validations/slug.schema";
+import { parseTaipeiDateTimeInput } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -320,7 +321,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         showRawHtmlToc,
         type,
         status: kind === "auto" ? persistedStatusRef.current : status,
-        publishedAt: publishedAt ? new Date(publishedAt).toISOString() : null,
+        publishedAt: publishedAt ? parseTaipeiDateTimeInput(publishedAt).toISOString() : null,
         categoryIds,
         tagIds,
         seoTitle: seoTitle.trim() ? seoTitle.trim() : null,

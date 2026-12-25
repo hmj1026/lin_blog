@@ -22,4 +22,4 @@ export { normalizeAdminPostListQuery } from "./application/admin-post-list-query
 export type { AdminPostListParams, AdminPostSort } from "./application/ports";
 export type { PostVersionSnapshot } from "./domain/post-version";
 export type { CategoryPurpose, PostType } from "./domain";
-export { isReadablePost, isVisibleCategory } from "./domain";
+export { displayedPostStatus, isReadablePost, isVisibleCategory } from "./domain";

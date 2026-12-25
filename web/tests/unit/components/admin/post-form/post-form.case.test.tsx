@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminPostForm } from "@/components/admin/post-form";
 import { preloadEditor } from "./preload-editor";
 import { fetchMock, mockInitial } from "./fixtures";
@@ -26,11 +26,44 @@ const sent = () => JSON.parse(String(fetchMock.mock.calls.at(-1)![1].body));
 const save = () => userEvent.click(screen.getByRole("button", { name: "儲存" }));
 const confirm = (name: string) => userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
 
+describe("發佈時間未到的提示", () => {
+  beforeAll(preloadEditor);
+  const hint = /儲存後列為「已排程」/;
+
+  it("已發佈且時間在未來才提示", async () => {
+    show({ type: "ARTICLE", status: "PUBLISHED", publishedAt: "2999-01-01T00:00" });
+    expect(screen.getByText(hint)).toBeVisible();
+
+    await userEvent.click(screen.getByRole("radio", { name: "草稿" }));
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
+  it("時間已過時不提示", () => {
+    show({ type: "ARTICLE", status: "PUBLISHED", publishedAt: "2020-01-01T00:00" });
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
+  it("排程中的文章選取「已發佈」", () => {
+    show({ type: "ARTICLE", status: "SCHEDULED", publishedAt: "2999-01-01T00:00" });
+    expect(screen.getByRole("radio", { name: "已發佈" })).toBeChecked();
+  });
+});
+
 describe("案例編輯欄位", () => {
   beforeAll(preloadEditor);
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: {} }) });
+  });
+
+  it("發佈時間以台北時間送出，不受瀏覽器時區影響", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    show({ type: "ARTICLE", publishedAt: "2026-12-25T00:00:05" });
+    await userEvent.type(screen.getByLabelText("摘要"), "補充");
+    await save();
+
+    expect(sent().publishedAt).toBe("2026-12-24T16:00:05.000Z");
   });
 
   it("文章不顯示產業與成果指標", () => {
