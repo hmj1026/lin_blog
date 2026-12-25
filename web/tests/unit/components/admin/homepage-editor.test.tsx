@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
@@ -341,10 +341,97 @@ describe("首頁草稿編輯", () => {
     expect(screen.getAllByRole("checkbox", { name: "旅遊" })).toHaveLength(1);
   });
 
+  describe("眉標、貼紙、專用封面與排除精選", () => {
+    const region = (name: string) => within(screen.getByRole("region", { name }));
+    /** 已選一篇精選的設定。 */
+    function featuredSetup(coverOverrides: Homepage["sections"][number]["coverOverrides"] = [], initial = structuredClone(DEFAULT_HOMEPAGE)) {
+      Object.assign(initial.sections[1], { postIds: ["draft"], coverOverrides });
+      return setup({ initial });
+    }
+
+    it("每個區塊都可填眉標，貼紙只出現在主視覺、編輯精選與最新文章", async () => {
+      const send = server(saved(1));
+      setup();
+      for (const name of ["主視覺", "編輯精選", "知識主題", "最新文章", "關於", "生活靈感"]) {
+        expect(region(name).getByLabelText("眉標")).toBeVisible();
+        expect(region(name).queryByLabelText("貼紙文字") !== null).toBe(["主視覺", "編輯精選", "最新文章"].includes(name));
+      }
+      fireEvent.change(region("知識主題").getByLabelText("眉標"), { target: { value: "瀏覽主題" } });
+      fireEvent.change(region("最新文章").getByLabelText("貼紙文字"), { target: { value: "剛出爐" } });
+      await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+      expect(bodyOf(send, 0).content.sections[2].eyebrow).toBe("瀏覽主題");
+      expect(bodyOf(send, 0).content.sections[3].sticker).toBe("剛出爐");
+    });
+
+    it("精選區可設定連結", async () => {
+      const send = server(saved(1));
+      setup();
+      fireEvent.change(region("編輯精選").getByLabelText("文字"), { target: { value: "逛逛文章" } });
+      fireEvent.change(region("編輯精選").getByLabelText("網址"), { target: { value: "/blog" } });
+      await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+      expect(bodyOf(send, 0).content.sections[1].links).toEqual([{ label: "逛逛文章", href: "/blog" }]);
+    });
+
+    it("排除精選預設勾選，可關閉", async () => {
+      const send = server(saved(1));
+      const user = setup();
+      const box = region("最新文章").getByRole("checkbox", { name: "排除編輯精選" });
+      expect(box).toBeChecked();
+      await user.click(box);
+      await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+      expect(bodyOf(send, 0).content.sections[3].excludeFeatured).toBe(false);
+    });
+
+    it("指定專用封面後要求替代文字，換圖時清空替代文字", async () => {
+      const send = server(saved(1), saved(2));
+      featuredSetup();
+      const url = screen.getByLabelText("草稿標題專用封面圖片網址");
+      fireEvent.change(url, { target: { value: "/api/files/a" } });
+      const alt = screen.getByLabelText("草稿標題專用封面替代文字");
+      expect(alt).toBeRequired();
+      expect(screen.getByText("使用專用封面時，替代文字必填")).toBeVisible();
+      fireEvent.change(alt, { target: { value: "首頁封面" } });
+      expect(screen.queryByText("使用專用封面時，替代文字必填")).toBeNull();
+      await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+      expect(bodyOf(send, 0).content.sections[1].coverOverrides).toEqual([{ postId: "draft", image: "/api/files/a", imageAlt: "首頁封面" }]);
+
+      fireEvent.change(url, { target: { value: "/api/files/b" } });
+      expect(screen.getByLabelText("草稿標題專用封面替代文字")).toHaveValue("");
+    });
+
+    it("站外的專用封面不載入預覽", () => {
+      featuredSetup([{ postId: "draft", image: "https://tracker.example/x.png", imageAlt: "" }]);
+      expect(screen.queryByRole("img", { name: "封面預覽" })).toBeNull();
+    });
+
+    it("移除精選文章時一併移除它的專用封面", async () => {
+      const send = server(saved(1));
+      const user = featuredSetup([{ postId: "draft", image: "/api/files/a", imageAlt: "封面" }]);
+      await user.click(screen.getByRole("button", { name: "移除草稿標題" }));
+      await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+      expect(bodyOf(send, 0).content.sections[1]).toMatchObject({ postIds: [], coverOverrides: [] });
+    });
+
+    it("舊草稿缺少新欄位仍可開啟，且不會自動改寫", async () => {
+      vi.useFakeTimers();
+      const send = server();
+      const draft = structuredClone(DEFAULT_HOMEPAGE);
+      for (const section of draft.sections) {
+        Reflect.deleteProperty(section, "sticker");
+        Reflect.deleteProperty(section, "coverOverrides");
+        Reflect.deleteProperty(section, "excludeFeatured");
+      }
+      setup({ draft });
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(region("最新文章").getByRole("checkbox", { name: "排除編輯精選" })).toBeChecked();
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+
   it("只在同列網址有內容時要求連結文字", async () => {
     server(saved(1), saved(2));
     const user = setup();
-    const label = screen.getAllByLabelText("文字")[3];
+    const label = screen.getAllByLabelText("文字")[4];
     await user.clear(label);
     expect(label).toBeRequired();
     expect(label).toBeInvalid();

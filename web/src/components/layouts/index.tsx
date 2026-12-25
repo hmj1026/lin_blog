@@ -6,6 +6,9 @@ import { Navbar } from "@/components/layouts/classic/navbar";
 import { EditorialFooter } from "@/components/layouts/editorial/footer";
 import { EditorialHeader } from "@/components/layouts/editorial/header";
 import { EditorialHome } from "@/components/layouts/editorial/home";
+import { NotebookFooter } from "@/components/layouts/notebook/footer";
+import { NotebookHeader } from "@/components/layouts/notebook/header";
+import { NotebookHome } from "@/components/layouts/notebook/home";
 import { getEditorialHome } from "@/lib/server/editorial-home";
 import type { Homepage, SiteLayout } from "@/modules/site-appearance/client";
 
@@ -19,5 +22,10 @@ export const LAYOUT_COMPONENTS: Record<SiteLayout, { Header: ServerComponent; Fo
     Header: EditorialHeader,
     Footer: EditorialFooter,
     Home: async ({ homepage }) => <EditorialHome {...await getEditorialHome(homepage)} />,
+  },
+  NOTEBOOK: {
+    Header: NotebookHeader,
+    Footer: NotebookFooter,
+    Home: async ({ homepage }) => <NotebookHome {...await getEditorialHome(homepage)} />,
   },
 };

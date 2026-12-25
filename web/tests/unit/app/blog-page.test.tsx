@@ -96,6 +96,36 @@ describe("Blog Page", () => {
     expect(screen.getByText("找不到符合的文章，換個分類或標籤試試。")).toBeInTheDocument();
   });
 
+  describe("沒有公開文章的分類", () => {
+    const empty = { id: "2", name: "尚無文章", slug: "empty" };
+    const params = { searchParams: Promise.resolve({ category: "empty" }) };
+
+    beforeEach(() => {
+      vi.mocked(postsQueries.listActiveCategories).mockImplementation(async (filter) =>
+        (filter?.withPublicPosts ? mockCategories : [...mockCategories, empty]) as never);
+    });
+
+    it("不列在分類篩選，也不計入分類數", async () => {
+      render(await BlogPage({ searchParams: Promise.resolve({}) }));
+      expect(screen.getByRole("link", { name: "Tech" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "尚無文章" })).toBeNull();
+      expect(screen.getByText("分類").previousElementSibling).toHaveTextContent("1");
+    });
+
+    it("以網址開啟時維持空狀態、清除篩選與 canonical", async () => {
+      vi.mocked(postsQueries.listPublishedPostsPaginated).mockResolvedValue({
+        data: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 0 },
+      } as never);
+      render(await BlogPage(params));
+      expect(postsQueries.listPublishedPostsPaginated).toHaveBeenCalledWith(expect.objectContaining({ categorySlug: "empty" }));
+      expect(screen.getByRole("link", { name: "清除篩選" })).toHaveAttribute("href", "/blog");
+      expect((await generateMetadata(params)).alternates?.canonical).toBe("/blog?category=empty");
+      // 目前分類仍列出並呈選取狀態，分類數不因此改變
+      expect(screen.getByRole("link", { name: "尚無文章" })).toHaveAttribute("aria-current", "true");
+      expect(screen.getByText("分類").previousElementSibling).toHaveTextContent("1");
+    });
+  });
+
   describe("分類名稱與 slug 不同", () => {
     const show = async (params: Record<string, string>) => render(await BlogPage({ searchParams: Promise.resolve(params) }));
 

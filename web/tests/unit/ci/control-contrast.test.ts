@@ -69,6 +69,56 @@ describe("版型配色", () => {
   });
 });
 
+describe("筆記風配色", () => {
+  const theme = () => layoutTheme("NOTEBOOK");
+
+  it("淺色使用定案的色碼", () => {
+    expect(theme().light).toMatchObject({
+      "--color-primary": "#302b27", "--color-text-muted": "#6b655e", "--color-purple": "#646959",
+      "--color-brand-bg": "#646959", "--color-bg": "#fffdfa", "--color-card": "#fffdfa", "--color-neutral-100": "#f3ece3",
+    });
+  });
+
+  it.each(["light", "dark"] as const)("%s：連結、導覽狀態與次要文字在各底色上至少 4.5:1，按鈕白字也是", (mode) => {
+    const { light, dark } = theme();
+    const vars = mode === "light" ? light : { ...light, ...dark };
+    for (const text of ["--color-purple", "--color-text-muted", "--color-primary"]) {
+      for (const background of ["--color-card", "--color-bg", "--color-neutral-50", "--color-neutral-75", "--color-neutral-100"]) {
+        expect(contrast(vars[text], vars[background]), `${text} 對 ${background}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast("#ffffff", vars["--color-brand-bg"])).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("筆記風色塊上的文字", () => {
+  /** 版型自訂的色塊變數；深色沿用淺色沒有覆寫的值。 */
+  function blocks(mode: "light" | "dark") {
+    const found: Record<string, string> = {};
+    themeCss("NOTEBOOK").walkRules((rule) => {
+      if (!rule.selector.includes("notebook") || (mode === "light" && rule.selector.startsWith(".dark"))) return;
+      rule.walkDecls(/^--notebook-/, (decl) => { found[decl.prop] = decl.value; });
+    });
+    return found;
+  }
+
+  it.each(["light", "dark"] as const)("%s：精選大卡、生活靈感、貼紙與頁尾底色上至少 4.5:1", (mode) => {
+    const { light, dark } = layoutTheme("NOTEBOOK");
+    const vars = mode === "light" ? light : { ...light, ...dark };
+    const colors = blocks(mode);
+    const pairs: Array<[string, string, string]> = [
+      ...["--notebook-mint", "--notebook-blush"].flatMap((background) =>
+        ["--color-primary", "--color-text-muted", "--color-purple"].map((text): [string, string, string] => [text, vars[text], background])),
+      ["--color-primary", vars["--color-primary"], "--notebook-rose"],
+      // 頁尾固定套用深色文字
+      ...["--color-primary", "--color-text-muted"].map((text): [string, string, string] => [`深色 ${text}`, dark[text], "--notebook-brown"]),
+    ];
+    for (const [name, text, background] of pairs) {
+      expect(contrast(text, colors[background]), `${name} 對 ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 function luminance(hex: string) {
   expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
   const [r, g, b] = [1, 3, 5].map((start) => {

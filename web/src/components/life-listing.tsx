@@ -42,13 +42,15 @@ export async function lifeMetadata(searchParams: LifeSearchParams, rawSlug?: str
 export async function LifeListing({ searchParams, rawSlug }: { searchParams: LifeSearchParams; rawSlug?: string }) {
   const category = rawSlug === undefined ? undefined : await requireLifeCategory(rawSlug);
   const [categories, result, settings] = await Promise.all([
-    postsQueries.listActiveCategories({ purpose: "LIFE" }),
+    postsQueries.listActiveCategories({ purpose: "LIFE", withPublicPosts: true }),
     listPosts(await readPage(searchParams), category?.slug),
     readPublicSettings(),
   ]);
   const posts = result.data.map((post) => toFrontendPost(post, settings));
   const { pagination } = result;
-  const filters = [{ slug: undefined, name: "全部" }, ...categories];
+  // 目前分類沒有公開文章時仍列出並呈選取狀態
+  const shown = category && !categories.some(({ slug }) => slug === category.slug) ? [...categories, category] : categories;
+  const filters = [{ slug: undefined, name: "全部" }, ...shown];
 
   return (
     <div className="space-y-12">

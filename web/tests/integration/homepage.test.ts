@@ -1,5 +1,6 @@
 import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { pageDraftUseCases } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
@@ -70,6 +71,43 @@ describe("首頁內容（資料庫）", () => {
     await siteAppearanceUseCases.updateHomepage(homepage);
     expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload.id)).toMatchObject({
       ok: false, reason: "referenced", references: [{ certainty: "exact", label: "首頁區塊圖片：主視覺" }],
+    });
+  });
+
+  describe("首頁專用封面", () => {
+    const createUpload = (data: object = {}) => prisma.upload.create({
+      data: { originalName: "c.png", storageKey: "c.png", mimeType: "image/png", size: 1, ...data },
+    });
+    async function withCover(uploadId: string) {
+      const post = await publish("covered");
+      const homepage = structuredClone(DEFAULT_HOMEPAGE);
+      Object.assign(homepage.sections[1], {
+        postIds: [post.id], coverOverrides: [{ postId: post.id, image: `/api/files/${uploadId}`, imageAlt: "封面" }],
+      });
+      return homepage;
+    }
+
+    it("使用中的專用封面不可刪除，移除後即可刪除", async () => {
+      const upload = await createUpload();
+      await siteAppearanceUseCases.updateHomepage(await withCover(upload.id));
+      expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload.id)).toMatchObject({
+        ok: false, reason: "referenced", references: [{ certainty: "exact", field: "homeSections", label: "首頁精選專用封面" }],
+      });
+      await siteAppearanceUseCases.updateHomepage(DEFAULT_HOMEPAGE);
+      expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload.id)).toEqual({ ok: true });
+    });
+
+    it("不可引用已刪除的圖片", async () => {
+      const upload = await createUpload({ deletedAt: new Date() });
+      await expect(siteAppearanceUseCases.updateHomepage(await withCover(upload.id))).rejects.toThrow("已被刪除");
+    });
+
+    it("草稿中的專用封面同樣受保護", async () => {
+      const upload = await createUpload();
+      await pageDraftUseCases.save("homepage", { content: await withCover(upload.id), revision: 0 }, null);
+      expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload.id)).toMatchObject({
+        ok: false, reason: "referenced", references: [{ resourceType: "page-draft" }],
+      });
     });
   });
 

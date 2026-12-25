@@ -156,6 +156,8 @@ export type PublishedPostFilter = {
   featured?: boolean;
   /** 只取這些文章；不保證回傳順序。 */
   ids?: string[];
+  /** 不列這些文章；在查詢時排除，篇數不會因此變少。 */
+  excludeIds?: string[];
   /** 屬於任一指定分類；空陣列等於不限制。 */
   categoryIds?: string[];
   /** LIFE：屬於任一生活分類；PROFESSIONAL：其餘文章，包含未分類。 */
@@ -356,8 +358,8 @@ export interface IndustryRepository {
 }
 
 export interface CategoryRepository {
-  /** `visibleOnly`：排除隱藏分類，公開畫面使用。 */
-  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean }): Promise<CategoryRecord[]>;
+  /** `visibleOnly`：排除隱藏分類，公開畫面使用。`withPublicPosts`：只列有該用途公開文章的分類。 */
+  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean; withPublicPosts?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;

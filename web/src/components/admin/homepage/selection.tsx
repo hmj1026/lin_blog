@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import type { CategoryPurpose } from "@/modules/posts";
@@ -13,8 +13,9 @@ type Selection = { ids: string[]; onChange: (ids: string[]) => void };
 const MAX_FEATURED = 3;
 
 /** 保留失效項目的原始順序，讓管理者逐項移除。 */
-function Selected({ ids, onChange, names, featured, sortable }: Selection & {
+function Selected({ ids, onChange, names, featured, sortable, extra }: Selection & {
   names: Map<string, { name: string; available: boolean }>; featured?: boolean; sortable: boolean;
+  extra?: (id: string, name: string) => ReactNode;
 }) {
   return (
     <ol className="space-y-2">
@@ -30,6 +31,7 @@ function Selected({ ids, onChange, names, featured, sortable }: Selection & {
             {sortable && <MoveButtons name={name} items={ids} index={index} onChange={onChange} />}
             <Button type="button" size="sm" variant="ghost" aria-label={`移除${name}`}
               onClick={() => onChange(ids.filter(value => value !== id))}>移除</Button>
+            {extra?.(id, name)}
           </li>
         );
       })}
@@ -55,7 +57,9 @@ export function Categories({ categories, purpose, sortable, ids, onChange }: Sel
 }
 
 /** 保留跨頁選取的文章標題，第一篇用於大圖。 */
-export function Featured({ posts, ids, onChange }: Selection & { posts: Post[] }) {
+export function Featured({ posts, ids, onChange, extra }: Selection & {
+  posts: Post[]; extra?: (id: string, name: string) => ReactNode;
+}) {
   const [names, setNames] = useState(() => new Map(posts.map(post => [post.id, { name: post.title, available: post.readable }])));
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult & { page: number }>();
@@ -88,7 +92,7 @@ export function Featured({ posts, ids, onChange }: Selection & { posts: Post[] }
   return (
     <fieldset disabled={busy} className="space-y-3">
       <legend>精選文章（最多三篇）</legend>
-      <Selected ids={ids} onChange={onChange} names={names} sortable featured />
+      <Selected ids={ids} onChange={onChange} names={names} sortable featured extra={extra} />
       {shown === 0 && <p className="text-warning">沒有可公開的精選文章，前台不會顯示這個區塊。</p>}
       {shown > 0 && shown < MAX_FEATURED && <p className="text-warning">精選文章不足三篇，目前只會顯示 {shown} 篇。</p>}
       <div className="flex items-end gap-2">

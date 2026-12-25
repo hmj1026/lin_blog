@@ -1,6 +1,7 @@
 /* 每種版型一份配色；經典版是預設值，須排在最前 */
 @import "../components/layouts/classic/theme.css";
 @import "../components/layouts/editorial/theme.css";
+@import "../components/layouts/notebook/theme.css";
 
 @tailwind base;
 @tailwind components;
