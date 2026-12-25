@@ -8,6 +8,7 @@ import { auditQueries } from "@/lib/server-queries";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";
 import { Pagination } from "@/components/pagination";
+import { CsvExportButton } from "@/components/admin/csv-export-button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { formatDateTime } from "@/lib/format";
 import { first, parseDate } from "@/lib/admin-search-params";
@@ -20,6 +21,8 @@ export default async function AdminAuditPage({ searchParams }: Props) {
   if (!session?.user?.email) redirect("/login");
   if (!session.user.roleId) return <AdminAccessDenied />;
   if (!(await roleHasPermission(session.user.roleId, "audit:view"))) return <AdminAccessDenied />;
+
+  const canExport = await roleHasPermission(session.user.roleId, "exports:download");
 
   const params = (await searchParams) ?? {};
   const from = first(params.from);
@@ -49,7 +52,14 @@ export default async function AdminAuditPage({ searchParams }: Props) {
       <div className="flex items-end"><button type="submit" className={buttonStyles({ variant: "primary" })}>套用篩選</button></div>
     </form>
     <section className="space-y-4 admin-card p-6">
-      <p className="text-sm text-base-300">共 {result.total} 筆，第 {result.page} / {result.totalPages} 頁</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-base-300">共 {result.total} 筆，第 {result.page} / {result.totalPages} 頁</p>
+        {canExport ? (
+          <CsvExportButton href="/api/admin/audit/export" body={queryParams} title="匯出活動紀錄"
+            description="依目前套用的篩選匯出，含操作者與資源識別碼。下載後的檔案無法收回，也不會自動清除；這次匯出會記入活動紀錄。"
+            fallbackFilename="audit.csv" />
+        ) : null}
+      </div>
       <AdminTable ariaLabel="活動紀錄資料表">
         <thead className="bg-base-100 text-left text-base-300"><tr><th className="px-4 py-3">時間</th><th className="px-4 py-3">Actor</th><th className="px-4 py-3">Action</th><th className="px-4 py-3">Resource</th><th className="px-4 py-3">安全摘要</th></tr></thead>
         <tbody>{result.items.map((event) => <tr key={event.id} className="border-t border-line"><td className="px-4 py-3 whitespace-nowrap">{formatDateTime(event.createdAt)}</td><td className="px-4 py-3">{event.actorId}</td><td className="px-4 py-3 font-semibold">{event.action}</td><td className="px-4 py-3">{event.resourceType} / {event.resourceId}</td><td className="px-4 py-3 font-mono text-xs break-all">{JSON.stringify(event.summary)}</td></tr>)}</tbody>

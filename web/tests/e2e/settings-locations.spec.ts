@@ -36,3 +36,16 @@ test("儀表板列出首頁健康提醒，經典版下標示為準備項目", as
   await expect(health).toContainText("切換版型前的準備項目");
   await expect(health.getByRole("link", { name: "指定精選案例", exact: true })).toHaveAttribute("href", "/admin/appearance");
 });
+
+test("活動紀錄依目前篩選匯出 CSV", async ({ page }) => {
+  await gotoSettled(page, "/admin/audit?resource=site-settings");
+  const button = page.getByRole("button", { name: "匯出 CSV", exact: true });
+  await expect(button).toBeEnabled();
+  await button.click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "確認匯出", exact: true }).click(),
+  ]);
+
+  expect(download.suggestedFilename()).toMatch(/^audit-\d{4}-\d{2}-\d{2}\.csv$/);
+});
