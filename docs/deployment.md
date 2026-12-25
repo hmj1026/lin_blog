@@ -186,7 +186,7 @@ BLOG_IMAGE_TAG=v1.4.0 /var/www/products/deploy.sh
 
 這會完成：
 1. 拉取指定 immutable Docker image
-2. 備份資料庫到 `~/backups/lin_blog`（保留 14 天）；失敗就中止，現有服務不受影響
+2. 備份資料庫到 `~/backups/lin_blog`；失敗就中止，現有服務不受影響。超過 14 天的舊檔只在下次部署時清除，需準時清除請另設[清理排程](../scripts/README.md#備份的保留與權限)
 3. 停止服務，以新版 image 執行資料庫遷移
 4. 遷移成功後啟動新版；失敗則不啟動，並顯示恢復舊版的指令
 5. 健康檢查（`curl http://localhost:3100`）
@@ -245,6 +245,13 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 1. reCAPTCHA 的 site key（build-time）、secret 與 `RECAPTCHA_ALLOWED_HOSTNAMES` 已設定，且允許的網域包含聯絡頁的網域（與 Newsletter 共用同一組）。
 2. 排程維護工作有在執行（範例見 `ops/cron/lin-blog-maintenance.cron.example`）。到期清除只由這個工作執行；後台清單顯示最近一次清除時間。
 3. 已確認 `/privacy` 的合作聯絡說明與 180 天保存期限，以及資料庫備份的保留週期是否可接受。
+
+正式站查證紀錄（2026-12-25，v1.12.0）：
+
+- reCAPTCHA：site key 與 secret 已設定；`linstar.win`、`www.linstar.win`、`nx.linstar.win` 在白名單內，Google 也接受這三個網域。
+- 維護排程：每 5 分鐘執行一次，`failedJobs` 為空。到期聯絡的清除筆數不在回應中，失敗時 `failedJobs` 會出現 `inquiry-retention`。
+- 寄信：尚未設定。不影響收件，新聯絡只在後台顯示，通知開關維持關閉。
+- 備份：每日 03:00，保留 14 天；部署前另存一份在 `~/backups/lin_blog`。
 
 開啟表單後以測試資料驗證收件、處理、刪除與還原，再視需要開啟通知：
 
@@ -742,7 +749,7 @@ gunzip -c backup.sql.gz | docker exec -i blog_db sh -c 'exec psql -U "$POSTGRES_
 - 反向代理為**主機層 systemd nginx**（非容器），`apex linstar.win` 與 `nx.linstar.win`
   兩網域皆導向 lin_blog（`127.0.0.1:3100`）；後台登入走 `nx.linstar.win/admin`（`NEXTAUTH_URL`）。
 - postgres 對外埠已綁 `127.0.0.1`（不曝露公網）。
-- 每日 03:00 由 root cron 跑 `scripts/backup-db.sh` 自動備份；憑證由 certbot.timer 自動續期
+- 每日 03:00 由 root cron 跑 `scripts/backup-db.sh` 自動備份到 `/var/backups/lin_blog`，保留 14 天；憑證由 certbot.timer 自動續期
   + `renewal-hooks/deploy/reload-nginx.sh` 續期後自動 reload nginx。
 - 伺服器專屬細節（IP、機密、搬遷手冊）見 `docs/private/`（本機限定，未版控）。
 

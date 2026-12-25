@@ -265,3 +265,29 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 #### Scenario: 無法處理的項目
 - **WHEN** 使用者沒有處理某個項目所需的權限
 - **THEN** 儀表板不顯示該項目
+
+### Requirement: Unread Inquiry Summary
+儀表板 SHALL 向具有 `inquiries:manage` 權限的人顯示未讀合作聯絡數與最新未讀項目，且不顯示稱呼、Email 或內容。
+
+#### Scenario: 進入未讀清單
+- **WHEN** 管理者選擇未讀數
+- **THEN** 系統開啟已套用未讀篩選的合作聯絡清單，筆數與儀表板一致
+
+#### Scenario: 開啟單筆未讀聯絡
+- **WHEN** 管理者以滑鼠或鍵盤選擇一筆最新未讀聯絡
+- **THEN** 系統開啟該筆詳情
+
+#### Scenario: 沒有權限
+- **WHEN** 使用者沒有 `inquiries:manage` 權限
+- **THEN** 儀表板不顯示未讀數、項目或入口
+
+### Requirement: Contact Workspace Entry
+後台側欄 SHALL 以「合作聯絡」作為單一入口，並由該處進入合作邀約頁面的編輯。
+
+#### Scenario: 編輯合作邀約頁面
+- **WHEN** 具有頁面編輯權限的管理者開啟「合作聯絡」
+- **THEN** 可進入合作邀約頁面的編輯，原有網址仍有效
+
+#### Scenario: 只有部分權限
+- **WHEN** 使用者只能編輯頁面，或只能處理聯絡資料
+- **THEN** 入口連到有權限的部分，不顯示其他部分

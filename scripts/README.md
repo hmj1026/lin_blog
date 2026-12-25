@@ -55,6 +55,22 @@ sudo crontab -e
 [`ops/cron/lin-blog-maintenance.cron.example`](../ops/cron/lin-blog-maintenance.cron.example)，設定步驟見
 [電子報手冊第 4 節](../docs/runbooks/newsletter-consent-lifecycle.md#4-每-5-分鐘-maintenance-cron)。
 
+## 備份的保留與權限
+
+備份含個人資料（訂閱者、合作聯絡與後台帳號），目錄只開放擁有者讀取：
+
+```bash
+sudo chmod 700 /var/backups/lin_blog
+chmod 700 ~/backups/lin_blog
+```
+
+`backup-db.sh` 每次執行時，刪除同一目錄中超過 14 天的備份。每日備份因此會持續輪替；`~/backups/lin_blog` 只在部署時執行，舊檔會留到下次部署。要準時清除，在部署帳號的 crontab 加入：
+
+```cron
+# 每日 04:00 清除超過 14 天的部署前備份
+0 4 * * * find "$HOME/backups/lin_blog" -name 'lin_blog_*.sql.gz' -type f -mtime +14 -delete
+```
+
 ## 資料庫還原
 
 ```bash
