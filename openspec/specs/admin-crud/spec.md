@@ -2,7 +2,9 @@
 
 ## Purpose
 定義後台管理介面的 CRUD 功能需求，包括分類、標籤、使用者與角色的管理、封面圖片上傳，以及僅限管理員存取的變更型 API 與表單、資料表的無障礙與版面呈現規範。
+
 ## Requirements
+
 ### Requirement: Admin Can Manage Categories
 The system SHALL allow authorized admins to create, edit, order, soft-delete, and restore categories while showing navigation state, article usage count, and deletion impact.
 
@@ -59,11 +61,11 @@ Site settings SHALL expose unsaved state, validate settings in context, save onl
 - **THEN** 前台文章列表/詳情顯示封面圖片
 
 ### Requirement: Admin-Only Mutation APIs
-系統 SHALL 限制所有修改型 API（POST/PUT/DELETE）僅 ADMIN 可呼叫。
+系統 SHALL 限制所有後台修改型 API（POST/PUT/PATCH/DELETE）只有具備後台存取權限與該操作所需權限的人可以呼叫。
 
 #### Scenario: Non-admin cannot mutate resources
-- **GIVEN** 使用者不是 ADMIN
-- **WHEN** 呼叫任一修改型 API
+- **GIVEN** 使用者沒有後台存取權限，或缺少該操作所需的權限
+- **WHEN** 呼叫任一後台修改型 API
 - **THEN** 回傳未授權/禁止存取
 
 ### Requirement: Admin Form Input Label Association

@@ -2,7 +2,9 @@
 
 ## Purpose
 定義 Newsletter 從公開申請、Double Opt-in、保存期限、交易信投遞與重試，到受權限保護的後台管理及隱私安全邊界。
+
 ## Requirements
+
 ### Requirement: Persistent Newsletter Subscription
 系統 SHALL 以正規化 Email 唯一的 `NewsletterSubscription` aggregate 保存 `PENDING → CONFIRMED → UNSUBSCRIBED` 目前狀態。公開申請只要求 Email；姓名 SHALL 只在持有效 confirmation token 的明確確認時選填。每輪申請 SHALL 保存 server 產生的識別、來源、聲明版本、當時保存政策與絕對期限；不得保存 CAPTCHA token、secret、原始 IP 或任意 client 名單。
 
@@ -140,7 +142,7 @@ The system SHALL provide authorized, bounded subscriber administration with sear
 ### Requirement: Subscriber Privacy And Safe Logging
 系統 SHALL 僅收集本期功能必要的訂閱資料，且應用日誌不得記錄 CAPTCHA token、secret、完整姓名、
 完整 Email、原始 IP 或完整 request body。可觀測性資料僅得包含 request id、結果類型、泛化錯誤碼及
-不可逆或遮罩後的識別；後台名單不得顯示 CAPTCHA、限流或來源資訊。
+不可逆或遮罩後的識別；後台名單可顯示同意版本與訂閱表單位置，不得顯示 CAPTCHA、限流、來路網址或 IP。
 
 #### Scenario: Sensitive subscription fields are absent from logs
 - **WHEN** 訂閱成功、重複、驗證失敗或 provider 發生錯誤
@@ -148,27 +150,33 @@ The system SHALL provide authorized, bounded subscriber administration with sear
 
 #### Scenario: Admin DTO contains only required subscriber fields
 - **WHEN** 已授權管理者讀取訂閱者名單
-- **THEN** 回應只包含名單所需的識別碼、姓名、Email 與時間欄位，不包含 CAPTCHA 或請求來源資料
+- **THEN** 回應只包含名單所需的識別碼、姓名、Email、狀態、同意版本、訂閱表單位置與時間欄位，不包含 CAPTCHA、來路網址或 IP
 
 ### Requirement: Configurable Homepage Newsletter Section
-系統 SHALL 以站台設定的 `showNewsletter` 開關控制首頁訂閱區塊的顯示，預設為關閉。後台站台設定頁
-SHALL 對具設定管理權限的使用者暴露此開關，儲存後首頁 SHALL 依最新設定值渲染或隱藏訂閱區塊，
+系統 SHALL 以站台設定的 `showNewsletter` 開關控制所有訂閱區塊的顯示與申請，預設為關閉。後台電子報頁
+SHALL 是此開關與訂閱文案的唯一編輯位置，儲存後前台 SHALL 依最新設定值渲染或隱藏訂閱區塊，
 不需重新部署。
 
 #### Scenario: Admin enables the homepage newsletter section
-- **GIVEN** 管理者於後台站台設定頁看到「顯示 Newsletter 訂閱區塊」開關且目前為關閉
+- **GIVEN** 具有訂閱服務設定權限的管理者於後台電子報頁看到訂閱開關且目前為關閉
 - **WHEN** 管理者開啟該開關並儲存
-- **THEN** 首頁 SHALL 顯示訂閱區塊，且設定值持久化於站台設定資料
+- **THEN** 前台 SHALL 在版型指定的位置顯示訂閱區塊，且設定值持久化於站台設定資料
 
 #### Scenario: Toggle off hides the homepage section
 - **GIVEN** `showNewsletter` 目前為開啟
 - **WHEN** 管理者關閉該開關並儲存
-- **THEN** 首頁 SHALL 不渲染訂閱區塊
+- **THEN** 首頁與頁尾 SHALL 不渲染訂閱區塊
 
 #### Scenario: Default keeps the section hidden
 - **GIVEN** 全新環境未曾調整站台設定
 - **WHEN** 訪客開啟首頁
-- **THEN** 首頁不顯示訂閱區塊（預設 `false`），且後台開關可將其開啟
+- **THEN** 首頁與頁尾不顯示訂閱區塊（預設 `false`），且後台開關可將其開啟
+
+#### Scenario: 自訂訂閱文案
+- **GIVEN** 管理者填寫了訂閱區塊的標題、說明或確認信提示
+- **WHEN** 訪客瀏覽訂閱區塊或送出申請
+- **THEN** 系統顯示自訂文字，且固定的寄送頻率、內容與保存期限說明仍完整顯示
+- **AND** 留空時使用預設標題，不顯示說明與提示
 
 ### Requirement: Independent Collection And Email Controls
 系統 SHALL 以 `showNewsletter` 控制公開收集，以預設關閉的 `newsletterEmailEnabled` 控制所有後續 Newsletter provider 呼叫。寄信關閉或設定缺漏時，合法訂閱仍 SHALL 保存為具新版延後聲明的 PENDING，不簽 token、不建立寄送工作、不呼叫 provider。有效既有 confirmation／management token SHALL 仍可使用。
@@ -286,3 +294,46 @@ SHALL 對具設定管理權限的使用者暴露此開關，儲存後首頁 SHAL
 #### Scenario: Batch progress distinguishes provider acceptance
 - **WHEN** 管理員查看批次進度
 - **THEN** UI 分列 queued、sending、accepted、retryable、unknown、failed、cancelled 與 expired，並明示 accepted 不代表送達或確認
+
+### Requirement: Subscriber Export
+同時具有 `subscribers:view` 與 `exports:download` 權限的管理者 SHALL 能依目前篩選條件匯出訂閱者 CSV，並留下稽核紀錄。
+
+#### Scenario: 匯出篩選結果
+- **GIVEN** 名單目前只顯示已訂閱者
+- **WHEN** 管理者確認匯出
+- **THEN** 檔案只含符合條件的訂閱者與名單欄位
+- **AND** 稽核紀錄記載操作者、時間、狀態條件與筆數，不含 Email 或搜尋文字
+
+#### Scenario: 匯出前提醒
+- **WHEN** 管理者準備匯出
+- **THEN** 畫面說明檔案下載後無法收回，且不受網站保存期限控制
+
+#### Scenario: 缺少匯出權限
+- **WHEN** 只有名單檢視權限的人嘗試匯出
+- **THEN** 系統拒絕，且不建立檔案
+
+### Requirement: Permanent Subscriber Erasure
+系統 SHALL 允許具有 `subscribers:configure` 權限的管理者依當事人要求永久刪除訂閱者個資。確認時 SHALL 要求輸入該筆 Email，並說明無法還原。
+
+#### Scenario: 永久刪除
+- **WHEN** 管理者輸入正確的 Email 並確認
+- **THEN** 訂閱資料與相關寄送工作被永久刪除，既有的確認與管理連結失效
+- **AND** 稽核紀錄只記載操作者、時間與結果，不含 Email
+
+#### Scenario: 已取消的訂閱者
+- **WHEN** 管理者處理已取消的訂閱者
+- **THEN** 系統另外要求確認當事人已提出刪除要求
+- **AND** 後台不提供將其改回已訂閱的功能
+
+#### Scenario: 信件正在寄送
+- **WHEN** 該訂閱者有正在寄送的信件
+- **THEN** 系統拒絕刪除，並提示稍後再試
+
+#### Scenario: 無法留下刪除紀錄
+- **WHEN** 稽核紀錄寫入失敗
+- **THEN** 系統不刪除該筆資料，並提示管理者稍後再試
+
+#### Scenario: 刪除後重新訂閱
+- **GIVEN** 某個 Email 的個資已刪除
+- **WHEN** 當事人重新申請訂閱
+- **THEN** 系統視為新的申請，並要求重新確認

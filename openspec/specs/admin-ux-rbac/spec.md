@@ -32,20 +32,29 @@
 - **THEN** 目前撰寫模式與草稿 SHALL 維持不變
 
 ### Requirement: Admin Sidebar Simplified
-The admin sidebar SHALL group management destinations by user task, SHALL include every enabled admin feature, and SHALL display only destinations the current session is authorized to access.
+後台側欄 SHALL 分為「工作台」與「系統管理」，只顯示已完成且目前使用者有權存取的項目。所有已啟用的後台功能 SHALL 能從側欄或相關頁面到達。
 
 #### Scenario: Sidebar has frontend link
-- **WHEN** an admin views the sidebar
-- **THEN** a clear link SHALL allow opening the frontend without losing the admin session
+- **WHEN** 管理者檢視側欄
+- **THEN** 可由明確的連結開啟前台，且不會登出
 
 #### Scenario: Authorized feature is discoverable
-- **WHEN** an administrator has permission to manage uploads or import posts
-- **THEN** the sidebar SHALL expose the Media Library or Import/Export destination in the appropriate task group
+- **WHEN** 管理者有權匯入文章或檢視文章統計
+- **THEN** 文章頁提供匯入／匯出入口，儀表板與文章頁提供文章統計入口
+
+#### Scenario: 只有統計權限
+- **GIVEN** 使用者可檢視統計，但沒有文章權限
+- **WHEN** 開啟儀表板
+- **THEN** 仍可進入文章統計
+
+#### Scenario: Taxonomy tabs
+- **WHEN** 管理者開啟「分類與標籤」
+- **THEN** 可用頁籤切換有權限的頁面，原有網址仍可直接開啟
 
 #### Scenario: Unauthorized feature is hidden
-- **WHEN** a session lacks the permission required by an admin destination
-- **THEN** that destination SHALL NOT be rendered in the sidebar
-- **AND** direct navigation SHALL still be rejected by server-side authorization
+- **WHEN** 使用者缺少某個後台頁面所需的權限
+- **THEN** 側欄、頁籤與相關頁面都不顯示該入口
+- **AND** 直接開啟網址仍由伺服器拒絕
 
 ### Requirement: Configurable Role Permissions
 系統 SHALL 提供可配置的角色權限矩陣，並用於控管 API 與後台頁面存取。
@@ -147,43 +156,21 @@ Button、Field、Card、邊框、圓角與 focus 樣式，不建立新的視覺�
 - **THEN** 每個互動 hit target SHALL 至少 44px 高
 - **AND** SHALL 顯示現有設計系統的 focus 狀態
 
-### Requirement: About Page Visibility Toggle In Site Settings
-
-系統 SHALL 於既有 `/admin/settings`「功能開關」區提供一個「顯示『關於我』」開關，對應 `SiteSetting.showAbout`，
-沿用既有整包 `PUT /api/site-settings` 儲存路徑與 `settings:manage` 權限。
-
-#### Scenario: Toggle about page visibility from settings
-
-- **GIVEN** 具備 `settings:manage` 權限的管理者位於站點設定頁
-- **WHEN** 勾選或取消「顯示『關於我』」並儲存
-- **THEN** `SiteSetting.showAbout` 對應更新為 `true` 或 `false`
-
-### Requirement: Conditional About Edit Entry In Admin Sidebar
-
-系統 SHALL 僅在 `showAbout` 為 `true` 時，於後台側欄顯示「關於我」選單項，連向 `/admin/about`；
-當 `showAbout` 為 `false` 時，側欄 MUST NOT 顯示該選單項。
-
-#### Scenario: About menu item appears only when enabled
-
-- **GIVEN** `showAbout` 為 `true`
-- **WHEN** 管理者檢視後台側欄
-- **THEN** 側欄顯示「關於我」選單項，其連結指向 `/admin/about`
-
-#### Scenario: About menu item hidden when disabled
-
-- **GIVEN** `showAbout` 為 `false`
-- **WHEN** 管理者檢視後台側欄
-- **THEN** 側欄不顯示「關於我」選單項
-
 ### Requirement: About Editor Page Is Permission Gated
 
-系統 SHALL 以 `settings:manage` 權限守衛 `/admin/about` 編輯頁；未具該權限者 SHALL 被導離（重導至 `/admin`）。
+系統 SHALL 以 `settings:manage` 或 `pages:draft` 權限守衛 `/admin/about` 編輯頁；兩者皆無者 SHALL 看到拒絕存取的說明。
 
 #### Scenario: Unauthorized user cannot access about editor
 
-- **GIVEN** 一位不具 `settings:manage` 權限的登入使用者
+- **GIVEN** 一位不具 `settings:manage` 與 `pages:draft` 權限的登入使用者
 - **WHEN** 該使用者存取 `/admin/about`
-- **THEN** 系統將其重導至 `/admin`，不顯示編輯內容
+- **THEN** 系統顯示拒絕存取的說明，不顯示編輯內容
+
+#### Scenario: 只有草稿權限
+
+- **GIVEN** 使用者只有 `pages:draft` 權限
+- **WHEN** 開啟 `/admin/about`
+- **THEN** 可以編輯與預覽草稿，但不能發布
 
 ### Requirement: Explicit Admin Access Denial
 The system SHALL explain denied admin access without silently returning the user to an unrelated page.
@@ -206,9 +193,9 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 而非僅送出當前作用中分頁的欄位。系統 MUST NOT 因使用者存檔時停留在某一分頁，而靜默丟棄其他分頁的編輯。
 
 #### Scenario: Saving persists edits made across multiple tabs
-- **GIVEN** 管理者於「一般」分頁修改站台名稱，並於「首頁」分頁修改 Hero 標題
+- **GIVEN** 管理者於「一般」分頁修改站台名稱，並於「社群平台」分頁修改社群網址
 - **WHEN** 管理者在其中任一分頁點擊「儲存」
-- **THEN** 系統 SHALL 一併持久化兩個分頁的編輯（站台名稱與 Hero 標題皆更新）
+- **THEN** 系統 SHALL 一併持久化兩個分頁的編輯（站台名稱與社群網址皆更新）
 - **AND** MUST NOT 因當前停留分頁不同而丟棄其他分頁的變更
 
 #### Scenario: No pending edits results in a no-op save
@@ -231,3 +218,50 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 - **GIVEN** 使用者具備 `posts:write`
 - **WHEN** 開啟後台儀表板
 - **THEN** 工作摘要面板 SHALL 呈現真實的草稿數、排程數與近期文章
+
+### Requirement: About Entry Shows Publication State
+具有編輯權限的使用者 SHALL 能在側欄看到「關於我」，並得知頁面目前是否公開。
+
+#### Scenario: 頁面未公開
+- **GIVEN** `showAbout` 為 `false`
+- **WHEN** 有權限的管理者檢視側欄
+- **THEN** 顯示「關於我」並標示前台未啟用
+
+### Requirement: Navigation Switches In Appearance
+系統 SHALL 在「外觀與首頁」的導覽設定提供文章總覽、關於我與實戰案例的開關，並要求 `settings:manage` 權限。
+
+#### Scenario: 關閉關於我
+- **WHEN** 管理者關閉「關於我」並儲存
+- **THEN** 導覽不顯示該項目，`/about` 回應 404
+- **AND** 畫面在儲存前說明此開關會立即影響頁面公開狀態
+
+#### Scenario: 關閉實戰案例頁
+- **WHEN** 管理者關閉「實戰案例」並儲存
+- **THEN** 導覽、sitemap 與搜尋不列出案例，`/cases` 與案例內頁回應 404
+
+### Requirement: Single Editing Location
+每個網站設定欄位 SHALL 只在一個後台畫面可以編輯。站點設定 SHALL 只管理全站共用資訊，並提供其他模組的入口。
+
+#### Scenario: 編輯經典版主視覺
+- **WHEN** 管理者要修改經典版的主視覺或首頁文案
+- **THEN** 可在「外觀與首頁」的經典版專用區修改，站點設定不再提供相同欄位
+
+#### Scenario: 搬移後前台不變
+- **WHEN** 部署欄位搬移後的版本
+- **THEN** 所有版型的前台內容與部署前相同
+
+### Requirement: Homepage Health Notices
+儀表板 SHALL 列出會讓共用首頁缺少內容的項目，並連到可處理的頁面。
+
+#### Scenario: 首頁內容不足
+- **WHEN** 編輯精選不足三篇、沒有已公開的生活文章、有已發布文章未分類，或沒有可公開的精選案例
+- **THEN** 儀表板以文字列出各項原因、目前數量與處理入口
+
+#### Scenario: 目前使用經典版
+- **GIVEN** 啟用的版型不使用共用首頁設定
+- **WHEN** 管理者開啟儀表板
+- **THEN** 提醒標示為切換版型前的準備項目，不表示目前網站有問題
+
+#### Scenario: 無法處理的項目
+- **WHEN** 使用者沒有處理某個項目所需的權限
+- **THEN** 儀表板不顯示該項目

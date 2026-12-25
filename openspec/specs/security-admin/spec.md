@@ -2,7 +2,9 @@
 
 ## Purpose
 定義系統安全與後台存取控管的需求，包括角色權限控制（RBAC）、核心資源的軟刪除、上傳檔案的私有儲存、Cron 端點的預設拒絕授權機制、必要環境變數宣告、例外發生時的通用錯誤回應，以及存取控制規則所屬的領域層設計。
+
 ## Requirements
+
 ### Requirement: Role-Based Access Control
 系統 SHALL 依角色（ADMIN/EDITOR/READER）限制後台與 API 的操作權限。
 
@@ -129,3 +131,14 @@ The system SHALL minimize display and audit exposure of raw analytics identifier
 - **WHEN** an administrator reveals or exports sensitive event data
 - **THEN** the system SHALL record the actor, action, bounded scope, and timestamp without duplicating the sensitive values in the audit payload
 
+### Requirement: Audit Log Export And Protection
+同時具有 `audit:view` 與 `exports:download` 權限的管理者 SHALL 能依篩選條件匯出活動紀錄。後台 SHALL NOT 提供修改或刪除活動紀錄的功能。
+
+#### Scenario: 匯出活動紀錄
+- **WHEN** 管理者確認匯出
+- **THEN** 檔案只含符合條件的紀錄與允許顯示的摘要
+- **AND** 系統新增一筆記載操作者、使用了哪些條件與筆數的紀錄，不記錄篩選框輸入的文字
+
+#### Scenario: 嘗試刪除
+- **WHEN** 任何角色嘗試從後台刪除或修改活動紀錄
+- **THEN** 系統不提供此功能，紀錄只依既有保存期限清除
