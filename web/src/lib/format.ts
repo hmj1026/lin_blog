@@ -21,6 +21,12 @@ export function formatTaipeiDateTime(date: Date): string {
   return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
+/** `datetime-local` 欄位值，一律為台北時間；伺服器與瀏覽器時區不同時也不會偏移。 */
+export const formatTaipeiDateTimeInput = (date: Date): string => formatTaipeiDateTime(date).replace(" ", "T");
+
+/** 把 `datetime-local` 欄位值當作台北時間解讀；台灣沒有日光節約時間，固定 +08:00。 */
+export const parseTaipeiDateTimeInput = (value: string): Date => new Date(`${value}+08:00`);
+
 /** 台北時間的 YYYY-MM-DD。 */
 export const formatTaipeiDate = (date: Date): string => formatTaipeiDateTime(date).slice(0, 10);
 
@@ -47,18 +53,4 @@ export function formatDate(date: Date): string {
   const mm = pad2(date.getMonth() + 1);
   const dd = pad2(date.getDate());
   return `${yyyy}-${mm}-${dd}`;
-}
-
-/**
- * 格式化日期時間為 YYYY-MM-DDTHH:mm:ss
- * 用於 HTML datetime-local input
- */
-export function formatLocalDateTimeInput(date: Date): string {
-  const yyyy = date.getFullYear();
-  const mm = pad2(date.getMonth() + 1);
-  const dd = pad2(date.getDate());
-  const hh = pad2(date.getHours());
-  const mi = pad2(date.getMinutes());
-  const ss = pad2(date.getSeconds());
-  return `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}`;
 }

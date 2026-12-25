@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PostEditorPage } from "@/components/admin/post-editor-page";
 
 const state = vi.hoisted(() => ({ allowed: true, post: null as unknown }));
@@ -33,6 +33,15 @@ const post = (patch: object) => ({
 describe("後台編輯頁", () => {
   beforeEach(() => {
     state.allowed = true;
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(["UTC", "Asia/Taipei"])("伺服器時區為 %s 時，發佈時間欄位都是台北時間", async (zone) => {
+    vi.stubEnv("TZ", zone);
+    state.post = post({ publishedAt: new Date("2026-12-24T16:00:05.000Z") });
+    const element = await PostEditorPage({ kind: "CASE", id: "p1" }) as { props: { initial: { publishedAt: string } } };
+
+    expect(element.props.initial.publishedAt).toBe("2026-12-25T00:00:05");
   });
 
   it.each([

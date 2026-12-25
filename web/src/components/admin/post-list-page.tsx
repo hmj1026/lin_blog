@@ -2,7 +2,7 @@ import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { PostListClient } from "@/components/admin/post-list-client";
 import { industryQueries, postsQueries } from "@/lib/server-queries";
 import { requireAdminPage } from "@/lib/server/require-admin-page";
-import { normalizeAdminPostListQuery, type PostType } from "@/modules/posts";
+import { displayedPostStatus, normalizeAdminPostListQuery, type PostType } from "@/modules/posts";
 
 type Props = { kind: PostType; searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -26,7 +26,7 @@ export async function PostListPage({ kind, searchParams }: Props) {
     slug: p.slug,
     title: p.title,
     type: p.type,
-    status: p.status,
+    status: displayedPostStatus(p),
     featured: p.featured,
     allowRawHtml: p.allowRawHtml,
     showRawHtmlToc: p.showRawHtmlToc,

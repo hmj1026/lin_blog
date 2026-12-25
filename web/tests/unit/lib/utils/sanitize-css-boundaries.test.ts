@@ -93,7 +93,9 @@ describe("原始 HTML 消毒", () => {
     expect(check(input)).toBeNull();
   });
 
-  it("固定種子的隨機輸入都安全且清理一次即穩定", () => {
+  /** 固定種子的 3000 組輸入；分段檢查，主機忙碌時單段也不會逾時。 */
+  const RANDOM_CHUNK = 750;
+  const randomInputs = (() => {
     const tokens = [
       "<style>", "</style>", "</style", "</STYLE", "<div ", "<p>", "<h2>", "<svg>", "</svg>", "<math>", "<!--", "-->", "<![CDATA[",
       "@import", "-moz-binding", "behavior", "expression", "url(", "javascript:", ":", ";", "(", ")", "{", "}", "x", " ", "\t", "\n", "\f", "/", ">",
@@ -112,9 +114,13 @@ describe("原始 HTML 消毒", () => {
       () => `<div title=" style='${many(1 + random(4))}" data-;="y onmouseover=MARK() '">x</div>`,
       () => `<style>${many(random(6))}</style><p style="${many(random(4))}">${many(random(4))}</p>`,
     ];
+    return Array.from({ length: RANDOM_CHUNK * 4 }, () => shapes[random(shapes.length)]());
+  })();
+
+  it.each([0, 1, 2, 3])("固定種子的隨機輸入都安全且清理一次即穩定（第 %i 段）", (chunk) => {
     const failures: Array<{ input: string; reason: string }> = [];
-    for (let index = 0; index < 3000 && failures.length < 3; index++) {
-      const input = shapes[random(shapes.length)]();
+    for (const input of randomInputs.slice(chunk * RANDOM_CHUNK, (chunk + 1) * RANDOM_CHUNK)) {
+      if (failures.length >= 3) break;
       const reason = check(input);
       if (reason) failures.push({ input, reason });
     }

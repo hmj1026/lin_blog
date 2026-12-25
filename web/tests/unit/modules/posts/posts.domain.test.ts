@@ -1,7 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { isReadablePost, normalizeSlug, parseSlug } from "@/modules/posts/domain";
+import { displayedPostStatus, isReadablePost, normalizeSlug, parseSlug } from "@/modules/posts/domain";
 
 describe("posts domain", () => {
+  it("displayedPostStatus() 只把時間未到的已發佈文章視為已排程", () => {
+    const now = new Date("2026-07-11T00:00:00Z");
+    const future = new Date("2026-07-12T00:00:00Z");
+    expect(displayedPostStatus({ status: "PUBLISHED", publishedAt: future }, now)).toBe("SCHEDULED");
+    expect(displayedPostStatus({ status: "PUBLISHED", publishedAt: now }, now)).toBe("PUBLISHED");
+    expect(displayedPostStatus({ status: "PUBLISHED", publishedAt: null }, now)).toBe("PUBLISHED");
+    expect(displayedPostStatus({ status: "DRAFT", publishedAt: future }, now)).toBe("DRAFT");
+    expect(displayedPostStatus({ status: "SCHEDULED", publishedAt: null }, now)).toBe("SCHEDULED");
+  });
+
   it("normalizeSlug() trims and lowercases", () => {
     expect(normalizeSlug("  Hello-World  ")).toBe("hello-world");
   });
