@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_HOMEPAGE, type Homepage } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin } from "./helpers/auth";
+import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 由後台開啟編輯風預覽；預覽只影響這個瀏覽器，不改變訪客看到的版型。 */
@@ -29,8 +30,7 @@ test.describe("編輯風前台", () => {
     const button = preview.getByRole("button", { name: "選單" });
     const menu = preview.getByRole("navigation", { name: "手機選單" });
 
-    await button.focus();
-    await preview.keyboard.press("Enter");
+    await pressWhenHydrated(button, "Enter");
     await expect(menu).toBeVisible();
     await preview.keyboard.press("Tab");
     await expect(menu.getByRole("link").first()).toBeFocused();
