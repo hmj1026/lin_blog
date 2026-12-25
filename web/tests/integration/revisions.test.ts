@@ -281,7 +281,7 @@ describe("文章版本（資料庫）", () => {
     await postsUseCases.updatePostWithVersion(id, { ...base, slug: "new-slug", title: "新標題", status: "DRAFT", categoryIds: [], tagIds: [] });
     await postsUseCases.removeCategory(removed.id);
     expect((await latest(id)).snapshot).toMatchObject({ slug: "post", featured: true, seoTitle: "舊 SEO" });
-    expect(await postsUseCases.restorePostVersion(id, (await latest(id)).id)).toEqual({ ok: true, skippedCategories: ["removed"], skippedTags: [] });
+    expect(await postsUseCases.restorePostVersion(id, (await latest(id)).id)).toEqual({ ok: true, skippedCategories: ["removed"], skippedTags: [], warnings: [] });
     const post = await postsUseCases.getPostById(id);
     expect(post).toMatchObject({
       title: "舊標題", coverImage: "/images/old.png", readingTime: "3 分鐘", featured: true, seoTitle: "舊 SEO",
