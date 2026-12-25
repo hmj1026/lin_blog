@@ -43,7 +43,7 @@ describe("首頁設定", () => {
         navItems: customNav.filter(({ key }) => key !== "cases"),
       });
       const { sections, navItems } = await useCases.getHomepage();
-      expect(sections.map(({ key }) => key)).toEqual(["hero", "life", "about", "latest", "featured", "topics"]);
+      expect(sections.map(({ key }) => key)).toEqual(["hero", "life", "about", "cases", "latest", "featured", "topics"]);
       expect(sections.filter(({ key }) => key !== "topics" && key !== "hero")).toEqual(custom.filter(({ key }) => key !== "topics" && key !== "hero"));
       expect(sections.at(-1)).toEqual(defaultSection("topics"));
       expect(navItems.map(({ key }) => key)).toEqual(["collaboration", "contact", "about", "cases", "blog"]);
@@ -82,8 +82,8 @@ describe("首頁設定", () => {
     next.sections.reverse();
     await useCases.updateHomepage(next);
     const saved = repo.saveHomepage.mock.calls[0][0];
-    expect(saved.sections.map((section) => section.key)).toEqual(["life", "about", "latest", "topics", "featured", "hero"]);
-    expect(saved.sections[2]).toMatchObject({ title: "近期文章", count: 3, enabled: false });
+    expect(saved.sections.map((section) => section.key)).toEqual(["life", "about", "cases", "latest", "topics", "featured", "hero"]);
+    expect(saved.sections[3]).toMatchObject({ title: "近期文章", count: 3, enabled: false });
   });
 
   it("清空的標題維持空白，不補回預設文案", async () => {

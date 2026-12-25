@@ -1,6 +1,9 @@
 import { SiteLayout as LegacyLayout, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
+import { badRequest } from "@/lib/errors";
+import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
+import { SAMPLE_TITLE_MARKER } from "@/modules/posts/client";
 import { changedFields, toSnapshot } from "@/modules/revisions";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
 import { DEFAULT_HOMEPAGE, type Homepage } from "../../domain/homepage";
@@ -29,6 +32,27 @@ export const siteAppearanceRepositoryPrisma: SiteAppearanceRepository = {
   },
 };
 
+/** 儲存內容未經驗證，逐層確認型別。 */
+function featuredCaseId(sections: unknown): string {
+  if (!Array.isArray(sections)) return "";
+  const id = sections.find((section) => section?.key === "cases")?.caseId;
+  return typeof id === "string" ? id : "";
+}
+
+/**
+ * 改選精選案例時只接受已公開的案例。沿用原本的選擇不檢查：
+ * 案例之後下架時，首頁其他內容仍可儲存，前台則隱藏整區。
+ */
+async function assertNewFeaturedCase(tx: Prisma.TransactionClient, sections: Homepage["sections"], previous: unknown) {
+  const caseId = featuredCaseId(sections);
+  if (!caseId || caseId === featuredCaseId(previous)) return;
+  const found = await tx.post.findFirst({
+    where: { id: caseId, ...publicPostWhere(new Date(), "CASE"), NOT: { title: { contains: SAMPLE_TITLE_MARKER } } },
+    select: { id: true },
+  });
+  if (!found) throw badRequest("精選案例須是已公開的案例，請重新選擇");
+}
+
 /** 在呼叫端的交易內寫入公開的首頁設定，並保留寫入前的內容；回傳改變的欄位。 */
 export async function writeHomepage(tx: Prisma.TransactionClient, { sections, navItems }: Homepage, revision: RevisionContext) {
   let changed: string[] = [];
@@ -43,6 +67,7 @@ export async function writeHomepage(tx: Prisma.TransactionClient, { sections, na
     await assertReferencedMediaUsable(tx, sections.flatMap((section) => [
       section.image, ...section.coverOverrides.map((cover) => cover.image),
     ]));
+    await assertNewFeaturedCase(tx, sections, (before as { sections?: unknown } | undefined)?.sections);
     const data = { homeSections: sections, navItems };
     await tx.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, ...data }, update: data });
     changed = changedFields("homepage", toSnapshot("homepage", before!), { sections, navItems });

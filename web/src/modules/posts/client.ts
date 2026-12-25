@@ -3,6 +3,7 @@ export {
   CASE_BRAND_NAME_LIMIT,
   CASE_METRIC_LIMITS,
   findBrandNameMentions,
+  SAMPLE_TITLE_MARKER,
   type CaseMetric,
   type PublicCaseInfo,
 } from "./domain/case-study";

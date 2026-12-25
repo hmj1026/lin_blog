@@ -14,6 +14,7 @@ async function removeFixtures() {
   await prisma.postViewEvent.deleteMany({ where: { post: { slug: { startsWith: PREFIX } } } });
   await prisma.post.deleteMany({ where: { slug: { startsWith: PREFIX } } });
   await prisma.category.deleteMany({ where: { slug: { startsWith: PREFIX } } });
+  await prisma.industry.deleteMany({ where: { slug: { startsWith: PREFIX } } });
 }
 
 test.beforeAll(async () => {
@@ -35,6 +36,17 @@ test.beforeAll(async () => {
   for (let order = 1; order <= 11; order++) await post(`work-${order}`, order, work.id);
   await post("life", 1, life.id);
   await post("case", 1, work.id, "CASE");
+  const industry = await prisma.industry.upsert({
+    where: { slug: `${PREFIX}-industry` }, update: {},
+    create: { id: "ce2einnerindustry", slug: `${PREFIX}-industry`, name: "內頁測試產業" },
+  });
+  await prisma.post.update({
+    where: { slug: `${PREFIX}-case` },
+    data: {
+      industryId: industry.id,
+      metrics: [{ name: "一個比較長的指標名稱用來檢查換行", value: "18.7 萬", period: "2026", basis: "後台", sourceNote: "", public: true }],
+    },
+  });
 
   const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
   const collaboration = await prisma.sitePage.findUnique({ where: { key: "collaboration" } });
@@ -163,7 +175,28 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-const INNER = [`/blog/${PREFIX}-work-1`, `/cases/${PREFIX}-case`, "/about", "/contact", "/collaboration", "/life", `/blog/${PREFIX}-life`];
+for (const scheme of ["light", "dark"] as const) {
+  test(`筆記風${scheme}：案例列表的產業篩選、指標與內頁摘要看得清楚，320 起不水平捲動`, async ({ page }) => {
+    await preview(page, "NOTEBOOK");
+    await gotoSettled(page, `/cases?industry=${PREFIX}-industry`);
+    await setScheme(page, scheme);
+    const current = page.getByRole("navigation", { name: "依產業篩選" }).locator("a[aria-current]");
+    await expect.poll(() => contrast(current)).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(() => style(current, "text-decoration-line")).toBe("underline");
+    const metric = page.getByRole("list", { name: "成果指標" }).locator("li span");
+    for (const text of [metric.nth(0), metric.nth(1)]) await expect.poll(() => contrast(text)).toBeGreaterThanOrEqual(4.5);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(overflow(page), `列表 ${width}px`).toBe(0);
+    }
+    await gotoSettled(page, `/cases/${PREFIX}-case`);
+    const contact = page.getByRole("region", { name: "案例摘要" }).getByRole("link", { name: "合作聯絡" });
+    await expect.poll(() => contrast(contact)).toBeGreaterThanOrEqual(4.5);
+    await expect.poll(overflow(page), "內頁 320px").toBe(0);
+  });
+}
+
+const INNER = ["/cases", `/blog/${PREFIX}-work-1`, `/cases/${PREFIX}-case`,"/about", "/contact", "/collaboration", "/life", `/blog/${PREFIX}-life`];
 const overflow = (page: Page) => () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("筆記風內頁套用紙張外框、卡片、按鈕與表單，窄螢幕沒有水平捲動", async ({ page }) => {

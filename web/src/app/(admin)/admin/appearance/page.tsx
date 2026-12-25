@@ -6,7 +6,9 @@ import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { hideUnreadableTitles } from "@/lib/server/featured-post-titles";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
-import { pageDraftQueries, postsQueries, siteAppearanceQueries } from "@/lib/server-queries";
+import { pageDraftQueries, postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { describeFeaturedCaseProblem } from "@/lib/server/featured-case";
+import { SAMPLE_TITLE_MARKER } from "@/modules/posts/client";
 import { PAGE_DRAFT_PERMISSIONS, PAGE_PUBLISH_PERMISSION } from "@/modules/page-drafts/client";
 import type { Homepage } from "@/modules/site-appearance/client";
 
@@ -32,6 +34,12 @@ export default async function AdminAppearancePage() {
     postsQueries.listFeaturedPostChoices(ids), roleHasPermission(roleId, "posts:write"),
   ]);
   const posts = hideUnreadableTitles(choices, canWritePosts);
+  const caseId = content.sections.find((section) => section.key === "cases")?.caseId ?? "";
+  const [publicCases, problem, settings] = await Promise.all([
+    postsQueries.listPublishedPosts({ type: "CASE" }),
+    describeFeaturedCaseProblem(caseId),
+    siteSettingsQueries.getDefault(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -41,7 +49,10 @@ export default async function AdminAppearancePage() {
         draft={draft && { content, revision: draft.revision, editorName: draft.editorName, updatedAt: draft.updatedAt }}
         publicRevision={publicRevision} canPublish={canPublish} previewLayout={layout}
         categories={categories.map(({ id, name, purpose, deletedAt }) => ({ id, name, purpose, active: !deletedAt }))}
-        posts={posts} />
+        posts={posts}
+        cases={publicCases.filter(({ title }) => !title.includes(SAMPLE_TITLE_MARKER)).map(({ id, title }) => ({ id, title }))}
+        caseProblem={problem ? { id: caseId, reason: problem } : null}
+        casesClosed={settings?.showCases === false} />
     </div>
   );
 }

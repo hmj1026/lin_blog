@@ -101,10 +101,11 @@ async function loadRevision(resource: RevisionResource, id: string, revisionId: 
 /** 識別碼對應的名稱，讓畫面不直接顯示內部代碼。 */
 async function loadNames(resource: RevisionResource, contents: Snapshot[]): Promise<Map<string, string>> {
   if (resource === "homepage") {
-    const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[] }>);
+    const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[]; caseId?: string }>);
     const [categories, posts, noPostAccess] = await Promise.all([
       postsUseCases.listAllCategories(),
-      postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds }) => postIds ?? []))]),
+      // 精選案例一併查名稱；沒有文章權限的人只看得到「未公開的文章」
+      postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds, caseId }) => [...(postIds ?? []), ...(caseId ? [caseId] : [])]))]),
       requirePermission("posts:write"),
     ]);
     const visible = hideUnreadableTitles(posts, noPostAccess === null);

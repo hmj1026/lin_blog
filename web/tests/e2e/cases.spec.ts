@@ -1,5 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
+import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
 
 const BRAND = "E2E機密品牌";
@@ -115,6 +118,61 @@ test.describe("實戰案例", () => {
     } finally {
       await setShowCases(page, true);
       if (id) await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+    }
+  });
+
+  test("後台指定精選案例後，編輯風與筆記風首頁顯示；關閉案例頁即隱藏", async ({ page }) => {
+    test.setTimeout(120_000);
+    await loginAsAdmin(page);
+    // 管理員身分連續載入公開頁會用完後台入口的限流額度
+    await page.route("**/api/session/admin-entry", (route) => route.fulfill({ json: { success: true, data: { adminUser: null } } }));
+    const industryId = await ensureIndustry(page, "醫療服務", "medical");
+    const slug = `case-featured-${Date.now()}`;
+    const title = `精選案例測試 ${slug}`;
+    const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+      slug, title, excerpt: "摘要", content: "<p>內容</p>", type: "CASE", status: "PUBLISHED", industryId,
+      metrics: [{ name: "詢問數", value: "+52", period: "2026", basis: "表單", sourceNote: SOURCE_NOTE, public: true }],
+    } });
+    const { data } = await created.json();
+    const prisma = new PrismaClient({ datasources: { db: { url: loadDatabaseUrl() } } });
+    const original = await prisma.siteAppearance.findUnique({ where: { key: "default" } });
+    const sections = DEFAULT_HOMEPAGE.sections.map((section) => (section.key === "cases" ? { ...section, caseId: data.id } : section));
+
+    try {
+      const saved = await page.request.put("/api/site-appearance/homepage", {
+        headers: SAME_ORIGIN, data: { sections, navItems: DEFAULT_HOMEPAGE.navItems },
+      });
+      expect(saved.ok()).toBeTruthy();
+      await gotoSettled(page, "/admin/appearance");
+      await expect(page.getByRole("region", { name: "精選案例" }).getByLabel("指定案例")).toHaveValue(data.id);
+
+      for (const layout of ["EDITORIAL", "NOTEBOOK"]) {
+        await page.request.post("/api/preview/layout", { form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0 });
+        await gotoSettled(page, "/");
+        const region = page.locator("#main-content").getByRole("region", { name: "精選案例" });
+        await expect(region.getByRole("link", { name: new RegExp(title) })).toHaveAttribute("href", `/cases/${slug}`);
+        await expect(region).toContainText("+52");
+        expect(await page.content()).not.toContain(SOURCE_NOTE);
+        await page.setViewportSize({ width: 320, height: 800 });
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), layout).toBe(0);
+        await page.setViewportSize({ width: 1280, height: 800 });
+      }
+
+      await setShowCases(page, false);
+      await gotoSettled(page, "/");
+      await expect(page.locator("#main-content").getByRole("region", { name: "精選案例" })).toHaveCount(0);
+    } finally {
+      await setShowCases(page, true);
+      if (original) {
+        const { homeSections, navItems } = original;
+        await prisma.siteAppearance.update({
+          where: { key: "default" }, data: { homeSections: homeSections ?? Prisma.DbNull, navItems: navItems ?? Prisma.DbNull },
+        });
+      } else {
+        await prisma.siteAppearance.delete({ where: { key: "default" } });
+      }
+      await prisma.$disconnect();
+      await page.request.delete(`/api/posts/${data.id}`, { headers: SAME_ORIGIN });
     }
   });
 

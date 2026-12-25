@@ -25,6 +25,8 @@ const ALL: Record<HomeSectionKey, object> = {
   featured: { posts: tiles(3) },
   topics: { topics: [{ label: "行銷策略", href: "/category/strategy" }] },
   latest: { posts: tiles(5), links: [{ label: "所有文章", href: "/blog" }] },
+  // 未指定案例：整區不呈現
+  cases: {},
   about: { title: "嗨，我是 Sing。", links: [{ label: "關於我", href: "/about" }] },
   life: { posts: tiles(3, { category: null }), links: [{ label: "更多日常", href: "/life" }] },
 };

@@ -96,7 +96,7 @@ describe("還原變更紀錄（資料庫）", () => {
     await restoreNewest("homepage");
     await publish("homepage");
     const { sections } = await siteAppearanceUseCases.getHomepage();
-    expect(sections.map(({ key }) => key)).toEqual(["life", "about", "latest", "featured", "topics", "hero"]);
+    expect(sections.map(({ key }) => key)).toEqual(["life", "about", "cases", "latest", "featured", "topics", "hero"]);
   });
 
   it("站點設定、關於我與合作邀約各自還原，互不影響", async () => {

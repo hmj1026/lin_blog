@@ -151,6 +151,8 @@ export type AdminPostListParams = {
 };
 
 export type PublishedPostFilter = {
+  /** 省略時只取文章。 */
+  type?: PostType;
   categorySlug?: string;
   tag?: string;
   featured?: boolean;

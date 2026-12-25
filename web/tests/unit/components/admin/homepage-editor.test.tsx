@@ -78,7 +78,7 @@ describe("首頁草稿編輯", () => {
     server(saved(1));
     const user = setup();
     await user.click(screen.getByLabelText("上移編輯精選"));
-    expect(screen.getByText("編輯精選已移至第 1 位，共 6 位")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByText("編輯精選已移至第 1 位，共 7 位")).toHaveAttribute("aria-live", "polite");
   });
 
   it("儲存進行中即使改回原內容，離開前仍提醒", async () => {
@@ -111,7 +111,7 @@ describe("首頁草稿編輯", () => {
     server(saved(1));
     const initial = structuredClone(DEFAULT_HOMEPAGE);
     initial.sections[0].image = "https://tracker.example/x.png";
-    initial.sections[4].image = "/api/files/abc";
+    initial.sections.find(({ key }) => key === "about")!.image = "/api/files/abc";
     const user = setup({ initial });
     const sources = screen.getAllByRole<HTMLImageElement>("img", { name: "封面預覽" }).map((img) => img.getAttribute("src"));
     expect(sources).toEqual(["/api/files/abc"]);
@@ -431,7 +431,8 @@ describe("首頁草稿編輯", () => {
   it("只在同列網址有內容時要求連結文字", async () => {
     server(saved(1), saved(2));
     const user = setup();
-    const label = screen.getAllByLabelText("文字")[4];
+    // 依序為主視覺、編輯精選、最新文章、精選案例各一列，之後是「關於」兩列
+    const label = screen.getAllByLabelText("文字")[5];
     await user.clear(label);
     expect(label).toBeRequired();
     expect(label).toBeInvalid();

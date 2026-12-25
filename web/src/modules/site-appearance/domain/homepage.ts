@@ -2,25 +2,27 @@ import { z } from "zod";
 import { badRequest } from "@/lib/errors";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
+import { insertMissing } from "./stored-items";
 
-/** 共用首頁設定的六個區塊；預設順序即顯示順序。 */
-export const HOME_SECTION_KEYS = ["hero", "featured", "topics", "latest", "about", "life"] as const;
+/** 共用首頁設定的區塊；預設順序即顯示順序。 */
+export const HOME_SECTION_KEYS = ["hero", "featured", "topics", "latest", "cases", "about", "life"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
 export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
-  hero: "主視覺", featured: "編輯精選", topics: "知識主題", latest: "最新文章", about: "關於", life: "生活靈感",
+  hero: "主視覺", featured: "編輯精選", topics: "知識主題", latest: "最新文章", cases: "精選案例", about: "關於", life: "生活靈感",
 };
 
 /** 每個區塊用得到的欄位；後台只顯示這些，其餘欄位不影響畫面。links 為連結數上限。 */
 export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
   /** 眉標每個區塊都有，不列在這裡。 */
   sticker?: true; description?: true; image?: true; links?: number; count?: true; categories?: true; posts?: true;
-  excludeFeatured?: true;
+  excludeFeatured?: true; featuredCase?: true;
 }> = {
   hero: { sticker: true, description: true, image: true, links: 1 },
   featured: { sticker: true, description: true, links: 1, posts: true },
   topics: { categories: true },
   latest: { sticker: true, links: 1, count: true, categories: true, excludeFeatured: true },
+  cases: { sticker: true, description: true, links: 1, featuredCase: true },
   about: { description: true, image: true, links: 2 },
   life: { description: true, links: 1, count: true, categories: true },
 };
@@ -67,6 +69,8 @@ export const homeSectionSchema = z.object({
   sticker: copy(40).default(""),
   coverOverrides: z.array(coverOverrideSchema).max(3, "專用封面最多三張").default([]),
   excludeFeatured: flag.default(true),
+  // 精選案例區塊指定的一筆案例；空字串代表未指定
+  caseId: z.union([z.literal(""), cuid], "精選案例的識別碼不正確").default(""),
 });
 
 export const navItemSchema = z.object({ key: z.enum(NAV_ITEM_KEYS, "未知的導覽項目"), label: copy(20), enabled: flag });
@@ -110,6 +114,7 @@ export const homepageDraftSchema = z.object({
     postIds: z.array(copy(60)).max(3, "編輯精選最多三篇"),
     coverOverrides: z.array(z.object({ postId: copy(60), image: copy(2000), imageAlt: copy(120) }))
       .max(3, "專用封面最多三張").default([]),
+    caseId: copy(60).default(""),
   })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次")),
   navItems: navItemsSchema,
 }).strict();
@@ -121,7 +126,7 @@ function describeIssue(content: Homepage, path: PropertyKey[], message: string) 
   const name = HOME_SECTION_LABELS[content.sections[index].key];
   const fields: Record<string, string> = {
     eyebrow: "眉標", sticker: "貼紙文字", title: "標題", description: "描述", image: "圖片", imageAlt: "圖片替代文字",
-    count: "篇數", categoryIds: "分類", postIds: "精選文章", coverOverrides: "專用封面",
+    count: "篇數", categoryIds: "分類", postIds: "精選文章", coverOverrides: "專用封面", caseId: "指定案例",
   };
   let where = fields[String(field)] ?? "";
   if (field === "links" && typeof linkIndex === "number") {
@@ -133,7 +138,8 @@ function describeIssue(content: Homepage, path: PropertyKey[], message: string) 
 }
 
 /** 發布前的完整驗證；失敗時逐項指出需要補上的欄位。 */
-export function parsePublishableHomepage(content: Homepage): Homepage {
+export function parsePublishableHomepage(draft: Homepage): Homepage {
+  const content = fillAddedFields(draft);
   const parsed = homepageSchema.safeParse(content);
   const problems = parsed.success ? [] : parsed.error.issues.map((issue) => describeIssue(content, issue.path, issue.message));
   for (const item of content.navItems) {
@@ -160,12 +166,13 @@ export function toRenderableHomepage(content: Homepage): Homepage {
 
 /** 較晚加入的欄位的預設值；與 homeSectionSchema 的 default 相同。 */
 function addedFields() {
-  return { sticker: "", coverOverrides: [], excludeFeatured: true };
+  return { sticker: "", coverOverrides: [], excludeFeatured: true, caseId: "" };
 }
 
-/** 草稿原樣保存，舊草稿可能沒有較晚加入的欄位；顯示或編輯前先補齊。 */
+/** 草稿原樣保存，舊草稿可能沒有較晚加入的欄位或區塊；顯示、編輯或發布前先補齊。 */
 export function fillAddedFields({ sections, navItems }: Homepage): Homepage {
-  return { sections: sections.map((item) => ({ ...addedFields(), ...item })), navItems };
+  const filled = sections.map((item) => ({ ...addedFields(), ...item }));
+  return { sections: insertMissing(filled, DEFAULT_HOMEPAGE.sections), navItems };
 }
 
 /** 以空白欄位建立區塊，只列出不同之處。 */
@@ -183,6 +190,7 @@ export const DEFAULT_HOMEPAGE: Homepage = {
     section("featured", { title: "編輯精選" }),
     section("topics", { title: "探索知識主題" }),
     section("latest", { title: "最新文章", links: [{ label: "所有文章", href: "" }] }),
+    section("cases", { title: "精選案例", links: [{ label: "所有案例", href: "" }] }),
     section("about", { links: [{ label: "關於我", href: "/about" }, { label: "合作邀約", href: "/collaboration" }] }),
     section("life", { title: "生活靈感", links: [{ label: "更多日常", href: "" }], count: 3 }),
   ],

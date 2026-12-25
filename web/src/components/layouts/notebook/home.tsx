@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HomeCaseText } from "@/components/home-case-text";
 import type { PostTile } from "@/lib/frontend/post";
 import type { HomeSectionView } from "@/lib/server/editorial-home";
 import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
@@ -241,8 +242,28 @@ function Life({ section }: { section: HomeSectionView }) {
   );
 }
 
+/** 指定的一筆案例；沒有封面時只呈現文字，貼紙貼在卡片上。 */
+function FeaturedCase({ section }: { section: HomeSectionView }) {
+  const item = section.featuredCase;
+  if (!item) return null;
+  return (
+    <Section section={section}>
+      <Stickered text={section.sticker}>
+        <Link href={item.href as never} className={`${CARD} items-center gap-5 bg-[var(--notebook-mint)] p-5 ${item.image ? "grid md:grid-cols-2" : ""} ${section.sticker && !item.image ? "pt-14" : ""}`}>
+          {item.image && (
+            <div data-cover className="relative aspect-[4/3] overflow-hidden">
+              <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-cover" />
+            </div>
+          )}
+          <HomeCaseText item={item} titleClass="notebook-serif text-xl lg:text-2xl" />
+        </Link>
+      </Stickered>
+    </Section>
+  );
+}
+
 const SECTIONS: Record<HomeSectionView["key"], (props: { section: HomeSectionView }) => ReactNode> = {
-  hero: Hero, featured: Featured, topics: Topics, latest: Latest, about: About, life: Life,
+  hero: Hero, featured: Featured, topics: Topics, latest: Latest, cases: FeaturedCase, about: About, life: Life,
 };
 
 /** 筆記風首頁；區塊的順序與內容由後台決定。 */

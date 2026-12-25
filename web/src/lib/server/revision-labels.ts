@@ -25,7 +25,7 @@ export const REVISION_FIELD_LABELS: Record<string, string> = {
 
 const NESTED_LABELS: Record<string, string> = {
   enabled: "顯示", eyebrow: "眉標", title: "標題", description: "說明", image: "圖片", imageAlt: "圖片替代文字",
-  links: "連結", count: "篇數", categoryIds: "指定分類", postIds: "指定文章", label: "名稱",
+  links: "連結", count: "篇數", categoryIds: "指定分類", postIds: "指定文章", caseId: "精選案例",label: "名稱",
 };
 
 const EMPTY = "（空白）";

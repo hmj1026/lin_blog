@@ -223,7 +223,7 @@ export const postRepositoryPrisma: PostRepository = {
           purposeWhere(params?.purpose),
         ],
         featured: params?.featured ?? undefined,
-        ...publicPostWhere(new Date()),
+        ...publicPostWhere(new Date(), params?.type),
         categories: params?.categorySlug ? { some: { slug: params.categorySlug } } : undefined,
         tags: params?.tag
           ? {

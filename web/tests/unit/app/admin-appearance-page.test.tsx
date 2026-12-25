@@ -11,7 +11,8 @@ vi.mock("@/lib/rbac", () => ({ roleHasPermission: vi.fn(), roleHasAnyPermission:
 vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: vi.fn(async () => null), publicRevision: vi.fn(async () => 0) },
   siteAppearanceQueries: { getLayout: vi.fn(async () => "CLASSIC"), getHomepage: vi.fn(async () => DEFAULT_HOMEPAGE) },
-  postsQueries: { listAllCategories: vi.fn(async () => []), listFeaturedPostChoices: vi.fn() },
+  postsQueries: { listAllCategories: vi.fn(async () => []), listFeaturedPostChoices: vi.fn(), listPublishedPosts: vi.fn(async () => []) },
+  siteSettingsQueries: { getDefault: vi.fn(async () => null) },
 }));
 vi.mock("@/components/admin/layout-switcher", () => ({ LayoutSwitcher: () => <div>版型切換</div> }));
 vi.mock("@/components/admin/homepage/homepage-editor", () => ({
