@@ -38,8 +38,13 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
     expect(container.querySelector("#footer-contact")).toBeInTheDocument();
   });
 
-  it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 顯示一個訂閱表單", async (pathname) => {
+  // 筆記風的頁尾不放訂閱表單，只在文章與案例內頁提供
+  it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 依版型顯示一個或不顯示訂閱表單", async (pathname) => {
     await renderFooter(null, pathname);
+    if (layout === "NOTEBOOK") {
+      expect(screen.queryByRole("form", { name: "訂閱" })).toBeNull();
+      return;
+    }
     // getByRole 只在恰好一個表單時成功
     expect(screen.getByRole("form", { name: "訂閱" })).toHaveAttribute("data-placement", "FOOTER");
   });
