@@ -61,6 +61,15 @@ function TextLink({ label, href, className = "underline-offset-4 hover:underline
     : <a href={href} className={className}>{label}</a>;
 }
 
+function Eyebrow({ text }: { text: string }) {
+  return text ? <p className="text-sm tracking-wide text-base-300">{text}</p> : null;
+}
+
+/** 後台選填的貼紙文字。 */
+function Sticker({ text }: { text: string }) {
+  return text ? <p className="inline-block -rotate-2 bg-[#e8ccca] px-3 py-1 text-xs italic text-[#3a2f28]">{text}</p> : null;
+}
+
 /** 區塊外框；沒有標題時改以區塊名稱供輔助科技辨識。 */
 function Section({ section, className = "", heading = true, children }: {
   section: HomeSectionView;
@@ -68,13 +77,15 @@ function Section({ section, className = "", heading = true, children }: {
   heading?: boolean;
   children: ReactNode;
 }) {
-  const { key, title, description, links } = section;
+  const { key, eyebrow, sticker, title, description, links } = section;
   return (
     <section aria-label={title || HOME_SECTION_LABELS[key]} className={className}>
       <div className="section-shell py-10">
-        {heading && (title || description || links.length > 0) && (
+        {heading && (eyebrow || sticker || title || description || links.length > 0) && (
           <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div className="space-y-2">
+              <Eyebrow text={eyebrow} />
+              <Sticker text={sticker} />
               {title && <h2 className={HEADING}>{title}</h2>}
               {description && <p className="text-base-300">{description}</p>}
             </div>
@@ -88,17 +99,18 @@ function Section({ section, className = "", heading = true, children }: {
 }
 
 function Hero({ section }: { section: HomeSectionView }) {
-  const { eyebrow, title, description, image, imageAlt, links } = section;
+  const { eyebrow, sticker, title, description, image, imageAlt, links } = section;
   return (
     <Section section={section} heading={false} className="bg-base-100">
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[1.2fr_1fr] lg:gap-14" : "lg:min-h-[320px]"}`}>
         <div className="space-y-5">
-          {eyebrow && <p className="text-sm tracking-wide text-base-300">{eyebrow}</p>}
+          <Eyebrow text={eyebrow} />
           {title && <h1 className="text-balance font-display text-3xl font-semibold leading-tight text-primary lg:text-5xl lg:leading-tight">{title}</h1>}
           {description && <p className="max-w-xl whitespace-pre-line text-base-600 lg:text-lg">{description}</p>}
           {links.map((link) => (
             <TextLink key={link.label} {...link} className="inline-flex min-h-11 items-center bg-brand px-6 text-sm font-semibold text-white transition hover:opacity-90" />
           ))}
+          <Sticker text={sticker} />
         </div>
         {image && (
           <div className="relative aspect-[4/3] overflow-hidden bg-[#d9ded5] md:aspect-auto md:h-[320px] lg:h-[420px]">
@@ -159,7 +171,7 @@ function PostGrid({ section, className, showCategory = true }: { section: HomeSe
 }
 
 function About({ section }: { section: HomeSectionView }) {
-  const { title, description, image, imageAlt, links } = section;
+  const { eyebrow, sticker, title, description, image, imageAlt, links } = section;
   return (
     <Section section={section} heading={false} className="bg-base-100">
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[2fr_3fr] md:gap-12" : ""}`}>
@@ -169,6 +181,8 @@ function About({ section }: { section: HomeSectionView }) {
           </div>
         )}
         <div className="space-y-4">
+          <Eyebrow text={eyebrow} />
+          <Sticker text={sticker} />
           {title && <h2 className={HEADING}>{title}</h2>}
           {description && <p className="max-w-2xl whitespace-pre-line text-base-600">{description}</p>}
           {links.length > 0 && (

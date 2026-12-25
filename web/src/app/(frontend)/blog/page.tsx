@@ -34,7 +34,7 @@ async function readFilters(searchParams: BlogPageProps["searchParams"]) {
   const activeCategory = requested
     ? categories.find(({ slug }) => slug === requested) ?? categories.find(({ name }) => name === requested)
     : undefined;
-  return { categories, activeCategory, unknownCategory: Boolean(requested && !activeCategory), activeTag, currentPage };
+  return { activeCategory, unknownCategory: Boolean(requested && !activeCategory), activeTag, currentPage };
 }
 
 /** 以名稱開啟時不轉址，canonical 指向以 slug 組成的網址。 */
@@ -49,9 +49,11 @@ export async function generateMetadata({ searchParams }: BlogPageProps): Promise
 }
 
 export default async function BlogPage({ searchParams }: BlogPageProps) {
-  const { categories, activeCategory, unknownCategory, activeTag, currentPage } = await readFilters(searchParams);
+  const { activeCategory, unknownCategory, activeTag, currentPage } = await readFilters(searchParams);
 
-  const [tagRows, paginatedResult] = await Promise.all([
+  // 篩選與分類數只列有公開文章的分類；以網址開啟空分類仍由上面的完整清單辨認
+  const [listed, tagRows, paginatedResult] = await Promise.all([
+    postsQueries.listActiveCategories({ purpose: "PROFESSIONAL", withPublicPosts: true }),
     postsQueries.listActiveTags({ professionalOnly: true }),
     unknownCategory ? EMPTY_RESULT : postsQueries.listPublishedPostsPaginated({
       page: currentPage,
@@ -62,6 +64,8 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
     }),
   ]);
 
+  // 目前分類沒有公開文章時仍列出，讓人看得出正在篩選什麼；分類數不受影響
+  const chips = activeCategory && !listed.some(({ id }) => id === activeCategory.id) ? [...listed, activeCategory] : listed;
   const tags = Array.from(new Set(tagRows.map((t) => t.name)));
   const settings = await readPublicSettings();
   const filtered = paginatedResult.data.map((post) => toFrontendPost(post, settings));
@@ -88,7 +92,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
                 <div className="text-xs text-base-300 dark:text-base-600">篇文章</div>
               </div>
               <div>
-                <div className="text-2xl font-display text-primary">{categories.length}</div>
+                <div className="text-2xl font-display text-primary">{listed.length}</div>
                 <div className="text-xs text-base-300 dark:text-base-600">分類</div>
               </div>
               <div>
@@ -109,7 +113,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
             <div className="space-y-3">
               <div className="flex flex-wrap gap-2">
                 <FilterChip label="全部分類" href="/blog" active={!activeCategory && !unknownCategory} />
-                {categories.map((category) => (
+                {chips.map((category) => (
                   <FilterChip
                     key={category.id}
                     label={category.name}

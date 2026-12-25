@@ -40,7 +40,9 @@ export async function writeHomepage(tx: Prisma.TransactionClient, { sections, na
     return current;
   }, async () => {
     await lockMediaReferencesShared(tx);
-    await assertReferencedMediaUsable(tx, sections.map((section) => section.image));
+    await assertReferencedMediaUsable(tx, sections.flatMap((section) => [
+      section.image, ...section.coverOverrides.map((cover) => cover.image),
+    ]));
     const data = { homeSections: sections, navItems };
     await tx.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, ...data }, update: data });
     changed = changedFields("homepage", toSnapshot("homepage", before!), { sections, navItems });

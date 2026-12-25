@@ -145,7 +145,7 @@ export const postRepositoryPrisma: PostRepository = {
   async listPublished(params) {
     const posts = await prisma.post.findMany({
       where: {
-        id: params?.ids && { in: params.ids },
+        id: params?.ids || params?.excludeIds ? { in: params.ids, notIn: params.excludeIds } : undefined,
         AND: [
           params?.categoryIds?.length ? { categories: { some: { id: { in: params.categoryIds }, deletedAt: null } } } : {},
           purposeWhere(params?.purpose),
@@ -162,7 +162,8 @@ export const postRepositoryPrisma: PostRepository = {
           : undefined,
       },
       select: postListItemSelect,
-      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+      // 發布時間相同時以識別碼排序，每次順序一致
+      orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
       take: Math.max(1, Math.min(params?.take ?? MAX_LIST_TAKE, MAX_LIST_TAKE)),
     });
     return posts.map(mapPostRecord);

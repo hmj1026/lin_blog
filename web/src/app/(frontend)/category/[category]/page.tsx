@@ -23,9 +23,20 @@ async function findPublicCategory(slug: string) {
   return category && isVisibleCategory(category) ? category : null;
 }
 
+/** 同時屬於生活分類的文章視為生活文章，專業分類頁不列。 */
+function listCategoryPosts(categorySlug: string, purpose: string) {
+  return postsQueries.listPublishedPosts({
+    categorySlug, ...(purpose === "PROFESSIONAL" ? { purpose: "PROFESSIONAL" as const } : {}),
+  });
+}
+
+/** 沒有公開文章的分類頁仍可開啟，但要求搜尋引擎不要收錄。 */
 export async function generateMetadata({ params }: CategoryPageProps) {
-  const category = await findPublicCategory(decodeURIComponent((await params).category));
-  return category ? { title: category.name } : {};
+  const decoded = decodeURIComponent((await params).category);
+  const category = await findPublicCategory(decoded);
+  if (!category) return {};
+  const posts = await listCategoryPosts(decoded, category.purpose);
+  return { title: category.name, ...(posts.length ? {} : { robots: { index: false } }) };
 }
 
 export default async function CategoryPage({ params }: CategoryPageProps) {
@@ -34,9 +45,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const categoryRow = await findPublicCategory(decoded);
   if (!categoryRow) return notFound();
 
-  // 同時屬於生活分類的文章視為生活文章，專業分類頁不列
-  const purpose = categoryRow.purpose === "PROFESSIONAL" ? ({ purpose: "PROFESSIONAL" } as const) : {};
-  const filteredRaw = await postsQueries.listPublishedPosts({ categorySlug: decoded, ...purpose });
+  const filteredRaw = await listCategoryPosts(decoded, categoryRow.purpose);
   const settings = await siteSettingsQueries.getDefault();
   const filtered = filteredRaw.map((post) => toFrontendPost(post, settings));
 

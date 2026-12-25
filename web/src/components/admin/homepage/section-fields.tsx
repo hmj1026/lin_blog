@@ -1,4 +1,5 @@
 import { HOME_SECTION_FIELDS, HOME_SECTION_LABELS, type HomeSection } from "@/modules/site-appearance/client";
+import { CoverOverride } from "./cover-override";
 import { Categories, Featured, type Category, type Post } from "./selection";
 import { SectionImage } from "./section-image";
 
@@ -18,9 +19,20 @@ export function SectionFields({ section, update, categories, posts }: Choices & 
     update({ links: links.map((link, i) => i === index ? { ...link, ...patch } : link) });
   }
 
+  /** 依文章識別碼更新專用封面，排序精選後仍對應同一篇。 */
+  function coverFor(postId: string, title: string) {
+    const current = section.coverOverrides.find((cover) => cover.postId === postId) ?? { image: "", imageAlt: "" };
+    return (
+      <CoverOverride name={title} cover={current} onChange={(cover) => update({
+        coverOverrides: [...section.coverOverrides.filter((item) => item.postId !== postId), { postId, ...cover }],
+      })} />
+    );
+  }
+
   return (
     <>
-      {fields.eyebrow && <label>眉標<input maxLength={60} value={section.eyebrow} onChange={e => update({ eyebrow: e.target.value })} /></label>}
+      <label>眉標<input maxLength={60} value={section.eyebrow} onChange={e => update({ eyebrow: e.target.value })} /></label>
+      {fields.sticker && <label>貼紙文字<input maxLength={40} value={section.sticker} onChange={e => update({ sticker: e.target.value })} /></label>}
       <label>標題<input aria-label={name + "標題"} maxLength={80} value={section.title} onChange={e => update({ title: e.target.value })} /></label>
       {fields.description && <label>描述<textarea rows={3} maxLength={400} value={section.description} onChange={e => update({ description: e.target.value })} /></label>}
       {fields.image && <>
@@ -45,7 +57,13 @@ export function SectionFields({ section, update, categories, posts }: Choices & 
         onChange={e => update({ count: Number(e.target.value) })} /></label>}
       {fields.categories && <Categories categories={categories} purpose={purpose} sortable={section.key === "topics"}
         ids={section.categoryIds} onChange={categoryIds => update({ categoryIds })} />}
-      {fields.posts && <Featured posts={posts} ids={section.postIds} onChange={postIds => update({ postIds })} />}
+      {fields.posts && <Featured posts={posts} ids={section.postIds} extra={coverFor} onChange={postIds => update({
+        postIds, coverOverrides: section.coverOverrides.filter((cover) => postIds.includes(cover.postId)),
+      })} />}
+      {fields.excludeFeatured && (
+        <label><input type="checkbox" checked={section.excludeFeatured}
+          onChange={e => update({ excludeFeatured: e.target.checked })} /> 排除編輯精選</label>
+      )}
     </>
   );
 }
