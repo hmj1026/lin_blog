@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PrismaClient, type Prisma } from "@prisma/client";
 import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
+import { loadDatabaseUrl } from "./helpers/db";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -17,8 +19,12 @@ const published = {
   aboutTitle: PAGE_TITLE, aboutContent: CONTENT, aboutAllowRawHtml: true, aboutShowRawHtmlToc: true,
   aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
 };
-type Settings = typeof published & { showAbout: boolean };
-let original: Settings;
+/** 公開 API 不回傳「關於我」的文字，原始值直接讀資料庫，結束時原樣還原。 */
+const ABOUT_SELECT = {
+  showAbout: true, aboutTitle: true, aboutContent: true, aboutAllowRawHtml: true, aboutShowRawHtmlToc: true,
+  aboutSeoTitle: true, aboutSeoDescription: true, aboutHideTitle: true,
+} as const;
+let original: Prisma.SiteSettingGetPayload<{ select: typeof ABOUT_SELECT }>;
 
 async function ok(response: { ok(): boolean; status(): number; json(): Promise<{ data: unknown }> }, action: string) {
   expect(response.ok(), `${action}失敗：${response.status()}`).toBeTruthy();
@@ -46,22 +52,19 @@ async function previewLayout(page: Page, layout: SiteLayout) {
   expect(response.status()).toBe(303);
 }
 
-test.beforeAll(async ({ browser }) => {
-  const page = await browser.newPage();
-  original = await ok(await page.request.get("http://localhost:3000/api/site-settings"), "讀取設定") as Settings;
-  await page.close();
+test.beforeAll(async () => {
+  const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
+  original = await prisma.siteSetting.upsert({ where: { key: "default" }, create: { key: "default" }, update: {}, select: ABOUT_SELECT });
+  await prisma.$disconnect();
 });
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
   await page.goto("http://localhost:3000/login");
   await discardDraft(page);
-  await putAbout(page, {
-    aboutTitle: original.aboutTitle, aboutContent: original.aboutContent,
-    aboutAllowRawHtml: original.aboutAllowRawHtml, aboutShowRawHtmlToc: original.aboutShowRawHtmlToc,
-    aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
-  });
-  await setShowAbout(page, original.showAbout);
+  const { showAbout, ...about } = original;
+  await putAbout(page, about);
+  await setShowAbout(page, showAbout);
   await page.close();
 });
 
@@ -123,7 +126,7 @@ test("SEO 與隱藏標題區：草稿、預覽、發布，三種版型呈現", a
   }
 });
 
-test("頁面未啟用時回 404，公開 API 不含 SEO 欄位", async ({ page, browser }) => {
+test("頁面未啟用時回 404，公開 API 不含關於我的文字", async ({ page, browser }) => {
   await setShowAbout(page, false);
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const visitor = await context.newPage();
@@ -133,6 +136,8 @@ test("頁面未啟用時回 404，公開 API 不含 SEO 欄位", async ({ page, 
   expect(await response?.text()).not.toContain("E2E 搜尋");
 
   const settings = await ok(await visitor.request.get("/api/site-settings"), "讀取公開設定") as Record<string, unknown>;
-  expect(Object.keys(settings).filter((key) => key.startsWith("aboutSeo"))).toEqual([]);
+  for (const field of ["aboutTitle", "aboutContent", "aboutSeoTitle", "aboutSeoDescription"]) {
+    expect(settings).not.toHaveProperty(field);
+  }
   await context.close();
 });

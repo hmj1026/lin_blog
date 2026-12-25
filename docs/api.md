@@ -209,7 +209,7 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/site-settings` | 取得網站設定；「關於我」未啟用時不含 `aboutSeoTitle`、`aboutSeoDescription` | Public |
+| GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription` | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
 
 `PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?}`。後三欄未帶時保留目前值；SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400，空字串視為未填。

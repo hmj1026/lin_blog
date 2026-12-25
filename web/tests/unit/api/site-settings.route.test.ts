@@ -51,18 +51,16 @@ describe("API: /api/site-settings", () => {
       expect(json.data).toEqual(mockSettings);
     });
 
-    it.each([[false, []], [true, ["aboutSeoDescription", "aboutSeoTitle"]]])(
-      "顯示「關於我」為 %s 時回應的 SEO 欄位為 %j",
-      async (showAbout, expected) => {
-        vi.mocked(siteSettingsQueries.getOrCreateDefault).mockResolvedValue({
-          showAbout, aboutSeoTitle: "搜尋標題", aboutSeoDescription: "搜尋說明",
-        } as never);
+    it.each([false, true])("顯示「關於我」為 %s 時都不回傳關於我的文字", async (showAbout) => {
+      vi.mocked(siteSettingsQueries.getOrCreateDefault).mockResolvedValue({
+        siteName: "My Blog", showAbout,
+        aboutTitle: "標題", aboutContent: "<p>內容</p>", aboutSeoTitle: "搜尋標題", aboutSeoDescription: "搜尋說明",
+      } as never);
 
-        const { data } = await (await GET()).json();
+      const { data } = await (await GET()).json();
 
-        expect(Object.keys(data).filter((key) => key.startsWith("aboutSeo")).sort()).toEqual(expected);
-      },
-    );
+      expect(data).toEqual({ siteName: "My Blog", showAbout });
+    });
   });
 
   describe("PUT", () => {
