@@ -18,6 +18,7 @@ process.env.DATABASE_URL = PLAYWRIGHT_DATABASE_URL;
 // 清空 state；手動 browser.newContext() 不會自動繼承這裡的 project state，
 // 相關 spec 已個別明確處理（見 tasks 1.4-1.6）。
 const AUTHED_SPECS = [
+  "about-refresh.spec.ts",
   "admin-cover-crop.spec.ts",
   "admin-editor-modes.spec.ts",
   "admin-management.spec.ts",
@@ -32,6 +33,8 @@ const AUTHED_SPECS = [
   "content-routing.spec.ts",
   "media-picker.spec.ts",
   "newsletter-admin.spec.ts",
+  "notebook-inner.spec.ts",
+  "settings-locations.spec.ts",
   "upload-content.spec.ts",
 ];
 

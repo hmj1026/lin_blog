@@ -34,6 +34,15 @@ describe("還原變更紀錄（資料庫）", () => {
     await pageDraftUseCases.publish(page, { revision: (await pageDraftUseCases.get(page))!.revision }, "actor");
   }
 
+  it("差異不列出兩邊都是空白（null 與空字串）的欄位", async () => {
+    await siteSettingsUseCases.updateDefault({ featuredTitle: "", latestDesc: "" });
+    await siteSettingsUseCases.updateDefault({ featuredTitle: null, latestDesc: "新說明" });
+
+    const detail = await describeRevision("site-settings", SINGLETON_ID, (await newest("site-settings")).id);
+
+    expect(detail.changes).toEqual([{ label: "最新文章區塊說明", revision: "（空白）", current: "新說明" }]);
+  });
+
   it("首頁還原只放進草稿；發布後再還原「還原前」那一筆即可反悔", async () => {
     const homepage = structuredClone(DEFAULT_HOMEPAGE);
     homepage.sections[0].title = "新標題";
@@ -96,7 +105,7 @@ describe("還原變更紀錄（資料庫）", () => {
     await restoreNewest("homepage");
     await publish("homepage");
     const { sections } = await siteAppearanceUseCases.getHomepage();
-    expect(sections.map(({ key }) => key)).toEqual(["life", "about", "latest", "featured", "topics", "hero"]);
+    expect(sections.map(({ key }) => key)).toEqual(["life", "about", "cases", "latest", "featured", "topics", "hero"]);
   });
 
   it("站點設定、關於我與合作邀約各自還原，互不影響", async () => {

@@ -56,6 +56,7 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
         permission: "posts:write",
         activePaths: ["/admin/posts", "/admin/import-export", "/admin/analytics"],
       },
+      { href: "/admin/cases", label: "實戰案例", permission: "posts:write" },
       { href: TAXONOMY_PLACEHOLDER, label: "分類與標籤", permission: TAXONOMY_PLACEHOLDER },
       { href: "/admin/media", label: "媒體庫", permission: "uploads:write" },
       { href: "/admin/about", label: "關於我", permission: PAGE_DRAFT_PERMISSIONS, statusKey: "about" },

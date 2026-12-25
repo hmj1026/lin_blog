@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AdminPostForm } from "@/components/admin/post-form";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { SiteSettingsForm } from "@/components/admin/site-settings-form";
+import { ClassicCopyForm } from "@/components/admin/classic-copy-form";
 import { RawHtmlField } from "@/components/admin/post-form/raw-html-field";
 import { TiptapEditor } from "@/components/admin/tiptap-editor";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
@@ -117,7 +118,6 @@ describe("站點設定的圖片欄位", () => {
   it.each([
     ["作者與品牌", "作者頭像", "authorAvatar"],
     ["作者與品牌", "品牌標誌", "brandLogo"],
-    ["Hero 區塊", "Hero 圖片", "heroImage"],
   ])("%s分頁的%s選用後儲存", async (tab, label, key) => {
     renderAllowed(<SiteSettingsForm initialSettings={settings} canUpload />);
     await userEvent.click(screen.getByRole("button", { name: tab }));
@@ -127,6 +127,18 @@ describe("站點設定的圖片欄位", () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/site-settings", expect.anything()));
     expect(sentBody("/api/site-settings")).toEqual({ [key]: "/api/files/a" });
+  });
+});
+
+describe("經典版文案的圖片欄位", () => {
+  it("Hero 圖片選用後儲存", async () => {
+    renderAllowed(<ClassicCopyForm active initialSettings={{ heroImage: null } as never} />);
+
+    await pick("Hero 圖片");
+    await userEvent.click(screen.getByRole("button", { name: "儲存經典版文案" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/site-settings", expect.anything()));
+    expect(sentBody("/api/site-settings")).toEqual({ heroImage: "/api/files/a" });
   });
 });
 

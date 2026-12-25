@@ -1,21 +1,22 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorialFooter } from "@/components/layouts/editorial/footer";
+import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { siteSettingsQueries } from "@/lib/server-queries";
+import { HOMEPAGE_LAYOUTS } from "@/modules/site-appearance/domain";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
 vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: ({ placement }: { placement?: string }) => <form aria-label="訂閱" data-placement={placement} /> }));
-vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getDefault: vi.fn() } }));
+vi.mock("@/lib/server-queries", () => ({ postsQueries: {}, siteSettingsQueries: { getDefault: vi.fn() } }));
 
-/** 以指定設定與路徑顯示頁尾。 */
-async function renderFooter(settings: object | null, pathname = "/") {
-  navigation.pathname = pathname;
-  vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
-  return render(await EditorialFooter());
-}
+describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
+  /** 以指定設定與路徑顯示頁尾。 */
+  async function renderFooter(settings: object | null, pathname = "/") {
+    navigation.pathname = pathname;
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
+    return render(await LAYOUT_COMPONENTS[layout].Footer({}));
+  }
 
-describe("編輯風頁尾", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("顯示標語、聯絡信箱、社群與版權", async () => {
@@ -37,8 +38,14 @@ describe("編輯風頁尾", () => {
     expect(container.querySelector("#footer-contact")).toBeInTheDocument();
   });
 
-  it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 顯示訂閱表單", async (pathname) => {
+  // 筆記風的頁尾不放訂閱表單，只在文章與案例內頁提供
+  it.each(["/", "/blog", "/cases", "/category/life", "/search"])("%s 依版型顯示一個或不顯示訂閱表單", async (pathname) => {
     await renderFooter(null, pathname);
+    if (layout === "NOTEBOOK") {
+      expect(screen.queryByRole("form", { name: "訂閱" })).toBeNull();
+      return;
+    }
+    // getByRole 只在恰好一個表單時成功
     expect(screen.getByRole("form", { name: "訂閱" })).toHaveAttribute("data-placement", "FOOTER");
   });
 
@@ -49,6 +56,6 @@ describe("編輯風頁尾", () => {
 
   it("讀取失敗時拋錯，不以預設內容呈現", async () => {
     vi.mocked(siteSettingsQueries.getDefault).mockRejectedValue(new Error("db down"));
-    await expect(EditorialFooter()).rejects.toThrow("db down");
+    await expect(LAYOUT_COMPONENTS[layout].Footer({})).rejects.toThrow("db down");
   });
 });

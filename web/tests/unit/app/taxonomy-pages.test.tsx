@@ -9,6 +9,8 @@ import TagPage, {
   generateStaticParams as tagParams,
 } from "@/app/(frontend)/tag/[tag]/page";
 
+import { postsQueries } from "@/lib/server-queries";
+
 const mocks = vi.hoisted(() => ({ getSettings: vi.fn() }));
 
 vi.mock("@/lib/server-queries", () => ({
@@ -49,6 +51,19 @@ describe("分類與標籤頁的名稱", () => {
 
   beforeEach(() => {
     mocks.getSettings.mockReset();
+  });
+
+  beforeEach(() => {
+    vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([{
+      slug: "a", title: "文章", categories: [], tags: [], publishedAt: new Date(), createdAt: new Date(),
+    }] as never);
+  });
+
+  it("沒有公開文章的分類頁仍可開啟，但要求搜尋引擎不要收錄", async () => {
+    vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([]);
+    expect(await categoryMetadata(category)).toEqual({ title: "科技趨勢", robots: { index: false } });
+    render(await CategoryPage(category));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("科技趨勢");
   });
 
   it.each([

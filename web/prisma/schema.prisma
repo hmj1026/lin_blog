@@ -150,6 +150,15 @@ model Post {
   seoTitle       String?
   seoDescription String?
   ogImage        String?
+  // 實戰案例欄位；切換回文章時保留，公開頁只在類型為案例時讀取
+  industry       Industry?      @relation(fields: [industryId], references: [id], onDelete: Restrict)
+  industryId     String?
+  /// 成果指標陣列，含不公開的內容與來源備註；公開讀取一律經過濾
+  metrics        Json           @default("[]")
+  brandName      String?
+  brandPublic    Boolean        @default(false)
+  /// 排程時間到了卻不符發布條件的原因；儲存文章後清除
+  publishBlockedReason String?
   author         User?          @relation(fields: [authorId], references: [id])
   authorId       String?
   categories     Category[]     @relation("PostCategories")
@@ -163,6 +172,22 @@ model Post {
   @@index([status, publishedAt])
   @@index([authorId])
   @@index([deletedAt])
+  @@index([industryId])
+}
+
+// 實戰案例的產業。軟刪除或停用後，既有案例仍保留關聯
+model Industry {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  sortOrder Int       @default(0)
+  enabled   Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  posts     Post[]
+
+  @@index([deletedAt, sortOrder])
 }
 
 // 文章版本歷史
@@ -229,6 +254,8 @@ model SiteAppearance {
 model SiteSetting {
   key               String   @id
   showBlogLink      Boolean  @default(true)
+  // 關閉後案例列表與內頁回應 404
+  showCases         Boolean  @default(true)
   // 站點基本資訊
   siteName          String?
   authorName        String?
@@ -295,6 +322,9 @@ model SiteSetting {
   aboutContent        String?
   aboutAllowRawHtml   Boolean  @default(false)
   aboutShowRawHtmlToc Boolean  @default(false)
+  aboutSeoTitle       String?
+  aboutSeoDescription String?
+  aboutHideTitle      Boolean  @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }

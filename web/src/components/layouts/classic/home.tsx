@@ -4,6 +4,7 @@ import { PostCard } from "@/components/post-card";
 import { SectionHeader } from "@/components/section-header";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { Badge } from "@/components/ui/badge";
+import { CLASSIC_COPY_DEFAULTS, CLASSIC_HERO_IMAGE } from "@/lib/frontend/classic-copy";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { publicCategoryPath } from "@/lib/utils/url";
@@ -21,19 +22,19 @@ export async function ClassicHome() {
   const featuredPosts = featuredRaw.map((post) => toFrontendPost(post, settings));
   const latestPosts = latestRaw.map((post) => toFrontendPost(post, settings));
 
-  // 動態值（使用資料庫設定或預設值）
-  const heroBadge = settings.heroBadge ?? "Client-First Blog · 社群驅動";
-  const heroTitle = settings.heroTitle ?? "打造以「社群參與」為核心的內容體驗";
-  const heroSubtitle = settings.heroSubtitle ?? "每篇文章都經過設計、敘事與互動的精修，讓讀者不只點擊，更願意分享、回訪與共創。在這裡，你會找到實戰框架、版型拆解與可直接複製的腳本。";
-  const heroImage = settings.heroImage ?? "/images/hero-community.svg";
+  // 未設定或清空（空字串）都顯示預設內容；後台表單以同一份預設值呈現
+  const heroBadge = settings.heroBadge || CLASSIC_COPY_DEFAULTS.heroBadge;
+  const heroTitle = settings.heroTitle || CLASSIC_COPY_DEFAULTS.heroTitle;
+  const heroSubtitle = settings.heroSubtitle || CLASSIC_COPY_DEFAULTS.heroSubtitle;
+  const heroImage = settings.heroImage || CLASSIC_HERO_IMAGE;
 
   // 區塊標題（從 settings 讀取）
-  const featuredTitle = settings.featuredTitle ?? "熱門精選：近期最受討論的文章";
-  const featuredDesc = settings.featuredDesc ?? "從設計到營運的實戰拆解，帶你快速套用到自己的內容與社群場景。";
-  const categoriesTitle = settings.categoriesTitle ?? "三大主題，讓內容與社群形成循環";
-  const categoriesDesc = settings.categoriesDesc ?? "從策略到設計、從社群到執行，這些分類幫助你快速找到需要的工具與視角。";
-  const latestTitle = settings.latestTitle ?? "最新文章";
-  const latestDesc = settings.latestDesc ?? "每篇都附上可落地的步驟、檢查清單與案例，直接帶回你的團隊。";
+  const featuredTitle = settings.featuredTitle || CLASSIC_COPY_DEFAULTS.featuredTitle;
+  const featuredDesc = settings.featuredDesc || CLASSIC_COPY_DEFAULTS.featuredDesc;
+  const categoriesTitle = settings.categoriesTitle || CLASSIC_COPY_DEFAULTS.categoriesTitle;
+  const categoriesDesc = settings.categoriesDesc || CLASSIC_COPY_DEFAULTS.categoriesDesc;
+  const latestTitle = settings.latestTitle || CLASSIC_COPY_DEFAULTS.latestTitle;
+  const latestDesc = settings.latestDesc || CLASSIC_COPY_DEFAULTS.latestDesc;
 
   return (
     <div className="space-y-20">

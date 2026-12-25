@@ -54,7 +54,10 @@ describe("變更紀錄（資料庫）", () => {
     expect(settings[0].snapshot).toMatchObject({ siteName: null });
     expect(Object.keys(settings[0].snapshot)).not.toEqual(expect.arrayContaining(["newsletterEmailEnabled"]));
     expect(settings[0].snapshot).not.toHaveProperty("aboutContent");
-    expect((await snapshots("about"))[0].snapshot).toEqual({ aboutTitle: null, aboutContent: null, aboutAllowRawHtml: false, aboutShowRawHtmlToc: false });
+    expect((await snapshots("about"))[0].snapshot).toEqual({
+      aboutTitle: null, aboutContent: null, aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
+      aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
+    });
   });
 
   it("合作邀約、分類與標籤的編輯都保留舊內容", async () => {
@@ -281,7 +284,7 @@ describe("文章版本（資料庫）", () => {
     await postsUseCases.updatePostWithVersion(id, { ...base, slug: "new-slug", title: "新標題", status: "DRAFT", categoryIds: [], tagIds: [] });
     await postsUseCases.removeCategory(removed.id);
     expect((await latest(id)).snapshot).toMatchObject({ slug: "post", featured: true, seoTitle: "舊 SEO" });
-    expect(await postsUseCases.restorePostVersion(id, (await latest(id)).id)).toEqual({ ok: true, skippedCategories: ["removed"], skippedTags: [] });
+    expect(await postsUseCases.restorePostVersion(id, (await latest(id)).id)).toEqual({ ok: true, skippedCategories: ["removed"], skippedTags: [], warnings: [] });
     const post = await postsUseCases.getPostById(id);
     expect(post).toMatchObject({
       title: "舊標題", coverImage: "/images/old.png", readingTime: "3 分鐘", featured: true, seoTitle: "舊 SEO",

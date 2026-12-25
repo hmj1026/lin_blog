@@ -11,6 +11,7 @@ import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cro
 import { uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker, type PickedImage } from "@/components/admin/media-picker";
 import { PickedImagePanel } from "@/components/admin/picked-image-panel";
+import { useCanUpload } from "@/components/admin/upload-permission";
 import {
   Bold,
   Italic,
@@ -29,6 +30,7 @@ import {
   ImagePlus,
   Code,
 } from "lucide-react";
+import { requestErrorMessage } from "@/lib/api-client";
 
 type Props = {
   value: string;
@@ -65,6 +67,7 @@ function ToolbarButton({ icon, label, onClick, disabled, active }: ToolbarButton
 }
 
 export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Props) {
+  const canUpload = useCanUpload();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [mode, setMode] = useState<"visual" | "html">("visual");
@@ -299,24 +302,28 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
         />
 
         {/* 圖片 */}
-        <ToolbarButton
-          icon={<ImagePlus className="h-4 w-4" />}
-          label={uploading ? "上傳中..." : "插入圖片"}
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading || mode === "html"}
-        />
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            handleFileSelect(file);
-            e.target.value = "";
-          }}
-        />
+        {canUpload && (
+          <>
+            <ToolbarButton
+              icon={<ImagePlus className="h-4 w-4" />}
+              label={uploading ? "上傳中..." : "插入圖片"}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || mode === "html"}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                handleFileSelect(file);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
         <MediaPicker label="內文圖片" disabled={mode === "html"} onSelect={setPicked} />
       </div>
 
@@ -355,7 +362,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             cleanupSelectedImage();
           } catch (error) {
             setCropOpen(false);
-            setUploadError(error instanceof Error ? error.message : "圖片裁切上傳失敗");
+            setUploadError(requestErrorMessage(error, "圖片裁切上傳失敗"));
           } finally {
             setUploading(false);
           }

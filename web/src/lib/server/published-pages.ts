@@ -13,7 +13,7 @@ export const getPublishedPages = cache(async (): Promise<Record<NavItemKey, bool
   return {
     blog: settings?.showBlogLink ?? true,
     about: settings?.showAbout ?? false,
-    cases: cases.pagination.total > 0,
+    cases: (settings?.showCases ?? true) && cases.pagination.total > 0,
     collaboration: collaboration.published,
     contact: settings?.showContact ?? false,
   };

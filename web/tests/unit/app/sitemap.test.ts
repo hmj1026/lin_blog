@@ -7,6 +7,7 @@ import sitemap, { dynamic } from "@/app/sitemap";
 // 收錄查詢回傳的已發佈文章，DB 失敗時安全回退並記錄穩定事件碼（不洩漏原始錯誤）。
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: { listPublishedForSitemap: vi.fn(), listPublishedPosts: vi.fn(async () => []) },
+  siteSettingsQueries: { getDefault: vi.fn(async () => null) },
 }));
 
 vi.mock("@/env.public", () => ({

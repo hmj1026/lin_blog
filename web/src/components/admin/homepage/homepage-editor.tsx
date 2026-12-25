@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import {
-  HOMEPAGE_LAYOUTS, HOME_SECTION_FIELDS, HOME_SECTION_LABELS, NAV_ITEM_PATHS, SITE_LAYOUT_REGISTRY,
+  fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_LABELS, NAV_ITEM_PATHS, SITE_LAYOUT_REGISTRY,
   type Homepage, type HomeSection, type NavItemSetting, type SiteLayout,
 } from "@/modules/site-appearance/client";
 import { DraftPreview } from "../draft-preview";
@@ -15,8 +14,7 @@ import { SectionFields, type Choices } from "./section-fields";
 
 /** 只靠文字與圖片的區塊，全部留空時前台不顯示。 */
 function isBlank({ key, eyebrow, title, description, image }: HomeSection) {
-  return (key === "hero" || key === "about")
-    && !((HOME_SECTION_FIELDS[key].eyebrow && eyebrow) || title || description || image);
+  return (key === "hero" || key === "about") && !(eyebrow || title || description || image);
 }
 
 /** 首頁區塊與導覽的草稿；停止編輯後自動儲存，發布後才公開。 */
@@ -27,12 +25,14 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
   canPublish: boolean;
   previewLayout?: SiteLayout;
 }) {
-  const [sections, setSections] = useState((draft?.content ?? initial).sections);
+  const [sections, setSections] = useState(() => fillAddedFields(draft?.content ?? initial).sections);
   const [navItems, setNavItems] = useState((draft?.content ?? initial).navItems);
-  // 略過全空的連結列，保留管理者刻意清空的文案
+  // 略過全空的連結列與沒有圖片的專用封面，保留管理者刻意清空的文案
   const content = {
     sections: sections.map((section) => ({
-      ...section, links: section.links.filter((link) => link.label.trim() || link.href.trim()),
+      ...section,
+      links: section.links.filter((link) => link.label.trim() || link.href.trim()),
+      coverOverrides: section.coverOverrides.filter((cover) => cover.image),
     })),
     navItems,
   };
@@ -85,7 +85,9 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
                   {!item.label.trim() && <span role="alert" className="text-danger">導覽名稱必填</span>}
                 </label>
                 {item.key === "blog" || item.key === "about"
-                  ? <p>由<Link href="/admin/settings" className="underline">站點設定</Link>控制</p>
+                  ? canPublish
+                    ? <p>由上方的<a href="#navigation-switches" className="underline">導覽開關</a>控制</p>
+                    : <p>由管理者在「導覽開關」控制</p>
                   : <label><input type="checkbox" aria-label={"顯示" + path} checked={item.enabled}
                       onChange={(e) => update({ enabled: e.target.checked })} /> 顯示（頁面未發布時不會顯示）</label>}
                 <MoveButtons name={item.label || path} items={navItems} index={index} onChange={setNavItems} />

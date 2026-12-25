@@ -1,5 +1,6 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 後台所有頁面；新增頁面時一併加入，讓共用外觀與手機版檢查涵蓋它。 */
@@ -7,6 +8,9 @@ const ADMIN_PAGES = [
   "/admin",
   "/admin/posts",
   "/admin/posts/new",
+  "/admin/cases",
+  "/admin/cases/new",
+  "/admin/cases/industries",
   "/admin/analytics/posts",
   "/admin/import-export",
   "/admin/categories",
@@ -139,8 +143,7 @@ test("只開啟編輯頁而未修改時，離開不會詢問", async ({ page }) 
 test("對話框可用 Esc 關閉並還原焦點", async ({ page }) => {
   await gotoSettled(page, "/admin/roles");
   const trigger = page.getByRole("button", { name: "刪除" }).first();
-  await trigger.focus();
-  await page.keyboard.press("Enter");
+  await pressWhenHydrated(trigger, "Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();

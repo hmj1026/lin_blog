@@ -46,6 +46,16 @@ describe("markdown-archive", () => {
     expect(parsed.tags).toEqual(["a"]);
   });
 
+  it("產業與品牌名稱為 null 時仍寫出，沒有這些欄位的舊檔維持未指定", () => {
+    const parsed = parseMarkdown(serializePostToMarkdown({ ...sample, industry: null, brandName: null }));
+
+    expect(parsed.industry).toBeNull();
+    expect(parsed.brandName).toBeNull();
+    const legacy = parseMarkdown(serializePostToMarkdown(sample));
+    expect(legacy.industry).toBeUndefined();
+    expect(legacy.brandName).toBeUndefined();
+  });
+
   it("keeps the raw flags as real booleans (not strings) so strict import validation accepts them", () => {
     const parsed = parseMarkdown(serializePostToMarkdown({ ...sample, allowRawHtml: false, showRawHtmlToc: false }));
     expect(parsed.allowRawHtml).toBe(false);

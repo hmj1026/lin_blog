@@ -126,7 +126,11 @@ describe("首頁區塊換圖時的替代文字", () => {
     return initial;
   };
   const renderHero = () => {
-    render(<HomepageEditor initial={sections()} draft={null} publicRevision={1} canPublish categories={[]} posts={[]} />);
+    render(
+      <UploadPermissionProvider canUpload>
+        <HomepageEditor initial={sections()} draft={null} publicRevision={1} canPublish categories={[]} posts={[]} />
+      </UploadPermissionProvider>,
+    );
     return within(screen.getByRole("region", { name: "主視覺" }));
   };
 

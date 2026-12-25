@@ -48,6 +48,11 @@ export function handleApiError(error: unknown) {
     logger.warn("API Validation Error", { issues: error.issues });
     return jsonError(message, 400);
   }
+  // 這類錯誤的訊息會印出整份寫入資料，其中可能有尚未公開的內容
+  if (error instanceof Error && error.name === "PrismaClientValidationError") {
+    logger.error("API Error", { code: error.name });
+    return jsonError("系統發生錯誤，請稍後再試", 500);
+  }
   if (error instanceof Error) {
     // 非受控例外：完整細節僅記錄於伺服器端，client 只收到泛化訊息
     logger.error("API Error", { message: error.message, stack: error.stack });

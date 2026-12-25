@@ -11,17 +11,22 @@ import { Field } from "@/components/admin/post-form/field";
 import { ContentEditorField } from "@/components/admin/post-form/content-editor-field";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import type { SitePageRecord } from "@/modules/site-pages";
+import { AboutSeoFields, type AboutSeo } from "./about-seo-fields";
 import { DraftPreview } from "./draft-preview";
 import { DraftToolbar } from "./draft-toolbar";
 import { useAuthoringContent } from "./use-authoring-content";
 import { useDraft, type DraftState } from "./use-draft";
 import { useStripSaveConfirmation } from "./use-strip-save-confirmation";
+import { requestErrorMessage } from "@/lib/api-client";
 
 type AboutContent = {
   aboutTitle: string | null;
   aboutContent: string | null;
   aboutAllowRawHtml: boolean;
   aboutShowRawHtmlToc: boolean;
+  aboutSeoTitle: string | null;
+  aboutSeoDescription: string | null;
+  aboutHideTitle: boolean;
 };
 
 const inputClass = "w-full admin-input";
@@ -33,8 +38,14 @@ export function AboutEditorForm({ initial, draft, publicRevision, canPublish }: 
   publicRevision: number;
   canPublish: boolean;
 }) {
-  const start = draft?.content ?? initial;
+  // 較早儲存的草稿沒有 SEO 欄位，以目前公開的值補上
+  const start = { ...initial, ...draft?.content };
   const [title, setTitle] = useState(start.aboutTitle ?? "");
+  const [seo, setSeo] = useState<AboutSeo>({
+    seoTitle: start.aboutSeoTitle ?? "",
+    seoDescription: start.aboutSeoDescription ?? "",
+    hideTitle: start.aboutHideTitle,
+  });
   const [showRawHtmlToc, setShowRawHtmlToc] = useState(start.aboutShowRawHtmlToc);
   const editor = useAuthoringContent(start.aboutContent ?? "", start.aboutAllowRawHtml);
   const state = useDraft({
@@ -44,6 +55,9 @@ export function AboutEditorForm({ initial, draft, publicRevision, canPublish }: 
       aboutContent: editor.content,
       aboutAllowRawHtml: editor.allowRawHtml,
       aboutShowRawHtmlToc: showRawHtmlToc,
+      aboutSeoTitle: seo.seoTitle.trim() || null,
+      aboutSeoDescription: seo.seoDescription.trim() || null,
+      aboutHideTitle: seo.hideTitle,
     },
     draft,
     publicRevision,
@@ -66,6 +80,7 @@ export function AboutEditorForm({ initial, draft, publicRevision, canPublish }: 
             <input id="about-title" className={inputClass} value={title} maxLength={200}
               onChange={(e) => setTitle(e.target.value)} placeholder="關於我" />
           </Field>
+          <AboutSeoFields value={seo} onChange={setSeo} />
           <ContentEditorField
             authoringMode={editor.authoringMode}
             onModeChange={editor.switchMode}
@@ -150,7 +165,7 @@ export function SitePageEditor({ initial }: { page: "collaboration"; initial: Si
       setFeedback({ tone: "success", message: "已儲存" });
       router.refresh();
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "儲存失敗") });
     } finally {
       setSaving(false);
     }

@@ -8,9 +8,11 @@ type ActionBarProps = {
   showPreviewButton: boolean;
   onPreviewClick: () => void;
   message: string | null;
+  error?: string | null;
   saving: boolean;
   onSubmit: () => void;
   onBackClick?: () => void;
+  listPath?: string;
 };
 
 /**
@@ -22,9 +24,11 @@ export function ActionBar({
   showPreviewButton,
   onPreviewClick,
   message,
+  error,
   saving,
   onSubmit,
   onBackClick,
+  listPath = "/admin/posts",
 }: ActionBarProps) {
   return (
     <div
@@ -40,16 +44,14 @@ export function ActionBar({
         )}
       </div>
       <div className="flex items-center gap-3">
-        <div
-          data-testid="post-form-status"
-          role="status"
-          aria-live="polite"
-          className="text-sm text-base-300"
-        >
-          {message}
+        <div data-testid="post-form-status" className="text-sm">
+          <div role="status" aria-live="polite" className="text-base-300">
+            {message}
+          </div>
+          {error ? <div role="alert" className="text-danger">{error}</div> : null}
         </div>
         <Link
-          href="/admin/posts"
+          href={listPath as never}
           className="text-sm font-semibold text-accent-600"
           onClick={onBackClick ? (event) => { event.preventDefault(); onBackClick(); } : undefined}
         >

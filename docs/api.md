@@ -45,6 +45,43 @@
 
 文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
 
+### 實戰案例欄位
+
+新增與更新文章接受下列欄位；更新時省略代表保留原值：
+
+| 欄位 | 說明 |
+|------|------|
+| `industryId` | 產業識別碼或 `null`；新選的產業須啟用中且未刪除 |
+| `metrics` | 最多六筆 `{name,value,period,basis,sourceNote,public}`；`public` 預設 `false`，長度上限依序為 30、20、40、120、300 字 |
+| `brandName`、`brandPublic` | 品牌名稱（80 字內）與是否公開，預設不公開 |
+
+- 發布與排程的案例須有產業、標題不含「【範例】」，公開指標須填寫名稱、數值、期間與口徑；不符回 400。匯入與版本還原套用同一規則。
+- `POST /api/posts/batch` 的 `publish` 逐篇檢查，不符者在 `results` 回 `{ok:false,error:"blocked",reason}`。
+- 排程時間到了仍不符者維持排程中，原因記在文章上，不影響其他文章。
+- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，與已公開的 `brandName`），文章為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
+- 匯出入以 `industry`（產業代稱）、`metrics`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入時產業代稱等於該篇目前的產業（含已刪除）就沿用；其他情況產業不存在或已刪除時該篇回報錯誤，不自動建立。
+- 覆寫匯入不會把目前不公開的品牌名稱或指標改為公開：該項維持不公開，列在回應的 `notices`。新建案例照匯出檔保留公開狀態。`notices` 另列出內容含未公開品牌名稱的篇目（不阻擋）。
+- `POST /api/posts/batch` 發布成功但內容含未公開品牌名稱時，該筆結果帶 `warning`。
+- 版本 `snapshot` 另含 `industry`、`metrics`、`brandName`、`brandPublic`；較早的版本沒有，還原時保留目前值。還原只能維持或收緊公開狀態：品牌名稱僅在目前也公開且名稱相同時公開，指標僅在目前有名稱、數值、期間、口徑相同的公開指標時公開。還原回應的 `warnings` 列出內容含未公開品牌名稱等提醒。
+- 匯入的代稱屬於某篇改名過的案例時，新建的內容以「目前全部不公開」處理，原案例不受影響。
+- 目前指標有無法讀取的項目時，版本還原與覆寫匯入不寫入 `metrics`，並回提醒。
+- 匯出、版本詳情與有 `posts:write` 權限的單篇讀取回應 `Cache-Control: private, no-store`。
+- 已發布且沒有產業的案例儲存時須選產業；產業問題的 400 回應帶 `code: "CASE_INDUSTRY_REQUIRED"`。只有原本就是已發布案例可沿用已刪除的產業。
+- 更新產業時省略 `enabled` 不改變啟用狀態。
+
+### 案例產業 Industries
+
+回應一律 `Cache-Control: private, no-store`；修改型方法需同源，成功後清除公開快取並寫入稽核紀錄。
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/admin/industries` | 全部產業（含已刪除）與各自的案例數 | `settings:manage` |
+| POST | `/api/admin/industries` | 新增 `{name,slug,enabled}`；代稱重複（含已刪除）回 409 | `settings:manage` |
+| PUT | `/api/admin/industries` | 依 `{ids}` 排序 | `settings:manage` |
+| PUT | `/api/admin/industries/[id]` | 改名、改代稱、啟停 | `settings:manage` |
+| DELETE | `/api/admin/industries/[id]` | 軟刪除，案例保留關聯 | `settings:manage` |
+| PATCH | `/api/admin/industries/[id]` | `{restore:true}` 還原 | `settings:manage` |
+
 ---
 
 ## 分類 Categories
@@ -55,7 +92,9 @@
 | POST | `/api/categories` | 新增分類 | `categories:manage` |
 | PUT | `/api/categories/[id]` | 更新分類 | `categories:manage` |
 | PATCH | `/api/categories/[id]` | 復原、合併或撤銷合併，見下方說明 | `categories:manage` |
-| DELETE | `/api/categories/[id]` | 刪除分類（可復原） | `categories:manage` |
+| DELETE | `/api/categories/[id]` | 刪除分類（可復原）；不存在回 404 | `categories:manage` |
+
+分類與標籤的 `POST`、`PUT` 代稱重複（含垃圾桶中的項目）回 409；占用者在垃圾桶時訊息會指明。
 
 ---
 
@@ -67,7 +106,7 @@
 | POST | `/api/tags` | 新增標籤 | `tags:manage` |
 | PUT | `/api/tags/[id]` | 更新標籤 | `tags:manage` |
 | PATCH | `/api/tags/[id]` | 復原、合併或撤銷合併，見下方說明 | `tags:manage` |
-| DELETE | `/api/tags/[id]` | 刪除標籤（可復原） | `tags:manage` |
+| DELETE | `/api/tags/[id]` | 刪除標籤（可復原）；不存在回 404 | `tags:manage` |
 
 分類與標籤的 `PATCH` 依 body 決定動作：
 
@@ -86,7 +125,7 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
-| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415。需同源 | `uploads:write` |
+| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415；非 `multipart/form-data` 回 400。需同源 | `uploads:write` |
 | GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；`view=metadata` 只回檔案資料、不查引用。已刪除回 404 | `uploads:write` |
 | PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
@@ -112,8 +151,8 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/roles` | 取得角色列表 | `roles:manage` |
-| POST | `/api/roles` | 新增角色 | `roles:manage` |
-| PUT | `/api/roles/[id]` | 更新角色 | `roles:manage` |
+| POST | `/api/roles` | 新增角色；代稱重複（含已刪除的角色）回 409 | `roles:manage` |
+| PUT | `/api/roles/[id]` | 更新角色；代稱重複同上 | `roles:manage` |
 | PATCH | `/api/roles/[id]` | 復原已刪除的角色，權限與刪除前相同。需同源 | `roles:manage` |
 | DELETE | `/api/roles/[id]` | 刪除角色（可復原） | `roles:manage` |
 
@@ -133,6 +172,7 @@
 | `site-settings`、`collaboration` | `default` | `settings:manage` |
 | `category` | 分類 ID | `categories:manage` |
 | `tag` | 標籤 ID | `tags:manage` |
+| `industry` | 產業 ID | `settings:manage` |
 | `role` | 角色 ID | `roles:manage` |
 | `user` | 使用者 ID | `users:manage` |
 
@@ -163,6 +203,7 @@
 - 400：內容未通過發布驗證，或「關於我」草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
+- 首頁的精選案例區塊（`key: "cases"`）以 `caseId` 指定一筆案例，空字串代表未指定；改選時只接受已公開且標題不含「【範例】」的案例，否則回 400。
 
 ---
 
@@ -170,8 +211,14 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/site-settings` | 取得網站設定 | Public |
+| GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription` | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
+
+`PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定、外觀與首頁的導覽開關（`showBlogLink`、`showAbout`、`showCases`）與經典版專用文案。欄位名稱與公開回應不因編輯位置搬移而改變；`communityTitle`、`communityDesc` 與統計欄位仍可由 API 讀寫，但前台沒有使用，後台不提供編輯。經典版文案的空字串與未設定相同，前台顯示預設內容。
+
+`PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?}`。後三欄未帶時保留目前值；SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400，空字串視為未填。
+
+`showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
 
 ---
 
@@ -181,6 +228,16 @@
 |------|------|------|------|
 | POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章） | Public |
 | GET | `/api/analytics/stats` | 取得統計數據 | `analytics:view` |
+
+---
+
+## 活動紀錄（後台）
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| POST | `/api/admin/audit/export` | JSON body `{from?,to?,actor?,resource?}`，條件與活動紀錄頁相同（日期為台北時間 `YYYY-MM-DD`，文字各 100 字內，空字串視為未指定）。串流 CSV：時間、Actor、Action、Resource 類型、Resource ID、安全摘要；只含 365 天內、匯出當下以前的紀錄。先寫入 `audit.exported`（日期條件、筆數，以及 `filterActor`、`filterResource` 是否使用的布林值；不記 Actor 與 Resource 的文字），失敗時回 500 且不輸出；不認得的欄位或值回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `audit:view` 與 `exports:download` |
+
+回應一律 `private, no-store`。沒有修改或刪除活動紀錄的端點。
 
 ---
 

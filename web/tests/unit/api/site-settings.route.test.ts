@@ -50,6 +50,17 @@ describe("API: /api/site-settings", () => {
       expect(response.status).toBe(200);
       expect(json.data).toEqual(mockSettings);
     });
+
+    it.each([false, true])("顯示「關於我」為 %s 時都不回傳關於我的文字", async (showAbout) => {
+      vi.mocked(siteSettingsQueries.getOrCreateDefault).mockResolvedValue({
+        siteName: "My Blog", showAbout,
+        aboutTitle: "標題", aboutContent: "<p>內容</p>", aboutSeoTitle: "搜尋標題", aboutSeoDescription: "搜尋說明",
+      } as never);
+
+      const { data } = await (await GET()).json();
+
+      expect(data).toEqual({ siteName: "My Blog", showAbout });
+    });
   });
 
   describe("PUT", () => {

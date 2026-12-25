@@ -49,6 +49,7 @@ export default async function globalSetup(config: FullConfig) {
         // 先在暖機 context 造訪吸收
         "/admin/roles",
         "/admin/settings",
+        "/admin/appearance",
         "/admin/about",
       ];
       for (const route of hotAdminRoutes) {

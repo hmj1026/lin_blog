@@ -4,6 +4,7 @@ import { mediaUseCases } from "@/modules/media";
 import { mediaQueries } from "@/lib/server-queries";
 import { toUploadListItemDto } from "@/modules/media/presentation/dto";
 import { env } from "@/env";
+import { logger } from "@/lib/logger";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { isAcceptedUploadType, normalizeMimeType } from "@/lib/media/file-type";
 
@@ -42,7 +43,11 @@ export async function POST(request: Request) {
   const denied = await requireAdminMutation(request, "uploads:write");
   if (denied) return denied;
 
-  const formData = await request.formData();
+  const formData = await request.formData().catch((error: unknown) => {
+    logger.warn("uploads.form_data_failed", { error });
+    return null;
+  });
+  if (!formData) return jsonError("請以 multipart/form-data 上傳檔案", 400);
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return jsonError("缺少檔案", 400);

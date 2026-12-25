@@ -27,7 +27,11 @@ export default async function PostPage({ params }: PostPageProps) {
   const allowDraft = await canPreviewDraft();
   const post = await postsQueries.getReadablePostBySlug({ slug, allowDraft });
   if (!post) return notFound();
-  if (post.type === "CASE") return redirect(contentPath(post.slug, post.type));
+  if (post.type === "CASE") {
+    // 案例頁關閉時直接 404，不轉到同樣 404 的案例網址
+    if (!allowDraft && (await siteSettingsQueries.getDefault())?.showCases === false) return notFound();
+    return redirect(contentPath(post.slug, post.type));
+  }
 
   const relatedRaw = await postsQueries.listRelatedPublishedPosts({ post });
 

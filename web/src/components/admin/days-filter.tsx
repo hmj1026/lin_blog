@@ -33,7 +33,7 @@ export function DaysFilter({
         <Link
           key={days}
           href={buildUrl(days) as never}
-          className={`rounded-full border px-4 py-2 transition-colors ${
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-4 py-2 transition-colors md:min-h-0 md:min-w-0 ${
             currentDays === days
               ? "border-brand bg-brand text-white"
               : "border-line bg-surface text-primary hover:border-primary/40"

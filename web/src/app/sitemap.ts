@@ -33,8 +33,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/blog`, priority: 0.9, changeFrequency: "weekly" },
   ];
 
+  // 設定讀取失敗時不列案例，避免列出已關閉的頁面
+  let showCases = false;
   try {
     const settings = await siteSettingsQueries.getDefault();
+    showCases = settings?.showCases ?? true;
     if (settings?.showAbout) base.push({ url: `${baseUrl}/about` });
     if (settings?.showContact) base.push({ url: `${baseUrl}/contact` });
   } catch {
@@ -55,7 +58,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
-    const posts = await postsQueries.listPublishedForSitemap();
+    const published = await postsQueries.listPublishedForSitemap();
+    const posts = showCases ? published : published.filter((post) => post.type !== "CASE");
     if (posts.some(post => post.type === "CASE")) {
       base.push({ url: `${baseUrl}/cases`, priority: 0.9, changeFrequency: "weekly" });
     }

@@ -7,6 +7,29 @@ import type { MediaReference, MediaReferenceRepository } from "../../application
 /** Prisma 交易在可序列化隔離下遇到寫入衝突時回傳的錯誤碼。 */
 const SERIALIZATION_FAILURE = "P2034";
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** 首頁區塊圖片與精選的專用封面；儲存內容未經驗證，逐層確認型別。 */
+function homepageReferences(sections: unknown, src: string): MediaReference[] {
+  if (!Array.isArray(sections)) return [];
+  const reference = (label: string): MediaReference =>
+    ({ resourceType: "site-appearance", resourceId: "default", field: "homeSections", certainty: "exact", label });
+
+  return sections.filter(isObject).flatMap(({ key, image, coverOverrides }) => {
+    const found: MediaReference[] = [];
+    if (image === src) {
+      const name = typeof key === "string" && Object.hasOwn(HOME_SECTION_LABELS, key)
+        ? HOME_SECTION_LABELS[key as keyof typeof HOME_SECTION_LABELS] : "未知區塊";
+      found.push(reference(`首頁區塊圖片：${name}`));
+    }
+    if (Array.isArray(coverOverrides) && coverOverrides.some((cover) => isObject(cover) && cover.image === src)) {
+      found.push(reference("首頁精選專用封面"));
+    }
+    return found;
+  });
+}
+
 /**
  * 收集某上傳在文章結構化欄位、內容與站點 Hero 的引用。
  *
@@ -89,18 +112,7 @@ async function collectReferences(
       label: exact ? "合作邀約內容" : "合作邀約內容可能引用（需人工檢查）",
     });
   }
-  if (Array.isArray(appearance?.homeSections)) {
-    for (const section of appearance.homeSections) {
-      if (!section || typeof section !== "object" || Array.isArray(section) || section.image !== src) continue;
-      const key = section.key;
-      const name = typeof key === "string" && Object.hasOwn(HOME_SECTION_LABELS, key)
-        ? HOME_SECTION_LABELS[key as keyof typeof HOME_SECTION_LABELS] : "未知區塊";
-      references.push({
-        resourceType: "site-appearance", resourceId: "default", field: "homeSections",
-        certainty: "exact", label: `首頁區塊圖片：${name}`,
-      });
-    }
-  }
+  references.push(...homepageReferences(appearance?.homeSections, src));
   // 草稿發布後就會公開，引用的媒體同樣要保護；草稿最多兩筆，直接檢查整份內容
   for (const draft of drafts) {
     const content = JSON.stringify(draft.content);

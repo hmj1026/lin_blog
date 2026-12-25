@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useId, useRef, useState } from "react";
 import { AdminEntryMenu, AdminEntryPanel } from "@/components/admin-entry-menu";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useAdminEntry } from "@/hooks/use-admin-entry";
+import { useMobileMenu } from "@/hooks/use-mobile-menu";
 
 type NavItem = { href: string; label: string };
 
@@ -31,23 +31,11 @@ export function EditorialHeaderClient({ siteName, brandLogo, navItems }: {
   brandLogo?: string | null;
   navItems: NavItem[];
 }) {
-  const pathname = usePathname();
-  // 記下開啟選單時的路徑：換頁後路徑不同，選單自然收起
-  const [openedAt, setOpenedAt] = useState<string | null>(null);
-  const open = openedAt === pathname;
-  const menuId = useId();
-  const menuButton = useRef<HTMLButtonElement>(null);
+  const { open, ready, menuId, buttonRef, toggle, onKeyDown } = useMobileMenu();
   const adminUser = useAdminEntry();
 
   return (
-    <header
-      className="sticky top-0 z-40 border-b border-line bg-base-75"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        setOpenedAt(null);
-        menuButton.current?.focus();
-      }}
-    >
+    <header className="sticky top-0 z-40 border-b border-line bg-base-75" onKeyDown={onKeyDown}>
       <div className="section-shell flex h-[60px] items-center justify-between gap-4 lg:h-20">
         <Link href="/" aria-label={`${siteName}，返回首頁`} className="min-w-0 overflow-hidden whitespace-nowrap">
           <Logo brandLogo={brandLogo} siteName={siteName} />
@@ -66,12 +54,13 @@ export function EditorialHeaderClient({ siteName, brandLogo, navItems }: {
             {adminUser && <AdminEntryMenu adminUser={adminUser} />}
           </div>
           <button
-            ref={menuButton}
+            ref={buttonRef}
             type="button"
             aria-label="選單"
             aria-expanded={open}
             aria-controls={menuId}
-            onClick={() => setOpenedAt(open ? null : pathname)}
+            onClick={toggle}
+            disabled={!ready}
             className="flex size-11 items-center justify-center text-primary lg:hidden"
           >
             <svg className="size-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

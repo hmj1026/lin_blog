@@ -1,5 +1,7 @@
 import type { RevisionContext } from "@/modules/revisions";
 import type { CategoryPurpose, PostStatus, PostType } from "../domain";
+import type { CaseMetric, PublicCaseInfo } from "../domain/case-study";
+import type { IndustryInput } from "../domain/industry";
 import type { PostVersionSnapshot } from "../domain/post-version";
 
 export type PostAuthorRecord = {
@@ -70,9 +72,46 @@ export type PostRecord = {
   author: PostAuthorRecord | null;
   categories: PostCategoryRecord[];
   tags: PostTagRecord[];
+  /** 已過濾的案例資料，可直接給訪客；文章為 null。 */
+  caseInfo?: PublicCaseInfo | null;
+  /** 公開紀錄永遠沒有內部資料：讓後台紀錄無法直接當公開紀錄傳遞。 */
+  caseData?: never;
 };
 
+/** 案例的完整資料，含不公開的指標、來源備註與品牌名稱；只給有 posts:write 的後台。 */
+export type PostCaseData = {
+  industryId: string | null;
+  industry: { id: string; name: string; slug: string; enabled: boolean; deletedAt: Date | null } | null;
+  metrics: CaseMetric[];
+  /** 儲存的指標中格式不符而未列入 `metrics` 的項目數。 */
+  unreadableMetrics?: number;
+  brandName: string | null;
+  brandPublic: boolean;
+  publishBlockedReason: string | null;
+};
+
+export type AdminPostRecord = Omit<PostRecord, "caseData"> & { caseData: PostCaseData };
+
 export type PostListItemRecord = Omit<PostRecord, "content">;
+export type AdminPostListItemRecord = Omit<AdminPostRecord, "content">;
+
+/**
+ * 寫入時指定產業的限制：`selectable` 只接受啟用中的產業（預設），`existing` 另接受停用者（匯入），
+ * `any` 包含已刪除者（版本還原）。沿用文章目前的產業一律接受。
+ */
+export type IndustryRule = "selectable" | "existing" | "any";
+
+/** 省略的欄位代表不變動。 */
+export type CaseWriteData = {
+  industryId?: string | null;
+  industryRule?: IndustryRule;
+  metrics?: CaseMetric[];
+  brandName?: string | null;
+  brandPublic?: boolean;
+};
+
+/** `warning` 是已發布但需要編輯者確認的事項，不阻擋。 */
+export type BatchResult = { id: string; ok: boolean; error?: "not-applicable" | "failed" | "blocked"; reason?: string; warning?: string };
 
 export type PostVersionRecord = {
   id: string;
@@ -107,6 +146,7 @@ export type AdminPostListParams = {
   categoryId?: string;
   tagId?: string;
   featured?: boolean;
+  industryId?: string;
   deleted: boolean;
   sort: AdminPostSort;
   page: number;
@@ -114,11 +154,15 @@ export type AdminPostListParams = {
 };
 
 export type PublishedPostFilter = {
+  /** 省略時只取文章。 */
+  type?: PostType;
   categorySlug?: string;
   tag?: string;
   featured?: boolean;
   /** 只取這些文章；不保證回傳順序。 */
   ids?: string[];
+  /** 不列這些文章；在查詢時排除，篇數不會因此變少。 */
+  excludeIds?: string[];
   /** 屬於任一指定分類；空陣列等於不限制。 */
   categoryIds?: string[];
   /** LIFE：屬於任一生活分類；PROFESSIONAL：其餘文章，包含未分類。 */
@@ -139,14 +183,23 @@ export interface PostRepository {
     tag?: string;
     /** 與 `PublishedPostFilter.purpose` 相同的劃分。 */
     purpose?: CategoryPurpose;
+    industrySlug?: string;
   }): Promise<PaginatedResult<PostListItemRecord>>;
-  listForAdmin(params: AdminPostListParams): Promise<PaginatedResult<PostListItemRecord>>;
+  listForAdmin(params: AdminPostListParams): Promise<PaginatedResult<AdminPostListItemRecord>>;
+  /** 至少有一篇公開案例的產業，依後台排序。 */
+  listPublicIndustries(): Promise<Array<{ name: string; slug: string }>>;
+  /** 匯入用：未刪除的產業。 */
+  findIndustryIdBySlug(slug: string): Promise<string | null>;
+  /** 匯入用：代稱是否為某篇案例改名前使用的代稱。 */
+  isFormerCaseSlug(slug: string): Promise<boolean>;
   countActive(): Promise<number>;
+  /** 公開中但沒有任何未刪除分類的文章數。 */
+  countPublishedUncategorized(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
   getBySlug(slug: string): Promise<PostRecord | null>;
   /** 僅供後台辨識已選精選，包含軟刪除項目。 */
   listFeaturedPostMetadata(ids: string[]): Promise<Array<Pick<PostRecord, "id" | "title" | "type" | "status" | "publishedAt" | "deletedAt">>>;
-  getById(id: string): Promise<PostRecord | null>;
+  getById(id: string): Promise<AdminPostRecord | null>;
   listRelated(params: {
     excludeSlug: string;
     categoryIds: string[];
@@ -173,7 +226,7 @@ export interface PostRepository {
     authorId?: string | null;
     categoryIds?: string[];
     tagIds?: string[];
-  }): Promise<{ id: string }>;
+  } & CaseWriteData): Promise<{ id: string }>;
   update(
     id: string,
     data: {
@@ -196,7 +249,7 @@ export interface PostRepository {
       authorId?: string | null;
       categoryIds?: string[] | null;
       tagIds?: string[] | null;
-    }
+    } & CaseWriteData
   ): Promise<{ id: string }>;
   softDelete(id: string): Promise<{ id: string }>;
   restore(id: string): Promise<{ id: string }>;
@@ -239,12 +292,12 @@ export interface PostRepository {
       authorId?: string | null;
       categoryIds?: string[] | null;
       tagIds?: string[] | null;
-    };
+    } & CaseWriteData;
   }): Promise<{ ok: true; id: string; updatedAt: Date } | { ok: false; reason: "conflict" | "not-found" }>;
 
   batchAction(params: { action: "publish" | "draft" | "delete"; postIds: string[] }): Promise<{
     count: number;
-    results: Array<{ id: string; ok: boolean; error?: "not-applicable" | "failed" }>;
+    results: BatchResult[];
   }>;
   publishDueScheduled(now: Date): Promise<{ count: number; published: Array<{ id: string; slug: string; publishedAt: Date | null }> }>;
   listForExport(params: { ids?: string[]; orderBy?: "createdAtDesc" }): Promise<
@@ -267,6 +320,11 @@ export interface PostRepository {
       ogImage: string | null;
       categories: Array<{ slug: string; name: string }>;
       tags: Array<{ slug: string; name: string }>;
+      /** 產業代稱。 */
+      industry: string | null;
+      metrics: CaseMetric[];
+      brandName: string | null;
+      brandPublic: boolean;
       createdAt: Date;
       updatedAt: Date;
     }>
@@ -287,9 +345,33 @@ export interface PostVersionRepository {
   }): Promise<{ id: string }>;
 }
 
+export type IndustryRecord = {
+  id: string;
+  slug: string;
+  name: string;
+  enabled: boolean;
+  deletedAt: Date | null;
+  /** 未刪除的案例數，含草稿。 */
+  caseCount: number;
+};
+
+/** 省略 `enabled` 代表新增時啟用、更新時不變。 */
+export type IndustryWrite = Omit<IndustryInput, "enabled"> & { enabled?: boolean };
+
+export type SaveIndustryResult = { status: "saved"; record: IndustryRecord } | { status: "duplicate" } | { status: "missing" };
+
+export interface IndustryRepository {
+  list(): Promise<IndustryRecord[]>;
+  create(data: IndustryWrite): Promise<SaveIndustryResult>;
+  update(id: string, data: IndustryWrite, revision: RevisionContext): Promise<SaveIndustryResult>;
+  /** 軟刪除或還原；狀態沒有改變時回傳 false。 */
+  setDeleted(id: string, deletedAt: Date | null): Promise<boolean>;
+  reorder(ids: string[]): Promise<void>;
+}
+
 export interface CategoryRepository {
-  /** `visibleOnly`：排除隱藏分類，公開畫面使用。 */
-  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean }): Promise<CategoryRecord[]>;
+  /** `visibleOnly`：排除隱藏分類，公開畫面使用。`withPublicPosts`：只列有該用途公開文章的分類。 */
+  listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean; withPublicPosts?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;

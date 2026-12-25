@@ -13,7 +13,7 @@ const hrefs = (permissions: string[]) => build(permissions).flatMap((group) => g
 describe("buildAdminNavigation", () => {
   it("管理者看到兩組選單，順序依業主規格", () => {
     expect(build(ALL).map((group) => [group.label, group.items.map((item) => item.label)])).toEqual([
-      ["工作台", ["儀表板", "文章", "分類與標籤", "媒體庫", "關於我", "合作聯絡", "電子報", "外觀與首頁", "站點設定"]],
+      ["工作台", ["儀表板", "文章", "實戰案例", "分類與標籤","媒體庫", "關於我", "合作聯絡", "電子報", "外觀與首頁", "站點設定"]],
       ["系統管理", ["使用者", "角色權限", "活動紀錄"]],
     ]);
   });
@@ -22,7 +22,7 @@ describe("buildAdminNavigation", () => {
     const groups = build(["admin:access", "posts:write", "categories:manage", "tags:manage", "uploads:write"]);
     expect(groups.map((group) => group.label)).toEqual(["工作台"]);
     expect(groups[0].items.map((item) => item.href)).toEqual([
-      "/admin", "/admin/posts", "/admin/categories", "/admin/media",
+      "/admin", "/admin/posts", "/admin/cases", "/admin/categories", "/admin/media",
     ]);
   });
 

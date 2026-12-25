@@ -103,7 +103,8 @@ describe("文章代稱變更", () => {
 
   it("文章改為案例時，轉到案例網址", async () => {
     const { id } = await createPost("a");
-    await renamePost(id, "b", { type: "CASE" });
+    const industry = await db.industry.create({ data: { slug: "medical", name: "醫療服務" } });
+    await renamePost(id, "b", { type: "CASE", industryId: industry.id });
     expect(await open("a")).toBe("/cases/b");
     expect(await redirectOf("/cases/a")).toBe("/cases/b");
   });

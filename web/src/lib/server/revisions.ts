@@ -3,7 +3,7 @@ import "server-only";
 import { requirePermission } from "@/lib/api-utils";
 import { badRequest, conflict, notFoundError } from "@/lib/errors";
 import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
-import { postsUseCases } from "@/modules/posts";
+import { industriesUseCases, postsUseCases } from "@/modules/posts";
 import { changedFields, revisionsUseCases, toSnapshot, type RevisionContext, type RevisionResource, type Snapshot } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -13,7 +13,7 @@ import { siteSettingsUseCases } from "@/modules/site-settings";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { hideUnreadableTitles } from "./featured-post-titles";
 import { revisionContext } from "./revision-context";
-import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, type RevisionChange } from "./revision-labels";
+import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, isBlankChange, type RevisionChange } from "./revision-labels";
 
 /** draftRevision 是使用者看到的草稿修訂號，沒有草稿時為 0。 */
 type RestoreOptions = { replaceDraft?: boolean; draftRevision?: number };
@@ -50,7 +50,12 @@ function draftPage(page: DraftPage, published: () => Promise<object>) {
 const HANDLERS: Record<RevisionResource, Handler> = {
   homepage: { ...draftPage("homepage", () => siteAppearanceUseCases.getHomepage()), audit: "site-appearance", upgrade: siteAppearanceUseCases.upgradeHomepage },
   "site-settings": { ...settings, audit: "site-settings", current: () => siteSettingsUseCases.getOrCreateDefault(), update: (_id, data, by) => siteSettingsUseCases.updateDefault(data, by) },
-  about: { ...draftPage("about", () => siteSettingsUseCases.getOrCreateDefault()), audit: "site-settings" },
+  about: {
+    ...draftPage("about", () => siteSettingsUseCases.getOrCreateDefault()),
+    audit: "site-settings",
+    // 較早儲存的草稿缺少後來新增的欄位，發布時沿用公開值；比較與還原也以同一份內容為「目前」
+    current: async () => ({ ...await siteSettingsUseCases.getOrCreateDefault(), ...(await pageDraftUseCases.get("about"))?.content }),
+  },
   collaboration: { ...settings, audit: "site-page", current: () => sitePagesUseCases.getCollaboration(), update: (_id, data, by) => sitePagesUseCases.updateCollaboration(data, by) },
   category: {
     permission: "categories:manage", audit: "category", affectsPublic: true,
@@ -61,6 +66,11 @@ const HANDLERS: Record<RevisionResource, Handler> = {
     permission: "tags:manage", audit: "tag", affectsPublic: true,
     current: async (id) => (await postsUseCases.listAllTags()).find((item) => item.id === id && !item.deletedAt),
     update: postsUseCases.updateTag,
+  },
+  industry: {
+    permission: "settings:manage", audit: "industry", affectsPublic: true,
+    current: async (id) => (await industriesUseCases.list()).find((item) => item.id === id && !item.deletedAt),
+    update: industriesUseCases.update,
   },
   role: {
     permission: "roles:manage", audit: "role", affectsPublic: false,
@@ -96,10 +106,11 @@ async function loadRevision(resource: RevisionResource, id: string, revisionId: 
 /** 識別碼對應的名稱，讓畫面不直接顯示內部代碼。 */
 async function loadNames(resource: RevisionResource, contents: Snapshot[]): Promise<Map<string, string>> {
   if (resource === "homepage") {
-    const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[] }>);
+    const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[]; caseId?: string }>);
     const [categories, posts, noPostAccess] = await Promise.all([
       postsUseCases.listAllCategories(),
-      postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds }) => postIds ?? []))]),
+      // 精選案例一併查名稱；沒有文章權限的人只看得到「未公開的文章」
+      postsUseCases.listFeaturedPostChoices([...new Set(sections.flatMap(({ postIds, caseId }) => [...(postIds ?? []), ...(caseId ? [caseId] : [])]))]),
       requirePermission("posts:write"),
     ]);
     const visible = hideUnreadableTitles(posts, noPostAccess === null);
@@ -123,7 +134,8 @@ export async function describeRevision(resource: RevisionResource, id: string, r
       return describeKeyedItems(label, snapshot[field] as never, current[field] as never, labels, names);
     }
     return [{ label, revision: formatRevisionValue(field, snapshot[field], names), current: formatRevisionValue(field, current[field], names) }];
-  });
+    // 只影響顯示：null 與空字串對讀者沒有差別；還原仍依原始值寫入
+  }).filter((change) => !isBlankChange(change));
   return { ...revision, changes };
 }
 

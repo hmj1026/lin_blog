@@ -9,7 +9,7 @@ import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { INQUIRY_LIMITS, INQUIRY_STATUS_LABELS, INQUIRY_STATUSES, type InquiryStatus, type NotifyStatus } from "@/modules/inquiries/client";
 
 export type InquiryDetail = {
@@ -77,7 +77,7 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
       router.refresh();
       return json.data;
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "操作失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "操作失敗") });
     } finally {
       setBusy(false);
       setConfirming(null);

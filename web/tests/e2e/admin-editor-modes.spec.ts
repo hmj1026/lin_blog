@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { waitForHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -29,6 +30,7 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
     expect(label.height).toBeGreaterThanOrEqual(44);
 
     // 鍵盤 Tab 到選項，方向鍵在選項間移動並切換
+    await waitForHydrated(visualOption);
     await visualOption.focus();
     await expect(visualOption).toBeFocused();
 

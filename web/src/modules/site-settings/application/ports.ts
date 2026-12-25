@@ -5,6 +5,8 @@ import type { RevisionContext } from "@/modules/revisions";
  */
 export type SiteSettingRecord = {
   showBlogLink: boolean;
+  /** 實戰案例頁開關。 */
+  showCases: boolean;
   // 站點基本資訊
   siteName: string | null;
   authorName: string | null;
@@ -65,6 +67,9 @@ export type SiteSettingRecord = {
   aboutContent: string | null;
   aboutAllowRawHtml: boolean;
   aboutShowRawHtmlToc: boolean;
+  aboutSeoTitle: string | null;
+  aboutSeoDescription: string | null;
+  aboutHideTitle: boolean;
 };
 
 /**

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache as reactCache } from "react";
-import { postsUseCases } from "@/modules/posts";
+import { industriesUseCases, postsUseCases } from "@/modules/posts";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -95,7 +95,9 @@ const listAdminPosts = cacheByObject((params: Parameters<typeof postsUseCases.li
 const countActivePosts = cacheFn(() => postsUseCases.countActivePosts());
 const countActiveCategories = cacheFn(() => postsUseCases.countActiveCategories());
 const countActiveTags = cacheFn(() => postsUseCases.countActiveTags());
+const countPublishedUncategorized = cacheFn(() => postsUseCases.countPublishedUncategorized());
 const listPublishedForSitemap = cacheFn(() => postsUseCases.listPublishedForSitemap());
+const listPublicIndustries = cacheFn(() => postsUseCases.listPublicIndustries());
 const getPostBySlug = cacheFn((slug: string) => postsUseCases.getPostBySlug(slug));
 const getPostById = cacheFn((id: string) => postsUseCases.getPostById(id));
 
@@ -161,7 +163,9 @@ export const postsQueries = {
   countActivePosts,
   countActiveCategories,
   countActiveTags,
+  countPublishedUncategorized,
   listPublishedForSitemap,
+  listPublicIndustries,
   getPostBySlug,
   getPostById,
   getReadablePostBySlug: (input: { slug: string; allowDraft: boolean }) => getReadablePostBySlug(toCacheKey(input)),
@@ -176,6 +180,11 @@ export const postsQueries = {
   listPostVersions,
   getPostVersion,
   exportPosts,
+};
+
+/** 產業清單只供後台，公開頁用 `postsQueries.listPublicIndustries`。 */
+export const industryQueries = {
+  list: cacheFn(() => industriesUseCases.list()),
 };
 
 export const sitePagesQueries = {

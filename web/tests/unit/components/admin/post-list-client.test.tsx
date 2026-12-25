@@ -48,14 +48,27 @@ describe("PostListClient", () => {
 
   it("案例篩選保留在分頁網址，列表可直接檢視案例", () => {
     render(<PostListClient
+      kind="CASE"
       posts={[{ ...mockPosts[0], type: "CASE", deletedAt: null, allowRawHtml: false, showRawHtmlToc: false }]}
       filters={{ type: "CASE", deleted: false, sort: "title-asc", page: 1, pageSize: 1 }}
       pagination={{ page: 1, pageSize: 1, total: 2, totalPages: 2 }}
     />);
-    expect(screen.getByRole("combobox", { name: "類型" })).toHaveValue("CASE");
-    expect(screen.getByRole("link", { name: "2" }).getAttribute("href")).toContain("type=CASE");
+    expect(screen.getByRole("link", { name: "2" }).getAttribute("href")).toContain("/admin/cases?");
     expect(screen.getByRole("link", { name: /檢視/ })).toHaveAttribute("href", "/cases/post-one");
-    expect(within(screen.getByRole("table")).getByText("實戰案例")).toBeInTheDocument();
+  });
+
+  it("分類篩選提供未分類，分頁與網址保留條件", () => {
+    render(<PostListClient
+      posts={mockPosts}
+      filters={{ status: "PUBLISHED", categoryId: "none", deleted: false, sort: "updated-desc", page: 1, pageSize: 2 }}
+      pagination={{ page: 1, pageSize: 2, total: 4, totalPages: 2 }}
+    />);
+
+    expect(screen.getByRole("combobox", { name: "分類" })).toHaveValue("none");
+    expect(screen.getByRole("option", { name: "未分類" })).toBeInTheDocument();
+    const next = screen.getByRole("link", { name: "2" }).getAttribute("href");
+    expect(next).toContain("category=none");
+    expect(next).toContain("status=PUBLISHED");
   });
 
   it("文章列表表格放在可鍵盤捲動的具名區域", () => {

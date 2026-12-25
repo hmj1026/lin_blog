@@ -1,4 +1,6 @@
 import { createPostsUseCases } from "./application/use-cases";
+import { createIndustryUseCases } from "./application/industries";
+import { industryRepositoryPrisma } from "./infrastructure/prisma/industry.repository.prisma";
 import { postRepositoryPrisma } from "./infrastructure/prisma/post.repository.prisma";
 import { categoryRepositoryPrisma } from "./infrastructure/prisma/category.repository.prisma";
 import { tagRepositoryPrisma } from "./infrastructure/prisma/tag.repository.prisma";
@@ -10,6 +12,8 @@ export const postsUseCases = createPostsUseCases({
   categories: categoryRepositoryPrisma,
   tags: tagRepositoryPrisma,
 });
+
+export const industriesUseCases = createIndustryUseCases({ industries: industryRepositoryPrisma });
 
 export { loadSlugRedirectSources } from "./infrastructure/prisma/slug-history";
 export { buildSlugRedirects, resolveSlugRedirect, toRedirectLookup } from "./domain/slug-redirects";

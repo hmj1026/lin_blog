@@ -1,6 +1,7 @@
 /** 同為 409 時讓畫面分辨原因的代碼。 */
 export const VERSION_CONFLICT_CODE = "VERSION_CONFLICT";
 export const MEDIA_DELETED_CODE = "MEDIA_DELETED";
+export const CASE_INDUSTRY_CODE = "CASE_INDUSTRY_REQUIRED";
 
 export class ApiException extends Error {
   status: number;

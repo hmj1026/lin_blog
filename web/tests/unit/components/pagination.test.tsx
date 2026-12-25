@@ -10,6 +10,13 @@ describe("Pagination", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("手機上連結至少 44px，桌機維持原尺寸，窄螢幕可換行", () => {
+    render(<Pagination currentPage={2} totalPages={10} baseUrl={baseUrl} />);
+    expect(screen.getByRole("link", { name: "2" })).toHaveClass("h-11", "w-11", "md:h-9", "md:w-9");
+    expect(screen.getByRole("link", { name: "下一頁" })).toHaveClass("min-h-11", "md:min-h-0");
+    expect(screen.getByRole("navigation")).toHaveClass("flex-wrap");
+  });
+
   it("renders page numbers correctly for small total", () => {
     render(<Pagination currentPage={1} totalPages={3} baseUrl={baseUrl} />);
     expect(screen.getByText("1")).toBeInTheDocument();

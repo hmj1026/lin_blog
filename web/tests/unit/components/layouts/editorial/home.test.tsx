@@ -49,6 +49,19 @@ describe("編輯風首頁", () => {
     expect(screen.getByRole("link", { name: "作品" })).toHaveAttribute("href", "https://example.com");
   });
 
+  it("各區有填寫眉標與貼紙時顯示", () => {
+    const filled = (key: HomeSection["key"], patch: object) => view(key, { eyebrow: `${key} 眉標`, sticker: `${key} 貼紙`, ...patch });
+    render(<EditorialHome siteName="站名" sections={[
+      filled("hero", { title: "主標" }), filled("featured", { title: "", posts: [tile(1)] }),
+      filled("topics", { topics: [{ label: "主題", href: "/category/a" }] }), filled("latest", { posts: [tile(2)] }),
+      filled("about", { title: "關於" }), filled("life", { posts: [tile(3)] }),
+    ]} />);
+    for (const key of ["hero", "featured", "topics", "latest", "about", "life"]) {
+      expect(screen.getByText(`${key} 眉標`)).toBeVisible();
+      expect(screen.getByText(`${key} 貼紙`)).toBeVisible();
+    }
+  });
+
   it("知識主題列出分類連結", () => {
     render(<EditorialHome siteName="站名" sections={[view("topics", { topics: [{ label: "SEO／AIO／GEO", href: "/category/seo-aio-geo" }] })]} />);
     expect(within(screen.getByRole("region", { name: "探索知識主題" })).getByRole("link", { name: "SEO／AIO／GEO" })).toHaveAttribute("href", "/category/seo-aio-geo");

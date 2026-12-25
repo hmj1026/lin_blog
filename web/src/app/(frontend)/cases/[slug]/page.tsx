@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { PostDetail } from "@/components/post-detail";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { canPreviewDraft } from "@/lib/server/draft-preview";
+import { getPublishedPages } from "@/lib/server/published-pages";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { contentPath } from "@/lib/utils/url";
 
@@ -30,5 +31,9 @@ export default async function CasePage({ params }: PostPageProps) {
   if (post.type !== "CASE") return redirect(contentPath(post.slug, post.type));
 
   const settings = await siteSettingsQueries.getDefault();
-  return <PostDetail post={post} postView={toFrontendPost(post, settings)} allowDraft={allowDraft} />;
+  // 案例頁關閉時訪客看不到；後台草稿預覽不受影響
+  if (settings?.showCases === false && !allowDraft) return notFound();
+  const pages = await getPublishedPages();
+  const contactHref = pages.contact ? "/contact" : pages.collaboration ? "/collaboration" : null;
+  return <PostDetail post={post} postView={toFrontendPost(post, settings)} allowDraft={allowDraft} contactHref={contactHref} />;
 }

@@ -32,6 +32,7 @@ export type SiteSettingsUseCases = ReturnType<typeof createSiteSettingsUseCases>
 const defaultRecord: SiteSettingRecord = {
   ...defaultNewsletterBudgets,
   showBlogLink: true,
+  showCases: true,
   siteName: null,
   authorName: null,
   authorTitle: null,
@@ -79,6 +80,9 @@ const defaultRecord: SiteSettingRecord = {
   aboutContent: null,
   aboutAllowRawHtml: false,
   aboutShowRawHtmlToc: false,
+  aboutSeoTitle: null,
+  aboutSeoDescription: null,
+  aboutHideTitle: false,
 };
 
 /** Newsletter 設定讀寫共用的白名單投影。 */
@@ -145,19 +149,19 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
     },
 
     /**
-     * 更新 About 內容（僅寫入內容四欄，與主設定表單分離避免互相覆寫）。
+     * 更新 About 內容（僅寫入「關於我」欄位，與主設定表單分離避免互相覆寫；未帶的 SEO 與標題區欄位保留目前值）。
      * 依 aboutAllowRawHtml 用對應 sanitizer 做 server 端淨化。
      */
     async updateAboutContent(payload: unknown, revision: RevisionContext = { actorId: null }): Promise<SiteSettingRecord> {
-      const data = aboutContentSchema.parse(payload);
-      const rawContent = data.aboutContent ?? null;
+      const { aboutTitle, aboutContent, aboutAllowRawHtml, aboutShowRawHtmlToc, ...optional } = aboutContentSchema.parse(payload);
       const sanitizedContent =
-        rawContent == null ? null : sanitizeContentByMode(rawContent, data.aboutAllowRawHtml);
+        aboutContent == null ? null : sanitizeContentByMode(aboutContent, aboutAllowRawHtml);
       const contentFields = {
-        aboutTitle: data.aboutTitle ?? null,
+        aboutTitle: aboutTitle ?? null,
         aboutContent: sanitizedContent,
-        aboutAllowRawHtml: data.aboutAllowRawHtml,
-        aboutShowRawHtmlToc: data.aboutShowRawHtmlToc,
+        aboutAllowRawHtml,
+        aboutShowRawHtmlToc,
+        ...optional,
       };
       const updated = await deps.repo.upsert({
         key: DEFAULT_SITE_SETTING_KEY,

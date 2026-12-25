@@ -1,18 +1,18 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 
 /** 名稱、代稱與其他文字欄位；第一個欄位是清單上顯示的名稱。 */
 export type ManagedField = { key: string; label: string; maxLength: number; multiline?: boolean };
 export type ManagedValues = { enabled: boolean; [key: string]: string | boolean };
-export type ManagedItem = { id: string; enabled: boolean; deletedAt: string | null; [key: string]: string | boolean | null };
+export type ManagedItem = { id: string; enabled: boolean; deletedAt: string | null; [key: string]: string | number | boolean | null };
 
 type Props = {
   /** 資源名稱，用於標題與訊息。 */
@@ -23,14 +23,17 @@ type Props = {
   items: ManagedItem[];
   /** 回傳各欄位的錯誤訊息；沒有錯誤時為空物件。 */
   validate: (values: ManagedValues) => Record<string, string | undefined>;
-  deleteDescription: string;
+  /** 可依項目說明影響範圍。 */
+  deleteDescription: string | ((item: ManagedItem) => string);
+  /** 每個項目的額外操作；`reload` 會放棄未儲存內容後重新載入。 */
+  itemActions?: (item: ManagedItem, context: { unsaved: boolean; reload: () => void }) => ReactNode;
 };
 
 type Errors = Record<string, string | undefined>;
 type Feedback = { tone: "success" | "error"; message: string };
 
 /** 可啟停、排序、軟刪除與還原的清單管理介面。 */
-export function ManagedListClient({ resourceName, apiPath, fields, items, validate, deleteDescription }: Props) {
+export function ManagedListClient({ resourceName, apiPath, fields, items, validate, deleteDescription, itemActions }: Props) {
   const hydrated = useHydrated();
   const nameKey = fields[0].key;
   const blank = (): ManagedValues => ({ ...Object.fromEntries(fields.map((field) => [field.key, ""])), enabled: true });
@@ -49,6 +52,14 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
   const active = rows.filter((row) => !row.deletedAt);
   const dirty = JSON.stringify(draft) !== JSON.stringify(blank()) || active.some((row) => saved.isChanged(row));
   const unsaved = useUnsavedChanges(dirty);
+  const movedButton = useRef<HTMLElement | null>(null);
+
+  // 排序中按鈕停用而失去焦點，完成後交還一次；留著會讓之後的操作也跳回這裡
+  useEffect(() => {
+    if (busy || !movedButton.current) return;
+    if (document.activeElement === document.body) movedButton.current.focus();
+    movedButton.current = null;
+  }, [busy]);
 
   const nameOf = (item: ManagedItem) => String((saved.original(item.id) ?? item)[nameKey]);
   const patchRow = (id: string, change: Partial<ManagedItem>) =>
@@ -68,7 +79,7 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
       setFeedback({ tone: "success", message: success });
       return json.data;
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "操作失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "操作失敗") });
     } finally {
       setBusy(false);
     }
@@ -97,12 +108,13 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
     saved.markSaved({ ...row, ...updated });
   }
 
-  async function move(id: string, offset: number) {
+  async function move(id: string, offset: number, button: HTMLElement) {
     const ids = active.map((row) => row.id);
     const from = ids.indexOf(id);
     const to = from + offset;
     if (busy || to < 0 || to >= ids.length) return;
     [ids[from], ids[to]] = [ids[to], ids[from]];
+    movedButton.current = button;
     if (!(await call(apiPath, "PUT", { ids }, "已更新順序"))) return;
     setRows((previous) => [...ids.map((key) => previous.find((row) => row.id === key)!), ...previous.filter((row) => !ids.includes(row.id))]);
   }
@@ -154,9 +166,10 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
                     onClick={() => unsaved.requestDiscard(() => patchRow(row.id, values(saved.original(row.id)!) as Partial<ManagedItem>))}>取消</Button>
                 ) : null}
-                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => move(row.id, -1)}>上移</Button>
-                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => move(row.id, 1)}>下移</Button>
+                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={(event) => move(row.id, -1, event.currentTarget)}>上移</Button>
+                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={(event) => move(row.id, 1, event.currentTarget)}>下移</Button>
                 <Button type="button" size="sm" variant="danger" disabled={busy} onClick={() => setPendingDelete(row)}>刪除</Button>
+                {itemActions?.({ ...row, [nameKey]: nameOf(row) }, { unsaved: dirty, reload: unsaved.reloadDiscardingChanges })}
               </div>
             </div>
           ))}
@@ -166,7 +179,9 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
       <ConfirmationDialog
         open={pendingDelete !== null}
         title={`確認刪除${resourceName}`}
-        description={pendingDelete ? `即將刪除「${nameOf(pendingDelete)}」。${deleteDescription}` : ""}
+        description={pendingDelete
+          ? `即將刪除「${nameOf(pendingDelete)}」。${typeof deleteDescription === "function" ? deleteDescription(pendingDelete) : deleteDescription}`
+          : ""}
         confirmLabel="確認刪除"
         pending={busy}
         onConfirm={() => pendingDelete && remove(pendingDelete)}

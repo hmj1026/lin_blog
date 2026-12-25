@@ -195,6 +195,7 @@ describe("postRepositoryPrisma", () => {
 
   describe("batchAction", () => {
     it("publishes multiple posts", async () => {
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", metrics: [] });
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 3 });
       await postRepositoryPrisma.batchAction({
         action: "publish",
@@ -203,8 +204,21 @@ describe("postRepositoryPrisma", () => {
       expect(prisma.post.updateMany).toHaveBeenCalledTimes(3);
       expect(prisma.post.updateMany).toHaveBeenNthCalledWith(1, {
         where: { id: "p1", deletedAt: null, status: "DRAFT" },
-        data: { status: "PUBLISHED" },
+        data: { status: "PUBLISHED", publishBlockedReason: null },
       });
+    });
+
+    it("批次發布只更新檢查過的那一版", async () => {
+      const updatedAt = new Date("2026-01-01T00:00:00Z");
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", metrics: [], updatedAt });
+      (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 0 });
+
+      const result = await postRepositoryPrisma.batchAction({ action: "publish", postIds: ["p1"] });
+
+      expect(prisma.post.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: "p1", deletedAt: null, status: "DRAFT", updatedAt },
+      }));
+      expect(result.results).toEqual([{ id: "p1", ok: false, error: "not-applicable" }]);
     });
 
     it("deletes multiple posts (soft delete)", async () => {
@@ -525,10 +539,22 @@ describe("postRepositoryPrisma", () => {
       expect(prisma.post.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: { in: ["p1"] }, status: "SCHEDULED", publishedAt: { lte: now }, deletedAt: null },
-          data: { status: "PUBLISHED" },
+          data: { status: "PUBLISHED", publishBlockedReason: null },
         })
       );
       expect(result).toEqual({ count: 1, published: [{ id: "p1", slug: "s1", publishedAt }] });
+    });
+
+    it("排程發布只更新檢查過的版本", async () => {
+      const updatedAt = new Date("2026-01-01T00:00:00Z");
+      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([{ id: "p1", slug: "s1", publishedAt: new Date(), updatedAt }]);
+      (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 0 });
+
+      await postRepositoryPrisma.publishDueScheduled(new Date());
+
+      expect(prisma.post.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ updatedAt: { in: [updatedAt] } }),
+      }));
     });
 
     it("excludes posts that lost eligibility between findMany and updateMany", async () => {

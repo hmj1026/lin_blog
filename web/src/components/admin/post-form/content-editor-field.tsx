@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { RawHtmlField } from "./raw-html-field";
 import { ModeSelector, type AuthoringMode } from "./mode-selector";
@@ -45,32 +46,49 @@ export function ContentEditorField({
   error,
 }: ContentEditorFieldProps) {
   const describedBy = error ? "post-content-error" : undefined;
+  const switchRef = useRef<HTMLDivElement>(null);
+
+  /** 取消切換並把焦點還給觸發切換的控制項。 */
+  function cancelSwitch() {
+    const target = switchRef.current?.querySelector<HTMLInputElement>(`input[value="${pendingSwitchTarget}"]`);
+    onCancelPendingSwitch();
+    target?.focus();
+  }
+
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <div className="text-sm font-semibold text-primary">內容</div>
-        <ModeSelector mode={authoringMode} onChange={onModeChange} />
-      </div>
-      {pendingSwitchTarget && (
-        <div
-          data-testid="mode-switch-warning"
-          className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning"
-        >
-          <p>
-            切換為「視覺編輯器」將不可逆地剝除區塊結構與 inline 樣式（<code>&lt;div&gt;</code>
-            、<code>style=</code>、<code>&lt;style&gt;</code>），且會在後續視覺編輯與儲存時持續套用嚴格
-            sanitize。此動作無法還原，請確認是否繼續切換。
-          </p>
-          <div className="mt-2 flex gap-2">
-            <Button type="button" size="sm" onClick={onConfirmPendingSwitch}>
-              確認切換
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={onCancelPendingSwitch}>
-              取消
-            </Button>
-          </div>
+      <div ref={switchRef} className="space-y-2" onKeyDown={(event) => {
+        if (!pendingSwitchTarget || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        // 只取消切換，不讓外層視窗一起關閉
+        event.preventDefault();
+        event.stopPropagation();
+        cancelSwitch();
+      }}>
+        <div className="flex items-center justify-between">
+          <div className="text-sm font-semibold text-primary">內容</div>
+          <ModeSelector mode={authoringMode} onChange={onModeChange} />
         </div>
-      )}
+        {pendingSwitchTarget && (
+          <div
+            data-testid="mode-switch-warning"
+            className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning"
+          >
+            <p>
+              切換為「視覺編輯器」將不可逆地剝除區塊結構與 inline 樣式（<code>&lt;div&gt;</code>
+              、<code>style=</code>、<code>&lt;style&gt;</code>），且會在後續視覺編輯與儲存時持續套用嚴格
+              sanitize。此動作無法還原，請確認是否繼續切換。
+            </p>
+            <div className="mt-2 flex gap-2">
+              <Button type="button" size="sm" onClick={onConfirmPendingSwitch}>
+                確認切換
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={cancelSwitch}>
+                取消
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
       {allowRawHtml ? (
         <RawHtmlField
           showRawHtmlToc={showRawHtmlToc}

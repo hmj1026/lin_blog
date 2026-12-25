@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
+import { readShowCases } from "@/lib/prisma/case-visibility";
 import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
 import type { MergeSnapshot } from "@/modules/revisions/record";
 import { mapPostTypeFromPrisma } from "./mappers";
@@ -64,9 +65,11 @@ export async function loadSlugRedirectSources(): Promise<SlugRedirectSources> {
   const history = await prisma.slugHistory.findMany({ select: { resourceType: true, slug: true, resourceId: true } });
   const postHistory = history.filter((row) => row.resourceType === "POST");
   const live = { where: { deletedAt: null }, select: { id: true, slug: true, name: true } };
+  // 案例頁關閉時，案例的舊代稱不轉址
+  const types = (await readShowCases()) ? "ALL" : "ARTICLE";
   const [posts, livePosts, categories, tags] = await Promise.all([
     prisma.post.findMany({
-      where: { ...publicPostWhere(new Date(), "ALL"), id: { in: postHistory.map((row) => row.resourceId) } },
+      where: { ...publicPostWhere(new Date(), types), id: { in: postHistory.map((row) => row.resourceId) } },
       select: { id: true, slug: true, type: true },
     }),
     prisma.post.findMany({ where: { deletedAt: null, slug: { in: postHistory.map((row) => row.slug) } }, select: { slug: true } }),

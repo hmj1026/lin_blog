@@ -43,6 +43,17 @@ describe("匯入", () => {
     expect(chooser()).toHaveFocus();
   });
 
+  it("匯入結果列出需要重新確認的項目", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: {
+      message: "匯入完成：0 新增，1 更新，0 略過", errors: [], notices: ["demo：品牌名稱需重新確認，已維持不公開"],
+    } }) });
+    render(<ImportExportClient />);
+    await userEvent.upload(chooser(), file(JSON.stringify([post])));
+    await userEvent.click(await screen.findByRole("button", { name: "確認匯入" }));
+
+    expect(await screen.findByText(/demo：品牌名稱需重新確認/)).toBeVisible();
+  });
+
   it("先預覽，確認後才寫入並帶上重複處理方式", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { message: "已匯入 1 篇", errors: [] } }) });
     render(<ImportExportClient />);

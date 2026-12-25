@@ -2,23 +2,27 @@ import { z } from "zod";
 import { badRequest } from "@/lib/errors";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
+import { insertMissing } from "./stored-items";
 
-/** 編輯風首頁的六個區塊；預設順序即顯示順序。 */
-export const HOME_SECTION_KEYS = ["hero", "featured", "topics", "latest", "about", "life"] as const;
+/** 共用首頁設定的區塊；預設順序即顯示順序。 */
+export const HOME_SECTION_KEYS = ["hero", "featured", "topics", "latest", "cases", "about", "life"] as const;
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number];
 
 export const HOME_SECTION_LABELS: Record<HomeSectionKey, string> = {
-  hero: "主視覺", featured: "編輯精選", topics: "知識主題", latest: "最新文章", about: "關於", life: "生活靈感",
+  hero: "主視覺", featured: "編輯精選", topics: "知識主題", latest: "最新文章", cases: "精選案例", about: "關於", life: "生活靈感",
 };
 
 /** 每個區塊用得到的欄位；後台只顯示這些，其餘欄位不影響畫面。links 為連結數上限。 */
 export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
-  eyebrow?: true; description?: true; image?: true; links?: number; count?: true; categories?: true; posts?: true;
+  /** 眉標每個區塊都有，不列在這裡。 */
+  sticker?: true; description?: true; image?: true; links?: number; count?: true; categories?: true; posts?: true;
+  excludeFeatured?: true; featuredCase?: true;
 }> = {
-  hero: { eyebrow: true, description: true, image: true, links: 1 },
-  featured: { description: true, posts: true },
+  hero: { sticker: true, description: true, image: true, links: 1 },
+  featured: { sticker: true, description: true, links: 1, posts: true },
   topics: { categories: true },
-  latest: { links: 1, count: true, categories: true },
+  latest: { sticker: true, links: 1, count: true, categories: true, excludeFeatured: true },
+  cases: { sticker: true, description: true, links: 1, featuredCase: true },
   about: { description: true, image: true, links: 2 },
   life: { description: true, links: 1, count: true, categories: true },
 };
@@ -39,6 +43,13 @@ function isSafeHref(href: string) {
 
 const copy = (max: number) => text.trim().max(max, `最多 ${max} 個字`);
 
+/** 精選文章在首頁改用的封面；不影響文章本身與其他頁面。 */
+const coverOverrideSchema = z.object({
+  postId: cuid,
+  image: text.trim().refine((value) => value !== "" && isSiteImage(value), "請使用站內或指定 CDN 的圖片"),
+  imageAlt: copy(120).refine(Boolean, "請填寫替代文字"),
+});
+
 export const homeSectionSchema = z.object({
   key: z.enum(HOME_SECTION_KEYS, "未知的首頁區塊"),
   enabled: flag,
@@ -54,6 +65,12 @@ export const homeSectionSchema = z.object({
   count: integer.min(1, "篇數至少為 1").max(12, "篇數最多為 12"),
   categoryIds: z.array(cuid).max(30, "最多 30 個分類"),
   postIds: z.array(cuid).max(3, "編輯精選最多三篇"),
+  // 較晚加入的欄位一律有預設值，舊設定、舊草稿與舊版本紀錄缺少時仍可讀取
+  sticker: copy(40).default(""),
+  coverOverrides: z.array(coverOverrideSchema).max(3, "專用封面最多三張").default([]),
+  excludeFeatured: flag.default(true),
+  // 精選案例區塊指定的一筆案例；空字串代表未指定
+  caseId: z.union([z.literal(""), cuid], "精選案例的識別碼不正確").default(""),
 });
 
 export const navItemSchema = z.object({ key: z.enum(NAV_ITEM_KEYS, "未知的導覽項目"), label: copy(20), enabled: flag });
@@ -63,7 +80,23 @@ function eachOnce(keys: readonly string[]) {
   return (items: { key: string }[]) => items.length === keys.length && new Set(items.map((item) => item.key)).size === keys.length;
 }
 
-const homeSectionsSchema = z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次");
+/**
+ * 驗證前移除不在精選清單的專用封面：畫面上看不到、也改不到，留著會擋住圖片刪除。
+ * 型別不符的內容原樣交給後面的驗證回報。
+ */
+function dropOrphanCovers(sections: unknown) {
+  if (!Array.isArray(sections)) return sections;
+  return sections.map((item) => {
+    const { postIds, coverOverrides } = (item ?? {}) as { postIds?: unknown; coverOverrides?: unknown };
+    if (!Array.isArray(postIds) || !Array.isArray(coverOverrides)) return item;
+    return { ...item, coverOverrides: coverOverrides.filter((cover) => postIds.includes(cover?.postId)) };
+  });
+}
+
+const homeSectionsSchema = z.preprocess(
+  dropOrphanCovers,
+  z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次"),
+);
 const navItemsSchema = z.array(navItemSchema).refine(eachOnce(NAV_ITEM_KEYS), "每個導覽項目必須剛好出現一次");
 export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema }).strict();
 
@@ -73,13 +106,16 @@ export type Homepage = z.infer<typeof homepageSchema>;
 
 /** 草稿只檢查結構與長度，允許尚未填完；完整驗證在發布時執行。 */
 export const homepageDraftSchema = z.object({
-  sections: z.array(homeSectionSchema.extend({
+  sections: z.preprocess(dropOrphanCovers, z.array(homeSectionSchema.extend({
     image: copy(2000),
     links: z.array(z.object({ label: copy(40), href: copy(2000) })).max(2, "最多兩個連結"),
     count: integer.min(0).max(999),
     categoryIds: z.array(copy(60)).max(30, "最多 30 個分類"),
     postIds: z.array(copy(60)).max(3, "編輯精選最多三篇"),
-  })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次"),
+    coverOverrides: z.array(z.object({ postId: copy(60), image: copy(2000), imageAlt: copy(120) }))
+      .max(3, "專用封面最多三張").default([]),
+    caseId: copy(60).default(""),
+  })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次")),
   navItems: navItemsSchema,
 }).strict();
 
@@ -89,17 +125,21 @@ function describeIssue(content: Homepage, path: PropertyKey[], message: string) 
   if (list !== "sections" || typeof index !== "number") return message;
   const name = HOME_SECTION_LABELS[content.sections[index].key];
   const fields: Record<string, string> = {
-    eyebrow: "眉標", title: "標題", description: "描述", image: "圖片", imageAlt: "圖片替代文字",
-    count: "篇數", categoryIds: "分類", postIds: "精選文章",
+    eyebrow: "眉標", sticker: "貼紙文字", title: "標題", description: "描述", image: "圖片", imageAlt: "圖片替代文字",
+    count: "篇數", categoryIds: "分類", postIds: "精選文章", coverOverrides: "專用封面", caseId: "指定案例",
   };
-  const where = field === "links" && typeof linkIndex === "number"
-    ? `連結 ${linkIndex + 1}${linkField === "label" ? "文字" : "網址"}`
-    : fields[String(field)] ?? "";
+  let where = fields[String(field)] ?? "";
+  if (field === "links" && typeof linkIndex === "number") {
+    where = `連結 ${linkIndex + 1}${linkField === "label" ? "文字" : "網址"}`;
+  } else if (field === "coverOverrides" && typeof linkIndex === "number") {
+    where = `專用封面 ${linkIndex + 1} ${linkField === "imageAlt" ? "替代文字" : "圖片"}`;
+  }
   return `首頁區塊「${name}」${where}：${message}`;
 }
 
 /** 發布前的完整驗證；失敗時逐項指出需要補上的欄位。 */
-export function parsePublishableHomepage(content: Homepage): Homepage {
+export function parsePublishableHomepage(draft: Homepage): Homepage {
+  const content = fillAddedFields(draft);
   const parsed = homepageSchema.safeParse(content);
   const problems = parsed.success ? [] : parsed.error.issues.map((issue) => describeIssue(content, issue.path, issue.message));
   for (const item of content.navItems) {
@@ -110,11 +150,13 @@ export function parsePublishableHomepage(content: Homepage): Homepage {
 }
 
 /** 草稿預覽用：略過尚未填完或不安全的值，呈現發布後會看到的畫面。 */
-export function toRenderableHomepage({ sections, navItems }: Homepage): Homepage {
+export function toRenderableHomepage(content: Homepage): Homepage {
+  const { sections, navItems } = fillAddedFields(content);
   return {
     sections: sections.map((section) => ({
       ...section,
       image: isSiteImage(section.image) ? section.image : "",
+      coverOverrides: section.coverOverrides.filter((cover) => cover.image && isSiteImage(cover.image)),
       links: section.links.filter((link) => link.label.trim() && isSafeHref(link.href)),
       count: Math.min(12, Math.max(1, section.count)),
     })),
@@ -122,11 +164,22 @@ export function toRenderableHomepage({ sections, navItems }: Homepage): Homepage
   };
 }
 
+/** 較晚加入的欄位的預設值；與 homeSectionSchema 的 default 相同。 */
+function addedFields() {
+  return { sticker: "", coverOverrides: [], excludeFeatured: true, caseId: "" };
+}
+
+/** 草稿原樣保存，舊草稿可能沒有較晚加入的欄位或區塊；顯示、編輯或發布前先補齊。 */
+export function fillAddedFields({ sections, navItems }: Homepage): Homepage {
+  const filled = sections.map((item) => ({ ...addedFields(), ...item }));
+  return { sections: insertMissing(filled, DEFAULT_HOMEPAGE.sections), navItems };
+}
+
 /** 以空白欄位建立區塊，只列出不同之處。 */
 function section(key: HomeSectionKey, patch: Partial<HomeSection> = {}): HomeSection {
   return {
     key, enabled: true, eyebrow: "", title: "", description: "", image: "", imageAlt: "",
-    links: [], count: 6, categoryIds: [], postIds: [], ...patch,
+    links: [], count: 6, categoryIds: [], postIds: [], ...addedFields(), ...patch,
   };
 }
 
@@ -137,6 +190,7 @@ export const DEFAULT_HOMEPAGE: Homepage = {
     section("featured", { title: "編輯精選" }),
     section("topics", { title: "探索知識主題" }),
     section("latest", { title: "最新文章", links: [{ label: "所有文章", href: "" }] }),
+    section("cases", { title: "精選案例", links: [{ label: "所有案例", href: "" }] }),
     section("about", { links: [{ label: "關於我", href: "/about" }, { label: "合作邀約", href: "/collaboration" }] }),
     section("life", { title: "生活靈感", links: [{ label: "更多日常", href: "" }], count: 3 }),
   ],
@@ -144,7 +198,7 @@ export const DEFAULT_HOMEPAGE: Homepage = {
     { key: "blog", label: "文章總覽", enabled: true },
     { key: "about", label: "關於我", enabled: true },
     { key: "cases", label: "實戰案例", enabled: true },
-    { key: "collaboration", label: "合作邀約", enabled: true },
-    { key: "contact", label: "聯絡我", enabled: true },
+    { key: "contact", label: "合作聯絡", enabled: true },
+    { key: "collaboration", label: "合作邀約", enabled: false },
   ],
 };
