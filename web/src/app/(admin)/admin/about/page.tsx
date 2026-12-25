@@ -13,6 +13,9 @@ type AboutDraft = {
   aboutContent: string | null;
   aboutAllowRawHtml: boolean;
   aboutShowRawHtmlToc: boolean;
+  aboutSeoTitle: string | null;
+  aboutSeoDescription: string | null;
+  aboutHideTitle: boolean;
 };
 
 export default async function AdminAboutPage() {
@@ -46,6 +49,9 @@ export default async function AdminAboutPage() {
         aboutContent: settings.aboutContent,
         aboutAllowRawHtml: settings.aboutAllowRawHtml,
         aboutShowRawHtmlToc: settings.aboutShowRawHtmlToc,
+        aboutSeoTitle: settings.aboutSeoTitle,
+        aboutSeoDescription: settings.aboutSeoDescription,
+        aboutHideTitle: settings.aboutHideTitle,
       }}
     />
   );

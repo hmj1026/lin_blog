@@ -20,12 +20,13 @@ afterEach(() => vi.unstubAllGlobals());
 const AUTOSAVE = { timeout: 3000 };
 const published = { aboutTitle: "公開標題", aboutContent: "<p>公開</p>", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false };
 const saved = () => Response.json({ success: true, data: { revision: 1, editorName: "小編", updatedAt: "2026-12-24T00:00:00.000Z" } });
+const noSeo = { aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false };
 
-function setup({ draft = null as null | typeof published, canPublish = true } = {}) {
+function setup({ initial = { ...published, ...noSeo } as object, draft = null as null | typeof published, canPublish = true } = {}) {
   const send = vi.fn().mockImplementation(async () => saved());
   vi.stubGlobal("fetch", send);
-  render(<AboutEditorForm initial={published} canPublish={canPublish} publicRevision={2}
-    draft={draft && { content: draft, revision: 4, editorName: "阿明", updatedAt: new Date() }} />);
+  render(<AboutEditorForm initial={initial as never} canPublish={canPublish} publicRevision={2}
+    draft={draft && { content: draft as never, revision: 4, editorName: "阿明", updatedAt: new Date() }} />);
   return { send, user: userEvent.setup() };
 }
 const contentOf = (send: ReturnType<typeof setup>["send"], call = 0) => JSON.parse(send.mock.calls[call][1].body).content;
@@ -42,7 +43,7 @@ describe("關於我草稿編輯", () => {
     expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/about");
     expect(contentOf(send)).toEqual({
-      aboutTitle: "公開標題二", aboutContent: "<p>新內容</p>", aboutAllowRawHtml: raw, aboutShowRawHtmlToc: false,
+      aboutTitle: "公開標題二", aboutContent: "<p>新內容</p>", aboutAllowRawHtml: raw, aboutShowRawHtmlToc: false, ...noSeo,
     });
     expect(editor).toHaveValue("<p>新內容</p>");
   });
@@ -65,5 +66,59 @@ describe("關於我草稿編輯", () => {
     setup();
     expect(screen.getByTitle("草稿預覽")).toHaveAttribute("src", "/admin/preview/about");
     expect(screen.getByRole("button", { name: "關於我 變更紀錄" })).toBeVisible();
+  });
+});
+
+describe("關於我的 SEO 與標題區欄位", () => {
+  const seoPublished = { ...published, aboutSeoTitle: "公開 SEO", aboutSeoDescription: "公開說明", aboutHideTitle: false };
+
+  it("輸入後自動儲存到草稿，空白視為未填", async () => {
+    const { send, user } = setup({ initial: seoPublished });
+    await user.clear(screen.getByLabelText("SEO 標題"));
+    await user.type(screen.getByLabelText("SEO 標題"), "新的搜尋標題");
+    await user.clear(screen.getByLabelText("SEO 說明"));
+    await user.click(screen.getByRole("checkbox", { name: "隱藏頁面標題區" }));
+
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    expect(contentOf(send, send.mock.calls.length - 1)).toMatchObject({
+      aboutSeoTitle: "新的搜尋標題", aboutSeoDescription: null, aboutHideTitle: true,
+    });
+  });
+
+  it("欄位帶字數上限", () => {
+    setup();
+    expect(screen.getByLabelText("SEO 標題")).toHaveAttribute("maxLength", "100");
+    expect(screen.getByLabelText("SEO 說明")).toHaveAttribute("maxLength", "300");
+  });
+
+  it("舊草稿沒有新欄位時顯示目前公開的值，不視為變更", () => {
+    const { send } = setup({ initial: { ...seoPublished, aboutHideTitle: true }, draft: published });
+    expect(screen.getByLabelText("SEO 標題")).toHaveValue("公開 SEO");
+    expect(screen.getByLabelText("SEO 說明")).toHaveValue("公開說明");
+    expect(screen.getByRole("checkbox", { name: "隱藏頁面標題區" })).toBeChecked();
+    expect(screen.getByText("草稿已儲存")).toBeVisible();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("儲存被拒絕時顯示原因、保留輸入，且不可發布", async () => {
+    const { send, user } = setup();
+    send.mockImplementation(async () => Response.json({ success: false, message: "SEO 標題最多 100 字" }, { status: 400 }));
+    await user.type(screen.getByLabelText("SEO 標題"), "甲");
+
+    expect(await screen.findByText("SEO 標題最多 100 字", {}, AUTOSAVE)).toBeVisible();
+    expect(screen.getByLabelText("SEO 標題")).toHaveValue("甲");
+    expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
+  });
+
+  it("草稿儲存後可以發布", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("checkbox", { name: "隱藏頁面標題區" }));
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    send.mockImplementation(async () => Response.json({ success: true, data: { publicRevision: 3 } }));
+
+    await user.click(screen.getByRole("button", { name: "發布" }));
+
+    expect(await screen.findByText("已發布")).toBeVisible();
+    expect(send.mock.calls.at(-1)![0]).toBe("/api/page-drafts/about/publish");
   });
 });
