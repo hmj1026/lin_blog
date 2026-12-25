@@ -276,7 +276,7 @@ for (const scheme of ["light", "dark"] as const) {
 }
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`筆記風${scheme}：頁尾訂閱表單顯示後台文案與確認信提示，並記下訂閱位置`, async ({ page }) => {
+  test(`筆記風${scheme}：頁尾不放訂閱表單，文章頁的表單顯示後台文案與確認信提示，並記下訂閱位置`, async ({ page }) => {
     const email = `${PREFIX}-news-${scheme}@example.test`;
     const original = await prisma.siteSetting.findUniqueOrThrow({
       where: { key: "default" },
@@ -295,22 +295,28 @@ for (const scheme of ["light", "dark"] as const) {
     try {
       await preview(page, "NOTEBOOK");
       await gotoSettled(page, "/about");
+      await expect(page.getByRole("contentinfo")).toBeVisible();
+      await expect(page.getByRole("button", { name: "訂閱電子報" })).toHaveCount(0);
+
+      await gotoSettled(page, `/blog/${PREFIX}-work-1`);
       await setScheme(page, scheme);
-      const footer = page.getByRole("contentinfo");
-      const title = footer.getByRole("heading", { name: "版型測試週報" });
-      const description = footer.getByText("版型測試說明。");
+      // 文章頁的側欄與文末各有一份，依寬度只顯示其中一份
+      const main = page.getByRole("main");
+      const shown = { visible: true };
+      const title = main.getByRole("heading", { name: "版型測試週報" }).filter(shown);
+      const description = main.getByText("版型測試說明。").filter(shown);
       for (const text of [title, description]) {
         await expect(text).toBeVisible();
         await expect.poll(() => contrast(text)).toBeGreaterThanOrEqual(4.5);
       }
-      await footer.getByLabel("Email").fill(email);
-      await footer.getByTestId("recaptcha-stub-token-e2e-pass").click();
-      await footer.getByRole("button", { name: "訂閱電子報" }).click();
-      const status = footer.getByRole("status").filter({ hasText: "版型測試提示。" });
+      await main.getByLabel("Email").filter(shown).fill(email);
+      await main.getByTestId("recaptcha-stub-token-e2e-pass").filter(shown).click();
+      await main.getByRole("button", { name: "訂閱電子報" }).filter(shown).click();
+      const status = main.getByRole("status").filter({ hasText: "版型測試提示。", ...shown });
       await expect(status).toBeVisible();
       await expect.poll(() => contrast(status)).toBeGreaterThanOrEqual(4.5);
       const saved = await prisma.newsletterSubscription.findUniqueOrThrow({ where: { email } });
-      expect(saved.subscribePlacement).toBe("FOOTER");
+      expect(saved.subscribePlacement).toBe("ARTICLE");
     } finally {
       await prisma.newsletterSubscription.deleteMany({ where: { email } });
       await prisma.siteSetting.update({ where: { key: "default" }, data: original });
