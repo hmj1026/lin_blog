@@ -19,7 +19,10 @@ export const REVISION_FIELDS = {
     "showContact", "contactTitle", "contactDesc", "showFacebook", "facebookUrl", "showInstagram", "instagramUrl",
     "showThreads", "threadsUrl", "showLine", "lineUrl", "showAbout",
   ],
-  about: ["aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc"],
+  about: [
+    "aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc",
+    "aboutSeoTitle", "aboutSeoDescription", "aboutHideTitle",
+  ],
   collaboration: ["title", "content", "allowRawHtml", "showRawHtmlToc", "seoTitle", "seoDescription", "published"],
   category: ["slug", "name", "showInNav", "navOrder", "purpose"],
   tag: ["slug", "name"],

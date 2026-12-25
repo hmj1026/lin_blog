@@ -17,6 +17,7 @@ export const REVISION_FIELD_LABELS: Record<string, string> = {
   showFacebook: "顯示 Facebook", facebookUrl: "Facebook 網址", showInstagram: "顯示 Instagram", instagramUrl: "Instagram 網址",
   showThreads: "顯示 Threads", threadsUrl: "Threads 網址", showLine: "顯示 LINE", lineUrl: "LINE 網址", showAbout: "顯示「關於我」",
   aboutTitle: "標題", aboutContent: "內容", aboutAllowRawHtml: "原始 HTML 模式", aboutShowRawHtmlToc: "顯示系統目錄",
+  aboutSeoTitle: "SEO 標題", aboutSeoDescription: "SEO 說明", aboutHideTitle: "隱藏頁面標題區",
   title: "標題", content: "內容", allowRawHtml: "原始 HTML 模式", showRawHtmlToc: "顯示系統目錄",
   seoTitle: "SEO 標題", seoDescription: "SEO 說明", published: "發布此頁",
   slug: "網址代稱", name: "名稱", enabled: "啟用",showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",

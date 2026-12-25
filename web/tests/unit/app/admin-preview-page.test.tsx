@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import * as preview from "@/app/(preview)/admin/preview/[page]/page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
-import { pageDraftQueries, siteAppearanceQueries } from "@/lib/server-queries";
+import { pageDraftQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
@@ -104,6 +104,21 @@ describe("草稿預覽頁", () => {
     expect(screen.getByRole("heading", { name: "草稿標題" })).toBeInTheDocument();
     expect(screen.getByText("草稿段落")).toBeInTheDocument();
     expect(screen.getByText(/經典 導覽/)).toBeInTheDocument();
+  });
+
+  it.each([[true, "sr-only"], [undefined, "font-display"]])("關於我預覽依草稿的隱藏標題區設定（%s）", async (aboutHideTitle, className) => {
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({
+      aboutTitle: "草稿標題", aboutContent: "<p>草稿段落</p>", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false, aboutHideTitle,
+    }));
+    await show("about");
+    expect(screen.getByRole("heading", { level: 1, name: "草稿標題" })).toHaveClass(className);
+  });
+
+  it("沒有隱藏欄位的舊草稿，預覽沿用目前公開的設定", async () => {
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValueOnce({ aboutHideTitle: true } as never);
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({ aboutTitle: "舊草稿", aboutContent: "", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false }));
+    await show("about");
+    expect(screen.getByRole("heading", { level: 1, name: "舊草稿" })).toHaveClass("sr-only");
   });
 
   it("原始 HTML 內容的連結在預覽中不導頁", async () => {

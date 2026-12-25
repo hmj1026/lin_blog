@@ -17,6 +17,7 @@ export const metadata: Metadata = { title: "草稿預覽", robots: { index: fals
 type Props = { params: Promise<{ page: string }>; searchParams: Promise<{ layout?: string }> };
 type AboutContent = {
   aboutTitle: string | null; aboutContent: string | null; aboutAllowRawHtml: boolean; aboutShowRawHtmlToc: boolean;
+  aboutHideTitle?: boolean;
 };
 
 async function canPreview(): Promise<boolean> {
@@ -47,13 +48,15 @@ export default async function DraftPreviewPage({ params, searchParams }: Props) 
 
   const [draft, active] = await Promise.all([pageDraftQueries.get(page), siteAppearanceQueries.getLayout()]);
   if (page === "about") {
-    const about = (draft?.content ?? await siteSettingsQueries.getDefault()) as AboutContent | null;
+    // 較早儲存的草稿沒有標題區欄位，與發布時一樣沿用目前公開的值
+    const about = { ...await siteSettingsQueries.getDefault(), ...draft?.content } as Partial<AboutContent>;
     return render(active, undefined, (
       <SiteContentPage
-        title={about?.aboutTitle?.trim() || "關於我"}
-        content={about?.aboutContent ?? null}
-        allowRawHtml={about?.aboutAllowRawHtml ?? false}
-        showRawHtmlToc={about?.aboutShowRawHtmlToc ?? false}
+        title={about.aboutTitle?.trim() || "關於我"}
+        content={about.aboutContent ?? null}
+        allowRawHtml={about.aboutAllowRawHtml ?? false}
+        showRawHtmlToc={about.aboutShowRawHtmlToc ?? false}
+        hideTitle={about.aboutHideTitle}
         testId="about-page"
         previewing
       />

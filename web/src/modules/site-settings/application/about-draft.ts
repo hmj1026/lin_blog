@@ -11,11 +11,15 @@ export type AboutDraft = {
   aboutContent: string;
   aboutAllowRawHtml: boolean;
   aboutShowRawHtmlToc: boolean;
+  /** 以下欄位在較早儲存的草稿中不存在，發布時保留目前值。 */
+  aboutSeoTitle?: string | null;
+  aboutSeoDescription?: string | null;
+  aboutHideTitle?: boolean;
 };
 
 /** 檢查結構與長度，並依內容模式消毒：預覽不可執行草稿帶入的指令碼。 */
 export function parseAboutDraft(payload: unknown): AboutDraft {
-  const { aboutTitle, aboutContent, aboutAllowRawHtml, aboutShowRawHtmlToc } = aboutContentSchema.parse(payload);
+  const { aboutTitle, aboutContent, aboutAllowRawHtml, aboutShowRawHtmlToc, ...optional } = aboutContentSchema.parse(payload);
   if ((aboutTitle?.length ?? 0) > MAX_TITLE) throw badRequest(`標題最多 ${MAX_TITLE} 個字`);
   if ((aboutContent?.length ?? 0) > MAX_CONTENT) throw badRequest("內容過長");
   return {
@@ -23,6 +27,7 @@ export function parseAboutDraft(payload: unknown): AboutDraft {
     aboutContent: sanitizeUntilStable(aboutContent ?? "", aboutAllowRawHtml),
     aboutAllowRawHtml,
     aboutShowRawHtmlToc,
+    ...optional,
   };
 }
 

@@ -67,6 +67,9 @@ export type SiteSettingRecord = {
   aboutContent: string | null;
   aboutAllowRawHtml: boolean;
   aboutShowRawHtmlToc: boolean;
+  aboutSeoTitle: string | null;
+  aboutSeoDescription: string | null;
+  aboutHideTitle: boolean;
 };
 
 /**

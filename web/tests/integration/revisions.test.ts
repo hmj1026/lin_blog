@@ -54,7 +54,10 @@ describe("變更紀錄（資料庫）", () => {
     expect(settings[0].snapshot).toMatchObject({ siteName: null });
     expect(Object.keys(settings[0].snapshot)).not.toEqual(expect.arrayContaining(["newsletterEmailEnabled"]));
     expect(settings[0].snapshot).not.toHaveProperty("aboutContent");
-    expect((await snapshots("about"))[0].snapshot).toEqual({ aboutTitle: null, aboutContent: null, aboutAllowRawHtml: false, aboutShowRawHtmlToc: false });
+    expect((await snapshots("about"))[0].snapshot).toEqual({
+      aboutTitle: null, aboutContent: null, aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
+      aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
+    });
   });
 
   it("合作邀約、分類與標籤的編輯都保留舊內容", async () => {

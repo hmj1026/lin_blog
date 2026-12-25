@@ -10,7 +10,11 @@ import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
   const settings = await siteSettingsQueries.getOrCreateDefault();
-  return jsonOk(settings);
+  // 這個端點不需登入，只回傳站點層級的設定；「關於我」的文字由它自己的頁面提供
+  return jsonOk({
+    ...settings,
+    aboutTitle: undefined, aboutContent: undefined, aboutSeoTitle: undefined, aboutSeoDescription: undefined,
+  });
 }
 
 export async function PUT(request: Request) {
