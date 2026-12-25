@@ -4,7 +4,7 @@ import { slugError } from "@/lib/validations/slug.schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { isApiSuccess, getApiErrorMessage, requestErrorMessage } from "@/lib/api-client";
 import { CASE_INDUSTRY_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
 import {
   type PostStatus,
@@ -370,7 +370,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       setValidationSummary(null);
       return true;
     } catch (error: unknown) {
-      const baseMessage = error instanceof Error ? error.message : "儲存失敗";
+      const baseMessage = requestErrorMessage(error, "儲存失敗");
       // 自動儲存僅對「暫時性」失敗（fetch 拋出的網路錯誤 status undefined、或 5xx）重試，
       // 且連續失敗達上限即暫停：4xx（如重複 slug）重送相同內容必然再失敗，不應無限重打 API；
       // 版本衝突（409）另由 conflict 旗標阻擋自動儲存，不會在此重試。
@@ -495,7 +495,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本載入失敗"));
       setVersions(json.data);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "版本載入失敗");
+      setMessage(requestErrorMessage(error, "版本載入失敗"));
     } finally {
       setVersionsLoading(false);
     }
@@ -515,7 +515,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本詳情載入失敗"));
       setVersionDetail(json.data);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "版本詳情載入失敗");
+      setMessage(requestErrorMessage(error, "版本詳情載入失敗"));
     } finally {
       setVersionDetailLoading(null);
     }
@@ -531,7 +531,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本詳情載入失敗"));
         hidden = keepPrivate(json.data.snapshot ?? {}, persistedCaseRef.current).hidden;
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : "版本詳情載入失敗");
+        setMessage(requestErrorMessage(error, "版本詳情載入失敗"));
         return;
       }
     }
@@ -552,7 +552,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       setPendingRestoreVersion(null);
       setRestoreNotes({ skipped, warnings });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "版本還原失敗");
+      setMessage(requestErrorMessage(error, "版本還原失敗"));
       setRestoring(false);
       setPendingRestoreVersion(null);
     }

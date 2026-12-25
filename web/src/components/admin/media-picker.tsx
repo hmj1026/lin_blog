@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { uploadImageBlob } from "@/lib/media/upload-image";
 import type { UploadListItemDto } from "@/modules/media/presentation/dto";
@@ -131,7 +131,7 @@ function PickerDialog({ title, onClose, onSelect }: {
       if (!signal.aborted) onSelect({ src, alt: "" });
     } catch (cause) {
       if (signal.aborted) return;
-      setError(cause instanceof Error ? cause.message : "上傳失敗");
+      setError(requestErrorMessage(cause, "上傳失敗"));
       setBusy(false);
     }
   }

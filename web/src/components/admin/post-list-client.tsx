@@ -16,6 +16,7 @@ import { AdminTable } from "@/components/admin/table";
 import { Pagination } from "@/components/pagination";
 import type { AdminPostListParams } from "@/modules/posts";
 import { UNCATEGORIZED_CATEGORY } from "@/modules/posts/client";
+import { requestErrorMessage } from "@/lib/api-client";
 
 function displayPath(path: string) {
   try {
@@ -162,7 +163,7 @@ export function PostListClient({
       }
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "操作失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "操作失敗") });
     } finally {
       setLoading(false);
       setPendingBatchDelete(false);
@@ -184,7 +185,7 @@ export function PostListClient({
       setFeedback({ tone: "success", message: successMessage });
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "操作失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "操作失敗") });
     } finally {
       setLoading(false);
     }
@@ -202,7 +203,7 @@ export function PostListClient({
       setPendingSingleDelete(null);
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "刪除失敗") });
       setPendingSingleDelete(null);
     } finally {
       setLoading(false);

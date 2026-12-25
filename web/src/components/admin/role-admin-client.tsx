@@ -7,7 +7,7 @@ import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { RevisionHistory } from "@/components/admin/revision-history";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
-import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { parseApiResponse, isApiSuccess, getApiErrorMessage, requestErrorMessage } from "@/lib/api-client";
 import { PERMISSION_DEPENDENCIES, permissionDependencyViolations } from "@/modules/security-admin/client";
 
 type Permission = { key: string; name: string };
@@ -129,7 +129,7 @@ export function RoleAdminClient({
       savedRows.markSaved({ ...json.data, activeUserCount: 0 });
       setFeedback({ tone: "success", message: "已新增" });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "新增失敗") });
     } finally {
       setSaving(false);
     }
@@ -155,7 +155,7 @@ export function RoleAdminClient({
       savedRows.markSaved({ ...json.data, activeUserCount: role.activeUserCount });
       setFeedback({ tone: "success", message: `已儲存「${json.data.name}」` });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "儲存失敗") });
     } finally {
       setSaving(false);
     }
@@ -173,7 +173,7 @@ export function RoleAdminClient({
       setRoles((prev) => prev.filter((r) => r.id !== id));
       setFeedback({ tone: "success", message: "已刪除，可在下方的已刪除角色復原" });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "刪除失敗") });
     } finally {
       setSaving(false);
       setPendingDelete(null);
@@ -191,7 +191,7 @@ export function RoleAdminClient({
       setRestoredAny(true);
       setFeedback({ tone: "success", message: `已復原「${role.name}」，權限與刪除前相同。重新整理頁面後即可編輯。` });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "復原失敗") });
     } finally {
       setSaving(false);
     }

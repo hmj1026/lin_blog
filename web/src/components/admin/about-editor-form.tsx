@@ -17,6 +17,7 @@ import { DraftToolbar } from "./draft-toolbar";
 import { useAuthoringContent } from "./use-authoring-content";
 import { useDraft, type DraftState } from "./use-draft";
 import { useStripSaveConfirmation } from "./use-strip-save-confirmation";
+import { requestErrorMessage } from "@/lib/api-client";
 
 type AboutContent = {
   aboutTitle: string | null;
@@ -164,7 +165,7 @@ export function SitePageEditor({ initial }: { page: "collaboration"; initial: Si
       setFeedback({ tone: "success", message: "已儲存" });
       router.refresh();
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "儲存失敗") });
     } finally {
       setSaving(false);
     }

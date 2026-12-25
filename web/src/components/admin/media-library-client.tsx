@@ -14,6 +14,7 @@ import { MediaMetadataForm, type MediaMetadata } from "@/components/admin/media-
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { MEDIA_FILTER_TYPES } from "@/modules/media/presentation/media-filters";
 import type { MediaReference } from "@/modules/media/application/ports";
+import { requestErrorMessage } from "@/lib/api-client";
 
 type Upload = {
   id: string; originalName: string; mimeType: string; size: number; createdAt: string; src: string;
@@ -74,7 +75,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       setFeedback({ tone: "success", message: `已儲存「${upload.originalName}」。` });
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "儲存失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "儲存失敗") });
     } finally {
       setSavingId(null);
     }
@@ -102,7 +103,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       setFeedback({ tone: "success", message: `已上傳「${file.name}」。` });
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "上傳失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "上傳失敗") });
     } finally {
       setUploading(false);
     }
@@ -132,7 +133,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       setManualReviewRefs(references.filter((item) => item.certainty === "manual-review"));
       setPendingDelete(upload);
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "無法取得刪除影響" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "無法取得刪除影響") });
     } finally {
       setDeleting(null);
     }
@@ -150,7 +151,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       setPendingDelete(null);
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "刪除失敗") });
       setPendingDelete(null);
     } finally {
       setDeleting(null);
@@ -168,7 +169,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       setFeedback({ tone: "success", message: `已復原「${upload.originalName}」，原網址可再次開啟。` });
       router.refresh();
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "復原失敗") });
     }
   }
 

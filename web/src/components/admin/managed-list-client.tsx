@@ -7,7 +7,7 @@ import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 
 /** 名稱、代稱與其他文字欄位；第一個欄位是清單上顯示的名稱。 */
 export type ManagedField = { key: string; label: string; maxLength: number; multiline?: boolean };
@@ -71,7 +71,7 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
       setFeedback({ tone: "success", message: success });
       return json.data;
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "操作失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "操作失敗") });
     } finally {
       setBusy(false);
     }

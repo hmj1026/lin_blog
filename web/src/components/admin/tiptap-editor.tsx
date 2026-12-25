@@ -29,6 +29,7 @@ import {
   ImagePlus,
   Code,
 } from "lucide-react";
+import { requestErrorMessage } from "@/lib/api-client";
 
 type Props = {
   value: string;
@@ -355,7 +356,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             cleanupSelectedImage();
           } catch (error) {
             setCropOpen(false);
-            setUploadError(error instanceof Error ? error.message : "圖片裁切上傳失敗");
+            setUploadError(requestErrorMessage(error, "圖片裁切上傳失敗"));
           } finally {
             setUploading(false);
           }

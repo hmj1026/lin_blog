@@ -9,7 +9,7 @@ import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { AdminTable } from "@/components/admin/table";
-import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { parseApiResponse, isApiSuccess, getApiErrorMessage, requestErrorMessage } from "@/lib/api-client";
 
 type Row = { id: string; email: string; name: string | null; roleId: string; roleKey: string; roleName: string; deletedAt: string | null };
 type Role = { id: string; key: string; name: string };
@@ -74,7 +74,7 @@ export function UserAdminClient({ initialUsers, roles }: { initialUsers: Row[]; 
       setNewEmail(""); setNewName(""); setNewPassword("");
       setFeedback({ tone: "success", message: "已新增使用者" });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "新增失敗") });
     } finally {
       setSaving(false);
     }
@@ -120,7 +120,7 @@ export function UserAdminClient({ initialUsers, roles }: { initialUsers: Row[]; 
       }
       setFeedback({ tone: "success", message: operation === "identity" ? "基本資料已更新" : operation === "role" ? "角色已更新" : "密碼已重設" });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "更新失敗") });
     } finally {
       setSaving(false);
       setConfirmingReset(false);
@@ -137,7 +137,7 @@ export function UserAdminClient({ initialUsers, roles }: { initialUsers: Row[]; 
       setRows((current) => current.map((item) => item.id === row.id ? { ...item, deletedAt: null } : item));
       setFeedback({ tone: "success", message: `已復原 ${row.email}，可用原本的密碼登入。` });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "復原失敗") });
     } finally {
       setSaving(false);
     }
@@ -155,7 +155,7 @@ export function UserAdminClient({ initialUsers, roles }: { initialUsers: Row[]; 
       if (selectedIdRef.current === pendingDisable.id) selectedIdRef.current = null;
       setSelected(null); setDraft(null); setFeedback({ tone: "success", message: "帳號已停用，可在「已停用帳號」復原" });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "停用失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "停用失敗") });
     } finally {
       setSaving(false); setPendingDisable(null);
     }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/format";
 import type { RevisionResource } from "@/modules/revisions";
 import { REVISION_LIMIT, SINGLETON_ID } from "@/modules/revisions/client";
@@ -36,7 +36,7 @@ async function request<T>(url: string, fallback: string, init?: RequestInit): Pr
   return json.data;
 }
 
-const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+const messageOf = (error: unknown, fallback: string) => requestErrorMessage(error, fallback);
 
 /** 檢視某個項目先前的內容，並在比較差異後還原。 */
 export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, unsaved, onReload, size = "md", draft }: Props) {

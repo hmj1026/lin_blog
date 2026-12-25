@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 /**
@@ -57,7 +57,7 @@ export function useSettingsFields<T extends object>(initial: T) {
       setDirtyFields(new Set([...checked].filter((key) => settingsRef.current[key] !== savedSettingsRef.current[key])));
       setMessage(`上次儲存：${new Date().toLocaleTimeString("zh-TW")}`);
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "儲存失敗");
+      setError(requestErrorMessage(error, "儲存失敗"));
     } finally {
       setSaving(false);
     }

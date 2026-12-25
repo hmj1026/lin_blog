@@ -2,7 +2,7 @@
 
 import { AdminDialog } from "../admin-dialog";
 import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
-import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import type { TocItem } from "@/lib/utils/toc";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -81,7 +81,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
       setCropOpen(false);
       cleanupSelectedImage();
     } catch (error: unknown) {
-      setUploadError(error instanceof Error ? error.message : "上傳失敗");
+      setUploadError(requestErrorMessage(error, "上傳失敗"));
     } finally {
       setUploading(false);
     }

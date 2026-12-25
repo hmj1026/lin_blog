@@ -7,6 +7,7 @@ import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cro
 import { Field } from "./field";
 import { getImageDimensions } from "./utils";
 import { MediaPicker, type PickedImage } from "../media-picker";
+import { requestErrorMessage } from "@/lib/api-client";
 
 type CoverUploaderProps = {
   imageLabel?: string;
@@ -75,7 +76,7 @@ export function CoverUploader({
       }
       startCrop(file);
     } catch (error: unknown) {
-      onError(error instanceof Error ? error.message : "封面上傳失敗");
+      onError(requestErrorMessage(error, "封面上傳失敗"));
     } finally {
       setUploadingCover(false);
       e.target.value = "";
@@ -160,7 +161,7 @@ export function CoverUploader({
             setCropOpen(false);
             cleanupSelectedCoverUrl();
           } catch (error: unknown) {
-            onError(error instanceof Error ? error.message : "封面上傳失敗");
+            onError(requestErrorMessage(error, "封面上傳失敗"));
           } finally {
             setCropUploading(false);
           }

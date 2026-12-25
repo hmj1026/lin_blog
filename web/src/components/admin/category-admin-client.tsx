@@ -3,7 +3,7 @@
 import { slugError } from "@/lib/validations/slug.schema";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { parseApiResponse, isApiSuccess, getApiErrorMessage } from "@/lib/api-client";
+import { parseApiResponse, isApiSuccess, getApiErrorMessage, requestErrorMessage } from "@/lib/api-client";
 import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { useSavedRows } from "@/components/admin/use-saved-rows";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
@@ -106,7 +106,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       setNewName("");
       setFeedback({ tone: "success", message: "已新增" });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "新增失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "新增失敗") });
     } finally {
       setSaving(false);
     }
@@ -126,7 +126,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
     try {
       open({ row, ...(await readUsage(row)) });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "無法取得使用量" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "無法取得使用量") });
     } finally {
       setSaving(false);
     }
@@ -164,7 +164,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       savedRows.markSaved(row);
       setFeedback({ tone: "success", message: `已更新「${row.name}」` });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "更新失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "更新失敗") });
     } finally {
       setPendingSave(null);
       setSaving(false);
@@ -182,7 +182,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       setRows((prev) => prev.map((r) => (r.id === pendingDelete.row.id ? { ...r, deletedAt: new Date().toISOString() } : r)));
       setDeletedFeedback({ row: pendingDelete.row, affectedPosts: json.data.affectedPosts });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "刪除失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "刪除失敗") });
     } finally {
       setPendingDelete(null);
       setSaving(false);
@@ -200,7 +200,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       setDeletedFeedback(null);
       setFeedback({ tone: "success", message: "已復原分類" });
     } catch (error: unknown) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "復原失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "復原失敗") });
     } finally {
       setSaving(false);
     }
@@ -223,7 +223,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       markNavSaved(pendingMerge.source.id, false);
       setFeedback({ tone: "success", message: `已合併 ${json.data.movedPosts} 篇文章關聯` });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "合併失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "合併失敗") });
     } finally {
       setPendingMerge(null);
       setSaving(false);
@@ -252,7 +252,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
         message: `已撤銷合併，搬回 ${movedPosts} 篇文章${skippedPosts ? `；${skippedPosts} 篇在合併後調整過，維持目前分類` : ""}。使用量會在重新整理後更新。`,
       });
     } catch (error) {
-      setFeedback({ tone: "error", message: error instanceof Error ? error.message : "撤銷合併失敗" });
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "撤銷合併失敗") });
     } finally {
       setPendingUndo(null);
       setSaving(false);
