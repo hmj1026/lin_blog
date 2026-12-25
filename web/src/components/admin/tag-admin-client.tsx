@@ -49,11 +49,13 @@ export function TagAdminClient({ initialTags }: { initialTags: Row[] }) {
   }
 
   const activeOptions = useMemo(() => rows.filter((row) => row.deletedAt == null), [rows]);
-  const visibleRows = useMemo(() => rows
+  // 搜尋與排序依已儲存的內容，編輯中列不移動也不消失
+  const saved = (row: Row) => savedRows.original(row.id) ?? row;
+  const byName = (a: Row, b: Row) => saved(a).name.localeCompare(saved(b).name, "zh-Hant");
+  const visibleRows = rows
     .filter((row) => showTrash ? row.deletedAt != null : row.deletedAt == null)
-    .filter((row) => !query.trim() || `${row.name} ${row.slug}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-    .sort((a, b) => sort === "usage-desc" ? b.postCount - a.postCount || a.name.localeCompare(b.name, "zh-Hant") : a.name.localeCompare(b.name, "zh-Hant")),
-  [rows, showTrash, query, sort]);
+    .filter((row) => !query.trim() || `${saved(row).name} ${saved(row).slug}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .sort((a, b) => sort === "usage-desc" ? b.postCount - a.postCount || byName(a, b) : byName(a, b));
 
   async function create() {
     setSaving(true);

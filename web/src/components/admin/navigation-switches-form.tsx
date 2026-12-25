@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 import { AdminFeedback } from "./admin-feedback";
 import { SettingsFormActions } from "./settings-form-actions";
@@ -15,14 +16,16 @@ const SWITCHES = [
 
 /** 文章總覽、關於我與實戰案例的開關；儲存即生效，不經首頁草稿。 */
 export function NavigationSwitchesForm({ initialSettings }: { initialSettings: NavigationSwitchValues }) {
-  const form = useSettingsFields(initialSettings);
+  const router = useRouter();
+  // 側欄的啟用標記由伺服器端產生；重新整理保留其他表單尚未儲存的輸入
+  const form = useSettingsFields(initialSettings, { onSaved: () => router.refresh() });
 
   return (
     <section id="navigation-switches" aria-labelledby="navigation-switches-heading" className="space-y-3 admin-card p-5">
       <h2 id="navigation-switches-heading" className="text-lg font-semibold text-primary">導覽開關</h2>
       <p className="text-sm text-base-300">
         儲存後立即生效，沒有草稿，適用所有版型。「關於我」與「實戰案例」同時決定頁面是否公開：關閉「關於我」後 /about 回應 404；
-        關閉「實戰案例」後案例列表與內頁回應 404，導覽、搜尋與網站地圖不再列出，後台資料保留。
+        關閉「實戰案例」後案例列表與內頁回應 404，導覽、搜尋與網站地圖不再列出，後台資料保留。經典版型的頁首沒有實戰案例連結。
       </p>
       {form.error ? <AdminFeedback tone="error" message={form.error} /> : null}
       <fieldset disabled={!form.hydrated} className="space-y-1">

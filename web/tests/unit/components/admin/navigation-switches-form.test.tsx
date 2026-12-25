@@ -3,7 +3,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NavigationSwitchesForm } from "@/components/admin/navigation-switches-form";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 const fetchMock = vi.fn();
 const about = () => screen.getByRole("checkbox", { name: "關於我：公開頁面並顯示在導覽" });
@@ -36,5 +37,7 @@ describe("導覽開關", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/site-settings", expect.objectContaining({ method: "PUT" }));
     expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual(payload);
     expect(await screen.findByText(/上次儲存/)).toBeVisible();
+    // 側欄的啟用標記由伺服器端產生
+    expect(refresh).toHaveBeenCalled();
   });
 });

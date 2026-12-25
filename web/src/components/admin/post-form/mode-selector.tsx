@@ -27,7 +27,7 @@ export function ModeSelector({ mode, onChange }: ModeSelectorProps) {
       {OPTIONS.map((option, index) => (
         <label
           key={option.value}
-          className={`flex min-h-[44px] cursor-pointer items-center gap-2 px-4 text-sm font-semibold transition-colors ${
+          className={`flex min-h-[44px] cursor-pointer items-center gap-2 px-4 text-sm font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-4 ${
             mode === option.value ? "bg-brand text-white" : "bg-surface text-primary"
           } ${index > 0 ? "border-l border-line" : ""}`}
         >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConfirmationDialog } from "../confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
@@ -8,6 +8,7 @@ import { Field } from "./field";
 import { getImageDimensions } from "./utils";
 import { MediaPicker, type PickedImage } from "../media-picker";
 import { requestErrorMessage } from "@/lib/api-client";
+import { useCanUpload } from "../upload-permission";
 
 type CoverUploaderProps = {
   imageLabel?: string;
@@ -26,7 +27,12 @@ type CoverUploaderProps = {
 export function CoverUploader({
   imageLabel, coverImage, onCoverChange, onError, showPreview = true, pickerLabel = imageLabel ?? "封面", onPick,
 }: CoverUploaderProps) {
+  const canUpload = useCanUpload();
   const coverInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadButtonRef = useRef<HTMLDivElement>(null);
+  // 由選檔開啟的裁切流程結束後，焦點要回到上傳按鈕
+  const fromFileRef = useRef(false);
+  const [cropError, setCropError] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
   const [selectedCoverFile, setSelectedCoverFile] = useState<File | null>(null);
@@ -55,7 +61,15 @@ export function CoverUploader({
 
   const [smallCover, setSmallCover] = useState<{ file: File; width: number; height: number } | null>(null);
 
+  useEffect(() => {
+    if (!fromFileRef.current || uploadingCover || cropUploading || cropOpen || smallCover) return;
+    fromFileRef.current = false;
+    // 讀檔時按鈕停用，瀏覽器焦點已落到 body，視窗無法自行還原
+    if (document.activeElement === document.body) uploadButtonRef.current?.querySelector("button")?.focus();
+  }, [uploadingCover, cropUploading, cropOpen, smallCover]);
+
   function startCrop(file: File) {
+    setCropError(null);
     const url = URL.createObjectURL(file);
     cleanupSelectedCoverUrl();
     setSelectedCoverFile(file);
@@ -66,6 +80,7 @@ export function CoverUploader({
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    fromFileRef.current = true;
     setUploadingCover(true);
     try {
       const { width, height } = await getImageDimensions(file);
@@ -86,23 +101,27 @@ export function CoverUploader({
   return (
     <>
       <Field label={imageLabel ?? "封面圖片（上傳後會存為 /api/files/<id>）"}>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={uploadingCover || cropUploading}
-            onClick={() => coverInputRef.current?.click()}
-          >
-            {uploadingCover ? "上傳中..." : imageLabel ? `${coverImage ? "更換" : "上傳"}${imageLabel}` : "上傳封面"}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!recropFile || cropUploading}
-            onClick={() => recropFile && startCrop(recropFile)}
-          >
-            重新裁切
-          </Button>
+        <div ref={uploadButtonRef} className="flex flex-wrap items-center gap-3">
+          {canUpload && (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={uploadingCover || cropUploading}
+                onClick={() => coverInputRef.current?.click()}
+              >
+                {uploadingCover ? "上傳中..." : imageLabel ? `${coverImage ? "更換" : "上傳"}${imageLabel}` : "上傳封面"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!recropFile || cropUploading}
+                onClick={() => recropFile && startCrop(recropFile)}
+              >
+                重新裁切
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -113,14 +132,16 @@ export function CoverUploader({
           </Button>
           <MediaPicker label={pickerLabel} disabled={uploadingCover || cropUploading}
             onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
-          <input
-            aria-label={imageLabel}
-            ref={coverInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleFileSelect}
-          />
+          {canUpload && (
+            <input
+              aria-label={imageLabel}
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
+          )}
         </div>
         {!imageLabel && showPreview && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
@@ -145,10 +166,12 @@ export function CoverUploader({
         initialAspect={imageLabel ? 1 : undefined}
         open={cropOpen}
         imageUrl={selectedCoverUrl}
-        onCancel={() => setCropOpen(false)}
+        error={cropError}
+        onCancel={() => { setCropOpen(false); setCropError(null); }}
         onConfirm={async ({ cropAreaPixels, outputWidth, outputHeight, mimeType }) => {
           if (!selectedCoverUrl) return;
           setCropUploading(true);
+          setCropError(null);
           try {
             const blob = await cropImageToBlob({
               imageSrc: selectedCoverUrl,
@@ -161,7 +184,7 @@ export function CoverUploader({
             setCropOpen(false);
             cleanupSelectedCoverUrl();
           } catch (error: unknown) {
-            onError(requestErrorMessage(error, "封面上傳失敗"));
+            setCropError(requestErrorMessage(error, "封面上傳失敗"));
           } finally {
             setCropUploading(false);
           }

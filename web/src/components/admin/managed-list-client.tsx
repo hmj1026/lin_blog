@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { useSavedRows } from "@/components/admin/use-saved-rows";
@@ -52,6 +52,12 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
   const active = rows.filter((row) => !row.deletedAt);
   const dirty = JSON.stringify(draft) !== JSON.stringify(blank()) || active.some((row) => saved.isChanged(row));
   const unsaved = useUnsavedChanges(dirty);
+  const [moved, setMoved] = useState<{ button: HTMLElement } | null>(null);
+
+  // 排序中按鈕停用而失去焦點，完成後交還
+  useEffect(() => {
+    if (!busy && document.activeElement === document.body) moved?.button.focus();
+  }, [moved, busy]);
 
   const nameOf = (item: ManagedItem) => String((saved.original(item.id) ?? item)[nameKey]);
   const patchRow = (id: string, change: Partial<ManagedItem>) =>
@@ -100,13 +106,15 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
     saved.markSaved({ ...row, ...updated });
   }
 
-  async function move(id: string, offset: number) {
+  async function move(id: string, offset: number, button: HTMLElement) {
     const ids = active.map((row) => row.id);
     const from = ids.indexOf(id);
     const to = from + offset;
     if (busy || to < 0 || to >= ids.length) return;
     [ids[from], ids[to]] = [ids[to], ids[from]];
-    if (!(await call(apiPath, "PUT", { ids }, "已更新順序"))) return;
+    const done = await call(apiPath, "PUT", { ids }, "已更新順序");
+    setMoved({ button });
+    if (!done) return;
     setRows((previous) => [...ids.map((key) => previous.find((row) => row.id === key)!), ...previous.filter((row) => !ids.includes(row.id))]);
   }
 
@@ -157,8 +165,8 @@ export function ManagedListClient({ resourceName, apiPath, fields, items, valida
                   <Button type="button" size="sm" variant="ghost" disabled={busy}
                     onClick={() => unsaved.requestDiscard(() => patchRow(row.id, values(saved.original(row.id)!) as Partial<ManagedItem>))}>取消</Button>
                 ) : null}
-                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => move(row.id, -1)}>上移</Button>
-                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => move(row.id, 1)}>下移</Button>
+                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={(event) => move(row.id, -1, event.currentTarget)}>上移</Button>
+                <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={(event) => move(row.id, 1, event.currentTarget)}>下移</Button>
                 <Button type="button" size="sm" variant="danger" disabled={busy} onClick={() => setPendingDelete(row)}>刪除</Button>
                 {itemActions?.({ ...row, [nameKey]: nameOf(row) }, { unsaved: dirty, reload: unsaved.reloadDiscardingChanges })}
               </div>

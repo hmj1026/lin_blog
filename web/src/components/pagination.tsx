@@ -54,14 +54,14 @@ export function Pagination({
 
   return (
     <nav
-      className="flex items-center justify-center gap-2"
+      className="flex flex-wrap items-center justify-center gap-2"
       aria-label="分頁導覽"
     >
       {/* 上一頁 */}
       {currentPage > 1 ? (
         <Link
           href={buildUrl(currentPage - 1) as never}
-          className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-primary transition hover:border-primary/40 dark:bg-base-100"
+          className="inline-flex min-h-11 items-center md:min-h-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-primary transition hover:border-primary/40 dark:bg-base-100"
         >
           上一頁
         </Link>
@@ -72,7 +72,7 @@ export function Pagination({
       )}
 
       {/* 頁碼 */}
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center justify-center gap-1">
         {getPageNumbers().map((page, index) =>
           page === "..." ? (
             <span
@@ -86,7 +86,7 @@ export function Pagination({
               key={page}
               href={buildUrl(page) as never}
               aria-current={page === currentPage ? "page" : undefined}
-              className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium transition ${
+              className={`flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-lg text-sm font-medium transition ${
                 page === currentPage
                   ? "bg-primary text-white dark:bg-base-50"
                   : "border border-line bg-white text-primary hover:border-primary/40 dark:bg-base-100"
@@ -102,7 +102,7 @@ export function Pagination({
       {currentPage < totalPages ? (
         <Link
           href={buildUrl(currentPage + 1) as never}
-          className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-primary transition hover:border-primary/40 dark:bg-base-100"
+          className="inline-flex min-h-11 items-center md:min-h-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-primary transition hover:border-primary/40 dark:bg-base-100"
         >
           下一頁
         </Link>

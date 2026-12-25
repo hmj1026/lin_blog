@@ -47,6 +47,9 @@ export function formatRevisionValue(field: string, value: unknown, names: Names 
 }
 
 export type RevisionChange = { label: string; revision: string; current: string };
+
+/** 兩邊都沒有內容（例如 null 與空字串）。 */
+export const isBlankChange = ({ revision, current }: RevisionChange) => revision === EMPTY && current === EMPTY;
 type KeyedItem = { key: string } & Record<string, unknown>;
 
 /** 首頁區塊與導覽逐項比較，只列出不同的欄位；順序不同時另外列出。`names` 是區塊名稱，`references` 是指定分類與文章的名稱。 */

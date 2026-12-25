@@ -100,7 +100,16 @@ export function RoleAdminClient({
   const hasUnsaved = roles.some(savedRows.isChanged);
   const unsaved = useUnsavedChanges(hasUnsaved);
   const [trash, setTrash] = useState(deletedRoles);
-  const [restoredAny, setRestoredAny] = useState(false);
+  // 復原的角色要重新整理後才回到清單，代稱仍須記住
+  const [restoredKeys, setRestoredKeys] = useState<string[]>([]);
+  const restoredAny = restoredKeys.length > 0;
+
+  /** 新角色的代稱須避開清單、已刪除與剛復原的角色。 */
+  const takenKeys = () => [
+    ...roles.flatMap((role) => [role.key, savedRows.original(role.id)?.key ?? role.key]),
+    ...trash.map((role) => role.key),
+    ...restoredKeys,
+  ];
 
   /** 還原單一角色為上次儲存的內容。 */
   function discard(role: RoleRow) {
@@ -109,7 +118,9 @@ export function RoleAdminClient({
       ? { ...item, key: original.key, name: original.name, permissionKeys: original.permissionKeys } : item));
   }
 
-  const sorted = useMemo(() => roles.toSorted((a, b) => a.name.localeCompare(b.name, "zh-Hant")), [roles]);
+  // 依已儲存的名稱排序，編輯中卡片不移動
+  const savedName = (role: RoleRow) => savedRows.original(role.id)?.name ?? role.name;
+  const sorted = roles.toSorted((a, b) => savedName(a).localeCompare(savedName(b), "zh-Hant"));
   const permissionGroups = useMemo(() => groupPermissions(permissions), [permissions]);
 
   async function create(template?: RoleRow) {
@@ -120,8 +131,8 @@ export function RoleAdminClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(template
-          ? { key: uniqueRoleKey(roles.map((role) => role.key), `${template.key}_COPY`), name: `${template.name} 複本`, permissionKeys: template.permissionKeys }
-          : { key: uniqueRoleKey(roles.map((role) => role.key), "NEW_ROLE"), name: "新角色", permissionKeys: [] }),
+          ? { key: uniqueRoleKey(takenKeys(), `${template.key}_COPY`), name: `${template.name} 複本`, permissionKeys: template.permissionKeys }
+          : { key: uniqueRoleKey(takenKeys(), "NEW_ROLE"), name: "新角色", permissionKeys: [] }),
       });
       const json = await parseApiResponse<RoleRow>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "新增失敗"));
@@ -188,7 +199,7 @@ export function RoleAdminClient({
       const json = await parseApiResponse<{ id: string }>(res);
       if (!isApiSuccess(res, json)) throw new Error(getApiErrorMessage(json, "復原失敗"));
       setTrash((prev) => prev.filter((item) => item.id !== role.id));
-      setRestoredAny(true);
+      setRestoredKeys((previous) => [...previous, role.key]);
       setFeedback({ tone: "success", message: `已復原「${role.name}」，權限與刪除前相同。重新整理頁面後即可編輯。` });
     } catch (error) {
       setFeedback({ tone: "error", message: requestErrorMessage(error, "復原失敗") });

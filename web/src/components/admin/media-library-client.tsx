@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -188,7 +189,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
   return (
     <div className="space-y-6">
       <AdminPageHeader title="媒體庫" actions={
-        <label className={buttonStyles({ variant: "primary" })}>
+        <label className={cn(buttonStyles({ variant: "primary" }), "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-purple")}>
           {uploading ? "上傳中…" : "上傳媒體"}
           <input
             type="file"
@@ -205,9 +206,12 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       } />
 
       <form method="get" className="flex flex-wrap items-end gap-3 admin-card p-4" aria-label="媒體篩選">
+        {/* key：清除篩選後讓欄位回到網址上的值；「清除」連結不重新掛載，焦點不遺失 */}
+        <div key={JSON.stringify(filters)} className="contents">
         <label className="grid gap-1 text-sm font-semibold text-primary">搜尋媒體檔案<input name="q" type="search" defaultValue={filters.search} placeholder="輸入檔案名稱或替代文字" className="admin-input" /></label>
         <label className="grid gap-1 text-sm font-semibold text-primary">媒體類型<select name="type" defaultValue={filters.type} className="admin-input"><option value="">所有類型</option>{MEDIA_FILTER_TYPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
         <label className="flex min-h-11 items-center gap-2 text-sm text-primary"><input type="checkbox" name="missingAlt" value="true" defaultChecked={filters.missingAlt} />只看沒有替代文字的圖片</label>
+        </div>
         {filters.deleted ? <input type="hidden" name="deleted" value="true" /> : null}
         <input type="hidden" name="pageSize" value={pagination.pageSize} />
         <Button type="submit">套用</Button>

@@ -3,6 +3,7 @@
 import Cropper from "react-easy-crop";
 import { useMemo, useState } from "react";
 import { AdminDialog } from "@/components/admin/admin-dialog";
+import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Button } from "@/components/ui/button";
 
 type Area = { x: number; y: number; width: number; height: number };
@@ -67,12 +68,15 @@ export function ImageCropperModal({
   open,
   imageUrl,
   initialAspect = 1200 / 630,
+  error,
   onCancel,
   onConfirm,
 }: {
   open: boolean;
   imageUrl: string | null;
   initialAspect?: number;
+  /** 上傳失敗原因；顯示在視窗內，避免被視窗蓋住。 */
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (result: { cropAreaPixels: Area; outputWidth: number; outputHeight: number; mimeType: string }) => void;
 }) {
@@ -133,6 +137,7 @@ export function ImageCropperModal({
       }
     >
       <div className="grid gap-4 overflow-auto p-4 lg:grid-cols-[1fr_320px]">
+        {error ? <div className="lg:col-span-2"><AdminFeedback tone="error" message={error} /></div> : null}
         <div className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-line bg-base-50">
           <Cropper
             image={imageUrl}

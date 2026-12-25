@@ -92,7 +92,9 @@
 | POST | `/api/categories` | 新增分類 | `categories:manage` |
 | PUT | `/api/categories/[id]` | 更新分類 | `categories:manage` |
 | PATCH | `/api/categories/[id]` | 復原、合併或撤銷合併，見下方說明 | `categories:manage` |
-| DELETE | `/api/categories/[id]` | 刪除分類（可復原） | `categories:manage` |
+| DELETE | `/api/categories/[id]` | 刪除分類（可復原）；不存在回 404 | `categories:manage` |
+
+分類與標籤的 `POST`、`PUT` 代稱重複（含垃圾桶中的項目）回 409；占用者在垃圾桶時訊息會指明。
 
 ---
 
@@ -104,7 +106,7 @@
 | POST | `/api/tags` | 新增標籤 | `tags:manage` |
 | PUT | `/api/tags/[id]` | 更新標籤 | `tags:manage` |
 | PATCH | `/api/tags/[id]` | 復原、合併或撤銷合併，見下方說明 | `tags:manage` |
-| DELETE | `/api/tags/[id]` | 刪除標籤（可復原） | `tags:manage` |
+| DELETE | `/api/tags/[id]` | 刪除標籤（可復原）；不存在回 404 | `tags:manage` |
 
 分類與標籤的 `PATCH` 依 body 決定動作：
 
@@ -123,7 +125,7 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
-| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415。需同源 | `uploads:write` |
+| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415；非 `multipart/form-data` 回 400。需同源 | `uploads:write` |
 | GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；`view=metadata` 只回檔案資料、不查引用。已刪除回 404 | `uploads:write` |
 | PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
@@ -149,8 +151,8 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/roles` | 取得角色列表 | `roles:manage` |
-| POST | `/api/roles` | 新增角色 | `roles:manage` |
-| PUT | `/api/roles/[id]` | 更新角色 | `roles:manage` |
+| POST | `/api/roles` | 新增角色；代稱重複（含已刪除的角色）回 409 | `roles:manage` |
+| PUT | `/api/roles/[id]` | 更新角色；代稱重複同上 | `roles:manage` |
 | PATCH | `/api/roles/[id]` | 復原已刪除的角色，權限與刪除前相同。需同源 | `roles:manage` |
 | DELETE | `/api/roles/[id]` | 刪除角色（可復原） | `roles:manage` |
 

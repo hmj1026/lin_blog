@@ -53,6 +53,8 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<({ row: Row } & Usage) | null>(null);
   const [pendingSave, setPendingSave] = useState<({ row: Row } & Usage) | null>(null);
+  // 取用量時按鈕停用而失去焦點，關閉確認視窗後交還
+  const [dialogTrigger, setDialogTrigger] = useState<HTMLElement | null>(null);
   const [deletedFeedback, setDeletedFeedback] = useState<{ row: Row; affectedPosts: number } | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"name-asc" | "usage-desc" | "nav-order">("nav-order");
@@ -76,15 +78,17 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
   }
 
   const activeOptions = useMemo(() => rows.filter((row) => row.deletedAt == null), [rows]);
-  const visibleRows = useMemo(() => rows
+  // 搜尋與排序依已儲存的內容，編輯中列不移動也不消失
+  const saved = (row: Row) => savedRows.original(row.id) ?? row;
+  const byName = (a: Row, b: Row) => saved(a).name.localeCompare(saved(b).name, "zh-Hant");
+  const visibleRows = rows
     .filter((row) => showTrash ? row.deletedAt != null : row.deletedAt == null)
-    .filter((row) => !query.trim() || `${row.name} ${row.slug}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .filter((row) => !query.trim() || `${saved(row).name} ${saved(row).slug}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
     .sort((a, b) => sort === "usage-desc"
-      ? b.postCount - a.postCount || a.name.localeCompare(b.name, "zh-Hant")
+      ? b.postCount - a.postCount || byName(a, b)
       : sort === "name-asc"
-        ? a.name.localeCompare(b.name, "zh-Hant")
-        : a.navOrder - b.navOrder || a.name.localeCompare(b.name, "zh-Hant")),
-  [rows, showTrash, query, sort]);
+        ? byName(a, b)
+        : saved(a).navOrder - saved(b).navOrder || byName(a, b));
 
   async function create() {
     setSaving(true);
@@ -370,11 +374,11 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
                     <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => restore(row)} aria-label={`復原 ${row.name}`}>{row.mergedInto !== undefined ? "只復原項目" : "復原"}</Button>
                   </div> : <div className="grid w-52 gap-2">
                     <div className="flex gap-2">
-                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => requestSave(row)}>
+                      <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={(event) => { setDialogTrigger(event.currentTarget); requestSave(row); }}>
                         儲存
                       </Button>
                       {isChanged(row) ? <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${savedRows.original(row.id)?.name}`} onClick={() => unsaved.requestDiscard(() => discard(row))}>取消</Button> : null}
-                      <Button type="button" size="sm" variant="danger" disabled={saving} onClick={() => confirmWithUsage(row, setPendingDelete)}>
+                      <Button type="button" size="sm" variant="danger" disabled={saving} onClick={(event) => { setDialogTrigger(event.currentTarget); confirmWithUsage(row, setPendingDelete); }}>
                         刪除
                       </Button>
                     </div>
@@ -410,6 +414,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       <ConfirmationDialog
         open={Boolean(pendingDelete)}
         title="確認刪除分類"
+        returnFocus={dialogTrigger}
         description={
           pendingDelete ? (
             <>
@@ -427,6 +432,7 @@ export function CategoryAdminClient({ initialCategories }: { initialCategories: 
       <ConfirmationDialog
         open={Boolean(pendingSave)}
         title="確認儲存分類"
+        returnFocus={dialogTrigger}
         description={pendingSave ? (
           <>
             {savedSlug(pendingSave.row) !== pendingSave.row.slug.trim() ? (

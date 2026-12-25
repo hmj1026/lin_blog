@@ -228,6 +228,8 @@ export function PostListClient({
       </>} />
 
       <form method="get" className="grid gap-3 admin-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label={`${view.noun}篩選`}>
+        {/* key：清除篩選後讓欄位回到網址上的值；「清除」連結不重新掛載，焦點不遺失 */}
+        <div key={new URLSearchParams(queryParams).toString()} className="contents">
         <label className="grid min-w-0 gap-1 text-sm font-semibold">搜尋{view.noun}<input name="q" type="search" defaultValue={filters.query} placeholder="標題或 slug" className="w-full min-w-0 admin-input" /></label>
         {kind === "CASE" ? (
           <label className="grid min-w-0 gap-1 text-sm font-semibold">產業<select name="industry" defaultValue={filters.industryId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{industries.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -237,6 +239,7 @@ export function PostListClient({
         <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 admin-input"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
+        </div>
         <input type="hidden" name="view" value={filters.deleted ? "trash" : ""} />
         <div className="flex items-end gap-2 self-end"><Button type="submit">套用</Button><Link href={filters.deleted ? `${view.path}?view=trash` : view.path} className={buttonStyles({ variant: "ghost" })}>清除</Link></div>
       </form>
@@ -256,7 +259,7 @@ export function PostListClient({
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
             <th className="w-9"><input type="checkbox" aria-label="選取本頁全部文章" checked={allSelected} onChange={toggleAll} /></th>
-            <th className="w-12">精選</th>
+            <th className="w-[3.75rem] md:w-12">精選</th>
             <th className="min-w-[16rem]">標題</th>
             <th className="w-28">{kind === "CASE" ? "產業 / 標籤" : "分類 / 標籤"}</th>
             <th className="w-[5.25rem]">狀態</th>
@@ -275,7 +278,7 @@ export function PostListClient({
                 <td className="px-2 py-3"><input type="checkbox" aria-label={`選取文章「${post.title}」`} checked={selected.has(post.id)} onChange={() => toggleOne(post.id)} /></td>
                 <td className="px-2 py-3">
                   {filters.deleted ? <span aria-hidden="true" className={starClass}>{star}</span> : (
-                    <button type="button" aria-pressed={post.featured} className={starClass}
+                    <button type="button" aria-pressed={post.featured} className={`${starClass} inline-flex min-h-11 min-w-11 items-center justify-center md:inline-block md:min-h-0 md:min-w-0`}
                       aria-label={post.featured ? `取消精選「${post.title}」` : `設為精選「${post.title}」`}
                       onClick={() => patchPost(post, { featured: !post.featured }, "精選狀態已更新")}
                       disabled={loading}>{star}</button>
@@ -293,7 +296,7 @@ export function PostListClient({
                     : null}
                   <div className="text-xs font-normal text-base-300">
                     {post.status === "PUBLISHED" && !filters.deleted
-                      ? <Link className="block truncate hover:underline" title={path} href={href}>檢視 {path}</Link>
+                      ? <Link className="block truncate hover:underline" title={path} href={href} target="_blank" rel="noopener noreferrer" aria-label={`檢視 ${path}（開新分頁）`}>檢視 {path}（開新分頁）</Link>
                       : <span className="block truncate" title={path}>{path}</span>}
                   </div>
                 </td>

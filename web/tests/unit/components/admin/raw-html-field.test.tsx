@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 import { RawHtmlField } from "@/components/admin/post-form/raw-html-field";
+import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 
 // Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
 vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
@@ -19,9 +20,10 @@ Object.assign(navigator, {
 // Mock ImageCropperModal - immediately exposes a confirm button that calls
 // onConfirm with a fixed crop payload, same pattern as tiptap-editor.test.tsx.
 vi.mock("@/components/admin/image-cropper-modal", () => ({
-  ImageCropperModal: ({ open, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
+  ImageCropperModal: ({ open, error, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
     return open ? (
       <div data-testid="crop-modal">
+        {error ? <p role="alert">{error}</p> : null}
         <button
           data-testid="crop-confirm"
           onClick={() =>
@@ -55,6 +57,10 @@ async function uploadAndCrop(container: HTMLElement) {
   await userEvent.click(screen.getByTestId("crop-confirm"));
 }
 
+const Uploader = ({ children }: { children: React.ReactNode }) => (
+  <UploadPermissionProvider canUpload>{children}</UploadPermissionProvider>
+);
+
 describe("RawHtmlField", () => {
   const onChange = vi.fn();
 
@@ -63,12 +69,12 @@ describe("RawHtmlField", () => {
   });
 
   it("renders the raw textarea bound to value", () => {
-    render(<RawHtmlField value="<p>hi</p>" onChange={onChange} />);
+    render(<RawHtmlField value="<p>hi</p>" onChange={onChange} />, { wrapper: Uploader });
     expect(screen.getByTestId("raw-html-editor")).toHaveValue("<p>hi</p>");
   });
 
   it("exposes an accessible name for the raw HTML textarea", () => {
-    render(<RawHtmlField value="" onChange={onChange} />);
+    render(<RawHtmlField value="" onChange={onChange} />, { wrapper: Uploader });
     expect(screen.getByRole("textbox", { name: /原始 HTML/ })).toBe(
       screen.getByTestId("raw-html-editor")
     );
@@ -80,7 +86,7 @@ describe("RawHtmlField", () => {
       json: async () => ({ success: true, data: { src: "/api/files/abc123" } }),
     });
 
-    const { container } = render(<RawHtmlField value="" onChange={onChange} />);
+    const { container } = render(<RawHtmlField value="" onChange={onChange} />, { wrapper: Uploader });
     await uploadAndCrop(container);
 
     await waitFor(() => {
@@ -101,7 +107,7 @@ describe("RawHtmlField", () => {
       json: async () => ({ success: true, data: { src: "/api/files/abc123" } }),
     });
 
-    const { container } = render(<RawHtmlField value="AABB" onChange={onChange} />);
+    const { container } = render(<RawHtmlField value="AABB" onChange={onChange} />, { wrapper: Uploader });
     await uploadAndCrop(container);
 
     await waitFor(() => {
@@ -128,7 +134,7 @@ describe("RawHtmlField", () => {
       json: async () => ({ success: true, data: { src: "/api/files/abc123" } }),
     });
 
-    const { container } = render(<RawHtmlField value="" onChange={onChange} />);
+    const { container } = render(<RawHtmlField value="" onChange={onChange} />, { wrapper: Uploader });
     await uploadAndCrop(container);
 
     await waitFor(() => {
@@ -146,7 +152,7 @@ describe("RawHtmlField", () => {
       json: async () => ({ success: true, data: { src: "/api/files/abc123" } }),
     });
 
-    const { container } = render(<RawHtmlField value="" onChange={onChange} />);
+    const { container } = render(<RawHtmlField value="" onChange={onChange} />, { wrapper: Uploader });
     await uploadAndCrop(container);
 
     await waitFor(() => {
@@ -169,7 +175,7 @@ describe("RawHtmlField", () => {
       json: async () => ({ success: false, message: "上傳失敗" }),
     });
 
-    const { container } = render(<RawHtmlField value="unchanged" onChange={onChange} />);
+    const { container } = render(<RawHtmlField value="unchanged" onChange={onChange} />, { wrapper: Uploader });
     await uploadAndCrop(container);
 
     await waitFor(() => {
@@ -187,7 +193,7 @@ describe("RawHtmlField", () => {
     });
     writeTextMock.mockRejectedValueOnce(new Error("denied"));
 
-    const { container } = render(<RawHtmlField value="unchanged" onChange={onChange} />);
+    const { container } = render(<RawHtmlField value="unchanged" onChange={onChange} />, { wrapper: Uploader });
     await uploadAndCrop(container);
 
     await waitFor(() => {
@@ -206,7 +212,7 @@ describe("RawHtmlField", () => {
 
 it("空白不能預覽，失敗可重試並使用目前目錄設定，不變更原文", async () => {
   const onChange = vi.fn();
-  const view = render(<RawHtmlField value=" " onChange={onChange} />);
+  const view = render(<RawHtmlField value=" " onChange={onChange} />, { wrapper: Uploader });
   const trigger = screen.getByRole("button", { name: "預覽" });
   expect(trigger).toBeDisabled();
   view.rerender(<RawHtmlField value="原文" onChange={onChange} showRawHtmlToc />);
@@ -230,7 +236,7 @@ it("關閉後忽略晚到的回應，不影響下次預覽", async () => {
   const late = new Promise<Response>(resolve => { finish = resolve; });
   const response = (html: string) => Response.json({ success: true, data: { html, tocItems: [] } });
   fetchMock.mockReturnValueOnce(late).mockResolvedValueOnce(response("新內容"));
-  render(<RawHtmlField value="內容" onChange={vi.fn()} />);
+  render(<RawHtmlField value="內容" onChange={vi.fn()} />, { wrapper: Uploader });
   const trigger = screen.getByRole("button", { name: "預覽" });
   await userEvent.click(trigger);
   expect(screen.getByRole("status")).toBeVisible();

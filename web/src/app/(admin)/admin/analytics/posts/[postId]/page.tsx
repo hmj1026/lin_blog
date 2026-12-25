@@ -118,6 +118,8 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
 
         <form className="grid gap-3 md:grid-cols-2 lg:grid-cols-3" method="get">
           <input type="hidden" name="days" value={String(safeDays)} />
+          {/* key：清除篩選後讓欄位回到網址上的值；「清除」連結不重新掛載，焦點不遺失 */}
+          <div key={JSON.stringify(sp ?? {})} className="contents">
           <Field label="From（ISO/可留空）">
             <input name="from" defaultValue={sp?.from ?? ""} className="w-full admin-input" placeholder="2025-12-13T00:00:00Z" />
           </Field>
@@ -158,6 +160,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
               ))}
             </select>
           </Field>
+          </div>
           <div className="flex items-end gap-2">
             <Button type="submit" variant="primary">
               套用篩選

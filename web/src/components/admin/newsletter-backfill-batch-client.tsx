@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { AdminFeedback } from "./admin-feedback";
@@ -33,6 +33,20 @@ export function NewsletterBackfillBatchClient({ canSend, preview }: { canSend: b
     readBatches().then(({ data, readAt }) => { if (active) { setBatches(data); setReadAt(readAt); } }).catch(() => { if (active) setFeedback({ tone: "error", message: "批次暫時無法讀取，請重新整理。" }); });
     return () => { active = false; };
   }, []);
+
+  const cancelTrigger = useRef<HTMLButtonElement | null>(null);
+  /** 放棄取消批次，焦點回到原按鈕。 */
+  function closeCancel() {
+    setCancelId(null);
+    cancelTrigger.current?.focus();
+  }
+  useEffect(() => {
+    if (!cancelId || busy || pendingSend) return;
+    // 開啟確認區後焦點仍在原按鈕，所以在 document 監聽
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") closeCancel(); };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [cancelId, busy, pendingSend]);
 
   /** API 重新核對權限、readiness 與資格；UI 不提供任意 Email 或操作者。 */
   async function operate(action?: BackfillBatchAction | "start", id?: string) {
@@ -74,7 +88,7 @@ export function NewsletterBackfillBatchClient({ canSend, preview }: { canSend: b
         {batch.pauseCode === "CONFIGURATION_CHANGED" ? <p>配置已改變，請重新測試後手動恢復。</p> : null}
         {canSend && batch.status !== "CANCELLED" ? <div className="flex flex-wrap gap-3">
           <Button variant="secondary" type="button" disabled={busy} onClick={() => batch.status === "PAUSED" ? setPendingSend({ action: "resume", id: batch.id }) : operate("pause", batch.id)}>{batch.status === "PAUSED" ? "恢復批次" : "暫停批次"}</Button>
-          <Button variant="danger" type="button" disabled={busy} onClick={() => { setCancelId(batch.id); setChecked(false); }}>取消批次</Button>
+          <Button variant="danger" type="button" disabled={busy} onClick={(event) => { cancelTrigger.current = event.currentTarget; setCancelId(batch.id); setChecked(false); }}>取消批次</Button>
         </div> : null}
       </li>;
     })}</ul>}
@@ -83,7 +97,7 @@ export function NewsletterBackfillBatchClient({ canSend, preview }: { canSend: b
       <legend>取消批次</legend>
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={checked} onChange={event => setChecked(event.target.checked)} />我了解在途信件無法撤回，且取消不修改訂閱狀態。</label>
       <Button variant="danger" type="button" disabled={!checked} onClick={() => operate("cancel", cancelId)}>確認停止未開始工作</Button>
-      <Button variant="secondary" type="button" onClick={() => setCancelId(null)}>返回</Button>
+      <Button variant="secondary" type="button" onClick={closeCancel}>返回</Button>
     </fieldset> : null}
     <Button variant="secondary" type="button" disabled={busy} onClick={() => operate()}>重新整理批次進度</Button>
     {feedback ? <AdminFeedback {...feedback} /> : null}

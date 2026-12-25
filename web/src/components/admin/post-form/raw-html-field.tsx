@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
 import { uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker } from "@/components/admin/media-picker";
+import { useCanUpload } from "@/components/admin/upload-permission";
 import { buildImageHtml, insertTextAtSelection, type UploadResult } from "@/lib/media/media-insert";
 
 type RawHtmlFieldProps = {
@@ -25,6 +26,7 @@ type RawHtmlFieldProps = {
  * `/api/uploads` call site and no duplicated crop flow.
  */
 export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid, describedBy }: RawHtmlFieldProps) {
+  const canUpload = useCanUpload();
   const [previewOpen, setPreviewOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -129,33 +131,37 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
         <Button type="button" variant="secondary" disabled={!value.trim()} onClick={() => setPreviewOpen(true)}>
           預覽
         </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={uploading}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {uploading ? "上傳中..." : "插入圖片"}
-        </Button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            handleFileSelect(file);
-            e.target.value = "";
-          }}
-        />
+        {canUpload && (
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {uploading ? "上傳中..." : "插入圖片"}
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                handleFileSelect(file);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
         <MediaPicker label="內文圖片" disabled={uploading}
           onSelect={({ src, alt: picked }) => {
             setResult({ src });
             setAlt(picked);
           }} />
 
-        {uploadError && (
+        {uploadError && !cropOpen && (
           <p role="alert" className="text-xs text-danger">
             {uploadError}
           </p>
@@ -213,6 +219,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
         open={cropOpen}
         imageUrl={selectedImageUrl}
         initialAspect={16 / 9}
+        error={uploadError}
         onCancel={() => {
           setCropOpen(false);
           cleanupSelectedImage();

@@ -9,7 +9,7 @@ import { useUnsavedChanges } from "./use-unsaved-changes";
  * 站點設定各表單共用的編輯狀態。同一筆資料分散在多個表單，
  * 因此只送出這張表單實際改過的欄位，避免覆蓋其他表單或其他管理員剛存的內容。
  */
-export function useSettingsFields<T extends object>(initial: T) {
+export function useSettingsFields<T extends object>(initial: T, options: { onSaved?: () => void } = {}) {
   type Key = keyof T & string;
   const hydrated = useHydrated();
   const [settings, setSettings] = useState(initial);
@@ -56,6 +56,7 @@ export function useSettingsFields<T extends object>(initial: T) {
       const checked = new Set([...sentKeys, ...(Object.keys(settingsRef.current) as Key[])]);
       setDirtyFields(new Set([...checked].filter((key) => settingsRef.current[key] !== savedSettingsRef.current[key])));
       setMessage(`上次儲存：${new Date().toLocaleTimeString("zh-TW")}`);
+      options.onSaved?.();
     } catch (error: unknown) {
       setError(requestErrorMessage(error, "儲存失敗"));
     } finally {
