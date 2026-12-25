@@ -19,7 +19,11 @@ FROM (VALUES
   ('seo-aio', 'SEO／AIO'),
   ('line-content', 'LINE 內容')
 ) AS v(slug, name)
-WHERE NOT EXISTS (SELECT 1 FROM "Tag" t WHERE t."slug" = v.slug OR t."name" = v.name)
+-- 名稱比對去除前後空白（含全形空白）且不分大小寫
+WHERE NOT EXISTS (
+    SELECT 1 FROM "Tag" t
+    WHERE t."slug" = v.slug OR lower(btrim(t."name", E' \t\r\n\u3000')) = lower(v.name)
+  )
   AND NOT EXISTS (SELECT 1 FROM "SlugHistory" h WHERE h."resourceType" = 'TAG' AND h."slug" IN (v.slug, v.name));
 
 WITH samples(slug, title, industry_slug, industry_name, tag_slug) AS (VALUES

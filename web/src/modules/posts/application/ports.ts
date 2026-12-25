@@ -83,6 +83,8 @@ export type PostCaseData = {
   industryId: string | null;
   industry: { id: string; name: string; slug: string; enabled: boolean; deletedAt: Date | null } | null;
   metrics: CaseMetric[];
+  /** 儲存的指標中格式不符而未列入 `metrics` 的項目數。 */
+  unreadableMetrics?: number;
   brandName: string | null;
   brandPublic: boolean;
   publishBlockedReason: string | null;
@@ -108,7 +110,8 @@ export type CaseWriteData = {
   brandPublic?: boolean;
 };
 
-export type BatchResult = { id: string; ok: boolean; error?: "not-applicable" | "failed" | "blocked"; reason?: string };
+/** `warning` 是已發布但需要編輯者確認的事項，不阻擋。 */
+export type BatchResult = { id: string; ok: boolean; error?: "not-applicable" | "failed" | "blocked"; reason?: string; warning?: string };
 
 export type PostVersionRecord = {
   id: string;
@@ -348,12 +351,15 @@ export type IndustryRecord = {
   caseCount: number;
 };
 
+/** 省略 `enabled` 代表新增時啟用、更新時不變。 */
+export type IndustryWrite = Omit<IndustryInput, "enabled"> & { enabled?: boolean };
+
 export type SaveIndustryResult = { status: "saved"; record: IndustryRecord } | { status: "duplicate" } | { status: "missing" };
 
 export interface IndustryRepository {
   list(): Promise<IndustryRecord[]>;
-  create(data: IndustryInput): Promise<SaveIndustryResult>;
-  update(id: string, data: IndustryInput, revision: RevisionContext): Promise<SaveIndustryResult>;
+  create(data: IndustryWrite): Promise<SaveIndustryResult>;
+  update(id: string, data: IndustryWrite, revision: RevisionContext): Promise<SaveIndustryResult>;
   /** 軟刪除或還原；狀態沒有改變時回傳 false。 */
   setDeleted(id: string, deletedAt: Date | null): Promise<boolean>;
   reorder(ids: string[]): Promise<void>;

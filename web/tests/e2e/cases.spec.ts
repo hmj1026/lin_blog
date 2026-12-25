@@ -92,7 +92,10 @@ test.describe("實戰案例", () => {
       for (const path of ["/cases", `/cases/${slug}`, `/api/posts/${id}`, "/feed.xml", "/sitemap.xml", "/api/search?q=案例"]) {
         // 不帶登入狀態，取得訪客看到的原始回應
         const visitor = await page.context().browser()!.newContext({ baseURL: "http://localhost:3000", storageState: { cookies: [], origins: [] } });
-        const body = await (await visitor.request.get(path)).text();
+        const response = await visitor.request.get(path);
+        // 回應失敗時內容本來就不含機密，先確認真的取得了頁面
+        expect(response.status(), path).toBe(200);
+        const body = await response.text();
         expect(body, path).not.toContain(BRAND);
         expect(body, path).not.toContain(SOURCE_NOTE);
         await visitor.close();

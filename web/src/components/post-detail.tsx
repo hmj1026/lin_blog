@@ -17,6 +17,13 @@ import { getSiteUrl, contentPath, tagPath } from "@/lib/utils/url";
 import type { FrontendPost } from "@/lib/frontend/post";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
+/** 標籤頁只列文章，案例的標籤只顯示文字，避免連到沒有內容的頁面。 */
+function TagChip({ tag, linked }: { tag: string; linked: boolean }) {
+  const className = "rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary";
+  if (!linked) return <span className={className}>#{tag}</span>;
+  return <Link href={tagPath(tag)} className={`${className} transition hover:border-primary/40`}>#{tag}</Link>;
+}
+
 export function PostDetail({ post, postView, related = [], allowDraft, contactHref = null }: {
   post: PostRecord;
   postView: FrontendPost;
@@ -101,15 +108,7 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="font-semibold text-primary">標籤</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {postView.tags.map((tag) => (
-                    <Link
-                      key={tag}
-                      href={tagPath(tag)}
-                      className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
-                    >
-                      #{tag}
-                    </Link>
-                  ))}
+                  {postView.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
                 </div>
               </div>
             </section>
@@ -142,15 +141,7 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="font-semibold text-primary">標籤</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {postView.tags.map((tag) => (
-                    <Link
-                      key={tag}
-                      href={tagPath(tag)}
-                      className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-primary transition hover:border-primary/40"
-                    >
-                      #{tag}
-                    </Link>
-                  ))}
+                  {postView.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
                 </div>
               </div>
             </aside>

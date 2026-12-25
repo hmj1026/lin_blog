@@ -84,6 +84,12 @@ describe("首頁精選案例（資料庫）", () => {
     await expect(siteAppearanceUseCases.updateHomepage(homepage(caseId))).resolves.toBeTruthy();
   });
 
+  it("改選標題含「【範例】」的已發布案例被拒", async () => {
+    await db.post.update({ where: { id: caseId }, data: { title: "【範例】案例" } });
+
+    await expect(siteAppearanceUseCases.updateHomepage(homepage(caseId))).rejects.toThrow("已公開的案例");
+  });
+
   it("精選案例的封面受媒體引用保護", async () => {
     const upload = await db.upload.create({ data: { originalName: "a.png", storageKey: "a.png", mimeType: "image/png", size: 1 } });
     await db.post.update({ where: { id: caseId }, data: { coverImage: `/api/files/${upload.id}`, coverImageAlt: "封面說明" } });

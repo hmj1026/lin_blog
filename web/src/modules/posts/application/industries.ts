@@ -5,11 +5,11 @@ import type { IndustryRepository, SaveIndustryResult } from "./ports";
 
 const MAX_REORDER = 200;
 
-/** 只取可寫入的欄位並去除空白。 */
-function parse(payload: unknown): IndustryInput {
+/** 只取可寫入的欄位並去除空白；省略啟用狀態時不帶該欄位，更新不改變原值。 */
+function parse(payload: unknown) {
   const { name, slug, enabled } = (payload ?? {}) as Partial<Record<keyof IndustryInput, unknown>>;
   if (typeof name !== "string" || typeof slug !== "string") throw badRequest("請填寫名稱與網址參數");
-  const input = { name: name.trim(), slug: slug.trim(), enabled: enabled !== false };
+  const input = { name: name.trim(), slug: slug.trim(), ...(typeof enabled === "boolean" ? { enabled } : {}) };
   const [problem] = Object.values(industryInputErrors(input));
   if (problem) throw badRequest(problem);
   return input;

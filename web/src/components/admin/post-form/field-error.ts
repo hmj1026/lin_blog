@@ -1,4 +1,4 @@
-export type PostField = "slug" | "title" | "excerpt" | "content" | "publishedAt";
+export type PostField = "slug" | "title" | "excerpt" | "content" | "publishedAt" | "industry";
 
 export type FieldError = { field: PostField; message: string };
 

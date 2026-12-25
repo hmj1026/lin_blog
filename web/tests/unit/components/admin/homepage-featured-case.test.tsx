@@ -29,6 +29,14 @@ describe("後台的精選案例設定", () => {
     expect(screen.getByText(/指定的案例已刪除/)).toBeVisible();
   });
 
+  it("指定的案例不在可選清單但沒有問題時（超過清單上限），不誤報", () => {
+    show("c-older", { caseProblem: null });
+
+    expect(screen.getByLabelText("指定案例")).toHaveValue("c-older");
+    expect(screen.queryByText(/前台不顯示/)).toBeNull();
+    expect(screen.queryByText(/未公開/)).toBeNull();
+  });
+
   it("案例頁關閉時說明整區不顯示", () => {
     show("c1", { casesClosed: true });
 

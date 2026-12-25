@@ -59,8 +59,13 @@
 - `POST /api/posts/batch` 的 `publish` 逐篇檢查，不符者在 `results` 回 `{ok:false,error:"blocked",reason}`。
 - 排程時間到了仍不符者維持排程中，原因記在文章上，不影響其他文章。
 - 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，與已公開的 `brandName`），文章為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
-- 匯出入以 `industry`（產業代稱）、`metrics`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入找不到產業時該篇回報錯誤，不自動建立。
-- 版本 `snapshot` 另含 `industry`、`metrics`、`brandName`、`brandPublic`；較早的版本沒有，還原時保留目前值。
+- 匯出入以 `industry`（產業代稱）、`metrics`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入時產業代稱等於該篇目前的產業（含已刪除）就沿用；其他情況產業不存在或已刪除時該篇回報錯誤，不自動建立。
+- 覆寫匯入不會把目前不公開的品牌名稱或指標改為公開：該項維持不公開，列在回應的 `notices`。新建案例照匯出檔保留公開狀態。`notices` 另列出內容含未公開品牌名稱的篇目（不阻擋）。
+- `POST /api/posts/batch` 發布成功但內容含未公開品牌名稱時，該筆結果帶 `warning`。
+- 版本 `snapshot` 另含 `industry`、`metrics`、`brandName`、`brandPublic`；較早的版本沒有，還原時保留目前值。還原只能維持或收緊公開狀態：品牌名稱僅在目前也公開且名稱相同時公開，指標僅在目前有名稱、數值、期間、口徑相同的公開指標時公開。
+- 匯出、版本詳情與有 `posts:write` 權限的單篇讀取回應 `Cache-Control: private, no-store`。
+- 已發布且沒有產業的案例儲存時須選產業；產業問題的 400 回應帶 `code: "CASE_INDUSTRY_REQUIRED"`。只有原本就是已發布案例可沿用已刪除的產業。
+- 更新產業時省略 `enabled` 不改變啟用狀態。
 
 ### 案例產業 Industries
 

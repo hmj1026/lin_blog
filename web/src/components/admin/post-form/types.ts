@@ -31,6 +31,8 @@ export type PostFormData = {
   // 實戰案例欄位
   industryId?: string | null;
   metrics?: CaseMetric[];
+  /** 儲存的指標中無法讀取的項目數；大於 0 時儲存不覆寫指標。 */
+  unreadableMetrics?: number;
   brandName?: string | null;
   brandPublic?: boolean;
 };

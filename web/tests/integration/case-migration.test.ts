@@ -68,6 +68,16 @@ describe("實戰案例資料遷移（資料庫）", () => {
     ]);
   });
 
+  it("標籤名稱前後有空白（含全形）或大小寫不同也視為同名", async () => {
+    await prisma.tag.create({ data: { slug: "a", name: "　社群策略 " } });
+    await prisma.tag.create({ data: { slug: "b", name: "seo／aio" } });
+    await prisma.tag.create({ data: { slug: "c", name: "line 內容\t" } });
+
+    await seed();
+
+    expect((await prisma.tag.findMany()).map(({ slug }) => slug).sort()).toEqual(["a", "b", "c"]);
+  });
+
   it("已刪除的資料不復原、不覆寫，重複套用不新增", async () => {
     await seed();
     await prisma.industry.update({ where: { slug: "medical" }, data: { deletedAt: new Date() } });

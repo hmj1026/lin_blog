@@ -4,6 +4,7 @@ import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
+import { privateNoStore } from "@/lib/server/private-no-store";
 
 type RouteContext = { params: Promise<{ id: string; versionId: string }> };
 
@@ -21,7 +22,8 @@ export async function GET(request: Request, context: RouteContext) {
   const version = await postsQueries.getPostVersion(id, versionId);
   if (!version) return jsonError("版本不存在", 404);
 
-  return jsonOk({
+  // snapshot 含未公開的案例資料
+  return privateNoStore(jsonOk({
     id: version.id,
     title: version.title,
     excerpt: version.excerpt,
@@ -31,7 +33,7 @@ export async function GET(request: Request, context: RouteContext) {
     snapshot: version.snapshot,
     editorName: version.editor?.name || version.editor?.email || "Unknown",
     createdAt: version.createdAt.toISOString(),
-  });
+  }));
 }
 
 /**

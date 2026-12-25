@@ -63,16 +63,19 @@ const FRONTMATTER_KEYS: Array<keyof ArchivePost> = [
   "brandPublic",
 ];
 
+const KEEP_NULL: ReadonlySet<keyof ArchivePost> = new Set(["industry", "brandName"]);
+
 const FENCE = "---";
 
 /**
  * Serialize one post to a Markdown document: `---\n<frontmatter>\n---\n\n<content>`.
  * Null/undefined fields are omitted. Every value is JSON-encoded for lossless parsing.
+ * 例外：產業與品牌名稱的 null 代表「沒有」，照寫出（與 JSON 匯出一致）；省略才代表不變動。
  */
 export function serializePostToMarkdown(post: ArchivePost): string {
   const lines = FRONTMATTER_KEYS.reduce<string[]>((acc, key) => {
     const value = post[key];
-    if (value === undefined || value === null) return acc;
+    if (value === undefined || (value === null && !KEEP_NULL.has(key))) return acc;
     return [...acc, `${key}: ${JSON.stringify(value)}`];
   }, []);
 

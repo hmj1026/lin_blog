@@ -4,6 +4,7 @@ import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema"
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { isReadablePost, isVisibleCategory, postsUseCases } from "@/modules/posts";
 import { getSession } from "@/lib/auth";
+import { privateNoStore } from "@/lib/server/private-no-store";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -31,9 +32,10 @@ export async function GET(_req: Request, context: Context) {
   // 案例的內部資料只給具 posts:write 的後台；其他人只拿得到過濾後的 caseInfo
   const { caseData, ...publicPost } = post;
   // 隱藏分類不給訪客；後台需要完整分類，儲存時才不會掉
-  return jsonOk(denied
-    ? { ...toPostByIdResponse({ ...publicPost, categories: post.categories.filter(isVisibleCategory) }), caseInfo: publicPost.caseInfo }
-    : { ...toPostByIdResponse(publicPost), caseData });
+  if (denied) {
+    return jsonOk({ ...toPostByIdResponse({ ...publicPost, categories: post.categories.filter(isVisibleCategory) }), caseInfo: publicPost.caseInfo });
+  }
+  return privateNoStore(jsonOk({ ...toPostByIdResponse(publicPost), caseData }));
 }
 
 export async function PUT(request: Request, context: Context) {

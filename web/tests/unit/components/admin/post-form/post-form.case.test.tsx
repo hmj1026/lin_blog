@@ -132,6 +132,90 @@ describe("案例編輯欄位", () => {
     expect(fetchMock).toHaveBeenCalled();
   });
 
+  it("取消品牌名稱提醒後不儲存", async () => {
+    show({ excerpt: "與客戶甲合作", status: "PUBLISHED" });
+
+    await save();
+    await confirm("取消");
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("提醒範圍包含公開指標文字與封面替代文字", async () => {
+    show({ status: "PUBLISHED", coverImageAlt: "客戶甲門市", metrics: [{ ...metric, name: "客戶甲觸及", public: true, period: "p", basis: "b" }] });
+
+    await save();
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("封面替代文字、公開指標");
+  });
+
+  it.each([
+    ["產業", () => userEvent.selectOptions(screen.getByLabelText("產業"), "i2"), { industryId: "i2" }],
+    ["指標", () => userEvent.type(screen.getByLabelText("數值"), "1"), { metrics: [{ ...metric, value: "+8041" }] }],
+  ])("自動儲存等待中只改%s，送出的是最新值", async (_name, change, expected) => {
+    show();
+    // 先讓表單成為已修改狀態，之後的變更只靠相依欄位重新排程
+    await userEvent.type(screen.getByLabelText("摘要"), "改");
+
+    await change();
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
+    expect(sent()).toMatchObject(expected);
+  });
+
+  it("伺服器指出產業問題時，焦點移到產業欄位並說明", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => (
+      { success: false, message: "請先選擇產業，才能儲存已發布的案例", code: "CASE_INDUSTRY_REQUIRED" }
+    ) });
+    show({ status: "PUBLISHED", industryId: null, brandName: null });
+
+    await save();
+
+    await waitFor(() => expect(screen.getByLabelText("產業")).toHaveFocus());
+    expect(screen.getByLabelText("產業")).toHaveAccessibleDescription(expect.stringContaining("請先選擇產業"));
+    expect(screen.getByLabelText("產業")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("還原版本前說明哪些項目會改為不公開", async () => {
+    fetchMock.mockImplementation(async (url: string) => ({ ok: true, json: async () => ({ success: true, data: url.endsWith("/versions")
+      ? [{ id: "v1", title: "舊版", editorName: "甲", createdAt: "2026-01-01T00:00:00Z" }]
+      : { id: "v1", title: "舊版", excerpt: "", content: "", snapshot: {
+        brandName: "客戶甲", brandPublic: true, metrics: [{ ...metric, public: true }],
+      } } }) }));
+    show();
+
+    await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+    await userEvent.click(await screen.findByRole("button", { name: "還原" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("改為不公開：品牌名稱、指標「觸及」");
+    expect(dialog).toHaveTextContent("重新勾選並確認授權");
+  });
+
+  it("類型轉換的新網址使用目前輸入的代稱", async () => {
+    show();
+    await userEvent.clear(screen.getByLabelText("Slug（網址）"));
+    await userEvent.type(screen.getByLabelText("Slug（網址）"), "renamed");
+
+    await userEvent.selectOptions(screen.getByLabelText("類型"), "ARTICLE");
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("由 /cases/demo 改為 /blog/renamed");
+  });
+
+  it("有無法讀取的指標時提示，儲存不覆寫；確認捨棄後才送出", async () => {
+    show({ unreadableMetrics: 2 });
+    expect(screen.getByRole("alert")).toHaveTextContent("2 筆指標資料格式不符");
+
+    await save();
+    expect(sent()).not.toHaveProperty("metrics");
+
+    await userEvent.click(screen.getByRole("button", { name: "捨棄無法讀取的項目" }));
+    await confirm("確認捨棄");
+    await save();
+    expect(sent().metrics).toEqual([metric]);
+  });
+
   it("顯示排程沒有發布的原因", () => {
     render(<AdminPostForm mode="edit" postId="p1" initial={caseInitial} categories={[]} tags={[]} industries={industries}
       publishBlockedReason="案例需要選擇產業才能發布" />);

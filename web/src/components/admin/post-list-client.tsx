@@ -50,7 +50,7 @@ const VIEWS = {
   CASE: { title: "實戰案例", noun: "案例", path: "/admin/cases", create: "新增案例", back: "返回案例" },
 } as const;
 
-type BatchItem = { id: string; ok: boolean; error?: "not-applicable" | "failed" | "blocked"; reason?: string };
+type BatchItem = { id: string; ok: boolean; error?: "not-applicable" | "failed" | "blocked"; reason?: string; warning?: string };
 
 type PostListClientProps = {
   /** 列表只含一種類型；決定標題、入口與篩選項目。 */
@@ -143,9 +143,9 @@ export function PostListClient({
       const json = await response.json();
       if (!response.ok || !json.success) throw new Error(json.message || "操作失敗");
       const results = (json.data?.results ?? []) as BatchItem[];
-      // 不符發布條件的項目逐篇說明原因
-      const blocked = results.filter((result) => result.reason)
-        .map((result) => `${posts.find((post) => post.id === result.id)?.title ?? result.id}：${result.reason}`);
+      // 不符發布條件的原因與發布後的提醒逐篇列出
+      const details = results.filter((result) => result.reason || result.warning)
+        .map((result) => `${posts.find((post) => post.id === result.id)?.title ?? result.id}：${result.reason ?? result.warning}`);
       // 依 API 回傳三分：已達目標狀態（not-applicable）視為「略過」而非失敗，僅真正失敗保留勾選。
       const failed = results.filter((result) => !result.ok && result.error !== "not-applicable").map((result) => result.id);
       const skipped = results.filter((result) => !result.ok && result.error === "not-applicable").length;
@@ -157,7 +157,7 @@ export function PostListClient({
         const parts = [`成功 ${changed} 篇`];
         if (skipped > 0) parts.push(`略過 ${skipped} 篇`);
         if (failed.length > 0) parts.push(`失敗 ${failed.length} 篇；失敗項目仍保持選取`);
-        setFeedback({ tone: failed.length > 0 ? "error" : "info", message: [`${parts.join("，")}。`, ...blocked].join(" ") });
+        setFeedback({ tone: failed.length > 0 ? "error" : "info", message: [`${parts.join("，")}。`, ...details].join(" ") });
       }
       router.refresh();
     } catch (error) {
@@ -295,7 +295,7 @@ export function PostListClient({
                       : <span className="block truncate" title={path}>{path}</span>}
                   </div>
                 </td>
-                <td className="break-words px-2 py-3 text-base-300">{kind === "CASE" ? post.industry ?? "未選產業" : post.categories.map((item) => item.name).join("、")} /{post.tags.map((item) => item.name).join("、")}</td>
+                <td className="break-words px-2 py-3 text-base-300">{kind === "CASE" ? post.industry ?? "未選產業" : post.categories.map((item) => item.name).join("、")}{" / "}{post.tags.map((item) => item.name).join("、")}</td>
                 <td className="px-2 py-3"><StatusBadge tone={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "neutral"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</StatusBadge></td>
                 <td className="whitespace-nowrap px-2 py-3 text-xs text-base-300">
                   <div>發布 <span>{post.publishedAt ? formatDateTime(new Date(post.publishedAt)) : "未發布"}</span></div>
@@ -310,8 +310,8 @@ export function PostListClient({
       </AdminTable>
 
       <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} baseUrl={view.path}queryParams={queryParams} />
-      <ConfirmationDialog open={pendingBatchDelete} title="確認批次刪除文章" description={`即將刪除 ${selected.size} 篇文章，之後可從垃圾桶復原。`} confirmLabel="確認刪除" pending={loading} onConfirm={() => handleBatch("delete")} onCancel={() => setPendingBatchDelete(false)} />
-      <ConfirmationDialog open={Boolean(pendingSingleDelete)} title="確認刪除文章" description={pendingSingleDelete ? `將「${pendingSingleDelete.title}」移至垃圾桶？之後可從垃圾桶復原。` : ""} confirmLabel="移至垃圾桶" pending={loading} onConfirm={deleteSingle} onCancel={() => setPendingSingleDelete(null)} />
+      <ConfirmationDialog open={pendingBatchDelete} title={`確認批次刪除${view.noun}`} description={`即將刪除 ${selected.size} 篇${view.noun}，之後可從垃圾桶復原。`} confirmLabel="確認刪除" pending={loading} onConfirm={() => handleBatch("delete")} onCancel={() => setPendingBatchDelete(false)} />
+      <ConfirmationDialog open={Boolean(pendingSingleDelete)} title={`確認刪除${view.noun}`}description={pendingSingleDelete ? `將「${pendingSingleDelete.title}」移至垃圾桶？之後可從垃圾桶復原。` : ""} confirmLabel="移至垃圾桶" pending={loading} onConfirm={deleteSingle} onCancel={() => setPendingSingleDelete(null)} />
     </div>
   );
 }

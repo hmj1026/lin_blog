@@ -5,7 +5,8 @@ import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { tagSchema } from "@/lib/validations/tag.schema";
 import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, type PostStatus, type PostType } from "../domain";
-import { casePublishProblems, type CaseMetric } from "../domain/case-study";
+import { brandMentionWarning, casePublishProblems, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
+import { ApiException, CASE_INDUSTRY_CODE } from "@/lib/errors";
 import { toPostVersion } from "../domain/post-version";
 import type { RevisionContext } from "@/modules/revisions";
 import type { AdminPostListParams, AdminPostRecord, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
@@ -38,24 +39,57 @@ function keepActive(saved: Array<{ id: string; name: string }>, active: Array<{ 
 }
 
 /** 發布與排程前的檢查；草稿不檢查。 */
-function assertPublishable(status: PostStatus, post: Parameters<typeof casePublishProblems>[0]) {
+function assertPublishable(status: PostStatus, post: Parameters<typeof casePublishProblems>[0], industryMessage?: string) {
   if (status === "DRAFT") return;
-  const problems = casePublishProblems(post);
-  if (problems.length) throw badRequest(problems.join("；"));
+  const problems = casePublishProblems(post, industryMessage);
+  if (!problems.length) return;
+  // 產業問題附代碼，畫面據此把焦點移到該欄位
+  const code = post.type === "CASE" && !post.industryId ? CASE_INDUSTRY_CODE : undefined;
+  throw new ApiException(problems.join("；"), 400, code);
+}
+
+/** 匯入寫入後的案例內容是否帶有未公開的品牌名稱；匯入省略的欄位沿用目前值。 */
+function importedBrandWarning(imported: z.infer<typeof importPostSchema>, written: CaseDisclosure, current: AdminPostRecord | null) {
+  if ((imported.type ?? current?.type) !== "CASE") return null;
+  const previous = current ? disclosureOf(current) : { metrics: [], brandName: null, brandPublic: false };
+  return brandMentionWarning(
+    {
+      brandName: written.brandName === undefined ? previous.brandName : written.brandName,
+      brandPublic: written.brandPublic ?? previous.brandPublic,
+    },
+    {
+      title: imported.title, excerpt: imported.excerpt, content: imported.content,
+      seoTitle: imported.seoTitle ?? "", seoDescription: imported.seoDescription ?? "",
+      coverImageAlt: imported.coverImageAlt ?? "", metrics: written.metrics ?? previous.metrics,
+    },
+  );
+}
+
+/** 版本還原與匯入覆寫比對公開狀態用的目前值。 */
+function disclosureOf(post: AdminPostRecord) {
+  return {
+    metrics: post.caseData?.metrics ?? [],
+    brandName: post.caseData?.brandName ?? null,
+    brandPublic: post.caseData?.brandPublic ?? false,
+  };
 }
 
 type CaseInput = { type?: PostType; title: string; industryId?: string | null; metrics?: CaseMetric[] };
 
-/** 更新既有內容時的檢查：省略的欄位沿用目前值；轉為公開時，已刪除的產業視同未選。 */
+/** 更新既有內容時的檢查：省略的欄位沿用目前值；只有原本就是已發布案例可沿用已刪除的產業。 */
 function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: AdminPostRecord) {
   const industryId = next.industryId === undefined ? current.caseData?.industryId ?? null : next.industryId;
-  const deleted = current.status !== "PUBLISHED" && industryId === current.caseData?.industryId && Boolean(current.caseData?.industry?.deletedAt);
+  const publishedCase = current.status === "PUBLISHED" && current.type === "CASE";
+  const deleted = !publishedCase && Boolean(industryId) && industryId === current.caseData?.industryId
+    && Boolean(current.caseData?.industry?.deletedAt);
+  const industryMessage = deleted ? "原本的產業已刪除，請改選其他產業後再發布"
+    : publishedCase ? "請先選擇產業，才能儲存已發布的案例" : undefined;
   assertPublishable(status, {
     type: next.type ?? current.type,
     title: next.title,
     industryId: deleted ? null : industryId,
     metrics: next.metrics ?? current.caseData?.metrics ?? [],
-  });
+  }, industryMessage);
 }
 
 /** 寫入端需要的案例欄位；省略者維持 undefined。 */
@@ -297,11 +331,12 @@ export function createPostsUseCases(deps: {
         : [];
 
       const saved = version.snapshot;
+      const savedCase = { metrics: saved?.metrics, brandName: saved?.brandName, brandPublic: saved?.brandPublic };
       const restoredCase = {
         industryId: saved?.industry === undefined ? undefined : saved.industry?.id ?? null,
-        metrics: saved?.metrics,
-        brandName: saved?.brandName,
-        brandPublic: saved?.brandPublic,
+        ...savedCase,
+        // 已撤回公開的品牌名稱與指標不因還原而重新公開
+        ...keepPrivate(savedCase, disclosureOf(post)).changes,
       };
       assertPublishableUpdate(post.status, { ...restoredCase, title: version.title }, post);
 
@@ -375,7 +410,8 @@ export function createPostsUseCases(deps: {
       editorId?: string | null;
     }) => {
       const mode = params.mode ?? "skip";
-      const results = { created: 0, updated: 0, skipped: 0, errors: [] as string[] };
+      // notices：匯入成功但需要編輯者確認的事項
+      const results = { created: 0, updated: 0, skipped: 0, errors: [] as string[], notices: [] as string[] };
 
       for (const rawPost of params.posts) {
         // 逐篇嚴格驗證：非布林旗標/缺欄位一律回報 validation error，不做 truthy coercion 也不寫入。
@@ -403,18 +439,30 @@ export function createPostsUseCases(deps: {
             continue;
           }
 
+          const current = overwriting ? await deps.posts.getById(existing.id) : null;
+          if (overwriting && !current) throw new Error("文章在匯入期間被更新，請重新匯入");
+
           let industryId: string | null | undefined;
           if (p.industry) {
-            industryId = await deps.posts.findIndustryIdBySlug(p.industry);
-            if (!industryId) throw new Error(`找不到產業「${p.industry}」，請先在後台建立`);
+            // 沿用該篇目前的產業時不重新查詢：已刪除的產業仍保留關聯
+            industryId = current?.caseData?.industry?.slug === p.industry
+              ? current.caseData.industryId
+              : await deps.posts.findIndustryIdBySlug(p.industry);
+            if (!industryId) throw new Error(`產業不存在或已刪除，請先建立或還原：${p.industry}`);
           } else if (p.industry === null) {
             industryId = null;
           }
-          const importedCase = { ...caseFields({ ...p, industryId }), industryRule: "existing" as const };
+          // 覆寫既有內容不可把不公開改為公開；新建照匯出檔
+          const restricted = current ? keepPrivate(p, disclosureOf(current)) : null;
+          const importedCase = { ...caseFields({ ...p, industryId }), ...restricted?.changes, industryRule: "existing" as const };
+          /** 寫入成功後列出需要編輯者確認的事項。 */
+          const report = () => {
+            if (restricted?.hidden.length) results.notices.push(`${slug}：${restricted.hidden.join("、")}需重新確認，已維持不公開`);
+            const warning = importedBrandWarning(p, importedCase, current);
+            if (warning) results.notices.push(`${slug}：${warning}`);
+          };
 
-          if (overwriting) {
-            const current = await deps.posts.getById(existing.id);
-            if (!current) throw new Error("文章在匯入期間被更新，請重新匯入");
+          if (overwriting && current) {
             assertPublishableUpdate(status, { ...importedCase, type: p.type, title: p.title }, current);
             const saved = await deps.posts.updateWithVersion({
               id: existing.id,
@@ -444,6 +492,7 @@ export function createPostsUseCases(deps: {
             });
             if (!saved.ok) throw new Error("文章在匯入期間被更新，請重新匯入");
             results.updated += 1;
+            report();
             continue;
           }
 
@@ -472,6 +521,7 @@ export function createPostsUseCases(deps: {
             tagIds: [],
           });
           results.created += 1;
+          report();
         } catch (error) {
           results.errors.push(`匯入 ${p.slug} 失敗: ${error instanceof Error ? error.message : "unknown"}`);
         }

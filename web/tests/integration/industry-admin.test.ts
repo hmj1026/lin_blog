@@ -6,9 +6,9 @@ import { POST as restoreRevisionRoute } from "@/app/api/revisions/[resource]/[re
 import { postsUseCases } from "@/modules/posts";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
-const state = vi.hoisted(() => ({ permissions: [] as string[], revalidate: vi.fn() }));
+const state = vi.hoisted(() => ({ signedIn: true, permissions: [] as string[], revalidate: vi.fn() }));
 vi.mock("@/lib/auth", () => ({
-  getSession: async () => ({ user: { id: "u1", roleId: "r1", permissions: state.permissions } }),
+  getSession: async () => (state.signedIn ? { user: { id: "u1", roleId: "r1", permissions: state.permissions } } : null),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidate }));
 
@@ -17,6 +17,7 @@ afterAll(() => db.$disconnect());
 
 beforeEach(async () => {
   await truncateAll(db);
+  state.signedIn = true;
   state.permissions = ["admin:access", "settings:manage"];
   state.revalidate.mockClear();
 });
@@ -45,6 +46,30 @@ describe("產業管理", () => {
     state.permissions = ["admin:access", "settings:manage"];
     expect((await createRoute(request("POST", { name: "醫療服務", slug: "medical" }, "https://evil.example"))).status).toBe(403);
     expect(await db.industry.count()).toBe(0);
+  });
+
+  it.each([
+    ["GET 清單", () => listRoute(request("GET"))],
+    ["POST 新增", () => createRoute(request("POST", { name: "甲", slug: "a" }))],
+    ["PUT 排序", () => reorderRoute(request("PUT", { ids: [] }))],
+    ["PUT 修改", () => updateRoute(request("PUT", { name: "甲", slug: "a" }), context("x"))],
+    ["DELETE 刪除", () => deleteRoute(request("DELETE"), context("x"))],
+    ["PATCH 還原", () => restoreRoute(request("PATCH", { restore: true }), context("x"))],
+  ])("%s：未登入回 401，缺權限回 403", async (_name, call) => {
+    state.signedIn = false;
+    expect((await call()).status).toBe(401);
+    state.signedIn = true;
+    state.permissions = ["admin:access", "posts:write"];
+    expect((await call()).status).toBe(403);
+  });
+
+  it("更新時省略啟用狀態不改變原值", async () => {
+    const industry = (await create("醫療服務", "medical")).data;
+    await updateRoute(request("PUT", { name: "醫療服務", slug: "medical", enabled: false }), context(industry.id));
+
+    await updateRoute(request("PUT", { name: "改名", slug: "medical" }), context(industry.id));
+
+    expect((await list())[0]).toMatchObject({ name: "改名", enabled: false });
   });
 
   it("新增、改名、排序與啟停，每次都讓公開快取失效", async () => {

@@ -1,8 +1,9 @@
 import type { CategoryPurpose, PostType } from "../../domain";
 import { PostStatus, type Prisma } from "@prisma/client";
 import type { BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
-import { casePublishProblems, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
-import { badRequest } from "@/lib/errors";
+import { brandMentionWarning, casePublishProblems, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
+import { CASE_INDUSTRY_CODE } from "@/lib/errors";
+import { ApiException, badRequest } from "@/lib/errors";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
@@ -28,13 +29,19 @@ async function assertIndustry(tx: Prisma.TransactionClient, data: CaseWriteData,
   const industry = await tx.industry.findUnique({ where: { id: industryId }, select: { enabled: true, deletedAt: true } });
   if (!industry) throw badRequest("找不到指定的產業");
   const unavailable = industryRule !== "any" && (industry.deletedAt || (industryRule === "selectable" && !industry.enabled));
-  if (unavailable) throw badRequest("指定的產業已停用或刪除，請重新選擇");
+  if (unavailable) throw new ApiException("指定的產業已停用或刪除，請重新選擇", 400, CASE_INDUSTRY_CODE);
 }
 
 const publishCheckSelect = {
   id: true, slug: true, title: true, type: true, industryId: true, metrics: true,
   publishedAt: true, updatedAt: true, publishBlockedReason: true,
   industry: { select: { deletedAt: true } },
+} as const;
+
+/** 批次發布另讀公開內容，提醒未公開的品牌名稱。 */
+const batchPublishSelect = {
+  ...publishCheckSelect,
+  excerpt: true, content: true, seoTitle: true, seoDescription: true, coverImageAlt: true, brandName: true, brandPublic: true,
 } as const;
 
 /** 批次與排程的發布檢查；這兩個入口都是從未公開轉為公開，已刪除的產業視同未選。 */
@@ -192,6 +199,7 @@ function mapAdminPostRecord<T extends Prisma.PostGetPayload<{ select: typeof pos
       industryId: post.industryId ?? null,
       industry: post.industry ?? null,
       metrics: parseStoredMetrics(post.metrics),
+      unreadableMetrics: countUnreadableMetrics(post.metrics),
       brandName: post.brandName ?? null,
       brandPublic: post.brandPublic ?? false,
       publishBlockedReason: post.publishBlockedReason ?? null,
@@ -494,7 +502,7 @@ export const postRepositoryPrisma: PostRepository = {
       try {
         if (params.action === "publish") {
           const draft = { id, deletedAt: null, status: PostStatus.DRAFT };
-          const post = await prisma.post.findFirst({ where: draft, select: publishCheckSelect });
+          const post = await prisma.post.findFirst({ where: draft, select: batchPublishSelect });
           if (!post) return notApplicable;
           const problems = publishProblems(post);
           if (problems.length) return { id, ok: false, error: "blocked", reason: problems.join("；") };
@@ -502,7 +510,13 @@ export const postRepositoryPrisma: PostRepository = {
           const published = await prisma.post.updateMany({
             where: { ...draft, updatedAt: post.updatedAt }, data: { status: PostStatus.PUBLISHED, publishBlockedReason: null },
           });
-          return published.count > 0 ? { id, ok: true } : notApplicable;
+          if (published.count === 0) return notApplicable;
+          const warning = post.type === "CASE" ? brandMentionWarning(post, {
+            title: post.title, excerpt: post.excerpt ?? "", content: post.content ?? "",
+            seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "",
+            coverImageAlt: post.coverImageAlt ?? "", metrics: parseStoredMetrics(post.metrics),
+          }) : null;
+          return { id, ok: true, ...(warning ? { warning } : {}) };
         }
         const result = params.action === "draft"
           ? await prisma.post.updateMany({ where: { id, deletedAt: null, status: PostStatus.PUBLISHED }, data: { status: PostStatus.DRAFT } })

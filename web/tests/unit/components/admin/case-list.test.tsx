@@ -55,6 +55,32 @@ describe("實戰案例列表", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("案例一：案例需要選擇產業");
   });
 
+  it("產業與標籤以空格分隔，刪除確認用「案例」", async () => {
+    const user = userEvent.setup();
+    renderList();
+
+    expect(screen.getByRole("cell", { name: "醫療服務 / 社群策略" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "刪除" }));
+    expect(screen.getByRole("dialog", { name: "確認刪除案例" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    await user.click(screen.getByRole("checkbox", { name: "選取文章「案例一」" }));
+    await user.click(screen.getByRole("button", { name: "批次刪除" }));
+    expect(screen.getByRole("dialog", { name: "確認批次刪除案例" })).toHaveTextContent("1 篇案例");
+  });
+
+  it("批次發布成功但含未公開品牌名稱時列出提醒", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true, data: {
+      count: 1, results: [{ id: "c1", ok: true, warning: "內容含未公開的品牌名稱（摘要）" }],
+    } })));
+    const user = userEvent.setup();
+    renderList();
+
+    await user.click(screen.getByRole("checkbox", { name: "選取文章「案例一」" }));
+    await user.click(screen.getByRole("button", { name: "批次發佈" }));
+
+    expect(await screen.findByText(/案例一：內容含未公開的品牌名稱（摘要）/)).toBeInTheDocument();
+  });
+
   it("文章列表沒有類型與產業篩選，並提供案例入口", () => {
     render(<PostListClient posts={[]} />);
 

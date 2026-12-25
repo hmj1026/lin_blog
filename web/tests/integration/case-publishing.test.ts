@@ -66,7 +66,51 @@ describe("單篇發布", () => {
   });
 });
 
+describe("產業已刪除或未選", () => {
+  it.each([
+    ["ARTICLE", "PUBLISHED"],
+    ["ARTICLE", "DRAFT"],
+  ] as const)("%s（%s）轉為發布的案例不可沿用已刪除的產業", async (type, status) => {
+    const { id } = await postsUseCases.createPost(input({ type, status }));
+    await db.industry.update({ where: { id: industryId }, data: { deletedAt: new Date() } });
+
+    await expect(postsUseCases.updatePostWithVersion(id, input({ status: "PUBLISHED" })))
+      .rejects.toMatchObject({ message: expect.stringContaining("改選"), code: "CASE_INDUSTRY_REQUIRED" });
+  });
+
+  it("原本就是已發布案例時可沿用", async () => {
+    const { id } = await postsUseCases.createPost(input({ status: "PUBLISHED" }));
+    await db.industry.update({ where: { id: industryId }, data: { deletedAt: new Date() } });
+
+    await expect(postsUseCases.updatePostWithVersion(id, input({ status: "PUBLISHED" }))).resolves.toMatchObject({ ok: true });
+  });
+
+  it("已發布且沒有產業的既有案例，儲存時須先選產業", async () => {
+    const legacy = await draft("legacy", { status: "PUBLISHED" });
+
+    await expect(postsUseCases.updatePostWithVersion(legacy.id, input({ slug: "legacy", status: "PUBLISHED", industryId: null })))
+      .rejects.toMatchObject({ message: "請先選擇產業，才能儲存已發布的案例", code: "CASE_INDUSTRY_REQUIRED" });
+    await expect(postsUseCases.updatePostWithVersion(legacy.id, input({ slug: "legacy", status: "PUBLISHED" })))
+      .resolves.toMatchObject({ ok: true });
+  });
+});
+
 describe("批次發布", () => {
+  it("發布後列出內容含未公開品牌名稱的篇目", async () => {
+    const post = await draft("named", { industryId, brandName: SECRET_BRAND, excerpt: `與${SECRET_BRAND}合作` });
+    const covered = await draft("covered", { industryId, brandName: SECRET_BRAND, coverImageAlt: `${SECRET_BRAND}門市`,
+      metrics: [{ ...publicMetric, name: `${SECRET_BRAND}觸及` }] });
+    const open = await draft("open", { industryId, brandName: SECRET_BRAND, brandPublic: true, excerpt: SECRET_BRAND });
+
+    const { results, count } = await postsUseCases.batchPostAction({ action: "publish", postIds: [post.id, covered.id, open.id] });
+
+    expect(count).toBe(3);
+    expect(results[0].warning).toMatch(/未公開的品牌名稱.*摘要/);
+    expect(results[1].warning).toMatch(/封面替代文字.*公開指標/);
+    expect(results[2].warning).toBeUndefined();
+    expect(JSON.stringify(results)).not.toContain(SECRET_BRAND);
+  });
+
   it("只擋下不符的案例，其他照常發布", async () => {
     const noIndustry = await draft("no-industry");
     const sample = await draft("sample", { title: "【範例】案例", industryId });
@@ -157,10 +201,52 @@ describe("匯入", () => {
     expect(await stored("demo")).toMatchObject({ title: "匯入案例", industryId, brandName: SECRET_BRAND });
     expect((await stored("demo")).metrics).toHaveLength(2);
   });
+
+  it.each([
+    ["匯出檔標為公開", {}],
+    ["只帶公開選項、省略名稱", { brandName: undefined }],
+  ])("覆寫既有案例不把不公開改為公開：%s", async (_name, patch) => {
+    await postsUseCases.createPost(input({ metrics: [{ ...publicMetric, public: false }] }));
+
+    const result = await postsUseCases.importPosts({
+      posts: [file({ slug: "demo", status: "DRAFT", brandPublic: true, ...patch })], mode: "overwrite",
+    });
+
+    expect(result).toMatchObject({ updated: 1, errors: [] });
+    expect(result.notices).toEqual([expect.stringMatching(/demo.*品牌名稱.*指標「觸及」.*不公開/)]);
+    expect(await stored("demo")).toMatchObject({ brandName: SECRET_BRAND, brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
+  });
+
+  it("新建案例照匯出檔保留公開狀態", async () => {
+    const result = await postsUseCases.importPosts({ posts: [file({ brandPublic: true, status: "DRAFT" })] });
+
+    expect(result).toMatchObject({ created: 1, notices: [] });
+    expect(await stored("imported")).toMatchObject({ brandPublic: true, metrics: [publicMetric] });
+  });
+
+  it("產業代稱等於該篇目前的產業時沿用，即使已刪除", async () => {
+    await postsUseCases.createPost(input());
+    await db.industry.update({ where: { id: industryId }, data: { deletedAt: new Date() } });
+
+    const result = await postsUseCases.importPosts({ posts: [file({ slug: "demo", status: "DRAFT" })], mode: "overwrite" });
+
+    expect(result.errors).toEqual([]);
+    expect((await stored("demo")).industryId).toBe(industryId);
+    const other = await postsUseCases.importPosts({ posts: [file({ slug: "another", status: "DRAFT" })] });
+    expect(other.errors).toEqual([expect.stringContaining("產業不存在或已刪除，請先建立或還原")]);
+  });
+
+  it("列出內容含未公開品牌名稱的篇目，仍然匯入", async () => {
+    const result = await postsUseCases.importPosts({ posts: [file({ excerpt: `與${SECRET_BRAND}合作` })] });
+
+    expect(result.created).toBe(1);
+    expect(result.notices).toEqual([expect.stringMatching(/imported.*未公開的品牌名稱.*摘要/)]);
+    expect(result.notices.join()).not.toContain(SECRET_BRAND);
+  });
 });
 
 describe("版本還原", () => {
-  it("一併還原產業、指標與品牌名稱", async () => {
+  it("一併還原產業、指標與品牌名稱；已撤下的指標不重新公開", async () => {
     const other = await db.industry.create({ data: { id: "cindustry0003", slug: "travel", name: "旅遊服務" } });
     const { id } = await postsUseCases.createPost(input());
     await postsUseCases.updatePostWithVersion(id, input({ industryId: other.id, metrics: [], brandName: null, brandPublic: false }));
@@ -168,7 +254,39 @@ describe("版本還原", () => {
 
     await postsUseCases.restorePostVersion(id, version.id);
 
-    expect(await stored("demo")).toMatchObject({ industryId, brandName: SECRET_BRAND, metrics: [publicMetric, hiddenMetric] });
+    expect(await stored("demo")).toMatchObject({
+      industryId, brandName: SECRET_BRAND, metrics: [{ ...publicMetric, public: false }, hiddenMetric],
+    });
+  });
+
+  /** 先公開品牌與指標，再改成指定的現況，然後還原回公開時的版本。 */
+  async function restoreAfter(change: Record<string, unknown>) {
+    const open = { brandPublic: true, metrics: [publicMetric] };
+    const { id } = await postsUseCases.createPost(input(open));
+    await postsUseCases.updatePostWithVersion(id, input({ ...open, ...change }));
+    const [version] = await db.postVersion.findMany({ where: { postId: id } });
+    await postsUseCases.restorePostVersion(id, version.id);
+    return stored("demo");
+  }
+
+  it("已撤回公開的品牌名稱與指標，還原後維持不公開", async () => {
+    const after = await restoreAfter({ brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
+
+    expect(after.brandPublic).toBe(false);
+    expect(after.metrics).toEqual([{ ...publicMetric, public: false }]);
+  });
+
+  it("目前仍公開且內容相同者維持公開", async () => {
+    const after = await restoreAfter({ title: "只改標題", metrics: [{ ...publicMetric, sourceNote: "備註改了" }] });
+
+    expect(after.brandPublic).toBe(true);
+    expect(after.metrics).toEqual([publicMetric]);
+  });
+
+  it("名稱或指標內容不同時，即使目前公開也改為不公開", async () => {
+    const after = await restoreAfter({ brandName: "另一個品牌", metrics: [{ ...publicMetric, value: "+1" }] });
+
+    expect(after).toMatchObject({ brandName: SECRET_BRAND, brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
   });
 
   it("舊版本沒有案例欄位時保留目前值", async () => {

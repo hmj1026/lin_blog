@@ -57,6 +57,7 @@ export async function PostEditorPage({ kind, id }: { kind: PostType; id?: string
         updatedAt: post?.updatedAt ? new Date(post.updatedAt).toISOString() : null,
         industryId: caseData?.industryId ?? null,
         metrics: caseData?.metrics ?? [],
+        unreadableMetrics: caseData?.unreadableMetrics ?? 0,
         brandName: caseData?.brandName ?? null,
         brandPublic: caseData?.brandPublic ?? false,
       }}

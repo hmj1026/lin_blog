@@ -17,13 +17,14 @@ function CaseChoice({ caseId, onChange, cases = [], caseProblem, casesClosed }: 
   caseId: string; onChange: (caseId: string) => void;
 }) {
   const listed = cases.some(({ id }) => id === caseId);
-  const reason = caseProblem?.id === caseId ? caseProblem.reason : listed ? null : "指定的案例目前未公開";
+  // 不在清單不代表未公開（清單有筆數上限），是否顯示以伺服器給的原因為準
+  const reason = caseProblem?.id === caseId ? caseProblem.reason : null;
   return (
     <>
       <label>指定案例
         <select className="block w-full rounded-lg border border-control p-2" value={caseId} onChange={(event) => onChange(event.target.value)}>
           <option value="">未指定</option>
-          {caseId && !listed ? <option value={caseId}>（目前指定的案例，未公開）</option> : null}
+          {caseId && !listed ? <option value={caseId}>（目前指定的案例{reason ? "，未公開" : ""}）</option> : null}
           {cases.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
         </select>
       </label>
