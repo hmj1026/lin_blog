@@ -212,6 +212,8 @@
 | GET | `/api/site-settings` | 取得網站設定 | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
 
+`PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定、外觀與首頁的導覽開關（`showBlogLink`、`showAbout`）與經典版專用文案。欄位名稱與公開回應不因編輯位置搬移而改變。
+
 `showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
 
 ---
@@ -222,6 +224,16 @@
 |------|------|------|------|
 | POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章） | Public |
 | GET | `/api/analytics/stats` | 取得統計數據 | `analytics:view` |
+
+---
+
+## 活動紀錄（後台）
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| POST | `/api/admin/audit/export` | JSON body `{from?,to?,actor?,resource?}`，條件與活動紀錄頁相同（日期為台北時間 `YYYY-MM-DD`，文字各 100 字內，空字串視為未指定）。串流 CSV：時間、Actor、Action、Resource 類型、Resource ID、安全摘要；只含 365 天內、匯出當下以前的紀錄。先寫入 `audit.exported`（條件與筆數），失敗時回 500 且不輸出；不認得的欄位或值回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `audit:view` 與 `exports:download` |
+
+回應一律 `private, no-store`。沒有修改或刪除活動紀錄的端點。
 
 ---
 
