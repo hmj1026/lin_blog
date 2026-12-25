@@ -48,6 +48,9 @@ sudo crontab -e
 @reboot sleep 30 && /var/www/products/start-all-services.sh >> /var/log/startup.log 2>&1
 ```
 
+備份含個人資料，`backup-db.sh` 會把備份檔設為只有執行帳號能讀寫。既有的備份目錄權限不會更動，
+舊主機請執行一次 `sudo chmod 700 /var/backups/lin_blog`。
+
 每 5 分鐘的維護排程放在部署帳號的 crontab，不使用 root；內容見
 [`ops/cron/lin-blog-maintenance.cron.example`](../ops/cron/lin-blog-maintenance.cron.example)，設定步驟見
 [電子報手冊第 4 節](../docs/runbooks/newsletter-consent-lifecycle.md#4-每-5-分鐘-maintenance-cron)。
@@ -56,7 +59,7 @@ sudo crontab -e
 
 ```bash
 # 角色/DB 名以容器內環境為準（此部署為 develop / lin_blog）
-gunzip -c /var/backups/lin_blog/lin_blog_YYYYMMDD_HHMMSS.sql.gz \
+sudo gunzip -c /var/backups/lin_blog/lin_blog_YYYYMMDD_HHMMSS.sql.gz \
   | docker exec -i blog_db sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 ```
 
