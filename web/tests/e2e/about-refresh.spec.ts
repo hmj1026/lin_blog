@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 // 兩則測試改同一份站點設定，依序執行
@@ -39,7 +40,7 @@ async function discardDraft(page: Page) {
 }
 
 /** 只替這個瀏覽器設定版型；不驗證後台入口，避免用完它的限流額度。 */
-async function useLayout(page: Page, layout: SiteLayout) {
+async function previewLayout(page: Page, layout: SiteLayout) {
   await page.route("**/api/session/admin-entry", (route) => route.fulfill({ json: { success: true, data: { adminUser: null } } }));
   const response = await page.request.post("/api/preview/layout", { form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0 });
   expect(response.status()).toBe(303);
@@ -71,7 +72,7 @@ test("SEO 與隱藏標題區：草稿、預覽、發布，三種版型呈現", a
   await putAbout(page, published);
 
   // 預設不隱藏：系統標題區照舊
-  await useLayout(page, SITE_LAYOUTS[0]);
+  await previewLayout(page, SITE_LAYOUTS[0]);
   await gotoSettled(page, "/about");
   await expect(page.getByTestId("about-page").locator("header h1")).toHaveText(PAGE_TITLE);
 
@@ -88,7 +89,7 @@ test("SEO 與隱藏標題區：草稿、預覽、發布，三種版型呈現", a
   await expect(page.getByText("已發布", { exact: true })).toBeVisible(AUTOSAVE);
 
   for (const layout of SITE_LAYOUTS) {
-    await useLayout(page, layout);
+    await previewLayout(page, layout);
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoSettled(page, "/about");
     await expect(page.locator(`[data-site-layout="${layout.toLowerCase()}"]`)).toBeVisible();
@@ -106,7 +107,7 @@ test("SEO 與隱藏標題區：草稿、預覽、發布，三種版型呈現", a
 
     // iframe 高度隨內容調整後，頁內錨點與系統目錄都能捲到目標
     const frame = page.locator("iframe[title='post-content']");
-    await expect.poll(async () => (await frame.boundingBox())!.height).toBeGreaterThan(2500);
+    await expect.poll(async () => (await readBoxes({ frame })).frame.height).toBeGreaterThan(2500);
     const content = page.frameLocator("iframe[title='post-content']");
     const scrolled = () => page.evaluate(() => window.scrollY);
     await content.getByRole("link", { name: "跳到方法" }).click();
