@@ -9,21 +9,20 @@ import { gotoSettled } from "./helpers/streaming";
  *
  * 兩則測試共用同一個單例 site settings（showAbout），故用 serial 模式並各自
  * 在測試開頭把開關設為自己需要的狀態，確保測試獨立、不依賴執行順序。
- * 開關切換透過 /admin/settings 表單儲存（PUT /api/site-settings），儲存後
+ * 開關切換透過 /admin/appearance 的導覽開關儲存（PUT /api/site-settings），儲存後
  * admin sidebar 的「關於我」入口是伺服器元件（web/src/app/(admin)/layout.tsx）
  * 依當前設定渲染，因此改用整頁導覽（page.goto）而非 client 端 soft navigation
  * 觸發重新渲染，避免讀到切換前的 layout RSC 快取。
  */
 
 async function setShowAbout(page: import("@playwright/test").Page, shouldShow: boolean) {
-  await gotoSettled(page, "/admin/settings");
-  const checkbox = page.getByRole("checkbox", { name: "顯示「關於我」" });
-  await expect(checkbox).toBeVisible();
+  await gotoSettled(page, "/admin/appearance");
+  const checkbox = page.getByRole("checkbox", { name: "關於我：公開頁面並顯示在導覽" });
+  await expect(checkbox).toBeEnabled();
   const isChecked = await checkbox.isChecked();
   if (isChecked === shouldShow) return;
   await checkbox.click();
-  // exact：同頁的通知信箱卡片另有「儲存通知信箱」
-  const saveButton = page.getByRole("button", { name: "儲存變更", exact: true });
+  const saveButton = page.getByRole("button", { name: "儲存導覽開關", exact: true });
   await saveButton.click();
   await expect(page.getByText(/上次儲存/)).toBeVisible();
 }
@@ -32,7 +31,7 @@ test.describe.configure({ mode: "serial" });
 
 test.describe("關於我頁面（about page）", () => {
   test("about page: 開關 ON 時後台可編修、前台正確呈現", async ({ page }) => {
-    // 本測試對 next dev 做多次後台路由首次編譯（/admin/settings、/admin、
+    // 本測試對 next dev 做多次後台路由首次編譯（/admin/appearance、/admin、
     // /admin/about）＋三次儲存＋原始 HTML 來回，CI runner 較慢時累計工作量
     // 會超過預設 30s 預算（實測約 31.7s），比照 admin-post-editor-layout 放寬。
     test.setTimeout(60_000);

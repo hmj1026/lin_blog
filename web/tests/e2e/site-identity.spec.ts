@@ -8,7 +8,7 @@ test("後台設定作者與標誌，公開文章同步更新且清除後使用�
   const { data } = await (await page.request.get("/api/site-settings")).json();
   const visitor = await browser.newPage();
   const save = async () => {
-    await page.getByRole("button", { name: "儲存變更" }).click();
+    await page.getByRole("button", { name: "儲存變更", exact: true }).click();
     await expect(page.getByText(/上次儲存/)).toBeVisible();
   };
   try {
