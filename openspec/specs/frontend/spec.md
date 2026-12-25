@@ -479,10 +479,24 @@ MUST NOT 顯示。
 #### Scenario: 未發布的內容不外洩
 - **GIVEN** 合作邀約未發布
 - **WHEN** 訪客開啟 `/collaboration` 或任何公開 API
-- **THEN** 頁面回應 404，且標題、內容與 SEO 欄位不出現在回應中
+- **THEN** 標題、內容與 SEO 欄位不出現在回應中
+
+#### Scenario: 未發布時導向合作聯絡
+- **GIVEN** 合作邀約未發布，且 `/contact` 已開啟
+- **WHEN** 訪客開啟 `/collaboration`
+- **THEN** 系統以單次 301 轉到 `/contact`，且瀏覽器不長期記住此轉址
+
+#### Scenario: 重新發布
+- **GIVEN** 訪客先前曾被轉到 `/contact`
+- **WHEN** 管理者發布合作邀約後，該訪客再次開啟 `/collaboration`
+- **THEN** 訪客看到合作邀約頁
+
+#### Scenario: 兩個頁面都未開啟
+- **WHEN** 合作邀約未發布，且 `/contact` 已關閉
+- **THEN** `/collaboration` 回應 404
 
 ### Requirement: Contact Page
-系統 SHALL 提供 `/contact` 頁，只列出站點設定的聯絡 Email、已啟用的社群平台與選填的標題及說明，不含表單。
+系統 SHALL 提供 `/contact` 頁，對外名稱預設為「合作聯絡」，列出站點設定的聯絡 Email、已啟用的社群平台與選填的標題及說明，並在表單可用時顯示合作聯絡表單。
 `showContact` 決定此頁是否發布。
 
 #### Scenario: 只顯示已設定的聯絡方式
@@ -494,3 +508,9 @@ MUST NOT 顯示。
 - **GIVEN** `showContact` 為 `false`
 - **WHEN** 訪客開啟 `/contact`
 - **THEN** 系統回應 404
+
+#### Scenario: 表單可用
+- **GIVEN** `showContact` 為 `true`，且合作聯絡表單可用
+- **WHEN** 訪客開啟 `/contact`
+- **THEN** 頁面顯示表單，Email 與社群平台作為備用聯絡方式
+- **AND** 只用鍵盤也能完成填寫與送出，狀態與錯誤可被輔助科技讀取
