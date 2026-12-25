@@ -78,6 +78,15 @@ describe("實戰案例資料遷移（資料庫）", () => {
     expect((await prisma.tag.findMany()).map(({ slug }) => slug).sort()).toEqual(["a", "b", "c"]);
   });
 
+  it("同名但代稱不同的既有標籤也連到範例案例", async () => {
+    await prisma.tag.create({ data: { slug: "seo", name: "　SEO／AIO " } });
+
+    await seed();
+
+    const sample = await prisma.post.findUniqueOrThrow({ where: { slug: "sample-case-medical" }, include: { tags: true } });
+    expect(sample.tags.map(({ slug }) => slug)).toEqual(["seo"]);
+  });
+
   it("已刪除的資料不復原、不覆寫，重複套用不新增", async () => {
     await seed();
     await prisma.industry.update({ where: { slug: "medical" }, data: { deletedAt: new Date() } });

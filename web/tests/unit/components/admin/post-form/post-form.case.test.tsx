@@ -193,6 +193,21 @@ describe("案例編輯欄位", () => {
     expect(dialog).toHaveTextContent("重新勾選並確認授權");
   });
 
+  it("還原確認框說明舊版文字仍會公開，還原後顯示提醒", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => ({ ok: true, json: async () => ({ success: true, data:
+      init?.method === "POST" ? { skippedCategories: [], skippedTags: [], warnings: ["內容含未公開的品牌名稱（摘要）"] }
+      : url.endsWith("/versions") ? [{ id: "v1", title: "舊版", editorName: "甲", createdAt: "2026-01-01T00:00:00Z" }]
+      : { id: "v1", title: "舊版", excerpt: "", content: "", snapshot: {} } }) }));
+    show();
+
+    await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+    await userEvent.click(await screen.findByRole("button", { name: "還原" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("舊版標題、摘要與內文若含客戶名稱，仍會公開");
+    await confirm("確認還原");
+
+    expect(await screen.findByRole("dialog", { name: "已還原版本" })).toHaveTextContent("內容含未公開的品牌名稱（摘要）");
+  });
+
   it("類型轉換的新網址使用目前輸入的代稱", async () => {
     show();
     await userEvent.clear(screen.getByLabelText("Slug（網址）"));

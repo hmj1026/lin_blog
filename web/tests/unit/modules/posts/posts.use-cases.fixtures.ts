@@ -24,6 +24,7 @@ export function createPostsFixture() {
     listForExport: vi.fn(),
     listPublicIndustries: vi.fn(),
     findIndustryIdBySlug: vi.fn(),
+    isFormerCaseSlug: vi.fn(),
   };
   const versions = {
     listByPostId: vi.fn(),

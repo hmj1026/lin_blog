@@ -48,22 +48,29 @@ function assertPublishable(status: PostStatus, post: Parameters<typeof casePubli
   throw new ApiException(problems.join("；"), 400, code);
 }
 
-/** 匯入寫入後的案例內容是否帶有未公開的品牌名稱；匯入省略的欄位沿用目前值。 */
-function importedBrandWarning(imported: z.infer<typeof importPostSchema>, written: CaseDisclosure, current: AdminPostRecord | null) {
-  if ((imported.type ?? current?.type) !== "CASE") return null;
-  const previous = current ? disclosureOf(current) : { metrics: [], brandName: null, brandPublic: false };
+/** 匯入或還原寫入後的案例內容是否帶有未公開的品牌名稱；省略的案例欄位沿用目前值。 */
+function writtenBrandWarning(
+  text: { title: string; excerpt: string; content: string; seoTitle?: string | null; seoDescription?: string | null; coverImageAlt?: string | null },
+  written: CaseDisclosure,
+  current: AdminPostRecord | null,
+) {
+  const previous = current ? disclosureOf(current) : NOTHING_PUBLIC;
   return brandMentionWarning(
     {
       brandName: written.brandName === undefined ? previous.brandName : written.brandName,
       brandPublic: written.brandPublic ?? previous.brandPublic,
     },
     {
-      title: imported.title, excerpt: imported.excerpt, content: imported.content,
-      seoTitle: imported.seoTitle ?? "", seoDescription: imported.seoDescription ?? "",
-      coverImageAlt: imported.coverImageAlt ?? "", metrics: written.metrics ?? previous.metrics,
+      title: text.title, excerpt: text.excerpt, content: text.content,
+      seoTitle: text.seoTitle ?? "", seoDescription: text.seoDescription ?? "",
+      coverImageAlt: text.coverImageAlt ?? "", metrics: written.metrics ?? previous.metrics,
     },
   );
 }
+
+/** 沒有任何公開項目的基準。 */
+const NOTHING_PUBLIC = { metrics: [] as CaseMetric[], brandName: null, brandPublic: false };
+const UNREADABLE_METRICS_NOTICE = "目前的指標有無法讀取的項目，指標未變更";
 
 /** 版本還原與匯入覆寫比對公開狀態用的目前值。 */
 function disclosureOf(post: AdminPostRecord) {
@@ -331,7 +338,9 @@ export function createPostsUseCases(deps: {
         : [];
 
       const saved = version.snapshot;
-      const savedCase = { metrics: saved?.metrics, brandName: saved?.brandName, brandPublic: saved?.brandPublic };
+      // 目前指標有讀不出的項目時保留原資料，避免覆寫掉
+      const unreadable = Boolean(post.caseData?.unreadableMetrics);
+      const savedCase = { metrics: unreadable ? undefined : saved?.metrics, brandName: saved?.brandName, brandPublic: saved?.brandPublic };
       const restoredCase = {
         industryId: saved?.industry === undefined ? undefined : saved.industry?.id ?? null,
         ...savedCase,
@@ -374,7 +383,13 @@ export function createPostsUseCases(deps: {
       if (!result.ok) {
         return { ok: false as const, error: result.reason === "conflict" ? ("conflict" as const) : ("post-not-found" as const) };
       }
-      return { ok: true as const, skippedCategories: categories?.skipped ?? [], skippedTags: tags?.skipped ?? [] };
+      const warnings = [
+        unreadable && saved?.metrics ? UNREADABLE_METRICS_NOTICE : null,
+        post.type === "CASE"
+          ? writtenBrandWarning({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content: version.content }, restoredCase, post)
+          : null,
+      ].filter((warning): warning is string => Boolean(warning));
+      return { ok: true as const, skippedCategories: categories?.skipped ?? [], skippedTags: tags?.skipped ?? [], warnings };
     },
 
     batchPostAction: (params: { action: "publish" | "draft" | "delete"; postIds: string[] }) => deps.posts.batchAction(params),
@@ -452,14 +467,23 @@ export function createPostsUseCases(deps: {
           } else if (p.industry === null) {
             industryId = null;
           }
-          // 覆寫既有內容不可把不公開改為公開；新建照匯出檔
-          const restricted = current ? keepPrivate(p, disclosureOf(current)) : null;
-          const importedCase = { ...caseFields({ ...p, industryId }), ...restricted?.changes, industryRule: "existing" as const };
+          // 覆寫既有內容不可把不公開改為公開；新建照匯出檔。
+          // 代稱曾屬於改名過的案例時，檔案可能早於撤回公開，視同目前全部不公開
+          const formerCase = !current && await deps.posts.isFormerCaseSlug(slug);
+          const baseline = current ? disclosureOf(current) : formerCase ? NOTHING_PUBLIC : null;
+          const unreadable = Boolean(current?.caseData?.unreadableMetrics);
+          const incoming = unreadable ? { ...p, metrics: undefined } : p;
+          const restricted = baseline ? keepPrivate(incoming, baseline) : null;
+          const importedCase = { ...caseFields({ ...incoming, industryId }), ...restricted?.changes, industryRule: "existing" as const };
           /** 寫入成功後列出需要編輯者確認的事項。 */
           const report = () => {
-            if (restricted?.hidden.length) results.notices.push(`${slug}：${restricted.hidden.join("、")}需重新確認，已維持不公開`);
-            const warning = importedBrandWarning(p, importedCase, current);
-            if (warning) results.notices.push(`${slug}：${warning}`);
+            const hidden = restricted?.hidden.join("、");
+            const notices = [
+              hidden && (formerCase ? `此代稱屬於改名過的案例，公開設定未套用，${hidden}維持不公開` : `${hidden}需重新確認，已維持不公開`),
+              unreadable && p.metrics ? UNREADABLE_METRICS_NOTICE : null,
+              (p.type ?? current?.type) === "CASE" ? writtenBrandWarning(p, importedCase, current) : null,
+            ];
+            results.notices.push(...notices.filter(Boolean).map((notice) => `${slug}：${notice}`));
           };
 
           if (overwriting && current) {

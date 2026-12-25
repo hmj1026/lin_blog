@@ -47,7 +47,7 @@ type VersionDetail = {
 
 /** 還原不會讓目前不公開的內容重新公開；列出會因此改為不公開的項目。 */
 function restoreDisclosureNotice(hidden: string[]) {
-  const rule = "目前不公開的品牌名稱與指標，還原後維持不公開。";
+  const rule = "目前不公開的品牌名稱與指標，還原後維持不公開。舊版標題、摘要與內文若含客戶名稱，仍會公開。";
   return hidden.length ? `${rule}以下項目會改為不公開：${hidden.join("、")}。需要公開時，請回編輯畫面重新勾選並確認授權。` : rule;
 }
 
@@ -136,7 +136,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
   const [versionDetailLoading, setVersionDetailLoading] = useState<string | null>(null);
   const [pendingRestoreVersion, setPendingRestoreVersion] = useState<{ id: string; title: string; hidden: string[] } | null>(null);
   const [restoring, setRestoring] = useState(false);
-  const [skippedRelations, setSkippedRelations] = useState<string[] | null>(null);
+  // 還原後需要讀過才重新載入的事項
+  const [restoreNotes, setRestoreNotes] = useState<{ skipped: string[]; warnings: string[] } | null>(null);
 
   // 表單快照：用來判斷自上次成功儲存以來是否有變更（dirty）
   function buildSnapshot(statusOverride: PostStatus = status) {
@@ -543,12 +544,13 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
     setRestoring(true);
     try {
       const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
-      const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[] }>(response);
+      const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[]; warnings?: string[] }>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本還原失敗"));
       const skipped = [...(json.data?.skippedCategories ?? []), ...(json.data?.skippedTags ?? [])];
-      if (skipped.length === 0) return unsaved.reloadDiscardingChanges();
+      const warnings = json.data?.warnings ?? [];
+      if (skipped.length === 0 && warnings.length === 0) return unsaved.reloadDiscardingChanges();
       setPendingRestoreVersion(null);
-      setSkippedRelations(skipped);
+      setRestoreNotes({ skipped, warnings });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "版本還原失敗");
       setRestoring(false);
@@ -758,9 +760,12 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         onConfirm={() => { if (pendingType) setType(pendingType); setPendingType(null); }}
         onCancel={() => setPendingType(null)} />
       {unsaved.dialog}
-      <AdminDialog open={skippedRelations !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
+      <AdminDialog open={restoreNotes !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
         actions={<div className="mt-6 flex justify-end"><Button type="button" onClick={unsaved.reloadDiscardingChanges}>重新載入文章</Button></div>}>
-        <p className="mt-2 text-sm">以下分類或標籤已刪除，沒有還原：{skippedRelations?.join("、")}。如需使用，請先從垃圾桶復原。</p>
+        {restoreNotes?.skipped.length
+          ? <p className="mt-2 text-sm">以下分類或標籤已刪除，沒有還原：{restoreNotes.skipped.join("、")}。如需使用，請先從垃圾桶復原。</p>
+          : null}
+        {restoreNotes?.warnings.map((warning) => <p key={warning} className="mt-2 text-sm text-warning">{warning}</p>)}
       </AdminDialog>
       <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失；還原前已儲存的內容會另存一個版本。網址與發布狀態不變，已刪除的分類與標籤會略過。${type === "CASE" ? restoreDisclosureNotice(pendingRestoreVersion.hidden) : ""}` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={() => setPendingRestoreVersion(null)} />
     </div>

@@ -56,7 +56,7 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     revalidatePublicContent("post.version_restored");
-    return jsonOk({ message: "已還原到選定版本", skippedCategories: restored.skippedCategories, skippedTags: restored.skippedTags });
+    return jsonOk({ message: "已還原到選定版本", skippedCategories: restored.skippedCategories, skippedTags: restored.skippedTags, warnings: restored.warnings });
   } catch (error) {
     // 版本引用的圖片已刪除時，回報原因而非 500
     return handleApiError(error);

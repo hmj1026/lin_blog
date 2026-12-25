@@ -23,6 +23,7 @@ describe("categories use cases", () => {
     listForExport: vi.fn(),
     listPublicIndustries: vi.fn(),
     findIndustryIdBySlug: vi.fn(),
+    isFormerCaseSlug: vi.fn(),
   };
   const versions = {
     listByPostId: vi.fn(),
@@ -181,6 +182,7 @@ describe("tags use cases", () => {
     listForExport: vi.fn(),
     listPublicIndustries: vi.fn(),
     findIndustryIdBySlug: vi.fn(),
+    isFormerCaseSlug: vi.fn(),
   };
   const versions = {
     listByPostId: vi.fn(),

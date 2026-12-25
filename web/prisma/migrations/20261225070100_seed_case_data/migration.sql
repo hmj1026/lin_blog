@@ -26,10 +26,10 @@ WHERE NOT EXISTS (
   )
   AND NOT EXISTS (SELECT 1 FROM "SlugHistory" h WHERE h."resourceType" = 'TAG' AND h."slug" IN (v.slug, v.name));
 
-WITH samples(slug, title, industry_slug, industry_name, tag_slug) AS (VALUES
-  ('sample-case-medical', '【範例】醫療服務案例標題', 'medical', '醫療服務', 'seo-aio'),
-  ('sample-case-travel', '【範例】旅遊服務案例標題', 'travel', '旅遊服務', 'social-strategy'),
-  ('sample-case-professional', '【範例】專業服務案例標題', 'professional', '專業服務', 'line-content')
+WITH samples(slug, title, industry_slug, industry_name, tag_slug, tag_name) AS (VALUES
+  ('sample-case-medical', '【範例】醫療服務案例標題', 'medical', '醫療服務', 'seo-aio', 'SEO／AIO'),
+  ('sample-case-travel', '【範例】旅遊服務案例標題', 'travel', '旅遊服務', 'social-strategy', '社群策略'),
+  ('sample-case-professional', '【範例】專業服務案例標題', 'professional', '專業服務', 'line-content', 'LINE 內容')
 ), inserted AS (
   INSERT INTO "Post" ("id", "slug", "title", "excerpt", "content", "type", "status", "industryId", "metrics", "updatedAt")
   SELECT
@@ -58,4 +58,11 @@ INSERT INTO "_PostTags" ("A", "B")
 SELECT inserted."id", t."id"
 FROM inserted
 JOIN samples s ON s.slug = inserted."slug"
-JOIN "Tag" t ON t."slug" = s.tag_slug AND t."deletedAt" IS NULL;
+-- 既有的同名標籤代稱可能不同（上方因此沒有建立），改連到它
+JOIN LATERAL (
+  SELECT x."id" FROM "Tag" x
+  WHERE x."deletedAt" IS NULL
+    AND (x."slug" = s.tag_slug OR lower(btrim(x."name", E' \t\r\n\u3000')) = lower(s.tag_name))
+  ORDER BY (x."slug" = s.tag_slug) DESC
+  LIMIT 1
+) t ON TRUE;

@@ -190,6 +190,8 @@ export interface PostRepository {
   listPublicIndustries(): Promise<Array<{ name: string; slug: string }>>;
   /** 匯入用：未刪除的產業。 */
   findIndustryIdBySlug(slug: string): Promise<string | null>;
+  /** 匯入用：代稱是否為某篇案例改名前使用的代稱。 */
+  isFormerCaseSlug(slug: string): Promise<boolean>;
   countActive(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
   getBySlug(slug: string): Promise<PostRecord | null>;

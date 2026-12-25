@@ -2,8 +2,7 @@ import type { CategoryPurpose, PostType } from "../../domain";
 import { PostStatus, type Prisma } from "@prisma/client";
 import type { BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
 import { brandMentionWarning, casePublishProblems, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
-import { CASE_INDUSTRY_CODE } from "@/lib/errors";
-import { ApiException, badRequest } from "@/lib/errors";
+import { ApiException, CASE_INDUSTRY_CODE, badRequest } from "@/lib/errors";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
@@ -332,6 +331,14 @@ export const postRepositoryPrisma: PostRepository = {
   async findIndustryIdBySlug(slug) {
     const industry = await prisma.industry.findFirst({ where: { slug, deletedAt: null }, select: { id: true } });
     return industry?.id ?? null;
+  },
+  async isFormerCaseSlug(slug) {
+    const history = await prisma.slugHistory.findUnique({
+      where: { resourceType_slug: { resourceType: "POST", slug } }, select: { resourceId: true },
+    });
+    if (!history) return false;
+    // 垃圾桶中的案例也算：匯出檔可能早於它撤回公開
+    return (await prisma.post.count({ where: { id: history.resourceId, type: "CASE" } })) > 0;
   },
   async countActive() {
     return prisma.post.count({ where: { deletedAt: null } });
