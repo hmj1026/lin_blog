@@ -114,7 +114,8 @@
   color: #fff;
 }
 
-[data-site-layout="notebook"] :focus-visible {
+/* 自帶焦點環的元件不再加外框 */
+[data-site-layout="notebook"] :focus-visible:not([class*="focus-visible:outline-hidden"], [class*="focus:outline-hidden"]) {
   outline: 2px solid var(--color-purple);
   outline-offset: 2px;
 }
