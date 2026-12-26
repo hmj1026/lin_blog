@@ -25,6 +25,9 @@ updates:
         patterns: ["vitest", "@vitest/*"]
       prisma:
         patterns: ["prisma", "@prisma/client"]
+      # tailwindcss 與 @tailwindcss/postcss 必須是相同版本
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
       minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
@@ -37,9 +40,6 @@ updates:
       - dependency-name: prisma
         update-types: ["version-update:semver-major"]
       - dependency-name: "@prisma/client"
-        update-types: ["version-update:semver-major"]
-      # Tailwind CSS 4 須改寫 PostCSS 與主題設定，並重新比對全站畫面（issue #81）
-      - dependency-name: tailwindcss
         update-types: ["version-update:semver-major"]
       # typescript-eslint 與 eslint-config-next 只支援 TypeScript 6.0 以下（issue #164）
       - dependency-name: typescript

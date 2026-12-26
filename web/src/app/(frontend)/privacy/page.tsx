@@ -41,7 +41,7 @@ export default async function PrivacyPage() {
     <article className="section-shell py-12 sm:py-20" aria-labelledby="privacy-title">
       <header className="max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-600">Privacy</p>
-        <h1 id="privacy-title" className="mt-2 font-display text-4xl leading-tight text-primary sm:text-5xl">
+        <h1 id="privacy-title" className="mt-2 font-display text-4xl leading-tight text-primary sm:text-5xl sm:leading-none">
           隱私權說明
         </h1>
         <p className="mt-4 text-base leading-7 text-base-300 dark:text-base-600">
@@ -71,7 +71,7 @@ export default async function PrivacyPage() {
           </p>
           <Link
             href={"/newsletter/manage" as never}
-            className="inline-flex min-h-11 items-center rounded-full border border-accent-600/30 px-5 py-2.5 font-semibold text-accent-600 transition hover:border-accent-600 hover:bg-accent-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 items-center rounded-full border border-accent-600/30 px-5 py-2.5 font-semibold text-accent-600 transition hover:border-accent-600 hover:bg-accent-600 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
           >
             管理或取消 Newsletter
           </Link>
@@ -130,7 +130,7 @@ export default async function PrivacyPage() {
               隱私聯絡信箱：{" "}
               <Link
                 href={`mailto:${privacyEmail}`}
-                className="font-semibold text-accent-600 underline decoration-accent-600/40 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
+                className="font-semibold text-accent-600 underline decoration-accent-600/40 underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
               >
                 {privacyEmail}
               </Link>

@@ -138,7 +138,7 @@ export function DashboardCharts() {
             <div className="flex min-w-0 flex-1 items-end gap-1 border-l border-b border-line pl-2 pb-2">
               {data.trend.map((t, i) => (
                 <div key={i} className="min-w-0 flex-1 flex flex-col items-center gap-1 group relative">
-                  <div className="absolute bottom-full mb-1 hidden group-hover:block bg-primary text-white text-xs rounded px-1 py-0.5 whitespace-nowrap z-10">
+                  <div className="absolute bottom-full mb-1 hidden group-hover:block bg-primary text-white text-xs rounded-sm px-1 py-0.5 whitespace-nowrap z-10">
                     {t.count} 次
                   </div>
                   <div
@@ -203,7 +203,7 @@ export function DashboardCharts() {
                 aria-pressed={activeTab === tab}
                   onClick={() => setActiveTab(tab)}
                   className={`min-h-11 min-w-11 rounded-md px-3 py-1 text-xs font-medium transition md:min-h-0 md:min-w-0 ${
-                    activeTab === tab ? "bg-surface text-primary shadow-sm" : "text-base-300 hover:text-primary"
+                    activeTab === tab ? "bg-surface text-primary shadow-xs" : "text-base-300 hover:text-primary"
                   }`}
                 >
                   {tab === "device" ? "裝置" : tab === "browser" ? "瀏覽器" : "系統"}

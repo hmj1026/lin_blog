@@ -59,7 +59,7 @@ function ToolbarButton({ icon, label, onClick, disabled, active }: ToolbarButton
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="size-9 !p-2"
+      className="size-9 p-2!"
     >
       {icon}
     </Button>
@@ -104,7 +104,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       attributes: {
         "aria-label": "文章內容編輯器",
         class:
-          "min-h-[360px] rounded-2xl border border-control bg-surface p-6 shadow-card focus:outline-none wysiwyg",
+          "min-h-[360px] rounded-2xl border border-control bg-surface p-6 shadow-card focus:outline-hidden wysiwyg",
       },
     },
     onUpdate({ editor }) {
@@ -202,7 +202,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
           }}
           aria-label="視覺內容原始碼"
           title="視覺內容原始碼（仍會嚴格 sanitize，非文章層級原始 HTML 模式）"
-          className="size-9 !p-2"
+          className="size-9 p-2!"
         >
           <Code className="h-4 w-4" />
         </Button>
@@ -386,7 +386,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             id={id}
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
-            className="min-h-[360px] w-full rounded-2xl border border-control bg-surface p-6 text-sm text-primary shadow-card focus:outline-none font-mono"
+            className="min-h-[360px] w-full rounded-2xl border border-control bg-surface p-6 text-sm text-primary shadow-card focus:outline-hidden font-mono"
             value={htmlDraft}
             onChange={(e) => {
               setHtmlDraft(e.target.value);

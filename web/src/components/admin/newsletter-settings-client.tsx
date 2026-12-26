@@ -83,12 +83,12 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
         <input type="checkbox" checked={settings.newsletterEmailEnabled} onChange={(event) => setSettings({ ...settings, newsletterEmailEnabled: event.target.checked })} />
         允許寄送訂閱服務信件
       </label>
-      <label className="block space-y-2 text-sm text-primary">
+      <label className="grid justify-items-start gap-2 text-sm text-primary">
         <span>延後申請保存天數</span>
         <input type="number" min={MIN_DEFERRED_RETENTION_DAYS} max={MAX_DEFERRED_RETENTION_DAYS} step={1} value={Number.isNaN(settings.newsletterRetentionDays) ? "" : settings.newsletterRetentionDays} onChange={(event) => setSettings({ ...settings, newsletterRetentionDays: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-control bg-transparent px-3" />
       </label>
       <p className="text-sm text-base-300">30–365 天，只影響新申請；不會延長既有輪次的保存期限。</p>
-      {([["newsletterDailyLimit", "全站每日預算"], ["newsletterMonthlyLimit", "全站每月預算"], ["newsletterBackfillDailyLimit", "補寄每日預算"]] as const).map(([key, label]) => <label key={key} className="block space-y-2 text-sm text-primary">
+      {([["newsletterDailyLimit", "全站每日預算"], ["newsletterMonthlyLimit", "全站每月預算"], ["newsletterBackfillDailyLimit", "補寄每日預算"]] as const).map(([key, label]) => <label key={key} className="grid justify-items-start gap-2 text-sm text-primary">
         <span>{label}</span>
         <input type="number" min={1} max={2147483647} step={1} value={Number.isNaN(settings[key]) ? "" : settings[key]} onChange={(event) => setSettings({ ...settings, [key]: event.target.value === "" ? NaN : Number(event.target.value) })} className="block min-h-11 rounded-lg border border-control bg-transparent px-3" />
       </label>)}
@@ -105,7 +105,7 @@ export function NewsletterSettingsClient({ initialSettings, canConfigure }: Prop
           // 清空與未設定相同，不算變更
           onChange: (event: { target: { value: string } }) => setSettings({ ...settings, [key]: event.target.value || null }),
         };
-        return <label key={key} className="block space-y-1 text-sm text-primary">
+        return <label key={key} className="grid gap-1 text-sm text-primary">
           <span>{label}</span>
           {key === "newsletterDesc" ? <textarea rows={3} {...props} /> : <input type="text" {...props} />}
           <span className="block text-base-300">{help}</span>

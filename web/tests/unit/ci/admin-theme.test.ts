@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import postcss from "postcss";
-import tailwindcss from "tailwindcss";
 import { describe, expect, it } from "vitest";
-import config from "../../../tailwind.config";
+import { compileGlobals } from "../helpers/compile-css";
 
 const adminCss = postcss.parse(readFileSync("src/app/admin.css", "utf8"));
 const tokens: Record<string, string> = {};
@@ -58,10 +57,12 @@ describe("後台配色", () => {
 });
 
 it("後台內不套用深色樣式，前台維持不變", async () => {
-  const result = await postcss([tailwindcss({ ...config, content: [{ raw: "dark:text-white" }] })])
-    .process("@tailwind utilities;", { from: undefined });
-  expect(result.css).toMatch(/\.dark \*/);
-  expect(result.css).toMatch(/:where\(:not\(\.admin-layout \*\)\)/);
+  const result = await compileGlobals("dark:text-white");
+  const selectors: string[] = [];
+  result.root.walkRules((rule) => {
+    if (rule.selector.startsWith(".dark\\:text-white")) selectors.push(rule.selector);
+  });
+  expect(selectors).toEqual([".dark\\:text-white:is(.dark *):where(:not(.admin-layout *))"]);
 });
 
 it("後台程式不寫死底色與色階", () => {
@@ -81,6 +82,13 @@ it("後台程式不寫死底色與色階", () => {
 });
 
 it("新增的顏色名稱不與陰影名稱相同，避免陰影變成顏色", () => {
-  const { colors, boxShadow } = config.theme!.extend as { colors: object; boxShadow: object };
-  expect(Object.keys(boxShadow).filter((name) => name in colors)).toEqual([]);
+  const names: Record<"color" | "shadow", string[]> = { color: [], shadow: [] };
+  postcss.parse(readFileSync("src/app/globals.css", "utf8")).walkAtRules("theme", (theme) => {
+    theme.walkDecls(/^--(color|shadow)-/, (decl) => {
+      const [, kind, name] = decl.prop.match(/^--(color|shadow)-(.+)$/)!;
+      names[kind as "color" | "shadow"].push(name);
+    });
+  });
+  expect(names.shadow).toEqual(["soft", "card"]);
+  expect(names.shadow.filter((name) => names.color.includes(name))).toEqual([]);
 });

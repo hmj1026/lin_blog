@@ -46,7 +46,7 @@ export function NewsletterManagementClient({ acquisitionAvailable }: { acquisiti
           <PlainButton
             type="button"
             onClick={() => setState("confirming")}
-            className="mt-5 min-h-11 rounded-xl border border-rose-300 px-5 py-3 font-semibold text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+            className="mt-5 min-h-11 rounded-xl border border-rose-300 px-5 py-3 font-semibold text-rose-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
           >
             取消訂閱
           </PlainButton>
@@ -58,7 +58,7 @@ export function NewsletterManagementClient({ acquisitionAvailable }: { acquisiti
               <PlainButton
                 type="button"
                 onClick={unsubscribe}
-                className="min-h-11 rounded-xl bg-rose-700 px-5 py-3 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+                className="min-h-11 rounded-xl bg-rose-700 px-5 py-3 font-semibold text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
               >
                 確認取消訂閱
               </PlainButton>
@@ -81,7 +81,7 @@ export function NewsletterManagementClient({ acquisitionAvailable }: { acquisiti
             <PlainButton
               type="button"
               onClick={unsubscribe}
-              className="min-h-11 rounded-xl bg-rose-700 px-5 py-3 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+              className="min-h-11 rounded-xl bg-rose-700 px-5 py-3 font-semibold text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
             >
               重試取消訂閱
             </PlainButton>

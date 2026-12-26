@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { InputHTMLAttributes } from "react";
 
 const inputStyles = cva(
-  "w-full rounded-xl border bg-white px-4 py-3 text-sm text-primary outline-none transition focus:ring focus:ring-accent/30 dark:bg-base-50",
+  "w-full rounded-xl border bg-white px-4 py-3 text-sm text-primary outline-hidden transition focus:ring-3 focus:ring-accent/30 dark:bg-base-50",
   {
     variants: {
       state: {

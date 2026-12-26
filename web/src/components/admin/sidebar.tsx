@@ -183,7 +183,7 @@ export function AdminSidebar({
             aria-modal="true"
             aria-label="後台導覽選單"
             tabIndex={-1}
-            className="absolute inset-y-0 left-0 admin-rail flex w-64 max-w-[80%] flex-col overflow-y-auto bg-rail px-3 py-5 outline-none"
+            className="absolute inset-y-0 left-0 admin-rail flex w-64 max-w-[80%] flex-col overflow-y-auto bg-rail px-3 py-5 outline-hidden"
           >
             <PlainButton
               type="button"

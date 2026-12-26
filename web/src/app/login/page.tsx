@@ -36,7 +36,7 @@ function LoginForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="w-full max-w-md space-y-6 rounded-[32px] border border-line bg-base-100/90 p-8 shadow-soft backdrop-blur"
+      className="w-full max-w-md space-y-6 rounded-[32px] border border-line bg-base-100/90 p-8 shadow-soft backdrop-blur-sm"
     >
       <div className="space-y-3">
         <Logo />
@@ -56,7 +56,7 @@ function LoginForm() {
           type="email"
           autoComplete="username"
           placeholder="輸入您的 Email"
-          className="w-full rounded-xl border border-control bg-base-50 px-4 py-3 text-sm text-primary outline-none transition placeholder:text-base-300 focus:ring focus:ring-accent/30"
+          className="w-full rounded-xl border border-control bg-base-50 px-4 py-3 text-sm text-primary outline-hidden transition placeholder:text-base-300 focus:ring-3 focus:ring-accent/30"
         />
       </div>
       <div className="space-y-3">
@@ -70,7 +70,7 @@ function LoginForm() {
           type="password"
           autoComplete="current-password"
           placeholder="輸入您的密碼"
-          className="w-full rounded-xl border border-control bg-base-50 px-4 py-3 text-sm text-primary outline-none transition placeholder:text-base-300 focus:ring focus:ring-accent/30"
+          className="w-full rounded-xl border border-control bg-base-50 px-4 py-3 text-sm text-primary outline-hidden transition placeholder:text-base-300 focus:ring-3 focus:ring-accent/30"
         />
       </div>
       {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
@@ -89,8 +89,8 @@ export default function LoginPage() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-base-75">
       <div className="pointer-events-none absolute inset-0 grid-overlay opacity-30" />
-      <div className="pointer-events-none absolute -top-32 right-0 h-72 w-72 rounded-full bg-gradient-to-br from-orange-200 via-amber-100 to-sky-200 blur-3xl dark:from-orange-500/15 dark:via-amber-500/10 dark:to-sky-500/15" />
-      <div className="pointer-events-none absolute -bottom-28 left-0 h-72 w-72 rounded-full bg-gradient-to-tr from-purple/20 via-white to-amber-100 blur-3xl dark:from-purple/15 dark:via-slate-500/10 dark:to-amber-500/15" />
+      <div className="pointer-events-none absolute -top-32 right-0 h-72 w-72 rounded-full bg-linear-to-br from-orange-200 via-amber-100 to-sky-200 blur-3xl dark:from-orange-500/15 dark:via-amber-500/10 dark:to-sky-500/15" />
+      <div className="pointer-events-none absolute -bottom-28 left-0 h-72 w-72 rounded-full bg-linear-to-tr from-purple/20 via-white to-amber-100 blur-3xl dark:from-purple/15 dark:via-slate-500/10 dark:to-amber-500/15" />
       <div className="relative flex min-h-screen items-center justify-center px-4 py-12">
         <Suspense fallback={<div className="text-base-300 dark:text-base-600">載入中...</div>}>
           <LoginForm />

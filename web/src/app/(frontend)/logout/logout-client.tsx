@@ -25,7 +25,7 @@ export function LogoutClient({ callbackUrl }: { callbackUrl: string }) {
   };
 
   return (
-    <div className="w-full max-w-md space-y-6 rounded-[32px] border border-line bg-base-100/90 p-8 shadow-soft backdrop-blur">
+    <div className="w-full max-w-md space-y-6 rounded-[32px] border border-line bg-base-100/90 p-8 shadow-soft backdrop-blur-sm">
       <div className="space-y-4">
         <Logo />
         <div className="space-y-2">

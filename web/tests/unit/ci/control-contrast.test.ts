@@ -1,10 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import postcss, { type Rule } from "postcss";
-import tailwindcss from "tailwindcss";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SITE_LAYOUT, SITE_LAYOUT_REGISTRY, SITE_LAYOUTS } from "@/modules/site-appearance/domain";
-import config from "../../../tailwind.config";
+import { compileGlobals } from "../helpers/compile-css";
 
 const css = postcss.parse(readFileSync("src/app/globals.css", "utf8"));
 const adminCss = postcss.parse(readFileSync("src/app/admin.css", "utf8"));
@@ -150,7 +149,7 @@ describe("控制項邊框顏色", () => {
   });
 
   it("提示文字使用次要文字色，不被 Tailwind 內建規則蓋掉", async () => {
-    const result = await postcss([tailwindcss({ ...config, content: [] })]).process(css.toString(), { from: undefined });
+    const result = await compileGlobals();
     for (const element of ["input", "textarea"]) {
       // 內建規則的選擇器是 input::placeholder；只寫 ::placeholder 優先度較低，不會生效。
       const colors: string[] = [];
@@ -199,7 +198,7 @@ function controlClasses() {
         for (const token of node.text.split(/\s+/)) {
           if (/^\[&_(input|select|textarea)[^\]]*\]:/.test(token)) results.push({ where: path, classes: token });
         }
-        if (/\bwysiwyg\b/.test(node.text) && /\bfocus:outline-none\b/.test(node.text)) {
+        if (/\bwysiwyg\b/.test(node.text) && /\bfocus:outline-hidden\b/.test(node.text)) {
           results.push({ where: `${path} contenteditable`, classes: node.text });
         }
       }

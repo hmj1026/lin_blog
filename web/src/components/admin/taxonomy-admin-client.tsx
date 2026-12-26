@@ -347,7 +347,7 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
             <option value="usage-desc">文章數</option>
           </select>
         </label>
-        <Button className="h-10 !py-2" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>
+        <Button className="h-10 py-2!" type="button" variant="secondary" onClick={() => setShowTrash((value) => !value)}>
           {showTrash ? `返回${label}` : "垃圾桶"}
         </Button>
       </div>
