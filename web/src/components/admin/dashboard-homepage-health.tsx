@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { HomepageHealth } from "@/lib/server/homepage-health";
+import type { HomepageHealth } from "@/lib/server/storefront";
 
 /** 儀表板的首頁健康提醒；`"error"` 代表讀取失敗，只影響這個區塊。 */
 export function DashboardHomepageHealth({ health }: { health: HomepageHealth | "error" }) {

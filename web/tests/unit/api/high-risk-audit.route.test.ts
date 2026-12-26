@@ -22,7 +22,6 @@ vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn().mockResolvedValue(null),
   jsonOk: vi.fn((data, init) => Response.json({ success: true, data }, init)),
   jsonError: vi.fn((message, status) => Response.json({ success: false, message }, { status })),
-  handleApiError: vi.fn(() => Response.json({ success: false }, { status: 500 })),
 }));
 vi.mock("@/lib/server/audit-safe", () => ({
   recordAuditEventSafely: vi.fn(),
@@ -31,7 +30,7 @@ vi.mock("@/lib/server/audit-safe", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn().mockResolvedValue({ user: { id: "actor-1" } }) }));
 vi.mock("@/lib/server-queries", () => ({ securityAdminQueries: {}, siteSettingsQueries: {} }));
-vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: { createUser: vi.fn(), updateUser: vi.fn(), softDeleteUser: vi.fn(), getUserAuthSnapshot: vi.fn(), createRole: vi.fn(), updateRole: vi.fn(), softDeleteRole: vi.fn(), listRolePermissions: vi.fn(), getRoleAuditState: vi.fn() } }));
+vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: { createUser: vi.fn(), updateUserWithAudit: vi.fn(), softDeleteUser: vi.fn(), createRole: vi.fn(), updateRoleWithAudit: vi.fn(), softDeleteRole: vi.fn() } }));
 vi.mock("@/modules/security-admin/presentation/dto", () => ({ toUserAdminRowDto: vi.fn((value) => value), toRoleDto: vi.fn((value) => value), toPermissionDto: vi.fn((value) => value) }));
 vi.mock("@/modules/media", () => ({ mediaUseCases: { softDeleteUpload: vi.fn() } }));
 vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: { updateDefault: vi.fn(), updateAboutContent: vi.fn() } }));
@@ -44,13 +43,18 @@ describe("高風險 mutation audit", () => {
     vi.mocked(recordAuditEventSafely).mockResolvedValue(true);
   });
 
-  it("記錄使用者角色的舊值與新值，只列實際變更欄位並揭露密碼重設", async () => {
-    vi.mocked(securityAdminUseCases.getUserAuthSnapshot).mockResolvedValue({ email: "user@example.com", name: null, roleId: "editor", roleKey: "EDITOR", roleName: "編輯", permissionKeys: [] });
-    vi.mocked(securityAdminUseCases.updateUser).mockResolvedValue({ id: "user-1", email: "user@example.com", name: null, roleId: "admin" } as never);
-    const response = await updateUser(new Request("http://local/api/users/user-1", { method: "PUT", body: JSON.stringify({ email: "user@example.com", roleId: "admin", password: "secret-value" }) }), { params: Promise.resolve({ id: "user-1" }) });
+  it("使用者與角色更新時，原樣記錄模組算出的變更摘要", async () => {
+    const userSummary = { changedFields: ["roleId", "password"], fromRoleId: "editor", toRoleId: "admin" };
+    const roleSummary = { changedFields: ["name", "permissions"], affectedCount: 2 };
+    vi.mocked(securityAdminUseCases.updateUserWithAudit).mockResolvedValue({ user: { id: "user-1" }, summary: userSummary } as never);
+    vi.mocked(securityAdminUseCases.updateRoleWithAudit).mockResolvedValue({ role: { id: "role-1" }, summary: roleSummary } as never);
+    const response = await updateUser(new Request("http://local/api/users/user-1", { method: "PUT", body: JSON.stringify({ roleId: "admin", password: "secret-value" }) }), { params: Promise.resolve({ id: "user-1" }) });
     expect(response.status).toBe(200);
-    // email 未實際變更不記錄；密碼重設只記錄事實（"password"），不含任何密碼值。
-    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "user.updated", resourceType: "user", resourceId: "user-1", summary: { changedFields: ["roleId", "password"], fromRoleId: "editor", toRoleId: "admin" } });
+    await updateRole(new Request("http://local/api/roles/role-1", { method: "PUT", body: "{}" }), { params: Promise.resolve({ id: "role-1" }) });
+    expect(vi.mocked(recordAuditEventSafely).mock.calls).toEqual([
+      [{ action: "user.updated", resourceType: "user", resourceId: "user-1", summary: userSummary }],
+      [{ action: "role.updated", resourceType: "role", resourceId: "role-1", summary: roleSummary }],
+    ]);
   });
 
   it("帳號與角色建立、停用及刪除成功後皆寫入事件", async () => {
@@ -63,37 +67,6 @@ describe("高風險 mutation audit", () => {
     await createRole(new Request("http://local/api/roles", { method: "POST", body: JSON.stringify({ key: "NEW", name: "新角色", permissionKeys: [] }) }));
     await deleteRole(new Request("http://local/api/roles/role-1", { method: "DELETE" }), { params: Promise.resolve({ id: "role-1" }) });
     expect(vi.mocked(recordAuditEventSafely).mock.calls.map(([event]) => event.action)).toEqual(["user.created", "user.disabled", "role.created", "role.deleted"]);
-  });
-
-  it("角色權限實際變更時記錄 name 與 permissions", async () => {
-    vi.mocked(securityAdminUseCases.getRoleAuditState).mockResolvedValue({ key: "ADMIN", name: "舊名稱", permissionKeys: ["admin:access"] });
-    vi.mocked(securityAdminUseCases.updateRole).mockResolvedValue({ id: "role-1" } as never);
-    await updateRole(new Request("http://local/api/roles/role-1", { method: "PUT", body: JSON.stringify({ key: "ADMIN", name: "管理員", permissionKeys: ["admin:access", "audit:view"] }) }), { params: Promise.resolve({ id: "role-1" }) });
-    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "role.updated", resourceType: "role", resourceId: "role-1", summary: { changedFields: ["name", "permissions"], affectedCount: 2 } });
-  });
-
-  it("角色權限未變更時不誤記 permissions", async () => {
-    // 更新前後權限集合相同（僅順序不同）→ 只應記錄 name，不得無條件宣稱 permissions 變更。
-    vi.mocked(securityAdminUseCases.getRoleAuditState).mockResolvedValue({ key: "ADMIN", name: "舊名稱", permissionKeys: ["admin:access", "audit:view"] });
-    vi.mocked(securityAdminUseCases.updateRole).mockResolvedValue({ id: "role-1" } as never);
-    await updateRole(new Request("http://local/api/roles/role-1", { method: "PUT", body: JSON.stringify({ key: "ADMIN", name: "新名稱", permissionKeys: ["audit:view", "admin:access"] }) }), { params: Promise.resolve({ id: "role-1" }) });
-    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "role.updated", resourceType: "role", resourceId: "role-1", summary: { changedFields: ["name"], affectedCount: 2 } });
-  });
-
-  it("重複的 permissionKeys 在集合相同時不誤記 permissions", async () => {
-    // payload 送出重複 key，但去重後與更新前集合相同 → 只記 name，affectedCount 取去重後數量。
-    vi.mocked(securityAdminUseCases.getRoleAuditState).mockResolvedValue({ key: "ADMIN", name: "舊名稱", permissionKeys: ["admin:access"] });
-    vi.mocked(securityAdminUseCases.updateRole).mockResolvedValue({ id: "role-1" } as never);
-    await updateRole(new Request("http://local/api/roles/role-1", { method: "PUT", body: JSON.stringify({ key: "ADMIN", name: "新名稱", permissionKeys: ["admin:access", "admin:access"] }) }), { params: Promise.resolve({ id: "role-1" }) });
-    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "role.updated", resourceType: "role", resourceId: "role-1", summary: { changedFields: ["name"], affectedCount: 1 } });
-  });
-
-  it("角色 key 變更時記錄 key，name 未變更則不記", async () => {
-    // 僅識別鍵 key 變更（ADMIN → ADMINISTRATOR），name/permissions 與更新前相同。
-    vi.mocked(securityAdminUseCases.getRoleAuditState).mockResolvedValue({ key: "ADMIN", name: "管理員", permissionKeys: ["admin:access"] });
-    vi.mocked(securityAdminUseCases.updateRole).mockResolvedValue({ id: "role-1" } as never);
-    await updateRole(new Request("http://local/api/roles/role-1", { method: "PUT", body: JSON.stringify({ key: "ADMINISTRATOR", name: "管理員", permissionKeys: ["admin:access"] }) }), { params: Promise.resolve({ id: "role-1" }) });
-    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "role.updated", resourceType: "role", resourceId: "role-1", summary: { changedFields: ["key"], affectedCount: 1 } });
   });
 
   it("媒體刪除、設定更新與文章批次成功後寫入有界摘要", async () => {

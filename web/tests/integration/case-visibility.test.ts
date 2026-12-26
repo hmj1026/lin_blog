@@ -6,7 +6,7 @@ import BlogPostPage from "@/app/(frontend)/blog/[slug]/page";
 import sitemap from "@/app/sitemap";
 import { GET as getPost } from "@/app/api/posts/[id]/route";
 import { generateMetadata } from "@/lib/frontend/post-metadata";
-import { getPublishedPages } from "@/lib/server/published-pages";
+import { getPublishedPages } from "@/lib/server/storefront";
 import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
 import { discoveryPostsRepositoryPrisma as search } from "@/modules/discovery/infrastructure/prisma/discovery-posts.repository.prisma";
 import { postsUseCases } from "@/modules/posts";

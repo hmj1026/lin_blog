@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
-import { getActiveLayout } from "@/lib/server/active-layout";
+import { getActiveLayout } from "@/lib/server/storefront";
 
 // ISR：60 秒重新驗證快取
 export const revalidate = 60;

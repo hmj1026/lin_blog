@@ -445,21 +445,13 @@ export const postRepositoryPrisma: PostRepository = {
       return created;
     });
   },
-  async update(id, data) {
-    // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    return changingSlugs(async (tx) => {
-      await lockMediaReferencesShared(tx);
-      // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
-      await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
-      // 先鎖住文章：避免同時改名時漏記舊代稱；寫入關聯後才加鎖會互相死結
-      await lockPosts(tx, [id]);
-      await replaceTaxonomy(tx, id, data);
-      const before = await tx.post.findUnique({ where: { id }, select: { slug: true, industryId: true } });
-      await assertIndustry(tx, data, before?.industryId ?? null);
-      const updated = await tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
-      await recordSlugChange(tx, "POST", id, before?.slug, data.slug);
-      return updated;
+  async setFeatured(id, featured) {
+    const [post] = await prisma.post.updateManyAndReturn({
+      where: { id, deletedAt: null },
+      data: { featured },
+      select: { status: true },
     });
+    return post ? mapPostStatusFromPrisma(post.status) : null;
   },
   async updateWithVersion({ id, expectedUpdatedAt, version, update }) {
     try {
@@ -469,6 +461,8 @@ export const postRepositoryPrisma: PostRepository = {
         await lockMediaReferencesShared(tx);
         // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
         await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
+        // 先鎖住文章：避免同時建立版本快照與更新純量／分類時互相死結，也避免漏記同時改名的舊代稱。
+        await lockPosts(tx, [id]);
         const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true } });
         if (!existing) throw new PostNotFoundError();
         await assertIndustry(tx, update, existing.industryId ?? null);

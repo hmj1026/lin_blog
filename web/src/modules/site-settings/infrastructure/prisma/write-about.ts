@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
-import { changedFields, toSnapshot } from "@/modules/revisions";
+import { changedFields, toSnapshot } from "@/modules/revisions/fields";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
 import type { AboutDraft } from "../../application/about-draft";
 import { DEFAULT_SITE_SETTING_KEY as KEY } from "../../domain";

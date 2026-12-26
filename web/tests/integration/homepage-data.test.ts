@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { getEditorialHome } from "@/lib/server/editorial-home";
+import { getEditorialHome } from "@/lib/server/storefront";
 import { postsUseCases } from "@/modules/posts";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";

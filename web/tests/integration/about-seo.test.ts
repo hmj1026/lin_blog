@@ -1,15 +1,11 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { describeRevision, restoreRevision } from "@/lib/server/revisions";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { SINGLETON_ID, revisionsUseCases } from "@/modules/revisions";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
-vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async (kind = "UPDATE") => ({ actorId: "actor", kind }) }));
-vi.mock("@/lib/api-utils", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/api-utils")>(),
-  requirePermission: vi.fn(async () => null),
-}));
+const { describeRevision, restoreRevision } = revisionsUseCases;
+const by = { actorId: "actor" };
 
 const prisma = createTestPrismaClient();
 
@@ -73,7 +69,7 @@ describe("關於我 SEO 與標題區欄位（資料庫）", () => {
     });
     const [newest] = await revisions();
 
-    await restoreRevision("about", SINGLETON_ID, newest.id);
+    await restoreRevision("about", SINGLETON_ID, newest.id, by);
     expect((await draft())!.content).toMatchObject(seo);
     expect(await current()).toMatchObject({ aboutSeoTitle: "改過" });
     await publish();
@@ -90,7 +86,7 @@ describe("關於我 SEO 與標題區欄位（資料庫）", () => {
 
     expect((await describeRevision("about", SINGLETON_ID, id)).changes)
       .toEqual([{ label: "SEO 標題", revision: "以前", current: "搜尋標題" }]);
-    expect(await restoreRevision("about", SINGLETON_ID, id, { replaceDraft: true, draftRevision: (await draft())!.revision }))
+    expect(await restoreRevision("about", SINGLETON_ID, id, by, { replaceDraft: true, draftRevision: (await draft())!.revision }))
       .toMatchObject({ fields: ["aboutSeoTitle"] });
   });
 
@@ -100,7 +96,7 @@ describe("關於我 SEO 與標題區欄位（資料庫）", () => {
       data: { resourceType: "about", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: { ...base, aboutTitle: "以前" } },
     });
 
-    await restoreRevision("about", SINGLETON_ID, id);
+    await restoreRevision("about", SINGLETON_ID, id, by);
     await publish();
 
     expect(await current()).toMatchObject({ aboutTitle: "以前", ...seo });

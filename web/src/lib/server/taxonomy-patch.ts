@@ -1,5 +1,5 @@
-import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk, jsonError } from "@/lib/api-utils";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
@@ -25,10 +25,7 @@ type TaxonomyPatchConfig = {
  * 以 config 參數化避免重複。出現 `mergeIntoId` 鍵但格式不對時直接拒絕，避免誤觸復原。
  */
 export async function handleTaxonomyPatch(request: Request, context: Context, config: TaxonomyPatchConfig) {
-  const authError = await requireAdminMutation(request, config.permission);
-  if (authError) return authError;
-
-  try {
+  return guardedRoute(request, config.permission, `admin.${config.resourceType}.patch_failed`, async () => {
     const { id } = await context.params;
     const text = await request.text();
     let raw: { mergeIntoId?: unknown; undoMerge?: unknown };
@@ -58,7 +55,5 @@ export async function handleTaxonomyPatch(request: Request, context: Context, co
     revalidatePublicContent(`${config.resourceType}.restored`);
     await recordAuditEventSafely({ action: `${config.resourceType}.restored`, resourceType: config.resourceType, resourceId: id, summary: {} });
     return jsonOk(restored);
-  } catch (error: unknown) {
-    return handleApiError(error);
-  }
+  });
 }

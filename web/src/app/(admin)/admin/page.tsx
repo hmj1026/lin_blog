@@ -5,7 +5,7 @@ import { DashboardInquiries } from "@/components/admin/dashboard-inquiries";
 import { DashboardCharts } from "@/components/admin/dashboard-charts";
 import { DashboardWorkSummary } from "@/components/admin/dashboard-work-summary";
 import { DashboardHomepageHealth } from "@/components/admin/dashboard-homepage-health";
-import { getHomepageHealth } from "@/lib/server/homepage-health";
+import { getHomepageHealth } from "@/lib/server/storefront";
 import { logger } from "@/lib/logger";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";

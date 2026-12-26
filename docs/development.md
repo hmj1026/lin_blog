@@ -106,7 +106,7 @@ ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
 版型只決定頁首、頁尾、首頁編排與配色，內頁共用；原因見 [ADR-0010](adr/0010-site-layout-registry.md)。以代號 `MAGAZINE` 為例，不需 migration，也不需修改後台切換與預覽：
 
 1. 在 `web/src/modules/site-appearance/domain/index.ts` 的 `SITE_LAYOUT_REGISTRY` 登錄代號、名稱、說明，以及是否使用共用首頁設定（`usesHomepage`）。使用者的頁首與首頁須接受 `homepage` 屬性並以它取代公開內容，草稿預覽才會正確。
-2. 建立 `web/src/components/layouts/magazine/`，放頁首、頁尾與首頁元件，不從其他版型的資料夾匯入。讀取失敗須往外拋，不可顯示預設內容（ADR-0008）。版型間共用的行為放在版型資料夾之外：頁首資料 `lib/server/header-navigation.ts`、手機選單 `hooks/use-mobile-menu.ts`、頁尾訂閱版位 `components/footer-newsletter-slot.tsx`。
+2. 建立 `web/src/components/layouts/magazine/`，放頁首、頁尾與首頁元件，不從其他版型的資料夾匯入。讀取失敗須往外拋，不可顯示預設內容（ADR-0008）。版型間共用的行為放在版型資料夾之外：頁首資料 `lib/server/storefront.ts`、手機選單 `hooks/use-mobile-menu.ts`、頁尾訂閱版位 `components/footer-newsletter-slot.tsx`。
 3. 在 `web/src/components/layouts/index.tsx` 的 `LAYOUT_COMPONENTS` 加入這三個元件；漏掉任何一項就無法通過型別檢查。
 4. 在同一資料夾建立 `theme.css`，選擇器比照 `editorial/theme.css`，並由 `web/src/app/globals.css` 匯入。必要的顏色與對比由 `control-contrast.test.ts` 檢查。
 5. 執行 `npm run check`、`npm run test` 與 `npx playwright test site-layout`；切換、預覽、手機版與深色模式會依登錄清單逐一測試。

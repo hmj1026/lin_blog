@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
 import HomeView, { generateStaticParams } from "@/app/(frontend)/home/[view]/page";
-import { getActiveLayout } from "@/lib/server/active-layout";
-import { getEditorialHome } from "@/lib/server/editorial-home";
+import { getActiveLayout, getEditorialHome } from "@/lib/server/storefront";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 vi.mock("next/navigation", () => ({
@@ -18,8 +17,7 @@ const Home = async (view = "index") => {
   return type(props);
 };
 
-vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: vi.fn() }));
-vi.mock("@/lib/server/editorial-home", () => ({ getEditorialHome: vi.fn() }));
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: vi.fn(), getEditorialHome: vi.fn() }));
 
 // Mock dependencies
 vi.mock("@/lib/server-queries", () => ({

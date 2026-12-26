@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { HomeCaseText } from "@/components/home-case-text";
 import type { PostTile } from "@/lib/frontend/post";
-import type { HomeSectionView } from "@/lib/server/editorial-home";
+import type { HomeSectionView } from "@/lib/server/storefront";
 import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
 
 const PADDING = "px-5 py-8 md:px-8";

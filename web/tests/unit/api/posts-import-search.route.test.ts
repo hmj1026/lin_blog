@@ -11,8 +11,7 @@ import { logger } from "@/lib/logger";
 
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 
-vi.mock("@/lib/api-utils", async (importOriginal) => ({
-  handleApiError: (await importOriginal<typeof import("@/lib/api-utils")>()).handleApiError,
+vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
   jsonOk: vi.fn((data) => Response.json({ success: true, data })),
   jsonError: vi.fn((msg, status) => Response.json({ success: false, message: msg }, { status })),
@@ -148,7 +147,7 @@ describe("Posts Import API", () => {
 
       expect(res.status).toBe(500);
       expect((await res.json()).message).not.toContain("JSON");
-      expect(logger.error).toHaveBeenCalledWith("API Error", expect.objectContaining({ message: "db unavailable" }));
+      expect(logger.error).toHaveBeenCalledWith("admin.posts.import_failed", { code: "Error" });
     });
 
     it("should handle invalid JSON", async () => {

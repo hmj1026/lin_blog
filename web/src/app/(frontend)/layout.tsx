@@ -1,7 +1,7 @@
 import { SkipLink } from "@/components/skip-link";
 import { LayoutPreviewBar } from "@/components/layout-preview-bar";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
-import { getActiveLayout } from "@/lib/server/active-layout";
+import { getActiveLayout } from "@/lib/server/storefront";
 
 export default async function FrontendLayout({ children }: { children: React.ReactNode }) {
   const { layout, previewing } = await getActiveLayout();

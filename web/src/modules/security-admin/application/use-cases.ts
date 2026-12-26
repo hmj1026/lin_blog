@@ -9,7 +9,7 @@ import {
 } from "../domain/rules";
 import { permissionDependencyViolations } from "../domain/permission-dependencies";
 import { ADMIN_ACCESS_PERMISSION } from "../domain/permissions";
-import { badRequest, conflict, notFoundError } from "@/lib/errors";
+import { ApiException, badRequest, conflict, notFoundError } from "@/lib/errors";
 
 /**
  * 伺服器端強制驗證權限相依性；集合缺少相依權限時擲出 400 錯誤，
@@ -25,6 +25,15 @@ function assertPermissionDependencies(permissionKeys: string[]): void {
 
 const ROLE_DELETED = "使用者所屬的角色已刪除，請先復原角色";
 
+/** 讓版本還原可辨識角色代稱衝突，沿用還原時的提示。 */
+export class DuplicateRoleKey extends ApiException {
+  constructor(deletedName?: string) {
+    super(deletedName === undefined
+      ? "角色代稱已被使用"
+      : `角色代稱已被已刪除的角色「${deletedName}」使用，請在「已刪除的角色」復原後改掉它的代稱，或改用其他代稱`, 409);
+  }
+}
+
 export type SecurityAdminUseCases = ReturnType<typeof createSecurityAdminUseCases>;
 
 /**
@@ -34,6 +43,47 @@ export type SecurityAdminUseCases = ReturnType<typeof createSecurityAdminUseCase
  * @param deps - 依賴的 Repositories
  */
 export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepository }) {
+  async function updateRole(id: string, payload: unknown, revision: RevisionContext = { actorId: null }) {
+    const data = roleUpsertSchema.parse(payload);
+    assertPermissionDependencies(data.permissionKeys);
+    const current = await deps.repo.getRoleAccessState(id);
+    if (current?.deletedAt) throw conflict("角色已刪除，請先復原角色");
+    const removesAdminAccess =
+      roleHasPermissionRule(current, ADMIN_ACCESS_PERMISSION) &&
+      !data.permissionKeys.includes(ADMIN_ACCESS_PERMISSION);
+    if (removesAdminAccess) {
+      const [roleUserCount, administratorCount] = await Promise.all([
+        deps.repo.countActiveUsersForRole(id),
+        deps.repo.countActiveUsersWithPermission(ADMIN_ACCESS_PERMISSION),
+      ]);
+      if (administratorCount <= roleUserCount) {
+        throw conflict("至少需要保留一位啟用中的管理者");
+      }
+    }
+    // 前置檢查給出友善的即時錯誤；enforceAdminFloor 讓 repo 於交易內原子重驗，
+    // 關閉兩個請求同時通過前置檢查、最終移除所有管理者的競態窗口。
+    return deps.repo.updateRole({ id, key: data.key, name: data.name, permissionKeys: data.permissionKeys, enforceAdminFloor: removesAdminAccess, revision });
+  }
+
+  async function updateUser(id: string, payload: unknown, revision: RevisionContext = { actorId: null }) {
+    const data = adminUserUpdateSchema.parse(payload);
+    const [currentlyAdmin, targetRole] = await Promise.all([
+      deps.repo.userHasPermission(id, ADMIN_ACCESS_PERMISSION),
+      deps.repo.getRoleAccessState(data.roleId),
+    ]);
+    if (targetRole?.deletedAt) throw conflict(ROLE_DELETED);
+    const removesAdminAccess = currentlyAdmin && !roleHasPermissionRule(targetRole, ADMIN_ACCESS_PERMISSION);
+    if (removesAdminAccess) {
+      const administratorCount = await deps.repo.countActiveUsersWithPermission(ADMIN_ACCESS_PERMISSION);
+      if (administratorCount <= 1) {
+        throw conflict("至少需要保留一位啟用中的管理者");
+      }
+    }
+    const passwordHash = data.password ? await bcrypt.hash(data.password, 10) : undefined;
+    // enforceAdminFloor 讓 repo 於交易內原子重驗，避免並行降權移除最後一位管理者。
+    return deps.repo.updateUser({ id, email: data.email, name: data.name, roleId: data.roleId, passwordHash, enforceAdminFloor: removesAdminAccess, revision });
+  }
+
   return {
     /**
      * 檢查角色是否擁有特定權限
@@ -47,8 +97,6 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
       roleHasAnyPermissionRule(await deps.repo.getRoleAccessState(roleId), permissionKeys),
     /** 列出角色的所有權限 key */
     listRolePermissions: (roleId: string) => deps.repo.listRolePermissionKeys(roleId),
-    /** 取得更新前的角色 key/name/權限快照，供稽核比對實際變更欄位。 */
-    getRoleAuditState: (roleId: string) => deps.repo.getRoleAuditState(roleId),
 
     /**
      * 取得所有角色與權限列表 (用於權限管理介面)
@@ -70,26 +118,18 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
     /**
      * 更新角色
      */
-    updateRole: async (id: string, payload: unknown, revision: RevisionContext = { actorId: null }) => {
-      const data = roleUpsertSchema.parse(payload);
-      assertPermissionDependencies(data.permissionKeys);
-      const current = await deps.repo.getRoleAccessState(id);
-      if (current?.deletedAt) throw conflict("角色已刪除，請先復原角色");
-      const removesAdminAccess =
-        roleHasPermissionRule(current, ADMIN_ACCESS_PERMISSION) &&
-        !data.permissionKeys.includes(ADMIN_ACCESS_PERMISSION);
-      if (removesAdminAccess) {
-        const [roleUserCount, administratorCount] = await Promise.all([
-          deps.repo.countActiveUsersForRole(id),
-          deps.repo.countActiveUsersWithPermission(ADMIN_ACCESS_PERMISSION),
-        ]);
-        if (administratorCount <= roleUserCount) {
-          throw conflict("至少需要保留一位啟用中的管理者");
-        }
-      }
-      // 前置檢查給出友善的即時錯誤；enforceAdminFloor 讓 repo 於交易內原子重驗，
-      // 關閉兩個請求同時通過前置檢查、最終移除所有管理者的競態窗口。
-      return deps.repo.updateRole({ id, key: data.key, name: data.name, permissionKeys: data.permissionKeys, enforceAdminFloor: removesAdminAccess, revision });
+    updateRole,
+    async updateRoleWithAudit(id: string, payload: unknown, revision: RevisionContext) {
+      const before = await deps.repo.getRoleAuditState(id);
+      const role = await updateRole(id, payload, revision);
+      // 權限只比較集合，忽略順序與重複的鍵。
+      const previous = new Set(before?.permissionKeys);
+      const next = new Set(role.permissionKeys);
+      const changedFields = [];
+      if (role.key !== before?.key) changedFields.push("key");
+      if (role.name !== before?.name) changedFields.push("name");
+      if (next.size !== previous.size || [...next].some(key => !previous.has(key))) changedFields.push("permissions");
+      return { role, summary: { changedFields, affectedCount: next.size } };
     },
 
     /** 軟刪除角色 */
@@ -127,23 +167,17 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
     /**
      * 更新後台使用者
      */
-    updateUser: async (id: string, payload: unknown, revision: RevisionContext = { actorId: null }) => {
-      const data = adminUserUpdateSchema.parse(payload);
-      const [currentlyAdmin, targetRole] = await Promise.all([
-        deps.repo.userHasPermission(id, ADMIN_ACCESS_PERMISSION),
-        deps.repo.getRoleAccessState(data.roleId),
-      ]);
-      if (targetRole?.deletedAt) throw conflict(ROLE_DELETED);
-      const removesAdminAccess = currentlyAdmin && !roleHasPermissionRule(targetRole, ADMIN_ACCESS_PERMISSION);
-      if (removesAdminAccess) {
-        const administratorCount = await deps.repo.countActiveUsersWithPermission(ADMIN_ACCESS_PERMISSION);
-        if (administratorCount <= 1) {
-          throw conflict("至少需要保留一位啟用中的管理者");
-        }
-      }
-      const passwordHash = data.password ? await bcrypt.hash(data.password, 10) : undefined;
-      // enforceAdminFloor 讓 repo 於交易內原子重驗，避免並行降權移除最後一位管理者。
-      return deps.repo.updateUser({ id, email: data.email, name: data.name, roleId: data.roleId, passwordHash, enforceAdminFloor: removesAdminAccess, revision });
+    updateUser,
+    async updateUserWithAudit(id: string, payload: Record<string, unknown>, revision: RevisionContext) {
+      const before = await deps.repo.getUserAuthSnapshot(id);
+      const user = await updateUser(id, payload, revision);
+      const changedFields = [];
+      if ("email" in payload && user.email !== before?.email) changedFields.push("email");
+      if ("name" in payload && (!before || user.name !== before.name)) changedFields.push("name");
+      if ("roleId" in payload && user.roleId !== before?.roleId) changedFields.push("roleId");
+      // 密碼只記錄重設事實，不記錄值。
+      if (typeof payload.password === "string" && payload.password.length > 0) changedFields.push("password");
+      return { user, summary: { changedFields, fromRoleId: before?.roleId, toRoleId: user.roleId } };
     },
 
     /** 軟刪除使用者 */

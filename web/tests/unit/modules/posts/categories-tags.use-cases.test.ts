@@ -1,63 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createPostsUseCases } from "@/modules/posts/application/use-cases";
+import { createPostsFixture } from "./posts.use-cases.fixtures";
 import { ApiException } from "@/lib/errors";
 
 describe("categories use cases", () => {
-  const posts = {
-    listFeaturedPostMetadata: vi.fn(),
-    listPublished: vi.fn(),
-    listPublishedPaginated: vi.fn(),
-    listForAdmin: vi.fn(),
-    countActive: vi.fn(),
-    listPublishedForSitemap: vi.fn(),
-    getBySlug: vi.fn(),
-    getById: vi.fn(),
-    listRelated: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    updateWithVersion: vi.fn(),
-    softDelete: vi.fn(),
-    restore: vi.fn(),
-    batchAction: vi.fn(),
-    publishDueScheduled: vi.fn(),
-    listForExport: vi.fn(),
-    listPublicIndustries: vi.fn(),
-    findIndustryIdBySlug: vi.fn(),
-    isFormerCaseSlug: vi.fn(),
-    countPublishedUncategorized: vi.fn(),
-  };
-  const versions = {
-    listByPostId: vi.fn(),
-    getById: vi.fn(),
-    create: vi.fn(),
-  };
-  const categories = {
-    listActive: vi.fn(),
-    listAll: vi.fn(),
-    countActive: vi.fn(),
-    getBySlug: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    softDelete: vi.fn(),
-    restore: vi.fn(),
-    countPostsByCategory: vi.fn(),
-    merge: vi.fn(),
-    undoMerge: vi.fn(),
-  };
-  const tags = {
-    listActive: vi.fn(),
-    listAll: vi.fn(),
-    countActive: vi.fn(),
-    findBySlugOrName: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    softDelete: vi.fn(),
-    restore: vi.fn(),
-    merge: vi.fn(),
-    undoMerge: vi.fn(),
-  };
-
-  const useCases = createPostsUseCases({ posts, versions, categories, tags });
+  const { categories, useCases } = createPostsFixture();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -107,7 +53,7 @@ describe("categories use cases", () => {
     });
 
     it("createCategory() validates and creates", async () => {
-      categories.create.mockResolvedValue({ id: "new-cat" });
+      categories.create.mockResolvedValue({ status: "saved", record: { id: "new-cat" } });
       const result = await useCases.createCategory({
         slug: "new-category",
         name: "新分類",
@@ -122,7 +68,7 @@ describe("categories use cases", () => {
     });
 
     it("updateCategory() validates and updates", async () => {
-      categories.update.mockResolvedValue({ id: "c1" });
+      categories.update.mockResolvedValue({ status: "saved", record: { id: "c1" } });
       await useCases.updateCategory("c1", {
         slug: "updated-slug",
         name: "更新的分類",
@@ -142,7 +88,7 @@ describe("categories use cases", () => {
     });
 
     it("removeCategory() calls softDelete", async () => {
-      categories.softDelete.mockResolvedValue(undefined);
+      categories.softDelete.mockResolvedValue({ id: "c1" });
       await useCases.removeCategory("c1");
       expect(categories.softDelete).toHaveBeenCalledWith("c1");
     });
@@ -163,61 +109,7 @@ describe("categories use cases", () => {
 });
 
 describe("tags use cases", () => {
-  const posts = {
-    listFeaturedPostMetadata: vi.fn(),
-    listPublished: vi.fn(),
-    listPublishedPaginated: vi.fn(),
-    listForAdmin: vi.fn(),
-    countActive: vi.fn(),
-    listPublishedForSitemap: vi.fn(),
-    getBySlug: vi.fn(),
-    getById: vi.fn(),
-    listRelated: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    updateWithVersion: vi.fn(),
-    softDelete: vi.fn(),
-    restore: vi.fn(),
-    batchAction: vi.fn(),
-    publishDueScheduled: vi.fn(),
-    listForExport: vi.fn(),
-    listPublicIndustries: vi.fn(),
-    findIndustryIdBySlug: vi.fn(),
-    isFormerCaseSlug: vi.fn(),
-    countPublishedUncategorized: vi.fn(),
-  };
-  const versions = {
-    listByPostId: vi.fn(),
-    getById: vi.fn(),
-    create: vi.fn(),
-  };
-  const categories = {
-    listActive: vi.fn(),
-    listAll: vi.fn(),
-    countActive: vi.fn(),
-    getBySlug: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    softDelete: vi.fn(),
-    restore: vi.fn(),
-    countPostsByCategory: vi.fn(),
-    merge: vi.fn(),
-    undoMerge: vi.fn(),
-  };
-  const tags = {
-    listActive: vi.fn(),
-    listAll: vi.fn(),
-    countActive: vi.fn(),
-    findBySlugOrName: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    softDelete: vi.fn(),
-    restore: vi.fn(),
-    merge: vi.fn(),
-    undoMerge: vi.fn(),
-  };
-
-  const useCases = createPostsUseCases({ posts, versions, categories, tags });
+  const { tags, useCases } = createPostsFixture();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -257,7 +149,7 @@ describe("tags use cases", () => {
     });
 
     it("createTag() validates and creates", async () => {
-      tags.create.mockResolvedValue({ id: "new-tag" });
+      tags.create.mockResolvedValue({ status: "saved", record: { id: "new-tag" } });
       const result = await useCases.createTag({
         slug: "new-tag",
         name: "新標籤",
@@ -272,7 +164,7 @@ describe("tags use cases", () => {
     });
 
     it("updateTag() validates and updates", async () => {
-      tags.update.mockResolvedValue({ id: "t1" });
+      tags.update.mockResolvedValue({ status: "saved", record: { id: "t1" } });
       await useCases.updateTag("t1", {
         slug: "updated-slug",
         name: "更新的標籤",
@@ -288,7 +180,7 @@ describe("tags use cases", () => {
     });
 
     it("removeTag() calls softDelete", async () => {
-      tags.softDelete.mockResolvedValue(undefined);
+      tags.softDelete.mockResolvedValue({ id: "t1" });
       await useCases.removeTag("t1");
       expect(tags.softDelete).toHaveBeenCalledWith("t1");
     });
@@ -303,6 +195,7 @@ describe("tags use cases", () => {
       const error = await useCases.mergeTag("t1", "t1").catch((e) => e);
       expect(error).toBeInstanceOf(ApiException);
       expect(error).toHaveProperty("message", expect.stringContaining("不能合併到自身"));
+      expect(tags.merge).not.toHaveBeenCalled();
       tags.merge.mockResolvedValue({ id: "t1", movedPosts: 2 });
       await expect(useCases.mergeTag("t1", "t2")).resolves.toEqual({ id: "t1", movedPosts: 2 });
       expect(tags.merge).toHaveBeenCalledWith("t1", "t2", null);

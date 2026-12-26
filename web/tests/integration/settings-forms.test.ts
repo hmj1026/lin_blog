@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { getPublishedPages } from "@/lib/server/published-pages";
+import { getPublishedPages } from "@/lib/server/storefront";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 

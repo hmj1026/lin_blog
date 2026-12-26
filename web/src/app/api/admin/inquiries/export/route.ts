@@ -2,7 +2,7 @@ import { jsonError } from "@/lib/api-utils";
 import type { CsvValue } from "@/lib/csv";
 import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/format";
 import { auditedCsvExport, rejectCrossSiteExport } from "@/lib/server/admin-export";
-import { EXPORT_PERMISSION, guardedRoute, INQUIRY_PERMISSION } from "@/lib/server/inquiry-admin";
+import { EXPORT_PERMISSION, guardedRoute, INQUIRY_PERMISSION } from "@/lib/server/guarded-route";
 import { inquiryHandling, toInquiryFilter, type InquiryRecord } from "@/modules/inquiries";
 import { INQUIRY_STATUS_LABELS } from "@/modules/inquiries/client";
 
