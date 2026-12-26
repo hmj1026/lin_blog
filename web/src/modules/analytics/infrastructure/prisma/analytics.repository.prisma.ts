@@ -1,3 +1,4 @@
+import { utcDateKey } from "@/lib/format";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AnalyticsRepository } from "../../application/ports";
@@ -245,5 +246,5 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
 
 /** 將 PostgreSQL DATE 結果正規化為報表使用的 YYYY-MM-DD key。 */
 function normalizeSqlDate(value: string | Date): string {
-  return typeof value === "string" ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+  return typeof value === "string" ? value.slice(0, 10) : utcDateKey(value);
 }

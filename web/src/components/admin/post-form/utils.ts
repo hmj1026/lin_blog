@@ -1,4 +1,4 @@
-import { parseTaipeiDateTimeInput } from "@/lib/format";
+import { formatTaipeiDateTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import type { ApiResponse } from "./types";
 
 export function slugify(value: string): string {
@@ -21,23 +21,12 @@ export function isFutureTime(value: string): boolean {
   return parseTaipeiDateTimeInput(value).getTime() > Date.now();
 }
 
-export function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-export function formatDateTime(date: Date, timeFormat: "24h" | "12h"): string {
-  const yyyy = date.getFullYear();
-  const mm = pad2(date.getMonth() + 1);
-  const dd = pad2(date.getDate());
-  const hours = date.getHours();
-  const mi = pad2(date.getMinutes());
-  const ss = pad2(date.getSeconds());
-  if (timeFormat === "12h") {
-    const ampm = hours >= 12 ? "PM" : "AM";
-    const hh12 = hours % 12 || 12;
-    return `${yyyy}-${mm}-${dd} ${pad2(hh12)}:${mi}:${ss} ${ampm}`;
-  }
-  return `${yyyy}-${mm}-${dd} ${pad2(hours)}:${mi}:${ss}`;
+/** 發布時間的預覽（台北時間）。 */
+export function formatPreviewTime(date: Date, timeFormat: "24h" | "12h"): string {
+  const text = formatTaipeiDateTime(date);
+  if (timeFormat === "24h") return text;
+  const hours = Number(text.slice(11, 13));
+  return `${text.slice(0, 11)}${String(hours % 12 || 12).padStart(2, "0")}${text.slice(13)} ${hours >= 12 ? "PM" : "AM"}`;
 }
 
 export async function getImageDimensions(file: File): Promise<{ width: number; height: number }> {

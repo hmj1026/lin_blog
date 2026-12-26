@@ -16,6 +16,7 @@ import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { MEDIA_FILTER_TYPES } from "@/modules/media/presentation/media-filters";
 import type { MediaReference } from "@/modules/media/application/ports";
 import { requestErrorMessage } from "@/lib/api-client";
+import { formatTaipeiDateTime } from "@/lib/format";
 
 type Upload = {
   id: string; originalName: string; mimeType: string; size: number; createdAt: string; src: string;
@@ -238,7 +239,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
                 <Button size="sm" variant="danger" aria-label="刪除" disabled={deleting === upload.id} onClick={() => handleDelete(upload)}>{deleting === upload.id ? "刪除中…" : "刪除"}</Button>
                 </>}
               </div>
-              {detailsId === upload.id ? <section role="region" aria-label={`${upload.originalName} 詳情`} className="space-y-1 border-t border-line p-3 text-xs text-base-300"><p>MIME：{upload.mimeType}</p><p>大小：{formatSize(upload.size)}</p><p>上傳時間：{new Date(upload.createdAt).toLocaleString("zh-TW")}</p><p className="break-all">網址：{upload.src}</p>{metadataForm(upload)}</section> : null}
+              {detailsId === upload.id ? <section role="region" aria-label={`${upload.originalName} 詳情`} className="space-y-1 border-t border-line p-3 text-xs text-base-300"><p>MIME：{upload.mimeType}</p><p>大小：{formatSize(upload.size)}</p><p>上傳時間：{formatTaipeiDateTime(new Date(upload.createdAt))}</p><p className="break-all">網址：{upload.src}</p>{metadataForm(upload)}</section> : null}
             </article>
           ))}
         </div>

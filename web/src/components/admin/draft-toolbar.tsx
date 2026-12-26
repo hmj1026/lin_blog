@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { formatDateTime } from "@/lib/format";
+import { formatTaipeiDateTime } from "@/lib/format";
 import { AdminFeedback } from "./admin-feedback";
 import { ConfirmationDialog } from "./confirmation-dialog";
 import { StatusBadge } from "./status-badge";
@@ -33,7 +33,7 @@ export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: 
               <StatusBadge tone="warning">有未發布的變更</StatusBadge>
               <span>
                 最後編輯者：{draft.editorName ?? "未知"}
-                {draft.updatedAt ? `（${formatDateTime(new Date(draft.updatedAt))}）` : ""}
+                {draft.updatedAt ? `（${formatTaipeiDateTime(new Date(draft.updatedAt))}）` : ""}
               </span>
             </p>
           )}

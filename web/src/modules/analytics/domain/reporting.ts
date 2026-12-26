@@ -1,3 +1,4 @@
+import { utcDateKey } from "@/lib/format";
 import { clampInt } from "./rules";
 
 export const ANALYTICS_TIME_ZONE = "Asia/Taipei";
@@ -46,7 +47,7 @@ export function buildAnalyticsDateRange(params: { days: number; now: Date }): An
   const previousUntil = since;
   const previousSince = new Date(since.getTime() - days * DAY_IN_MILLISECONDS);
   const dateKeys = Array.from({ length: days }, (_, index) =>
-    new Date(sinceLocal + index * DAY_IN_MILLISECONDS).toISOString().slice(0, 10)
+    utcDateKey(new Date(sinceLocal + index * DAY_IN_MILLISECONDS))
   );
 
   return {

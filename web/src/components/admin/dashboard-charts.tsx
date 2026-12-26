@@ -147,7 +147,7 @@ export function DashboardCharts() {
                   {/* 天數多時每欄放不下完整日期，只標示約 7 個；完整資料在下方的 sr-only 表格。 */}
                   <span className="h-4 whitespace-nowrap text-xs text-base-300">
                     {i % Math.ceil(data.trend.length / 7) === 0
-                      ? new Date(t.date).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" })
+                      ? t.date.split("-").slice(1).map(Number).join("/")
                       : null}
                   </span>
                 </div>

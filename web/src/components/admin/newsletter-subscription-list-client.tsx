@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { UrlObject } from "node:url";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatDateTime } from "@/lib/format";
+import { formatTaipeiDateTime } from "@/lib/format";
 import { StatusBadge, type StatusTone } from "@/components/admin/status-badge";
 import { AdminTable } from "@/components/admin/table";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
@@ -65,7 +65,7 @@ function statusHref(status: NewsletterSubscriptionStatus, search: string, pageSi
 
 /** 將 nullable ISO 時間格式化成後台可讀文字。 */
 function displayDate(value: string | null): string {
-  return value ? formatDateTime(new Date(value)) : "—";
+  return value ? formatTaipeiDateTime(new Date(value)) : "—";
 }
 
 /** 生命週期名單：URL filters、aggregate counts、複製、匯出、個資刪除與可重試錯誤；不提供修改狀態。 */

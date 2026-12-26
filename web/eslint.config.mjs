@@ -32,6 +32,8 @@ const swallowedError = [
     message: SWALLOWED_ERROR,
   },
 ];
+const LOCAL_TIME =
+  "伺服器跑 UTC、瀏覽器時區不一，日期會差 8 小時或差一天：顯示請用 formatTaipeiDateTime／formatTaipeiDate，datetime-local 欄位用 parseTaipeiDateTimeInput，以 UTC 為準的日期鍵用 utcDateKey（@/lib/format）";
 /** 已有唯一做法、不可各自重寫的運算。 */
 const ownedElsewhere = [
   {
@@ -46,8 +48,15 @@ const ownedElsewhere = [
     selector: "ImportDeclaration[source.value='@/lib/utils/sanitize']",
     message: "不要自行選擇消毒函式，內容模式與消毒必須一致：請用 sanitizeContentByMode 或 prepareForRender（@/lib/content-pipeline）",
   },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^((get|set)(FullYear|Month|Date|Day|Hours|Minutes|Seconds)|toLocale(Date|Time)String|toDateString|toTimeString)$/]",
+    message: LOCAL_TIME,
+  },
+  { selector: "CallExpression[callee.property.name='toLocaleString'][callee.object.type='NewExpression'][callee.object.callee.name='Date']", message: LOCAL_TIME },
+  { selector: "CallExpression[callee.property.name=/^(slice|split|substring)$/][callee.object.callee.property.name='toISOString']", message: LOCAL_TIME },
 ];
-const OWNERS = ["src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
+const OWNERS = ["src/lib/format.ts", "src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
 const shared = [...swallowedError, ...ownedElsewhere];
 const readsThroughFacade = {
   selector: "ImportSpecifier[imported.name=/UseCases$/]",

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
-import { formatDateTime } from "@/lib/format";
+import { formatTaipeiDateTime } from "@/lib/format";
 import type { RevisionResource } from "@/modules/revisions";
 import { REVISION_LIMIT, SINGLETON_ID } from "@/modules/revisions/client";
 import { AdminDialog } from "./admin-dialog";
@@ -122,11 +122,11 @@ export function RevisionHistory({ resource, resourceId = SINGLETON_ID, name, uns
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm">
                       <span className="font-semibold">{KIND_LABELS[revision.kind]}</span>
-                      {" · "}{formatDateTime(new Date(revision.createdAt))}{" · "}{revision.actor ?? "未知操作者"}
+                      {" · "}{formatTaipeiDateTime(new Date(revision.createdAt))}{" · "}{revision.actor ?? "未知操作者"}
                     </p>
                     {revision.kind === "MERGE" ? null : (
                       <Button type="button" size="sm" variant="secondary" disabled={busy} aria-expanded={detail?.id === revision.id}
-                        aria-label={`檢視 ${formatDateTime(new Date(revision.createdAt))} 的內容`} onClick={() => toggle(revision.id)}>
+                        aria-label={`檢視 ${formatTaipeiDateTime(new Date(revision.createdAt))} 的內容`} onClick={() => toggle(revision.id)}>
                         {detail?.id === revision.id ? "收合" : "檢視"}
                       </Button>
                     )}

@@ -1,4 +1,5 @@
 import { siteDisplayName } from "@/lib/utils/site-display-name";
+import { formatTaipeiYear } from "@/lib/format";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { SocialLinks } from "@/components/social-links";
@@ -73,7 +74,7 @@ export async function Footer() {
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-line py-4 text-center text-xs text-base-300 dark:text-base-600">
         <span suppressHydrationWarning>
-          © {new Date().getFullYear()} {siteName} — {copyrightText}。
+          © {formatTaipeiYear(new Date())} {siteName} — {copyrightText}。
         </span>
         <Link
           href={"/privacy" as never}

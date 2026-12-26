@@ -1,5 +1,6 @@
 import { publicAuthor } from "./site-identity";
 import { contentPath } from "@/lib/utils/url";
+import { formatTaipeiDate } from "@/lib/format";
 import type { PostRecord } from "@/modules/posts/application/ports";
 import { isVisibleCategory, type CategoryPurpose } from "@/modules/posts/domain/category-purpose";
 
@@ -48,11 +49,6 @@ export type FrontendPost = {
   };
 };
 
-function formatDate(value: Date | null | undefined) {
-  if (!value) return "";
-  return new Date(value).toISOString().slice(0, 10);
-}
-
 /** 沒有封面時顯示的是預設圖，不套用封面的文字。 */
 export function coverAltText(post: { coverImage: string | null; coverImageAlt?: string | null }) {
   return post.coverImage ? post.coverImageAlt?.trim() ?? "" : "";
@@ -70,7 +66,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
     excerpt: post.excerpt,
     category,
     tags,
-    date: formatDate(post.publishedAt ?? post.createdAt),
+    date: formatTaipeiDate(post.publishedAt ?? post.createdAt),
     readingTime: post.readingTime ?? "",
     author: publicAuthor(settings),
     hero,
