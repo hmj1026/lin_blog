@@ -1,7 +1,7 @@
 "use client";
 
 import { slugError } from "@/lib/validations/slug.schema";
-import { parseTaipeiDateTimeInput } from "@/lib/format";
+import { formatTaipeiDateTime, formatTaipeiTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import {
   type PostFormData,
   slugify,
   parseJson,
-  formatDateTime,
+  formatPreviewTime,
 } from "./post-form/index";
 import { PreviewModal } from "./post-form/preview-modal";
 import { type AuthoringMode } from "./post-form/mode-selector";
@@ -268,9 +268,9 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
 
   function formatPublishedAtPreview() {
     if (!publishedAt) return "";
-    const date = new Date(publishedAt);
+    const date = parseTaipeiDateTimeInput(publishedAt);
     if (Number.isNaN(date.getTime())) return "";
-    return formatDateTime(date, timeFormat);
+    return formatPreviewTime(date, timeFormat);
   }
 
   function showError(text: string) {
@@ -378,7 +378,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       savedSnapshotRef.current = buildSnapshot(kind === "auto" ? persistedStatusRef.current : status);
       setDirty(latestSnapshotRef.current !== savedSnapshotRef.current);
       const savedAt = new Date();
-      setMessage(kind === "auto" ? `上次自動儲存：${savedAt.toLocaleTimeString("zh-TW")}` : "儲存成功");
+      setMessage(kind === "auto" ? `上次自動儲存：${formatTaipeiTime(savedAt)}` : "儲存成功");
       setValidationSummary(null);
       return true;
     } catch (error: unknown) {
@@ -623,7 +623,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
                 <li key={version.id} className="rounded-lg border border-line p-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <strong>{version.title}</strong>
-                    <span className="text-base-300">{version.editorName} · {new Date(version.createdAt).toLocaleString("zh-TW")}</span>
+                    <span className="text-base-300">{version.editorName} · {formatTaipeiDateTime(new Date(version.createdAt))}</span>
                     <Button type="button" size="sm" variant="ghost" onClick={() => viewVersion(version.id)} disabled={versionDetailLoading !== null}>
                       {versionDetail?.id === version.id ? "收合" : versionDetailLoading === version.id ? "載入中..." : "檢視"}
                     </Button>

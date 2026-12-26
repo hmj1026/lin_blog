@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useEffect } from "react";
 import Link from "next/link";
 
@@ -46,12 +47,12 @@ export default function Error({
           )}
         </div>
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <button
+          <PlainButton
             onClick={reset}
             className="rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5"
           >
             重新嘗試
-          </button>
+          </PlainButton>
           <Link
             href="/"
             className="rounded-full border border-line bg-white dark:bg-base-100 px-6 py-2.5 text-sm font-semibold text-primary transition hover:-translate-y-0.5 hover:border-primary/40"

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -38,13 +39,13 @@ export function LogoutClient({ callbackUrl }: { callbackUrl: string }) {
         登出後會返回上一個頁面或指定的導向頁。
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <button
+        <PlainButton
           type="button"
           onClick={() => router.back()}
           className="flex-1 rounded-full border border-line px-4 py-3 text-sm font-semibold text-primary transition hover:border-primary/30 hover:bg-base-50"
         >
           取消
-        </button>
+        </PlainButton>
         <button
           type="button"
           onClick={handleSignOut}

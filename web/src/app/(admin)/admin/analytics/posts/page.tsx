@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { sessionHasPermission } from "@/lib/rbac";
 import { analyticsQueries, postsQueries } from "@/lib/server-queries";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { formatDateTime } from "@/lib/format";
+import { formatTaipeiDateTime } from "@/lib/format";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";
 import { first, parseDate } from "@/lib/admin-search-params";
@@ -83,7 +83,7 @@ export default async function AdminPostAnalyticsPage({ searchParams }: Props) {
                   <td className="px-4 py-3 text-base-300">
                     {row.sources[0] ? `${row.sources[0].name} ${row.views > 0 ? Math.round((row.sources[0].count / row.views) * 100) : 0}%` : "直接／未知 0%"}
                   </td>
-                  <td className="px-4 py-3 text-base-300">{row.lastViewedAt ? formatDateTime(row.lastViewedAt) : "-"}</td>
+                  <td className="px-4 py-3 text-base-300">{row.lastViewedAt ? formatTaipeiDateTime(row.lastViewedAt) : "-"}</td>
                   <td className="px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <a

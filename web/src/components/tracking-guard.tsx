@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useEffect, useState, type ReactNode } from "react";
 import { logger } from "@/lib/logger";
 import { useTrackedDocument } from "@/lib/tracking-marker";
@@ -46,7 +47,7 @@ export function TrackingGuard({ children = null, reload = reloadDocument }: { ch
   return (
     <p role="alert" className="p-4 text-sm">
       請重新整理頁面後再繼續。
-      <button type="button" className="ml-2 min-h-11 underline underline-offset-4" onClick={reload}>重新整理</button>
+      <PlainButton type="button" className="ml-2 min-h-11 underline underline-offset-4" onClick={reload}>重新整理</PlainButton>
     </p>
   );
 }

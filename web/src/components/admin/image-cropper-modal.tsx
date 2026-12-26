@@ -4,7 +4,7 @@ import Cropper from "react-easy-crop";
 import { useMemo, useState } from "react";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
-import { Button } from "@/components/ui/button";
+import { Button, PlainButton } from "@/components/ui/button";
 
 type Area = { x: number; y: number; width: number; height: number };
 
@@ -155,7 +155,7 @@ export function ImageCropperModal({
             <div className="text-sm font-semibold text-primary">比例</div>
             <div className="mt-3 grid gap-2">
               {preset.map((p) => (
-                <button
+                <PlainButton
                   key={p.label}
                   type="button"
                   className={`rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${
@@ -166,7 +166,7 @@ export function ImageCropperModal({
                   onClick={() => setAspect(p.aspect)}
                 >
                   {p.label}
-                </button>
+                </PlainButton>
               ))}
             </div>
             <div className="mt-4 text-xs text-base-300">可縮放與拖曳裁切框，套用後仍可重新上傳微調。</div>

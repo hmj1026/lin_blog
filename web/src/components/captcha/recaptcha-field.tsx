@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { RecaptchaTestDoubleWidget } from "@/components/newsletter/recaptcha-test-double-widget";
 import type { RecaptchaController } from "./use-recaptcha";
 
@@ -40,26 +41,26 @@ export function RecaptchaField({ captcha, disabled, failureHint }: { captcha: Re
           <p role={failureHint ? "alert" : undefined} className="text-xs font-semibold text-rose-600 dark:text-rose-400">
             驗證元件載入失敗，可能被瀏覽器擴充功能或網路封鎖。{failureHint}
           </p>
-          <button
+          <PlainButton
             type="button"
             ref={retryCaptchaButtonRef}
             onClick={retryCaptcha}
             className="w-full rounded-lg border border-line px-4 py-2.5 text-xs font-semibold text-primary transition hover:border-primary/40"
           >
             重新載入驗證
-          </button>
+          </PlainButton>
         </div>
       )}
 
       {captchaExpired && (
-        <button
+        <PlainButton
           type="button"
           ref={reverifyButtonRef}
           onClick={reverify}
           className="w-full rounded-lg border border-line px-4 py-2.5 text-xs font-semibold text-primary transition hover:border-primary/40"
         >
           驗證已過期，請重新驗證
-        </button>
+        </PlainButton>
       )}
     </>
   );

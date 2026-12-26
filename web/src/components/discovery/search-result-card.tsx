@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { formatDate } from "@/lib/format";
+import { formatTaipeiDate } from "@/lib/format";
 import { coverAltText } from "@/lib/frontend/post";
 import { Badge } from "@/components/ui/badge";
 import type { DiscoveryPostSummary } from "./types";
@@ -44,7 +44,7 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
         <div className="flex items-center gap-2 text-xs text-base-300 dark:text-base-500">
           {post.type === "CASE" && <Badge>實戰案例</Badge>}
           {post.category && <Badge variant="accent">{post.category}</Badge>}
-          {post.publishedAt && <span>{formatDate(new Date(post.publishedAt))}</span>}
+          {post.publishedAt && <span>{formatTaipeiDate(new Date(post.publishedAt))}</span>}
         </div>
 
         <h3 className="font-display text-xl leading-snug text-primary transition group-hover:text-accent-600 dark:text-white dark:group-hover:text-accent">

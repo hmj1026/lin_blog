@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
+import { formatTaipeiTime } from "@/lib/format";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 /**
@@ -55,7 +56,7 @@ export function useSettingsFields<T extends object>(initial: T, options: { onSav
       // 依目前輸入與剛儲存的內容重算：請求期間再改成其他值，或改回舊值，都仍是未儲存。
       const checked = new Set([...sentKeys, ...(Object.keys(settingsRef.current) as Key[])]);
       setDirtyFields(new Set([...checked].filter((key) => settingsRef.current[key] !== savedSettingsRef.current[key])));
-      setMessage(`上次儲存：${new Date().toLocaleTimeString("zh-TW")}`);
+      setMessage(`上次儲存：${formatTaipeiTime(new Date())}`);
       options.onSaved?.();
     } catch (error: unknown) {
       setError(requestErrorMessage(error, "儲存失敗"));

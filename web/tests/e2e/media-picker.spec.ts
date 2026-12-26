@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pressWhenHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -41,7 +42,7 @@ async function openCoverPicker(page: Page, name: string) {
   await page.getByRole("button", { name: "從媒體庫選擇封面" }).click();
   const dialog = page.getByRole("dialog", { name: "選擇封面" });
   await dialog.getByRole("searchbox", { name: "搜尋圖片" }).fill(name);
-  await dialog.getByRole("searchbox", { name: "搜尋圖片" }).press("Enter");
+  await pressWhenHydrated(dialog.getByRole("searchbox", { name: "搜尋圖片" }), "Enter");
   return dialog;
 }
 

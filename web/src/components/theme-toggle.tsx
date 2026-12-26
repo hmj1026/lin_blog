@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useTheme } from "./theme-provider";
 import { useHydrated } from "@/hooks/use-hydrated";
 
@@ -34,7 +35,7 @@ function ThemeToggleInner() {
   };
 
   return (
-    <button
+    <PlainButton
       onClick={cycleTheme}
       className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-primary transition hover:border-primary/40 dark:border-base-200 dark:bg-base-100"
       aria-label={`切換主題 (目前：${theme})`}
@@ -61,6 +62,6 @@ function ThemeToggleInner() {
           />
         </svg>
       )}
-    </button>
+    </PlainButton>
   );
 }

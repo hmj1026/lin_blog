@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { formatTaipeiYear } from "@/lib/format";
 import { SocialLinks } from "@/components/social-links";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { siteSettingsQueries } from "@/lib/server-queries";
@@ -29,7 +30,7 @@ export async function NotebookFooter() {
       <div className="mx-auto w-full max-w-[1128px] px-6">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line py-4 text-xs text-base-300">
           <span suppressHydrationWarning>
-            © {new Date().getFullYear()} {siteName}{copyright && `｜${copyright}`}
+            © {formatTaipeiYear(new Date())} {siteName}{copyright && `｜${copyright}`}
           </span>
           <Link href="/privacy" className="underline underline-offset-4">隱私權說明</Link>
         </div>

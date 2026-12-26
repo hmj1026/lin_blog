@@ -38,7 +38,7 @@ test.describe("編輯風前台", () => {
     await expect(preview).toHaveURL(/\/blog$/);
     await expect(menu).toBeHidden();
 
-    await button.press("Enter");
+    await pressWhenHydrated(button, "Enter");
     await expect(menu).toBeVisible();
     await preview.keyboard.press("Escape");
     await expect(menu).toBeHidden();

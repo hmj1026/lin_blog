@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getScrollBehavior } from "@/lib/scroll-behavior";
 import type { TocItem } from "@/lib/utils/toc";
@@ -92,13 +93,13 @@ export function RawHtmlPostFrame({
             <ol className="space-y-2">
               {tocItems.map((item) => (
                 <li key={item.id} className={item.level === 3 ? "ml-6" : ""}>
-                  <button
+                  <PlainButton
                     type="button"
                     onClick={() => scrollToHeading(item.id)}
                     className="text-left text-primary transition-colors hover:text-purple dark:text-stone-200 dark:hover:text-violet-400"
                   >
                     {item.text}
-                  </button>
+                  </PlainButton>
                 </li>
               ))}
             </ol>

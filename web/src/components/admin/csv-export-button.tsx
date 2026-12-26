@@ -4,7 +4,6 @@ import { useState } from "react";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { Button } from "@/components/ui/button";
-import { useHydrated } from "@/hooks/use-hydrated";
 
 /** 以暫時的物件網址交給瀏覽器存檔，之後立即釋放。 */
 function saveFile(file: Blob, filename: string) {
@@ -36,7 +35,6 @@ export type CsvExportButtonProps = {
 
 /** 確認後下載；由頁面讀取回應，失敗時留在原畫面顯示原因。 */
 export function CsvExportButton({ href, body, title,description, fallbackFilename, save = saveFile }: CsvExportButtonProps) {
-  const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +60,7 @@ export function CsvExportButton({ href, body, title,description, fallbackFilenam
 
   return (
     <>
-      <Button type="button" variant="secondary" disabled={!hydrated || busy} onClick={() => setOpen(true)}>匯出 CSV</Button>
+      <Button type="button" variant="secondary" disabled={busy} onClick={() => setOpen(true)}>匯出 CSV</Button>
       {error ? <AdminFeedback tone="error" message={error} /> : null}
       <ConfirmationDialog open={open} title={title} description={description}
         confirmLabel="確認匯出" onCancel={() => setOpen(false)} onConfirm={() => download()} />

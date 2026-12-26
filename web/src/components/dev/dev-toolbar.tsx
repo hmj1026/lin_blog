@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 
@@ -23,14 +24,14 @@ export function DevToolbar() {
 
   if (isMinimized) {
     return (
-      <button
+      <PlainButton
         onClick={() => setIsMinimized(false)}
         className="fixed bottom-4 right-4 z-50 flex h-10 w-10 items-center justify-center rounded-full bg-yellow-400 text-lg shadow-lg transition hover:bg-yellow-300"
         aria-label="展開開發工具列"
         title="展開開發工具列"
       >
         🛠️
-      </button>
+      </PlainButton>
     );
   }
 
@@ -38,14 +39,14 @@ export function DevToolbar() {
     <div className="fixed bottom-4 right-4 z-50 rounded-lg border border-yellow-400 bg-yellow-100 p-3 text-xs shadow-lg">
       <div className="mb-2 flex items-center justify-between gap-4">
         <span className="font-bold text-yellow-800">🛠️ DEV MODE</span>
-        <button
+        <PlainButton
           onClick={() => setIsMinimized(true)}
           className="text-yellow-600 hover:text-yellow-800"
           aria-label="最小化開發工具列"
           title="最小化"
         >
           ✕
-        </button>
+        </PlainButton>
       </div>
       <div className="space-y-1 text-yellow-700">
         <div>

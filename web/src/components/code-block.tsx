@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useRef, useState } from "react";
 
 // 支援的語言列表
@@ -59,7 +60,7 @@ export function CodeBlock({
         <span className="text-xs text-[#6c7086]">
           {isSupported ? language : "text"}
         </span>
-        <button
+        <PlainButton
           onClick={handleCopy}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs transition-colors ${
             copied
@@ -82,7 +83,7 @@ export function CodeBlock({
               複製
             </>
           )}
-        </button>
+        </PlainButton>
       </div>
 
       {/* 程式碼內容 */}

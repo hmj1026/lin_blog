@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -148,7 +149,7 @@ export function AdminSidebar({
   return (
     <>
       {/* 手機版 hamburger 觸發按鈕 */}
-      <button
+      <PlainButton
         ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
@@ -160,7 +161,7 @@ export function AdminSidebar({
         <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
         </svg>
-      </button>
+      </PlainButton>
 
       {/* 桌面版固定側邊欄 */}
       <aside className="admin-rail sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto bg-rail px-3 py-5 md:flex">
@@ -184,7 +185,7 @@ export function AdminSidebar({
             tabIndex={-1}
             className="absolute inset-y-0 left-0 admin-rail flex w-64 max-w-[80%] flex-col overflow-y-auto bg-rail px-3 py-5 outline-none"
           >
-            <button
+            <PlainButton
               type="button"
               onClick={() => setOpen(false)}
               aria-label="關閉導覽選單"
@@ -193,7 +194,7 @@ export function AdminSidebar({
               <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
-            </button>
+            </PlainButton>
             <SidebarNav
               pathname={pathname}
               onNavigate={() => setOpen(false)}

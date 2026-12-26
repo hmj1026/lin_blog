@@ -37,13 +37,6 @@ async function capture(page: Page, name: string) {
   if (directory) await page.screenshot({ path: path.join(directory, `${name}.png`), fullPage: true, caret: "initial" });
 }
 
-// 逐頁巡檢會多次載入媒體縮圖，改以空白圖回應，避免用完讀檔限流額度而影響後續測試。
-test.beforeEach(async ({ page }) => {
-  for (const pattern of ["**/api/files/**", "**/_next/image**"]) {
-    await page.route(pattern, (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>' }));
-  }
-});
-
 for (const path of ADMIN_PAGES) {
   test(`${path} 在手機、平板與桌機都不超出畫面`, async ({ page }) => {
     test.setTimeout(90_000);

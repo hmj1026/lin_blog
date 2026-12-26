@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useState } from "react";
 import { NewsletterForm } from "@/components/newsletter-form";
 import { useNewsletterFragmentToken } from "@/hooks/use-newsletter-fragment-token";
@@ -42,32 +43,32 @@ export function NewsletterManagementClient({ acquisitionAvailable }: { acquisiti
           <p role="alert" className="mt-4 text-sm text-primary">管理連結無效或已移除，可在下方申請新的連結。</p>
         ) : null}
         {token && state === "idle" ? (
-          <button
+          <PlainButton
             type="button"
             onClick={() => setState("confirming")}
             className="mt-5 min-h-11 rounded-xl border border-rose-300 px-5 py-3 font-semibold text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
           >
             取消訂閱
-          </button>
+          </PlainButton>
         ) : null}
         {token && state === "confirming" ? (
           <div className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4">
             <p className="text-sm text-rose-900">確認後將立即停止 Newsletter，姓名也會清除。</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button
+              <PlainButton
                 type="button"
                 onClick={unsubscribe}
                 className="min-h-11 rounded-xl bg-rose-700 px-5 py-3 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
               >
                 確認取消訂閱
-              </button>
-              <button
+              </PlainButton>
+              <PlainButton
                 type="button"
                 onClick={() => setState("idle")}
                 className="min-h-11 rounded-xl border border-line bg-white px-5 py-3 font-semibold text-primary"
               >
                 返回
-              </button>
+              </PlainButton>
             </div>
           </div>
         ) : null}
@@ -77,13 +78,13 @@ export function NewsletterManagementClient({ acquisitionAvailable }: { acquisiti
         {state === "failed" ? (
           <div className="mt-4 space-y-3">
             <p role="alert" className="text-sm font-semibold text-rose-700">暫時無法完成取消，請稍後再試。</p>
-            <button
+            <PlainButton
               type="button"
               onClick={unsubscribe}
               className="min-h-11 rounded-xl bg-rose-700 px-5 py-3 font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
             >
               重試取消訂閱
-            </button>
+            </PlainButton>
           </div>
         ) : null}
       </section>

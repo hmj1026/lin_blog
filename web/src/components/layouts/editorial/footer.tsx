@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FooterNewsletterSlot } from "@/components/footer-newsletter-slot";
+import { formatTaipeiYear } from "@/lib/format";
 import { Logo } from "@/components/logo";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { SocialLinks } from "@/components/social-links";
@@ -31,7 +32,7 @@ export async function EditorialFooter() {
         <div className="section-shell">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line py-5 text-sm text-base-300">
             <span suppressHydrationWarning>
-              © {new Date().getFullYear()} {siteName}{copyright && `｜${copyright}`}
+              © {formatTaipeiYear(new Date())} {siteName}{copyright && `｜${copyright}`}
             </span>
             <Link href="/privacy" className="underline underline-offset-4">隱私權說明</Link>
           </div>

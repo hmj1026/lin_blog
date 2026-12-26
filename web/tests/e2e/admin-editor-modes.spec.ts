@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { waitForHydrated } from "./helpers/hydration";
+import { focusWhenHydrated, pressWhenHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -30,8 +30,7 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
     expect(label.height).toBeGreaterThanOrEqual(44);
 
     // 鍵盤 Tab 到選項，方向鍵在選項間移動並切換
-    await waitForHydrated(visualOption);
-    await visualOption.focus();
+    await focusWhenHydrated(visualOption);
     await expect(visualOption).toBeFocused();
 
     await page.keyboard.press("ArrowRight");
@@ -68,7 +67,7 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
 
     // 鍵盤操作：Tab 到取消按鈕並用 Enter 觸發，警告應消失、模式維持原始 HTML
     const cancelButton = warning.getByRole("button", { name: "取消" });
-    await cancelButton.focus();
+    await focusWhenHydrated(cancelButton);
     await expect(cancelButton).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(warning).toHaveCount(0);
@@ -79,7 +78,7 @@ test.describe("文章編輯器 authoring mode 選擇（鍵盤與無障礙）", (
     await selectMode(page, "視覺編輯器");
     await expect(warning).toBeVisible();
     const confirmButton = warning.getByRole("button", { name: "確認切換" });
-    await confirmButton.focus();
+    await focusWhenHydrated(confirmButton);
     await page.keyboard.press("Enter");
 
     await expect(warning).toHaveCount(0);
@@ -144,8 +143,7 @@ test("原始 HTML 預覽保留樣式、移除腳本，關閉後保留輸入與�
   const html = '<style>.sample { color: #123456 }</style><a class="sample" href="https://example.org/">範例</a><script>window.previewProbe=true</script>';
   await editor.fill(html);
   const trigger = editor.locator("..").getByRole("button", { name: "預覽", exact: true });
-  await trigger.focus();
-  await trigger.press("Enter");
+  await pressWhenHydrated(trigger, "Enter");
   const dialog = page.getByRole("dialog", { name: "預覽（尚未儲存）" });
   const frame = dialog.frameLocator('iframe[title="post-content"]');
   await expect(frame.getByRole("link", { name: "範例" })).toHaveCSS("color", "rgb(18, 52, 86)");

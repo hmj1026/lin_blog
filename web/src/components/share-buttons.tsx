@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useState } from "react";
 
 type ShareButtonsProps = {
@@ -51,7 +52,7 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
   return (
     <div className="grid grid-cols-4 gap-2">
       {/* Facebook */}
-      <button
+      <PlainButton
         onClick={() => openShareWindow("facebook")}
         className={`${buttonBase} border-line bg-white dark:bg-base-100 text-[#1877F2] hover:bg-[#1877F2] hover:text-white hover:border-[#1877F2]`}
         aria-label="分享到 Facebook"
@@ -59,10 +60,10 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
         <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M18.77 7.46H14.5v-1.9c0-.9.6-1.1 1-1.1h3V.5h-4.33C10.24.5 9.5 3.44 9.5 5.32v2.15h-3v4h3v12h5v-12h3.85l.42-4z" />
         </svg>
-      </button>
+      </PlainButton>
 
       {/* Twitter/X */}
-      <button
+      <PlainButton
         onClick={() => openShareWindow("twitter")}
         className={`${buttonBase} border-line bg-white dark:bg-base-100 text-black dark:text-white hover:bg-black hover:text-white hover:border-black`}
         aria-label="分享到 Twitter"
@@ -70,10 +71,10 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
         <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
         </svg>
-      </button>
+      </PlainButton>
 
       {/* LINE */}
-      <button
+      <PlainButton
         onClick={() => openShareWindow("line")}
         className={`${buttonBase} border-line bg-white dark:bg-base-100 text-[#00B900] hover:bg-[#00B900] hover:text-white hover:border-[#00B900]`}
         aria-label="分享到 LINE"
@@ -81,10 +82,10 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
         <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
           <path d="M12 2C6.477 2 2 5.813 2 10.5c0 3.684 2.75 6.798 6.536 7.8-.257.913-.923 3.255-.958 3.451 0 0-.019.152.072.21.091.059.199.015.199.015.264-.037 3.061-2.013 3.545-2.361.865.122 1.764.185 2.606.185 5.523 0 10-3.813 10-8.5S17.523 2 12 2z" />
         </svg>
-      </button>
+      </PlainButton>
 
       {/* 複製連結 */}
-      <button
+      <PlainButton
         onClick={handleCopy}
         className={`${buttonBase} ${
           copied
@@ -103,7 +104,7 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
           </svg>
         )}
-      </button>
+      </PlainButton>
     </div>
   );
 }

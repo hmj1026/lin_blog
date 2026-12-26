@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { focusWhenHydrated } from "./helpers/hydration";
 import { PrismaClient } from "@prisma/client";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
@@ -131,8 +132,7 @@ test.describe("discovery-a11y", () => {
     await expect(input).toHaveValue("a11y");
 
     // 鍵盤操作：聚焦（具可見焦點樣式）→ 改寫查詢 → Enter 送出導向新結果
-    await expect(input).toBeEnabled();
-    await input.focus();
+    await focusWhenHydrated(input);
     await expect(input).toBeFocused();
     expect(await hasVisibleFocusStyle(input)).toBe(true);
     await input.fill("keyboard query");
@@ -160,7 +160,7 @@ test.describe("discovery-a11y", () => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
 
     const searchInput = page.getByLabel("站內搜尋");
-    await searchInput.focus();
+    await focusWhenHydrated(searchInput);
     await expect(searchInput).toBeFocused();
     expect(await hasVisibleFocusStyle(searchInput)).toBe(true);
 
@@ -205,8 +205,7 @@ test.describe("discovery-a11y", () => {
     await page.getByLabel("Email").fill(`e2e-a11y-${runId}@example.com`);
     await page.getByTestId("recaptcha-stub-token-e2e-expired").click();
     const resetButton = page.getByTestId("recaptcha-stub-reset");
-    await expect(resetButton).toBeEnabled();
-    await resetButton.focus();
+    await focusWhenHydrated(resetButton);
     await expect(resetButton).toBeFocused();
 
     // 從重設按鈕繼續 Tab，焦點應能持續前進（不被困在同一個節點），
@@ -230,8 +229,7 @@ test.describe("discovery-a11y", () => {
     await gotoAndWaitHydrated(page, "/admin/subscribers?pageSize=1");
 
     const searchInput = page.getByLabel("搜尋姓名或 Email");
-    await expect(searchInput).toBeEnabled();
-    await searchInput.focus();
+    await focusWhenHydrated(searchInput);
     await expect(searchInput).toBeFocused();
     await page.keyboard.type("nonexistent-search-term-for-a11y-check");
     await page.keyboard.press("Enter");
@@ -248,7 +246,7 @@ test.describe("discovery-a11y", () => {
 
     const nextLink = page.getByRole("link", { name: "下一頁" });
     await expect(nextLink).toBeVisible();
-    await nextLink.focus();
+    await focusWhenHydrated(nextLink);
     await expect(nextLink).toBeFocused();
     expect(await hasVisibleFocusStyle(nextLink)).toBe(true);
   });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pressWhenHydrated } from "./helpers/hydration";
 import { loginAsAdmin } from "./helpers/auth";
 import { discardHomepageDraft } from "./helpers/page-drafts";
 
@@ -13,10 +14,7 @@ test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async
 
   try {
     const down = page.getByRole("button", { name: "下移" + name, exact: true });
-    // hydration 完成前整組欄位是 disabled：focus() 不會等待，按鍵會落空
-    await expect(down).toBeEnabled();
-    await down.focus();
-    await page.keyboard.press("Enter");
+    await pressWhenHydrated(down, "Enter");
     await expect(down).toBeFocused();
     await expect(headings.nth(1)).toHaveText(name);
     await title.fill("鍵盤排序測試");

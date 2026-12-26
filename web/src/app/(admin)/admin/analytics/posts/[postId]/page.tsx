@@ -7,7 +7,7 @@ import { analyticsQueries } from "@/lib/server-queries";
 import { DEVICE_TYPES, isDeviceType, maskIpAddress, type DeviceType } from "@/modules/analytics";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
-import { formatDateTime } from "@/lib/format";
+import { formatTaipeiDateTime } from "@/lib/format";
 import { DaysFilter } from "@/components/admin/days-filter";
 import { Field } from "@/components/admin/field";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
@@ -188,7 +188,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
           <tbody>
             {events.map((e) => (
               <tr key={e.id} className="border-t border-line">
-                <td className="px-4 py-3 text-base-300">{formatDateTime(e.viewedAt)}</td>
+                <td className="px-4 py-3 text-base-300">{formatTaipeiDateTime(e.viewedAt)}</td>
                 <td className="px-4 py-3 font-semibold text-primary">{e.deviceType}</td>
                 <td className="px-4 py-3 font-mono text-xs text-primary">{maskIpAddress(e.ip)}</td>
                 <td className="px-4 py-3">
