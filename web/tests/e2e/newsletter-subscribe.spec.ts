@@ -1,6 +1,6 @@
 import { capturedNewsletterToken } from "./helpers/newsletter-mail";
 import { expect, test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
@@ -22,7 +22,7 @@ test.describe("newsletter consent lifecycle", () => {
   const lifecycleEmail = `e2e-newsletter-lifecycle-${runId}@example.com`;
   const unavailableEmail = `e2e-newsletter-unavailable-${runId}@example.com`;
   const seededEmails = [lifecycleEmail, unavailableEmail];
-  const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
+  const prisma = createPrismaClient(loadDatabaseUrl());
   let originalShowNewsletter = false;
   let originalEmailEnabled = false;
   let hostPostId = "";

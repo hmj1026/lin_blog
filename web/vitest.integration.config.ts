@@ -1,3 +1,4 @@
+import "./scripts/load-env.js";
 import { defineConfig } from "vitest/config";
 import path from "path";
 

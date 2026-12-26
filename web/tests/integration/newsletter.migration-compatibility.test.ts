@@ -9,8 +9,8 @@ describe("Newsletter additive migration compatibility", () => {
   it("schema 使用新名稱後，電子報的資料表仍與 migration 一致", () => {
     const diff = execFileSync(process.execPath, [
       "node_modules/prisma/build/index.js", "migrate", "diff",
-      "--from-url", resolveTestDatabaseUrl(), "--to-schema-datamodel", "prisma/schema.prisma", "--script",
-    ], { encoding: "utf8" });
+      "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--script",
+    ], { encoding: "utf8", env: { ...process.env, DATABASE_URL: resolveTestDatabaseUrl() } });
     expect(diff).not.toMatch(/Subscriber|Newsletter/);
   });
 

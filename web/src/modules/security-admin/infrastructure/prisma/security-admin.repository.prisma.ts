@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { uniqueConflictFields } from "@/lib/prisma-errors";
 import { conflict, notFoundError } from "@/lib/errors";
 import { withRevision } from "@/modules/revisions/record";
 import { DuplicateRoleKey } from "../../application/use-cases";
@@ -58,8 +59,7 @@ async function saveRole<T>(key: string, write: () => Promise<T>): Promise<T> {
     return await write();
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
-    const target = error.meta?.target;
-    if (target && !String(target).includes("key")) throw error;
+    if (!uniqueConflictFields(error.meta).includes("key")) throw error;
     const deleted = await prisma.role.findUnique({
       where: { key: key.trim(), deletedAt: { not: null } },
       select: { name: true },

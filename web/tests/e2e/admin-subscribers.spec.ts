@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { loginAsAdmin, login, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { capturedNewsletterToken } from "./helpers/newsletter-mail";
@@ -48,7 +48,7 @@ test.describe("admin-subscribers", () => {
   let editorEmail = "";
   const editorPassword = "e2e-editor-pw-123";
 
-  const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
+  const prisma = createPrismaClient(loadDatabaseUrl());
 
   test.beforeAll(async ({ browser }) => {
     // Pagination 在 totalPages <= 1 時會完全隱藏（web/src/components/pagination.tsx），

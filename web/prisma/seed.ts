@@ -1,10 +1,12 @@
-import { PrismaClient, PostStatus } from "@prisma/client";
+import "../scripts/load-env.js";
+import { PostStatus } from "@prisma/client";
+import { createPrismaClient } from "../src/lib/prisma-client";
 import bcrypt from "bcryptjs";
 import { posts as samplePosts } from "./sample-posts";
 import { PERMISSIONS, EDITOR_PERMISSION_KEYS } from "./permission-catalog";
 import { createDefaultInquiryTypes } from "./default-inquiry-types";
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient(process.env.DATABASE_URL);
 
 type AdminCredentialEnvironment = Readonly<Record<string, string | undefined>>;
 

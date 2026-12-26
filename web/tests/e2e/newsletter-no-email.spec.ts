@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { loadDatabaseUrl } from "./helpers/db";
 import { loginAsAdmin } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
@@ -8,7 +8,7 @@ import { gotoSettled } from "./helpers/streaming";
 test.describe.configure({ mode: "serial" });
 
 test.describe("Newsletter without email transport", () => {
-  const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
+  const prisma = createPrismaClient(loadDatabaseUrl());
   const email = `no-email-${randomUUID()}@example.test`;
   let original: { showNewsletter: boolean; newsletterEmailEnabled: boolean; newsletterRetentionDays: number };
 

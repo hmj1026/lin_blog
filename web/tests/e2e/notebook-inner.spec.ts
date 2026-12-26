@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
 
 const PREFIX = "e2e-inner";
-const prisma = new PrismaClient({ datasources: { db: { url: loadDatabaseUrl() } } });
+const prisma = createPrismaClient(loadDatabaseUrl());
 const names = { work: "內頁測試專業", emptyWork: "內頁空白專業", life: "內頁測試生活", emptyLife: "內頁空白生活" };
 let restore: () => Promise<void> = async () => undefined;
 

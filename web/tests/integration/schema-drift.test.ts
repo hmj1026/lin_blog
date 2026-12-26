@@ -9,8 +9,8 @@ import { resolveTestDatabaseUrl } from "./helpers/test-database-url";
 function missingStatements(): string[] {
   const script = execFileSync(
     "node_modules/.bin/prisma",
-    ["migrate", "diff", "--from-url", resolveTestDatabaseUrl(), "--to-schema-datamodel", "prisma/schema.prisma", "--script"],
-    { encoding: "utf8" }
+    ["migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--script"],
+    { encoding: "utf8", env: { ...process.env, DATABASE_URL: resolveTestDatabaseUrl() } }
   );
   return script
     .split("\n")

@@ -1,7 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import "./load-env.js";
+import { createPrismaClient } from "../src/lib/prisma-client";
 
 async function main() {
-  const prisma = new PrismaClient();
+  const prisma = createPrismaClient(process.env.DATABASE_URL);
   const users = await prisma.user.findMany({
     select: { email: true, role: true, password: true },
   });

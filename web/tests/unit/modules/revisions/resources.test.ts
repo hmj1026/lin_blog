@@ -5,6 +5,7 @@ import { DuplicateRoleKey } from "@/modules/security-admin";
 import { revisionResources } from "@/modules/revisions/infrastructure/resources";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteSettingsUseCases } from "@/modules/site-settings";
+import { uniqueConflict } from "../../helpers/unique-conflict";
 
 describe("變更紀錄的資源介接", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -24,7 +25,7 @@ describe("變更紀錄的資源介接", () => {
   });
 
   it("讀取設定時若首次建立遇到唯一鍵衝突，也不傳出資料庫錯誤", async () => {
-    vi.spyOn(siteSettingsUseCases, "getOrCreateDefault").mockRejectedValue({ code: "P2002", meta: { target: ["key"] } });
+    vi.spyOn(siteSettingsUseCases, "getOrCreateDefault").mockRejectedValue({ code: "P2002", meta: uniqueConflict("SiteSetting", "key") });
     await expect(revisionResources.getResource("site-settings").current("default")).rejects.toMatchObject({
       status: 409, message: "還原的資料與其他項目重複，請先修改該項目再還原",
     });
@@ -51,7 +52,7 @@ describe("變更紀錄的資源介接", () => {
     ["user", "updateUser", "email", "Email「重複」"],
     ["user", "updateUser", "unknown", "還原的資料與其他項目重複"],
   ] as const)("將 %s 的 %s 唯一鍵衝突轉成可顯示的訊息（%s）", async (resource, method, field, message) => {
-    vi.spyOn(securityAdminUseCases, method).mockRejectedValue({ code: "P2002", meta: { target: [field] } });
+    vi.spyOn(securityAdminUseCases, method).mockRejectedValue({ code: "P2002", meta: uniqueConflict("User", field) });
     const adapter = revisionResources.getResource(resource);
     await expect(adapter.update("id", { [field]: "重複" }, { actorId: "u1" }, {})).rejects.toMatchObject({
       status: 409, message: expect.stringContaining(message),

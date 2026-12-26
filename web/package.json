@@ -29,7 +29,8 @@
     "@floating-ui/dom": "^1.8.1",
     "@google-cloud/storage": "^7.22.0",
     "@next/third-parties": "^16.5.3",
-    "@prisma/client": "^6.19.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "@tiptap/extension-image": "^3.35.3",
     "@tiptap/extension-text-align": "^3.35.3",
     "@tiptap/react": "^3.35.3",
@@ -69,22 +70,23 @@
     "eslint-config-next": "^16.5.3",
     "jsdom": "^31.3.0",
     "postcss": "^8",
-    "prisma": "^6.19.3",
+    "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
     "ts-node": "^10.9.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
-    "@prisma/client@6.19.3": true,
-    "@prisma/engines@6.19.3": true,
-    "prisma@6.19.3": true,
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true,
     "unrs-resolver@1.11.1": true
   },
   "overrides": {
     "@prisma/config": {
-      "effect": "^3.22.6",
-      "deepmerge-ts": "^8.0.0"
+      "effect": "^3.22.6"
+    },
+    "prisma": {
+      "mysql2": "^3.24.7"
     },
     "gaxios": {
       "uuid": "^11.1.1"
