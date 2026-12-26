@@ -39,7 +39,10 @@
 - **THEN** 文件載明本機開發流程、PR 提交規範與 commit 訊息慣例，且文件間連結有效
 
 ### Requirement: Deployment Documentation Accuracy
-`docs/deployment.md` 的 CI/CD 章節 SHALL 與 `.github/workflows/` 的實際 workflow 觸發器一致：每個 workflow 的觸發事件與分支過濾 SHALL 如實描述，停用中的 workflow（如 `cd.yml`）SHALL 列出並標註停用狀態與原因。
+`docs/deployment.md` 與 `RELEASE.md` 的 CI/CD 章節 SHALL 與 `.github/workflows/` 的實際 workflow 觸發器一致：每個 workflow 的觸發事件與分支過濾 SHALL 如實描述，停用中的 workflow（如 `cd.yml`）SHALL 列出並標註停用狀態與原因。
+
+`RELEASE.md`「CI 與合併閘門」SHALL 如實描述各事件觸發的 workflow 與主要驗證，且 SHALL NOT 記載已不存在的 Node 版本矩陣；Node 主版本以 `web/.nvmrc` 為準。
+修改 `ci.yml` 或 `e2e.yml` 的 job 名稱時，`RELEASE.md`、`docs/deployment.md` 與 `main` 的 Ruleset 必要檢查 SHALL 一併檢查，避免必要檢查指向不再產生的名稱，使 PR 無法合併。
 
 #### Scenario: Documented triggers match workflow definitions
 - **WHEN** 讀者比對 `docs/deployment.md` 的 CI/CD 觸發表與 `.github/workflows/*.yml` 的 `on:` 定義
@@ -49,6 +52,16 @@
 - **GIVEN** `cd.yml` 處於停用狀態
 - **WHEN** 讀者查閱 `docs/deployment.md` 的 workflow 清單
 - **THEN** `cd.yml` 被列出且明確標註停用狀態、停用方式與重啟前置條件
+
+#### Scenario: Release guide reflects the actual CI gate
+- **GIVEN** CI 以 `web/.nvmrc` 的單一 Node 版本執行
+- **WHEN** 讀者查閱 `RELEASE.md`「CI 與合併閘門」
+- **THEN** PR → `main` 與 PR → `develop` 的驗證內容與 workflow 一致，且不出現 Node 版本矩陣
+
+#### Scenario: Renaming a job triggers a coordinated review
+- **GIVEN** 一項變更修改了必要檢查對應的 job 名稱
+- **WHEN** 該變更準備合併
+- **THEN** 文件敘述已同步更新，且 Ruleset 的必要檢查已確認指向實際存在的名稱
 
 ### Requirement: Newsletter Setup And Cutover Documentation
 專案 SHALL 提供單一可操作的 Newsletter 服務設定與生命週期 Runbook，涵蓋 Resend 方案與額度、sending domain、DKIM／SPF／DMARC、關閉 tracking、有人監看的 From／Reply-To／privacy／test 信箱、secret、reCAPTCHA、build-time／runtime／Compose 映射、Cron、管理者測試、預覽與手動補寄。設定精靈 SHALL 只產生可合併的受保護片段，不覆蓋完整 prod 環境檔，不執行 migration、部署、啟用或寄信。
@@ -68,3 +81,23 @@
 - **WHEN** 讀者查閱該文件
 - **THEN** 文件明示其為查核當時的歷史現況，並導向目前 Runbook 與 OpenSpec 契約
 
+### Requirement: Release Guide Covers Quota Precondition and Failure Diagnosis
+
+`RELEASE.md` 的「Release 前置條件」SHALL 納入 GitHub Actions 額度可用性確認，且該項 SHALL 位於推送 `vX.Y.Z` tag 之前。理由：tag 一經推送即為不可變的發布事實，但 `docker-build.yml` 若因額度不足而未啟動，將產生「tag 已存在於遠端、對應 GHCR 映像卻不存在」的半完成狀態，該狀態下依既有規範既不可部署、也不得以移動或重寫 tag 補救。
+
+`RELEASE.md` 的「回滾與失敗處理」章節 SHALL 記載額度耗盡的失敗形態與判讀方式：症狀為 job 以零 step、數秒內結束且 `conclusion` 為 `failure`，且 SHALL 明確指出 `gh run view --log-failed` 對此類失敗取不到內容、成因僅能由 check-run annotation 取得。該章節 SHALL 一併載明額度恢復後以重跑既有 run 完成發布的復原路徑。
+
+#### Scenario: Quota availability is verified before tagging
+- **GIVEN** 一次即將進行的 release
+- **WHEN** 維護者逐項執行 `RELEASE.md` 的「Release 前置條件」檢查
+- **THEN** 清單中包含 Actions 額度可用性確認，且該確認排序於推送 `vX.Y.Z` tag 之前
+
+#### Scenario: Maintainer can diagnose a zero-step failure from the guide alone
+- **GIVEN** 一個 job 以零 step、數秒內結束且 `conclusion` 為 `failure`
+- **WHEN** 維運者查閱 `RELEASE.md` 的「回滾與失敗處理」章節
+- **THEN** 文件載明該症狀對應帳務或用量上限，並指引改由 check-run annotation 取得成因，而非繼續排查程式缺陷
+
+#### Scenario: Recovery path avoids retagging
+- **GIVEN** tag 已推送但映像因額度不足而未產出
+- **WHEN** 維運者依 `RELEASE.md` 尋找復原方式
+- **THEN** 文件指引重跑既有 run，且明確排除刪除或重建 tag 的做法
