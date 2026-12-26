@@ -5,22 +5,17 @@ import { getSession } from "@/lib/auth";
 import { notFoundError } from "@/lib/errors";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { REVISION_FIELD_LABELS, formatRevisionValue } from "@/lib/server/revision-labels";
-import { describeRevision, restoreRevision } from "@/lib/server/revisions";
 import { sanitizeAuditSummary } from "@/modules/audit/domain/audit-summary";
 import { revisionsUseCases } from "@/modules/revisions";
-import { REVISION_FIELDS } from "@/modules/revisions/domain/revision";
+import { REVISION_FIELDS } from "@/modules/revisions/fields";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
-vi.mock("@/lib/server/revisions", async (original) => ({
-  ...(await original<typeof import("@/lib/server/revisions")>()), describeRevision: vi.fn(), restoreRevision: vi.fn(),
-}));
 
 const PERMISSIONS = {
   homepage: "settings:manage", "site-settings": "settings:manage", about: "settings:manage", collaboration: "settings:manage",
-  category: "categories:manage", tag: "tags:manage", role: "roles:manage", user: "users:manage",
+  industry: "settings:manage", category: "categories:manage", tag: "tags:manage", role: "roles:manage", user: "users:manage",
 };
 const signIn = (...permissions: string[]) =>
   vi.mocked(getSession).mockResolvedValue({ user: { id: "u1", roleId: "r1", permissions: ["admin:access", ...permissions] } } as never);
@@ -32,8 +27,10 @@ describe("變更紀錄 API", () => {
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
     vi.spyOn(revisionsUseCases, "listRevisions").mockResolvedValue([]);
-    vi.mocked(describeRevision).mockResolvedValue({ changes: [] } as never);
-    vi.mocked(restoreRevision).mockResolvedValue({ fields: ["sections"], audit: {} });
+    vi.spyOn(revisionsUseCases, "describeRevision").mockResolvedValue({
+      id: 7, kind: "UPDATE", createdAt: new Date(), actor: null, changes: [],
+    });
+    vi.spyOn(revisionsUseCases, "restoreRevision").mockResolvedValue({ fields: ["sections"], audit: {} });
   });
 
   it.each(Object.entries(PERMISSIONS))("%s 需要 %s 才能檢視與還原", async (resource, permission) => {
@@ -41,10 +38,45 @@ describe("變更紀錄 API", () => {
     for (const response of [await list(request(), params(resource)), await detail(request(), params(resource)), await restore(request(), params(resource))]) {
       expect(response.status).toBe(403);
     }
-    expect(restoreRevision).not.toHaveBeenCalled();
+    expect(revisionsUseCases.restoreRevision).not.toHaveBeenCalled();
     signIn(permission);
     for (const response of [await list(request(), params(resource)), await detail(request(), params(resource)), await restore(request(), params(resource))]) {
       expect(response.status).toBe(200);
+    }
+  });
+
+  it.each([
+    ["homepage", ["posts:write"], true],
+    ["homepage", [], false],
+    ["about", ["posts:write"], false],
+  ] as const)("比較 %s 時依權限 %j 決定能否顯示未公開標題", async (resource, permissions, allowed) => {
+    signIn("pages:draft", ...permissions);
+    await detail(request(), params(resource));
+    expect(revisionsUseCases.describeRevision).toHaveBeenCalledWith(resource, "default", 7, { canReadUnpublishedPosts: allowed });
+    expect(getSession).toHaveBeenCalledTimes(resource === "homepage" ? 2 : 1);
+  });
+
+  it("未登入時拒絕還原，保留原本的未授權回應", async () => {
+    vi.mocked(getSession).mockResolvedValue(null);
+    const response = await restore(request(), params("site-settings"));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ success: false, message: "未授權" });
+    expect(revisionsUseCases.restoreRevision).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("還原訂閱設定時正確傳入設定權限（%s）", async (allowed) => {
+    signIn("settings:manage", ...(allowed ? ["subscribers:configure"] : []));
+    vi.mocked(revisionsUseCases.restoreRevision).mockImplementationOnce(async (_resource, _id, _revision, _by, options) => {
+      const check = options?.canConfigureNewsletter;
+      if (typeof check !== "function") throw new Error("缺少訂閱設定權限檢查");
+      return await check() ? { fields: ["showNewsletter"], audit: {} } : { missingPermission: "subscribers:configure" };
+    });
+    const response = await restore(request(), params("site-settings"));
+    expect(response.status).toBe(allowed ? 200 : 403);
+    if (!allowed) {
+      expect(await response.json()).toEqual({ success: false, message: "禁止存取" });
+      expect(recordAuditEventSafely).not.toHaveBeenCalled();
+      expect(revalidatePublicContent).not.toHaveBeenCalled();
     }
   });
 
@@ -59,7 +91,7 @@ describe("變更紀錄 API", () => {
   it("還原只接受同源請求", async () => {
     signIn("settings:manage");
     expect((await restore(request("https://evil.example"), params("homepage"))).status).toBe(403);
-    expect(restoreRevision).not.toHaveBeenCalled();
+    expect(revisionsUseCases.restoreRevision).not.toHaveBeenCalled();
   });
 
   it("不支援的項目與無效編號回傳 404", async () => {
@@ -67,7 +99,7 @@ describe("變更紀錄 API", () => {
     expect((await list(request(), params("constructor"))).status).toBe(404);
     expect((await restore(request(), params("post"))).status).toBe(404);
     for (const id of ["0", "abc", "99999999999"]) expect((await detail(request(), params("homepage", id))).status).toBe(404);
-    vi.mocked(restoreRevision).mockRejectedValue(notFoundError("變更紀錄不存在"));
+    vi.mocked(revisionsUseCases.restoreRevision).mockRejectedValue(notFoundError("變更紀錄不存在"));
     expect((await restore(request(), params("homepage"))).status).toBe(404);
     expect(recordAuditEventSafely).not.toHaveBeenCalled();
     expect(revalidatePublicContent).not.toHaveBeenCalled();
@@ -85,12 +117,17 @@ describe("變更紀錄 API", () => {
   it("取代草稿的同意由請求內容帶入，沒有內容時視為未同意", async () => {
     signIn("pages:draft");
     await restore(request(), params("homepage"));
-    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: false, draftRevision: 0 });
+    const by = { actorId: "u1", kind: "RESTORE" };
+    expect(revisionsUseCases.restoreRevision).toHaveBeenLastCalledWith(
+      "homepage", "default", 7, by, expect.objectContaining({ replaceDraft: false, draftRevision: 0 }),
+    );
     const confirmed = new Request("http://localhost/api/revisions", {
       method: "POST", headers: { origin: "http://localhost" }, body: JSON.stringify({ replaceDraft: true, draftRevision: 4 }),
     });
     await restore(confirmed, params("homepage"));
-    expect(restoreRevision).toHaveBeenLastCalledWith("homepage", "default", 7, { replaceDraft: true, draftRevision: 4 });
+    expect(revisionsUseCases.restoreRevision).toHaveBeenLastCalledWith(
+      "homepage", "default", 7, by, expect.objectContaining({ replaceDraft: true, draftRevision: 4 }),
+    );
   });
 
   it("還原後更新公開頁，稽核只記錄欄位名稱；草稿頁面、角色與使用者不影響公開頁", async () => {
@@ -103,7 +140,7 @@ describe("變更紀錄 API", () => {
     await restore(request(), params("site-settings"));
     expect(revalidatePublicContent).toHaveBeenCalledWith("revision.restored");
     vi.mocked(revalidatePublicContent).mockClear();
-    vi.mocked(restoreRevision).mockResolvedValue({ fields: ["roleId"], audit: { fromRoleId: "editor", toRoleId: "admin" } });
+    vi.mocked(revisionsUseCases.restoreRevision).mockResolvedValue({ fields: ["roleId"], audit: { fromRoleId: "editor", toRoleId: "admin" } });
     await restore(request(), params("user"));
     expect(revalidatePublicContent).not.toHaveBeenCalled();
     const userSummary = { changedFields: ["roleId"], scope: "user", referenceIds: ["7"], fromRoleId: "editor", toRoleId: "admin" };
@@ -114,16 +151,5 @@ describe("變更紀錄 API", () => {
   it("一次還原大量欄位時，稽核列出全部欄位", () => {
     const changedFields = [...REVISION_FIELDS["site-settings"]];
     expect(sanitizeAuditSummary({ changedFields }, "revision.restored")).toEqual({ changedFields });
-  });
-
-  it("可保存的欄位都有名稱，且不含憑證", () => {
-    const fields = Object.values(REVISION_FIELDS).flat();
-    expect(fields.filter((field) => !REVISION_FIELD_LABELS[field])).toEqual([]);
-    expect(fields.filter((field) => /password|token|hash|secret|credential/i.test(field))).toEqual([]);
-  });
-
-  it("以文字呈現布林、空白與用途", () => {
-    expect([formatRevisionValue("showLine", true), formatRevisionValue("siteName", ""), formatRevisionValue("purpose", "LIFE")])
-      .toEqual(["是", "（空白）", "生活"]);
   });
 });

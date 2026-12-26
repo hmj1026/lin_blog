@@ -133,6 +133,11 @@ export function createPostAuthoringUseCases(deps: {
   tags: Pick<TagRepository, "listActive">;
 }) {
   return {
+    /** 版本比較需要發佈狀態與時間，已刪除的文章不再提供標題。 */
+    listActiveFeaturedPostMetadata: async (ids: string[]) => {
+      if (!ids.length) return [];
+      return (await deps.posts.listFeaturedPostMetadata(ids)).filter((post) => !post.deletedAt);
+    },
     /** 保留已選項目的標題，讓管理者能辨認不再公開的文章。 */
     listFeaturedPostChoices: async (ids: string[]) => {
       if (!ids.length) return [];

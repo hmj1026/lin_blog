@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { badRequest, conflict, notFoundError } from "@/lib/errors";
+import { ApiException, badRequest, notFoundError } from "@/lib/errors";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { tagSchema } from "@/lib/validations/tag.schema";
 import type { RevisionContext } from "@/modules/revisions";
@@ -12,14 +12,18 @@ function requireRecord<T>(label: Label, record: T | null): T {
   return record;
 }
 
+/** 讓還原流程能辨識代稱重複，不必比對訊息或把所有衝突都視為代稱問題。 */
+export class DuplicateTaxonomySlug extends ApiException {
+  constructor(label: Label, name?: string) {
+    super(name === undefined
+      ? "代稱已被使用"
+      : `代稱已被使用：垃圾桶中的${label}「${name}」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱`, 409);
+  }
+}
+
 function saved<T>(label: Label, result: SaveTaxonomyResult<T>): T {
   if (result.status === "missing") throw notFoundError(`${label}不存在`);
-  if (result.status === "duplicate") {
-    const name = result.deletedOccupantName;
-    throw conflict(name === undefined
-      ? "代稱已被使用"
-      : `代稱已被使用：垃圾桶中的${label}「${name}」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱`);
-  }
+  if (result.status === "duplicate") throw new DuplicateTaxonomySlug(label, result.deletedOccupantName);
   return result.record;
 }
 

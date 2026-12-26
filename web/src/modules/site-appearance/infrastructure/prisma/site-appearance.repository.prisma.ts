@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { badRequest } from "@/lib/errors";
 import { isReadablePost } from "@/modules/posts";
-import { changedFields, toSnapshot } from "@/modules/revisions";
+import { changedFields, toSnapshot } from "@/modules/revisions/fields";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
 import { isEligibleFeaturedCase } from "../../domain/featured-case";
 import { DEFAULT_HOMEPAGE, type Homepage } from "../../domain/homepage";
