@@ -55,7 +55,8 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
         })).replace(/</g, "\\u003c"),
       }} />
       <ReadingProgress />
-      <article className="space-y-16">
+      {/* 最後一個區塊在桌面隱藏；間距加在後一個區塊上方，隱藏時才不會留下空白 */}
+      <article className="[&>*+*]:mt-16">
         <PostViewTracker slug={post.slug} source={analyticsSource} />
         <header className="bg-white/70 dark:bg-[#2a2320]/60">
           <div className="section-shell grid gap-8 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">

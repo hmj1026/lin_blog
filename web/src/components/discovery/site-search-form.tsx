@@ -49,7 +49,7 @@ export function SiteSearchForm() {
           }}
           aria-describedby={showEmptyHint ? hintId : undefined}
           placeholder="輸入關鍵字搜尋..."
-          className="w-full rounded-xl border border-control bg-base-50 px-4 py-2.5 text-sm text-primary placeholder:text-base-300 outline-none ring-accent/30 transition focus:border-primary focus:ring dark:bg-base-100"
+          className="w-full rounded-xl border border-control bg-base-50 px-4 py-2.5 text-sm text-primary placeholder:text-base-300 outline-hidden ring-accent/30 transition focus:border-primary focus:ring-3 dark:bg-base-100"
         />
         <button
           type="submit"

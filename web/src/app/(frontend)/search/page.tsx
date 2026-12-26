@@ -52,7 +52,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           name="q"
           defaultValue={query}
           placeholder="輸入關鍵字搜尋..."
-          className="flex-1 rounded-xl border border-control bg-base-50 px-4 py-3 text-sm text-primary placeholder:text-base-300 focus:border-primary focus:outline-none dark:bg-base-100"
+          className="flex-1 rounded-xl border border-control bg-base-50 px-4 py-3 text-sm text-primary placeholder:text-base-300 focus:border-primary focus:outline-hidden dark:bg-base-100"
         />
         <button
           type="submit"

@@ -16,7 +16,7 @@ import {
   type PublicInquiryType,
 } from "@/modules/inquiries/client";
 
-const inputClass = "min-h-11 w-full rounded-lg border border-control bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:text-primary";
+const inputClass = "min-h-11 w-full rounded-lg border border-control bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-hidden ring-accent/30 transition focus:ring-3 dark:bg-base-150 dark:text-primary";
 const errorClass = "text-sm font-semibold text-rose-600 dark:text-rose-400";
 const FIELD_ORDER: Array<keyof ContactInput> = ["name", "email", "typeId", "message", "consent"];
 const GENERIC_FAILURE = "暫時無法送出，請稍後再試；你填寫的內容仍保留。";

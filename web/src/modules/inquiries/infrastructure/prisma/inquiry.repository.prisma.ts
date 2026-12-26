@@ -95,11 +95,12 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
   // 通知欄位以原生 SQL 寫入：Prisma 會一併更新 updatedAt，讓後台的版本比對誤判衝突
   // 欄位是不含時區的 UTC 時間：明確換算，結果不受連線的 TimeZone 影響
   async claimNotification(id, now, notAttemptedSince) {
+    // 時間參數以不含時區的 UTC 字串送出；轉成 timestamptz 會被當成連線時區的時間
     const count = await prisma.$executeRaw`
-      UPDATE "ContactInquiry" SET "notifyAttemptedAt" = ${now}::timestamptz AT TIME ZONE 'UTC'
+      UPDATE "ContactInquiry" SET "notifyAttemptedAt" = ${now}::timestamp
       WHERE "id" = ${id}
-        AND (${notAttemptedSince}::timestamptz IS NULL OR "notifyAttemptedAt" IS NULL
-          OR "notifyAttemptedAt" <= ${notAttemptedSince}::timestamptz AT TIME ZONE 'UTC')`;
+        AND (${notAttemptedSince}::timestamp IS NULL OR "notifyAttemptedAt" IS NULL
+          OR "notifyAttemptedAt" <= ${notAttemptedSince}::timestamp)`;
     return count > 0;
   },
 

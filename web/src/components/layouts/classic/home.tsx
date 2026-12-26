@@ -45,7 +45,7 @@ export async function ClassicHome() {
             <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-accent-600 shadow-card dark:bg-base-100 dark:border-base-200">
               {heroBadge}
             </div>
-            <h1 className="font-display text-4xl leading-tight text-primary md:text-5xl">
+            <h1 className="font-display text-4xl leading-tight text-primary md:text-5xl md:leading-none">
               {heroTitle}
             </h1>
             <p className="max-w-2xl text-lg text-base-300 dark:text-base-600">
@@ -60,7 +60,7 @@ export async function ClassicHome() {
               </Link>
             </div>
             {/* 統計區塊 - 暫時隱藏
-            <div className="flex flex-wrap gap-6 rounded-2xl border border-line bg-white/80 p-6 shadow-card backdrop-blur dark:bg-base-100 dark:border-base-200">
+            <div className="flex flex-wrap gap-6 rounded-2xl border border-line bg-white/80 p-6 shadow-card backdrop-blur-sm dark:bg-base-100 dark:border-base-200">
               <div>
                 <div className="text-3xl font-display text-primary">{statsArticles}</div>
                 <div className="text-sm text-base-300 dark:text-base-600">深度文章</div>
@@ -77,7 +77,7 @@ export async function ClassicHome() {
             */}
           </div>
           <div className="relative">
-            <div className="absolute inset-0 -left-10 -z-10 rotate-3 rounded-[36px] bg-gradient-to-br from-orange-100 via-white to-sky-100 dark:from-orange-900/20 dark:via-base-75 dark:to-sky-900/20" />
+            <div className="absolute inset-0 -left-10 -z-10 rotate-3 rounded-[36px] bg-linear-to-br from-orange-100 via-white to-sky-100 dark:from-orange-900/20 dark:via-base-75 dark:to-sky-900/20" />
             <div className="glass-card relative overflow-hidden rounded-[32px]">
               <div className="grid-overlay absolute inset-0 opacity-50" />
               <Image
@@ -88,7 +88,7 @@ export async function ClassicHome() {
                 className="h-full w-full object-cover"
                 preload
               />
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-primary/90 to-transparent p-6 text-white dark:from-black/80 dark:via-black/50">
+              <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-primary/90 to-transparent p-6 text-white dark:from-black/80 dark:via-black/50">
                 <div className="flex items-center gap-3 text-xs uppercase tracking-[0.12em]">
                   <span className="h-1 w-12 rounded-full bg-orange-300" />
                   FEATURED STORY

@@ -24,7 +24,10 @@ updates:
       vitest:
         patterns: ["vitest", "@vitest/*"]
       prisma:
-        patterns: ["prisma", "@prisma/client"]
+        patterns: ["prisma", "@prisma/*"]
+      # tailwindcss 與 @tailwindcss/postcss 必須是相同版本
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*"]
       minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
@@ -32,19 +35,16 @@ updates:
       # @google-cloud/storage 9 排在 issue #81 階段 4 單獨評估
       - dependency-name: "@google-cloud/storage"
         update-types: ["version-update:semver-major"]
-      # Prisma 7 須改用 prisma.config.ts 與資料庫 adapter，且 7.10.1 的依賴有高風險弱點（issue #81）
-      # Prisma 6 固定使用有弱點的 effect、deepmerge-ts，由 package.json 的 overrides 換成修補版；更新 Prisma 時確認是否仍需要
+      # Prisma 8 改寫查詢 API，且沒有 Prisma.sql 與關聯 set；Prisma 7 維護到 2028-06-22，屆時再評估（issue #164）
+      # Prisma 7 固定使用有弱點的 effect、mysql2，由 package.json 的 overrides 換成修補版；更新 Prisma 時確認是否仍需要
       - dependency-name: prisma
         update-types: ["version-update:semver-major"]
       - dependency-name: "@prisma/client"
         update-types: ["version-update:semver-major"]
-      # Tailwind CSS 4 須改寫 PostCSS 與主題設定，並重新比對全站畫面（issue #81）
-      - dependency-name: tailwindcss
+      - dependency-name: "@prisma/adapter-pg"
         update-types: ["version-update:semver-major"]
-      # eslint-config-next 16.5 依賴的 react、jsx-a11y、import 外掛尚未正式支援 ESLint 10，
-      # 本身也只支援 TypeScript 6.0 以下（issue #81）
-      - dependency-name: eslint
-        update-types: ["version-update:semver-major"]
+      # tsc 由 @typescript/native（TypeScript 7）提供；typescript 指向 @typescript/typescript6，
+      # 給 typescript-eslint、ts-node 與測試使用舊版 API。typescript-eslint 支援 7 後再合併成一個（issue #164）
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
       # Node 型別的主版本跟著 .nvmrc 升級

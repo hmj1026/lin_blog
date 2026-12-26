@@ -154,7 +154,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
                         </p>
                       ) : null}
                       <p className="text-primary">{versionDetail.excerpt}</p>
-                      <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-base-100 p-2">{versionDetail.content}</pre>
+                      <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-sm bg-base-100 p-2">{versionDetail.content}</pre>
                     </div>
                   ) : null}
                 </li>

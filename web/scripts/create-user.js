@@ -7,10 +7,10 @@
  *   node scripts/create-user.js --email=admin@example.com --name="Admin" --role=ADMIN
  */
 
-const { PrismaClient } = require("@prisma/client");
+const { createPrismaClient } = require("./prisma-client");
 const bcrypt = require("bcryptjs");
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 function parseArgs() {
   const args = {};

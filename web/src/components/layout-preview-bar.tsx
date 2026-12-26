@@ -11,7 +11,7 @@ export function LayoutPreviewBar({ layout }: { layout: SiteLayout }) {
       {/* 需要整頁載入才會離開預覽模式，不可用 Link */}
       <a
         href="/api/preview/disable"
-        className="rounded-sm font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        className="rounded-xs font-semibold underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white"
       >
         結束預覽
       </a>

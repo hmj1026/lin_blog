@@ -50,7 +50,7 @@ export function RecaptchaTestDoubleWidget({
             data-testid={`recaptcha-stub-token-${token.value}`}
             disabled={disabled}
             onClick={() => onTokenChange(token.value)}
-            className="rounded border border-line px-2 py-1 text-xs font-semibold text-primary hover:border-primary/40"
+            className="rounded-sm border border-line px-2 py-1 text-xs font-semibold text-primary hover:border-primary/40"
           >
             {token.label}
           </button>
@@ -60,7 +60,7 @@ export function RecaptchaTestDoubleWidget({
           data-testid="recaptcha-stub-reset"
           disabled={disabled}
           onClick={onReset}
-          className="rounded border border-line px-2 py-1 text-xs font-semibold text-primary hover:border-primary/40"
+          className="rounded-sm border border-line px-2 py-1 text-xs font-semibold text-primary hover:border-primary/40"
         >
           清除
         </button>

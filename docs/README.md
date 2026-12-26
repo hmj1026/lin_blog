@@ -16,7 +16,7 @@
 |---|---|
 | [部署指南](deployment.md) | CI/CD、部署、回滾、環境變數、疑難排解 |
 | [Storage 與 CDN](storage.md) | R2／S3／GCS 與快取設定 |
-| [電子報寄信設定](runbooks/newsletter-email-setup.md) | Resend 帳號與 DNS |
+| [電子報寄信設定](runbooks/newsletter-email-setup.md) | Resend 帳號與 DNS、改用 Cloudflare |
 | [電子報 Runbook](runbooks/newsletter-consent-lifecycle.md) | 上線、維護排程與故障處理 |
 | [Sitemap 可運維性](runbooks/sitemap-operability.md) | 收錄範圍與檢查 |
 | [伺服器維運腳本](../scripts/README.md) | 部署、備份、憑證與健檢腳本 |

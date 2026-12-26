@@ -1,8 +1,8 @@
-/** 合作聯絡自己的環境設定；人機驗證金鑰與 Resend API key 與 Newsletter 共用。 */
+/** 合作聯絡自己的環境設定；人機驗證金鑰與寄信服務與 Newsletter 共用。 */
 import { resolveRecaptchaConfig } from "@/lib/captcha/config";
 import { createRecaptchaVerifier } from "@/lib/captcha/recaptcha";
 import { createCaptchaTestDoubleVerifier, isCaptchaTestDoubleEnabled } from "@/lib/captcha/test-double";
-import { sendResendEmail } from "@/lib/email/resend";
+import { createEmailSender, emailTransportInput, resolveEmailTransport } from "@/lib/email/provider";
 import { logger } from "@/lib/logger";
 import { createInMemoryRateLimiter } from "@/lib/rate-limit/in-memory-rate-limiter";
 import type { RateLimiter } from "@/lib/rate-limit/types";
@@ -51,16 +51,15 @@ export function contactRateLimiter(): RateLimiter {
 
 /** 寄信設定不齊時回傳 null；寄件人未另設時沿用 Newsletter 的寄件人。 */
 export function contactNotificationTransport(): NotificationTransport | null {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const transport = resolveEmailTransport(emailTransportInput()).config;
   const from = process.env.CONTACT_FROM_EMAIL?.trim() || process.env.NEWSLETTER_FROM_EMAIL?.trim();
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!apiKey || !from || /[\r\n]/.test(from) || !siteUrl || !/^https?:\/\//.test(siteUrl) || !URL.canParse(siteUrl)) return null;
+  if (!transport || !from || /[\r\n]/.test(from) || !siteUrl || !/^https?:\/\//.test(siteUrl) || !URL.canParse(siteUrl)) return null;
   return {
     siteUrl,
-    send: (message, options) => sendResendEmail({ apiKey, from }, message, {
-      idempotencyKey: options.idempotencyKey,
+    send: createEmailSender(transport, { from }, {
       failureEvent: "contact.email.provider_failure",
       warn: (event, context) => logger.warn(event, context),
-    }),
+    }).send,
   };
 }

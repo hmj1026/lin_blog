@@ -29,7 +29,7 @@ export function newsletterIntegrationStack(options: {
     sleep: async (ms) => { now = new Date(now.getTime() + ms); },
     hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
     getRuntime: async () => ({ testRecipient: options.testRecipient, fingerprint: options.fingerprint ?? "controlled-configuration", context: { ...context, siteName: await options.getSiteName?.() ?? "Lin Blog" }, credentialService: credentials,
-      sender: { async send(message, input) {
+      sender: { idempotent: true, async send(message, input) {
         messages.push({ message, key: input.idempotencyKey, at: now });
         return options.send ? options.send(message) : { status: "sent" };
       } },

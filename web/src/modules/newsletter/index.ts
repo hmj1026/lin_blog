@@ -8,7 +8,7 @@ import type { TransactionalEmailMessage } from "./application/ports";
  * Newsletter 模組 DI 組合根。
  *
  * 比照 `postsUseCases`/`siteSettingsUseCases` 的組成模式，將 Prisma
- * repository、credential、reCAPTCHA、rate limiter 與 Resend adapter 注入
+ * repository、credential、reCAPTCHA、rate limiter 與寄信服務注入
  * `createNewsletterUseCases` 組成單例，供 API route / Server Component 使用。
  *
  * Rate limiter 延後初始化並跨請求共用；設定錯誤於 acquisition 操作時
@@ -18,6 +18,7 @@ import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { createEmailSender, emailTransportInput } from "@/lib/email/provider";
 import { logger } from "@/lib/logger";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { siteSettingsUseCases } from "@/modules/site-settings";
@@ -39,9 +40,9 @@ import { createNewsletterCredentialService } from "./infrastructure/credentials/
 import { inspectNewsletterConfiguration, resolveNewsletterRuntimeConfig } from "./infrastructure/email/config";
 import { createNewsletterAdministration } from "./application/administration";
 import { createNewsletterDispatcher } from "./application/dispatch";
+import { DELIVERY_TIMEOUT_MS } from "./domain/delivery-policy";
 import { renderNewsletterTransactionalEmail, renderNewsletterTestEmail } from "./application/email-templates";
 import { newsletterDeliveryRepositoryPrisma } from "./infrastructure/prisma/delivery.repository.prisma";
-import { createResendTransactionalEmailSender } from "./infrastructure/email/resend.adapter";
 
 /** 只在公開 acquisition 需要時讀取 CAPTCHA 設定。 */
 function getRecaptchaConfig() {
@@ -86,14 +87,14 @@ function getCaptchaVerifier() {
 
 /** 原始寄信設定只存在 server 組合根，解析與診斷共用。 */
 function productionNewsletterInput() {
-  return { enabled: true, resendApiKey: process.env.RESEND_API_KEY, from: process.env.NEWSLETTER_FROM_EMAIL,
+  return { enabled: true, transport: emailTransportInput(), from: process.env.NEWSLETTER_FROM_EMAIL,
     replyTo: process.env.NEWSLETTER_REPLY_TO_EMAIL, privacyEmail: process.env.NEWSLETTER_PRIVACY_EMAIL,
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL, tokenSecret: process.env.NEWSLETTER_TOKEN_SECRET,
     testRecipient: process.env.NEWSLETTER_TEST_EMAIL,
   };
 }
 
-/** 解析目前 process 的正式 Newsletter 設定；provider 固定為 Resend。 */
+/** 解析目前 process 的正式 Newsletter 設定；寄信服務由 EMAIL_PROVIDER 決定。 */
 function resolveProductionNewsletterConfig(enabled: boolean) {
   return resolveNewsletterRuntimeConfig({ ...productionNewsletterInput(), enabled });
 }
@@ -184,8 +185,10 @@ function buildDeliveryRuntime(settings: { newsletterEmailEnabled: boolean; siteN
     fingerprint: createHash("sha256").update(JSON.stringify({ config: runtime.config, testRecipient: diagnostics.testRecipient, templates, testTemplate: renderNewsletterTestEmail("fingerprint@example.test", fingerprintName) })).digest("hex"),
     context: { siteName: siteDisplayName(settings.siteName), siteUrl: runtime.config.siteUrl, privacyEmail: runtime.config.privacyEmail },
     credentialService,
-    sender: createResendTransactionalEmailSender(runtime.config.resend, {
-      warn: (_event, context) => logger.warn("newsletter.email.provider_failure", context),
+    sender: createEmailSender(runtime.config.transport, runtime.config, {
+      timeoutMs: DELIVERY_TIMEOUT_MS,
+      failureEvent: "newsletter.email.provider_failure",
+      warn: (event, context) => logger.warn(event, context),
     }),
   };
 }

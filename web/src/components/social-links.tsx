@@ -50,7 +50,7 @@ export function SocialLinks({ settings }: SocialLinksProps) {
           href={settings.instagramUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white shadow-lg shadow-[#DD2A7B]/30 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-[#DD2A7B]/40"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-linear-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white shadow-lg shadow-[#DD2A7B]/30 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-[#DD2A7B]/40"
           title="Instagram"
           data-testid="social-link-instagram"
         >

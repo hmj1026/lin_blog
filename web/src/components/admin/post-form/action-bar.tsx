@@ -33,7 +33,7 @@ export function ActionBar({
   return (
     <div
       data-testid="post-form-action-bar"
-      className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-card backdrop-blur"
+      className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 p-4 shadow-card backdrop-blur-sm"
     >
       <div className="flex items-center gap-3">
         <h1 className="font-display text-3xl text-primary">{title}</h1>

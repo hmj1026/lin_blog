@@ -255,7 +255,7 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 
 開啟表單後以測試資料驗證收件、處理、刪除與還原，再視需要開啟通知：
 
-- 寄信沿用 `RESEND_API_KEY`；寄件人為 `CONTACT_FROM_EMAIL`，未設定時用 `NEWSLETTER_FROM_EMAIL`。後台連結使用 `NEXT_PUBLIC_SITE_URL`。
+- 寄信服務與電子報共用，由 `EMAIL_PROVIDER` 決定（`resend` 或 `cloudflare`，[設定方式](runbooks/newsletter-email-setup.md)）；寄件人為 `CONTACT_FROM_EMAIL`，未設定時用 `NEWSLETTER_FROM_EMAIL`。後台連結使用 `NEXT_PUBLIC_SITE_URL`。
 - 管理通知信箱在「站點設定」，通知開關在「合作聯絡 → 表單設定」。
 - `docker-compose.yml` 有新增 `CONTACT_*` 環境變數，部署前先同步該檔。
 
@@ -559,7 +559,7 @@ docker exec blog_app node node_modules/prisma/build/index.js migrate status
 
 | 參數名稱 | 說明 | 必要性 | 預設值/格式 | 影響範圍 |
 | :--- | :--- | :--- | :--- | :--- |
-| `DATABASE_URL` | PostgreSQL 資料庫連線字串 | ✅ 必要 | `postgresql://user:pass@host:5432/db` | 資料庫讀寫（Prisma） |
+| `DATABASE_URL` | PostgreSQL 資料庫連線字串 | ✅ 必要 | `postgresql://user:pass@host:5432/db` | 資料庫讀寫（Prisma）。連線數以 `?connection_limit=` 設定，預設 10；資料庫要求 TLS 時須加 `sslmode=verify-full` |
 | `NEXTAUTH_SECRET` | NextAuth 會話加密金鑰 | ✅ 必要 | 32 字元以上的隨機字串 | 後台登入 Session 安全 |
 | `NEXTAUTH_URL` | 網站的內部/外部 URL（與 NextAuth 綁定）| ✅ 必要 | `http://localhost:3000` | OAuth 與會話跳轉 |
 | `CRON_SECRET` | 排程觸發 API 的密鑰保護 | ✅ 必要 | 32 字元以上的隨機字串 | 文章自動排程發布安全 |

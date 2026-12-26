@@ -67,7 +67,7 @@ export function NewsletterConfirmationClient() {
           aria-invalid={Boolean(nameError)}
           aria-describedby={nameError ? `${nameId}-error` : `${nameId}-hint`}
           autoComplete="name"
-          className="min-h-11 w-full rounded-xl border border-control bg-white px-4 py-3 text-base text-primary outline-none ring-accent/30 focus:ring"
+          className="min-h-11 w-full rounded-xl border border-control bg-white px-4 py-3 text-base text-primary outline-hidden ring-accent/30 focus:ring-3"
         />
         <p id={`${nameId}-hint`} className="text-sm text-base-300">只會在信箱確認後保存，可留白。</p>
         {nameError ? <p id={`${nameId}-error`} className="text-sm font-semibold text-rose-600">{nameError}</p> : null}
@@ -75,7 +75,7 @@ export function NewsletterConfirmationClient() {
       <button
         type="submit"
         disabled={state === "submitting" || state === "success"}
-        className="min-h-11 w-full rounded-xl bg-brand px-5 py-3 font-semibold text-white transition hover:bg-brand/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple/50 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-11 w-full rounded-xl bg-brand px-5 py-3 font-semibold text-white transition hover:bg-brand/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-purple/50 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {state === "submitting" ? "確認中…" : "確認訂閱"}
       </button>

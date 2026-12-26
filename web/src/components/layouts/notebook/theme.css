@@ -114,7 +114,8 @@
   color: #fff;
 }
 
-[data-site-layout="notebook"] :focus-visible {
+/* 自帶焦點環的元件不再加外框 */
+[data-site-layout="notebook"] :focus-visible:not([class*="focus-visible:outline-hidden"], [class*="focus:outline-hidden"]) {
   outline: 2px solid var(--color-purple);
   outline-offset: 2px;
 }
@@ -164,56 +165,58 @@
 }
 
 /* 以下只是裝飾：以虛擬元素與樣式呈現，不進輔助科技 */
-.notebook-dots {
-  position: relative;
-  isolation: isolate;
-}
+@layer components {
+  .notebook-dots {
+    position: relative;
+    isolation: isolate;
+  }
 
-.notebook-dots::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-image: radial-gradient(rgb(124 129 112 / 0.2) 0.7px, transparent 0.7px);
-  background-size: 13px 13px;
-  mask-image: linear-gradient(110deg, transparent 20%, #000 100%);
-}
+  .notebook-dots::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background-image: radial-gradient(rgb(124 129 112 / 0.2) 0.7px, transparent 0.7px);
+    background-size: 13px 13px;
+    mask-image: linear-gradient(110deg, transparent 20%, #000 100%);
+  }
 
-.notebook-mark {
-  background: linear-gradient(transparent 68%, rgb(124 129 112 / 0.26) 68%, rgb(124 129 112 / 0.26) 91%, transparent 91%);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
+  .notebook-mark {
+    background: linear-gradient(transparent 68%, rgb(124 129 112 / 0.26) 68%, rgb(124 129 112 / 0.26) 91%, transparent 91%);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
 
-.notebook-photo {
-  position: relative;
-  border: 6px solid var(--color-card);
-  background: var(--notebook-sand);
-  box-shadow: 0 10px 22px rgb(48 43 39 / 0.12);
-  transform: rotate(1.5deg);
-}
+  .notebook-photo {
+    position: relative;
+    border: 6px solid var(--color-card);
+    background: var(--notebook-sand);
+    box-shadow: 0 10px 22px rgb(48 43 39 / 0.12);
+    transform: rotate(1.5deg);
+  }
 
-.notebook-tape::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: -0.75rem;
-  left: 38%;
-  width: 4.5rem;
-  height: 1.1rem;
-  background: var(--notebook-sand);
-  opacity: 0.85;
-  transform: rotate(-5deg);
-}
+  .notebook-tape::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: -0.75rem;
+    left: 38%;
+    width: 4.5rem;
+    height: 1.1rem;
+    background: var(--notebook-sand);
+    opacity: 0.85;
+    transform: rotate(-5deg);
+  }
 
-.notebook-sticker {
-  display: inline-block;
-  max-width: 100%;
-  padding: 0.25rem 0.75rem;
-  background: var(--notebook-rose);
-  color: var(--color-primary);
-  font-size: 0.75rem;
-  font-style: italic;
-  overflow-wrap: anywhere;
-  transform: rotate(-3deg);
+  .notebook-sticker {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.25rem 0.75rem;
+    background: var(--notebook-rose);
+    color: var(--color-primary);
+    font-size: 0.75rem;
+    font-style: italic;
+    overflow-wrap: anywhere;
+    transform: rotate(-3deg);
+  }
 }

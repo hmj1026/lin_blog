@@ -8,9 +8,9 @@
  * 使用者建立: ADMIN_PASSWORD=密碼 docker exec blog_app node scripts/create-user.js --email=admin@example.com --role=ADMIN
  */
 
-const { PrismaClient } = require("@prisma/client");
+const { createPrismaClient } = require("./prisma-client");
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main() {
   console.log("🚀 初始化資料庫...");

@@ -82,7 +82,7 @@ describe("TiptapEditor", () => {
     expect(screen.getByRole("button", { name: "粗體" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "視覺內容原始碼" })).toBeInTheDocument();
     for (const name of ["粗體", "視覺內容原始碼"]) {
-      expect(screen.getByRole("button", { name })).toHaveClass("size-9", "!p-2");
+      expect(screen.getByRole("button", { name })).toHaveClass("size-9", "p-2!");
     }
     expect(screen.getByRole("button", { name: "斜體" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "底線" })).toBeInTheDocument();

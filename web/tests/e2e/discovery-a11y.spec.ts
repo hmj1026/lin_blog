@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { focusWhenHydrated } from "./helpers/hydration";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
@@ -56,7 +56,7 @@ test.describe.configure({ mode: "serial" });
 test.describe("discovery-a11y", () => {
   const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const slug = `discovery-a11y-e2e-${runId}`;
-  const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
+  const prisma = createPrismaClient(loadDatabaseUrl());
   const subscriptionA = {
     name: `E2E A11y Subscription A ${runId}`,
     email: `e2e-a11y-subscription-a-${runId}@example.com`,

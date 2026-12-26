@@ -8,6 +8,7 @@ import {
 
 describe("合作聯絡環境設定", () => {
   beforeEach(() => {
+    vi.stubEnv("EMAIL_PROVIDER", "");
     vi.stubEnv("RESEND_API_KEY", "re_test");
     vi.stubEnv("CONTACT_FROM_EMAIL", "");
     vi.stubEnv("NEWSLETTER_FROM_EMAIL", "Blog <news@example.test>");
@@ -38,6 +39,19 @@ describe("合作聯絡環境設定", () => {
     vi.stubEnv(key, value);
 
     expect(contactNotificationTransport()).toBeNull();
+  });
+
+  it("可改用 Cloudflare 寄送", async () => {
+    vi.stubEnv("EMAIL_PROVIDER", "cloudflare");
+    expect(contactNotificationTransport()).toBeNull();
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account");
+    vi.stubEnv("CLOUDFLARE_EMAIL_API_TOKEN", "token");
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ result: {} }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await contactNotificationTransport()!.send({ to: "a@b.test", subject: "s", html: "h", text: "t" }, { idempotencyKey: "k" });
+
+    expect(fetchMock.mock.calls[0][0]).toContain("api.cloudflare.com");
   });
 
   it("人機驗證三項設定缺一即未設定，驗證一律拒絕", async () => {

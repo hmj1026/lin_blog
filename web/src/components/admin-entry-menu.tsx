@@ -14,7 +14,7 @@ export function AdminEntryMenu({ adminUser }: { adminUser: AdminEntry }) {
   return (
     <details className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-full border border-line bg-base-50/80 px-3 py-2 shadow-card transition hover:border-primary/30 hover:bg-white/60 dark:bg-base-100/70 dark:hover:bg-base-75/60 [&::-webkit-details-marker]:hidden">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-accent-500 to-orange-400 text-xs font-semibold text-white shadow-card">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-linear-to-br from-accent-500 to-orange-400 text-xs font-semibold text-white shadow-card">
           {adminInitial || "A"}
         </div>
         <div className="flex flex-col leading-tight">
@@ -64,7 +64,7 @@ export function AdminEntryPanel({ adminUser }: { adminUser: AdminEntry }) {
   return (
     <div className="rounded-2xl border border-line bg-base-50 px-4 py-4">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-accent-500 to-orange-400 text-sm font-semibold text-white shadow-card">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-accent-500 to-orange-400 text-sm font-semibold text-white shadow-card">
           {adminInitial || "A"}
         </div>
         <div>

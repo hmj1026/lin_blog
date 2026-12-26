@@ -34,7 +34,7 @@ export async function Footer() {
   );
 
   return (
-    <footer className="mt-20 border-t border-line bg-white/90 backdrop-blur dark:bg-base-100">
+    <footer className="mt-20 border-t border-line bg-white/90 backdrop-blur-sm dark:bg-base-100">
       <div className="section-shell grid gap-12 py-12 md:grid-cols-[1.2fr_1fr_1fr]">
         <div className="space-y-4">
           <Logo brandLogo={settings?.brandLogo} siteName={siteName} tagline={siteTagline} />
@@ -78,7 +78,7 @@ export async function Footer() {
         </span>
         <Link
           href={"/privacy" as never}
-          className="rounded-sm underline decoration-current/40 underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
+          className="rounded-xs underline decoration-current/40 underline-offset-4 hover:text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2"
         >
           隱私權說明
         </Link>

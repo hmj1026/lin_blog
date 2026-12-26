@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PrismaClient, type Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
@@ -52,7 +53,7 @@ async function previewLayout(page: Page, layout: SiteLayout) {
 }
 
 test.beforeAll(async () => {
-  const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
+  const prisma = createPrismaClient(loadDatabaseUrl());
   original = await prisma.siteSetting.upsert({ where: { key: "default" }, create: { key: "default" }, update: {}, select: ABOUT_SELECT });
   await prisma.$disconnect();
 });

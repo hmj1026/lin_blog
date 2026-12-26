@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
 
 const PREFIX = "e2e-inner";
-const prisma = new PrismaClient({ datasources: { db: { url: loadDatabaseUrl() } } });
+const prisma = createPrismaClient(loadDatabaseUrl());
 const names = { work: "內頁測試專業", emptyWork: "內頁空白專業", life: "內頁測試生活", emptyLife: "內頁空白生活" };
 let restore: () => Promise<void> = async () => undefined;
 
@@ -90,10 +90,14 @@ const style = (locator: Locator, property: string) =>
 /** 文字與實際底色（往外找到第一個不透明的底色）的對比。 */
 function contrast(locator: Locator) {
   return locator.first().evaluate((element) => {
+    // 內建色是 oklch(…)，由瀏覽器換算成 0–255
+    const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
     const parse = (value: string) => {
-      const numbers = (value.match(/[\d.]+/g) ?? []).map(Number);
-      const scale = value.startsWith("color(") ? 255 : 1;
-      return { rgb: numbers.slice(0, 3).map((n) => n * scale), alpha: numbers[3] ?? 1 };
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = value;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, alpha] = context.getImageData(0, 0, 1, 1).data;
+      return { rgb: [r, g, b], alpha: alpha / 255 };
     };
     const luminance = (rgb: number[]) => {
       const [r, g, b] = rgb.map((n) => (n / 255 <= 0.03928 ? n / 255 / 12.92 : ((n / 255 + 0.055) / 1.055) ** 2.4));

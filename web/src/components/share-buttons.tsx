@@ -47,7 +47,7 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
     window.open(shareLinks[platform], "_blank", "width=600,height=400");
   };
 
-  const buttonBase = "flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border transition";
+  const buttonBase = "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition";
 
   return (
     <div className="grid grid-cols-4 gap-2">

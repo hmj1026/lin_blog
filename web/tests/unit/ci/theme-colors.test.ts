@@ -1,8 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
-import postcss from "postcss";
-import tailwindcss from "tailwindcss";
 import { expect, it } from "vitest";
-import config from "../../../tailwind.config";
+import { compileGlobals } from "../helpers/compile-css";
 
 it("所有使用專案顏色的工具類別都能編譯", async () => {
   const uses = new Map<string, string[]>();
@@ -13,9 +11,7 @@ it("所有使用專案顏色的工具類別都能編譯", async () => {
       uses.set(name, [...(uses.get(name) ?? []), path]);
     }
   }
-  const result = await postcss([tailwindcss({
-    ...config, content: ["./src/**/*.{ts,tsx}"],
-  })]).process("@tailwind utilities;", { from: undefined });
+  const result = await compileGlobals();
   const compiled = new Set<string>();
   result.root.walkRules(rule => {
     for (const [, token] of rule.selector.matchAll(/\.((?:\\.|[\w-])+)/g)) {

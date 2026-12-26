@@ -93,7 +93,7 @@ export default defineConfig({
       DATABASE_URL: PLAYWRIGHT_DATABASE_URL,
       ADMIN_EMAIL: E2E_ADMIN_EMAIL,
       ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,
-      // E2E 一律受控，不將測試申請送到外部 Resend。
+      // E2E 一律受控，不將測試申請送到外部寄信服務。
       NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(path.resolve(__dirname, "tests/e2e/helpers/newsletter-provider.cjs"))}`.trim(),
       NEWSLETTER_E2E_CAPTURE_FILE: NEWSLETTER_CAPTURE_PATH,
       CRON_SECRET: "newsletter-e2e-controlled-cron-secret",
@@ -117,6 +117,7 @@ export default defineConfig({
       RECAPTCHA_SECRET_KEY: "e2e-server-captcha-secret",
       RECAPTCHA_ALLOWED_HOSTNAMES: "localhost,127.0.0.1",
       NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
+      EMAIL_PROVIDER: "resend",
       RESEND_API_KEY: "re_e2e-placeholder-not-a-real-key",
       NEWSLETTER_FROM_EMAIL: "Lin Blog <newsletter@news.example.test>",
       NEWSLETTER_REPLY_TO_EMAIL: "reply@example.test",

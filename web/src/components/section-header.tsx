@@ -14,7 +14,7 @@ export function SectionHeader({ eyebrow, title, description, align = "left" }: S
           {eyebrow}
         </span>
       )}
-      <h2 className="font-display text-3xl leading-tight text-primary md:text-4xl">{title}</h2>
+      <h2 className="font-display text-3xl leading-tight text-primary md:text-4xl md:leading-10">{title}</h2>
       {description && <p className="max-w-2xl text-base text-base-300 dark:text-base-600">{description}</p>}
     </div>
   );

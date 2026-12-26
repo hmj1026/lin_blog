@@ -33,7 +33,7 @@ export function NotebookHeaderClient({ siteName, brandLogo, navItems }: {
   const adminUser = useAdminEntry();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur" onKeyDown={onKeyDown}>
+    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-sm" onKeyDown={onKeyDown}>
       <div className="mx-auto flex h-[60px] w-full max-w-[1128px] items-center justify-between gap-2 px-3 md:px-6 lg:h-[68px]">
         <Link href="/" aria-label={`${siteName}，返回首頁`} className="notebook-serif min-w-0 overflow-hidden whitespace-nowrap">
           <Logo brandLogo={brandLogo} siteName={siteName} />

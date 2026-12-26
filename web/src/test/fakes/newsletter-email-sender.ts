@@ -7,6 +7,7 @@ import type {
 export function createFakeTransactionalEmailSender() {
   const messages: TransactionalEmailMessage[] = [];
   const sender: TransactionalEmailSender = {
+    idempotent: true,
     async send(message) {
       messages.push(message);
       return { status: "sent" };
