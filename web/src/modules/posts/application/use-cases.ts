@@ -1,5 +1,6 @@
 import type { z } from "zod";
-import { badRequest } from "@/lib/errors";
+import { badRequest, conflict } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { categorySchema } from "@/lib/validations/category.schema";
@@ -458,7 +459,7 @@ export function createPostsUseCases(deps: {
           }
 
           const current = overwriting ? await deps.posts.getById(existing.id) : null;
-          if (overwriting && !current) throw new Error("文章在匯入期間被更新，請重新匯入");
+          if (overwriting && !current) throw conflict("文章在匯入期間被更新，請重新匯入");
 
           let industryId: string | null | undefined;
           if (p.industry) {
@@ -466,7 +467,7 @@ export function createPostsUseCases(deps: {
             industryId = current?.caseData?.industry?.slug === p.industry
               ? current.caseData.industryId
               : await deps.posts.findIndustryIdBySlug(p.industry);
-            if (!industryId) throw new Error(`產業不存在或已刪除，請先建立或還原：${p.industry}`);
+            if (!industryId) throw badRequest(`產業不存在或已刪除，請先建立或還原：${p.industry}`);
           } else if (p.industry === null) {
             industryId = null;
           }
@@ -517,7 +518,7 @@ export function createPostsUseCases(deps: {
                 tagIds: null,
               },
             });
-            if (!saved.ok) throw new Error("文章在匯入期間被更新，請重新匯入");
+            if (!saved.ok) throw conflict("文章在匯入期間被更新，請重新匯入");
             results.updated += 1;
             report();
             continue;
@@ -550,7 +551,10 @@ export function createPostsUseCases(deps: {
           results.created += 1;
           report();
         } catch (error) {
-          results.errors.push(`匯入 ${p.slug} 失敗: ${error instanceof Error ? error.message : "unknown"}`);
+          // 只有自己寫的訊息可以給使用者看；資料庫錯誤的原文含欄位與查詢內容
+          const known = error instanceof ApiException;
+          if (!known) logger.error("posts.import_failed", { slug: p.slug, error });
+          results.errors.push(`匯入 ${p.slug} 失敗: ${known ? error.message : "系統發生錯誤，請稍後再試"}`);
         }
       }
 

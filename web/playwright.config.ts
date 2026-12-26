@@ -99,6 +99,8 @@ export default defineConfig({
       CRON_SECRET: "newsletter-e2e-controlled-cron-secret",
       // 見 next.config.mjs：避免開發指示器進入視覺基準截圖
       E2E_HIDE_DEV_INDICATOR: "1",
+      // 見 src/proxy.ts：測試共用同一個 IP，不讓前面的測試用完後面的 API 額度
+      E2E_DISABLE_API_RATE_LIMIT: "1",
       NEXT_PUBLIC_GA_ID: "G-TEST123",
       NEXT_PUBLIC_GTM_ID: "GTM-TEST123",
       NEXT_PUBLIC_FB_PIXEL_ID: "1234567890",

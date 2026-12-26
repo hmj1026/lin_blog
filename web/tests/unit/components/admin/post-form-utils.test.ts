@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { slugify, pad2, formatDateTime, parseJson } from "@/components/admin/post-form/utils";
+import { slugify, formatPreviewTime, parseJson } from "@/components/admin/post-form/utils";
 
 describe("post-form utils", () => {
   describe("slugify", () => {
@@ -31,42 +31,15 @@ describe("post-form utils", () => {
     });
   });
 
-  describe("pad2", () => {
-    it("should pad single digit with zero", () => {
-      expect(pad2(5)).toBe("05");
-      expect(pad2(0)).toBe("00");
-    });
-
-    it("should not pad double digit", () => {
-      expect(pad2(12)).toBe("12");
-      expect(pad2(99)).toBe("99");
-    });
-  });
-
-  describe("formatDateTime", () => {
-    it("should format date in 24h format", () => {
-      const date = new Date(2024, 0, 15, 14, 30, 45);
-      expect(formatDateTime(date, "24h")).toBe("2024-01-15 14:30:45");
-    });
-
-    it("should format date in 12h format (PM)", () => {
-      const date = new Date(2024, 0, 15, 14, 30, 45);
-      expect(formatDateTime(date, "12h")).toBe("2024-01-15 02:30:45 PM");
-    });
-
-    it("should format date in 12h format (AM)", () => {
-      const date = new Date(2024, 0, 15, 9, 5, 3);
-      expect(formatDateTime(date, "12h")).toBe("2024-01-15 09:05:03 AM");
-    });
-
-    it("should handle midnight in 12h format", () => {
-      const date = new Date(2024, 0, 15, 0, 0, 0);
-      expect(formatDateTime(date, "12h")).toBe("2024-01-15 12:00:00 AM");
-    });
-
-    it("should handle noon in 12h format", () => {
-      const date = new Date(2024, 0, 15, 12, 0, 0);
-      expect(formatDateTime(date, "12h")).toBe("2024-01-15 12:00:00 PM");
+  describe("formatPreviewTime", () => {
+    it.each([
+      ["14:30:45", "24h", "2024-01-15 14:30:45"],
+      ["14:30:45", "12h", "2024-01-15 02:30:45 PM"],
+      ["09:05:03", "12h", "2024-01-15 09:05:03 AM"],
+      ["00:00:00", "12h", "2024-01-15 12:00:00 AM"],
+      ["12:00:00", "12h", "2024-01-15 12:00:00 PM"],
+    ] as const)("台北時間 %s 以 %s 顯示", (time, format, expected) => {
+      expect(formatPreviewTime(new Date(`2024-01-15T${time}+08:00`), format)).toBe(expected);
     });
   });
 

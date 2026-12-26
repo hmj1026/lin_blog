@@ -40,7 +40,7 @@ export function InquiryNotifyEmailForm({ initialEmail }: { initialEmail: string 
       </label>
       <p className="text-sm text-base-300">只用於寄送新聯絡通知，不會公開。留空時不寄通知，通知開關在「合作聯絡」的表單設定。</p>
       {feedback ? <AdminFeedback {...feedback} /> : null}
-      <Button type="button" variant="secondary" disabled={!hydrated} onClick={() => save()}>儲存通知信箱</Button>
+      <Button type="button" variant="secondary" onClick={() => save()}>儲存通知信箱</Button>
       {unsaved.dialog}
     </section>
   );

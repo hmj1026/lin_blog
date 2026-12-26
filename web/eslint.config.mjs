@@ -32,6 +32,8 @@ const swallowedError = [
     message: SWALLOWED_ERROR,
   },
 ];
+const LOCAL_TIME =
+  "伺服器跑 UTC、瀏覽器時區不一，日期會差 8 小時或差一天：顯示請用 formatTaipeiDateTime／formatTaipeiDate，datetime-local 欄位用 parseTaipeiDateTimeInput，以 UTC 為準的日期鍵用 utcDateKey（@/lib/format）";
 /** 已有唯一做法、不可各自重寫的運算。 */
 const ownedElsewhere = [
   {
@@ -46,9 +48,28 @@ const ownedElsewhere = [
     selector: "ImportDeclaration[source.value='@/lib/utils/sanitize']",
     message: "不要自行選擇消毒函式，內容模式與消毒必須一致：請用 sanitizeContentByMode 或 prepareForRender（@/lib/content-pipeline）",
   },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^((get|set)(FullYear|Month|Date|Day|Hours|Minutes|Seconds)|toLocale(Date|Time)String|toDateString|toTimeString)$/]",
+    message: LOCAL_TIME,
+  },
+  { selector: "CallExpression[callee.property.name='toLocaleString'][callee.object.type='NewExpression'][callee.object.callee.name='Date']", message: LOCAL_TIME },
+  { selector: "CallExpression[callee.property.name=/^(slice|split|substring)$/][callee.object.callee.property.name='toISOString']", message: LOCAL_TIME },
 ];
-const OWNERS = ["src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
-const shared = [...swallowedError, ...ownedElsewhere];
+/** 除了寫進日誌，任何錯誤的原文都不可往外送。 */
+const rawErrorMessage = {
+  selector:
+    "ConditionalExpression[test.operator='instanceof'][test.right.name='Error'] > MemberExpression.consequent[property.name='message']:not(CallExpression[callee.object.name='logger'] *)",
+  message:
+    "錯誤原文是瀏覽器或資料庫的英文訊息，可能含內部資訊：畫面請用 requestErrorMessage(error, \"<動作>失敗\")（@/lib/api-client）；伺服器只回傳 ApiException 的訊息（@/lib/errors），其他記錄到 logger",
+};
+/** hydration 前點擊會落空：可點擊的原生按鈕必須有停用條件，或直接使用內建閘門的元件。 */
+const ungatedButton = {
+  selector: "JSXOpeningElement[name.name='button']:has(> JSXAttribute[name.name='onClick']):not(:has(> JSXAttribute[name.name='disabled']))",
+  message: "React 接手前點擊會落空：請用 Button，或沒有外觀的 PlainButton（@/components/ui/button），兩者在 hydration 完成前自動停用",
+};
+const OWNERS = ["src/lib/api-client.ts", "src/lib/format.ts", "src/lib/logger.ts", "src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
+const shared = [...swallowedError, ...ownedElsewhere, rawErrorMessage, ungatedButton];
 const readsThroughFacade = {
   selector: "ImportSpecifier[imported.name=/UseCases$/]",
   message: "頁面與元件請從 @/lib/server-queries 讀取，同一請求才不會重複查詢；寫入請由 API route 呼叫 *UseCases",
@@ -269,6 +290,10 @@ const config = [
         {
           selector: "CallExpression[callee.property.name='boundingBox']",
           message: "分開量測會得到不同時間點的版面：請用 readBoxes（tests/e2e/helpers/layout.ts）一次讀取所有元素",
+        },
+        {
+          selector: "CallExpression[callee.property.name='focus'], CallExpression[callee.property.name='press']:not([callee.object.property.name='keyboard'])",
+          message: "React 接手前按鍵會落空：請用 focusWhenHydrated 或 pressWhenHydrated（tests/e2e/helpers/hydration.ts）",
         },
         {
           selector: "CallExpression[callee.property.name='waitForTimeout']",

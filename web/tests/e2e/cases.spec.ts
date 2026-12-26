@@ -127,8 +127,6 @@ test.describe("實戰案例", () => {
   test("後台指定精選案例後，編輯風與筆記風首頁顯示；關閉案例頁即隱藏", async ({ page }) => {
     test.setTimeout(120_000);
     await loginAsAdmin(page);
-    // 管理員身分連續載入公開頁會用完後台入口的限流額度
-    await page.route("**/api/session/admin-entry", (route) => route.fulfill({ json: { success: true, data: { adminUser: null } } }));
     const industryId = await ensureIndustry(page, "醫療服務", "medical");
     const slug = `case-featured-${Date.now()}`;
     const title = `精選案例測試 ${slug}`;

@@ -1,14 +1,7 @@
 /**
- * 日期時間格式化工具函數
- * 統一後台頁面的日期顯示格式
+ * 日期時間格式的唯一出處；伺服器跑 UTC、瀏覽器時區不一，因此一律換算成台北時間。
+ * 其他檔案使用本地時區的 Date 方法會被 ESLint 擋下。
  */
-
-/**
- * 將數字補零至兩位數
- */
-export function pad2(value: number): string {
-  return String(value).padStart(2, "0");
-}
 
 const taipeiParts = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Taipei", hourCycle: "h23",
@@ -30,27 +23,11 @@ export const parseTaipeiDateTimeInput = (value: string): Date => new Date(`${val
 /** 台北時間的 YYYY-MM-DD。 */
 export const formatTaipeiDate = (date: Date): string => formatTaipeiDateTime(date).slice(0, 10);
 
-/**
- * 格式化日期時間為 YYYY-MM-DD HH:mm:ss
- * 用於後台列表顯示
- */
-export function formatDateTime(date: Date): string {
-  const yyyy = date.getFullYear();
-  const mm = pad2(date.getMonth() + 1);
-  const dd = pad2(date.getDate());
-  const hh = pad2(date.getHours());
-  const mi = pad2(date.getMinutes());
-  const ss = pad2(date.getSeconds());
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
-}
+/** 台北時間的 HH:mm:ss。 */
+export const formatTaipeiTime = (date: Date): string => formatTaipeiDateTime(date).slice(11);
 
-/**
- * 格式化日期為 YYYY-MM-DD
- * 用於簡易日期顯示
- */
-export function formatDate(date: Date): string {
-  const yyyy = date.getFullYear();
-  const mm = pad2(date.getMonth() + 1);
-  const dd = pad2(date.getDate());
-  return `${yyyy}-${mm}-${dd}`;
-}
+/** 台北時間的西元年。 */
+export const formatTaipeiYear = (date: Date): string => formatTaipeiDateTime(date).slice(0, 4);
+
+/** UTC 的 YYYY-MM-DD；只用於以 UTC 為準的值（寄信配額週期、SQL DATE），不可用於顯示發布或建立時間。 */
+export const utcDateKey = (date: Date): string => date.toISOString().slice(0, 10);

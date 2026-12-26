@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { UrlObject } from "node:url";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatDateTime } from "@/lib/format";
+import { formatTaipeiDateTime } from "@/lib/format";
 import { StatusBadge, type StatusTone } from "@/components/admin/status-badge";
 import { AdminTable } from "@/components/admin/table";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
@@ -16,7 +16,6 @@ import { NEWSLETTER_STATUS_LABELS, newsletterPlacementLabel } from "@/modules/ne
 import { CsvExportButton } from "@/components/admin/csv-export-button";
 import { IRREVERSIBLE_NOTICES } from "@/components/admin/irreversible-notice";
 import { SubscriberEraseDialog } from "@/components/admin/subscriber-erase-dialog";
-import { useHydrated } from "@/hooks/use-hydrated";
 
 /** 安全名單 DTO 序列化後的形狀，日期以 ISO 字串傳入 client。 */
 type SubscriptionRow = Readonly<
@@ -65,7 +64,7 @@ function statusHref(status: NewsletterSubscriptionStatus, search: string, pageSi
 
 /** 將 nullable ISO 時間格式化成後台可讀文字。 */
 function displayDate(value: string | null): string {
-  return value ? formatDateTime(new Date(value)) : "—";
+  return value ? formatTaipeiDateTime(new Date(value)) : "—";
 }
 
 /** 生命週期名單：URL filters、aggregate counts、複製、匯出、個資刪除與可重試錯誤；不提供修改狀態。 */
@@ -80,7 +79,6 @@ export function NewsletterSubscriptionListClient({
   canErase = false,
 }: Props) {
   const router = useRouter();
-  const hydrated = useHydrated();
   const [erasing, setErasing] = useState<SubscriptionRow | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const queryParams = {
@@ -233,7 +231,6 @@ export function NewsletterSubscriptionListClient({
                         <Button
                           size="sm"
                           variant="danger"
-                          disabled={!hydrated}
                           aria-label={`永久刪除 ${item.email}`}
                           onClick={() => { setFeedback(null); setErasing(item); }}
                         >

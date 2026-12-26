@@ -11,6 +11,12 @@ export async function waitForHydrated(target: Locator) {
     .toBe(true);
 }
 
+/** 等元素可操作後才移動焦點；之後可直接用 `page.keyboard`。 */
+export async function focusWhenHydrated(target: Locator) {
+  await waitForHydrated(target);
+  await target.focus();
+}
+
 /** 等元素可操作後，把焦點移到它上面並按鍵。 */
 export async function pressWhenHydrated(target: Locator, key: string) {
   await waitForHydrated(target);

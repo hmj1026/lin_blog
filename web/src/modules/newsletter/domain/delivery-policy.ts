@@ -1,3 +1,5 @@
+import { utcDateKey } from "@/lib/format";
+
 /** 保守的本地寄送預算，與 provider 帳號其他用量分開計算。 */
 export const DEFAULT_NEWSLETTER_DAILY_LIMIT = 80;
 /** 全站每月寄送預算的預設值；與每日預算同時生效，先用完者先停止。 */
@@ -28,7 +30,7 @@ export function suppressNewDelivery(latest: { status: string; requestedAt: Date;
 
 /** UTC 週期識別及下一次重置時間。 */
 export function deliveryQuotaPeriods(now: Date) {
-  const day = now.toISOString().slice(0, 10);
+  const day = utcDateKey(now);
   const month = day.slice(0, 7);
   const nextDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));

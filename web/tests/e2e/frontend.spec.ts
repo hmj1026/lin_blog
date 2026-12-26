@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { pressWhenHydrated } from "./helpers/hydration";
 import { loginAsAdmin } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -141,7 +142,7 @@ test.describe("首頁 Header 搜尋欄", () => {
 
     const keyword = "策略";
     await searchInput.fill(keyword);
-    await searchInput.press("Enter");
+    await pressWhenHydrated(searchInput, "Enter");
 
     // 導覽至搜尋結果頁，且 header 搜尋欄反映查詢字串
     await page.waitForURL(/\/search\?q=/);

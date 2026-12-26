@@ -93,7 +93,7 @@ test.describe("newsletter admin", () => {
 
     await page.keyboard.press("Enter");
     await dialog.getByRole("textbox").fill(email);
-    await dialog.getByRole("textbox").press("Enter");
+    await pressWhenHydrated(dialog.getByRole("textbox"), "Enter");
 
     await expect(page.getByText("已永久刪除訂閱者個資。")).toBeVisible();
     await expect(page.getByText("找不到符合的訂閱紀錄")).toBeVisible();

@@ -71,6 +71,16 @@ describe("posts use cases", () => {
         expect(result.errors[0]).toContain("匯入期間被更新");
     });
 
+    it("資料庫錯誤的原文只進日誌，不回給使用者", async () => {
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        posts.getBySlug.mockResolvedValue(null);
+        posts.create.mockRejectedValue(new Error("Unique constraint failed on the fields: (`slug`)"));
+        const result = await useCases.importPosts({ posts: [importData[0]] });
+
+        expect(result.errors).toEqual(["匯入 s1 失敗: 系統發生錯誤，請稍後再試"]);
+        expect(JSON.stringify(log.mock.calls)).toContain("posts.import_failed");
+    });
+
     it("handles errors gracefully", async () => {
         // Missing required field
         const invalidData = [{ slug: "s3" }];
