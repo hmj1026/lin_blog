@@ -31,6 +31,8 @@ describe("重複錯誤的 lint 規則", () => {
     ["快取頁攔截讀取錯誤（55ea93a）", "src/app/(frontend)/blog/[slug]/page.tsx", "async function f() { try { return await load(); } catch (error) { logger.error(\"x\"); return null; } }", "ADR-0008"],
     ["共用導覽攔截讀取錯誤（55ea93a）", "src/components/layouts/classic/navbar.tsx", "async function f() { try { return await load(); } catch (error) { logger.error(\"x\"); return null; } }", "ADR-0008"],
     ["分開量測元素（6d0055c）", "tests/e2e/x.spec.ts", "const box = await nav.boundingBox();", "readBoxes"],
+    ["hydration 前移動焦點（d65e960、8ca4e73）", "tests/e2e/x.spec.ts", "await trigger.focus();", "focusWhenHydrated"],
+    ["hydration 前按鍵", "tests/e2e/x.spec.ts", "await page.getByRole(\"button\").press(\"Enter\");", "pressWhenHydrated"],
     ["固定等待（6876f54）", "tests/e2e/x.spec.ts", "await page.waitForTimeout(500);", "expect.poll"],
     ["以網路閒置判斷可互動（3187a51）", "tests/e2e/x.spec.ts", "await page.waitForLoadState(\"networkidle\");", "waitForNoPendingRequests"],
   ])("擋下：%s，並指名該用的做法", async (_name, file, code, instead) => {
@@ -51,6 +53,7 @@ describe("重複錯誤的 lint 規則", () => {
     ["內容管線使用消毒函式", "src/lib/content-pipeline/index.ts", "import { sanitizePostHtml } from \"@/lib/utils/sanitize\";"],
     ["數字的千分位", "src/components/x.tsx", "export const f = (count: number) => count.toLocaleString();"],
     ["日期格式的唯一出處", "src/lib/format.ts", "export const f = (date: Date) => date.toISOString().slice(0, 10);"],
+    ["焦點就位後的鍵盤操作", "tests/e2e/x.spec.ts", "await page.keyboard.press(\"Tab\");"],
     ["其他路徑的字串", "src/components/x.tsx", "export const href = (id: string) => `/admin/posts/${id}`;"],
   ])("不誤報：%s", async (_name, file, code) => {
     expect(await lint(file, code)).toEqual([]);

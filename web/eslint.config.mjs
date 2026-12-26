@@ -285,6 +285,10 @@ const config = [
           message: "分開量測會得到不同時間點的版面：請用 readBoxes（tests/e2e/helpers/layout.ts）一次讀取所有元素",
         },
         {
+          selector: "CallExpression[callee.property.name='focus'], CallExpression[callee.property.name='press']:not([callee.object.property.name='keyboard'])",
+          message: "React 接手前按鍵會落空：請用 focusWhenHydrated 或 pressWhenHydrated（tests/e2e/helpers/hydration.ts）",
+        },
+        {
           selector: "CallExpression[callee.property.name='waitForTimeout']",
           message: "不要固定等待：請等待明確訊號，例如 expect(locator)、expect.poll，或 helpers/scroll-observation.ts",
         },

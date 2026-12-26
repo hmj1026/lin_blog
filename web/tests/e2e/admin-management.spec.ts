@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { AUTH_FILE, SAME_ORIGIN } from "./helpers/auth";
-import { pressWhenHydrated } from "./helpers/hydration";
+import { focusWhenHydrated, pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 let adminContext: BrowserContext;
@@ -179,12 +179,12 @@ test.describe("後台鍵盤與手機導覽", () => {
     await gotoSettled(page, "/admin/posts");
 
     const search = page.getByRole("searchbox", { name: "搜尋文章" });
-    await search.focus();
+    await focusWhenHydrated(search);
     await page.keyboard.type("鍵盤搜尋");
     await expect(search).toHaveValue("鍵盤搜尋");
 
     const createLink = page.getByRole("link", { name: "新增文章" }).filter({ visible: true });
-    await createLink.focus();
+    await focusWhenHydrated(createLink);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/admin\/posts\/new/);
     await expect(page.getByRole("heading", { name: "新增文章" })).toBeVisible();
@@ -207,7 +207,7 @@ test.describe("後台鍵盤與手機導覽", () => {
       await expect(page.getByRole("main").getByRole("status")).toContainText("已複製");
 
       const remove = actions.getByRole("button", { name: "刪除" });
-      await remove.focus();
+      await focusWhenHydrated(remove);
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog", { name: "確認刪除媒體" });
       await expect(dialog).toBeVisible();
@@ -272,7 +272,7 @@ test.describe("後台鍵盤與手機導覽", () => {
         await gotoSettled(page, target.path);
         const tableRegion = page.getByRole("region", { name: target.table });
         await expect(tableRegion).toBeVisible();
-        await tableRegion.focus();
+        await focusWhenHydrated(tableRegion);
         await expect(tableRegion).toBeFocused();
         const layout = await page.evaluate(() => ({
           documentWidth: document.documentElement.scrollWidth,
@@ -387,7 +387,7 @@ test("新增與儲存角色後，鍵盤焦點留在原按鈕", async () => {
 
     const card = fixture.getByRole("group", { name: "角色 新角色", exact: true });
     await card.getByLabel("名稱").fill("焦點測試角色");
-    await card.getByRole("button", { name: "儲存" }).press("Enter");
+    await pressWhenHydrated(card.getByRole("button", { name: "儲存" }), "Enter");
     await expect(fixture.getByText("已儲存「焦點測試角色」")).toBeVisible();
     await expect(fixture.getByRole("group", { name: "角色 焦點測試角色" }).getByRole("button", { name: "儲存" })).toBeFocused();
   } finally {
