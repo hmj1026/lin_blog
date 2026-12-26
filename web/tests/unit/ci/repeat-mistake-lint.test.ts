@@ -19,6 +19,8 @@ describe("重複錯誤的 lint 規則", () => {
     ["把瀏覽器錯誤原文顯示給使用者（e322b5f）", "src/components/admin/x-client.tsx", "async function f() { try { await save(); } catch (error) { setMessage(error instanceof Error ? error.message : \"儲存失敗\"); } }", "requestErrorMessage"],
     ["把資料庫錯誤原文回給使用者", "src/modules/x/application/use-cases.ts", "async function f() { try { await save(); } catch (error) { results.errors.push(error instanceof Error ? error.message : \"unknown\"); } }", "ApiException"],
     ["自行拼接文章連結（0795991）", "src/components/x.tsx", "export const href = (slug: string) => `/blog/${slug}`;", "postPath"],
+    ["自行拼接案例連結（0845d0d）", "src/components/x.tsx", "export const href = (slug: string) => `/cases/${slug}`;", "casePath"],
+    ["自行拼接生活分類連結", "src/components/x.tsx", "export const href = (slug: string) => `/life/${slug}`;", "lifePath"],
     ["自行計算總頁數（93043a4）", "src/modules/x/application/use-cases.ts", "export const f = (total: number, pageSize: number) => Math.max(1, Math.ceil(total / pageSize));", "loadPage"],
     ["自行選擇消毒函式（3ca92af）", "src/modules/x/application/use-cases.ts", "import { sanitizePostHtml } from \"@/lib/utils/sanitize\";", "sanitizeContentByMode"],
     ["以執行環境的時區組日期（cf8b68f）", "src/lib/x.ts", "export const f = (date: Date) => `${date.getHours()}`;", "formatTaipeiDateTime"],
@@ -58,6 +60,7 @@ describe("重複錯誤的 lint 規則", () => {
     ["日期格式的唯一出處", "src/lib/format.ts", "export const f = (date: Date) => date.toISOString().slice(0, 10);"],
     ["焦點就位後的鍵盤操作", "tests/e2e/x.spec.ts", "await page.keyboard.press(\"Tab\");"],
     ["其他路徑的字串", "src/components/x.tsx", "export const href = (id: string) => `/admin/posts/${id}`;"],
+    ["後台案例管理路徑", "src/components/admin/x.tsx", "export const href = (id: string) => `/admin/cases/${id}`;"],
   ])("不誤報：%s", async (_name, file, code) => {
     expect(await lint(file, code)).toEqual([]);
   });

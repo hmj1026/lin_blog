@@ -37,8 +37,8 @@ const LOCAL_TIME =
 /** 已有唯一做法、不可各自重寫的運算。 */
 const ownedElsewhere = [
   {
-    selector: "TemplateElement[value.raw=/\\u002F(blog|category|tag)\\u002F$/]",
-    message: "不要自行拼接網址，代稱會漏掉編碼：請用 postPath／categoryPath／tagPath（@/lib/utils/url）",
+    selector: "TemplateElement[value.raw=/^(?:https?:\\/\\/[^/]+)?\\u002F(blog|category|tag|cases|life)\\u002F$/]",
+    message: "不要自行拼接網址，代稱會漏掉編碼：請用 postPath／categoryPath／tagPath／casePath／lifePath（@/lib/utils/url）",
   },
   {
     selector: "CallExpression[callee.object.name='Math'][callee.property.name='ceil'] > BinaryExpression[operator='/'][right.name=/pageSize/i]",
