@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { uniqueConflict } from "../helpers/unique-conflict";
 
 // Mock Prisma
 vi.mock("@/lib/db", () => {
@@ -303,8 +304,8 @@ describe("securityAdminRepositoryPrisma", () => {
   });
 
   describe("角色寫入的資料庫錯誤", () => {
-    const failure = (code: string, target?: string[]) =>
-      new Prisma.PrismaClientKnownRequestError("資料庫原文", { code, clientVersion: "test", meta: target && { target } });
+    const failure = (code: string, field?: string) =>
+      new Prisma.PrismaClientKnownRequestError("資料庫原文", { code, clientVersion: "test", meta: field ? uniqueConflict("Role", field) : undefined });
     const input = { key: "USED ", name: "角色", permissionKeys: [] };
     const update = (enforceAdminFloor = false) =>
       securityAdminRepositoryPrisma.updateRole({ ...input, id: "role-1", enforceAdminFloor, revision: { actorId: null } });
@@ -315,8 +316,8 @@ describe("securityAdminRepositoryPrisma", () => {
     ] as const;
 
     it.each(writes)("%s 時代稱重複轉成 409，並分辨占用者是否已刪除", async (_name, write) => {
-      vi.mocked(prisma.role.create).mockRejectedValue(failure("P2002", ["key"]));
-      vi.mocked(prisma.role.update).mockRejectedValue(failure("P2002", ["key"]));
+      vi.mocked(prisma.role.create).mockRejectedValue(failure("P2002", "key"));
+      vi.mocked(prisma.role.update).mockRejectedValue(failure("P2002", "key"));
 
       vi.mocked(prisma.role.findUnique).mockResolvedValue({ name: "舊角色" } as never);
       await expect(write()).rejects.toMatchObject({

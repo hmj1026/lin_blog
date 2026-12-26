@@ -1,4 +1,5 @@
-import { PrismaClient, type Prisma } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../../src/lib/prisma-client";
 import { resolveTestDatabaseUrl } from "./test-database-url";
 
 /**
@@ -9,9 +10,7 @@ import { resolveTestDatabaseUrl } from "./test-database-url";
  * `$disconnect()`。
  */
 export function createTestPrismaClient(): PrismaClient {
-  return new PrismaClient({
-    datasources: { db: { url: resolveTestDatabaseUrl() } },
-  });
+  return createPrismaClient(resolveTestDatabaseUrl());
 }
 
 /**

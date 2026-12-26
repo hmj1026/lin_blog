@@ -37,7 +37,9 @@ describe("舊代稱 migration", () => {
     const category = await db.category.create({ data: { slug: "kept", name: "保留" } });
     await db.slugHistory.create({ data: { resourceType: "CATEGORY", slug: "older", resourceId: category.id } });
     for (const name of ["20261225010000_add_slug_history", "20261225010100_add_hidden_category_purpose"]) {
-      execFileSync("node_modules/.bin/prisma", ["db", "execute", "--url", resolveTestDatabaseUrl(), "--file", `prisma/migrations/${name}/migration.sql`]);
+      execFileSync("node_modules/.bin/prisma", ["db", "execute", "--file", `prisma/migrations/${name}/migration.sql`], {
+        env: { ...process.env, DATABASE_URL: resolveTestDatabaseUrl() },
+      });
     }
     expect(await db.category.findUnique({ where: { id: category.id } })).toEqual(category);
     expect(await history()).toEqual([{ resourceType: "CATEGORY", slug: "older", resourceId: category.id }]);

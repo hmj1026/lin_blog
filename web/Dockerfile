@@ -16,12 +16,12 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 # ---------------------------------------------------
-# 階段 1b: 只留下 Prisma 指令與它的依賴，供執行階段套用 migration
+# 階段 1b: 只留下 Prisma 指令、資料庫 adapter 與它們的依賴，供執行階段套用 migration 與執行腳本
 # ---------------------------------------------------
 FROM deps AS prisma-cli
 RUN version="$(node -p 'require("prisma/package.json").version')" && \
     npm pkg delete dependencies devDependencies && \
-    npm pkg set "dependencies.prisma=$version" && \
+    npm pkg set "dependencies.prisma=$version" "dependencies.@prisma/adapter-pg=$version" && \
     npm prune --omit=dev --omit=optional --omit=peer --ignore-scripts && \
     rm -rf node_modules/.prisma && find node_modules -type d -empty -delete
 
@@ -93,6 +93,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # Migration: docker exec blog_app node node_modules/prisma/build/index.js migrate deploy
 # 初始化: docker exec blog_app node scripts/init-admin.js
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=prisma-cli --chown=nextjs:nodejs /app/node_modules ./node_modules
 

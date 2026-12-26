@@ -16,12 +16,12 @@
  *   以及 STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
  */
 
-const { PrismaClient } = require("@prisma/client");
+const { createPrismaClient } = require("./prisma-client");
 const fs = require("fs");
 const path = require("path");
 const { S3Client, PutObjectCommand, HeadObjectCommand } = require("@aws-sdk/client-s3");
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 // 解析命令列參數
 const args = process.argv.slice(2);

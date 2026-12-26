@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { loadDatabaseUrl } from "./helpers/db";
 import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
@@ -10,7 +10,7 @@ import { gotoSettled } from "./helpers/streaming";
 test.describe.configure({ mode: "serial" });
 
 test.describe("newsletter admin", () => {
-  const prisma = new PrismaClient({ datasourceUrl: loadDatabaseUrl() });
+  const prisma = createPrismaClient(loadDatabaseUrl());
   const email = `newsletter-admin-${randomUUID()}@example.test`;
   const title = `E2E 週報 ${randomUUID().slice(0, 8)}`;
   let original: {

@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { expect, test } from "@playwright/test";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
@@ -8,7 +8,7 @@ import { gotoSettled } from "./helpers/streaming";
  * 在公開頁上仍不可執行指令碼與事件屬性，因此無法要求父頁面導頁；系統的目錄、連結與高度調整照常運作。
  * CSP 不擋 `meta refresh`：內嵌框本身仍可能被內容導向別處，父頁面不受影響（sandbox 不允許）。
  */
-const prisma = new PrismaClient({ datasources: { db: { url: loadDatabaseUrl() } } });
+const prisma = createPrismaClient(loadDatabaseUrl());
 const slug = `raw-csp-${Date.now()}`;
 
 /** 一旦執行就留下記號，並要求父頁面導到站外。 */

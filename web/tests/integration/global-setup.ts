@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { PrismaClient } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { resolveTestDatabaseUrl, toMaintenanceDatabaseUrl } from "./helpers/test-database-url";
 
 /**
@@ -20,9 +20,7 @@ async function ensureTestDatabaseExists(testDatabaseUrl: string): Promise<void> 
   const maintenanceUrl = toMaintenanceDatabaseUrl(testDatabaseUrl);
   const databaseName = new URL(testDatabaseUrl).pathname.replace(/^\//, "");
 
-  const maintenanceClient = new PrismaClient({
-    datasources: { db: { url: maintenanceUrl } },
-  });
+  const maintenanceClient = createPrismaClient(maintenanceUrl);
 
   try {
     await maintenanceClient.$executeRawUnsafe(`CREATE DATABASE "${databaseName}"`);

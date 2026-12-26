@@ -1,4 +1,5 @@
 import { conflict } from "@/lib/errors";
+import { uniqueConflictFields } from "@/lib/prisma-errors";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
@@ -85,11 +86,12 @@ const adapters: Record<RevisionResource, ResourceAdapter> = {
 };
 
 function toConflict(error: unknown, payload: Snapshot) {
-  const { code, meta } = (error ?? {}) as { code?: string; meta?: { target?: unknown } };
+  const { code, meta } = (error ?? {}) as { code?: string; meta?: unknown };
   const duplicate = error instanceof DuplicateTaxonomySlug ? "slug" : error instanceof DuplicateRoleKey ? "key" : undefined;
   if (!duplicate && code !== "P2002") return error;
+  const conflicts = uniqueConflictFields(meta);
   const field = duplicate ?? (["slug", "email", "key"] as const).find(
-    (name) => String(meta?.target).includes(name) && name in payload,
+    (name) => conflicts.includes(name) && name in payload,
   );
   if (!field) return conflict("還原的資料與其他項目重複，請先修改該項目再還原");
   return conflict(`${REVISION_FIELD_LABELS[field]}「${String(payload[field])}」已被其他項目（含已刪除的項目）使用，請先修改該項目再還原`);

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { createPrismaClient } from "../../src/lib/prisma-client";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
@@ -135,7 +136,7 @@ test.describe("實戰案例", () => {
       metrics: [{ name: "詢問數", value: "+52", period: "2026", basis: "表單", sourceNote: SOURCE_NOTE, public: true }],
     } });
     const { data } = await created.json();
-    const prisma = new PrismaClient({ datasources: { db: { url: loadDatabaseUrl() } } });
+    const prisma = createPrismaClient(loadDatabaseUrl());
     const original = await prisma.siteAppearance.findUnique({ where: { key: "default" } });
     const sections = DEFAULT_HOMEPAGE.sections.map((section) => (section.key === "cases" ? { ...section, caseId: data.id } : section));
 
