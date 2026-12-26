@@ -18,7 +18,7 @@ vi.mock("@/modules/posts", async () => ({
   isReadablePost: (await import("@/modules/posts/domain/rules")).isReadablePost,
   postsUseCases: {
     updatePostWithVersion: vi.fn(),
-    updatePost: vi.fn(),
+    setPostFeatured: vi.fn(),
     removePost: vi.fn(),
     restorePost: vi.fn(),
   },
@@ -258,33 +258,37 @@ describe("API: /api/posts/[id]", () => {
       expect(postsUseCases.restorePost).toHaveBeenCalledWith("post-1");
     });
 
-    it("updates featured status", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsQueries.getPostById as any).mockResolvedValue({ 
-        id: "post-1", 
-        categories: [], tags: [], featured: false 
-      });
-      
-      const req = new NextRequest("http://localhost", { 
+    it.each([true, false])("只送出文章識別碼與精選狀態 %s", async (featured) => {
+      vi.mocked(requirePermission).mockResolvedValue(null);
+      vi.mocked(postsUseCases.setPostFeatured).mockResolvedValue({ affectsPublic: true });
+      const req = new NextRequest("http://localhost", {
         method: "PATCH",
-        body: JSON.stringify({ featured: true })
+        body: JSON.stringify({ featured, title: "忽略其他欄位" }),
       });
-      
+
       const res = await PATCH(req, context);
       expect(res.status).toBe(200);
-      expect(postsUseCases.updatePost).toHaveBeenCalledWith("post-1", expect.objectContaining({
-        featured: true
-      }));
+      expect((await res.json()).data).toEqual({ ok: true, featured });
+      expect(postsUseCases.setPostFeatured).toHaveBeenCalledWith("post-1", featured);
+      expect(postsQueries.getPostById).not.toHaveBeenCalled();
     });
 
-    it("returns error for unsupported patch", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      const req = new NextRequest("http://localhost", { 
-        method: "PATCH",
-        body: JSON.stringify({ unknown: 123 })
-      });
+    it("文章不存在或已刪除時回傳 404", async () => {
+      vi.mocked(requirePermission).mockResolvedValue(null);
+      vi.mocked(postsUseCases.setPostFeatured).mockResolvedValue(null);
+      const req = new NextRequest("http://localhost", { method: "PATCH", body: JSON.stringify({ featured: true }) });
+      const res = await PATCH(req, context);
+      expect(res.status).toBe(404);
+      expect((await res.json()).message).toBe("文章不存在");
+    });
+
+    it.each([{ unknown: 123 }, { featured: "true" }])("不支援的局部更新 %j 回傳 400", async (body) => {
+      vi.mocked(requirePermission).mockResolvedValue(null);
+      const req = new NextRequest("http://localhost", { method: "PATCH", body: JSON.stringify(body) });
       const res = await PATCH(req, context);
       expect(res.status).toBe(400);
+      expect((await res.json()).message).toBe("不支援的更新操作");
+      expect(postsUseCases.setPostFeatured).not.toHaveBeenCalled();
     });
   });
 

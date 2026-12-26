@@ -7,7 +7,6 @@ import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { handleTaxonomyPatch } from "@/lib/server/taxonomy-patch";
 import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { toNotFound, toSlugConflict } from "@/lib/server/write-errors";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -22,9 +21,7 @@ export async function PUT(request: Request, context: Context) {
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
-    const updated = await postsUseCases.updateTag(id, parsed.data, await revisionContext()).catch(async (error) => {
-      throw await toSlugConflict(error, "標籤", parsed.data.slug, postsUseCases.listAllTags);
-    });
+    const updated = await postsUseCases.updateTag(id, parsed.data, await revisionContext());
     revalidatePublicContent("tag.updated");
     return jsonOk(updated);
   } catch (error: unknown) {
@@ -38,9 +35,7 @@ export async function DELETE(request: Request, context: Context) {
 
   try {
     const { id } = await context.params;
-    const removed = await postsUseCases.removeTag(id).catch((error) => {
-      throw toNotFound(error, "標籤不存在");
-    });
+    const removed = await postsUseCases.removeTag(id);
     revalidatePublicContent("tag.deleted");
     await recordAuditEventSafely({ action: "tag.deleted", resourceType: "tag", resourceId: id, summary: {} });
     return jsonOk(removed);

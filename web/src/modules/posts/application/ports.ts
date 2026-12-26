@@ -227,30 +227,8 @@ export interface PostRepository {
     categoryIds?: string[];
     tagIds?: string[];
   } & CaseWriteData): Promise<{ id: string }>;
-  update(
-    id: string,
-    data: {
-      slug: string;
-      title: string;
-      excerpt: string;
-      content: string;
-      type?: PostType;
-      coverImage?: string | null;
-      coverImageAlt?: string | null;
-      readingTime?: string | null;
-      featured?: boolean;
-      allowRawHtml?: boolean;
-      showRawHtmlToc?: boolean;
-      status: PostStatus;
-      publishedAt?: Date | null;
-      seoTitle?: string | null;
-      seoDescription?: string | null;
-      ogImage?: string | null;
-      authorId?: string | null;
-      categoryIds?: string[] | null;
-      tagIds?: string[] | null;
-    } & CaseWriteData
-  ): Promise<{ id: string }>;
+  /** 只切換精選，回傳寫入當下的發布狀態；文章不存在或已刪除時回傳 null。 */
+  setFeatured(id: string, featured: boolean): Promise<PostStatus | null>;
   softDelete(id: string): Promise<{ id: string }>;
   restore(id: string): Promise<{ id: string }>;
 
@@ -369,20 +347,28 @@ export interface IndustryRepository {
   reorder(ids: string[]): Promise<void>;
 }
 
+export type SaveTaxonomyResult<T> =
+  | { status: "saved"; record: T }
+  | { status: "duplicate"; deletedOccupantName?: string }
+  | { status: "missing" };
+
+export type SaveCategoryResult = SaveTaxonomyResult<CategoryRecord>;
+export type SaveTagResult = SaveTaxonomyResult<TagRecord>;
+
 export interface CategoryRepository {
   /** `visibleOnly`：排除隱藏分類，公開畫面使用。`withPublicPosts`：只列有該用途公開文章的分類。 */
   listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean; withPublicPosts?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
   countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;
-  create(data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number }): Promise<{ id: string }>;
+  create(data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number }): Promise<SaveCategoryResult>;
   update(
     id: string,
     data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number; deletedAt?: Date | null },
     revision: RevisionContext
-  ): Promise<{ id: string }>;
-  softDelete(id: string): Promise<{ id: string }>;
-  restore(id: string): Promise<{ id: string }>;
+  ): Promise<SaveCategoryResult>;
+  softDelete(id: string): Promise<CategoryRecord | null>;
+  restore(id: string): Promise<CategoryRecord | null>;
   countPostsByCategory(categoryId: string): Promise<number>;
   merge(sourceId: string, targetId: string, actorId: string | null): Promise<{ id: string; movedPosts: number }>;
   /** 撤銷使來源被刪除的那次合併；合併後調整過的文章保持現狀並計入 skippedPosts。 */
@@ -395,10 +381,10 @@ export interface TagRepository {
   listAll(): Promise<TagRecord[]>;
   countActive(): Promise<number>;
   findBySlugOrName(value: string): Promise<TagRecord[]>;
-  create(data: { slug: string; name: string }): Promise<{ id: string }>;
-  update(id: string, data: { slug: string; name: string; deletedAt?: Date | null }, revision: RevisionContext): Promise<{ id: string }>;
-  softDelete(id: string): Promise<{ id: string }>;
-  restore(id: string): Promise<{ id: string }>;
+  create(data: { slug: string; name: string }): Promise<SaveTagResult>;
+  update(id: string, data: { slug: string; name: string; deletedAt?: Date | null }, revision: RevisionContext): Promise<SaveTagResult>;
+  softDelete(id: string): Promise<TagRecord | null>;
+  restore(id: string): Promise<TagRecord | null>;
   merge(sourceId: string, targetId: string, actorId: string | null): Promise<{ id: string; movedPosts: number }>;
   /** 撤銷使來源被刪除的那次合併；合併後調整過的文章保持現狀並計入 skippedPosts。 */
   undoMerge(sourceId: string): Promise<MergeUndoResult>;

@@ -1,5 +1,6 @@
 import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
+import { z } from "zod";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { isReadablePost, isVisibleCategory, postsUseCases } from "@/modules/posts";
@@ -65,15 +66,16 @@ export async function PUT(request: Request, context: Context) {
   }
 }
 
+const featuredSchema = z.object({ featured: z.boolean() });
+
 export async function PATCH(request: Request, context: Context) {
   const authError = await requireAdminMutation(request, "posts:write");
   if (authError) return authError;
 
   try {
-      const { id } = await context.params;
-      const raw = await readJsonObject(request);
-    
-    // 支援局部更新（如切換 featured）
+    const { id } = await context.params;
+    const raw = await readJsonObject(request);
+
     if (raw.restore === true) {
       await postsUseCases.restorePost(id);
       revalidatePublicContent("post.restored");
@@ -81,21 +83,13 @@ export async function PATCH(request: Request, context: Context) {
       return jsonOk({ ok: true, restored: true });
     }
 
-    if ("featured" in raw && typeof raw.featured === "boolean") {
-      const post = await postsQueries.getPostById(id);
-      if (!post) return jsonError("文章不存在", 404);
-      
-      await postsUseCases.updatePost(id, {
-        ...post,
-        featured: raw.featured,
-        categoryIds: post.categories.map((c) => c.id),
-        tagIds: post.tags.map((t) => t.id),
-      });
-      if (post.status !== "DRAFT") revalidatePublicContent("post.featured");
-      return jsonOk({ ok: true, featured: raw.featured });
-    }
-    
-    return jsonError("不支援的更新操作");
+    const parsed = featuredSchema.safeParse(raw);
+    if (!parsed.success) return jsonError("不支援的更新操作");
+
+    const result = await postsUseCases.setPostFeatured(id, parsed.data.featured);
+    if (!result) return jsonError("文章不存在", 404);
+    if (result.affectsPublic) revalidatePublicContent("post.featured");
+    return jsonOk({ ok: true, featured: parsed.data.featured });
   } catch (error: unknown) {
     return handleApiError(error);
   }

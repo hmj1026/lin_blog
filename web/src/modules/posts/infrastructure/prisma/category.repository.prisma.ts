@@ -2,9 +2,10 @@ import type { CategoryRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { purposeWhere } from "./post.repository.prisma";
-import { badRequest, notFoundError } from "@/lib/errors";
+import { notFoundError } from "@/lib/errors";
 import { findUndoableMerges, lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
 import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, planUndo } from "./taxonomy-merge";
+import { nullIfMissing, saveTaxonomy } from "./taxonomy-write";
 import { changingSlugs, claimSlug, recordSlugChange, redirectMergedSlugs, restoreMergedSlugs } from "./slug-history";
 
 export const categoryRepositoryPrisma: CategoryRepository = {
@@ -38,30 +39,31 @@ export const categoryRepositoryPrisma: CategoryRepository = {
     if (!category || category.deletedAt) return null;
     return category;
   },
-  async create(data) {
-    return changingSlugs(async (tx) => {
+  create(data) {
+    return saveTaxonomy("category", data.slug, async (tx) => {
       const created = await tx.category.create({ data: { ...data } });
       await claimSlug(tx, "CATEGORY", created.slug);
       return created;
     });
   },
-  async update(id, data, revision) {
-    return changingSlugs((tx) => withRevision(tx, { resource: "category", id, ...revision }, () => (
+  update(id, data, revision) {
+    return saveTaxonomy("category", data.slug, (tx) => withRevision(tx, { resource: "category", id, ...revision }, () => (
       tx.category.findUnique({ where: { id }, select: { slug: true, name: true, showInNav: true, navOrder: true, purpose: true } })
     ), async () => {
       const before = await tx.category.findUnique({ where: { id }, select: { slug: true, deletedAt: true } });
       // 已刪除（含已合併）的項目改名會改寫轉址
-      if (!before || before.deletedAt) throw notFoundError("分類不存在或已刪除");
-      const updated = await tx.category.update({ where: { id }, data });
+      if (!before) return null;
+      if (before.deletedAt) throw notFoundError("分類不存在或已刪除");
+      const updated = await tx.category.update({ where: { id, deletedAt: null }, data });
       await recordSlugChange(tx, "CATEGORY", id, before.slug, updated.slug);
       return updated;
     }));
   },
-  async softDelete(id) {
-    return prisma.category.update({ where: { id }, data: { deletedAt: new Date() } });
+  softDelete(id) {
+    return nullIfMissing(() => prisma.category.update({ where: { id }, data: { deletedAt: new Date() } }));
   },
-  async restore(id) {
-    return changingSlugs(async (tx) => {
+  restore(id) {
+    return nullIfMissing(() => changingSlugs(async (tx) => {
       await lockRevisions(tx, { resource: "category", id });
       const source = await tx.category.findUnique({ where: { id }, select: { id: true, deletedAt: true } });
       // 因合併而刪除時，取回合併前的舊代稱
@@ -69,7 +71,7 @@ export const categoryRepositoryPrisma: CategoryRepository = {
       const restored = await tx.category.update({ where: { id }, data: { deletedAt: null } });
       await restoreMergedSlugs(tx, "CATEGORY", restored, merge);
       return restored;
-    });
+    }));
   },
   countPostsByCategory: (categoryId) =>
     prisma.post.count({
@@ -77,7 +79,6 @@ export const categoryRepositoryPrisma: CategoryRepository = {
     }),
   async merge(sourceId, targetId, actorId) {
     return changingSlugs(async (tx) => {
-      if (sourceId === targetId) throw badRequest("分類不能合併到自身");
       await lockRevisions(tx, { resource: "category", id: sourceId });
       await lockItems(tx, "category", [sourceId, targetId]);
       const attached = await tx.post.findMany({ where: { categories: { some: { id: sourceId } } }, select: { id: true } });

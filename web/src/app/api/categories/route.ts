@@ -1,6 +1,5 @@
 import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
 import { requireAdminMutation } from "@/lib/server/admin-mutation";
-import { toSlugConflict } from "@/lib/server/write-errors";
 import { readJsonObject } from "@/lib/server/read-json";
 import { categorySchema } from "@/lib/validations/category.schema";
 import { postsQueries } from "@/lib/server-queries";
@@ -22,9 +21,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
-    const category = await postsUseCases.createCategory(parsed.data).catch(async (error) => {
-      throw await toSlugConflict(error, "分類", parsed.data.slug, postsUseCases.listAllCategories);
-    });
+    const category = await postsUseCases.createCategory(parsed.data);
     revalidatePublicContent("category.created");
     return jsonOk(category, { status: 201 });
   } catch (error: unknown) {

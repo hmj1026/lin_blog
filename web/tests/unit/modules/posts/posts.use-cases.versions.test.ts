@@ -54,9 +54,9 @@ describe("posts use cases", () => {
         update: expect.objectContaining({ title: "new" }),
       })
     );
-    // 版本快照與更新在同一 transaction 內，use-case 不再各自呼叫 versions.create / posts.update。
+    // 版本快照與更新由同一交易負責，不另存快照或切換精選。
     expect(versions.create).not.toHaveBeenCalled();
-    expect(posts.update).not.toHaveBeenCalled();
+    expect(posts.setFeatured).not.toHaveBeenCalled();
   });
 
   it.each([

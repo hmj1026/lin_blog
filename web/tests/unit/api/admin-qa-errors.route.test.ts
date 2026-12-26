@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { conflict, notFoundError } from "@/lib/errors";
 import { POST as postCategory } from "@/app/api/categories/route";
 import { DELETE as deleteCategory, PUT as putCategory } from "@/app/api/categories/[id]/route";
 import { POST as postTag } from "@/app/api/tags/route";
@@ -39,12 +40,12 @@ beforeEach(() => {
 });
 
 describe.each([
-  ["分類", postCategory, putCategory, deleteCategory, "createCategory", "updateCategory", "removeCategory", "listAllCategories"],
-  ["標籤", postTag, putTag, deleteTag, "createTag", "updateTag", "removeTag", "listAllTags"],
-] as const)("%s 的錯誤回應", (label, post, put, remove, create, update, removeUseCase, list) => {
+  ["分類", postCategory, putCategory, deleteCategory, "createCategory", "updateCategory", "removeCategory"],
+  ["標籤", postTag, putTag, deleteTag, "createTag", "updateTag", "removeTag"],
+] as const)("%s 的錯誤回應", (label, post, put, remove, create, update, removeUseCase) => {
   it("代稱重複時回 409", async () => {
-    vi.mocked(postsUseCases[create]).mockRejectedValue(prismaError("P2002"));
-    vi.mocked(postsUseCases[update]).mockRejectedValue(prismaError("P2002"));
+    vi.mocked(postsUseCases[create]).mockRejectedValue(conflict("代稱已被使用"));
+    vi.mocked(postsUseCases[update]).mockRejectedValue(conflict("代稱已被使用"));
 
     for (const response of [await post(request(taxonomy)), await put(request(taxonomy), context)]) {
       expect(await result(response)).toEqual({ status: 409, message: "代稱已被使用" });
@@ -52,8 +53,9 @@ describe.each([
   });
 
   it("占用者在垃圾桶時指出要到垃圾桶處理", async () => {
-    vi.mocked(postsUseCases[create]).mockRejectedValue(prismaError("P2002"));
-    vi.mocked(postsUseCases[list]).mockResolvedValue([{ slug: "used", name: "舊項目", deletedAt: new Date() }] as never);
+    vi.mocked(postsUseCases[create]).mockRejectedValue(
+      conflict(`代稱已被使用：垃圾桶中的${label}「舊項目」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱`)
+    );
 
     const { status, message } = await result(await post(request(taxonomy)));
 
@@ -62,7 +64,7 @@ describe.each([
   });
 
   it("刪除不存在的項目回 404", async () => {
-    vi.mocked(postsUseCases[removeUseCase]).mockRejectedValue(prismaError("P2025"));
+    vi.mocked(postsUseCases[removeUseCase]).mockRejectedValue(notFoundError(`${label}不存在`));
 
     expect((await remove(request(), context)).status).toBe(404);
   });

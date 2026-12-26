@@ -51,7 +51,7 @@ vi.mock("@/modules/site-settings", () => ({
 vi.mock("@/modules/posts", () => ({
   postsUseCases: {
     createPost: vi.fn(),
-    updatePost: vi.fn(),
+    setPostFeatured: vi.fn(),
     updatePostWithVersion: vi.fn(),
     removePost: vi.fn(),
     restorePost: vi.fn(),
@@ -137,12 +137,10 @@ const mutations: Mutation[] = [
   {
     name: "PATCH /api/posts/[id] featured（非草稿）",
     succeed: () => {
-      resolves(postsQueries.getPostById, { status: "PUBLISHED", categories: [], tags: [] });
-      resolves(postsUseCases.updatePost);
+      resolves(postsUseCases.setPostFeatured, { id: "id-1", featured: true, affectsPublic: true });
     },
     fail: () => {
-      resolves(postsQueries.getPostById, { status: "PUBLISHED", categories: [], tags: [] });
-      rejects(postsUseCases.updatePost);
+      rejects(postsUseCases.setPostFeatured);
     },
     call: () => patchPost(json({ featured: true }, "PATCH"), context),
   },
@@ -271,8 +269,7 @@ const unaffected: Array<Pick<Mutation, "name" | "succeed" | "call">> = [
   {
     name: "草稿切換 featured",
     succeed: () => {
-      resolves(postsQueries.getPostById, { status: "DRAFT", categories: [], tags: [] });
-      resolves(postsUseCases.updatePost);
+      resolves(postsUseCases.setPostFeatured, { id: "id-1", featured: true, affectsPublic: false });
     },
     call: () => patchPost(json({ featured: true }, "PATCH"), context),
   },
