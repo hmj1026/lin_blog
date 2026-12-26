@@ -25,7 +25,7 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
-vi.mock("@/lib/server/published-pages", () => ({
+vi.mock("@/lib/server/storefront", () => ({
   getPublishedPages: async () => ({ blog: true, about: false, cases: true, collaboration: false, contact: false }),
 }));
 

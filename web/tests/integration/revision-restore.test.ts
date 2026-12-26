@@ -1,9 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { getSession } from "@/lib/auth";
-import { describeRevision, restoreRevision } from "@/lib/server/revisions";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
-import { SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
+import { SINGLETON_ID, revisionsUseCases, type RestoreOptions, type RevisionResource } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
@@ -11,22 +9,16 @@ import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
-vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
+const { describeRevision, restoreRevision } = revisionsUseCases;
+const by = { actorId: "actor" };
 
 const prisma = createTestPrismaClient();
 const newest = async (resource: RevisionResource, id: string = SINGLETON_ID) => (await revisionsUseCases.listRevisions(resource, id))[0];
 const restoreNewest = async (resource: RevisionResource, id: string = SINGLETON_ID) =>
-  restoreRevision(resource, id, (await newest(resource, id)).id);
-
-function signIn(...permissions: string[]) {
-  vi.mocked(getSession).mockResolvedValue({ user: { id: "actor", roleId: "role", permissions: ["admin:access", ...permissions] } } as never);
-}
+  restoreRevision(resource, id, (await newest(resource, id)).id, by);
 
 describe("還原變更紀錄（資料庫）", () => {
-  beforeEach(async () => {
-    await truncateAll(prisma);
-    signIn("settings:manage", "subscribers:configure");
-  });
+  beforeEach(() => truncateAll(prisma));
   afterAll(() => prisma.$disconnect());
 
   /** 發布目前的草稿。 */
@@ -78,7 +70,7 @@ describe("還原變更紀錄（資料庫）", () => {
 
     const { id } = await newest("homepage");
     const seen = (await pageDraftUseCases.get("homepage"))!.revision;
-    const restore = (options: object) => restoreRevision("homepage", SINGLETON_ID, id, options);
+    const restore = (options: RestoreOptions) => restoreRevision("homepage", SINGLETON_ID, id, by, options);
     await expect(restore({ draftRevision: seen })).rejects.toMatchObject({ status: 428 });
     // 使用者看到的草稿不是最新的，即使同意取代也不覆蓋
     await expect(restore({ replaceDraft: true, draftRevision: seen - 1 })).rejects.toMatchObject({ status: 412 });
@@ -89,10 +81,9 @@ describe("還原變更紀錄（資料庫）", () => {
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(published);
   });
 
-  it("只有草稿權限的人也能還原到草稿", async () => {
+  it("關於我還原到草稿時不改變公開內容", async () => {
     await siteSettingsUseCases.getOrCreateDefault();
     await siteSettingsUseCases.updateAboutContent({ aboutTitle: "新", aboutContent: "<p>新</p>", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false });
-    signIn("pages:draft");
     await restoreNewest("about");
     expect((await pageDraftUseCases.get("about"))?.content).toMatchObject({ aboutTitle: null, aboutContent: "" });
     expect(await siteSettingsUseCases.getDefault()).toMatchObject({ aboutTitle: "新" });
@@ -127,7 +118,7 @@ describe("還原變更紀錄（資料庫）", () => {
   it("紀錄缺少後來新增的欄位時，保留目前值", async () => {
     await sitePagesUseCases.updateCollaboration({ title: "目前", seoTitle: "目前 SEO" });
     const { id } = await prisma.contentRevision.create({ data: { resourceType: "collaboration", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: { title: "以前", removed: "已移除的欄位" } } });
-    await restoreRevision("collaboration", SINGLETON_ID, id);
+    await restoreRevision("collaboration", SINGLETON_ID, id, by);
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: "以前", seoTitle: "目前 SEO" });
   });
 
@@ -141,10 +132,9 @@ describe("還原變更紀錄（資料庫）", () => {
   });
 
   it.each([
-    [["posts:write"], "精選文章、已刪除的項目"],
-    [[], "未公開的文章、已刪除的項目"],
-  ])("首頁指定的文章以標題比較；權限 %j 看到「%s」", async (extra, expected) => {
-    signIn("settings:manage", ...extra);
+    [true, "精選文章、已刪除的項目"],
+    [false, "未公開的文章、已刪除的項目"],
+  ])("首頁指定的文章以標題比較；可讀未公開文章為 %j 時看到「%s」", async (canReadUnpublishedPosts, expected) => {
     const post = await prisma.post.create({ data: { slug: "p", title: "精選文章", excerpt: "摘要", content: "內文" } });
     const withPosts = (postIds: string[]) => {
       const homepage = structuredClone(DEFAULT_HOMEPAGE);
@@ -152,14 +142,13 @@ describe("還原變更紀錄（資料庫）", () => {
       return homepage;
     };
     const { id } = await prisma.contentRevision.create({ data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: withPosts([post.id, "cmissing00000"]) } });
-    expect((await describeRevision("homepage", SINGLETON_ID, id)).changes)
+    expect((await describeRevision("homepage", SINGLETON_ID, id, { canReadUnpublishedPosts })).changes)
       .toEqual([expect.objectContaining({ revision: expected, current: "（空白）" })]);
   });
 
   it("還原期間訂閱區塊被切換時，不會改回舊值", async () => {
     await siteSettingsUseCases.getOrCreateDefault();
     await siteSettingsUseCases.updateDefault({ siteName: "甲" });
-    signIn("settings:manage");
     const update = siteSettingsUseCases.updateDefault;
     const spy = vi.spyOn(siteSettingsUseCases, "updateDefault").mockImplementationOnce(async (...args) => {
       await update({ showNewsletter: true });
@@ -173,9 +162,8 @@ describe("還原變更紀錄（資料庫）", () => {
   it("沒有訂閱設定權限時，不能藉由還原切換訂閱區塊", async () => {
     await siteSettingsUseCases.getOrCreateDefault();
     await siteSettingsUseCases.updateDefault({ showNewsletter: true });
-    signIn("settings:manage");
     const result = await restoreNewest("site-settings");
-    expect("denied" in result && result.denied.status).toBe(403);
+    expect(result).toEqual({ missingPermission: "subscribers:configure" });
     expect((await siteSettingsUseCases.getDefault())?.showNewsletter).toBe(true);
   });
 
@@ -184,9 +172,8 @@ describe("還原變更紀錄（資料庫）", () => {
     async (field) => {
       await siteSettingsUseCases.getOrCreateDefault();
       await siteSettingsUseCases.updateDefault({ [field]: "目前的文案" });
-      signIn("settings:manage");
       const result = await restoreNewest("site-settings");
-      expect("denied" in result && result.denied.status).toBe(403);
+      expect(result).toEqual({ missingPermission: "subscribers:configure" });
       expect((await siteSettingsUseCases.getDefault())?.[field]).toBe("目前的文案");
     },
   );
@@ -195,7 +182,6 @@ describe("還原變更紀錄（資料庫）", () => {
     const overlong = "字".repeat(101);
     await prisma.siteSetting.create({ data: { key: "default", newsletterTitle: overlong } });
     await siteSettingsUseCases.updateDefault({ siteName: "甲" });
-    signIn("settings:manage");
 
     await restoreNewest("site-settings");
 

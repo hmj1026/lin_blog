@@ -32,6 +32,7 @@ export const REVISION_FIELDS = {
 } as const satisfies Record<string, readonly string[]>;
 
 export type RevisionResource = keyof typeof REVISION_FIELDS;
+export type RevisionField = (typeof REVISION_FIELDS)[RevisionResource][number];
 
 export function isRevisionResource(value: string): value is RevisionResource {
   return Object.hasOwn(REVISION_FIELDS, value);
@@ -46,6 +47,6 @@ export function toSnapshot(resource: RevisionResource, value: object): Snapshot 
 }
 
 /** 有變化的欄位；`from` 沒有的欄位不算變化，因為還原時會保留目前值。 */
-export function changedFields(resource: RevisionResource, from: Snapshot, to: Snapshot): string[] {
+export function changedFields(resource: RevisionResource, from: Snapshot, to: Snapshot): RevisionField[] {
   return REVISION_FIELDS[resource].filter((field) => field in from && !isDeepStrictEqual(from[field], to[field]));
 }

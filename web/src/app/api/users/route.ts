@@ -1,6 +1,6 @@
-import { jsonOk, handleApiError, requirePermission } from "@/lib/api-utils";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { securityAdminQueries } from "@/lib/server-queries";
 import { toUserAdminRowDto } from "@/modules/security-admin/presentation/dto";
@@ -10,19 +10,15 @@ import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const authError = await requirePermission("users:manage");
-  if (authError) return authError;
-
-  const users = await securityAdminQueries.listUsers({ includeDeleted: false });
-  return jsonOk(users.map(toUserAdminRowDto));
+export async function GET(request: Request) {
+  return guardedRoute(request, "users:manage", "admin.users.list_failed", async () => {
+    const users = await securityAdminQueries.listUsers({ includeDeleted: false });
+    return jsonOk(users.map(toUserAdminRowDto));
+  });
 }
 
 export async function POST(request: Request) {
-  const authError = await requireAdminMutation(request, "users:manage");
-  if (authError) return authError;
-
-  try {
+  return guardedRoute(request, "users:manage", "admin.users.create_failed", async () => {
     const user = await securityAdminUseCases.createUser(await readJsonObject(request));
     await recordAuditEventSafely({
       action: "user.created",
@@ -31,7 +27,5 @@ export async function POST(request: Request) {
       summary: { changedFields: ["email", "name", "roleId"] },
     });
     return jsonOk(toUserAdminRowDto(user), { status: 201 });
-  } catch (error: unknown) {
-    return handleApiError(error);
-  }
+  });
 }

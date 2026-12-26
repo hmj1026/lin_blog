@@ -320,6 +320,59 @@ describe("security-admin use cases", () => {
     });
   });
 
+  describe("更新並產生稽核摘要", () => {
+    const role = { key: "ADMIN", name: "管理員", permissionKeys: ["admin:access", "audit:view"] };
+    const actor = { actorId: "u1" };
+
+    it.each([
+      ["名稱與權限變更", { ...role, name: "舊名稱", permissionKeys: ["admin:access"] }, ["name", "permissions"]],
+      ["權限只有順序不同", { ...role, permissionKeys: ["audit:view", "admin:access"] }, []],
+      ["權限數量相同但內容不同", { ...role, permissionKeys: ["admin:access", "posts:write"] }, ["permissions"]],
+      ["只有代稱變更", { ...role, key: "OLD" }, ["key"]],
+    ])("角色：%s", async (_name, before, changedFields) => {
+      repo.getRoleAuditState.mockResolvedValue(before);
+      repo.getRoleAccessState.mockResolvedValue({ deletedAt: null, permissionKeys: before.permissionKeys });
+      repo.updateRole.mockResolvedValue({ id: "r1", ...role });
+      // 重複的權限鍵只算一次
+      const payload = { ...role, permissionKeys: [...role.permissionKeys, "audit:view"] };
+
+      expect(await useCases.updateRoleWithAudit("r1", payload, actor)).toEqual({
+        role: { id: "r1", ...role }, summary: { changedFields, affectedCount: 2 },
+      });
+      expect(repo.updateRole).toHaveBeenCalledWith(expect.objectContaining({ id: "r1", revision: actor }));
+      expect(repo.getRoleAuditState.mock.invocationCallOrder[0]).toBeLessThan(repo.updateRole.mock.invocationCallOrder[0]!);
+    });
+
+    it("角色更新失敗時原樣拋出", async () => {
+      const failure = new Error("寫入失敗");
+      repo.getRoleAuditState.mockResolvedValue(role);
+      repo.getRoleAccessState.mockResolvedValue({ deletedAt: null, permissionKeys: role.permissionKeys });
+      repo.updateRole.mockRejectedValue(failure);
+      await expect(useCases.updateRoleWithAudit("r1", role, actor)).rejects.toBe(failure);
+    });
+
+    const ADMIN_ROLE = "clyxxxxxxxxxxxxxxxxxxxxxx1";
+    const user = { email: "same@example.com", name: "名稱", roleId: ADMIN_ROLE };
+
+    it.each([
+      ["角色與密碼變更", { ...user, roleId: "editor" }, { ...user, password: "new-password" }, ["roleId", "password"], "editor"],
+      ["Email 與名稱變更", { ...user, email: "old@example.com", name: null }, user, ["email", "name"], ADMIN_ROLE],
+      ["沒有變更", user, user, [], ADMIN_ROLE],
+      ["帳號或角色已停用而沒有快照", null, user, ["email", "name", "roleId"], undefined],
+    ])("使用者：%s", async (_name, before, payload, changedFields, fromRoleId) => {
+      repo.getUserAuthSnapshot.mockResolvedValue(before);
+      repo.userHasPermission.mockResolvedValue(false);
+      repo.getRoleAccessState.mockResolvedValue({ deletedAt: null, permissionKeys: [] });
+      repo.updateUser.mockResolvedValue({ id: "u2", ...user });
+
+      const { summary } = await useCases.updateUserWithAudit("u2", payload, actor);
+
+      expect(summary).toEqual({ changedFields, fromRoleId, toRoleId: ADMIN_ROLE });
+      expect(JSON.stringify(summary)).not.toContain("new-password");
+      expect(repo.updateUser).toHaveBeenCalledWith(expect.objectContaining({ id: "u2", revision: actor }));
+    });
+  });
+
   describe("validation errors", () => {
     it("createRole() throws on invalid payload", async () => {
       // createRole is sync function that throws synchronously via Zod

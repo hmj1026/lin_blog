@@ -6,6 +6,8 @@ describe("posts use cases", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    posts.getById.mockResolvedValue({ id: "1", status: "DRAFT", updatedAt: new Date(), categories: [], tags: [] });
+    posts.updateWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: new Date() });
   });
 
   it("createPost() sanitizes HTML content", async () => {
@@ -23,6 +25,21 @@ describe("posts use cases", () => {
     const call = posts.create.mock.calls[0]?.[0];
     expect(call?.content).toContain("<p>Hello</p>");
     expect(call?.content).not.toContain("<script");
+  });
+
+  it.each([
+    ["PUBLISHED", true], ["SCHEDULED", true], ["DRAFT", false],
+  ] as const)("切換 %s 文章的精選時依寫入結果決定是否刷新公開頁", async (status, affectsPublic) => {
+    posts.setFeatured.mockResolvedValue(status);
+    await expect(useCases.setPostFeatured("1", false)).resolves.toEqual({ affectsPublic });
+    expect(posts.setFeatured).toHaveBeenCalledWith("1", false);
+    expect(posts.getById).not.toHaveBeenCalled();
+    expect(posts.updateWithVersion).not.toHaveBeenCalled();
+  });
+
+  it("切換精選時找不到文章則回傳 null", async () => {
+    posts.setFeatured.mockResolvedValue(null);
+    await expect(useCases.setPostFeatured("1", true)).resolves.toBeNull();
   });
 
   it("removePost() calls softDelete", async () => {
@@ -44,9 +61,8 @@ describe("posts use cases", () => {
     expect(result).toEqual({ affected: 2 });
   });
 
-  it("updatePost() sanitizes HTML and updates", async () => {
-    posts.update.mockResolvedValue({ id: "1" });
-    await useCases.updatePost("1", {
+  it("updatePostWithVersion() sanitizes HTML and updates", async () => {
+    await useCases.updatePostWithVersion("1", {
       slug: "test",
       title: "Test",
       excerpt: "test",
@@ -57,9 +73,9 @@ describe("posts use cases", () => {
       featured: true,
     });
 
-    const call = posts.update.mock.calls[0];
-    expect(call?.[1]?.content).not.toContain("<script");
-    expect(call?.[1]?.featured).toBe(true);
+    const { update } = posts.updateWithVersion.mock.calls[0][0];
+    expect(update.content).not.toContain("<script");
+    expect(update.featured).toBe(true);
   });
 
   it("createPost() uses relaxed sanitizer and passes allowRawHtml=true", async () => {
@@ -75,18 +91,17 @@ describe("posts use cases", () => {
     expect(call?.content).toContain("<style>");
   });
 
-  it("updatePost() re-sanitizes strictly when allowRawHtml=false (toggle off strips class/style)", async () => {
-    posts.update.mockResolvedValue({ id: "1" });
-    await useCases.updatePost("1", {
+  it("updatePostWithVersion() re-sanitizes strictly when allowRawHtml=false (toggle off strips class/style)", async () => {
+    await useCases.updatePostWithVersion("1", {
       slug: "s", title: "T", excerpt: "E",
       content: `<div class="box" style="color:red"><style>.box{}</style><p>hi</p></div>`,
       allowRawHtml: false, status: "DRAFT", categoryIds: [], tagIds: [],
     });
-    const call = posts.update.mock.calls[0];
-    expect(call?.[1]?.allowRawHtml).toBe(false);
-    expect(call?.[1]?.content).not.toContain('class="box"');
-    expect(call?.[1]?.content).not.toContain("<style>");
-    expect(call?.[1]?.content).toContain("hi");
+    const { update } = posts.updateWithVersion.mock.calls[0][0];
+    expect(update.allowRawHtml).toBe(false);
+    expect(update.content).not.toContain('class="box"');
+    expect(update.content).not.toContain("<style>");
+    expect(update.content).toContain("hi");
   });
 
   it("createPost() passes showRawHtmlToc through to the repository", async () => {
@@ -136,27 +151,25 @@ describe("posts use cases", () => {
     expect(call?.showRawHtmlToc).toBe(false);
   });
 
-  it("updatePost() passes showRawHtmlToc through to the repository", async () => {
-    posts.update.mockResolvedValue({ id: "1" });
-    await useCases.updatePost("1", {
+  it("updatePostWithVersion() passes showRawHtmlToc through to the repository", async () => {
+    await useCases.updatePostWithVersion("1", {
       slug: "s", title: "T", excerpt: "E",
       content: `<p>hi</p>`,
       allowRawHtml: true,
       showRawHtmlToc: true, status: "DRAFT", categoryIds: [], tagIds: [],
     });
-    const call = posts.update.mock.calls[0];
-    expect(call?.[1]?.showRawHtmlToc).toBe(true);
+    const { update } = posts.updateWithVersion.mock.calls[0][0];
+    expect(update.showRawHtmlToc).toBe(true);
   });
 
-  it("updatePost() defaults showRawHtmlToc to false when omitted", async () => {
-    posts.update.mockResolvedValue({ id: "1" });
-    await useCases.updatePost("1", {
+  it("updatePostWithVersion() defaults showRawHtmlToc to false when omitted", async () => {
+    await useCases.updatePostWithVersion("1", {
       slug: "s", title: "T", excerpt: "E",
       content: `<p>hi</p>`,
       status: "DRAFT", categoryIds: [], tagIds: [],
     });
-    const call = posts.update.mock.calls[0];
-    expect(call?.[1]?.showRawHtmlToc).toBe(false);
+    const { update } = posts.updateWithVersion.mock.calls[0][0];
+    expect(update.showRawHtmlToc).toBe(false);
   });
 
   it("publishScheduledPosts() calls repo with date", async () => {

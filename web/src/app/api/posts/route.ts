@@ -1,5 +1,5 @@
-import { jsonOk, jsonError, handleApiError } from "@/lib/api-utils";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk, jsonError } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries } from "@/lib/server-queries";
@@ -17,10 +17,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const authError = await requireAdminMutation(request, "posts:write");
-  if (authError) return authError;
-
-  try {
+  return guardedRoute(request, "posts:write", "admin.posts.create_failed", async () => {
     const raw = await readJsonObject(request);
     const parsed = postApiSchema.safeParse(raw);
     if (!parsed.success) {
@@ -31,8 +28,6 @@ export async function POST(request: Request) {
     // createPost 只回傳 id；未指定狀態時建立的是草稿
     if ((input.status ?? "DRAFT") !== "DRAFT") revalidatePublicContent("post.created");
     return jsonOk(post, { status: 201 });
-  } catch (error: unknown) {
-    return handleApiError(error);
-  }
+  });
 }
 

@@ -1,0 +1,447 @@
+"use client";
+
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { getApiErrorMessage, isApiSuccess, requestErrorMessage } from "@/lib/api-client";
+import { CASE_INDUSTRY_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
+import { formatTaipeiTime, parseTaipeiDateTimeInput } from "@/lib/format";
+import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+import { slugError } from "@/lib/validations/slug.schema";
+import type { PostType, PostVersionSnapshot } from "@/modules/posts";
+import { findBrandNameMentions, keepPrivate } from "@/modules/posts/client";
+import { useAuthoringContent } from "../use-authoring-content";
+import { useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
+import { useStripSaveConfirmation } from "../use-strip-save-confirmation";
+import { useUnsavedChanges } from "../use-unsaved-changes";
+import type { FieldError, PostField } from "./field-error";
+import type { PostFormData, PostStatus } from "./types";
+import { parseJson, slugify } from "./utils";
+
+const AUTOSAVE_DELAY_MS = 1000;
+const MAX_AUTOSAVE_ATTEMPTS = 3;
+
+type SessionOptions = {
+  mode: "create" | "edit";
+  postId?: string;
+  initial: PostFormData;
+};
+
+/** 只收錄可編輯的欄位。內文與模式由編輯器一起管理，版本時間則跟著儲存結果更新。 */
+function initialFields(initial: PostFormData) {
+  return {
+    title: initial.title,
+    slug: initial.slug,
+    excerpt: initial.excerpt,
+    showRawHtmlToc: initial.showRawHtmlToc ?? false,
+    type: initial.type,
+    status: initial.status,
+    publishedAt: initial.publishedAt ?? "",
+    coverImage: initial.coverImage ?? "",
+    coverImageAlt: initial.coverImageAlt ?? "",
+    readingTime: initial.readingTime ?? "",
+    featured: initial.featured,
+    categoryIds: initial.categoryIds,
+    tagIds: initial.tagIds,
+    seoTitle: initial.seoTitle ?? "",
+    seoDescription: initial.seoDescription ?? "",
+    ogImage: initial.ogImage ?? "",
+    industryId: initial.industryId ?? "",
+    metrics: initial.metrics ?? [],
+    unreadableMetrics: initial.unreadableMetrics ?? 0,
+    brandName: initial.brandName ?? "",
+    brandPublic: initial.brandPublic ?? false,
+  };
+}
+
+type Values = ReturnType<typeof initialFields> & { content: string; allowRawHtml: boolean };
+
+function validateBeforeSubmit({ title, slug, excerpt, content, publishedAt }: Values): FieldError | null {
+  // 先檢查標題：新文章填了標題就會自動產生 slug。
+  if (!title.trim()) return { field: "title", message: "請輸入標題" };
+  const error = slugError(slug);
+  if (error) return { field: "slug", message: error };
+  if (!excerpt.trim()) return { field: "excerpt", message: "請輸入摘要" };
+  if (!content.trim() || content.trim() === "<p></p>") return { field: "content", message: "請輸入內容" };
+  if (publishedAt && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(publishedAt)) {
+    return { field: "publishedAt", message: "發佈時間格式不正確" };
+  }
+  return null;
+}
+
+function savePayload(values: Values, updatedAt: string | null) {
+  const { unreadableMetrics, metrics, ...fields } = values;
+  return {
+    ...fields,
+    slug: fields.slug.trim(),
+    title: fields.title.trim(),
+    excerpt: fields.excerpt.trim(),
+    coverImage: fields.coverImage.trim() || null,
+    coverImageAlt: fields.coverImageAlt.trim() || null,
+    readingTime: fields.readingTime.trim() || null,
+    publishedAt: fields.publishedAt ? parseTaipeiDateTimeInput(fields.publishedAt).toISOString() : null,
+    seoTitle: fields.seoTitle.trim() || null,
+    seoDescription: fields.seoDescription.trim() || null,
+    ogImage: fields.ogImage.trim() || null,
+    industryId: fields.industryId || null,
+    brandName: fields.brandName.trim() || null,
+    // 有無法讀取的項目時不覆寫指標。
+    ...(unreadableMetrics ? {} : { metrics }),
+    updatedAt,
+  };
+}
+
+function toggle(ids: string[], id: string) {
+  return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
+}
+
+/** 管理一次文章或案例編輯，手動儲存成功後由畫面決定導頁或預覽。 */
+export function usePostAuthoringSession({ mode, postId, initial }: SessionOptions) {
+  const [fields, setFields] = useState(() => initialFields(initial));
+  const editor = useAuthoringContent(initial.content, initial.allowRawHtml);
+  const { content, allowRawHtml } = editor;
+  const values = { ...fields, content, allowRawHtml };
+  const { title, slug, excerpt, type, status, brandName, brandPublic } = fields;
+  const [pendingType, setPendingType] = useState<PostType | null>(null);
+  const [publicUrl, setPublicUrl] = useState(initial.status === "PUBLISHED" ? { slug: initial.slug, type: initial.type } : null);
+  const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  const [validationSummary, setValidationSummary] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const stripConfirmation = useStripSaveConfirmation();
+  const brandWarning = useBrandMentionConfirmation();
+  const showRichHtmlWarning = useMemo(() => !allowRawHtml && detectStrippedRichHtml(content), [allowRawHtml, content]);
+
+  // 只更新已儲存的快照。回應抵達時，自然會與包含請求期間新編輯的最新內容比較。
+  const snapshot = JSON.stringify(values);
+  const [saved, setSaved] = useState(() => ({ snapshot, status }));
+  const dirty = snapshot !== saved.snapshot;
+  const unsaved = useUnsavedChanges(dirty);
+  // 等待發布確認時背景儲存可能已完成，送出前才讀取最新版本時間。
+  const expectedUpdatedAtRef = useRef(initial.updatedAt ?? null);
+  const persistedCaseRef = useRef({
+    metrics: fields.metrics, brandName: initial.brandName ?? null, brandPublic,
+  });
+  const [autoSave, setAutoSave] = useState<{ candidate: string | null; failures: number }>({ candidate: null, failures: 0 });
+  const inFlight = useRef<AbortController | null>(null);
+  useEffect(() => () => inFlight.current?.abort(), []);
+
+  function update(change: Partial<typeof fields>) {
+    setFields((current) => ({ ...current, ...change }));
+  }
+
+  function clearFieldError(field: PostField) {
+    setFieldError((current) => (current?.field === field ? null : current));
+  }
+
+  function handleTitleChange(next: string) {
+    const generateSlug = !initial.title && (!slug || slug === slugify(title));
+    update(generateSlug ? { title: next, slug: slugify(next) } : { title: next });
+    clearFieldError("title");
+    if (generateSlug) clearFieldError("slug");
+  }
+
+  function handleTypeChange(next: PostType) {
+    if (mode === "edit" && next !== type) setPendingType(next);
+    else update({ type: next });
+  }
+
+  function handleStatusChange(next: PostStatus) {
+    const invalid = next === "PUBLISHED" ? validateBeforeSubmit(values) : null;
+    if (invalid) {
+      setValidationSummary(`發布前請修正：${invalid.message}`);
+      return invalid.field;
+    }
+    setValidationSummary(null);
+    update({ status: next });
+  }
+
+  function showError(text: string) {
+    setMessage(null);
+    setErrorMessage(text);
+  }
+
+  async function performSave(kind: "manual" | "auto"): Promise<boolean> {
+    if (inFlight.current) return false;
+    setMessage(null);
+    setErrorMessage(null);
+    const invalid = validateBeforeSubmit(values);
+    if (kind === "manual") setFieldError(invalid);
+    if (invalid) {
+      setMessage(invalid.message);
+      return false;
+    }
+
+    if (showRichHtmlWarning) {
+      // 背景儲存不能彈出確認框，也不能默默剝除格式。
+      if (kind === "auto") {
+        setAutoSave({ ...autoSave, candidate: snapshot });
+        showError("偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。");
+        return false;
+      }
+      if (!(await stripConfirmation.ask())) return false;
+    }
+    if (kind === "manual" && type === "CASE" && status !== "DRAFT" && !brandPublic) {
+      const places = findBrandNameMentions(brandName, values);
+      if (places.length && !(await brandWarning.ask(places))) return false;
+    }
+
+    // 使用者選了發布但尚未手動送出時，自動儲存仍只寫入草稿。
+    const submitted = kind === "auto" ? { ...values, status: saved.status } : values;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    setSaving(true);
+    try {
+      const payload = savePayload(submitted, expectedUpdatedAtRef.current);
+      const response = await fetch(mode === "create" ? "/api/posts" : `/api/posts/${postId}`, {
+        method: mode === "create" ? "POST" : "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      const json = await parseJson<{ updatedAt?: string } | null>(response);
+      if (controller.signal.aborted) return false;
+      if (!isApiSuccess(response, json)) {
+        // 圖片已刪除也回傳 409，只有樂觀鎖衝突才停止後續編輯的自動儲存。
+        const versionConflict = !json.success && json.code === VERSION_CONFLICT_CODE;
+        const industryError = !json.success && json.code === CASE_INDUSTRY_CODE && kind === "manual";
+        if (versionConflict) setConflict(true);
+        if (industryError) setFieldError({ field: "industry", message: getApiErrorMessage(json, "請選擇產業") });
+        return fail(getApiErrorMessage(json, "儲存失敗"), response.status, versionConflict || industryError);
+      }
+
+      if (json.data?.updatedAt) expectedUpdatedAtRef.current = json.data.updatedAt;
+      setSaved({ snapshot: submitted.status === status ? snapshot : JSON.stringify(submitted), status: submitted.status });
+      persistedCaseRef.current = {
+        metrics: payload.metrics ?? persistedCaseRef.current.metrics, brandName: payload.brandName, brandPublic: payload.brandPublic,
+      };
+      if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
+      setAutoSave({ candidate: kind === "auto" ? snapshot : null, failures: 0 });
+      setMessage(kind === "auto" ? `上次自動儲存：${formatTaipeiTime(new Date())}` : "儲存成功");
+      setValidationSummary(null);
+      return true;
+    } catch (error) {
+      if (controller.signal.aborted) return false;
+      return fail(requestErrorMessage(error, "儲存失敗"));
+    } finally {
+      inFlight.current = null;
+      setSaving(false);
+    }
+
+    function fail(text: string, httpStatus?: number, shownElsewhere = false) {
+      if (kind === "auto") {
+        const failures = autoSave.failures + 1;
+        const transient = httpStatus === undefined || httpStatus >= 500;
+        const retry = transient && failures < MAX_AUTOSAVE_ATTEMPTS;
+        setAutoSave({ candidate: retry ? null : snapshot, failures });
+        if (!retry) text += "（自動儲存已暫停，請手動儲存）";
+      }
+      // 版本衝突與產業錯誤另有提示，避免重複播報。
+      if (shownElsewhere) setMessage(text);
+      else showError(text);
+      return false;
+    }
+  }
+
+  const runAutoSave = useEffectEvent(() => performSave("auto"));
+  const waiting = mode === "edit" && !!postId && dirty && !saving && !conflict && saved.status === "DRAFT"
+    && snapshot !== autoSave.candidate && !validateBeforeSubmit(values);
+  // 即使請求在同一次更新內結束，失敗次數變動也會重新排程。
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => void runAutoSave(), AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting, snapshot, autoSave.failures]);
+
+  const history = useVersionHistory({
+    postId, type, showError, clearError: () => setErrorMessage(null),
+    reload: unsaved.reloadDiscardingChanges,
+    // 以版本資料抵達時伺服器已保存的公開狀態為準。
+    hiddenOnRestore: (snapshot) => keepPrivate(snapshot, persistedCaseRef.current).hidden,
+  });
+
+  return {
+    dirty, saving, message, errorMessage, validationSummary, conflict, unsaved, publicUrl,
+    save: () => performSave("manual"),
+    stripDialog: stripConfirmation.dialog,
+    brandDialog: brandWarning.dialog,
+    history,
+    typeChange: {
+      pendingType,
+      confirm: () => {
+        if (pendingType) update({ type: pendingType });
+        setPendingType(null);
+      },
+      cancel: () => setPendingType(null),
+    },
+    authoring: {
+      title, slug, excerpt, content, allowRawHtml, showRichHtmlWarning, fieldError,
+      onTitleChange: handleTitleChange,
+      onSlugChange(next: string) { update({ slug: next }); clearFieldError("slug"); },
+      onExcerptChange(next: string) { update({ excerpt: next }); clearFieldError("excerpt"); },
+      onContentChange(next: string) { editor.setContent(next); clearFieldError("content"); },
+      authoringMode: editor.authoringMode,
+      onModeChange: editor.switchMode,
+      pendingSwitchTarget: editor.pendingSwitchTarget,
+      onConfirmPendingSwitch: editor.confirmPendingSwitch,
+      onCancelPendingSwitch: editor.cancelPendingSwitch,
+      showRawHtmlToc: fields.showRawHtmlToc,
+      onShowRawHtmlTocChange: (showRawHtmlToc: boolean) => update({ showRawHtmlToc }),
+    },
+    caseFields: {
+      title, excerpt, brandName, brandPublic,
+      industryId: fields.industryId,
+      onIndustryChange(industryId: string) { update({ industryId }); clearFieldError("industry"); },
+      industryError: fieldError?.field === "industry" ? fieldError.message : undefined,
+      unreadableMetrics: fields.unreadableMetrics,
+      onDiscardUnreadable: () => update({ unreadableMetrics: 0 }),
+      metrics: fields.metrics,
+      onMetricsChange: (metrics: Values["metrics"]) => update({ metrics }),
+      onBrandNameChange: (brandName: string) => update({ brandName }),
+      onBrandPublicChange: (brandPublic: boolean) => update({ brandPublic }),
+    },
+    settings: {
+      type, status,
+      onTypeChange: handleTypeChange,
+      onStatusChange: handleStatusChange,
+      publishedAt: fields.publishedAt,
+      onPublishedAtChange(publishedAt: string) { update({ publishedAt }); clearFieldError("publishedAt"); },
+      publishedAtError: fieldError?.field === "publishedAt" ? fieldError.message : undefined,
+      coverImage: fields.coverImage,
+      onCoverChange: (coverImage: string) => update({ coverImage }),
+      onCoverError: showError,
+      coverImageAlt: fields.coverImageAlt,
+      onCoverImageAltChange: (coverImageAlt: string) => update({ coverImageAlt }),
+      readingTime: fields.readingTime,
+      onReadingTimeChange: (readingTime: string) => update({ readingTime }),
+      featured: fields.featured,
+      onFeaturedChange: (featured: boolean) => update({ featured }),
+      categoryIds: fields.categoryIds,
+      onCategoryToggle: (id: string) => setFields((prev) => ({ ...prev, categoryIds: toggle(prev.categoryIds, id) })),
+      tagIds: fields.tagIds,
+      onTagToggle: (id: string) => setFields((prev) => ({ ...prev, tagIds: toggle(prev.tagIds, id) })),
+      seoTitle: fields.seoTitle,
+      onSeoTitleChange: (seoTitle: string) => update({ seoTitle }),
+      seoDescription: fields.seoDescription,
+      onSeoDescriptionChange: (seoDescription: string) => update({ seoDescription }),
+      ogImage: fields.ogImage,
+      onOgImageChange: (ogImage: string) => update({ ogImage }),
+    },
+  };
+}
+
+type VersionSummary = { id: string; title: string; editorName: string; createdAt: string };
+type VersionDetail = VersionSummary & {
+  excerpt: string;
+  content: string;
+  snapshot?: PostVersionSnapshot | null;
+  allowRawHtml: boolean;
+  showRawHtmlToc: boolean;
+};
+
+async function loadVersion(postId: string, versionId: string) {
+  const response = await fetch(`/api/posts/${postId}/versions/${versionId}`);
+  const json = await parseJson<VersionDetail>(response);
+  if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本詳情載入失敗"));
+  return json.data;
+}
+
+function useVersionHistory({ postId, type, showError, clearError, reload, hiddenOnRestore }: {
+  postId?: string;
+  type: PostType;
+  showError: (message: string) => void;
+  clearError: () => void;
+  reload: () => void;
+  hiddenOnRestore: (snapshot: Partial<PostVersionSnapshot>) => string[];
+}) {
+  const [versions, setVersions] = useState<VersionSummary[] | null>(null);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionDetail, setVersionDetail] = useState<VersionDetail | null>(null);
+  const [versionDetailLoading, setVersionDetailLoading] = useState<string | null>(null);
+  const [pendingRestoreVersion, setPendingRestoreVersion] = useState<{ id: string; title: string; hidden: string[] } | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  // 還原後需要讀過才重新載入的事項
+  const [restoreNotes, setRestoreNotes] = useState<{ skipped: string[]; warnings: string[] } | null>(null);
+
+  async function toggleVersions() {
+    if (versions !== null) {
+      setVersions(null);
+      return;
+    }
+    if (!postId) return;
+    setVersionsLoading(true);
+    clearError();
+    try {
+      const response = await fetch(`/api/posts/${postId}/versions`);
+      const json = await parseJson<VersionSummary[]>(response);
+      if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本載入失敗"));
+      setVersions(json.data);
+    } catch (error) {
+      showError(requestErrorMessage(error, "版本載入失敗"));
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
+  /** 載入（或收合）指定版本的詳情，供管理員在還原前檢視內容與 Raw HTML/TOC 設定。 */
+  async function viewVersion(versionId: string) {
+    if (!postId) return;
+    if (versionDetail?.id === versionId) {
+      setVersionDetail(null);
+      return;
+    }
+    setVersionDetailLoading(versionId);
+    clearError();
+    try {
+      setVersionDetail(await loadVersion(postId, versionId));
+    } catch (error) {
+      showError(requestErrorMessage(error, "版本詳情載入失敗"));
+    } finally {
+      setVersionDetailLoading(null);
+    }
+  }
+
+  /** 開啟還原確認；案例另列出還原後會改為不公開的項目。 */
+  async function askRestore({ id, title }: { id: string; title: string }) {
+    let hidden: string[] = [];
+    clearError();
+    if (type === "CASE" && postId) {
+      try {
+        const version = await loadVersion(postId, id);
+        hidden = hiddenOnRestore(version.snapshot ?? {});
+      } catch (error) {
+        showError(requestErrorMessage(error, "版本詳情載入失敗"));
+        return;
+      }
+    }
+    setPendingRestoreVersion({ id, title, hidden });
+  }
+
+  /** 還原到選定版本；成功後整頁重新載入以取得還原後內容與新的樂觀鎖 token。 */
+  async function restoreVersion() {
+    if (!postId || !pendingRestoreVersion) return;
+    setRestoring(true);
+    clearError();
+    try {
+      const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
+      const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[]; warnings?: string[] }>(response);
+      if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本還原失敗"));
+      const skipped = [...(json.data?.skippedCategories ?? []), ...(json.data?.skippedTags ?? [])];
+      const warnings = json.data?.warnings ?? [];
+      if (skipped.length === 0 && warnings.length === 0) return reload();
+      setPendingRestoreVersion(null);
+      setRestoreNotes({ skipped, warnings });
+    } catch (error) {
+      showError(requestErrorMessage(error, "版本還原失敗"));
+      setRestoring(false);
+      setPendingRestoreVersion(null);
+    }
+  }
+
+  return {
+    versions, versionsLoading, toggleVersions,
+    versionDetail, versionDetailLoading, viewVersion,
+    pendingRestoreVersion, restoring, restoreNotes, askRestore, restoreVersion,
+    cancelRestore: () => setPendingRestoreVersion(null),
+  };
+}

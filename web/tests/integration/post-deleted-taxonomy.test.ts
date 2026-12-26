@@ -73,7 +73,7 @@ describe("文章的已刪除分類與標籤", () => {
       version: { title: post!.title, excerpt: post!.excerpt, content: post!.content },
       update,
     });
-    await postRepositoryPrisma.update(postId, update);
+    await postRepositoryPrisma.setFeatured(postId, true);
 
     expect(saved.ok).toBe(true);
     expect(await slugsAfterRestore()).toEqual(["live-category", "live-tag", "trashed-category", "trashed-tag"]);
@@ -82,8 +82,14 @@ describe("文章的已刪除分類與標籤", () => {
   it("換掉使用中的分類與標籤後，復原不會把舊的加回來", async () => {
     const next = await prisma.category.create({ data: { slug: "next-category", name: "新分類" } });
     const post = await postRepositoryPrisma.getById(postId);
-    await postRepositoryPrisma.update(postId, { ...post!, categoryIds: [next.id], tagIds: [] });
+    const saved = await postRepositoryPrisma.updateWithVersion({
+      id: postId,
+      expectedUpdatedAt: post!.updatedAt,
+      version: { title: post!.title, excerpt: post!.excerpt, content: post!.content },
+      update: { ...post!, categoryIds: [next.id], tagIds: [] },
+    });
 
+    expect(saved.ok).toBe(true);
     expect(await slugsAfterRestore()).toEqual(["next-category", "trashed-category", "trashed-tag"]);
   });
 });

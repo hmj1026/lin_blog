@@ -1,6 +1,5 @@
 import "../admin.css";
 import { SkipLink } from "@/components/skip-link";
-import { TrackingGuard } from "@/components/tracking-guard";
 import { AdminSidebar } from "@/components/admin/sidebar";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { getSession } from "@/lib/auth";
@@ -38,25 +37,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     showAbout,
   });
 
-  // 由公開頁站內換頁進入時，先整頁重新載入移除第三方腳本，之前不渲染任何後台內容
+  // 第三方追蹤排除與站內換頁重載由根版面的 AnalyticsLoader 統一處理
   return (
-    <TrackingGuard>
-      <div className="admin-layout flex min-h-screen bg-base-50">
-        <SkipLink />
-        <AdminSidebar
-          navigationGroups={navigationGroups}
-          siteName={siteName}
-          account={{
-            email: session.user.email,
-            roleName: session.user.roleName ?? "後台使用者",
-          }}
-        />
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-10 pt-20 md:px-8 md:py-6">
-          <UploadPermissionProvider canUpload={sessionHasPermission(session, "uploads:write")}>
-            <div className="mx-auto max-w-[90rem]">{children}</div>
-          </UploadPermissionProvider>
-        </main>
-      </div>
-    </TrackingGuard>
+    <div className="admin-layout flex min-h-screen bg-base-50">
+      <SkipLink />
+      <AdminSidebar
+        navigationGroups={navigationGroups}
+        siteName={siteName}
+        account={{
+          email: session.user.email,
+          roleName: session.user.roleName ?? "後台使用者",
+        }}
+      />
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 pb-10 pt-20 md:px-8 md:py-6">
+        <UploadPermissionProvider canUpload={sessionHasPermission(session, "uploads:write")}>
+          <div className="mx-auto max-w-[90rem]">{children}</div>
+        </UploadPermissionProvider>
+      </main>
+    </div>
   );
 }

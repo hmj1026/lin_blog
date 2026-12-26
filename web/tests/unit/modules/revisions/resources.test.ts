@@ -1,0 +1,60 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { conflict } from "@/lib/errors";
+import { DuplicateTaxonomySlug, postsUseCases } from "@/modules/posts";
+import { DuplicateRoleKey } from "@/modules/security-admin";
+import { revisionResources } from "@/modules/revisions/infrastructure/resources";
+import { securityAdminUseCases } from "@/modules/security-admin";
+import { siteSettingsUseCases } from "@/modules/site-settings";
+
+describe("變更紀錄的資源介接", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("沒有文章權限時遮蔽草稿與未到發布時間的標題", async () => {
+    const base = { type: "ARTICLE", status: "PUBLISHED", publishedAt: null, deletedAt: null } as const;
+    vi.spyOn(postsUseCases, "listActiveCategories").mockResolvedValue([]);
+    vi.spyOn(postsUseCases, "listActiveFeaturedPostMetadata").mockResolvedValue([
+      { ...base, id: "1", title: "公開" },
+      { ...base, id: "2", title: "草稿", status: "DRAFT" },
+      { ...base, id: "3", title: "排程", publishedAt: new Date("2999-01-01") },
+    ]);
+    const { names } = revisionResources.getResource("homepage");
+    const ids = ["1", "2", "3"];
+    expect(await names!(ids, false)).toEqual(new Map([["1", "公開"], ["2", "未公開的文章"], ["3", "未公開的文章"]]));
+    expect(await names!(ids, true)).toEqual(new Map([["1", "公開"], ["2", "草稿"], ["3", "排程"]]));
+  });
+
+  it("讀取設定時若首次建立遇到唯一鍵衝突，也不傳出資料庫錯誤", async () => {
+    vi.spyOn(siteSettingsUseCases, "getOrCreateDefault").mockRejectedValue({ code: "P2002", meta: { target: ["key"] } });
+    await expect(revisionResources.getResource("site-settings").current("default")).rejects.toMatchObject({
+      status: 409, message: "還原的資料與其他項目重複，請先修改該項目再還原",
+    });
+  });
+
+  it("只有代稱重複時才顯示要還原的代稱，其他衝突完整保留", async () => {
+    const other = conflict("其他衝突");
+    vi.spyOn(postsUseCases, "updateCategory").mockRejectedValueOnce(new DuplicateTaxonomySlug("分類")).mockRejectedValueOnce(other);
+    const adapter = revisionResources.getResource("category");
+    const update = () => adapter.update("id", { slug: "old" }, { actorId: "u1" }, {});
+    await expect(update()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("網址代稱「old」已被其他項目") });
+    await expect(update()).rejects.toBe(other);
+  });
+
+  it("角色代稱重複時顯示要還原的識別鍵", async () => {
+    vi.spyOn(securityAdminUseCases, "updateRole").mockRejectedValue(new DuplicateRoleKey("舊角色"));
+    await expect(revisionResources.getResource("role").update("id", { key: "OLD" }, { actorId: "u1" }, {})).rejects.toMatchObject({
+      status: 409, message: expect.stringContaining("識別鍵「OLD」"),
+    });
+  });
+
+  it.each([
+    ["role", "updateRole", "key", "識別鍵「重複」"],
+    ["user", "updateUser", "email", "Email「重複」"],
+    ["user", "updateUser", "unknown", "還原的資料與其他項目重複"],
+  ] as const)("將 %s 的 %s 唯一鍵衝突轉成可顯示的訊息（%s）", async (resource, method, field, message) => {
+    vi.spyOn(securityAdminUseCases, method).mockRejectedValue({ code: "P2002", meta: { target: [field] } });
+    const adapter = revisionResources.getResource(resource);
+    await expect(adapter.update("id", { [field]: "重複" }, { actorId: "u1" }, {})).rejects.toMatchObject({
+      status: 409, message: expect.stringContaining(message),
+    });
+  });
+});

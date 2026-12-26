@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { jsonOk } from "@/lib/api-utils";
 import { changedFieldNames, recordAuditEventSafely } from "@/lib/server/audit-safe";
-import { guardedRoute } from "@/lib/server/inquiry-admin";
+import { guardedRoute } from "@/lib/server/guarded-route";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
@@ -18,7 +18,7 @@ const pageSchema = z.object({
 });
 
 export async function PUT(request: Request) {
-  return guardedRoute(request, ["settings:manage"], "admin.inquiries.settings_failed", async () => {
+  return guardedRoute(request, "settings:manage", "admin.inquiries.settings_failed", async () => {
     const body = await readJsonObject(request);
     const { showContact, contactTitle, contactDesc, ...formSettings } = body;
     const page = pageSchema.parse(Object.fromEntries(

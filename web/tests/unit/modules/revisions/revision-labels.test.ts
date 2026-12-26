@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { describeKeyedItems, formatRevisionValue } from "@/lib/server/revision-labels";
+import { REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue } from "@/modules/revisions/domain/revision-labels";
+import { REVISION_FIELDS } from "@/modules/revisions/fields";
 
 const names = new Map([["hero", "主視覺"], ["about", "關於"]]);
 const references = new Map([["c1", "技術"], ["p1", "文章甲"]]);
 
 describe("變更紀錄的顯示文字", () => {
+  it("可保存的欄位都有名稱，且不含憑證", () => {
+    const fields = Object.values(REVISION_FIELDS).flat();
+    expect(fields.filter((field) => !REVISION_FIELD_LABELS[field])).toEqual([]);
+    expect(fields.filter((field) => /password|token|hash|secret|credential/i.test(field))).toEqual([]);
+  });
+
+  it("以文字呈現布林、空白與用途", () => {
+    expect([formatRevisionValue("showLine", true), formatRevisionValue("siteName", ""), formatRevisionValue("purpose", "LIFE")])
+      .toEqual(["是", "（空白）", "生活"]);
+  });
+
   it.each([
     ["links", [{ label: "全部", href: "/blog" }, { label: "更多", href: "" }], "全部（/blog）、更多（預設網址）"],
     ["categoryIds", ["c1", "gone"], "技術、已刪除的項目"],
     ["postIds", ["p1"], "文章甲"],
+    ["caseId", "p1", "文章甲"],
+    ["caseId", "gone", "已刪除的項目"],
     ["permissionKeys", ["c1", "unknown:key"], "技術、unknown:key"],
     ["roleId", "p1", "文章甲"],
     ["purpose", "HIDDEN", "隱藏"],

@@ -12,6 +12,22 @@ declare global {
   }
 }
 
+const CREDENTIAL_PATHS = ["/newsletter/confirm", "/newsletter/manage"];
+const PRIVATE_PATHS = ["/contact", "/login"];
+
+/**
+ * 不載入第三方追蹤、且站內換頁進入時必須整頁重載清除已載入腳本的路徑（單一事實來源）。
+ * 涵蓋帶憑證 fragment 的訂閱頁、個資表單、登入頁與所有後台頁面。
+ */
+export function isNoTrackingPath(pathname: string): boolean {
+  return (
+    CREDENTIAL_PATHS.includes(pathname) ||
+    PRIVATE_PATHS.includes(pathname) ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/")
+  );
+}
+
 export function markTrackingLoaded(): void {
   window.__linBlogTracking = true;
 }

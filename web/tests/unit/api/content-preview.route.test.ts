@@ -27,7 +27,7 @@ it("拒絕錯誤型別、空白與超長內容", async () => {
 it.each(["settings:manage", "posts:write", "pages:draft"])("%s 可預覽，移除腳本並產生目錄且禁止快取", async key => {
   const response = await preview("<h2>標題</h2><script>alert(1)</script>", [key]);
   expect(response.status).toBe(200);
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   const { html, tocItems } = (await response.json()).data;
   expect(html).not.toContain("<script");
   expect(tocItems[0].text).toBe("標題");

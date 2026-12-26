@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { EditorialHome } from "@/components/layouts/editorial/home";
 import { NotebookHome } from "@/components/layouts/notebook/home";
-import type { HomeSectionView } from "@/lib/server/editorial-home";
+import type { HomeSectionView } from "@/lib/server/storefront";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 const featuredCase = {

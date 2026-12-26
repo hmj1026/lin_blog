@@ -2,10 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-
-/** 網址 fragment 會帶有 Newsletter 憑證的頁面；不載入任何第三方追蹤腳本。 */
-const CREDENTIAL_PATHS = ["/newsletter/confirm", "/newsletter/manage"];
-const PRIVATE_PATHS = ["/contact", "/login"];
+import type { ReactNode } from "react";
+import { TrackingGuard } from "@/components/tracking-guard";
+import { isNoTrackingPath } from "@/lib/tracking-marker";
 
 // 延遲加載 AnalyticsProvider 到 hydration 後
 // 避免 GA/GTM/FB Pixel 阻塞初始 bundle
@@ -15,13 +14,18 @@ const AnalyticsProvider = dynamic(
 );
 
 /**
- * 客戶端 Analytics 包裝組件
- * 用於在 layout.tsx（Server Component）中安全地延遲加載 Analytics
+ * 全站追蹤守門：由根版面統一依 `isNoTrackingPath` 決定是否載入第三方追蹤，
+ * 並在站內換頁進入不追蹤頁時自動以 `TrackingGuard` 隱藏內容並整頁重載清除腳本。
  */
-export function AnalyticsLoader() {
+export function AnalyticsLoader({ children }: { children?: ReactNode }) {
   const pathname = usePathname();
-  // 後台（含草稿預覽）、合作聯絡頁與登入頁有個資、密碼或未公開內容，不送第三方追蹤
-  const isPrivate = PRIVATE_PATHS.includes(pathname) || pathname === "/admin" || pathname.startsWith("/admin/");
-  if (CREDENTIAL_PATHS.includes(pathname) || isPrivate) return null;
-  return <AnalyticsProvider />;
+  if (isNoTrackingPath(pathname)) {
+    return <TrackingGuard>{children}</TrackingGuard>;
+  }
+  return (
+    <>
+      {children}
+      <AnalyticsProvider />
+    </>
+  );
 }

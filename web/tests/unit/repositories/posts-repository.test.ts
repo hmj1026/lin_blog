@@ -15,6 +15,7 @@ vi.mock("@/lib/db", () => {
       update: vi.fn(),
       count: vi.fn(),
       updateMany: vi.fn(),
+      updateManyAndReturn: vi.fn(),
     },
     postVersion: {
       create: vi.fn(),
@@ -339,40 +340,22 @@ describe("postRepositoryPrisma", () => {
     });
   });
 
-  describe("update", () => {
-    it("updates post fields", async () => {
-      (prisma.post.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "p1" });
-      await postRepositoryPrisma.update("p1", {
-        slug: "new-slug",
-        title: "new",
-        excerpt: "new excerpt",
-        content: "new content",
-        status: "DRAFT",
-        allowRawHtml: false,
-        showRawHtmlToc: false,
+  describe("setFeatured", () => {
+    it("只更新未刪除文章的精選欄位，並取得當下發布狀態", async () => {
+      (prisma.post.updateManyAndReturn as ReturnType<typeof vi.fn>).mockResolvedValue([{ status: "PUBLISHED" }]);
+      await expect(postRepositoryPrisma.setFeatured("p1", false)).resolves.toBe("PUBLISHED");
+      expect(prisma.post.updateManyAndReturn).toHaveBeenCalledWith({
+        where: { id: "p1", deletedAt: null },
+        data: { featured: false },
+        select: { status: true },
       });
-      expect(prisma.post.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: "p1" },
-          data: expect.objectContaining({
-            title: "new",
-            allowRawHtml: false,
-            showRawHtmlToc: false,
-          }),
-        })
-      );
+      expect(prisma.postVersion.create).not.toHaveBeenCalled();
+      expect(prisma.post.update).not.toHaveBeenCalled();
     });
 
-    it("於交易內先取得媒體引用共享 advisory lock 再更新文章", async () => {
-      (prisma.post.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "p1" });
-      await postRepositoryPrisma.update("p1", { slug: "s", title: "new", excerpt: "e", content: "c", status: "DRAFT" });
-
-      const raw = prisma.$executeRaw as ReturnType<typeof vi.fn>;
-      const sql = raw.mock.calls.map((call) => (call[0] as readonly string[]).join("?")).join("\n");
-      expect(sql).toContain("pg_advisory_xact_lock_shared(");
-      expect(raw.mock.invocationCallOrder[0]).toBeLessThan(
-        (prisma.post.update as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
-      );
+    it("文章不存在或已刪除時回傳 null", async () => {
+      vi.mocked(prisma.post.updateManyAndReturn).mockResolvedValue([]);
+      await expect(postRepositoryPrisma.setFeatured("p1", true)).resolves.toBeNull();
     });
   });
 
@@ -397,7 +380,10 @@ describe("postRepositoryPrisma", () => {
       );
       // 樂觀鎖：updateMany 以 updatedAt === expectedUpdatedAt 為條件。
       expect(prisma.post.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ id: "p1", updatedAt: expectedUpdatedAt }) })
+        expect.objectContaining({
+          where: { id: "p1", updatedAt: expectedUpdatedAt, deletedAt: null },
+          data: expect.objectContaining({ title: "new", allowRawHtml: false, showRawHtmlToc: false }),
+        })
       );
     });
 
@@ -735,7 +721,7 @@ describe("tagRepositoryPrisma", () => {
   });
 
   describe("findBySlugOrName", () => {
-    it("searches by slug or name", async () => {
+    it("只查詢未刪除的標籤（排除 deletedAt）", async () => {
       (prisma.tag.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
         { id: "t1", slug: "design", name: "設計" },
       ]);
@@ -744,6 +730,7 @@ describe("tagRepositoryPrisma", () => {
       expect(prisma.tag.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
+            deletedAt: null,
             OR: expect.arrayContaining([
               expect.objectContaining({ slug: "design" }),
               expect.objectContaining({ name: "design" }),

@@ -1,9 +1,8 @@
-import "server-only";
-
 import { isDeepStrictEqual } from "node:util";
+import type { RevisionField } from "./revision";
 
-/** 變更紀錄畫面使用的欄位名稱，與各編輯表單一致；測試確認可保存的欄位都有名稱。 */
-export const REVISION_FIELD_LABELS: Record<string, string> = {
+/** 變更紀錄畫面使用的欄位名稱，與各編輯表單一致。 */
+export const REVISION_FIELD_LABELS: Record<RevisionField, string> = {
   sections: "首頁區塊", navItems: "導覽項目",
   showBlogLink: "文章總覽：顯示在導覽", showCases: "實戰案例：公開案例頁並顯示在導覽", siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",
   authorAvatar: "作者頭像", brandLogo: "品牌標誌", siteTagline: "站點標語", siteDescription: "站點描述",
@@ -20,13 +19,13 @@ export const REVISION_FIELD_LABELS: Record<string, string> = {
   aboutSeoTitle: "SEO 標題", aboutSeoDescription: "SEO 說明", aboutHideTitle: "隱藏頁面標題區",
   title: "標題", content: "內容", allowRawHtml: "原始 HTML 模式", showRawHtmlToc: "顯示系統目錄",
   seoTitle: "SEO 標題", seoDescription: "SEO 說明", published: "發布此頁",
-  slug: "網址代稱", name: "名稱", enabled: "啟用",showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",
+  slug: "網址代稱", name: "名稱", enabled: "啟用", showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",
   key: "識別鍵", permissionKeys: "權限", email: "Email", roleId: "角色",
 };
 
 const NESTED_LABELS: Record<string, string> = {
   enabled: "顯示", eyebrow: "眉標", title: "標題", description: "說明", image: "圖片", imageAlt: "圖片替代文字",
-  links: "連結", count: "篇數", categoryIds: "指定分類", postIds: "指定文章", caseId: "精選案例",label: "名稱",
+  links: "連結", count: "篇數", categoryIds: "指定分類", postIds: "指定文章", caseId: "精選案例", label: "名稱",
 };
 
 const EMPTY = "（空白）";
@@ -39,6 +38,7 @@ export function formatRevisionValue(field: string, value: unknown, names: Names 
   if (value === null || value === undefined || value === "") return EMPTY;
   if (typeof value === "boolean") return value ? "是" : "否";
   if (field === "purpose") return PURPOSES[String(value)] ?? String(value);
+  if (field === "caseId") return names.get(String(value)) ?? "已刪除的項目";
   if (!Array.isArray(value)) return names.get(String(value)) ?? String(value);
   if (value.length === 0) return EMPTY;
   if (field === "links") return value.map(({ label, href }) => `${label}（${href || "預設網址"}）`).join("、");
@@ -50,7 +50,7 @@ export type RevisionChange = { label: string; revision: string; current: string 
 
 /** 兩邊都沒有內容（例如 null 與空字串）。 */
 export const isBlankChange = ({ revision, current }: RevisionChange) => revision === EMPTY && current === EMPTY;
-type KeyedItem = { key: string } & Record<string, unknown>;
+export type KeyedItem = { key: string } & Record<string, unknown>;
 
 /** 首頁區塊與導覽逐項比較，只列出不同的欄位；順序不同時另外列出。`names` 是區塊名稱，`references` 是指定分類與文章的名稱。 */
 export function describeKeyedItems(label: string, revision: KeyedItem[], current: KeyedItem[], names: Names, references: Names): RevisionChange[] {

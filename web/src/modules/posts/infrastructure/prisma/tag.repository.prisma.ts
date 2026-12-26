@@ -1,10 +1,11 @@
 import type { TagRepository } from "../../application/ports";
 import { prisma } from "@/lib/db";
-import { badRequest, notFoundError } from "@/lib/errors";
+import { notFoundError } from "@/lib/errors";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { purposeWhere } from "./post.repository.prisma";
 import { findUndoableMerges, lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
 import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, planUndo } from "./taxonomy-merge";
+import { nullIfMissing, saveTaxonomy } from "./taxonomy-write";
 import { changingSlugs, claimSlug, recordSlugChange, redirectMergedSlugs, restoreMergedSlugs } from "./slug-history";
 
 export const tagRepositoryPrisma: TagRepository = {
@@ -27,32 +28,34 @@ export const tagRepositoryPrisma: TagRepository = {
     return prisma.tag.count({ where: { deletedAt: null } });
   },
   async findBySlugOrName(value) {
-    return prisma.tag.findMany({ where: { OR: [{ slug: value }, { name: value }] } });
+    return prisma.tag.findMany({ where: { deletedAt: null, OR: [{ slug: value }, { name: value }] } });
   },
-  async create(data) {
-    return changingSlugs(async (tx) => {
+  create(data) {
+    return saveTaxonomy("tag", data.slug, async (tx) => {
       const created = await tx.tag.create({ data });
       await claimSlug(tx, "TAG", created.slug);
       return created;
     });
   },
-  async update(id, data, revision) {
-    return changingSlugs((tx) => withRevision(tx, { resource: "tag", id, ...revision }, () => (
+  update(id, data, revision) {
+    return saveTaxonomy("tag", data.slug, (tx) => withRevision(tx, { resource: "tag", id, ...revision }, () => (
+      // 含已刪除：withRevision 快照前讀取，同交易內隨即驗證 deletedAt
       tx.tag.findUnique({ where: { id }, select: { slug: true, name: true } })
     ), async () => {
       const before = await tx.tag.findUnique({ where: { id }, select: { slug: true, deletedAt: true } });
       // 已刪除（含已合併）的項目改名會改寫轉址
-      if (!before || before.deletedAt) throw notFoundError("標籤不存在或已刪除");
-      const updated = await tx.tag.update({ where: { id }, data });
+      if (!before) return null;
+      if (before.deletedAt) throw notFoundError("標籤不存在或已刪除");
+      const updated = await tx.tag.update({ where: { id, deletedAt: null }, data });
       await recordSlugChange(tx, "TAG", id, before.slug, updated.slug);
       return updated;
     }));
   },
-  async softDelete(id) {
-    return prisma.tag.update({ where: { id }, data: { deletedAt: new Date() } });
+  softDelete(id) {
+    return nullIfMissing(() => prisma.tag.update({ where: { id }, data: { deletedAt: new Date() } }));
   },
-  async restore(id) {
-    return changingSlugs(async (tx) => {
+  restore(id) {
+    return nullIfMissing(() => changingSlugs(async (tx) => {
       await lockRevisions(tx, { resource: "tag", id });
       const source = await tx.tag.findUnique({ where: { id }, select: { id: true, deletedAt: true } });
       // 因合併而刪除時，取回合併前的舊代稱
@@ -60,13 +63,13 @@ export const tagRepositoryPrisma: TagRepository = {
       const restored = await tx.tag.update({ where: { id }, data: { deletedAt: null } });
       await restoreMergedSlugs(tx, "TAG", restored, merge);
       return restored;
-    });
+    }));
   },
   async merge(sourceId, targetId, actorId) {
     return changingSlugs(async (tx) => {
-      if (sourceId === targetId) throw badRequest("標籤不能合併到自身");
       await lockRevisions(tx, { resource: "tag", id: sourceId });
       await lockItems(tx, "tag", [sourceId, targetId]);
+      // 含已刪除：合併標籤時連同垃圾桶文章一併搬移，避免復原後指向已合併標籤
       const attached = await tx.post.findMany({ where: { tags: { some: { id: sourceId } } }, select: { id: true } });
       await lockPosts(tx, attached.map(({ id }) => id));
       const [source, target] = await Promise.all([

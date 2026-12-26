@@ -1,5 +1,5 @@
 import { EditorialHeaderClient } from "@/components/layouts/editorial/header-client";
-import { getHeaderNavigation } from "@/lib/server/header-navigation";
+import { getHeaderNavigation } from "@/lib/server/storefront";
 import type { Homepage } from "@/modules/site-appearance/client";
 
 /** 編輯風頁首。 */

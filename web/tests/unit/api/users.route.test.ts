@@ -16,9 +16,8 @@ vi.mock("@/modules/security-admin", () => ({
   securityAdminUseCases: {
     listUsers: vi.fn(),
     createUser: vi.fn(),
-    updateUser: vi.fn(),
+    updateUserWithAudit: vi.fn(),
     softDeleteUser: vi.fn(),
-    getUserAuthSnapshot: vi.fn(),
   },
 }));
 
@@ -41,7 +40,6 @@ vi.mock("@/lib/auth", () => ({
 describe("API: /api/users", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (securityAdminUseCases.getUserAuthSnapshot as any).mockResolvedValue({ roleId: "editor" });
   });
 
   describe("GET", () => {
@@ -50,7 +48,7 @@ describe("API: /api/users", () => {
       const mockUsers = [{ id: "1", email: "test@example.com" }];
       (securityAdminUseCases.listUsers as any).mockResolvedValue(mockUsers);
 
-      const response = await GET();
+      const response = await GET(new Request("http://localhost/api/users"));
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -62,7 +60,7 @@ describe("API: /api/users", () => {
       const errorResponse = NextResponse.json({ message: "Forbidden" }, { status: 403 });
       (requirePermission as any).mockResolvedValue(errorResponse);
 
-      const response = await GET();
+      const response = await GET(new Request("http://localhost/api/users"));
       expect(response.status).toBe(403);
       expect(securityAdminUseCases.listUsers).not.toHaveBeenCalled();
     });
@@ -101,7 +99,7 @@ describe("API: /api/users/[id]", () => {
     it("updates user when authorized", async () => {
       (requirePermission as any).mockResolvedValue(null);
       const mockUser = { id: "1", email: "updated@example.com" };
-      (securityAdminUseCases.updateUser as any).mockResolvedValue(mockUser);
+      (securityAdminUseCases.updateUserWithAudit as any).mockResolvedValue({ user: mockUser, summary: { changedFields: ["email"] } });
 
       const request = new Request("http://localhost/api/users/1", {
         method: "PUT",
@@ -109,42 +107,13 @@ describe("API: /api/users/[id]", () => {
       });
 
       const response = await PUT(request, context);
-      const json = await response.json();
 
       expect(response.status).toBe(200);
-      expect(securityAdminUseCases.updateUser).toHaveBeenCalledWith("1", expect.anything(), { actorId: "u1" });
-    });
-
-    it("audits only fields that actually changed and surfaces password resets", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (securityAdminUseCases.getUserAuthSnapshot as any).mockResolvedValue({
-        email: "same@example.com",
-        name: "Same",
-        roleId: "role-editor",
+      expect((await response.json()).data).toEqual({ ...mockUser, dto: true });
+      expect(securityAdminUseCases.updateUserWithAudit).toHaveBeenCalledWith("1", { email: "updated@example.com" }, { actorId: "u1" });
+      expect(recordAuditEventSafely).toHaveBeenCalledWith({
+        action: "user.updated", resourceType: "user", resourceId: "1", summary: { changedFields: ["email"] },
       });
-      (securityAdminUseCases.updateUser as any).mockResolvedValue({
-        id: "1",
-        email: "same@example.com",
-        name: "Same",
-        roleId: "role-admin",
-      });
-
-      const request = new Request("http://localhost/api/users/1", {
-        method: "PUT",
-        body: JSON.stringify({ email: "same@example.com", name: "Same", roleId: "role-admin", password: "new-password" }),
-      });
-      await PUT(request, context);
-
-      expect(recordAuditEventSafely).toHaveBeenCalledWith(expect.objectContaining({
-        action: "user.updated",
-        resourceType: "user",
-        resourceId: "1",
-        summary: expect.objectContaining({
-          changedFields: ["roleId", "password"],
-          fromRoleId: "role-editor",
-          toRoleId: "role-admin",
-        }),
-      }));
     });
   });
 

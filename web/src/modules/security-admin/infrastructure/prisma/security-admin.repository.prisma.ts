@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { conflict } from "@/lib/errors";
+import { conflict, notFoundError } from "@/lib/errors";
 import { withRevision } from "@/modules/revisions/record";
+import { DuplicateRoleKey } from "../../application/use-cases";
 import type { SecurityAdminRepository } from "../../application/ports";
 import { ADMIN_ACCESS_PERMISSION } from "../../domain/permissions";
 
@@ -51,6 +52,28 @@ async function mutateWithAdminFloor<T>(body: (tx: Prisma.TransactionClient) => P
   }
 }
 
+/** 等交易回滾後才查詢衝突的代稱，只讀取已刪除角色的名稱。 */
+async function saveRole<T>(key: string, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+    const target = error.meta?.target;
+    if (target && !String(target).includes("key")) throw error;
+    const deleted = await prisma.role.findUnique({
+      where: { key: key.trim(), deletedAt: { not: null } },
+      select: { name: true },
+    });
+    throw new DuplicateRoleKey(deleted?.name);
+  }
+}
+
+function roleWriteError(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025"
+    ? notFoundError("角色不存在")
+    : error;
+}
+
 export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
   async getRoleAccessState(roleId) {
     const role = await prisma.role.findUnique({
@@ -71,7 +94,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
 
   async getRoleAuditState(roleId) {
     const role = await prisma.role.findUnique({
-      where: { id: roleId },
+      where: { id: roleId, deletedAt: null },
       select: { key: true, name: true, perms: { select: { permissionKey: true } } },
     });
     if (!role) return null;
@@ -105,13 +128,14 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
   },
 
   async createRole(params) {
-    const role = await prisma.role.create({ data: { key: params.key, name: params.name } });
+    const role = await saveRole(params.key, () => prisma.role.create({ data: { key: params.key, name: params.name } }));
     if (params.permissionKeys.length) {
       await prisma.rolePermission.createMany({
         data: params.permissionKeys.map((permissionKey) => ({ roleId: role.id, permissionKey })),
         skipDuplicates: true,
       });
     }
+    // 含已刪除：剛建立的新角色以 id 回讀權限清單
     const updated = await prisma.role.findUnique({ where: { id: role.id }, include: { perms: true } });
     return {
       id: updated!.id,
@@ -124,6 +148,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
 
   async updateRole(params) {
     const read = async (tx: Prisma.TransactionClient) => {
+      // 含已刪除：withRevision 快照前讀取，同交易內僅對 deletedAt: null 更新
       const role = await tx.role.findUnique({ where: { id: params.id }, select: { key: true, name: true, perms: { select: { permissionKey: true } } } });
       return role && { key: role.key, name: role.name, permissionKeys: role.perms.map((p) => p.permissionKey).sort() };
     };
@@ -138,6 +163,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
         });
       }
 
+      // 含已刪除：剛完成 deletedAt: null 角色更新後回讀權限清單
       const updated = await tx.role.findUnique({ where: { id: role.id }, include: { perms: true } });
       await bumpVersion(tx);
       return {
@@ -148,7 +174,13 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
         activeUserCount: await tx.user.count({ where: { roleId: role.id, deletedAt: null } }),
       };
     });
-    return params.enforceAdminFloor ? mutateWithAdminFloor(body) : prisma.$transaction(body);
+    return saveRole(params.key, async () => {
+      try {
+        return await (params.enforceAdminFloor ? mutateWithAdminFloor(body) : prisma.$transaction(body));
+      } catch (error) {
+        throw roleWriteError(error);
+      }
+    });
   },
 
   async softDeleteRole(id) {
@@ -172,7 +204,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === SERIALIZATION_FAILURE) {
         throw conflict("操作發生並行衝突，請重試");
       }
-      throw error;
+      throw roleWriteError(error);
     }
   },
 
@@ -237,6 +269,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
 
   async updateUser(params) {
     const body = (tx: Prisma.TransactionClient) => withRevision(tx, { resource: "user", id: params.id, ...params.revision }, () => (
+      // 含已刪除：後台允許更新停用中帳號的資訊並記錄變更快照
       tx.user.findUnique({ where: { id: params.id }, select: { email: true, name: true, roleId: true } })
     ), async () => {
       const user = await tx.user.update({

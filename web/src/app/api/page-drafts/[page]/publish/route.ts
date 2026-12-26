@@ -1,5 +1,5 @@
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-utils";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonError, jsonOk } from "@/lib/api-utils";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -19,26 +19,26 @@ const PAGES: Record<DraftPage, { action: string; resourceType: string }> = {
   about: { action: "settings.about_updated", resourceType: "site-settings" },
 };
 
+/** 再次確認發布時須帶回目前的公開版本號。 */
+const errors = {
+  map(error: unknown) {
+    if (error instanceof PublicContentChanged) {
+      return jsonError(error.message, error.status, { "X-Public-Revision": String(error.publicRevision) });
+    }
+  },
+};
+
 /** 發布草稿；只有管理者可以。 */
 export async function POST(request: Request, context: Context) {
   const { page } = await context.params;
   if (!isDraftPage(page)) return privateNoStore(jsonError("不支援的頁面", 404));
-  const denied = await requireAdminMutation(request, PAGE_PUBLISH_PERMISSION);
-  if (denied) return denied;
-
-  try {
+  return guardedRoute(request, PAGE_PUBLISH_PERMISSION, "admin.page_drafts.publish_failed", async () => {
     const payload = await readJsonObject(request);
     const { actorId } = await revisionContext();
     const { changedFields, publicRevision } = await pageDraftUseCases.publish(page, payload, actorId);
     const { action, resourceType } = PAGES[page];
     revalidatePublicContent(action);
     await recordAuditEventSafely({ action, resourceType, resourceId: "default", summary: { changedFields } });
-    return privateNoStore(jsonOk({ publicRevision }));
-  } catch (error) {
-    // 確認時須帶回這個版本號
-    if (error instanceof PublicContentChanged) {
-      return privateNoStore(jsonError(error.message, error.status, { "X-Public-Revision": String(error.publicRevision) }));
-    }
-    return privateNoStore(handleApiError(error));
-  }
+    return jsonOk({ publicRevision });
+  }, errors);
 }

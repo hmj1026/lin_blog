@@ -60,13 +60,13 @@ describe("同時操作同一篇文章", () => {
     expect(await history()).toEqual([]);
   });
 
-  it("兩個不帶版本的更新同時變更分類，不發生死結", async () => {
+  it("兩個同時變更分類的更新不發生死結", async () => {
     const categories = await Promise.all(["x", "y"].map((slug) => postsUseCases.createCategory({ slug, name: slug })));
     const { id } = await createPost("a");
     let results: Promise<PromiseSettledResult<unknown>[]> | undefined;
     await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Post" WHERE "id" = ${id} FOR KEY SHARE`;
-      results = Promise.allSettled(categories.map((category) => postsUseCases.updatePost(id, body("a", { categoryIds: [category.id] }))));
+      results = Promise.allSettled(categories.map((category) => postsUseCases.updatePostWithVersion(id, body("a", { categoryIds: [category.id] }))));
       await waitUntilBlocked(tx, 2);
     });
     expect((await results!).map((result) => (result.status === "rejected" ? String(result.reason) : "ok"))).toEqual(["ok", "ok"]);
@@ -111,7 +111,7 @@ describe("文章代稱變更", () => {
 
   it("不帶版本的更新也記錄", async () => {
     const { id } = await createPost("a");
-    await postsUseCases.updatePost(id, body("b"));
+    await postsUseCases.updatePostWithVersion(id, body("b"));
     expect(await open("a")).toBe("/blog/b");
   });
 

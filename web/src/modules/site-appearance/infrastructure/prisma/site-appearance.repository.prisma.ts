@@ -2,10 +2,10 @@ import { SiteLayout as LegacyLayout, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { badRequest } from "@/lib/errors";
-import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
-import { SAMPLE_TITLE_MARKER } from "@/modules/posts/client";
-import { changedFields, toSnapshot } from "@/modules/revisions";
+import { isReadablePost } from "@/modules/posts";
+import { changedFields, toSnapshot } from "@/modules/revisions/fields";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
+import { isEligibleFeaturedCase } from "../../domain/featured-case";
 import { DEFAULT_HOMEPAGE, type Homepage } from "../../domain/homepage";
 import type { SiteAppearanceRepository } from "../../application/ports";
 
@@ -47,10 +47,10 @@ async function assertNewFeaturedCase(tx: Prisma.TransactionClient, sections: Hom
   const caseId = featuredCaseId(sections);
   if (!caseId || caseId === featuredCaseId(previous)) return;
   const found = await tx.post.findFirst({
-    where: { id: caseId, ...publicPostWhere(new Date(), "CASE"), NOT: { title: { contains: SAMPLE_TITLE_MARKER } } },
-    select: { id: true },
+    where: { id: caseId, deletedAt: null },
+    select: { type: true, title: true, status: true, publishedAt: true, deletedAt: true },
   });
-  if (!found) throw badRequest("精選案例須是已公開的案例，請重新選擇");
+  if (!found || !isEligibleFeaturedCase(found, isReadablePost)) throw badRequest("精選案例須是已公開的案例，請重新選擇");
 }
 
 /** 在呼叫端的交易內寫入公開的首頁設定，並保留寫入前的內容；回傳改變的欄位。 */

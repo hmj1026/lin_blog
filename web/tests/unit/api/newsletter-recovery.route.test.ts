@@ -16,7 +16,7 @@ describe("Newsletter recovery API", () => {
   beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost"); vi.mocked(requirePermission).mockResolvedValue(null); });
   afterEach(() => vi.unstubAllEnvs());
   it("exposes only a view-protected private work list", async () => {
-    expect((await GET()).headers.get("Cache-Control")).toBe("private, no-store");
+    expect((await GET(new Request("http://localhost/api/admin/subscribers/delivery"))).headers.get("Cache-Control")).toBe("private, no-store");
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
     expect(newsletterQueries.listRecoveryItems).toHaveBeenCalledTimes(1);
     expect(newsletterRecovery.list).not.toHaveBeenCalled();

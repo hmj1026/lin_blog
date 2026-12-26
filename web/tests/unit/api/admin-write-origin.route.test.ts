@@ -9,8 +9,8 @@ const writes = vi.hoisted(() => ({
     restorePostVersion: vi.fn(), batchPostAction: vi.fn(),
   },
   admin: {
-    createRole: vi.fn(), updateRole: vi.fn(), softDeleteRole: vi.fn(), getRoleAuditState: vi.fn(),
-    createUser: vi.fn(), updateUser: vi.fn(), softDeleteUser: vi.fn(), getUserAuthSnapshot: vi.fn(),
+    createRole: vi.fn(), updateRoleWithAudit: vi.fn(), softDeleteRole: vi.fn(),
+    createUser: vi.fn(), updateUserWithAudit: vi.fn(), softDeleteUser: vi.fn(),
   },
   sitePages: { updateCollaboration: vi.fn() },
   settings: { updateDefault: vi.fn(), updateAboutContent: vi.fn() },
@@ -73,10 +73,10 @@ const endpoints: Endpoint[] = [
   ["posts/[id]/versions/[versionId] POST", version.POST, "POST", undefined, writes.posts.restorePostVersion],
   ["posts/batch POST", batch.POST, "POST", { action: "draft", postIds: ["1"] }, writes.posts.batchPostAction],
   ["roles POST", roles.POST, "POST", { key: "k", name: "角色" }, writes.admin.createRole],
-  ["roles/[id] PUT", role.PUT, "PUT", { name: "角色" }, writes.admin.updateRole],
+  ["roles/[id] PUT", role.PUT, "PUT", { name: "角色" }, writes.admin.updateRoleWithAudit],
   ["roles/[id] DELETE", role.DELETE, "DELETE", undefined, writes.admin.softDeleteRole],
   ["users POST", users.POST, "POST", { email: "a@example.test" }, writes.admin.createUser],
-  ["users/[id] PUT", user.PUT, "PUT", { name: "名稱" }, writes.admin.updateUser],
+  ["users/[id] PUT", user.PUT, "PUT", { name: "名稱" }, writes.admin.updateUserWithAudit],
   ["users/[id] DELETE", user.DELETE, "DELETE", undefined, writes.admin.softDeleteUser],
   ["site-pages/collaboration PUT", collaboration.PUT, "PUT", { title: "合作" }, writes.sitePages.updateCollaboration],
   ["site-settings/about PUT", about.PUT, "PUT", { aboutTitle: "關於" }, writes.settings.updateAboutContent],
@@ -102,6 +102,8 @@ beforeEach(() => {
   for (const write of allWrites) write.mockResolvedValue({ id: "1" });
   writes.posts.updatePostWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: NOW });
   writes.posts.restorePostVersion.mockResolvedValue({ ok: true });
+  writes.admin.updateRoleWithAudit.mockResolvedValue({ role: { id: "1" }, summary: {} });
+  writes.admin.updateUserWithAudit.mockResolvedValue({ user: { id: "1" }, summary: {} });
   writes.posts.batchPostAction.mockResolvedValue({ count: 1, results: [] });
   writes.posts.mergeCategory.mockResolvedValue({ movedPosts: 0 });
   writes.posts.mergeTag.mockResolvedValue({ movedPosts: 0 });

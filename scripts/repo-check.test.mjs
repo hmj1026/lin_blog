@@ -11,6 +11,7 @@ const check = (text, file = "CLAUDE.md") => checkDocument(file, text, repo).map(
 for (const [label, text] of [
   ["目前的檔案與版本", "Next.js 16 · React 19 · Prisma 5，規則在 `web/eslint.config.mjs`，見 `proxy.ts`"],
   ["以 web/ 為基準的路徑", "見 `src/lib/pagination-utils.ts`"],
+  ["以 web/src/ 為基準的路徑", "見 `lib/pagination-utils.ts`"],
   ["@/ 別名與行號", "見 `@/lib/pagination-utils.ts:12`"],
   ["存在的 script", "執行 `npm run test:e2e`"],
   ["git 忽略的本機文件", "見 `docs/private/runbook.md`"],
@@ -27,6 +28,7 @@ for (const [label, text, expected] of [
   ["改名的檔案", "在 `web/src/middleware.ts` 中解密 JWT", /web\/src\/middleware\.ts/],
   ["只寫檔名", "`middleware.ts` does in-memory API rate limiting", /middleware\.ts/],
   ["搬走的檔案", "統一使用 `web/src/lib/server/pagination-utils.ts`", /pagination-utils\.ts/],
+  ["省略 web/src 的已刪除檔案", "頁首資料 `lib/server/header-navigation.ts`", /header-navigation\.ts/],
   ["舊版 Next.js", "a standalone Next.js 15 app", /Next\.js 目前是 16，文件寫 15/],
   ["舊版 React", "TypeScript · React 18 · Prisma 5", /React 目前是 19，文件寫 18/],
   ["不存在的 script", "執行 `npm run verify`", /「verify」/],

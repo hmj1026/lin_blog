@@ -59,6 +59,6 @@ describe("後台寫入端點缺少 Origin 時的行為", () => {
     }
 
     expect(writes.length).toBeGreaterThan(30);
-    expect(failures, "寫入端點必須先 `const denied = await requireAdminMutation(...)` 並在拒絕時直接回傳").toEqual([]);
+    expect(failures, "寫入端點必須以 `guardedRoute(...)` 包住處理流程，權限與同源檢查通過前不得存取資料").toEqual([]);
   });
 });

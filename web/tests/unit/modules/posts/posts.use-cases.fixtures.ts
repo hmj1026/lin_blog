@@ -15,7 +15,7 @@ export function createPostsFixture() {
     getById: vi.fn(),
     listRelated: vi.fn(),
     create: vi.fn(),
-    update: vi.fn(),
+    setFeatured: vi.fn(),
     updateWithVersion: vi.fn(),
     softDelete: vi.fn(),
     restore: vi.fn(),

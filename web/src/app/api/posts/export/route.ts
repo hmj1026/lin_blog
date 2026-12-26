@@ -1,5 +1,4 @@
-import { requirePermission } from "@/lib/api-utils";
-import { privateNoStore } from "@/lib/server/private-no-store";
+import { guardedRoute } from "@/lib/server/guarded-route";
 import { NextRequest } from "next/server";
 import { postsQueries } from "@/lib/server-queries";
 import { packZip, type ArchivePost } from "@/lib/posts/markdown-archive";
@@ -11,13 +10,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   // 匯出檔含未公開的指標、來源備註與品牌名稱，任何回應都不可快取
-  return privateNoStore(await exportArchive(request));
+  return guardedRoute(request, "posts:write", "admin.posts.export_failed", () => exportArchive(request));
 }
 
 async function exportArchive(request: NextRequest): Promise<Response> {
-  const authError = await requirePermission("posts:write");
-  if (authError) return authError;
-
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format") || "json";
   const ids = searchParams.get("ids")?.split(",").filter(Boolean) || [];

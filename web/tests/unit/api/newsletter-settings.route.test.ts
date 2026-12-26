@@ -35,7 +35,7 @@ describe("Newsletter settings API", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it("reads settings with view permission and no shared caching", async () => {
-    const response = await GET();
+    const response = await GET(new Request("http://localhost/api/admin/subscribers/settings"));
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect((await response.json()).data).toEqual({ showNewsletter: true, newsletterEmailEnabled: false });

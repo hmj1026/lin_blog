@@ -10,7 +10,7 @@ import CategoryPage from "@/app/(frontend)/category/[category]/page";
 import { GET as getFeed } from "@/app/feed.xml/route";
 import { GET as getCategories } from "@/app/api/categories/route";
 import { toFrontendPost } from "@/lib/frontend/post";
-import { getEditorialHome } from "@/lib/server/editorial-home";
+import { getEditorialHome } from "@/lib/server/storefront";
 import { proxy } from "@/proxy";
 import { discoveryUseCases } from "@/modules/discovery";
 import { postsUseCases } from "@/modules/posts";

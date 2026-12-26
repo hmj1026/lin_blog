@@ -3,7 +3,7 @@ vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => (
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 import { GET as getCategoryImpact, PUT, PATCH, DELETE } from "@/app/api/categories/[id]/route";
 import { GET as getNav } from "@/app/api/nav/route";
-import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-utils";
+import { requirePermission, jsonOk, jsonError } from "@/lib/api-utils";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
 import { Request } from "./helpers/same-origin-request";
@@ -11,8 +11,7 @@ import { Request } from "./helpers/same-origin-request";
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
   jsonOk: vi.fn((data) => Response.json({ success: true, data })),
-  jsonError: vi.fn((msg) => Response.json({ success: false, message: msg }, { status: 400 })),
-  handleApiError: vi.fn((e) => Response.json({ message: (e as Error).message }, { status: 500 })),
+  jsonError: vi.fn((msg, status) => Response.json({ success: false, message: msg }, { status })),
 }));
 
 vi.mock("@/lib/server-queries", () => ({
@@ -24,7 +23,7 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
-vi.mock("@/lib/server/category-usage", () => ({ findHomepageReferences: async () => ["知識主題"] }));
+vi.mock("@/lib/server/storefront", () => ({ findHomepageReferences: async () => ["知識主題"] }));
 
 vi.mock("@/modules/posts", () => ({
   postsUseCases: {
@@ -154,7 +153,7 @@ describe("Categories [id] API", () => {
       const context = { params: Promise.resolve({ id: "1" }) };
 
       await PUT(req, context);
-      expect(handleApiError).toHaveBeenCalled();
+      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 
@@ -190,7 +189,7 @@ describe("Categories [id] API", () => {
       const context = { params: Promise.resolve({ id: "1" }) };
 
       await DELETE(req, context);
-      expect(handleApiError).toHaveBeenCalled();
+      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 });

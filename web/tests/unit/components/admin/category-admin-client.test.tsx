@@ -185,6 +185,33 @@ describe("CategoryAdminClient", () => {
     });
   });
 
+  it("儲存生活用途後再改代稱並隱藏，以已儲存的生活網址提示影響，放棄變更時還原用途", async () => {
+    fetchMock
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { ...mockCategories[0], purpose: "LIFE" } }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { affectedPosts: 5, homepageReferences: [] } }) });
+    render(<CategoryAdminClient initialCategories={[mockCategories[0]]} />);
+    const purpose = screen.getByLabelText("Technology 首頁用途");
+    const save = screen.getByRole("button", { name: "儲存" });
+    await userEvent.selectOptions(purpose, "LIFE");
+    await userEvent.click(save);
+    expect(await screen.findByRole("status")).toHaveTextContent("已更新");
+    expect(screen.queryByRole("button", { name: "取消編輯 Technology" })).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Technology Slug"), "-new");
+    await userEvent.selectOptions(purpose, "HIDDEN");
+    await userEvent.click(save);
+    const dialog = await screen.findByRole("dialog", { name: "確認儲存分類" });
+    expect(dialog).toHaveTextContent("網址將由 /life/tech 改為 /category/tech-new。");
+    expect(dialog).not.toHaveTextContent("自動轉址");
+    expect(dialog).toHaveTextContent("回應 404");
+    await userEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+    await userEvent.click(screen.getByRole("button", { name: "取消編輯 Technology" }));
+    await userEvent.click(screen.getByRole("button", { name: "放棄變更" }));
+    expect(purpose).toHaveValue("LIFE");
+    expect(screen.getByLabelText("Technology Slug")).toHaveValue("tech");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("deletes a category", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,

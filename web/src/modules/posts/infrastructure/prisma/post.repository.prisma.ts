@@ -134,6 +134,7 @@ async function replaceTaxonomy(
 ) {
   if (!categoryIds && !tagIds) return;
   const deleted = { where: { deletedAt: { not: null } }, select: { id: true } };
+  // 含已刪除：讀出文章既有的已刪除分類／標籤，儲存後保留關聯讓復原可接回
   const hidden = await tx.post.findUniqueOrThrow({ where: { id: postId }, select: { categories: deleted, tags: deleted } });
   await tx.post.update({
     where: { id: postId },
@@ -348,7 +349,7 @@ export const postRepositoryPrisma: PostRepository = {
       where: { resourceType_slug: { resourceType: "POST", slug } }, select: { resourceId: true },
     });
     if (!history) return false;
-    // 垃圾桶中的案例也算：匯出檔可能早於它撤回公開
+    // 含已刪除：垃圾桶中的案例也算舊案例代稱（匯出檔可能早於它撤回公開）
     return (await prisma.post.count({ where: { id: history.resourceId, type: "CASE" } })) > 0;
   },
   async countActive() {
@@ -445,21 +446,13 @@ export const postRepositoryPrisma: PostRepository = {
       return created;
     });
   },
-  async update(id, data) {
-    // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    return changingSlugs(async (tx) => {
-      await lockMediaReferencesShared(tx);
-      // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
-      await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
-      // 先鎖住文章：避免同時改名時漏記舊代稱；寫入關聯後才加鎖會互相死結
-      await lockPosts(tx, [id]);
-      await replaceTaxonomy(tx, id, data);
-      const before = await tx.post.findUnique({ where: { id }, select: { slug: true, industryId: true } });
-      await assertIndustry(tx, data, before?.industryId ?? null);
-      const updated = await tx.post.update({ where: { id }, data: toScalarUpdateData(data), select: { id: true } });
-      await recordSlugChange(tx, "POST", id, before?.slug, data.slug);
-      return updated;
+  async setFeatured(id, featured) {
+    const [post] = await prisma.post.updateManyAndReturn({
+      where: { id, deletedAt: null },
+      data: { featured },
+      select: { status: true },
     });
+    return post ? mapPostStatusFromPrisma(post.status) : null;
   },
   async updateWithVersion({ id, expectedUpdatedAt, version, update }) {
     try {
@@ -469,6 +462,8 @@ export const postRepositoryPrisma: PostRepository = {
         await lockMediaReferencesShared(tx);
         // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
         await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
+        // 先鎖住文章：避免同時建立版本快照與更新純量／分類時互相死結，也避免漏記同時改名的舊代稱。
+        await lockPosts(tx, [id]);
         const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true } });
         if (!existing) throw new PostNotFoundError();
         await assertIndustry(tx, update, existing.industryId ?? null);
@@ -498,6 +493,7 @@ export const postRepositoryPrisma: PostRepository = {
         await replaceTaxonomy(tx, id, update);
         await recordSlugChange(tx, "POST", id, existing.slug, update.slug);
 
+        // 含已刪除：剛完成 deletedAt: null 樂觀鎖更新後回讀新 updatedAt
         const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
         nextUpdatedAt = row?.updatedAt ?? null;
       });
@@ -593,7 +589,7 @@ export const postRepositoryPrisma: PostRepository = {
     if (updateResult.count === 0) return { count: 0, published: [] };
 
     const publishedRows = await prisma.post.findMany({
-      where: { id: { in: ids }, status: PostStatus.PUBLISHED },
+      where: { id: { in: ids }, status: PostStatus.PUBLISHED, deletedAt: null },
       select: { id: true },
     });
     const publishedIds = new Set(publishedRows.map((row) => row.id));

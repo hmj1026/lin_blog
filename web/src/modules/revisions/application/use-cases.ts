@@ -1,0 +1,95 @@
+import { badRequest, notFoundError } from "@/lib/errors";
+import { changedFields, toSnapshot, type RevisionResource, type Snapshot } from "../domain/revision";
+import {
+  REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, isBlankChange, type KeyedItem, type RevisionChange,
+} from "../domain/revision-labels";
+import type { ResourceAdapter, RestoreOptions, RevisionContext, RevisionDependencies } from "./ports";
+import { resourcePolicies } from "./resource-policies";
+
+type DescribeOptions = { canReadUnpublishedPosts?: boolean };
+type RestoreCapabilities = { canConfigureNewsletter?: boolean | (() => Promise<boolean>) };
+
+function describeForAudit(resource: RevisionResource, from: Snapshot, to: Snapshot): Record<string, unknown> {
+  if (resource === "user") return { fromRoleId: from.roleId, toRoleId: to.roleId };
+  if (resource === "role") return { affectedCount: (to.permissionKeys as string[]).length };
+  return {};
+}
+
+/** 舊版與目前首頁指定的文章和案例一起查詢。 */
+function referencedPostIds(contents: Snapshot[]) {
+  const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[]; caseId?: string }>);
+  return [...new Set(sections.flatMap(({ postIds = [], caseId }) => caseId ? [...postIds, caseId] : postIds))];
+}
+
+export function createRevisionsUseCases(deps: RevisionDependencies) {
+  const policies = resourcePolicies(deps.draftPermissions);
+
+  async function loadRevision(resource: RevisionResource, id: string, revisionId: number) {
+    const saved = await deps.repository.get(resource, id, revisionId);
+    if (!saved) throw notFoundError("變更紀錄不存在，可能已超過保留上限");
+    // 合併來源通常已刪除，必須先辨識合併紀錄，再檢查目前內容。
+    if (saved.kind === "MERGE") throw badRequest("合併紀錄請在垃圾桶撤銷");
+    const adapter = deps.getResource(resource);
+    const current = await adapter.current(id);
+    if (!current) throw notFoundError("項目不存在或已刪除，請先復原項目");
+    const { snapshot, ...revision } = saved;
+    return {
+      adapter, revision,
+      snapshot: toSnapshot(resource, adapter.upgrade?.(snapshot) ?? snapshot),
+      current: toSnapshot(resource, current),
+    };
+  }
+
+  async function loadNames(
+    resource: RevisionResource, { names }: ResourceAdapter, contents: Snapshot[], options: DescribeOptions,
+  ) {
+    if (!names) return new Map<string, string>();
+    const ids = resource === "homepage" ? referencedPostIds(contents) : [];
+    return names(ids, options.canReadUnpublishedPosts === true);
+  }
+
+  async function describeRevision(resource: RevisionResource, id: string, revisionId: number, options: DescribeOptions = {}) {
+    const { adapter, revision, snapshot, current } = await loadRevision(resource, id, revisionId);
+    const names = await loadNames(resource, adapter, [snapshot, current], options);
+    const changes = changedFields(resource, snapshot, current).flatMap((field): RevisionChange[] => {
+      const label = REVISION_FIELD_LABELS[field];
+      if (field === "sections" || field === "navItems") {
+        // 區塊與導覽有相同的識別鍵（about），名稱須分開查。
+        return describeKeyedItems(label, snapshot[field] as KeyedItem[], current[field] as KeyedItem[], deps.itemLabels[field], names);
+      }
+      return [{ label, revision: formatRevisionValue(field, snapshot[field], names), current: formatRevisionValue(field, current[field], names) }];
+    });
+    // 只在顯示時略過兩邊都空白的差異，還原仍寫入原始值。
+    return { ...revision, changes: changes.filter((change) => !isBlankChange(change)) };
+  }
+
+  async function restoreRevision(
+    resource: RevisionResource, id: string, revisionId: number, context: RevisionContext,
+    { canConfigureNewsletter, ...options }: RestoreOptions & RestoreCapabilities = {},
+  ) {
+    const { adapter, snapshot, current } = await loadRevision(resource, id, revisionId);
+    const fields = changedFields(resource, snapshot, current);
+    const changed = new Set<string>(fields);
+    if (deps.newsletterFields.some((field) => changed.has(field))) {
+      const allowed = typeof canConfigureNewsletter === "function" ? await canConfigureNewsletter() : canConfigureNewsletter;
+      if (!allowed) return { missingPermission: "subscribers:configure" } as const;
+    }
+
+    const restored = { ...current, ...snapshot };
+    // 不覆寫其他人剛修改的訂閱設定，只送出這次還原會改變的訂閱欄位。
+    const payload = { ...restored };
+    for (const field of deps.newsletterFields) {
+      if (!changed.has(field)) delete payload[field];
+    }
+    await adapter.update(id, payload, { ...context, kind: "RESTORE" }, options);
+    return { fields, audit: describeForAudit(resource, current, restored) };
+  }
+
+  return {
+    getResourcePolicy: (resource: RevisionResource) => policies[resource],
+    listRevisions: deps.repository.list,
+    getRevision: deps.repository.get,
+    describeRevision,
+    restoreRevision,
+  };
+}

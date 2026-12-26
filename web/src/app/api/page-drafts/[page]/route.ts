@@ -1,5 +1,5 @@
-import { handleApiError, jsonError, jsonOk, requireAnyPermission } from "@/lib/api-utils";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonError, jsonOk } from "@/lib/api-utils";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
@@ -16,47 +16,32 @@ const toMeta = ({ revision, editorName, updatedAt }: DraftRecord) => ({ revision
 const unknownPage = () => privateNoStore(jsonError("不支援的頁面", 404));
 
 /** 目前草稿的修訂號與最後編輯者。 */
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
   const { page } = await context.params;
   if (!isDraftPage(page)) return unknownPage();
-  const denied = await requireAnyPermission(PAGE_DRAFT_PERMISSIONS);
-  if (denied) return privateNoStore(denied);
-
-  try {
+  return guardedRoute(request, { any: PAGE_DRAFT_PERMISSIONS }, "admin.page_drafts.detail_failed", async () => {
     const draft = await pageDraftUseCases.get(page);
-    return privateNoStore(jsonOk(draft && toMeta(draft)));
-  } catch (error) {
-    return privateNoStore(handleApiError(error));
-  }
+    return jsonOk(draft && toMeta(draft));
+  });
 }
 
 /** 儲存草稿；修訂號不符時拒絕。 */
 export async function PUT(request: Request, context: Context) {
   const { page } = await context.params;
   if (!isDraftPage(page)) return unknownPage();
-  const denied = await requireAdminMutation(request, PAGE_DRAFT_PERMISSIONS);
-  if (denied) return denied;
-
-  try {
+  return guardedRoute(request, { any: PAGE_DRAFT_PERMISSIONS }, "admin.page_drafts.update_failed", async () => {
     const payload = await readJsonObject(request);
     const { actorId } = await revisionContext();
-    return privateNoStore(jsonOk(toMeta(await pageDraftUseCases.save(page, payload, actorId))));
-  } catch (error) {
-    return privateNoStore(handleApiError(error));
-  }
+    return jsonOk(toMeta(await pageDraftUseCases.save(page, payload, actorId)));
+  });
 }
 
 /** 捨棄草稿，無法復原。 */
 export async function DELETE(request: Request, context: Context) {
   const { page } = await context.params;
   if (!isDraftPage(page)) return unknownPage();
-  const denied = await requireAdminMutation(request, PAGE_DRAFT_PERMISSIONS);
-  if (denied) return denied;
-
-  try {
+  return guardedRoute(request, { any: PAGE_DRAFT_PERMISSIONS }, "admin.page_drafts.delete_failed", async () => {
     await pageDraftUseCases.discard(page, await readJsonObject(request));
-    return privateNoStore(jsonOk(null));
-  } catch (error) {
-    return privateNoStore(handleApiError(error));
-  }
+    return jsonOk(null);
+  });
 }
