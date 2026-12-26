@@ -419,3 +419,76 @@ Production preflight、backup、deploy、正式smoke、observation及rollback SH
 - **GIVEN**所有驗證均以`VERIFIED_SHA`及正式GHCR RepoDigest為目標
 - **WHEN**建立CI artifact或PR attachment verification manifest
 - **THEN**manifest記錄versions、lockfile hash、inventories、run URLs、digests、production bundle fingerprints、smoke、observation與rollback證據，且不提交回被驗證commit
+
+### Requirement: Cross-Platform Dependency Installability
+
+`web/package.json` 的 `dependencies` SHALL NOT 包含任何限定單一 `os`／`cpu` 的平台專屬
+套件。rollup 等以 optional platform binary 分發的套件,其平台變體 SHALL 交由套件自身的
+`optionalDependencies` 解析機制處理;若專案確有顯式宣告的必要,SHALL 置於
+`optionalDependencies` 而非 `dependencies`,使 npm 在不符平台時略過而非以
+`EBADPLATFORM` 中止。
+
+理由:`dependencies` 中的平台專屬套件會讓 `npm ci` 在不符 `os`／`cpu` 的機器上必然失敗,
+而 `npm ci` 是 RELEASE.md release candidate gate 的第一道指令。維護者被迫跳過該步驟,或
+改以 `npm install --force` 繞過——後者會重寫 `package-lock.json`,在 release branch 上
+破壞「`web/package.json` 與 `web/package-lock.json` 根 package version 一致」的發布前置條件。
+
+`package-lock.json` 的根層 `packages[""]` SHALL NOT 列入任何平台專屬套件,使 lockfile 內容
+不隨安裝機器的 `os`／`cpu` 而異。此不變式 SHALL 以「在非 CI 平台執行寫入式安裝
+(`npm install`)後 lockfile 無 diff」驗證;`npm ci` 依設計從不寫入 lockfile,SHALL NOT
+被用於驗證此項。
+
+#### Scenario: npm ci succeeds on a non-linux-x64 maintainer machine
+
+- **GIVEN** 一台 darwin-arm64 開發機
+- **WHEN** 維護者於 `web/` 執行 `npm ci`
+- **THEN** 安裝完成且結束碼為 0,不出現 `EBADPLATFORM` 或 `notsup` 錯誤
+
+#### Scenario: npm ci still succeeds on the CI runner
+
+- **GIVEN** CI 的 ubuntu-x64 runner
+- **WHEN** workflow 執行 `npm ci`
+- **THEN** 安裝完成,且後續 lint／typecheck／unit／build 步驟的行為與變更前一致
+
+#### Scenario: Lockfile does not drift across platforms
+
+- **GIVEN** 一台非 CI 平台的機器(如 darwin-arm64)與 CI 產生的 `web/package-lock.json`
+- **WHEN** 於該機器執行寫入式安裝 `npm install`
+- **THEN** `git diff web/package-lock.json` 無輸出,證明 lockfile 不含平台專屬的根層條目
+
+#### Scenario: Release candidate gate runs without documented exceptions
+
+- **WHEN** 維護者依 RELEASE.md「Release 流程」第 3 步逐行執行 release candidate gate
+- **THEN** 每一行指令皆可實際執行,發布紀錄中不需要記載「`npm ci` 因平台限制跳過」之類的例外
+
+### Requirement: Actions Quota Exhaustion Attribution and Recovery
+
+當 GitHub Actions 因帳務或用量上限而拒絕啟動 job 時,該失敗 SHALL 能被明確歸因於帳戶層級
+成因,而非誤判為程式或設定缺陷。此類失敗的特徵為 job 以零 step、極短耗時結束,且
+`conclusion` 為 `failure`;`gh run view --log-failed` 對此類失敗取不到任何內容,實際成因
+僅存在於 check-run annotation。
+
+額度耗盡導致 `docker-build.yml` 未啟動時,維運者 SHALL 在額度恢復後直接重跑該 run 完成
+發布,SHALL NOT 刪除並重建 tag——前提是 tag 指向的 commit 已包含當前的
+`docker-build.yml`(既有的 tag/workflow commit 一致性要求)。理由:tag 一經推送即為不可變
+的發布事實,而重跑既有 run 即可補齊映像,不需要、也不允許以移動或重寫 tag 的方式補救。
+
+在對應的 GHCR 映像產出前,該版本 SHALL NOT 被部署至正式環境,即使 tag 已存在於遠端。
+
+#### Scenario: Quota-blocked job is attributable to billing
+
+- **GIVEN** 一個 job 以零 step、數秒內結束且 `conclusion` 為 `failure`
+- **WHEN** 維運者查閱該 job 的 check-run annotation
+- **THEN** 取得帳務或用量上限的成因訊息,並據此排除程式缺陷的可能
+
+#### Scenario: Release resumes by rerun without retagging
+
+- **GIVEN** tag `vX.Y.Z` 已推送,但其 `docker-build.yml` run 因額度不足而未啟動
+- **WHEN** 額度恢復後維運者重跑該 run
+- **THEN** 映像正常建置並推送至 GHCR,且 tag 維持指向原本的 release commit,未被刪除或重建
+
+#### Scenario: Tag without a built image does not reach production
+
+- **GIVEN** tag `vX.Y.Z` 已存在於遠端,但對應的 GHCR 映像尚未產出
+- **WHEN** 維運者評估是否可執行正式環境部署
+- **THEN** 部署不被執行,直到該版本映像建置完成並可拉取
