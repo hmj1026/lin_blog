@@ -16,6 +16,7 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
     if (hasPostFilters) {
       const posts = await prisma.post.findMany({
         where: {
+          deletedAt: null,
           categories: params.categoryId ? { some: { id: params.categoryId } } : undefined,
           tags: params.tagId ? { some: { id: params.tagId } } : undefined,
           publishedAt: params.publishedFrom || params.publishedTo ? { gte: params.publishedFrom, lte: params.publishedTo } : undefined,
@@ -176,6 +177,7 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
 
     // posts 需先取得 topPosts 的 postId，故在平行聚合之後再查詢。
     const postIds = topPosts.map((p) => p.postId);
+    // 含已刪除：熱門排行顯示歷史文章標題
     const posts = await prisma.post.findMany({
       where: { id: { in: postIds } },
       select: { id: true, title: true },

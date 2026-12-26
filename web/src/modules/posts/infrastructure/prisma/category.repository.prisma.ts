@@ -48,6 +48,7 @@ export const categoryRepositoryPrisma: CategoryRepository = {
   },
   update(id, data, revision) {
     return saveTaxonomy("category", data.slug, (tx) => withRevision(tx, { resource: "category", id, ...revision }, () => (
+      // 含已刪除：withRevision 快照前讀取，同交易內隨即驗證 deletedAt
       tx.category.findUnique({ where: { id }, select: { slug: true, name: true, showInNav: true, navOrder: true, purpose: true } })
     ), async () => {
       const before = await tx.category.findUnique({ where: { id }, select: { slug: true, deletedAt: true } });
@@ -81,6 +82,7 @@ export const categoryRepositoryPrisma: CategoryRepository = {
     return changingSlugs(async (tx) => {
       await lockRevisions(tx, { resource: "category", id: sourceId });
       await lockItems(tx, "category", [sourceId, targetId]);
+      // 含已刪除：合併分類時連同垃圾桶文章一併搬移，避免復原後指向已合併分類
       const attached = await tx.post.findMany({ where: { categories: { some: { id: sourceId } } }, select: { id: true } });
       await lockPosts(tx, attached.map(({ id }) => id));
       const [source, target] = await Promise.all([

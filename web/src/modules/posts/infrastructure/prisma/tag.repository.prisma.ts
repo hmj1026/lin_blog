@@ -28,7 +28,7 @@ export const tagRepositoryPrisma: TagRepository = {
     return prisma.tag.count({ where: { deletedAt: null } });
   },
   async findBySlugOrName(value) {
-    return prisma.tag.findMany({ where: { OR: [{ slug: value }, { name: value }] } });
+    return prisma.tag.findMany({ where: { deletedAt: null, OR: [{ slug: value }, { name: value }] } });
   },
   create(data) {
     return saveTaxonomy("tag", data.slug, async (tx) => {
@@ -39,6 +39,7 @@ export const tagRepositoryPrisma: TagRepository = {
   },
   update(id, data, revision) {
     return saveTaxonomy("tag", data.slug, (tx) => withRevision(tx, { resource: "tag", id, ...revision }, () => (
+      // 含已刪除：withRevision 快照前讀取，同交易內隨即驗證 deletedAt
       tx.tag.findUnique({ where: { id }, select: { slug: true, name: true } })
     ), async () => {
       const before = await tx.tag.findUnique({ where: { id }, select: { slug: true, deletedAt: true } });
@@ -68,6 +69,7 @@ export const tagRepositoryPrisma: TagRepository = {
     return changingSlugs(async (tx) => {
       await lockRevisions(tx, { resource: "tag", id: sourceId });
       await lockItems(tx, "tag", [sourceId, targetId]);
+      // 含已刪除：合併標籤時連同垃圾桶文章一併搬移，避免復原後指向已合併標籤
       const attached = await tx.post.findMany({ where: { tags: { some: { id: sourceId } } }, select: { id: true } });
       await lockPosts(tx, attached.map(({ id }) => id));
       const [source, target] = await Promise.all([

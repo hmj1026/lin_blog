@@ -134,6 +134,7 @@ async function replaceTaxonomy(
 ) {
   if (!categoryIds && !tagIds) return;
   const deleted = { where: { deletedAt: { not: null } }, select: { id: true } };
+  // 含已刪除：讀出文章既有的已刪除分類／標籤，儲存後保留關聯讓復原可接回
   const hidden = await tx.post.findUniqueOrThrow({ where: { id: postId }, select: { categories: deleted, tags: deleted } });
   await tx.post.update({
     where: { id: postId },
@@ -348,7 +349,7 @@ export const postRepositoryPrisma: PostRepository = {
       where: { resourceType_slug: { resourceType: "POST", slug } }, select: { resourceId: true },
     });
     if (!history) return false;
-    // 垃圾桶中的案例也算：匯出檔可能早於它撤回公開
+    // 含已刪除：垃圾桶中的案例也算舊案例代稱（匯出檔可能早於它撤回公開）
     return (await prisma.post.count({ where: { id: history.resourceId, type: "CASE" } })) > 0;
   },
   async countActive() {
@@ -492,6 +493,7 @@ export const postRepositoryPrisma: PostRepository = {
         await replaceTaxonomy(tx, id, update);
         await recordSlugChange(tx, "POST", id, existing.slug, update.slug);
 
+        // 含已刪除：剛完成 deletedAt: null 樂觀鎖更新後回讀新 updatedAt
         const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
         nextUpdatedAt = row?.updatedAt ?? null;
       });
@@ -587,7 +589,7 @@ export const postRepositoryPrisma: PostRepository = {
     if (updateResult.count === 0) return { count: 0, published: [] };
 
     const publishedRows = await prisma.post.findMany({
-      where: { id: { in: ids }, status: PostStatus.PUBLISHED },
+      where: { id: { in: ids }, status: PostStatus.PUBLISHED, deletedAt: null },
       select: { id: true },
     });
     const publishedIds = new Set(publishedRows.map((row) => row.id));

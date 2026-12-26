@@ -62,6 +62,7 @@ export const uploadRepositoryPrisma: UploadRepository = {
   },
 
   async getById(id) {
+    // 含已刪除：後台復原與媒體詳情需讀取已刪除上傳紀錄，公開存取由呼叫端檢查 deletedAt
     const upload = await prisma.upload.findUnique({ where: { id } });
     return upload && mapUpload(upload);
   },

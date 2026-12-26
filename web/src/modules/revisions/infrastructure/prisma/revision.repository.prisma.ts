@@ -8,6 +8,7 @@ type Row = Pick<ContentRevision, "id" | "kind" | "actorId" | "createdAt">;
 /** 帳號停用後仍顯示名稱，因此不排除已刪除的使用者。 */
 async function withActors<T extends Row>(rows: T[]): Promise<Array<RevisionSummary & { row: T }>> {
   const ids = [...new Set(rows.flatMap((row) => row.actorId ?? []))];
+  // 含已刪除：變更紀錄需顯示已停用操作者的名稱
   const users = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } }) : [];
   const names = new Map(users.map((user) => [user.id, user.name || user.email]));
   return rows.map((row) => ({

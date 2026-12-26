@@ -20,6 +20,7 @@ async function read(client: Tx, page: DraftPage): Promise<DraftRecord | null> {
   const row = await client.pageDraft.findUnique({ where: { page } });
   if (!row) return null;
   const editor = row.editorId
+    // 含已刪除：草稿編輯者名稱即使帳號停用仍須顯示
     ? await client.user.findUnique({ where: { id: row.editorId }, select: { name: true, email: true } })
     : null;
   return {

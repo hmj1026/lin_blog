@@ -721,7 +721,7 @@ describe("tagRepositoryPrisma", () => {
   });
 
   describe("findBySlugOrName", () => {
-    it("searches by slug or name", async () => {
+    it("只查詢未刪除的標籤（排除 deletedAt）", async () => {
       (prisma.tag.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
         { id: "t1", slug: "design", name: "設計" },
       ]);
@@ -730,6 +730,7 @@ describe("tagRepositoryPrisma", () => {
       expect(prisma.tag.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
+            deletedAt: null,
             OR: expect.arrayContaining([
               expect.objectContaining({ slug: "design" }),
               expect.objectContaining({ name: "design" }),
