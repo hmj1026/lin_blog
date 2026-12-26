@@ -41,10 +41,7 @@ updates:
       # Tailwind CSS 4 須改寫 PostCSS 與主題設定，並重新比對全站畫面（issue #81）
       - dependency-name: tailwindcss
         update-types: ["version-update:semver-major"]
-      # eslint-config-next 16.5 依賴的 react、jsx-a11y、import 外掛尚未正式支援 ESLint 10，
-      # 本身也只支援 TypeScript 6.0 以下（issue #81）
-      - dependency-name: eslint
-        update-types: ["version-update:semver-major"]
+      # typescript-eslint 與 eslint-config-next 只支援 TypeScript 6.0 以下（issue #164）
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
       # Node 型別的主版本跟著 .nvmrc 升級
