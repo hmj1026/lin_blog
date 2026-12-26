@@ -29,6 +29,8 @@ describe("重複錯誤的 lint 規則", () => {
     ["頁面繞過讀取入口（0643857）", "src/app/(admin)/admin/x/page.tsx", "import { postsUseCases } from \"@/modules/posts\";", "@/lib/server-queries"],
     ["匯入其他模組的內部檔案", "src/modules/x/infrastructure/prisma/x.ts", "import { lock } from \"@/modules/newsletter/infrastructure/prisma/delivery-locks\";", "index.ts"],
     ["API 自行組回應格式", "src/app/api/x/route.ts", "export const GET = () => Response.json({ success: true, count: 1 });", "jsonOk"],
+    ["API 路由直接攔截 Prisma 唯一鍵錯誤碼（7b19bed）", "src/app/api/categories/route.ts", "export const isDup = (e: { code?: string }) => e.code === \"P2002\";", "infrastructure/prisma/"],
+    ["lib/server 直接攔截 Prisma 查無資料錯誤碼（7b19bed）", "src/lib/server/write-errors.ts", "export const isMissing = (e: { code?: string }) => e.code === \"P2025\";", "infrastructure/prisma/"],
     ["丟掉按鈕操作的 Promise", "src/components/admin/x-client.tsx", "export const X = () => <Button onClick={() => void save()} />;", "onClick={() => save()}"],
     ["按鈕在 hydration 前可點擊（a30e372）", "src/components/x.tsx", "export const X = () => <button type=\"button\" onClick={toggle}>選單</button>;", "PlainButton"],
     ["後台自行寫表格（1186b7d）", "src/components/admin/x-client.tsx", "export const X = () => <table className=\"min-w-full\" />;", "AdminTable"],
@@ -61,6 +63,7 @@ describe("重複錯誤的 lint 規則", () => {
     ["焦點就位後的鍵盤操作", "tests/e2e/x.spec.ts", "await page.keyboard.press(\"Tab\");"],
     ["其他路徑的字串", "src/components/x.tsx", "export const href = (id: string) => `/admin/posts/${id}`;"],
     ["後台案例管理路徑", "src/components/admin/x.tsx", "export const href = (id: string) => `/admin/cases/${id}`;"],
+    ["模組 Prisma 層轉換錯誤碼", "src/modules/posts/infrastructure/prisma/x.ts", "export const isDup = (e: { code?: string }) => e.code === \"P2002\";"],
   ])("不誤報：%s", async (_name, file, code) => {
     expect(await lint(file, code)).toEqual([]);
   });

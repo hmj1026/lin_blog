@@ -80,6 +80,11 @@ const droppedClickPromise = {
   message: "不要用 void 丟掉操作的 Promise，否則連點會重複送出：請寫成 onClick={() => save()}，讓 Button 在完成前忽略後續點擊",
 };
 const CACHED_CATCH = "快取頁不可攔截讀取錯誤，否則回退內容會被當成正常頁面保存：請讓錯誤往外拋（ADR-0008）";
+/** Prisma 錯誤碼（P2002／P2025）只應在模組 infrastructure/prisma 層轉換，不可外洩到路由或共用伺服器層。 */
+const prismaErrorCodeLeak = {
+  selector: "Literal[value=/^P20(?:02|25)$/]",
+  message: "不要在 API 路由或 lib/server 判斷 Prisma 錯誤碼：請在對應模組的 infrastructure/prisma/ 內轉成結構化結果或 ApiException（@/lib/errors）",
+};
 
 /** 同名規則會整個覆蓋前一段，因此每段都列出完整的限制。 */
 const restrict = (files, selectors, ignores = []) => ({
@@ -239,10 +244,12 @@ const config = [
       message: "不可匯入其他模組的 domain 或 infrastructure：請用該模組的 index.ts，或由該模組另外匯出一個入口；自己的檔案用相對路徑",
     },
   ]),
+  restrict(["src/lib/server/**/*.ts"], [...shared, prismaErrorCodeLeak]),
   restrict(
     ["src/app/api/**/*.ts"],
     [
       ...shared,
+      prismaErrorCodeLeak,
       {
         selector: "CallExpression[callee.object.name=/^(Next)?Response$/][callee.property.name='json']",
         message: "不要自行組回應格式，前端只認共用信封：請用 jsonOk、jsonError 或 handleApiError（@/lib/api-utils）",
