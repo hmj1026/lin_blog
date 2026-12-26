@@ -1,4 +1,4 @@
-import type { FeaturedCaseView } from "@/lib/server/featured-case";
+import type { FeaturedCaseView } from "@/lib/server/storefront";
 
 /** 首頁精選案例的文字部分，編輯風與筆記風共用；只呈現過濾後的公開資料。 */
 export function HomeCaseText({ item, titleClass }: { item: FeaturedCaseView; titleClass: string }) {

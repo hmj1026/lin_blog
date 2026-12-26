@@ -1,7 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { getEditorialHome } from "@/lib/server/editorial-home";
-import { describeFeaturedCaseProblem } from "@/lib/server/featured-case";
+import { getEditorialHome, describeFeaturedCaseProblem } from "@/lib/server/storefront";
 import { mediaUseCases } from "@/modules/media";
 import { postsUseCases } from "@/modules/posts";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";

@@ -3,8 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { useAdminEntry } from "@/hooks/use-admin-entry";
-import { getPublishedPages } from "@/lib/server/published-pages";
-import { siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { HOMEPAGE_LAYOUTS, SITE_LAYOUT_REGISTRY } from "@/modules/site-appearance/domain";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
@@ -12,14 +11,13 @@ const navigation = vi.hoisted(() => ({ pathname: "/about" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => <button>切換主題</button> }));
 vi.mock("@/hooks/use-admin-entry", () => ({ useAdminEntry: vi.fn(() => null) }));
-vi.mock("@/lib/server/published-pages", () => ({ getPublishedPages: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
-  postsQueries: {},
+  postsQueries: { listPublishedPostsPaginated: async () => ({ pagination: { total: 1 } }) },
+  sitePagesQueries: { getCollaboration: vi.fn() },
   siteAppearanceQueries: { getHomepage: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
 
-const published = { blog: true, about: true, cases: true, collaboration: true, contact: true };
 const navLabels = () => within(screen.getByRole("navigation", { name: "主要導覽" })).getAllByRole("link").map((link) => link.textContent);
 const [blog, about, cases, contact, collaboration] = DEFAULT_HOMEPAGE.navItems;
 
@@ -31,9 +29,9 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
     vi.clearAllMocks();
     navigation.pathname = "/about";
     vi.mocked(useAdminEntry).mockReturnValue(null);
-    vi.mocked(getPublishedPages).mockResolvedValue(published);
+    vi.mocked(sitePagesQueries.getCollaboration).mockResolvedValue({ published: true } as never);
     vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue(DEFAULT_HOMEPAGE);
-    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ siteName: "行銷靈感誌" } as never);
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ siteName: "行銷靈感誌", showAbout: true, showContact: true } as never);
   });
 
   it(`預設導覽為四個項目（${SITE_LAYOUT_REGISTRY[layout].label}）`, async () => {
@@ -46,7 +44,7 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
       ...DEFAULT_HOMEPAGE,
       navItems: [contact, { ...about, label: "關於 Sing" }, blog, { ...cases, enabled: false }, { ...collaboration, enabled: true }],
     });
-    vi.mocked(getPublishedPages).mockResolvedValue({ ...published, collaboration: false });
+    vi.mocked(sitePagesQueries.getCollaboration).mockResolvedValue({ published: false } as never);
     await renderHeader();
     expect(navLabels()).toEqual(["合作聯絡", "關於 Sing", "文章總覽"]);
   });
@@ -60,7 +58,7 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
   });
 
   it("讀取失敗時拋錯，不回退成預設導覽", async () => {
-    vi.mocked(getPublishedPages).mockRejectedValue(new Error("db down"));
+    vi.mocked(sitePagesQueries.getCollaboration).mockRejectedValue(new Error("db down"));
     await expect(LAYOUT_COMPONENTS[layout].Header({})).rejects.toThrow("db down");
   });
 

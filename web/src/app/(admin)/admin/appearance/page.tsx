@@ -6,11 +6,11 @@ import { ClassicCopyForm, type ClassicCopyValues } from "@/components/admin/clas
 import { NavigationSwitchesForm } from "@/components/admin/navigation-switches-form";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
-import { hideUnreadableTitles } from "@/lib/server/featured-post-titles";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { pageDraftQueries, postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { describeFeaturedCaseProblem } from "@/lib/server/featured-case";
-import { SAMPLE_TITLE_MARKER } from "@/modules/posts/client";
+import { describeFeaturedCaseProblem, hideUnreadableTitles } from "@/lib/server/storefront";
+import { isReadablePost } from "@/modules/posts";
+import { isEligibleFeaturedCase } from "@/modules/site-appearance";
 import { PAGE_DRAFT_PERMISSIONS, PAGE_PUBLISH_PERMISSION } from "@/modules/page-drafts/client";
 import { SITE_LAYOUT_REGISTRY, type Homepage } from "@/modules/site-appearance/client";
 
@@ -62,7 +62,7 @@ export default async function AdminAppearancePage() {
       publicRevision={publicRevision} canPublish={canPublish} previewLayout={layout}
       categories={categories.map(({ id, name, purpose, deletedAt }) => ({ id, name, purpose, active: !deletedAt }))}
       posts={posts}
-      cases={publicCases.filter(({ title }) => !title.includes(SAMPLE_TITLE_MARKER)).map(({ id, title }) => ({ id, title }))}
+      cases={publicCases.filter((post) => isEligibleFeaturedCase(post, isReadablePost)).map(({ id, title }) => ({ id, title }))}
       caseProblem={problem ? { id: caseId, reason: problem } : null}
       casesClosed={settings?.showCases === false} />
   );

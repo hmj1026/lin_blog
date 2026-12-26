@@ -6,3 +6,5 @@ export const siteAppearanceUseCases = createSiteAppearanceUseCases({
   repo: siteAppearanceRepositoryPrisma,
   onInvalid: (problem) => logger.error("appearance.stored_value_invalid", problem),
 });
+
+export { describeFeaturedCaseIneligibility, isEligibleFeaturedCase } from "./domain/featured-case";

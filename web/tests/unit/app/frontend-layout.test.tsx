@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import FrontendLayout from "@/app/(frontend)/layout";
-import { getActiveLayout } from "@/lib/server/active-layout";
+import { getActiveLayout } from "@/lib/server/storefront";
 
-vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: vi.fn() }));
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: vi.fn() }));
 vi.mock("@/components/layouts/classic/navbar", () => ({ Navbar: () => <header>經典頁首</header> }));
 vi.mock("@/components/layouts/classic/footer", () => ({ Footer: () => <footer>經典頁尾</footer> }));
 vi.mock("@/components/layouts/editorial/header", () => ({ EditorialHeader: () => <header>編輯風頁首</header> }));

@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { PostDetail } from "@/components/post-detail";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { canPreviewDraft } from "@/lib/server/draft-preview";
-import { getPublishedPages } from "@/lib/server/published-pages";
+import { getPublishedPages } from "@/lib/server/storefront";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { contentPath } from "@/lib/utils/url";
 

@@ -11,7 +11,7 @@ vi.mock("@/lib/server-queries", () => ({
   inquiryQueries: { unreadSummary: vi.fn(async () => ({ total: 3, latest: [] })) },
 }));
 // 首頁健康提醒另有 admin-dashboard-health.test.tsx
-vi.mock("@/lib/server/homepage-health", () => ({ getHomepageHealth: vi.fn(async () => null) }));
+vi.mock("@/lib/server/storefront", () => ({ getHomepageHealth: vi.fn(async () => null) }));
 vi.mock("@/components/admin/dashboard-charts", () => ({ DashboardCharts: () => <div /> }));
 vi.mock("@/components/admin/dashboard-work-summary", () => ({ DashboardWorkSummary: (props: unknown) => <div data-testid="work-summary" data-props={JSON.stringify(props)} /> }));
 

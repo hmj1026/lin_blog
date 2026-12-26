@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { getEditorialHome } from "@/lib/server/editorial-home";
+import { getEditorialHome } from "@/lib/server/storefront";
 import { toRenderableHomepage } from "@/modules/site-appearance/client";
 import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { pageDraftUseCases } from "@/modules/page-drafts";

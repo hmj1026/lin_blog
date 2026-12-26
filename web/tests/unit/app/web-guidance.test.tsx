@@ -32,7 +32,7 @@ vi.mock("@/lib/server-queries", () => ({
 vi.mock("@/lib/auth", () => ({ getSession: async () => ({ user: { email: "a@example.com", roleId: "1" } }) }));
 vi.mock("@/lib/rbac", () => ({ sessionHasPermission: (_: unknown, key: string) => key === "admin:access" }));
 vi.mock("@/lib/admin-navigation", () => ({ buildAdminNavigation: () => [] }));
-vi.mock("@/lib/server/active-layout", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
 vi.mock("@/components/admin/sidebar", () => ({ AdminSidebar: () => <button>側欄</button> }));
 vi.mock("@/components/layouts/classic/navbar", () => ({ Navbar: () => <button>導覽</button> }));
 vi.mock("@/components/layouts/classic/footer", () => ({ Footer: () => null }));

@@ -1,5 +1,5 @@
 import { NotebookHeaderClient } from "@/components/layouts/notebook/header-client";
-import { getHeaderNavigation } from "@/lib/server/header-navigation";
+import { getHeaderNavigation } from "@/lib/server/storefront";
 import type { Homepage } from "@/modules/site-appearance/client";
 
 /** 筆記風頁首。 */

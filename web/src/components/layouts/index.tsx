@@ -9,7 +9,7 @@ import { EditorialHome } from "@/components/layouts/editorial/home";
 import { NotebookFooter } from "@/components/layouts/notebook/footer";
 import { NotebookHeader } from "@/components/layouts/notebook/header";
 import { NotebookHome } from "@/components/layouts/notebook/home";
-import { getEditorialHome } from "@/lib/server/editorial-home";
+import { getEditorialHome } from "@/lib/server/storefront";
 import type { Homepage, SiteLayout } from "@/modules/site-appearance/client";
 
 /** homepage 只由草稿預覽傳入；使用共用首頁設定的版型須以它取代公開內容。 */
