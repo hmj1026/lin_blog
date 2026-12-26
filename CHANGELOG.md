@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.13.0 — 2026-12-26 — 依賴大版本升級與可選寄信服務
+
+升級 Tailwind CSS 4、Prisma 7、TypeScript 7 與 ESLint 10，寄信服務可選擇 Resend 或 Cloudflare。
+
+### 升級注意事項
+
+- **資料庫**：沒有新的 migration
+- **`docker-compose.yml`**：有變更，部署前先在主機更新
+- **環境變數**：新增選填的 `EMAIL_PROVIDER`、`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_EMAIL_API_TOKEN`；不設定時沿用 Resend
+- **瀏覽器**：最低需要 Safari 16.4、Chrome 111 或 Firefox 128
+- **電子報**：先前的管理者測試信結果會失效，啟用補寄前須重新寄送測試信
+- **退版**：可直接退回 v1.12.4 映像
+
+### 新增功能 (feat)
+
+- **email**: 以 `EMAIL_PROVIDER` 選擇 Resend 或 Cloudflare，電子報與合作聯絡通知共用；隱私權頁顯示實際使用的服務。使用 Cloudflare 時，結果不明的信不自動重試，改由人工核對（#232）
+
+### 測試與維運 (test/chore)
+
+- **deps**: Tailwind CSS 升級到 4，外觀維持不變（#230）
+- **deps**: Prisma 升級到 7，改用 PostgreSQL adapter 連線（#231）
+- **deps**: 型別檢查改用 TypeScript 7（#229）
+- **deps**: ESLint 升級到 10（#228）
+- **test**: 對比檢查支援 oklch 顏色（#230）
+
 ## 1.12.4 — 2026-12-26 — 核心模組整理與追蹤守門
 
 整理文章、變更紀錄、首頁與後台的核心模組，並修正訂閱頁的第三方追蹤清除與文章同時儲存的死結。
