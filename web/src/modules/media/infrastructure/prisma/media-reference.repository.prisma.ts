@@ -43,6 +43,7 @@ async function collectReferences(
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
   const [posts, settings, appearance, pages, drafts] = await Promise.all([
+    // 含已刪除：垃圾桶文章復原後仍需要原媒體引用，不可誤刪仍在引用中的媒體
     client.post.findMany({
       where: {
         OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],

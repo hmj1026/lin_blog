@@ -18,6 +18,7 @@ async function save(write: () => Promise<SaveTypeResult>): Promise<SaveTypeResul
 
 export const inquiryTypeRepositoryPrisma: InquiryTypeRepository = {
   list() {
+    // 含已刪除：後台邀約類型管理需顯示已刪除項目供復原
     return prisma.inquiryType.findMany({ select, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
   },
 
@@ -29,6 +30,7 @@ export const inquiryTypeRepositoryPrisma: InquiryTypeRepository = {
     return save(async () => {
       const { count } = await prisma.inquiryType.updateMany({ where: { id, deletedAt: null }, data });
       if (count === 0) return { status: "missing" };
+      // 含已刪除：剛完成 deletedAt: null 更新後以 id 回讀最新紀錄
       return { status: "saved", record: await prisma.inquiryType.findUniqueOrThrow({ where: { id }, select }) };
     });
   },

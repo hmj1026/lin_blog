@@ -5,10 +5,11 @@ import { describe, expect, it } from "vitest";
 import { API, PUBLIC_WRITES, ROUTE_FILES, SRC, WRITE_METHODS } from "./api-routes";
 
 /**
- * 靜態檢查：寫入方法裡有沒有呼叫同源檢查。是否確實依結果拒絕由 `api-write-behavior.test.ts` 驗證。
+ * 靜態檢查：寫入方法必須經由 `guardedRoute`（統一權限、同源、no-store 與安全錯誤信封）。
+ * 是否確實依結果拒絕由 `api-write-behavior.test.ts` 驗證。
  * `handleTaxonomyPatch` 是 categories 與 tags 共用的 PATCH，本身另有一項檢查。
  */
-const GUARDS = new Set(["requireSameOrigin", "guardedRoute", "handleTaxonomyPatch"]);
+const GUARDS = new Set(["guardedRoute", "handleTaxonomyPatch"]);
 
 const parse = (file: string, text = readFileSync(file, "utf8")) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 
@@ -41,13 +42,23 @@ const unguarded = ROUTE_FILES.flatMap((file) =>
 );
 
 describe("API 寫入端點的同源檢查", () => {
-  it("後台寫入端點使用 guardedRoute（或 requireSameOrigin）", () => {
+  it("後台寫入端點一律使用 guardedRoute（不可裸用 requireSameOrigin 繞過 no-store 與安全錯誤記錄）", () => {
     const missing = unguarded.filter((endpoint) => !(endpoint in PUBLIC_WRITES));
 
     expect(
       missing,
       "後台寫入端點請改用 guardedRoute(request, 權限, 事件, 處理函式)（src/lib/server/guarded-route.ts）；確定是公開端點才列入 PUBLIC_WRITES 並附理由",
     ).toEqual([]);
+  });
+
+  it("裸呼叫 requireSameOrigin 不算通過", () => {
+    const source = parse("route.ts", `export async function POST(request: Request) {
+      const denied = requireSameOrigin(request);
+      if (denied) return denied;
+      return Response.json({});
+    }`);
+
+    expect(callsGuard(exportsOf(source)[0]![1]!)).toBe(false);
   });
 
   it("公開清單沒有多餘項目", () => {

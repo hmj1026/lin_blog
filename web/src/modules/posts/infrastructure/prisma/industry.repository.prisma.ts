@@ -24,12 +24,14 @@ async function save(write: () => Promise<SaveIndustryResult>): Promise<SaveIndus
 
 export const industryRepositoryPrisma: IndustryRepository = {
   async list() {
+    // 含已刪除：後台產業列表需顯示已刪除項目供復原
     const rows = await prisma.industry.findMany({ select, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
     return rows.map(toRecord);
   },
 
   create(data) {
     return save(async () => {
+      // 含已刪除：取全部既有最大 sortOrder 避免排序衝突
       const last = await prisma.industry.aggregate({ _max: { sortOrder: true } });
       const row = await prisma.industry.create({ data: { ...data, sortOrder: (last._max.sortOrder ?? 0) + 10 }, select });
       return { status: "saved", record: toRecord(row) };
@@ -42,6 +44,7 @@ export const industryRepositoryPrisma: IndustryRepository = {
     ), async () => {
       const { count } = await tx.industry.updateMany({ where: { id, deletedAt: null }, data });
       if (count === 0) return { status: "missing" };
+      // 含已刪除：剛完成 deletedAt: null 更新後以 id 回讀最新紀錄
       return { status: "saved", record: toRecord(await tx.industry.findUniqueOrThrow({ where: { id }, select })) };
     })));
   },

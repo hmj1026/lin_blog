@@ -17,6 +17,7 @@ function toWhere({ now, status, typeId, deleted }: InquiryFilter): Prisma.Contac
 
 export const inquiryRepositoryPrisma: InquiryRepository = {
   async existsSubmission(submissionId) {
+    // 含已刪除：重複送出冪等檢查須涵蓋已刪除資料
     return (await prisma.contactInquiry.count({ where: { submissionId } })) > 0;
   },
 
@@ -40,6 +41,7 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
   },
 
   findById(id, now) {
+    // 含已刪除：後台單筆詳情支援檢視與復原已刪除聯絡
     return prisma.contactInquiry.findFirst({ where: { id, expiresAt: { gt: now } }, select });
   },
 

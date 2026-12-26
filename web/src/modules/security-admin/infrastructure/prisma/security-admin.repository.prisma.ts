@@ -135,6 +135,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
         skipDuplicates: true,
       });
     }
+    // 含已刪除：剛建立的新角色以 id 回讀權限清單
     const updated = await prisma.role.findUnique({ where: { id: role.id }, include: { perms: true } });
     return {
       id: updated!.id,
@@ -147,6 +148,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
 
   async updateRole(params) {
     const read = async (tx: Prisma.TransactionClient) => {
+      // 含已刪除：withRevision 快照前讀取，同交易內僅對 deletedAt: null 更新
       const role = await tx.role.findUnique({ where: { id: params.id }, select: { key: true, name: true, perms: { select: { permissionKey: true } } } });
       return role && { key: role.key, name: role.name, permissionKeys: role.perms.map((p) => p.permissionKey).sort() };
     };
@@ -161,6 +163,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
         });
       }
 
+      // 含已刪除：剛完成 deletedAt: null 角色更新後回讀權限清單
       const updated = await tx.role.findUnique({ where: { id: role.id }, include: { perms: true } });
       await bumpVersion(tx);
       return {
@@ -266,6 +269,7 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
 
   async updateUser(params) {
     const body = (tx: Prisma.TransactionClient) => withRevision(tx, { resource: "user", id: params.id, ...params.revision }, () => (
+      // 含已刪除：後台允許更新停用中帳號的資訊並記錄變更快照
       tx.user.findUnique({ where: { id: params.id }, select: { email: true, name: true, roleId: true } })
     ), async () => {
       const user = await tx.user.update({

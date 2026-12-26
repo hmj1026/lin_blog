@@ -57,8 +57,7 @@ export default function RootLayout({
     <html lang="zh-Hant" suppressHydrationWarning>
       <body className={`${sans.variable} ${display.variable} bg-base-50 antialiased`}>
         <ThemeProvider defaultTheme="system" storageKey="lin-blog-theme">
-          {children}
-          <AnalyticsLoader />
+          <AnalyticsLoader>{children}</AnalyticsLoader>
         </ThemeProvider>
       </body>
     </html>
