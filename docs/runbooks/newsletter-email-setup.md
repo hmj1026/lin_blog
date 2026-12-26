@@ -158,7 +158,27 @@ NEXT_PUBLIC_SITE_URL="https://nx.linstar.win"
 | 管理或確認連結失效 | 有效期限、是否已被新狀態取代；依畫面重新申請，不在資料庫手動改 token |
 | 根網域信箱收不到回覆 | 是否真正有 MX／收件或轉寄服務；From 網域驗證不等於建立信箱 |
 
-## 10. 未來額度與功能擴充
+## 10. 改用 Cloudflare 寄信
+
+寄信服務由 `EMAIL_PROVIDER` 決定，預設 `resend`；電子報與合作聯絡通知共用。設定精靈只支援 Resend，改用 Cloudflare 時須手動設定。
+
+**免費方案不適用：** Cloudflare 的 Workers Free 只能寄給帳號內已驗證的地址。要寄給一般讀者須使用 Workers Paid，每月含 3,000 封，超過另計。
+以[官方價格頁](https://developers.cloudflare.com/email-service/platform/pricing/)為準（2026-12-26 查閱）。
+
+1. 在 Cloudflare 的 Email Service 加入寄信網域，等待驗證完成。
+2. 建立只有 Email Sending: Edit 權限的 API token，存入密碼管理器。
+3. 在主機的 `.env` 設定 `EMAIL_PROVIDER="cloudflare"`、`CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_EMAIL_API_TOKEN`；`NEWSLETTER_FROM_EMAIL` 須屬於已驗證的網域。
+4. 重建容器後寄出管理者測試信。更換服務後，先前的測試結果不再有效，進行中的補寄批次會暫停。
+
+與 Resend 的差異：
+
+- **結果不明的信不會自動重試。** Cloudflare 沒有防止重複寄送的識別碼，逾時的信須人工核對後結案。
+- 日誌的 `providerCode` 為 `10208` 時，代表方案只允許寄給已驗證的地址。
+- 額度用完與速率限制都回 429，無法區分。
+
+隱私權頁會依設定顯示實際使用的服務。
+
+## 11. 未來額度與功能擴充
 
 小量服務信件先使用免費版。接近每日 80 封或每月 2,400 封時，可提前檢查額度並規劃升級；
 這是建議營運門檻，程式沒有自動額度告警。
@@ -166,7 +186,7 @@ NEXT_PUBLIC_SITE_URL="https://nx.linstar.win"
 數百人的單次寄送即使月總量低，也可能超過 Resend 免費版每日 100 封限制。
 屆時依總成本比較 Resend 付費版與 Amazon SES，無須先架自己的 mail server。
 
-## 11. 啟用後如何補寄先前的確認信
+## 12. 啟用後如何補寄先前的確認信
 
 此流程須先把目前分支部署到目標環境，完成 migration、maintenance、readiness 與真實測試信驗收後才能操作。
 只填入 Resend key、開啟 `showNewsletter` 或開啟寄信不會自動補寄。

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRecaptchaVerifier } from "@/lib/captcha/recaptcha";
 import { createInMemoryRateLimiter } from "@/lib/rate-limit/in-memory-rate-limiter";
-import { sendResendEmail } from "@/lib/email/resend";
+import { createResendSender } from "@/lib/email/resend";
 
 const message = { to: "owner@example.test", subject: "主旨", html: "<p>內容</p>", text: "內容" };
 
@@ -49,7 +49,7 @@ describe("共用寄信傳輸", () => {
   it("帶入寄件資料與冪等鍵；沒有回信地址時不送出 reply_to", async () => {
     const fetchImpl = vi.fn().mockResolvedValue({ ok: true });
 
-    expect(await sendResendEmail(config, message, { idempotencyKey: "key-1", fetch: fetchImpl })).toEqual({ status: "sent" });
+    expect(await createResendSender(config, config, { fetch: fetchImpl }).send(message, { idempotencyKey: "key-1" })).toEqual({ status: "sent" });
 
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe("https://api.resend.com/emails");
@@ -59,10 +59,9 @@ describe("共用寄信傳輸", () => {
 
   it("失敗以指定事件記錄固定代碼，不含收件人", async () => {
     const warn = vi.fn();
-    const result = await sendResendEmail(config, message, {
-      idempotencyKey: "key-1", fetch: vi.fn().mockResolvedValue({ ok: false, status: 500 }),
-      warn, failureEvent: "contact.email.provider_failure",
-    });
+    const result = await createResendSender(config, config, {
+      fetch: vi.fn().mockResolvedValue({ ok: false, status: 500 }), warn, failureEvent: "contact.email.provider_failure",
+    }).send(message, { idempotencyKey: "key-1" });
 
     expect(result).toEqual({ status: "unknown", code: "PROVIDER_ERROR" });
     expect(warn).toHaveBeenCalledWith("contact.email.provider_failure", { code: "HTTP_ERROR", status: 500 });

@@ -182,7 +182,7 @@ SHALL 是此開關與訂閱文案的唯一編輯位置，儲存後前台 SHALL �
 系統 SHALL 以 `showNewsletter` 控制公開收集，以預設關閉的 `newsletterEmailEnabled` 控制所有後續 Newsletter provider 呼叫。寄信關閉或設定缺漏時，合法訂閱仍 SHALL 保存為具新版延後聲明的 PENDING，不簽 token、不建立寄送工作、不呼叫 provider。有效既有 confirmation／management token SHALL 仍可使用。
 
 #### Scenario: Collection works without transport configuration
-- **GIVEN** 收集開啟，寄信關閉且 Resend、mailbox 與 token secret 未設定
+- **GIVEN** 收集開啟，寄信關閉且寄信服務、mailbox 與 token secret 未設定
 - **WHEN** 訪客通過輸入、限流與 CAPTCHA
 - **THEN** 系統保存 PENDING 延後申請，沒有 token、工作、配額或 provider 呼叫
 
@@ -223,7 +223,7 @@ SHALL 是此開關與訂閱文案的唯一編輯位置，儲存後前台 SHALL �
 - **THEN** lease 與交易鎖使至多一個呼叫開始該 attempt，且不超額預留
 
 ### Requirement: Bounded Retry And Uncertain Outcome Review
-暫時失敗 SHALL 以 5 分鐘、30 分鐘、2 小時退避，最多四次 attempt，429 同時遵守 Retry-After，401／403 暫停目前配置，期間 SHALL 只放行管理者測試，且僅在測試被 provider 接受後恢復。UNKNOWN SHALL 保守保留配額，且只在原 key、完全相同 payload、token、輪次與配置於首次 attempt 後 23 小時內重試。超窗或不安全時 SHALL 停止並要求逐筆核對；人工結案不得宣稱 provider 接受、送達或 CONFIRMED。
+暫時失敗 SHALL 以 5 分鐘、30 分鐘、2 小時退避，最多四次 attempt，429 同時遵守 Retry-After，401／403 暫停目前配置，期間 SHALL 只放行管理者測試，且僅在測試被 provider 接受後恢復。UNKNOWN SHALL 保守保留配額，且只在原 key、完全相同 payload、token、輪次與配置於首次 attempt 後 23 小時內重試；寄信服務無法以識別碼排除重複寄送時，SHALL NOT 重試 UNKNOWN。超窗或不安全時 SHALL 停止並要求逐筆核對；人工結案不得宣稱 provider 接受、送達或 CONFIRMED。
 
 #### Scenario: Unknown result retries with the original message
 - **GIVEN** provider 結果不明且所有安全條件仍有效
@@ -239,6 +239,19 @@ SHALL 是此開關與訂閱文案的唯一編輯位置，儲存後前台 SHALL �
 - **GIVEN** 結果不明已超過安全視窗或配置／token／輪次改變
 - **WHEN** background 或管理員嘗試重試
 - **THEN** 系統不建立新 key，停止自動重試並顯示需人工核對
+
+#### Scenario: Provider without idempotency never retries an unknown result
+- **GIVEN** 使用 Cloudflare 寄信，且一次呼叫逾時
+- **WHEN** 退避時間到期或管理員嘗試重試
+- **THEN** 系統不再呼叫寄信服務，工作維持 UNKNOWN 並要求人工核對
+
+### Requirement: Selectable Email Provider
+系統 SHALL 以 `EMAIL_PROVIDER` 選擇 Resend（預設）或 Cloudflare Email Sending，並由 Newsletter 與合作聯絡通知共用。所選服務設定不齊或值無效時，寄信 SHALL 視為未設定，並只回報缺少的變數名稱。更換服務 SHALL 使既有測試證據失效。隱私說明 SHALL 顯示實際選用的服務。日誌 SHALL NOT 包含收件人、信件內容、金鑰或服務商的錯誤原文。
+
+#### Scenario: Incomplete provider settings disable sending
+- **GIVEN** `EMAIL_PROVIDER` 為 cloudflare，但未設定 API token
+- **WHEN** 管理員查看寄信準備狀態
+- **THEN** 系統列出 `CLOUDFLARE_EMAIL_API_TOKEN`，且不改用其他服務寄送
 
 ### Requirement: Configuration-Bound Readiness Test
 管理者測試 SHALL 只寄至 server 設定的固定 `NEWSLETTER_TEST_EMAIL`，共用 dispatcher、速率與配額。補寄開始及恢復 SHALL 要求 `subscribers:send`、寄信開啟、設定完整，且相同配置與模板指紋在最近 24 小時內有 provider 接受證據；provider 接受不得呈現為實際收件證明。

@@ -15,7 +15,7 @@ const serviceAt = (now: Date) => createNewsletterCredentialService({ secret: "un
 
 const runtime: DeliveryRuntime = {
   testRecipient: "admin@example.test", fingerprint: "configuration", context: { siteName: "舊站", siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
-  credentialService: serviceAt(NOW), sender: { send: async () => ({ status: "sent" }) },
+  credentialService: serviceAt(NOW), sender: { idempotent: true, send: async () => ({ status: "sent" }) },
 };
 const request: SubscriptionRequest = {
   id: "request", source: "DEFERRED", noticeVersion: DEFERRED_NOTICE_VERSION, retentionDays: 180, expiresAt: at(180 * DAY), firstAcceptedAt: null, initialDeliveryId: "job",
@@ -160,5 +160,20 @@ describe("Administrator test delivery", () => {
     const retry = { ...test, attempts: 1, firstAttemptAt: at(-5 * MINUTE), siteName: first.siteName, payloadFingerprint: first.payloadFingerprint };
     expect(prepare(retry, null)).toEqual(first);
     expect(prepare(retry, null, { testRecipient: "other@example.test" })).toEqual({ kind: "cancel", code: "PAYLOAD_CHANGED" });
+  });
+});
+
+describe("結果不明的信件重試", () => {
+  const { job, subscription } = attempted();
+  const without = { sender: { ...runtime.sender, idempotent: false } };
+
+  it("服務商無法排除重複寄送時改為人工核對", () => {
+    expect(prepare({ ...job, uncertain: true }, subscription, without)).toEqual({ kind: "cancel", code: "RETRY_UNSAFE" });
+  });
+  it("服務商能排除重複寄送時以同一封信重試", () => {
+    expect(prepare({ ...job, uncertain: true }, subscription)).toMatchObject({ kind: "ready" });
+  });
+  it("確定未被接受的信件仍可重試", () => {
+    expect(prepare(job, subscription, without)).toMatchObject({ kind: "ready" });
   });
 });

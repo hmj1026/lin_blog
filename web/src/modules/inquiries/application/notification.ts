@@ -1,4 +1,4 @@
-import type { EmailMessage } from "@/lib/email/resend";
+import type { EmailMessage } from "@/lib/email/types";
 import { ApiException, badRequest, notFoundError } from "@/lib/errors";
 import { formatTaipeiDateTime } from "@/lib/format";
 import type { NotifyStatus } from "../domain/inquiry";

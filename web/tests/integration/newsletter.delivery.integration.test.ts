@@ -334,7 +334,7 @@ describe("Persistent Newsletter delivery", () => {
       hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
       getRuntime: async () => ({ fingerprint: "controlled-config", context: { siteName: "Lin Blog", siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
         credentialService: createNewsletterCredentialService({ secret: "test-secret-with-at-least-32-characters", now: () => clock }),
-        sender: { send: async (message) => { sent.push(message.html); return { status: "sent" as const }; } },
+        sender: { idempotent: true, send: async (message) => { sent.push(message.html); return { status: "sent" as const }; } },
       }),
     });
     expect((await worker.run()).accepted).toBe(1);
