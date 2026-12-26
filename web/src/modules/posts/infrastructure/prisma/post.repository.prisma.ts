@@ -10,6 +10,7 @@ import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/me
 import { loadPage } from "@/lib/pagination-utils";
 import { mapPostTypeFromPrisma, mapPostTypeToPrisma, mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
 import { changingSlugs, claimSlug, recordSlugChange } from "./slug-history";
+import { lockPosts } from "./taxonomy-merge";
 
 /** 後台的狀態篩選，與 `displayedPostStatus` 相同：已發佈但時間未到算已排程。 */
 function adminStatusWhere(status: NonNullable<AdminPostListParams["status"]>, now: Date) {
@@ -460,6 +461,8 @@ export const postRepositoryPrisma: PostRepository = {
         await lockMediaReferencesShared(tx);
         // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
         await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
+        // 先鎖住文章：避免同時建立版本快照與更新純量／分類時互相死結，也避免漏記同時改名的舊代稱。
+        await lockPosts(tx, [id]);
         const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true } });
         if (!existing) throw new PostNotFoundError();
         await assertIndustry(tx, update, existing.industryId ?? null);

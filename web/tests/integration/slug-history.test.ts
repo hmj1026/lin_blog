@@ -60,7 +60,7 @@ describe("同時操作同一篇文章", () => {
     expect(await history()).toEqual([]);
   });
 
-  it("兩個不帶版本的更新同時變更分類，不發生死結", async () => {
+  it("兩個同時變更分類的更新不發生死結", async () => {
     const categories = await Promise.all(["x", "y"].map((slug) => postsUseCases.createCategory({ slug, name: slug })));
     const { id } = await createPost("a");
     let results: Promise<PromiseSettledResult<unknown>[]> | undefined;
