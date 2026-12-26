@@ -1,4 +1,5 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { z } from "zod";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
@@ -6,7 +7,6 @@ import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { isReadablePost, isVisibleCategory, postsUseCases } from "@/modules/posts";
 import { getSession } from "@/lib/auth";
 import { privateNoStore } from "@/lib/server/private-no-store";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -40,10 +40,7 @@ export async function GET(_req: Request, context: Context) {
 }
 
 export async function PUT(request: Request, context: Context) {
-  const authError = await requireAdminMutation(request, "posts:write");
-  if (authError) return authError;
-
-  try {
+  return guardedRoute(request, "posts:write", "admin.posts.update_failed", async () => {
     const session = await getSession();
     const { id } = await context.params;
     const raw = await readJsonObject(request);
@@ -61,18 +58,13 @@ export async function PUT(request: Request, context: Context) {
     }
     if (result.affectsPublic) revalidatePublicContent("post.updated");
     return jsonOk({ id: result.id, updatedAt: result.updatedAt.toISOString() });
-  } catch (error: unknown) {
-    return handleApiError(error);
-  }
+  });
 }
 
 const featuredSchema = z.object({ featured: z.boolean() });
 
 export async function PATCH(request: Request, context: Context) {
-  const authError = await requireAdminMutation(request, "posts:write");
-  if (authError) return authError;
-
-  try {
+  return guardedRoute(request, "posts:write", "admin.posts.patch_failed", async () => {
     const { id } = await context.params;
     const raw = await readJsonObject(request);
 
@@ -90,22 +82,15 @@ export async function PATCH(request: Request, context: Context) {
     if (!result) return jsonError("文章不存在", 404);
     if (result.affectsPublic) revalidatePublicContent("post.featured");
     return jsonOk({ ok: true, featured: parsed.data.featured });
-  } catch (error: unknown) {
-    return handleApiError(error);
-  }
+  });
 }
 
 export async function DELETE(request: Request, context: Context) {
-  const authError = await requireAdminMutation(request, "posts:write");
-  if (authError) return authError;
-
-  try {
+  return guardedRoute(request, "posts:write", "admin.posts.delete_failed", async () => {
     const { id } = await context.params;
     await postsUseCases.removePost(id);
     revalidatePublicContent("post.deleted");
     await recordAuditEventSafely({ action: "post.deleted", resourceType: "post", resourceId: id, summary: {} });
     return jsonOk({ ok: true });
-  } catch (error: unknown) {
-    return handleApiError(error);
-  }
+  });
 }

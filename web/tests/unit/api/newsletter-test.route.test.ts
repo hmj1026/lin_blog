@@ -22,7 +22,7 @@ describe("Newsletter administrator test API", () => {
   beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost"); vi.mocked(requirePermission).mockResolvedValue(null); });
   afterEach(() => vi.unstubAllEnvs());
   it("allows viewing readiness without granting send permission", async () => {
-    expect((await GET()).status).toBe(200);
+    expect((await GET(new Request("http://localhost/api/admin/subscribers/test"))).status).toBe(200);
     expect(requirePermission).toHaveBeenCalledWith("subscribers:view");
     expect(newsletterQueries.getAdministrationStatus).toHaveBeenCalledTimes(1);
     expect(newsletterAdministration.getStatus).not.toHaveBeenCalled();

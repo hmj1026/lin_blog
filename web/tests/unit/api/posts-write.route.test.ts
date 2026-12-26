@@ -17,7 +17,9 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));
-vi.mock("@/lib/server/admin-mutation", () => ({ requireAdminMutation: async () => null }));
+vi.mock("@/lib/api-utils", async (original) => ({
+  ...await original<typeof import("@/lib/api-utils")>(), requirePermission: async () => null,
+}));
 vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));

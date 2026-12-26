@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { conflict } from "@/lib/errors";
 import { DuplicateTaxonomySlug, postsUseCases } from "@/modules/posts";
+import { DuplicateRoleKey } from "@/modules/security-admin";
 import { revisionResources } from "@/modules/revisions/infrastructure/resources";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteSettingsUseCases } from "@/modules/site-settings";
@@ -36,6 +37,13 @@ describe("變更紀錄的資源介接", () => {
     const update = () => adapter.update("id", { slug: "old" }, { actorId: "u1" }, {});
     await expect(update()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("網址代稱「old」已被其他項目") });
     await expect(update()).rejects.toBe(other);
+  });
+
+  it("角色代稱重複時顯示要還原的識別鍵", async () => {
+    vi.spyOn(securityAdminUseCases, "updateRole").mockRejectedValue(new DuplicateRoleKey("舊角色"));
+    await expect(revisionResources.getResource("role").update("id", { key: "OLD" }, { actorId: "u1" }, {})).rejects.toMatchObject({
+      status: 409, message: expect.stringContaining("識別鍵「OLD」"),
+    });
   });
 
   it.each([

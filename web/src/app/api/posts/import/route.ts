@@ -1,5 +1,5 @@
-import { handleApiError, jsonOk, jsonError } from "@/lib/api-utils";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk, jsonError } from "@/lib/api-utils";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revisionContext } from "@/lib/server/revision-context";
@@ -36,17 +36,14 @@ type ImportPost = {
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const denied = await requireAdminMutation(request, "posts:write");
-  if (denied) return denied;
+  return guardedRoute(request, "posts:write", "admin.posts.import_failed", async () => {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonError("匯入失敗：無效的 JSON 格式", 400);
+    }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("匯入失敗：無效的 JSON 格式", 400);
-  }
-
-  try {
     const { posts, mode = "skip" } = (body ?? {}) as {
       posts?: ImportPost[];
       mode?: "skip" | "overwrite";
@@ -81,7 +78,5 @@ export async function POST(request: Request) {
       message: `匯入完成：${results.created} 新增，${results.updated} 更新，${results.skipped} 略過`,
       ...results,
     });
-  } catch (error) {
-    return handleApiError(error);
-  }
+  });
 }

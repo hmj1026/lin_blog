@@ -11,7 +11,9 @@ import { postsUseCases } from "@/modules/posts";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { Request } from "./helpers/same-origin-request";
 
-vi.mock("@/lib/server/admin-mutation", () => ({ requireAdminMutation: vi.fn().mockResolvedValue(null) }));
+vi.mock("@/lib/api-utils", async (original) => ({
+  ...await original<typeof import("@/lib/api-utils")>(), requirePermission: async () => null,
+}));
 vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
@@ -23,10 +25,9 @@ vi.mock("@/modules/posts", () => ({
   },
 }));
 vi.mock("@/modules/security-admin", () => ({
-  securityAdminUseCases: { createRole: vi.fn(), updateRole: vi.fn(), softDeleteRole: vi.fn(), getRoleAuditState: vi.fn(), listDeletedRoles: vi.fn() },
+  securityAdminUseCases: { createRole: vi.fn(), updateRoleWithAudit: vi.fn(), softDeleteRole: vi.fn() },
 }));
 
-const prismaError = (code: string) => Object.assign(new Error(code), { code });
 const context = { params: Promise.resolve({ id: "x" }) };
 const request = (body: unknown = {}) => new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) });
 const result = async (response: Response) => ({ status: response.status, message: (await response.json()).message as string });
@@ -36,7 +37,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(postsUseCases.listAllCategories).mockResolvedValue([]);
   vi.mocked(postsUseCases.listAllTags).mockResolvedValue([]);
-  vi.mocked(securityAdminUseCases.listDeletedRoles).mockResolvedValue([]);
 });
 
 describe.each([
@@ -74,8 +74,8 @@ describe("角色的錯誤回應", () => {
   const role = { key: "USED", name: "角色", permissionKeys: [] };
 
   it("新增與更新回 409", async () => {
-    vi.mocked(securityAdminUseCases.createRole).mockRejectedValue(prismaError("P2002"));
-    vi.mocked(securityAdminUseCases.updateRole).mockRejectedValue(prismaError("P2002"));
+    vi.mocked(securityAdminUseCases.createRole).mockRejectedValue(conflict("角色代稱已被使用"));
+    vi.mocked(securityAdminUseCases.updateRoleWithAudit).mockRejectedValue(conflict("角色代稱已被使用"));
 
     for (const response of [await postRole(request(role)), await putRole(request(role), context)]) {
       expect(await result(response)).toEqual({ status: 409, message: "角色代稱已被使用" });
@@ -83,19 +83,12 @@ describe("角色的錯誤回應", () => {
   });
 
   it("修改或刪除不存在的角色回 404", async () => {
-    vi.mocked(securityAdminUseCases.updateRole).mockRejectedValue(prismaError("P2025"));
-    vi.mocked(securityAdminUseCases.softDeleteRole).mockRejectedValue(prismaError("P2025"));
+    vi.mocked(securityAdminUseCases.updateRoleWithAudit).mockRejectedValue(notFoundError("角色不存在"));
+    vi.mocked(securityAdminUseCases.softDeleteRole).mockRejectedValue(notFoundError("角色不存在"));
 
     for (const response of [await putRole(request(role), context), await deleteRole(request(), context)]) {
       expect(await result(response)).toEqual({ status: 404, message: "角色不存在" });
     }
-  });
-
-  it("占用者已刪除時指出要到已刪除的角色處理", async () => {
-    vi.mocked(securityAdminUseCases.createRole).mockRejectedValue(prismaError("P2002"));
-    vi.mocked(securityAdminUseCases.listDeletedRoles).mockResolvedValue([{ id: "r", key: "USED", name: "舊角色" }] as never);
-
-    expect((await result(await postRole(request(role)))).message).toContain("已刪除的角色「舊角色」");
   });
 });
 

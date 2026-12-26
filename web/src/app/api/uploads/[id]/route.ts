@@ -1,6 +1,6 @@
-import { handleApiError, jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk, jsonError } from "@/lib/api-utils";
 import { mediaUseCases } from "@/modules/media";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { changedFieldNames, recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { readJsonObject } from "@/lib/server/read-json";
 import { mediaMetadataSchema } from "@/lib/validations/media.schema";
@@ -17,48 +17,43 @@ export const dynamic = "force-dynamic";
  * `view=metadata` 只讀媒體資料，供選圖時確認圖片仍存在。
  */
 export async function GET(request: Request, context: RouteContext) {
-  const authError = await requirePermission("uploads:write");
-  if (authError) return authError;
-
-  const { id } = await context.params;
-  if (new URL(request.url).searchParams.get("view") === "metadata") {
-    const upload = await mediaUseCases.getUploadById(id);
-    if (!upload || upload.deletedAt) return jsonError("檔案不存在", 404);
-    return jsonOk({ upload: toUploadListItemDto(upload) });
-  }
-  const impact = await mediaUseCases.getUploadDeletionImpact(id);
-  if (!impact.ok) return jsonError("檔案不存在", 404);
-  return jsonOk(impact);
+  return guardedRoute(request, "uploads:write", "admin.uploads.detail_failed", async () => {
+    const { id } = await context.params;
+    if (new URL(request.url).searchParams.get("view") === "metadata") {
+      const upload = await mediaUseCases.getUploadById(id);
+      if (!upload || upload.deletedAt) return jsonError("檔案不存在", 404);
+      return jsonOk({ upload: toUploadListItemDto(upload) });
+    }
+    const impact = await mediaUseCases.getUploadDeletionImpact(id);
+    if (!impact.ok) return jsonError("檔案不存在", 404);
+    return jsonOk(impact);
+  });
 }
 
 /**
  * DELETE /api/uploads/[id] - 刪除檔案（軟刪除）
  */
 export async function DELETE(request: Request, context: RouteContext) {
-  const denied = await requireAdminMutation(request, "uploads:write");
-  if (denied) return denied;
+  return guardedRoute(request, "uploads:write", "admin.uploads.delete_failed", async () => {
+    const { id } = await context.params;
 
-  const { id } = await context.params;
+    const deleted = await mediaUseCases.softDeleteUpload(id);
+    if (!deleted.ok && deleted.error === "referenced") {
+      return jsonError(`檔案仍被引用：${deleted.references.map((reference) => reference.label).join("、")}`, 409);
+    }
+    if (!deleted.ok && deleted.error === "conflict") {
+      return jsonError("刪除發生並行衝突，請重試", 409);
+    }
+    if (!deleted.ok) return jsonError("檔案不存在", 404);
 
-  const deleted = await mediaUseCases.softDeleteUpload(id);
-  if (!deleted.ok && deleted.error === "referenced") {
-    return jsonError(`檔案仍被引用：${deleted.references.map((reference) => reference.label).join("、")}`, 409);
-  }
-  if (!deleted.ok && deleted.error === "conflict") {
-    return jsonError("刪除發生並行衝突，請重試", 409);
-  }
-  if (!deleted.ok) return jsonError("檔案不存在", 404);
-
-  await recordAuditEventSafely({ action: "media.deleted", resourceType: "upload", resourceId: id, summary: {} });
-  return jsonOk({ message: "檔案已刪除" });
+    await recordAuditEventSafely({ action: "media.deleted", resourceType: "upload", resourceId: id, summary: {} });
+    return jsonOk({ message: "檔案已刪除" });
+  });
 }
 
 /** PUT /api/uploads/[id] - 更新替代文字與圖片說明。 */
 export async function PUT(request: Request, context: RouteContext) {
-  const denied = await requireAdminMutation(request, "uploads:write");
-  if (denied) return denied;
-
-  try {
+  return guardedRoute(request, "uploads:write", "admin.uploads.update_failed", async () => {
     const { id } = await context.params;
     const data = mediaMetadataSchema.parse(await readJsonObject(request));
     const updated = await mediaUseCases.updateUploadMetadata(id, data);
@@ -67,17 +62,12 @@ export async function PUT(request: Request, context: RouteContext) {
       action: "media.updated", resourceType: "upload", resourceId: id, summary: { changedFields: changedFieldNames(data) },
     });
     return jsonOk({ id });
-  } catch (error) {
-    return handleApiError(error);
-  }
+  });
 }
 
 /** PATCH /api/uploads/[id] - 復原已刪除的檔案，原網址可再次開啟。 */
 export async function PATCH(request: Request, context: RouteContext) {
-  const denied = await requireAdminMutation(request, "uploads:write");
-  if (denied) return denied;
-
-  try {
+  return guardedRoute(request, "uploads:write", "admin.uploads.patch_failed", async () => {
     const { id } = await context.params;
     const restored = await mediaUseCases.restoreUpload(id);
     if (!restored.ok) {
@@ -87,7 +77,5 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     await recordAuditEventSafely({ action: "media.restored", resourceType: "upload", resourceId: id, summary: {} });
     return jsonOk({ id });
-  } catch (error) {
-    return handleApiError(error);
-  }
+  });
 }

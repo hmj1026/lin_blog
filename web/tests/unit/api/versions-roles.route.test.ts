@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET as getVersions } from "@/app/api/posts/[id]/versions/route";
 import { GET as getRoles, POST as createRole } from "@/app/api/roles/route";
-import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-utils";
+import { requirePermission, jsonOk, jsonError } from "@/lib/api-utils";
 import { postsQueries, securityAdminQueries } from "@/lib/server-queries";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toPermissionDto, toRoleDto } from "@/modules/security-admin/presentation/dto";
@@ -13,7 +13,6 @@ vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
   jsonOk: vi.fn((data) => Response.json({ success: true, data })),
   jsonError: vi.fn((msg, status) => Response.json({ success: false, message: msg }, { status })),
-  handleApiError: vi.fn((e) => Response.json({ message: (e as Error).message }, { status: 500 })),
 }));
 
 vi.mock("@/lib/server-queries", () => ({
@@ -121,7 +120,7 @@ describe("Roles API", () => {
         Response.json({ success: false }, { status: 401 })
       );
 
-      const res = await getRoles();
+      const res = await getRoles(new Request("http://localhost/api/roles"));
       expect(res.status).toBe(401);
     });
 
@@ -132,7 +131,7 @@ describe("Roles API", () => {
         permissions: [{ id: "1", name: "posts:write" }],
       });
 
-      await getRoles();
+      await getRoles(new Request("http://localhost/api/roles"));
       expect(jsonOk).toHaveBeenCalled();
       expect(toRoleDto).toHaveBeenCalled();
       expect(toPermissionDto).toHaveBeenCalled();
@@ -182,7 +181,7 @@ describe("Roles API", () => {
       });
 
       await createRole(req);
-      expect(handleApiError).toHaveBeenCalled();
+      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 });

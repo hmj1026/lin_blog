@@ -1,6 +1,6 @@
-import { handleApiError, jsonOk } from "@/lib/api-utils";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
@@ -9,10 +9,7 @@ import { siteAppearanceQueries } from "@/lib/server-queries";
 
 /** 一次儲存區塊與導覽，稽核只記錄異動的欄位名稱。 */
 export async function PUT(request: Request) {
-  const denied = await requireAdminMutation(request, "settings:manage");
-  if (denied) return denied;
-
-  try {
+  return guardedRoute(request, "settings:manage", "admin.site_appearance.homepage.update_failed", async () => {
     const payload = await readJsonObject(request);
     const before = await siteAppearanceQueries.getHomepage();
     const updated = await siteAppearanceUseCases.updateHomepage(payload, await revisionContext());
@@ -25,7 +22,5 @@ export async function PUT(request: Request) {
       action, resourceType: "site-appearance", resourceId: "default", summary: { changedFields },
     });
     return jsonOk(updated);
-  } catch (error) {
-    return handleApiError(error);
-  }
+  });
 }

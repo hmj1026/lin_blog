@@ -1,10 +1,8 @@
+import { guardedRoute } from "@/lib/server/guarded-route";
 import { z, ZodError } from "zod";
-import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { jsonError, jsonOk } from "@/lib/api-utils";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
-import { logger } from "@/lib/logger";
 import { newsletterQueries } from "@/lib/server-queries";
-import { privateNoStore } from "@/lib/server/private-no-store";
 import { newsletterBackfillPreview, NewsletterPreviewExpired } from "@/modules/newsletter";
 
 // 公開快取不受影響：補寄預覽只在後台顯示
@@ -14,29 +12,27 @@ const emptyRequest = z.object({}).strict();
 const previewId = z.string().min(1).max(100);
 
 /** 只回覆固定錯誤，不洩漏候選資料。 */
-function failure(error: unknown) {
-  if (error instanceof ZodError || error instanceof SyntaxError) return privateNoStore(jsonError("預覽範圍由伺服器產生，不能指定名單或截止時間", 400));
-  if (error instanceof NewsletterPreviewExpired) return privateNoStore(jsonError("預覽已失效，請重新產生", 409));
-  logger.error("newsletter.preview_error", { code: "PREVIEW_UNAVAILABLE" });
-  return privateNoStore(jsonError("預覽暫時無法完成，請重新嘗試", 500));
-}
+const errors = {
+  unexpectedMessage: "預覽暫時無法完成，請重新嘗試",
+  map(error: unknown) {
+    if (error instanceof ZodError || error instanceof SyntaxError) return jsonError("預覽範圍由伺服器產生，不能指定名單或截止時間", 400);
+    if (error instanceof NewsletterPreviewExpired) return jsonError("預覽已失效，請重新產生", 409);
+  },
+};
 
 /** 讀取既有快照並呈現目前 readiness；候選範圍不會擴張。 */
 export async function GET(request: Request) {
-  const denied = await requirePermission("subscribers:view");
-  if (denied) return privateNoStore(denied);
-  try { return privateNoStore(jsonOk(await newsletterQueries.getBackfillPreview(previewId.parse(new URL(request.url).searchParams.get("id"))))); }
-  catch (error) { return failure(error); }
+  return guardedRoute(request, "subscribers:view", "newsletter.preview_error", async () => {
+    return jsonOk(await newsletterQueries.getBackfillPreview(previewId.parse(new URL(request.url).searchParams.get("id"))));
+  }, errors);
 }
 
 /** 只保存預覽，不簽發憑證、不建立可執行批次。 */
 export async function POST(request: Request) {
-  const denied = await requireAdminMutation(request, "subscribers:send");
-  if (denied) return denied;
-  try {
+  return guardedRoute(request, "subscribers:send", "newsletter.preview_error", async () => {
     emptyRequest.parse(await request.json());
     const preview = await newsletterBackfillPreview.create();
     await recordAuditEventSafely({ action: "newsletter.backfill_preview_created", resourceType: "newsletter-preview", resourceId: preview.id, summary: { eligible: preview.counts.ELIGIBLE } });
-    return privateNoStore(jsonOk(preview, { status: 201 }));
-  } catch (error) { return failure(error); }
+    return jsonOk(preview, { status: 201 });
+  }, errors);
 }

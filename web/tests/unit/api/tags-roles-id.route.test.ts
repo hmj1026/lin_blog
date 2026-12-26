@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PUT as putTag, PATCH as patchTag, DELETE as deleteTag } from "@/app/api/tags/[id]/route";
 import { PUT as putRole, DELETE as deleteRole } from "@/app/api/roles/[id]/route";
-import { requirePermission, jsonOk, jsonError, handleApiError } from "@/lib/api-utils";
+import { requirePermission, jsonOk, jsonError } from "@/lib/api-utils";
 import { postsUseCases } from "@/modules/posts";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { toRoleDto } from "@/modules/security-admin/presentation/dto";
@@ -13,8 +13,7 @@ vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mock
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
   jsonOk: vi.fn((data) => Response.json({ success: true, data })),
-  jsonError: vi.fn((msg) => Response.json({ success: false, message: msg }, { status: 400 })),
-  handleApiError: vi.fn((e) => Response.json({ message: (e as Error).message }, { status: 500 })),
+  jsonError: vi.fn((msg, status) => Response.json({ success: false, message: msg }, { status })),
 }));
 
 vi.mock("@/modules/posts", () => ({
@@ -28,10 +27,8 @@ vi.mock("@/modules/posts", () => ({
 
 vi.mock("@/modules/security-admin", () => ({
   securityAdminUseCases: {
-    updateRole: vi.fn(),
+    updateRoleWithAudit: vi.fn(),
     softDeleteRole: vi.fn(),
-    listRolePermissions: vi.fn().mockResolvedValue([]),
-    getRoleAuditState: vi.fn().mockResolvedValue({ key: "ROLE", name: "Role", permissionKeys: [] }),
   },
 }));
 
@@ -98,7 +95,7 @@ describe("Tags [id] API", () => {
       const context = { params: Promise.resolve({ id: "1" }) };
 
       await putTag(req, context);
-      expect(handleApiError).toHaveBeenCalled();
+      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 
@@ -134,7 +131,7 @@ describe("Tags [id] API", () => {
       const context = { params: Promise.resolve({ id: "1" }) };
 
       await deleteTag(req, context);
-      expect(handleApiError).toHaveBeenCalled();
+      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 
@@ -206,7 +203,7 @@ describe("Roles [id] API", () => {
 
     it("should update role successfully", async () => {
       (requirePermission as any).mockResolvedValue(null);
-      (securityAdminUseCases.updateRole as any).mockResolvedValue({ id: "1", name: "Updated" });
+      (securityAdminUseCases.updateRoleWithAudit as any).mockResolvedValue({ role: { id: "1", name: "Updated" }, summary: {} });
 
       const req = new Request("http://localhost/api/roles/1", {
         method: "PUT",
@@ -221,7 +218,7 @@ describe("Roles [id] API", () => {
 
     it("should handle errors", async () => {
       (requirePermission as any).mockResolvedValue(null);
-      (securityAdminUseCases.updateRole as any).mockRejectedValue(new Error("Error"));
+      (securityAdminUseCases.updateRoleWithAudit as any).mockRejectedValue(new Error("Error"));
 
       const req = new Request("http://localhost/api/roles/1", {
         method: "PUT",
@@ -230,7 +227,7 @@ describe("Roles [id] API", () => {
       const context = { params: Promise.resolve({ id: "1" }) };
 
       await putRole(req, context);
-      expect(handleApiError).toHaveBeenCalled();
+      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 
@@ -266,7 +263,7 @@ describe("Roles [id] API", () => {
       const context = { params: Promise.resolve({ id: "1" }) };
 
       await deleteRole(req, context);
-      expect(handleApiError).toHaveBeenCalled();
+      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 });

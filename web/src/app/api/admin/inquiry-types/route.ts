@@ -1,5 +1,5 @@
 import { jsonOk } from "@/lib/api-utils";
-import { guardedRoute } from "@/lib/server/inquiry-admin";
+import { guardedRoute } from "@/lib/server/guarded-route";
 import { auditInquiryType } from "@/lib/server/inquiry-type-changes";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { readJsonObject } from "@/lib/server/read-json";
@@ -7,7 +7,7 @@ import { inquiryTypes } from "@/modules/inquiries";
 
 export const dynamic = "force-dynamic";
 
-const PERMISSION = ["settings:manage"];
+const PERMISSION = "settings:manage";
 
 export async function GET(request: Request) {
   return guardedRoute(request, PERMISSION, "admin.inquiry_types.list_failed", async () => jsonOk(await inquiryTypes.list()));

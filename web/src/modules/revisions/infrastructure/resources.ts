@@ -2,7 +2,7 @@ import { conflict } from "@/lib/errors";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
-import { securityAdminUseCases } from "@/modules/security-admin";
+import { DuplicateRoleKey, securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { HOME_SECTION_LABELS, NAV_ITEM_PATHS } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
@@ -86,9 +86,9 @@ const adapters: Record<RevisionResource, ResourceAdapter> = {
 
 function toConflict(error: unknown, payload: Snapshot) {
   const { code, meta } = (error ?? {}) as { code?: string; meta?: { target?: unknown } };
-  const duplicateSlug = error instanceof DuplicateTaxonomySlug;
-  if (!duplicateSlug && code !== "P2002") return error;
-  const field = duplicateSlug ? "slug" : (["slug", "email", "key"] as const).find(
+  const duplicate = error instanceof DuplicateTaxonomySlug ? "slug" : error instanceof DuplicateRoleKey ? "key" : undefined;
+  if (!duplicate && code !== "P2002") return error;
+  const field = duplicate ?? (["slug", "email", "key"] as const).find(
     (name) => String(meta?.target).includes(name) && name in payload,
   );
   if (!field) return conflict("還原的資料與其他項目重複，請先修改該項目再還原");

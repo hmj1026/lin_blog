@@ -302,6 +302,49 @@ describe("securityAdminRepositoryPrisma", () => {
     });
   });
 
+  describe("角色寫入的資料庫錯誤", () => {
+    const failure = (code: string, target?: string[]) =>
+      new Prisma.PrismaClientKnownRequestError("資料庫原文", { code, clientVersion: "test", meta: target && { target } });
+    const input = { key: "USED ", name: "角色", permissionKeys: [] };
+    const update = (enforceAdminFloor = false) =>
+      securityAdminRepositoryPrisma.updateRole({ ...input, id: "role-1", enforceAdminFloor, revision: { actorId: null } });
+    const writes = [
+      ["新增", () => securityAdminRepositoryPrisma.createRole(input)],
+      ["更新", () => update()],
+      ["移除管理權限的更新", () => update(true)],
+    ] as const;
+
+    it.each(writes)("%s 時代稱重複轉成 409，並分辨占用者是否已刪除", async (_name, write) => {
+      vi.mocked(prisma.role.create).mockRejectedValue(failure("P2002", ["key"]));
+      vi.mocked(prisma.role.update).mockRejectedValue(failure("P2002", ["key"]));
+
+      vi.mocked(prisma.role.findUnique).mockResolvedValue({ name: "舊角色" } as never);
+      await expect(write()).rejects.toMatchObject({
+        status: 409,
+        message: "角色代稱已被已刪除的角色「舊角色」使用，請在「已刪除的角色」復原後改掉它的代稱，或改用其他代稱",
+      });
+      expect(prisma.role.findUnique).toHaveBeenCalledWith({ where: { key: "USED", deletedAt: { not: null } }, select: { name: true } });
+
+      vi.mocked(prisma.role.findUnique).mockResolvedValue(null);
+      await expect(write()).rejects.toMatchObject({ status: 409, message: "角色代稱已被使用" });
+    });
+
+    it("更新或刪除不存在的角色轉成 404", async () => {
+      vi.mocked(prisma.user.count).mockResolvedValue(0);
+      vi.mocked(prisma.role.update).mockRejectedValue(failure("P2025"));
+      for (const write of [() => update(), () => update(true), () => securityAdminRepositoryPrisma.softDeleteRole("role-1")]) {
+        await expect(write()).rejects.toMatchObject({ status: 404, message: "角色不存在" });
+      }
+    });
+
+    it("其他資料庫錯誤原樣拋出", async () => {
+      const other = failure("P2003");
+      vi.mocked(prisma.role.create).mockRejectedValue(other);
+      vi.mocked(prisma.role.update).mockRejectedValue(other);
+      for (const [, write] of writes) await expect(write()).rejects.toBe(other);
+    });
+  });
+
   describe("getRoleAuditState", () => {
     it("回傳更新前的 key/name/權限快照", async () => {
       (prisma.role.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({

@@ -1,6 +1,6 @@
+import { guardedRoute } from "@/lib/server/guarded-route";
 import { NextRequest } from "next/server";
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-utils";
-import { requireAdminMutation } from "@/lib/server/admin-mutation";
+import { jsonError, jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -13,10 +13,7 @@ import { revalidatePublicContent } from "@/lib/server/public-cache";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
-  try {
-    const authError = await requireAdminMutation(request, "posts:write");
-    if (authError) return authError;
-
+  return guardedRoute(request, "posts:write", "admin.posts.batch_failed", async () => {
     const body = await readJsonObject(request);
     const { action, postIds } = body as {
       action: "publish" | "draft" | "delete";
@@ -71,7 +68,5 @@ export async function POST(request: NextRequest) {
       count: result.count,
       results: result.results,
     });
-  } catch (error) {
-    return handleApiError(error);
-  }
+  });
 }

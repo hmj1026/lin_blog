@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { NextRequest, Request } from "./helpers/same-origin-request";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { postsQueries } from "@/lib/server-queries";
 import { postsUseCases } from "@/modules/posts";
@@ -28,7 +28,6 @@ vi.mock("@/lib/api-utils", async (original) => ({
   ...(await original<typeof import("@/lib/api-utils")>()),
   requirePermission: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("@/lib/server/admin-mutation", () => ({ requireAdminMutation: vi.fn().mockResolvedValue(null) }));
 vi.mock("@/lib/server/audit-safe", () => ({
   recordAuditEventSafely: vi.fn().mockResolvedValue(true),
   changedFieldNames: () => [],

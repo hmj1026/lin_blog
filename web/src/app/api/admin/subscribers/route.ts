@@ -1,7 +1,6 @@
-import { jsonOk, jsonError, requirePermission } from "@/lib/api-utils";
-import { logger } from "@/lib/logger";
+import { guardedRoute } from "@/lib/server/guarded-route";
+import { jsonOk } from "@/lib/api-utils";
 import { newsletterQueries } from "@/lib/server-queries";
-import { privateNoStore } from "@/lib/server/private-no-store";
 import { DEFAULT_NEWSLETTER_SUBSCRIPTION_PAGE_SIZE, MAX_NEWSLETTER_SEARCH_LENGTH } from "@/modules/newsletter/client";
 import { NextRequest } from "next/server";
 
@@ -24,10 +23,7 @@ function parsePositiveInt(raw: string | null, fallback: number): number {
  * 未授權時不得回傳任何訂閱者資料或總筆數。
  */
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission("subscribers:view");
-  if (authError) return privateNoStore(authError);
-
-  try {
+  return guardedRoute(request, "subscribers:view", "admin.subscribers.error", async () => {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("q")?.trim().slice(0, MAX_NEWSLETTER_SEARCH_LENGTH) || undefined;
     const status = searchParams.get("status")?.trim() || undefined;
@@ -42,21 +38,14 @@ export async function GET(request: NextRequest) {
 
     // 回傳 use case 實際生效（已夾限）的 page / pageSize，而非使用者請求的原始值，
     // 避免 consumer 依請求值（例如 pageSize=9999）計算出錯誤的分頁總數。
-    return privateNoStore(
-      jsonOk({
-        items: result.items,
-        total: result.total,
-        page: result.page,
-        pageSize: result.pageSize,
-        status: result.status,
-        counts,
-        growth,
-      })
-    );
-  } catch {
-    // PII 相鄰 route：未受控例外的 message/stack 可能含連線資訊或個資，
-    // 比照 newsletter subscribe 端點只記錄泛化錯誤碼（不記錄例外內容）
-    logger.error("admin.subscribers.error", { code: "UNEXPECTED_ERROR" });
-    return privateNoStore(jsonError("系統發生錯誤，請稍後再試", 500));
-  }
+    return jsonOk({
+      items: result.items,
+      total: result.total,
+      page: result.page,
+      pageSize: result.pageSize,
+      status: result.status,
+      counts,
+      growth,
+    });
+  });
 }
