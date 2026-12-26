@@ -7,6 +7,7 @@
 @import "../components/layouts/notebook/theme.css";
 
 @import "tailwindcss" source("..");
+@import "./palette.css";
 
 /* 後台固定淺色：深色樣式不套用到 .admin-layout 內；:where 不改變前台樣式的優先順序 */
 @custom-variant dark (&:is(.dark *):where(:not(.admin-layout *)));
