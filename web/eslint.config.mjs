@@ -56,13 +56,20 @@ const ownedElsewhere = [
   { selector: "CallExpression[callee.property.name='toLocaleString'][callee.object.type='NewExpression'][callee.object.callee.name='Date']", message: LOCAL_TIME },
   { selector: "CallExpression[callee.property.name=/^(slice|split|substring)$/][callee.object.callee.property.name='toISOString']", message: LOCAL_TIME },
 ];
+/** 除了寫進日誌，任何錯誤的原文都不可往外送。 */
+const rawErrorMessage = {
+  selector:
+    "ConditionalExpression[test.operator='instanceof'][test.right.name='Error'] > MemberExpression.consequent[property.name='message']:not(CallExpression[callee.object.name='logger'] *)",
+  message:
+    "錯誤原文是瀏覽器或資料庫的英文訊息，可能含內部資訊：畫面請用 requestErrorMessage(error, \"<動作>失敗\")（@/lib/api-client）；伺服器只回傳 ApiException 的訊息（@/lib/errors），其他記錄到 logger",
+};
 /** hydration 前點擊會落空：可點擊的原生按鈕必須有停用條件，或直接使用內建閘門的元件。 */
 const ungatedButton = {
   selector: "JSXOpeningElement[name.name='button']:has(> JSXAttribute[name.name='onClick']):not(:has(> JSXAttribute[name.name='disabled']))",
   message: "React 接手前點擊會落空：請用 Button，或沒有外觀的 PlainButton（@/components/ui/button），兩者在 hydration 完成前自動停用",
 };
-const OWNERS = ["src/lib/format.ts", "src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
-const shared = [...swallowedError, ...ownedElsewhere, ungatedButton];
+const OWNERS = ["src/lib/api-client.ts", "src/lib/format.ts", "src/lib/logger.ts", "src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
+const shared = [...swallowedError, ...ownedElsewhere, rawErrorMessage, ungatedButton];
 const readsThroughFacade = {
   selector: "ImportSpecifier[imported.name=/UseCases$/]",
   message: "頁面與元件請從 @/lib/server-queries 讀取，同一請求才不會重複查詢；寫入請由 API route 呼叫 *UseCases",

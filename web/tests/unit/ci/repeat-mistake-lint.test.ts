@@ -16,6 +16,8 @@ describe("重複錯誤的 lint 規則", () => {
     ["讀取失敗只回傳預設值（3125182）", "src/lib/x.ts", "export async function f(q: () => Promise<number>) { try { return await q(); } catch { return 0; } }", "logger.error"],
     ["匯入失敗一律回報格式錯誤（3125182）", "src/app/api/x/route.ts", "export async function POST(r: Request) { try { const b = await r.json(); return save(b); } catch { return jsonError(\"無效的 JSON\", 400); } }", "handleApiError"],
     ["忽略 Promise 失敗", "src/components/x.tsx", "void send().catch(() => {});", "logger.error"],
+    ["把瀏覽器錯誤原文顯示給使用者（e322b5f）", "src/components/admin/x-client.tsx", "async function f() { try { await save(); } catch (error) { setMessage(error instanceof Error ? error.message : \"儲存失敗\"); } }", "requestErrorMessage"],
+    ["把資料庫錯誤原文回給使用者", "src/modules/x/application/use-cases.ts", "async function f() { try { await save(); } catch (error) { results.errors.push(error instanceof Error ? error.message : \"unknown\"); } }", "ApiException"],
     ["自行拼接文章連結（0795991）", "src/components/x.tsx", "export const href = (slug: string) => `/blog/${slug}`;", "postPath"],
     ["自行計算總頁數（93043a4）", "src/modules/x/application/use-cases.ts", "export const f = (total: number, pageSize: number) => Math.max(1, Math.ceil(total / pageSize));", "loadPage"],
     ["自行選擇消毒函式（3ca92af）", "src/modules/x/application/use-cases.ts", "import { sanitizePostHtml } from \"@/lib/utils/sanitize\";", "sanitizeContentByMode"],
@@ -44,6 +46,7 @@ describe("重複錯誤的 lint 規則", () => {
   it.each([
     ["記錄後回傳預設值", "src/lib/x.ts", "export async function f(q: () => Promise<number>) { try { return await q(); } catch { logger.error(\"x.load_failed\"); return 0; } }"],
     ["請求內容不是 JSON", "src/app/api/x/route.ts", "export async function POST(r: Request) { let b; try { b = await r.json(); } catch { return jsonError(\"無效的 JSON\", 400); } return save(b); }"],
+    ["錯誤原文只寫進日誌", "src/lib/x.ts", "export const f = (error: unknown) => logger.error(\"x.failed\", { message: error instanceof Error ? error.message : String(error) });"],
     ["在畫面上顯示錯誤", "src/components/x.tsx", "async function f() { try { await send(); } catch { setState(\"failed\"); } }"],
     ["API route 呼叫 use case 寫入", "src/app/api/x/route.ts", "import { postsUseCases } from \"@/modules/posts\";"],
     ["排程 API 的固定格式", "src/app/api/cron/publish-scheduled/route.ts", "export const GET = () => Response.json({ success: true });"],
