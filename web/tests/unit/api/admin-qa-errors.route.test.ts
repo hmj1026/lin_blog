@@ -20,8 +20,8 @@ vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }
 vi.mock("@/modules/media", () => ({ mediaUseCases: {} }));
 vi.mock("@/modules/posts", () => ({
   postsUseCases: {
-    createCategory: vi.fn(), updateCategory: vi.fn(), removeCategory: vi.fn(), listAllCategories: vi.fn(),
-    createTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(), listAllTags: vi.fn(),
+    createCategory: vi.fn(), updateCategory: vi.fn(), removeCategory: vi.fn(),
+    createTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(),
   },
 }));
 vi.mock("@/modules/security-admin", () => ({
@@ -35,8 +35,6 @@ const taxonomy = { slug: "used", name: "名稱" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(postsUseCases.listAllCategories).mockResolvedValue([]);
-  vi.mocked(postsUseCases.listAllTags).mockResolvedValue([]);
 });
 
 describe.each([

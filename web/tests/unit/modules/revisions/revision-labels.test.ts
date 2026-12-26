@@ -21,6 +21,8 @@ describe("變更紀錄的顯示文字", () => {
     ["links", [{ label: "全部", href: "/blog" }, { label: "更多", href: "" }], "全部（/blog）、更多（預設網址）"],
     ["categoryIds", ["c1", "gone"], "技術、已刪除的項目"],
     ["postIds", ["p1"], "文章甲"],
+    ["caseId", "p1", "文章甲"],
+    ["caseId", "gone", "已刪除的項目"],
     ["permissionKeys", ["c1", "unknown:key"], "技術、unknown:key"],
     ["roleId", "p1", "文章甲"],
     ["purpose", "HIDDEN", "隱藏"],

@@ -38,6 +38,7 @@ export function formatRevisionValue(field: string, value: unknown, names: Names 
   if (value === null || value === undefined || value === "") return EMPTY;
   if (typeof value === "boolean") return value ? "是" : "否";
   if (field === "purpose") return PURPOSES[String(value)] ?? String(value);
+  if (field === "caseId") return names.get(String(value)) ?? "已刪除的項目";
   if (!Array.isArray(value)) return names.get(String(value)) ?? String(value);
   if (value.length === 0) return EMPTY;
   if (field === "links") return value.map(({ label, href }) => `${label}（${href || "預設網址"}）`).join("、");
