@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { uploadImageBlob } from "@/lib/media/upload-image";
@@ -23,14 +22,13 @@ type Props = {
 /** 所有後台圖片欄位共用的媒體選擇器；沒有 uploads:write 時不顯示。 */
 export function MediaPicker({ label, onSelect, disabled }: Props) {
   const canUpload = useCanUpload();
-  const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   if (!canUpload) return null;
 
   return (
     <>
       <Button type="button" variant="secondary" aria-haspopup="dialog" aria-label={`從媒體庫選擇${label}`}
-        disabled={!hydrated || disabled}
+        disabled={disabled}
         onClick={(event) => {
           // Safari 點擊按鈕不會取得焦點，關閉後才有地方可以返回
           event.currentTarget.focus();

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlainButton } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
@@ -92,7 +93,7 @@ export function DashboardCharts() {
       <div className="flex items-center gap-2">
         <span className="text-sm text-base-300">時間範圍：</span>
         {[7, 14, 30].map((d) => (
-          <button
+          <PlainButton
             key={d}
             type="button"
             aria-pressed={days === d}
@@ -107,7 +108,7 @@ export function DashboardCharts() {
             }`}
           >
             {d} 天
-          </button>
+          </PlainButton>
         ))}
       </div>
 
@@ -196,7 +197,7 @@ export function DashboardCharts() {
             <h2 className="font-semibold text-primary">訪客分析</h2>
             <div className="flex gap-1 rounded-lg bg-base-100 p-1">
               {(["device", "browser", "os"] as const).map((tab) => (
-                <button
+                <PlainButton
                   key={tab}
                 type="button"
                 aria-pressed={activeTab === tab}
@@ -206,7 +207,7 @@ export function DashboardCharts() {
                   }`}
                 >
                   {tab === "device" ? "裝置" : tab === "browser" ? "瀏覽器" : "系統"}
-                </button>
+                </PlainButton>
               ))}
             </div>
           </div>

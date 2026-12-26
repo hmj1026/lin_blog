@@ -56,8 +56,13 @@ const ownedElsewhere = [
   { selector: "CallExpression[callee.property.name='toLocaleString'][callee.object.type='NewExpression'][callee.object.callee.name='Date']", message: LOCAL_TIME },
   { selector: "CallExpression[callee.property.name=/^(slice|split|substring)$/][callee.object.callee.property.name='toISOString']", message: LOCAL_TIME },
 ];
+/** hydration 前點擊會落空：可點擊的原生按鈕必須有停用條件，或直接使用內建閘門的元件。 */
+const ungatedButton = {
+  selector: "JSXOpeningElement[name.name='button']:has(> JSXAttribute[name.name='onClick']):not(:has(> JSXAttribute[name.name='disabled']))",
+  message: "React 接手前點擊會落空：請用 Button，或沒有外觀的 PlainButton（@/components/ui/button），兩者在 hydration 完成前自動停用",
+};
 const OWNERS = ["src/lib/format.ts", "src/lib/utils/url.ts", "src/lib/pagination-utils.ts", "src/lib/content-pipeline/**"];
-const shared = [...swallowedError, ...ownedElsewhere];
+const shared = [...swallowedError, ...ownedElsewhere, ungatedButton];
 const readsThroughFacade = {
   selector: "ImportSpecifier[imported.name=/UseCases$/]",
   message: "頁面與元件請從 @/lib/server-queries 讀取，同一請求才不會重複查詢；寫入請由 API route 呼叫 *UseCases",

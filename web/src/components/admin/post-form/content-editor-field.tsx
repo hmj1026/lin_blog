@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRef } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, PlainButton } from "@/components/ui/button";
 import { RawHtmlField } from "./raw-html-field";
 import { ModeSelector, type AuthoringMode } from "./mode-selector";
 
@@ -148,13 +148,13 @@ export function ContentEditorField({
             偵測到內容含有區塊結構或自訂樣式（例如 &lt;div&gt;、style=、&lt;style&gt;）；
             一般模式會不可逆地剝除區塊結構與 inline 樣式。
           </p>
-          <button
+          <PlainButton
             type="button"
             className="mt-1 font-semibold underline"
             onClick={() => onModeChange("raw")}
           >
             切換為原始 HTML 模式
-          </button>
+          </PlainButton>
         </div>
       )}
     </div>

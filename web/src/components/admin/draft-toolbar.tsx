@@ -20,7 +20,7 @@ export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: 
   const [discarding, setDiscarding] = useState(false);
   // 發布中按鈕停用而失去焦點，確認視窗關閉後交還
   const [publishButton, setPublishButton] = useState<HTMLElement | null>(null);
-  const blocked = !draft.hydrated || !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null;
+  const blocked = !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null;
 
   return (
     <div className="space-y-3">
@@ -40,7 +40,7 @@ export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: 
           {!canPublish && <p className="text-base-300">發布需由管理者執行。</p>}
         </div>
         {draft.hasDraft && (
-          <Button type="button" variant="ghost" disabled={!draft.hydrated || draft.busy !== null} onClick={() => setDiscarding(true)}>
+          <Button type="button" variant="ghost" disabled={draft.busy !== null} onClick={() => setDiscarding(true)}>
             捨棄草稿
           </Button>
         )}

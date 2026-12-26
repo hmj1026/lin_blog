@@ -7,7 +7,7 @@ import { publicAuthor } from "@/lib/frontend/site-identity";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { RevisionHistory } from "@/components/admin/revision-history";
 import { useSettingsFields } from "@/components/admin/use-settings-fields";
-import { Button } from "@/components/ui/button";
+import { Button, PlainButton } from "@/components/ui/button";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
 import type { SiteSettingRecord } from "@/modules/site-settings";
 
@@ -43,7 +43,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-line">
         {tabs.map((tab) => (
-          <button
+          <PlainButton
             key={tab.id}
             type="button"
             aria-pressed={activeTab === tab.id}
@@ -55,7 +55,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
             }`}
           >
             {tab.label}
-          </button>
+          </PlainButton>
         ))}
       </div>
 

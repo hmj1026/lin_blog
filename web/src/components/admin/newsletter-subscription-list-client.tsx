@@ -16,7 +16,6 @@ import { NEWSLETTER_STATUS_LABELS, newsletterPlacementLabel } from "@/modules/ne
 import { CsvExportButton } from "@/components/admin/csv-export-button";
 import { IRREVERSIBLE_NOTICES } from "@/components/admin/irreversible-notice";
 import { SubscriberEraseDialog } from "@/components/admin/subscriber-erase-dialog";
-import { useHydrated } from "@/hooks/use-hydrated";
 
 /** 安全名單 DTO 序列化後的形狀，日期以 ISO 字串傳入 client。 */
 type SubscriptionRow = Readonly<
@@ -80,7 +79,6 @@ export function NewsletterSubscriptionListClient({
   canErase = false,
 }: Props) {
   const router = useRouter();
-  const hydrated = useHydrated();
   const [erasing, setErasing] = useState<SubscriptionRow | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
   const queryParams = {
@@ -233,7 +231,6 @@ export function NewsletterSubscriptionListClient({
                         <Button
                           size="sm"
                           variant="danger"
-                          disabled={!hydrated}
                           aria-label={`永久刪除 ${item.email}`}
                           onClick={() => { setFeedback(null); setErasing(item); }}
                         >
