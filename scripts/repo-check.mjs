@@ -11,6 +11,7 @@ const FRAMEWORKS = { "Next.js": "next", React: "react", Prisma: "@prisma/client"
 
 const CODE_ROOTS = ["web/", "docs/", "scripts/", "nginx/", "openspec/", ".github/"];
 const WEB_ROOTS = ["src/", "tests/", "prisma/", "scripts/", "app/", "public/"];
+const SRC_ROOTS = ["lib/", "components/", "hooks/", "modules/"];
 const PATH = /^[\w@.()[\]/-]+\/[\w@.()[\]-]+\.(?:tsx?|mjs|cjs|js|jsx|json|ya?ml|sh|md|prisma|sql|css|conf)$/;
 /** 只寫檔名而沒有目錄；僅限程式檔，避免誤判產出物與設定範例。 */
 const FILE_NAME = /^[\w-]+(?:\.[\w-]+)*\.(?:tsx?|mjs)$/;
@@ -37,6 +38,7 @@ export function checkDocument(file, text, { files, manifest }) {
       if (!PATH.test(target) || LOCAL_ONLY.test(target)) continue;
       const candidates = [target, path.posix.join(path.posix.dirname(file), target)];
       if (WEB_ROOTS.some((root) => target.startsWith(root))) candidates.push(`web/${target}`);
+      else if (SRC_ROOTS.some((root) => target.startsWith(root))) candidates.push(`web/src/${target}`);
       else if (!CODE_ROOTS.some((root) => target.startsWith(root))) continue;
       if (!candidates.some((candidate) => paths.has(candidate))) report(`找不到 ${code}；請改為目前的檔案路徑，或刪除這段敘述`);
     }
