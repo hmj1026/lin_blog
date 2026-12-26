@@ -116,6 +116,8 @@ export type TransactionalEmailMessage = Readonly<{
 
 /** Newsletter application 對交易信 provider 的唯一 port。 */
 export interface TransactionalEmailSender {
+  /** 為 false 時服務商無法排除重複寄送，結果不明的信不可自動重試。 */
+  readonly idempotent: boolean;
   send(message: TransactionalEmailMessage, options: { idempotencyKey: string }): Promise<TransactionalEmailSendResult>;
 }
 

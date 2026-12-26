@@ -19,7 +19,7 @@ export type DeliveryRuntime = Readonly<{
 export type DispatchPreparation =
   | { kind: "ready"; message: TransactionalEmailMessage; credential: NewsletterCredential | null; payloadFingerprint: string; siteName: string }
   | { kind: "defer"; until: Date }
-  | { kind: "cancel"; code: "INELIGIBLE" | "REQUEST_EXPIRED" | "PAYLOAD_CHANGED" | "RETRY_WINDOW_EXPIRED" | "TOKEN_EXPIRED" };
+  | { kind: "cancel"; code: "INELIGIBLE" | "REQUEST_EXPIRED" | "PAYLOAD_CHANGED" | "RETRY_WINDOW_EXPIRED" | "RETRY_UNSAFE" | "TOKEN_EXPIRED" };
 
 /** 原子開始 provider attempt 後，才將明文訊息交還 application。 */
 export type DispatchClaim =

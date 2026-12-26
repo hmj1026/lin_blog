@@ -255,7 +255,7 @@ RECAPTCHA_ALLOWED_HOSTNAMES="nx.linstar.win"               # 必填，允許的 
 
 開啟表單後以測試資料驗證收件、處理、刪除與還原，再視需要開啟通知：
 
-- 寄信沿用 `RESEND_API_KEY`；寄件人為 `CONTACT_FROM_EMAIL`，未設定時用 `NEWSLETTER_FROM_EMAIL`。後台連結使用 `NEXT_PUBLIC_SITE_URL`。
+- 寄信服務與電子報共用，由 `EMAIL_PROVIDER` 決定（`resend` 或 `cloudflare`，[設定方式](runbooks/newsletter-email-setup.md)）；寄件人為 `CONTACT_FROM_EMAIL`，未設定時用 `NEWSLETTER_FROM_EMAIL`。後台連結使用 `NEXT_PUBLIC_SITE_URL`。
 - 管理通知信箱在「站點設定」，通知開關在「合作聯絡 → 表單設定」。
 - `docker-compose.yml` 有新增 `CONTACT_*` 環境變數，部署前先同步該檔。
 

@@ -14,6 +14,7 @@ export function prepareNewsletterDelivery(input: {
   const siteName = job.siteName ?? runtime.context.siteName;
   const retry = job.attempts > 0;
   if (retry && !isWithinDeliveryRetryWindow(job, now)) return { kind: "cancel", code: "RETRY_WINDOW_EXPIRED" };
+  if (job.uncertain && !runtime.sender.idempotent) return { kind: "cancel", code: "RETRY_UNSAFE" };
   if (job.configurationFingerprint && job.configurationFingerprint !== runtime.fingerprint) return { kind: "cancel", code: "PAYLOAD_CHANGED" };
   if (job.purpose === "test") {
     if (!runtime.testRecipient) return { kind: "cancel", code: "INELIGIBLE" };

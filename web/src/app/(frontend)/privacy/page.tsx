@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { env } from "@/env";
+import { emailProviderLabel } from "@/lib/email/provider";
 import { readPublicSettings } from "@/lib/frontend/public-settings";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
@@ -30,6 +31,7 @@ export default async function PrivacyPage() {
   } catch {
     logger.warn("newsletter.privacy_policy_unavailable", { code: "SETTINGS_UNAVAILABLE" });
   }
+  const emailProvider = emailProviderLabel();
   const privacyEmail = env.NEWSLETTER_PRIVACY_EMAIL;
   const externalAnalytics = [
     env.NEXT_PUBLIC_GA_ID ? "Google Analytics" : null,
@@ -61,7 +63,7 @@ export default async function PrivacyPage() {
             申請時先收集 Email；只有你透過寄到該信箱的連結完成 Double Opt-in 確認後，才可選填姓名。本站也保存目前狀態、申請／確認／取消時間、同意版本，以及驗證連結所需的雜湊與非秘密中繼資料，用來證明同意並避免誤寄。申請時也記下訂閱表單位置（頁尾、文章頁或首頁區塊），只用來了解讀者從哪個版位訂閱；不含網址、來源頁或 IP，也不影響寄信資格。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
-            寄信啟用後，Resend 是 Newsletter 確認信與管理信的交易 Email 處理者。目前尚未啟用或未設定寄信時，先收集 Email，日後才安排確認；未確認不會收到文章通知。{retentionDays === null ? "目前保存政策暫時無法讀取，申請前請重新整理確認表單說明。" : `延後確認的新申請目前最多保存 ${retentionDays} 天；`}一般線上申請維持 30 天。改版前的舊申請會保留到寄信功能啟用，並從啟用後起算 30 天；期間可透過聯絡方式要求刪除。每輪鎖定當時政策與絕對期限，重複提交及設定變更不延長期限；confirmation 工作首次可能被服務商接受後，另以 30 天為上限，與原期限取較早者；結果不明時以最早嘗試時間保守計算，並不代表已確認或已送達。已確認資料保存到取消為止。取消時會清除姓名，保留最少量的 Email、狀態與必要時間作為抑制紀錄，以防止誤寄。
+            寄信啟用後，{emailProvider} 是 Newsletter 確認信與管理信的交易 Email 處理者。目前尚未啟用或未設定寄信時，先收集 Email，日後才安排確認；未確認不會收到文章通知。{retentionDays === null ? "目前保存政策暫時無法讀取，申請前請重新整理確認表單說明。" : `延後確認的新申請目前最多保存 ${retentionDays} 天；`}一般線上申請維持 30 天。改版前的舊申請會保留到寄信功能啟用，並從啟用後起算 30 天；期間可透過聯絡方式要求刪除。每輪鎖定當時政策與絕對期限，重複提交及設定變更不延長期限；confirmation 工作首次可能被服務商接受後，另以 30 天為上限，與原期限取較早者；結果不明時以最早嘗試時間保守計算，並不代表已確認或已送達。已確認資料保存到取消為止。取消時會清除姓名，保留最少量的 Email、狀態與必要時間作為抑制紀錄，以防止誤寄。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
             取消訂閱不等於刪除個資。你可以透過本頁下方的聯絡方式要求永久刪除訂閱資料；管理者核對後刪除訂閱資料與相關寄送工作，原有的確認與管理連結隨即失效，且無法還原。資料庫備份中的副本依備份輪替週期清除。之後重新申請會視為新的申請，須再次確認。管理者也可能匯出訂閱者名單（Email、姓名、狀態、同意版本、訂閱表單位置與時間）供本站管理使用，匯出檔不在網站的自動清除範圍。
@@ -80,7 +82,7 @@ export default async function PrivacyPage() {
         <section className={`${SECTION_CLASS} lg:col-span-2`} aria-labelledby="contact-privacy">
           <h2 id="contact-privacy" className="font-display text-2xl text-primary">合作聯絡</h2>
           <p className="leading-7 text-base-300 dark:text-base-600">
-            透過合作聯絡表單送出時，本站收集稱呼、Email、邀約類型、內容、送出時間與同意聲明版本，只用於處理與回覆這次合作聯絡。資料由本站管理者處理，管理者可能另外記下內部備註。送出時以 Google reCAPTCHA 防止自動送出；來源 IP 只用於限制送出頻率，不寫入資料庫。若啟用新聯絡通知，寄信服務 Resend 只會收到邀約類型、收件時間與後台連結，不含你的稱呼、Email 或內容。
+            透過合作聯絡表單送出時，本站收集稱呼、Email、邀約類型、內容、送出時間與同意聲明版本，只用於處理與回覆這次合作聯絡。資料由本站管理者處理，管理者可能另外記下內部備註。送出時以 Google reCAPTCHA 防止自動送出；來源 IP 只用於限制送出頻率，不寫入資料庫。若啟用新聯絡通知，寄信服務 {emailProvider} 只會收到邀約類型、收件時間與後台連結，不含你的稱呼、Email 或內容。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
             聯絡資料收件滿 {INQUIRY_RETENTION_DAYS} 天後永久清除，封存或刪除不會延長期限。資料庫備份中的副本依備份輪替週期清除；管理者為處理邀約而匯出或以 Email 往來的內容不在自動清除範圍。想查詢、更正或刪除資料，請使用本頁下方的隱私聯絡方式。合作聯絡的同意與 Newsletter 分開，送出聯絡不會訂閱電子報。聯絡同意聲明版本：{CONTACT_CONSENT_VERSION}。

@@ -128,7 +128,7 @@ describe("Newsletter safe retries", () => {
       hashPayload: (message) => createHash("sha256").update(JSON.stringify(message)).digest("hex"),
       getRuntime: async () => ({ fingerprint: "controlled-configuration", context: { siteName: "Lin Blog", siteUrl: "https://example.test", privacyEmail: "privacy@example.test" },
         credentialService: createNewsletterCredentialService({ secret: "integration-secret-with-at-least-32-characters", now: () => NOW }),
-        sender: { send: async () => { throw new Error("Recovery must never send directly"); } },
+        sender: { idempotent: true, send: async () => { throw new Error("Recovery must never send directly"); } },
       }),
     });
     const [item] = await recovery.list();
