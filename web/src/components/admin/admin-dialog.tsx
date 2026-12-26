@@ -46,7 +46,7 @@ export function AdminDialog({
         event.preventDefault();
         if (dismissible) onClose();
       }}
-      className={`!m-auto max-h-[90dvh] w-[calc(100%-2rem)] admin-card p-0 text-primary shadow-soft ${widths[size]}`}
+      className={`m-auto! max-h-[90dvh] w-[calc(100%-2rem)] admin-card p-0 text-primary shadow-soft ${widths[size]}`}
     >
       <div className={size === "small" ? "p-6" : "flex max-h-[89dvh] flex-col"}>
         <div className={size === "small" ? "" : "flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3"}>

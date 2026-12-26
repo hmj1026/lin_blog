@@ -170,7 +170,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
     // 切換，未 unmount），固定 id 會造成同頁重複 id。目前站內無任何連結指向
     // 固定的 "#newsletter" 錨點（僅存於已註解的未來功能區塊）。
     <div id={containerId} className={containerClass}>
-      <div className="absolute inset-0 pointer-events-none bg-gradient-to-br from-orange-50/50 via-transparent to-sky-50/50 dark:from-amber-500/5 dark:via-transparent dark:to-violet-500/5" />
+      <div className="absolute inset-0 pointer-events-none bg-linear-to-br from-orange-50/50 via-transparent to-sky-50/50 dark:from-amber-500/5 dark:via-transparent dark:to-violet-500/5" />
       <div className="relative space-y-4">
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-600">Newsletter</p>
@@ -230,7 +230,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
                 aria-invalid={Boolean(fieldErrors.email)}
                 aria-describedby={fieldErrors.email ? `${emailId}-error` : undefined}
                 placeholder="你的 Email"
-                className="min-h-11 w-full rounded-lg border border-control bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-none ring-accent/30 transition focus:ring dark:bg-base-150 dark:text-primary dark:placeholder:text-base-500"
+                className="min-h-11 w-full rounded-lg border border-control bg-white px-3 py-2.5 text-base text-primary shadow-inner outline-hidden ring-accent/30 transition focus:ring-3 dark:bg-base-150 dark:text-primary dark:placeholder:text-base-500"
               />
               {fieldErrors.email && (
                 <p id={`${emailId}-error`} className="text-xs font-semibold text-rose-600 dark:text-rose-400">

@@ -57,7 +57,7 @@ export function InlineToc({ html, items: providedItems }: InlineTocProps) {
             key={item.id}
             className={`flex items-start gap-3 ${item.level === 3 ? "ml-6" : ""}`}
           >
-            <span className="flex-shrink-0 text-purple font-bold dark:text-violet-400">
+            <span className="shrink-0 text-purple font-bold dark:text-violet-400">
               {numbers[index]}
             </span>
             <span className="text-base-300 dark:text-base-500" aria-hidden="true">

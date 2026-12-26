@@ -18,7 +18,7 @@ describe("Badge", () => {
     render(<Badge variant="success">Published</Badge>);
     const badge = screen.getByText("Published");
     expect(badge).toHaveClass("bg-green-50/90");
-    expect(badge).toHaveClass("backdrop-blur-sm");
+    expect(badge).toHaveClass("backdrop-blur-xs");
   });
 
   it("applies info variant styles", () => {

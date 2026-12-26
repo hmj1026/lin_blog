@@ -21,7 +21,7 @@ const TILES = {
     sizes: "(min-width: 1024px) 176px, 112px",
   },
   grid: {
-    link: "flex items-center gap-4 md:block", cover: "aspect-[4/3] w-28 shrink-0 md:aspect-[8/5] md:w-full", text: "md:mt-4", title: "text-base md:text-lg",
+    link: "flex items-center gap-4 md:block", cover: "aspect-[4/3] w-28 shrink-0 md:aspect-[8/5] md:w-full", text: "md:mt-4", title: "text-base md:text-lg md:leading-7",
     sizes: "(min-width: 768px) 340px, 112px",
   },
 } as const;
