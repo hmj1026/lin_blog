@@ -64,6 +64,12 @@ function rateLimit(key: string, max: number) {
   return true;
 }
 
+/**
+ * E2E 的所有測試共用一個伺服器與 IP，額度會被前面的測試用完，讓後面不相干的測試逾時。
+ * 旗標只設定在 playwright.config.ts，正式建置一律忽略；限流本身由單元測試驗證。
+ */
+const rateLimitDisabled = () => process.env.NODE_ENV !== "production" && process.env.E2E_DISABLE_API_RATE_LIMIT === "1";
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
@@ -82,7 +88,7 @@ export async function proxy(req: NextRequest) {
     const fileRead = (req.method === "GET" || req.method === "HEAD") && /^\/api\/files\/[\w-]+$/.test(pathname);
     const bucket = fileRead ? "files" : `${autosave ? "autosave:" : ""}${normalizeRoutePattern(pathname)}`;
     const max = fileRead ? fileRateLimitMax : autosave ? autosaveRateLimitMax : apiRateLimitMax;
-    if (!rateLimit(`${getRateLimitSource(req.headers)}:${bucket}`, max)) {
+    if (!rateLimitDisabled() && !rateLimit(`${getRateLimitSource(req.headers)}:${bucket}`, max)) {
       return NextResponse.json(
         { success: false, message: "Too many requests" },
         { status: 429 }

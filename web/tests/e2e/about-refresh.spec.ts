@@ -45,9 +45,8 @@ async function discardDraft(page: Page) {
   await ok(await page.request.delete("/api/page-drafts/about", { data: draft, headers: SAME_ORIGIN }), "捨棄草稿");
 }
 
-/** 只替這個瀏覽器設定版型；不驗證後台入口，避免用完它的限流額度。 */
+/** 只替這個瀏覽器設定版型。 */
 async function previewLayout(page: Page, layout: SiteLayout) {
-  await page.route("**/api/session/admin-entry", (route) => route.fulfill({ json: { success: true, data: { adminUser: null } } }));
   const response = await page.request.post("/api/preview/layout", { form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0 });
   expect(response.status()).toBe(303);
 }

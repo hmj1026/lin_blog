@@ -48,7 +48,6 @@ for (const layout of SITE_LAYOUTS) {
     test("手機、平板與桌機都沒有水平捲動，且最多一個訂閱表單", async ({ page }) => {
       const preview = await openPreview(page, layout);
       for (const path of ["/", "/blog", "/search", "/privacy"]) {
-        // 每頁只載入一次再調整寬度：每次載入都會呼叫後台入口 API，次數過多會被限流
         await gotoSettled(preview, path);
         await expect(preview.getByRole("contentinfo")).toBeVisible();
         for (const width of [375, 768, 1280]) {

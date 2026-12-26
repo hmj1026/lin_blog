@@ -23,6 +23,7 @@ async function exhaust(request: (index: number) => Promise<number>) {
 describe("API 限流", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it("同一訪客超過額度後回 429", async () => {
@@ -30,6 +31,18 @@ describe("API 限流", () => {
     await exhaust(() => send("/api/posts", headers));
 
     expect(await send("/api/posts", headers)).toBe(429);
+  });
+
+  it.each([
+    ["E2E 伺服器不限流", "development", 200],
+    ["正式環境忽略 E2E 旗標", "production", 429],
+  ])("%s", async (_name, env, expected) => {
+    vi.stubEnv("NODE_ENV", env);
+    vi.stubEnv("E2E_DISABLE_API_RATE_LIMIT", "1");
+    const headers = { "x-real-ip": `e2e-${env}` };
+    await exhaust(() => send("/api/posts", headers));
+
+    expect(await send("/api/posts", headers)).toBe(expected);
   });
 
   it("每次改變自填的 X-Forwarded-For，仍算在同一個訪客", async () => {

@@ -78,9 +78,6 @@ test.afterAll(async () => {
 
 /** 只替這個瀏覽器設定版型預覽。 */
 async function preview(page: Page, layout: SiteLayout) {
-  // 本檔不驗證後台入口。管理員身分大量載入公開頁會用完入口 API 的限流額度，
-  // 讓排在後面、需要入口連結的測試逾時
-  await page.route("**/api/session/admin-entry", (route) => route.fulfill({ json: { success: true, data: { adminUser: null } } }));
   const response = await page.request.post("/api/preview/layout", {
     form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0,
   });
