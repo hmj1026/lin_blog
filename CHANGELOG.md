@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.13.1 — 2026-12-28 — 文章代稱重複的錯誤說明
+
+儲存文章時若代稱已被使用，改為說明是哪一篇文章占用，不再顯示「系統發生錯誤，請稍後再試」。
+
+### 升級注意事項
+
+- **資料庫**：沒有新的 migration
+- **環境變數**：沒有變更
+- **退版**：可直接退回 v1.13.0 映像
+
+### 修正 (fix)
+
+- **posts**: 新增、編輯與匯入文章遇到代稱重複時，指出占用的文章；占用者在垃圾桶時一併說明處理方式
+
 ## 1.13.0 — 2026-12-26 — 依賴大版本升級與可選寄信服務
 
 升級 Tailwind CSS 4、Prisma 7、TypeScript 7 與 ESLint 10，寄信服務可選擇 Resend 或 Cloudflare。
