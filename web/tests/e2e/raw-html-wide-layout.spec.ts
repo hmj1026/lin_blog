@@ -221,8 +221,9 @@ test.describe("raw-html-wide-layout", () => {
       // 「延伸閱讀」清單納入 baseline。iframe 的 async auto-resize 高度會在 ±2px 抖動，
       // 而 Playwright 對「尺寸不符」是硬性失敗（容差不適用），故以固定尺寸 clip 鎖定截圖範圍，
       // 讓高度抖動不影響影像尺寸。
-      // 高度取基準圖的 333px：更大的範圍會被視窗底部截斷，使影像尺寸隨 Header 高度改變。
+      // 高度取基準圖的 333px；先捲入視窗，範圍才不會隨 Header 與封面高度被視窗底部截斷。
       await page.evaluate(() => document.fonts.ready);
+      await iframe.scrollIntoViewIfNeeded();
       const { box } = await readBoxes({ box: iframe });
       // iframe 內容外框填滿寬版畫布（未被 280px 側欄壓縮）
       expect(box.width).toBeGreaterThanOrEqual(1871);

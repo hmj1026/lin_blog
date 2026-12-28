@@ -49,6 +49,9 @@ export type FrontendPost = {
   };
 };
 
+/** 沒有封面時的預設圖，與封面規格相同為 1:1。 */
+export const DEFAULT_COVER = "/images/default-cover.svg";
+
 /** 沒有封面時顯示的是預設圖，不套用封面的文字。 */
 export function coverAltText(post: { coverImage: string | null; coverImageAlt?: string | null }) {
   return post.coverImage ? post.coverImageAlt?.trim() ?? "" : "";
@@ -57,7 +60,7 @@ export function coverAltText(post: { coverImage: string | null; coverImageAlt?: 
 export function toFrontendPost(post: PostWithRelations, settings?: Parameters<typeof publicAuthor>[0]): FrontendPost {
   const tags = Array.from(new Set(post.tags.map((tag) => tag.name)));
   const category = post.categories.find(isVisibleCategory)?.name ?? "未分類";
-  const hero = post.coverImage ?? "/images/hero-community.svg";
+  const hero = post.coverImage ?? DEFAULT_COVER;
 
   return {
     type: post.type,

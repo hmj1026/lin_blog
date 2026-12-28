@@ -102,4 +102,11 @@ describe("筆記風首頁", () => {
     renderHome(view("about", { title: "嗨", links: [{ label: "寫信", href: "mailto:a@example.com" }] }));
     expect(screen.getByRole("link", { name: "寫信" })).toHaveAttribute("href", "mailto:a@example.com");
   });
+
+  it.each([["featured", 1], ["featured", 2], ["featured", 3], ["latest", 1], ["life", 3]] as const)("%s 的 %i 篇文章封面都是 1:1", (key, count) => {
+    const { container } = renderHome(view(key, { posts: tiles(count) }));
+    const covers = container.querySelectorAll("[data-cover]");
+    expect(covers).toHaveLength(count);
+    for (const cover of covers) expect(cover).toHaveClass("aspect-square");
+  });
 });

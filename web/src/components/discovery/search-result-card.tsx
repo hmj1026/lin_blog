@@ -1,13 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { formatTaipeiDate } from "@/lib/format";
-import { coverAltText } from "@/lib/frontend/post";
+import { coverAltText, DEFAULT_COVER } from "@/lib/frontend/post";
 import { Badge } from "@/components/ui/badge";
 import type { DiscoveryPostSummary } from "./types";
 import { contentPath } from "@/lib/utils/url";
-
-/** coverImage 為空時的預設封面（與站台其他卡片一致）。 */
-const DEFAULT_COVER = "/images/hero-community.svg";
 
 type SearchResultCardProps = {
   post: DiscoveryPostSummary;
