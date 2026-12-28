@@ -1,8 +1,8 @@
 import { UNCATEGORIZED_CATEGORY, type CategoryPurpose, type PostType } from "../../domain";
-import { PostStatus, type Prisma } from "@prisma/client";
+import { PostStatus, Prisma } from "@prisma/client";
 import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
 import { brandMentionWarning, casePublishProblems, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
-import { ApiException, CASE_INDUSTRY_CODE, badRequest } from "@/lib/errors";
+import { ApiException, CASE_INDUSTRY_CODE, badRequest, conflict } from "@/lib/errors";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
@@ -22,6 +22,22 @@ function adminStatusWhere(status: NonNullable<AdminPostListParams["status"]>, no
 // updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
 class VersionConflictError extends Error {}
 class PostNotFoundError extends Error {}
+
+/** 寫入文章；代稱重複時，等交易回滾後查出占用者，告訴編輯者是哪一篇。 */
+async function savingPost<T>(slug: string, write: (tx: Prisma.TransactionClient) => Promise<T>, id?: string): Promise<T> {
+  try {
+    return await changingSlugs(write);
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+    // 含已刪除：垃圾桶中的文章仍占用代稱
+    const occupant = await prisma.post.findUnique({ where: { slug }, select: { id: true, title: true, deletedAt: true } });
+    // 沒有其他文章占用，代表衝突不在代稱
+    if (!occupant || occupant.id === id) throw error;
+    throw conflict(occupant.deletedAt
+      ? `代稱已被使用：垃圾桶中的文章「${occupant.title}」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱`
+      : `代稱已被使用：文章「${occupant.title}」占用此代稱，請改用其他代稱`);
+  }
+}
 
 /** 省略的案例欄位為 undefined，Prisma 不會變動它。 */
 function caseColumns({ industryId, metrics, brandName, brandPublic }: CaseWriteData) {
@@ -411,7 +427,7 @@ export const postRepositoryPrisma: PostRepository = {
   },
   async create(data) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-    return changingSlugs(async (tx) => {
+    return savingPost(data.slug, async (tx) => {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
@@ -457,7 +473,7 @@ export const postRepositoryPrisma: PostRepository = {
   async updateWithVersion({ id, expectedUpdatedAt, version, update }) {
     try {
       let nextUpdatedAt: Date | null = null;
-      await changingSlugs(async (tx) => {
+      await savingPost(update.slug, async (tx) => {
         // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
         await lockMediaReferencesShared(tx);
         // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
@@ -496,7 +512,7 @@ export const postRepositoryPrisma: PostRepository = {
         // 含已刪除：剛完成 deletedAt: null 樂觀鎖更新後回讀新 updatedAt
         const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
         nextUpdatedAt = row?.updatedAt ?? null;
-      });
+      }, id);
       return { ok: true as const, id, updatedAt: nextUpdatedAt ?? new Date() };
     } catch (error) {
       if (error instanceof VersionConflictError) return { ok: false as const, reason: "conflict" as const };

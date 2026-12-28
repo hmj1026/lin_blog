@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 
@@ -337,6 +338,41 @@ describe("postRepositoryPrisma", () => {
       expect(raw.mock.invocationCallOrder[0]).toBeLessThan(
         (prisma.post.create as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
       );
+    });
+  });
+
+  describe("代稱重複", () => {
+    const content = { slug: "used", title: "t", status: "DRAFT" as const, content: "c", excerpt: "e" };
+    const writes = [
+      ["新增", () => postRepositoryPrisma.create(content)],
+      ["更新", () => postRepositoryPrisma.updateWithVersion({ id: "p1", expectedUpdatedAt: new Date(), version: content, update: content })],
+    ] as const;
+    const duplicate = new Prisma.PrismaClientKnownRequestError("資料庫原文", { code: "P2002", clientVersion: "test" });
+
+    it.each(writes)("%s時指出占用代稱的文章", async (_label, write) => {
+      vi.mocked(prisma.$transaction).mockRejectedValueOnce(duplicate);
+      vi.mocked(prisma.post.findUnique).mockResolvedValueOnce({ id: "p2", title: "舊文章", deletedAt: null } as never);
+      await expect(write()).rejects.toMatchObject({ status: 409, message: "代稱已被使用：文章「舊文章」占用此代稱，請改用其他代稱" });
+    });
+
+    it.each(writes)("%s時說明占用者在垃圾桶", async (_label, write) => {
+      vi.mocked(prisma.$transaction).mockRejectedValueOnce(duplicate);
+      vi.mocked(prisma.post.findUnique).mockResolvedValueOnce({ id: "p2", title: "舊文章", deletedAt: new Date() } as never);
+      await expect(write()).rejects.toMatchObject({
+        status: 409, message: "代稱已被使用：垃圾桶中的文章「舊文章」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱",
+      });
+    });
+
+    it.each(writes)("%s時的其他唯一鍵衝突照原樣拋出", async (_label, write) => {
+      vi.mocked(prisma.$transaction).mockRejectedValueOnce(duplicate);
+      vi.mocked(prisma.post.findUnique).mockResolvedValueOnce(null);
+      await expect(write()).rejects.toBe(duplicate);
+    });
+
+    it("更新時占用者是文章本身，代表衝突不在代稱", async () => {
+      vi.mocked(prisma.$transaction).mockRejectedValueOnce(duplicate);
+      vi.mocked(prisma.post.findUnique).mockResolvedValueOnce({ id: "p1", title: "自己", deletedAt: null } as never);
+      await expect(writes[1][1]()).rejects.toBe(duplicate);
     });
   });
 
