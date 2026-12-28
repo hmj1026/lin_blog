@@ -1,6 +1,8 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { SAME_ORIGIN } from "./helpers/auth";
 import { pressWhenHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 後台所有頁面；新增頁面時一併加入，讓共用外觀與手機版檢查涵蓋它。 */
@@ -28,7 +30,8 @@ const ADMIN_PAGES = [
   "/admin/roles",
   "/admin/audit",
 ];
-const WIDTHS = [375, 768, 1280];
+/** 小手機、一般手機、iPad 直向、iPad 橫向與桌機。 */
+const WIDTHS = [360, 390, 768, 1024, 1280];
 
 /** 設定 ADMIN_SCREENSHOT_DIR 時另存整頁截圖，供改版前後比對。 */
 async function capture(page: Page, name: string) {
@@ -48,6 +51,61 @@ for (const path of ADMIN_PAGES) {
       await capture(page, `${path.slice(1).replaceAll("/", "-")}-${width}`);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect.soft(overflow, `${width}px 超出畫面`).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+for (const [type, list] of [["ARTICLE", "posts"], ["CASE", "cases"]] as const) {
+  test(`編輯既有${type === "CASE" ? "案例" : "文章"}時，各種寬度都不超出畫面`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const slug = `editor-width-${type.toLowerCase()}-${Date.now()}`;
+    const created = await page.request.post("/api/posts", {
+      headers: SAME_ORIGIN,
+      data: { type, slug, title: "編輯頁寬度檢查".repeat(4), excerpt: "摘要".repeat(30), content: "<p>內文</p>", status: "DRAFT", allowRawHtml: false },
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    const { id } = (await created.json()).data;
+    try {
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoSettled(page, `/admin/${list}/${id}`);
+        await expect(page.locator(".tiptap.ProseMirror").first()).toBeVisible();
+        await capture(page, `admin-${list}-edit-${width}`);
+        expect.soft(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
+      }
+    } finally {
+      await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+    }
+  });
+}
+
+for (const [path, field] of [["/admin/appearance", "主視覺標題"], ["/admin/about", "標題"]] as const) {
+  test(`${path} 在 iPad 橫向並排預覽，較窄時以按鈕切換`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await gotoSettled(page, path);
+    const input = page.getByLabel(field, { exact: true });
+    const preview = page.getByRole("region", { name: "預覽", exact: true });
+    const switcher = page.getByRole("group", { name: "編輯或預覽" });
+    await expect(input).toBeEnabled();
+    await expect(switcher).toBeHidden();
+    const { left, right } = await readBoxes({ left: input, right: preview });
+    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+    // 與編輯區同一列，不排在整份表單下方
+    expect(right.y).toBeLessThanOrEqual(left.y);
+
+    for (const width of [390, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(preview).toBeHidden();
+      await switcher.getByRole("button", { name: "預覽" }).click();
+      await expect(preview).toBeInViewport();
+      await expect(input).toBeHidden();
+      expect(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
+      await capture(page, `${path.slice(1).replaceAll("/", "-")}-preview-${width}`);
+      await switcher.getByRole("button", { name: "編輯" }).click();
+      await expect(input).toBeVisible();
     }
   });
 }

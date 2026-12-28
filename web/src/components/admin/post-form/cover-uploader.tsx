@@ -14,7 +14,7 @@ import { useCanUpload } from "../upload-permission";
 const COVER_SIZE = 1040;
 
 type CoverUploaderProps = {
-  /** 文章封面與首頁專用封面為 1:1：顯示建議尺寸，裁切預設正方形。 */
+  /** 文章封面與首頁圖片為 1:1：顯示建議尺寸，裁切預設正方形。 */
   square?: boolean;
   imageLabel?: string;
   coverImage: string;

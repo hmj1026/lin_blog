@@ -105,7 +105,7 @@ function Hero({ section }: { section: HomeSectionView }) {
         {image && (
           <div className="relative order-first mx-auto w-full max-w-sm px-3 pt-3 md:order-none">
             <div className="notebook-photo notebook-tape">
-              <div className="relative aspect-[4/3]">
+              <div className="relative aspect-square">
                 <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 400px, 90vw" className="object-cover" preload />
               </div>
             </div>
@@ -196,9 +196,9 @@ function About({ section }: { section: HomeSectionView }) {
     <section aria-label={title || HOME_SECTION_LABELS.about} className={`border-t border-line bg-base-100 ${PADDING}`}>
       <div className={`grid items-center gap-7 ${image ? "md:grid-cols-[34%_1fr]" : ""}`}>
         {image && (
-          <div className="px-2 pt-3">
+          <div className="mx-auto w-full max-w-sm px-2 pt-3">
             <div className="notebook-photo notebook-tape -rotate-3">
-              <div className="relative aspect-[4/3]">
+              <div className="relative aspect-square">
                 <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 340px, 90vw" className="object-cover" />
               </div>
             </div>
@@ -253,8 +253,8 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
       <Stickered text={section.sticker}>
         <Link href={item.href as never} className={`${CARD} items-center gap-5 bg-[var(--notebook-mint)] p-5 ${item.image ? "grid md:grid-cols-2" : ""} ${section.sticker && !item.image ? "pt-14" : ""}`}>
           {item.image && (
-            <div data-cover className="relative aspect-[4/3] overflow-hidden">
-              <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-cover" />
+            <div data-cover className="relative mx-auto aspect-square w-full max-w-md overflow-hidden">
+              <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 448px, 100vw" className="object-cover" />
             </div>
           )}
           <HomeCaseText item={item} titleClass="notebook-serif text-xl lg:text-2xl" />
