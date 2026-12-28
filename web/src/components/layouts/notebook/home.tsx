@@ -128,7 +128,7 @@ function Featured({ section }: { section: HomeSectionView }) {
         <Stickered text={section.sticker}>
           <Link href={first.href as never} className={`${CARD} h-full bg-[var(--notebook-mint)] ${single ? "grid items-center md:grid-cols-2" : `flex flex-col ${first.image ? "" : "justify-end"}`}`}>
             {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 680px, 100vw" className="w-full" />}
-            <CardText post={first} className={`p-5 ${section.sticker && !first.image ? "pt-14" : ""}`} titleClass="text-xl lg:text-2xl" />
+            <CardText post={first} className={`p-5 ${first.image ? "my-auto" : ""} ${section.sticker && !first.image ? "pt-14" : ""}`} titleClass="text-xl lg:text-2xl" />
           </Link>
         </Stickered>
         {rest.length > 0 && (

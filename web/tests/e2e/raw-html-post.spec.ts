@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import {
   observeStableScrollWindow,
@@ -33,6 +33,12 @@ const RAW_CONTENT = `<style>
 <h2>第二章</h2>
 <p id="tail">第二章內容結尾。</p>
 <script>window.__xss_executed = true; alert('xss');</script>`;
+
+/** 完全在視窗外的 iframe 會被瀏覽器暫停繪製，其中的元素等不到「穩定」；操作前先捲到 iframe。 */
+async function showContentFrame(page: Page) {
+  await page.locator("iframe[title='post-content']").scrollIntoViewIfNeeded();
+  await waitForCurrentScrollToSettle(page);
+}
 
 // 這些測試共用同一篇文章（beforeAll 建立），以序列模式在單一 worker 執行，
 // 避免多 worker 各自建立文章造成 slug 唯一鍵衝突。
@@ -132,6 +138,7 @@ test.describe("raw-html-post", () => {
 
   test("8.4b iframe 內連結點擊由父頁面代為導覽", async ({ page }) => {
     await gotoSettled(page, `/blog/${slug}`);
+    await showContentFrame(page);
     const frame = page.frameLocator("iframe[title='post-content']");
     await frame.locator("#home-link").click();
     // sandbox 擋掉 iframe 內導覽，改由父頁面 postMessage 代為導覽至首頁
@@ -141,6 +148,7 @@ test.describe("raw-html-post", () => {
 
   test("8.4c 內文 # 錨點連結由父頁面捲動", async ({ page }) => {
     await gotoSettled(page, `/blog/${slug}`);
+    await showContentFrame(page);
     const frame = page.frameLocator("iframe[title='post-content']");
     await expect(frame.locator("#jump-link")).toBeVisible({ timeout: 15000 });
     // click() 的 actionability 檢查會先自動把不在可視範圍的元素捲入視野；
@@ -174,6 +182,7 @@ test.describe("raw-html-post", () => {
 
   test("8.4d 指向不存在 id 的 # 錨點為安全 no-op", async ({ page }) => {
     await gotoSettled(page, `/blog/${slug}`);
+    await showContentFrame(page);
     const frame = page.frameLocator("iframe[title='post-content']");
     await expect(frame.locator("#missing-link")).toBeVisible({ timeout: 15000 });
     // 同 8.4c：先讓 click() 的自動捲動塵埃落定，避免污染 before/after 差值量測。

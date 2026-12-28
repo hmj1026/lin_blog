@@ -39,9 +39,9 @@ test("首頁文章封面在各種寬度都是 1:1，不超出畫面，圖片夠�
     });
     const { src } = (await upload.json()).data;
     const categoryIds: Record<string, string> = {};
-    for (const purpose of ["PROFESSIONAL", "LIFE"]) {
+    for (const [purpose, name] of [["PROFESSIONAL", "策略"], ["LIFE", "生活"]]) {
       categoryIds[purpose] = await create("/api/categories", {
-        name: `封面${purpose}${key}`, slug: `cover-${purpose.toLowerCase()}-${key}`, purpose, showInNav: false, navOrder: 0,
+        name: `${name}${String(key).slice(-6)}`, slug: `cover-${purpose.toLowerCase()}-${key}`, purpose, showInNav: false, navOrder: 0,
       });
     }
     const postIds: string[] = [];
