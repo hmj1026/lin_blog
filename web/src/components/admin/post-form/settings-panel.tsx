@@ -157,7 +157,7 @@ export function SettingsPanel({
       </div>
 
       {/* 封面上傳 */}
-      <CoverUploader coverImage={coverImage} onError={onCoverError}
+      <CoverUploader square coverImage={coverImage} onError={onCoverError}
         onCoverChange={(url, change) => {
           onCoverChange(url);
           // 換了另一張圖，原本的描述不再適用

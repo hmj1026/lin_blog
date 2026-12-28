@@ -51,8 +51,14 @@ function expectColors(actual: number[][], expected: number[][]) {
 }
 
 test.describe("封面裁切", () => {
-  test("直接套用時保留整張圖片", async ({ page }) => {
+  test("預設裁成 1:1，輸出 1040×1040", async ({ page }) => {
     const cover = await uploadCover(page);
+    expect(cover.size).toEqual([1040, 1040]);
+    expectColors(cover.corners, [RED, GREEN, BLUE, BLACK]);
+  });
+
+  test("選橫式比例時保留整張圖片", async ({ page }) => {
+    const cover = await uploadCover(page, () => page.getByRole("button", { name: "橫式 1200×630" }).click());
     expect(cover.size).toEqual([1200, 630]);
     expectColors(cover.corners, [RED, GREEN, BLUE, BLACK]);
   });
@@ -72,7 +78,7 @@ test.describe("封面裁切", () => {
       await page.locator('input[type="range"]').fill("2");
       await expect(page.getByText("2.00x")).toBeVisible();
     });
-    expect(cover.size).toEqual([1200, 630]);
+    expect(cover.size).toEqual([1040, 1040]);
     expectColors(cover.corners, [YELLOW, YELLOW, YELLOW, YELLOW]);
   });
 });
