@@ -119,7 +119,7 @@ function Hero({ section }: { section: HomeSectionView }) {
           <Sticker text={sticker} />
         </div>
         {image && (
-          <div className="relative aspect-[4/3] overflow-hidden bg-[#d9ded5] md:aspect-auto md:h-[320px] lg:h-[420px]">
+          <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden bg-[#d9ded5]">
             <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 480px, 100vw" className="object-cover" preload />
           </div>
         )}
@@ -184,7 +184,7 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
     <Section section={section}>
       <Link href={item.href as never} className={`group grid items-center gap-6 border border-line bg-surface p-5 ${item.image ? "md:grid-cols-2 lg:gap-10" : ""}`}>
         {item.image && (
-          <div className="relative aspect-[4/3] overflow-hidden">
+          <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden">
             <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-cover" />
           </div>
         )}
@@ -200,7 +200,7 @@ function About({ section }: { section: HomeSectionView }) {
     <Section section={section} heading={false} className="bg-base-100">
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[2fr_3fr] md:gap-12" : ""}`}>
         {image && (
-          <div className="relative aspect-[4/3] overflow-hidden bg-[#c7b7a7] md:aspect-auto md:h-[300px]">
+          <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden bg-[#c7b7a7]">
             <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 430px, 100vw" className="object-cover" />
           </div>
         )}

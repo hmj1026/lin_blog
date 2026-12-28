@@ -9,15 +9,15 @@ const squareCover = () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/
   <rect width="1040" height="1040" fill="#f3e3d3"/><rect width="1040" height="60" fill="#c0392b"/>
   <rect y="980" width="1040" height="60" fill="#2471a3"/><circle cx="520" cy="520" r="300" fill="#7d9d7a"/></svg>`)).png().toBuffer();
 
-/** 首頁文章封面的圖框尺寸，以及瀏覽器實際載入的圖片寬度。 */
-const readCovers = (page: Page) => page.locator("[data-flush-bottom] li img, [data-flush-bottom] a img").evaluateAll((images) =>
+/** 首頁所有圖片的圖框尺寸（不受裝飾旋轉影響），以及瀏覽器實際載入的圖片寬度。 */
+const readCovers = (page: Page) => page.locator("[data-flush-bottom] img").evaluateAll((images) =>
   (images as HTMLImageElement[]).map((image) => {
-    const { width, height } = image.parentElement!.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = image.parentElement!;
     return { width, height, loaded: Number(new URL(image.currentSrc || image.src).searchParams.get("w")) };
   }));
 
-test("首頁文章封面在各種寬度都是 1:1，不超出畫面，圖片夠清晰", async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
+test("首頁所有圖片在各種寬度都是 1:1，不超出畫面，圖片夠清晰", async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
   await loginAsAdmin(page);
   const key = Date.now();
   const cleanup: string[] = [];
@@ -52,8 +52,16 @@ test("首頁文章封面在各種寬度都是 1:1，不超出畫面，圖片夠�
         coverImage: src, categoryIds: [categoryIds[purpose]], tagIds: [],
       }));
     }
+    const industryId = await create("/api/admin/industries", { name: `產業${String(key).slice(-6)}`, slug: `cover-industry-${key}`, enabled: true });
+    const caseId = await create("/api/posts", {
+      type: "CASE", title: "匿名案例", slug: `cover-case-${key}`, excerpt: "摘要", content: "<p>內文</p>", industryId,
+      status: "PUBLISHED", publishedAt: new Date(Date.now() - 60_000).toISOString(), allowRawHtml: false, coverImage: src,
+    });
     const homepage = structuredClone(DEFAULT_HOMEPAGE);
     const section = (name: string) => homepage.sections.find((item) => item.key === name)!;
+    Object.assign(section("hero"), { title: "首頁主標題", image: src, imageAlt: "主視覺" });
+    Object.assign(section("about"), { title: "嗨", image: src, imageAlt: "個人照片" });
+    section("cases").caseId = caseId;
     section("featured").postIds = postIds.slice(0, 3);
     Object.assign(section("latest"), { count: 1, categoryIds: [categoryIds.PROFESSIONAL] });
     Object.assign(section("life"), { count: 3, categoryIds: [categoryIds.LIFE] });
@@ -65,7 +73,7 @@ test("首頁文章封面在各種寬度都是 1:1，不超出畫面，圖片夠�
       await page.getByRole("button", { name: `預覽「${label}」（開新分頁）` }).click();
       const preview = await popup;
       await expect(preview.locator("[data-flush-bottom]")).toBeVisible();
-      for (const width of [320, 375, 768, 1440]) {
+      for (const width of [320, 360, 390, 768, 1024, 1440]) {
         await preview.setViewportSize({ width, height: 900 });
         await gotoSettled(preview, "/");
         // 延遲載入的圖片要捲到才會下載
@@ -74,7 +82,7 @@ test("首頁文章封面在各種寬度都是 1:1，不超出畫面，圖片夠�
           await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
         }
         const covers = await readCovers(preview);
-        expect(covers, `${label} ${width}px`).toHaveLength(7);
+        expect(covers, `${label} ${width}px`).toHaveLength(10);
         for (const cover of covers) {
           expect(Math.abs(cover.width - cover.height), `${label} ${width}px ${JSON.stringify(cover)}`).toBeLessThanOrEqual(1);
           expect(cover.loaded, `${label} ${width}px 載入寬度`).toBeGreaterThanOrEqual(Math.floor(cover.width));

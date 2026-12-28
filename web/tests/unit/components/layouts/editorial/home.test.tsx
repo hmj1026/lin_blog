@@ -73,4 +73,12 @@ describe("編輯風首頁", () => {
     expect(covers).toHaveLength(count);
     for (const cover of covers) expect(cover.parentElement).toHaveClass("aspect-square");
   });
+
+  it.each([
+    ["hero", { image: "/images/a.png", imageAlt: "圖" }], ["about", { image: "/images/a.png", imageAlt: "圖" }],
+    ["cases", { featuredCase: { href: "/cases/a", title: "案例", excerpt: "摘要", image: "/api/files/a", imageAlt: "案例封面", info: null } }],
+  ] as const)("%s 的圖片是 1:1", (key, patch) => {
+    render(<EditorialHome siteName="站名" sections={[view(key, patch)]} />);
+    expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-square");
+  });
 });

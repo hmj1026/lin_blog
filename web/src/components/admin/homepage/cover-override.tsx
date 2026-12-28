@@ -14,7 +14,7 @@ export function CoverOverride({ name, cover, onChange }: {
   return (
     <fieldset className="w-full space-y-2 border-l-2 border-line pl-3">
       <legend>首頁專用封面（選填，不影響文章封面）</legend>
-      <SectionImage square name={label} value={image}
+      <SectionImage name={label} value={image}
         onChange={(next, change) => onChange({ image: next, imageAlt: change?.sameImage ? imageAlt : "" })}
         onPick={({ src, alt }) => onChange({ image: src, imageAlt: alt })} />
       {image && (

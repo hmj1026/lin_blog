@@ -13,6 +13,7 @@ import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import type { SitePageRecord } from "@/modules/site-pages";
 import { AboutSeoFields, type AboutSeo } from "./about-seo-fields";
 import { DraftPreview } from "./draft-preview";
+import { DraftWorkspace } from "./draft-workspace";
 import { DraftToolbar } from "./draft-toolbar";
 import { useAuthoringContent } from "./use-authoring-content";
 import { useDraft, type DraftState } from "./use-draft";
@@ -74,7 +75,7 @@ export function AboutEditorForm({ initial, draft, publicRevision, canPublish }: 
           onReload={state.unsaved.reloadDiscardingChanges} />
       } />
       <DraftToolbar draft={state} canPublish={canPublish} />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <DraftWorkspace preview={<DraftPreview page="about" version={state.version} />}>
         <fieldset disabled={!state.hydrated} className="min-w-0 space-y-6">
           <Field label="標題" htmlFor="about-title">
             <input id="about-title" className={inputClass} value={title} maxLength={200}
@@ -95,10 +96,7 @@ export function AboutEditorForm({ initial, draft, publicRevision, canPublish }: 
             showRichHtmlWarning={showRichHtmlWarning}
           />
         </fieldset>
-        <div className="min-w-0 xl:sticky xl:top-4">
-          <DraftPreview page="about" version={state.version} />
-        </div>
-      </div>
+      </DraftWorkspace>
     </div>
   );
 }
