@@ -7,6 +7,7 @@ import {
 } from "@/modules/site-appearance/client";
 import { DraftPreview } from "../draft-preview";
 import { DraftToolbar } from "../draft-toolbar";
+import { DraftWorkspace } from "../draft-workspace";
 import { RevisionHistory } from "../revision-history";
 import { useDraft, type DraftState } from "../use-draft";
 import { MoveButtons } from "./move-buttons";
@@ -50,7 +51,7 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
       </div>
       <p>只影響使用共用首頁設定的版型。編輯會自動儲存為草稿，發布後訪客才看得到。</p>
       <DraftToolbar draft={state} canPublish={canPublish} />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <DraftWorkspace preview={<DraftPreview page="homepage" version={state.version} layouts={layouts} />}>
         <fieldset disabled={!state.hydrated} className="min-w-0 space-y-4 text-sm [&_label]:block [&_input:not([type=checkbox]):not([type=file])]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-control [&_input]:p-2 [&_textarea]:block [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-control [&_textarea]:p-2">
           {sections.map((section, index) => {
             const name = HOME_SECTION_LABELS[section.key];
@@ -95,10 +96,7 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
             );
           })}
         </fieldset>
-        <div className="min-w-0 xl:sticky xl:top-4">
-          <DraftPreview page="homepage" version={state.version} layouts={layouts} />
-        </div>
-      </div>
+      </DraftWorkspace>
     </div>
   );
 }

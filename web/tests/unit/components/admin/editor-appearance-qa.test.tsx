@@ -157,6 +157,26 @@ describe("D3、D7 封面裁切視窗", () => {
   });
 });
 
+describe("正方形封面", () => {
+  it("顯示建議尺寸，裁切預設 1:1", async () => {
+    const { container } = allowed(<CoverUploader square coverImage="" onCoverChange={vi.fn()} onError={vi.fn()} />);
+    expect(screen.getByText(/建議尺寸 1040×1040（1:1）/)).toBeVisible();
+
+    await chooseFile(container);
+
+    expect(screen.getByRole("button", { name: "封面 1040×1040（1:1）" })).toHaveClass("border-primary");
+  });
+
+  it("其他圖片不顯示正方形建議，裁切預設維持橫式", async () => {
+    const { container } = allowed(<CoverUploader coverImage="" onCoverChange={vi.fn()} onError={vi.fn()} />);
+    expect(screen.queryByText(/建議尺寸 1040×1040/)).toBeNull();
+
+    await chooseFile(container);
+
+    expect(screen.getByRole("button", { name: "橫式 1200×630" })).toHaveClass("border-primary");
+  });
+});
+
 describe("D7 沒有 uploads:write", () => {
   it("封面只保留移除，不顯示上傳與裁切", () => {
     const { container } = render(<CoverUploader coverImage="/api/files/a" onCoverChange={vi.fn()} onError={vi.fn()} />);

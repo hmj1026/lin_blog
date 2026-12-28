@@ -10,7 +10,12 @@ import { MediaPicker, type PickedImage } from "../media-picker";
 import { requestErrorMessage } from "@/lib/api-client";
 import { useCanUpload } from "../upload-permission";
 
+/** 文章封面的建議邊長；前台以 1:1 圖框顯示。 */
+const COVER_SIZE = 1040;
+
 type CoverUploaderProps = {
+  /** 文章封面與首頁圖片為 1:1：顯示建議尺寸，裁切預設正方形。 */
+  square?: boolean;
   imageLabel?: string;
   coverImage: string;
   /** sameImage 只有重新裁切目前顯示的圖時為 true；呼叫端據此保留替代文字。 */
@@ -25,9 +30,10 @@ type CoverUploaderProps = {
 };
 
 export function CoverUploader({
-  imageLabel, coverImage, onCoverChange, onError, showPreview = true, pickerLabel = imageLabel ?? "封面", onPick,
+  square = false, imageLabel, coverImage, onCoverChange, onError, showPreview = true, pickerLabel = imageLabel ?? "封面", onPick,
 }: CoverUploaderProps) {
   const canUpload = useCanUpload();
+  const [minWidth, minHeight] = square ? [COVER_SIZE, COVER_SIZE] : [1200, 630];
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const uploadButtonRef = useRef<HTMLDivElement>(null);
   // 由選檔開啟的裁切流程結束後，焦點要回到上傳按鈕
@@ -84,7 +90,7 @@ export function CoverUploader({
     setUploadingCover(true);
     try {
       const { width, height } = await getImageDimensions(file);
-      const tooSmall = width < 1200 || height < 630;
+      const tooSmall = width < minWidth || height < minHeight;
       if (!imageLabel && tooSmall) {
         setSmallCover({ file, width, height });
         return;
@@ -143,10 +149,11 @@ export function CoverUploader({
             />
           )}
         </div>
+        {square && <p className="mt-2 text-xs text-base-300">建議尺寸 {COVER_SIZE}×{COVER_SIZE}（1:1），其他比例在首頁會被裁切。</p>}
         {!imageLabel && showPreview && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverImage} alt="封面預覽" className="h-48 w-full object-cover" />
+            <img src={coverImage} alt="封面預覽" className={`h-48 w-full ${square ? "object-contain" : "object-cover"}`} />
           </div>
         )}
       </Field>
@@ -154,7 +161,7 @@ export function CoverUploader({
       <ConfirmationDialog
         open={!!smallCover}
         title="仍要繼續裁切嗎？"
-        description={`封面建議尺寸至少 1200×630。你選的圖片：${smallCover?.width}×${smallCover?.height}`}
+        description={`封面建議尺寸至少 ${minWidth}×${minHeight}。你選的圖片：${smallCover?.width}×${smallCover?.height}`}
         confirmLabel="繼續裁切"
         onCancel={() => setSmallCover(null)}
         onConfirm={() => {
@@ -163,7 +170,7 @@ export function CoverUploader({
         }}
       />
       <ImageCropperModal
-        initialAspect={imageLabel ? 1 : undefined}
+        initialAspect={square || imageLabel ? 1 : undefined}
         open={cropOpen}
         imageUrl={selectedCoverUrl}
         error={cropError}

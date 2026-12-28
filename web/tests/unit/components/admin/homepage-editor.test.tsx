@@ -107,6 +107,13 @@ describe("首頁草稿編輯", () => {
     expect(view.scrollTo).toHaveBeenCalledWith(0, 240);
   });
 
+  it("主視覺與關於的圖片欄位標示 1:1 建議尺寸", () => {
+    setup();
+    for (const name of ["主視覺", "關於"]) {
+      expect(within(screen.getByRole("region", { name })).getByText(/建議尺寸 1040×1040（1:1）/)).toBeVisible();
+    }
+  });
+
   it("站外圖片網址不載入預覽，仍可移除", async () => {
     server(saved(1));
     const initial = structuredClone(DEFAULT_HOMEPAGE);

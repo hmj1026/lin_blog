@@ -102,4 +102,19 @@ describe("筆記風首頁", () => {
     renderHome(view("about", { title: "嗨", links: [{ label: "寫信", href: "mailto:a@example.com" }] }));
     expect(screen.getByRole("link", { name: "寫信" })).toHaveAttribute("href", "mailto:a@example.com");
   });
+
+  it.each([["featured", 1], ["featured", 2], ["featured", 3], ["latest", 1], ["life", 3]] as const)("%s 的 %i 篇文章封面都是 1:1", (key, count) => {
+    const { container } = renderHome(view(key, { posts: tiles(count) }));
+    const covers = container.querySelectorAll("[data-cover]");
+    expect(covers).toHaveLength(count);
+    for (const cover of covers) expect(cover).toHaveClass("aspect-square");
+  });
+
+  it.each([
+    ["hero", { image: "/images/a.png", imageAlt: "圖" }], ["about", { image: "/images/a.png", imageAlt: "圖" }],
+    ["cases", { featuredCase: { href: "/cases/a", title: "案例", excerpt: "摘要", image: "/api/files/a", imageAlt: "案例封面", info: null } }],
+  ] as const)("%s 的圖片是 1:1", (key, patch) => {
+    renderHome(view(key, patch));
+    expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-square");
+  });
 });

@@ -11,17 +11,22 @@ const TINTS = ["bg-[#a9aea7]", "bg-[#e8ccca]", "bg-[#c7b7a7]", "bg-[#eae6dc]", "
 
 const HEADING = "font-display text-2xl font-semibold text-primary lg:text-3xl";
 
+/** 封面一律 1:1，圖上的文字才不會被裁掉。 */
 const TILES = {
   large: {
-    link: "block", cover: "aspect-video w-full lg:aspect-[2/1]", text: "mt-4", title: "text-xl lg:text-2xl",
+    link: "block", cover: "w-full", text: "mt-4", title: "text-xl lg:text-2xl",
+    sizes: "(min-width: 768px) 560px, 100vw",
+  },
+  single: {
+    link: "grid items-center gap-4 md:grid-cols-2 md:gap-8", cover: "w-full", text: "", title: "text-xl lg:text-2xl",
     sizes: "(min-width: 768px) 560px, 100vw",
   },
   row: {
-    link: "flex items-center gap-5", cover: "aspect-[4/3] w-28 shrink-0 lg:w-44", text: "", title: "text-base lg:text-lg",
-    sizes: "(min-width: 1024px) 176px, 112px",
+    link: "flex items-center gap-5", cover: "w-28 shrink-0 md:w-36 lg:w-60", text: "", title: "text-base lg:text-lg",
+    sizes: "(min-width: 1024px) 240px, (min-width: 768px) 144px, 112px",
   },
   grid: {
-    link: "flex items-center gap-4 md:block", cover: "aspect-[4/3] w-28 shrink-0 md:aspect-[8/5] md:w-full", text: "md:mt-4", title: "text-base md:text-lg md:leading-7",
+    link: "flex items-center gap-4 md:block", cover: "w-28 shrink-0 md:w-full", text: "md:mt-4", title: "text-base md:text-lg md:leading-7",
     sizes: "(min-width: 768px) 340px, 112px",
   },
 } as const;
@@ -35,7 +40,7 @@ function Tile({ post, index, variant, category = post.category }: {
   const style = TILES[variant];
   return (
     <Link href={post.href as never} className={`group ${style.link}`}>
-      <div className={`relative overflow-hidden ${style.cover} ${TINTS[index % TINTS.length]} ${post.image ? "" : "dark:opacity-30"}`}>
+      <div className={`relative aspect-square overflow-hidden ${style.cover} ${TINTS[index % TINTS.length]} ${post.image ? "" : "dark:opacity-30"}`}>
         {post.image && (
           <Image
             src={post.image}
@@ -114,7 +119,7 @@ function Hero({ section }: { section: HomeSectionView }) {
           <Sticker text={sticker} />
         </div>
         {image && (
-          <div className="relative aspect-[4/3] overflow-hidden bg-[#d9ded5] md:aspect-auto md:h-[320px] lg:h-[420px]">
+          <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden bg-[#d9ded5]">
             <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 480px, 100vw" className="object-cover" preload />
           </div>
         )}
@@ -130,7 +135,7 @@ function Featured({ section }: { section: HomeSectionView }) {
   return (
     <Section section={section}>
       <div className={`grid gap-8 lg:gap-12 ${paired ? "md:grid-cols-2" : rest.length ? "md:grid-cols-[1.15fr_1fr]" : ""}`}>
-        <Tile post={first} index={0} variant="large" />
+        <Tile post={first} index={0} variant={rest.length ? "large" : "single"} />
         {rest.length > 0 && (
           <ul className="divide-y divide-line">
             {rest.map((post, index) => (
@@ -179,7 +184,7 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
     <Section section={section}>
       <Link href={item.href as never} className={`group grid items-center gap-6 border border-line bg-surface p-5 ${item.image ? "md:grid-cols-2 lg:gap-10" : ""}`}>
         {item.image && (
-          <div className="relative aspect-[4/3] overflow-hidden">
+          <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden">
             <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-cover" />
           </div>
         )}
@@ -195,7 +200,7 @@ function About({ section }: { section: HomeSectionView }) {
     <Section section={section} heading={false} className="bg-base-100">
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[2fr_3fr] md:gap-12" : ""}`}>
         {image && (
-          <div className="relative aspect-[4/3] overflow-hidden bg-[#c7b7a7] md:aspect-auto md:h-[300px]">
+          <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden bg-[#c7b7a7]">
             <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 430px, 100vw" className="object-cover" />
           </div>
         )}

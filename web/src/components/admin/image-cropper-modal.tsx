@@ -88,9 +88,9 @@ export function ImageCropperModal({
 
   const preset = useMemo(
     () => [
-      { label: "封面 1200×630", aspect: 1200 / 630, w: 1200, h: 630 },
+      { label: "封面 1040×1040（1:1）", aspect: 1, w: 1040, h: 1040 },
+      { label: "橫式 1200×630", aspect: 1200 / 630, w: 1200, h: 630 },
       { label: "16:9", aspect: 16 / 9, w: 1280, h: 720 },
-      { label: "1:1", aspect: 1, w: 1080, h: 1080 },
       { label: "自由", aspect: 4 / 3, w: 1200, h: 900 },
     ],
     []

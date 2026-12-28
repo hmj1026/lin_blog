@@ -66,4 +66,19 @@ describe("編輯風首頁", () => {
     render(<EditorialHome siteName="站名" sections={[view("topics", { topics: [{ label: "SEO／AIO／GEO", href: "/category/seo-aio-geo" }] })]} />);
     expect(within(screen.getByRole("region", { name: "探索知識主題" })).getByRole("link", { name: "SEO／AIO／GEO" })).toHaveAttribute("href", "/category/seo-aio-geo");
   });
+
+  it.each([["featured", 1], ["featured", 2], ["featured", 3], ["latest", 3], ["life", 3]] as const)("%s 的 %i 篇文章封面都是 1:1", (key, count) => {
+    render(<EditorialHome siteName="站名" sections={[view(key, { posts: Array.from({ length: count }, (_, i) => ({ ...tile(i + 1), image: "/api/files/a" })) })]} />);
+    const covers = screen.getAllByTestId("image");
+    expect(covers).toHaveLength(count);
+    for (const cover of covers) expect(cover.parentElement).toHaveClass("aspect-square");
+  });
+
+  it.each([
+    ["hero", { image: "/images/a.png", imageAlt: "圖" }], ["about", { image: "/images/a.png", imageAlt: "圖" }],
+    ["cases", { featuredCase: { href: "/cases/a", title: "案例", excerpt: "摘要", image: "/api/files/a", imageAlt: "案例封面", info: null } }],
+  ] as const)("%s 的圖片是 1:1", (key, patch) => {
+    render(<EditorialHome siteName="站名" sections={[view(key, patch)]} />);
+    expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-square");
+  });
 });

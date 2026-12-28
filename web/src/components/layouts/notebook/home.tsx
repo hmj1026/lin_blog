@@ -37,10 +37,10 @@ function Stickered({ text, children }: { text: string; children: ReactNode }) {
   );
 }
 
-/** 沒有封面時不呼叫，卡片改以文字呈現，不留空白圖框。 */
+/** 封面一律 1:1，圖上的文字才不會被裁掉。沒有封面時不呼叫，卡片改以文字呈現，不留空白圖框。 */
 function Cover({ post, sizes, className }: { post: PostTile & { image: string }; sizes: string; className: string }) {
   return (
-    <div data-cover className={`relative overflow-hidden ${className}`}>
+    <div data-cover className={`relative aspect-square overflow-hidden ${className}`}>
       <Image src={post.image} alt={post.imageAlt ?? ""} fill sizes={sizes} className="object-cover" />
     </div>
   );
@@ -105,7 +105,7 @@ function Hero({ section }: { section: HomeSectionView }) {
         {image && (
           <div className="relative order-first mx-auto w-full max-w-sm px-3 pt-3 md:order-none">
             <div className="notebook-photo notebook-tape">
-              <div className="relative aspect-[4/3]">
+              <div className="relative aspect-square">
                 <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 400px, 90vw" className="object-cover" preload />
               </div>
             </div>
@@ -117,24 +117,26 @@ function Hero({ section }: { section: HomeSectionView }) {
   );
 }
 
-/** 一大兩小；不足三篇時改變欄位配置，不留空格。 */
+/** 一大兩小：右欄兩張直式卡片疊起來約與大卡等高。兩篇時等寬並排，一篇時圖文並排。 */
 function Featured({ section }: { section: HomeSectionView }) {
   const [first, ...rest] = section.posts;
+  const columns = rest.length > 1 ? "md:grid-cols-[2.2fr_1fr]" : rest.length ? "md:grid-cols-2" : "";
+  const single = !rest.length && hasCover(first);
   return (
     <Section section={section}>
-      <div className={`grid gap-4 ${rest.length ? "md:grid-cols-[1.2fr_0.8fr]" : ""}`}>
+      <div className={`grid gap-4 ${columns}`}>
         <Stickered text={section.sticker}>
-          <Link href={first.href as never} className={`${CARD} flex h-full flex-col justify-end bg-[var(--notebook-mint)]`}>
-            {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 600px, 100vw" className="aspect-[16/9] w-full" />}
-            <CardText post={first} className={`p-5 ${section.sticker && !first.image ? "pt-14" : ""}`} titleClass="text-xl lg:text-2xl" />
+          <Link href={first.href as never} className={`${CARD} h-full bg-[var(--notebook-mint)] ${single ? "grid items-center md:grid-cols-2" : `flex flex-col ${first.image ? "" : "justify-end"}`}`}>
+            {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 680px, 100vw" className="w-full" />}
+            <CardText post={first} className={`p-5 ${first.image ? "my-auto" : ""} ${section.sticker && !first.image ? "pt-14" : ""}`} titleClass="text-xl lg:text-2xl" />
           </Link>
         </Stickered>
         {rest.length > 0 && (
           <ul className="grid gap-3">
             {rest.map((post) => (
               <li key={post.href} className="grid">
-                <Link href={post.href as never} className={`${CARD} flex items-center gap-3 bg-base-50 p-3`}>
-                  {hasCover(post) && <Cover post={post} sizes="96px" className="h-20 w-20 shrink-0" />}
+                <Link href={post.href as never} className={`${CARD} flex items-center gap-3 bg-base-50 p-3 md:flex-col md:items-stretch`}>
+                  {hasCover(post) && <Cover post={post} sizes={`(min-width: 768px) ${rest.length > 1 ? 300 : 480}px, 80px`} className="w-20 shrink-0 md:w-full" />}
                   <CardText post={post} />
                 </Link>
               </li>
@@ -168,7 +170,7 @@ function Latest({ section }: { section: HomeSectionView }) {
     <Section section={section} className="bg-base-50">
       <Stickered text={section.sticker}>
         <Link href={first.href as never} className={`${CARD} bg-surface p-3 ${cover ? "grid items-center gap-4 md:grid-cols-2 md:gap-6" : ""}`}>
-          {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 500px, 100vw" className="aspect-[16/10] w-full" />}
+          {hasCover(first) && <Cover post={first} sizes="(min-width: 768px) 500px, 100vw" className="w-full" />}
           <CardText post={first} className={`p-2 ${section.sticker && !cover ? "pt-12" : ""}`} titleClass="text-xl lg:text-2xl" />
         </Link>
       </Stickered>
@@ -194,9 +196,9 @@ function About({ section }: { section: HomeSectionView }) {
     <section aria-label={title || HOME_SECTION_LABELS.about} className={`border-t border-line bg-base-100 ${PADDING}`}>
       <div className={`grid items-center gap-7 ${image ? "md:grid-cols-[34%_1fr]" : ""}`}>
         {image && (
-          <div className="px-2 pt-3">
+          <div className="mx-auto w-full max-w-sm px-2 pt-3">
             <div className="notebook-photo notebook-tape -rotate-3">
-              <div className="relative aspect-[4/3]">
+              <div className="relative aspect-square">
                 <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 340px, 90vw" className="object-cover" />
               </div>
             </div>
@@ -230,7 +232,7 @@ function Life({ section }: { section: HomeSectionView }) {
             <Link href={post.href as never} className="group block">
               {hasCover(post) && (
                 <div className="notebook-tape relative">
-                  <Cover post={post} sizes="(min-width: 768px) 340px, 100vw" className="h-32 w-full" />
+                  <Cover post={post} sizes="(min-width: 768px) 340px, 100vw" className="w-full" />
                 </div>
               )}
               <CardText post={post} category={null} className={hasCover(post) ? "mt-2" : "border border-line bg-surface p-4"} titleClass="text-sm" />
@@ -251,8 +253,8 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
       <Stickered text={section.sticker}>
         <Link href={item.href as never} className={`${CARD} items-center gap-5 bg-[var(--notebook-mint)] p-5 ${item.image ? "grid md:grid-cols-2" : ""} ${section.sticker && !item.image ? "pt-14" : ""}`}>
           {item.image && (
-            <div data-cover className="relative aspect-[4/3] overflow-hidden">
-              <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-cover" />
+            <div data-cover className="relative mx-auto aspect-square w-full max-w-md overflow-hidden">
+              <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 448px, 100vw" className="object-cover" />
             </div>
           )}
           <HomeCaseText item={item} titleClass="notebook-serif text-xl lg:text-2xl" />

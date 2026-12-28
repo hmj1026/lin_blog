@@ -96,7 +96,7 @@ describe("ImageCropperModal", () => {
     }));
   });
 
-  it.each(["封面 1200×630", "16:9", "1:1", "自由"])("「%s」的輸出比例與裁切框一致，圖片不會變形", async (label) => {
+  it.each(["封面 1040×1040（1:1）", "橫式 1200×630", "16:9", "自由"])("「%s」的輸出比例與裁切框一致，圖片不會變形", async (label) => {
     render(<ImageCropperModal open imageUrl="test.jpg" onCancel={onCancel} onConfirm={onConfirm} />);
 
     await userEvent.click(screen.getByRole("button", { name: label }));
@@ -126,7 +126,7 @@ describe("ImageCropperModal", () => {
       />
     );
 
-    const squarePreset = screen.getByText("1:1");
+    const squarePreset = screen.getByText("封面 1040×1040（1:1）");
     await userEvent.click(squarePreset);
 
     // Click confirm to verify output width/height changed
@@ -134,8 +134,8 @@ describe("ImageCropperModal", () => {
     await userEvent.click(screen.getByText("套用並上傳"));
 
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({
-       outputWidth: 1080,
-       outputHeight: 1080
+       outputWidth: 1040,
+       outputHeight: 1040
     }));
   });
 });
