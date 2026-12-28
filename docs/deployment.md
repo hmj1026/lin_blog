@@ -28,14 +28,8 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 - 完整 release／版本／tag 流程見根目錄 [release.md](../release.md)。
 
 > [!NOTE]
-> **CD（自動部署）目前已停用**（2026-07-05）。`.github/workflows/cd.yml` 原設計為
-> push 到 `develop` 自動部署 Staging、手動觸發部署 Production，但 Staging 主機尚未
-> 建置、GitHub Environments 也尚未設定必要 secrets，首次自動觸發已因缺少
-> `DEPLOY_HOST` 等設定而失敗。目前已移除 `cd.yml` 的自動觸發、將部署 job 擋下，
-> 並在 GitHub 執行 `gh workflow disable cd.yml`（程式碼保留供未來重新啟用；細節見本機限定
-> 文件 `docs/private/staging-deploy-guide.md`。該檔案在 `docs/private/`，已列入 `.gitignore`，
-> 僅存在本機，不會出現在其他 clone）。
-> **正式環境部署持續採用下方「快速更新」的人工執行 `/var/www/products/deploy.sh` 方式。**
+> **沒有自動部署，也沒有 staging 環境。** 正式環境依下方「快速更新」人工執行
+> `/var/www/products/deploy.sh`，並指定 immutable `BLOG_IMAGE_TAG`。
 
 > [!NOTE]
 > **網域與反向代理**：正式站由**主機層 systemd nginx**（非容器內 nginx）反向代理到
@@ -64,7 +58,6 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 | **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、PostgreSQL 整合測試、Build（Node.js 版本讀自 `web/.nvmrc`） |
 | **E2E** | `e2e.yml` | PR to `main`·`develop`／手動觸發（`workflow_dispatch`）（**無** `push:[main]`：release PR 已跑過 E2E，push→main 重跑屬冗餘） | Playwright 端對端測試（PR→develop 功能閘門、PR→main release 閘門） |
 | **Docker Build** | `docker-build.yml` | PR（依路徑驗證建置及啟動）／Push to `main`（paths 過濾：限 `web/**` 與相關 workflow 檔變更）／tag `v*.*.*`（tag push 不受 paths 過濾，release 必建置）／手動觸發（`workflow_dispatch`） | PR 僅驗證，其他事件須經 CI 通過才建置並推送映像 |
-| **CD**（⚠️ 已停用） | `cd.yml` | `workflow_dispatch` only；且 deploy jobs（staging／production）以 `if: false` 擋下，並已於 GitHub 執行 `gh workflow disable cd.yml`，故 `workflow_dispatch` 目前實際上也無法觸發 | 原設計為自動部署 Staging/Production，現階段完全停用 |
 
 > [!NOTE]
 > PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-build.yml` 建置本機映像並驗證啟動與健康狀態，不推送映像。
@@ -79,14 +72,6 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 >   僅改文件（未符 path filter）的 main push 會被略過，不重建、不重跑 CI，且此 skipped 不是失敗。
 > - **tag Docker CI**：`v*.*.*` tag push **不評估 paths**，一定觸發一次 CI 查驗（**無 E2E**）＋ image build。
 >   因此一次 release 可能同時有 main push 與 tag push 各建置一次 image，這是既有發布語意、非本變更移除的重複。
-
-> [!NOTE]
-> **`cd.yml` 停用原因**：Staging 主機尚未建置（無任何主機/目錄），且 GitHub Environments
-> （staging／production）尚未設定必要 secrets（`DEPLOY_HOST` / `DEPLOY_USER` /
-> `DEPLOY_SSH_KEY` / `DEPLOY_PATH`）。正式環境部署目前維持人工執行
-> `/var/www/products/deploy.sh`，並要求指定 immutable `BLOG_IMAGE_TAG`（見下方「快速更新」）。
-> **重新啟用前置條件**：① 建置 staging 主機、② 在 GitHub Environments 設定上述 secrets，
-> 完成後需 `gh workflow enable cd.yml` 並復原本檔頂部的停用註解。
 
 ### 依賴與供應鏈檢查（issue #81）
 

@@ -39,7 +39,7 @@
 - **THEN** 文件載明本機開發流程、PR 提交規範與 commit 訊息慣例，且文件間連結有效
 
 ### Requirement: Deployment Documentation Accuracy
-`docs/deployment.md` 與 `RELEASE.md` 的 CI/CD 章節 SHALL 與 `.github/workflows/` 的實際 workflow 觸發器一致：每個 workflow 的觸發事件與分支過濾 SHALL 如實描述，停用中的 workflow（如 `cd.yml`）SHALL 列出並標註停用狀態與原因。
+`docs/deployment.md` 與 `RELEASE.md` 的 CI/CD 章節 SHALL 與 `.github/workflows/` 的實際 workflow 觸發器一致：每個 workflow 的觸發事件與分支過濾 SHALL 如實描述，停用中的 workflow SHALL 列出並標註停用狀態與原因。
 
 `RELEASE.md`「CI 與合併閘門」SHALL 如實描述各事件觸發的 workflow 與主要驗證，且 SHALL NOT 記載已不存在的 Node 版本矩陣；Node 主版本以 `web/.nvmrc` 為準。
 修改 `ci.yml` 或 `e2e.yml` 的 job 名稱時，`RELEASE.md`、`docs/deployment.md` 與 `main` 的 Ruleset 必要檢查 SHALL 一併檢查，避免必要檢查指向不再產生的名稱，使 PR 無法合併。
@@ -49,9 +49,9 @@
 - **THEN** 兩者一致（含 CI 無 `push:[main]`、E2E 的實際觸發事件），無過時描述
 
 #### Scenario: Disabled workflow is documented with status
-- **GIVEN** `cd.yml` 處於停用狀態
+- **GIVEN** 某個 workflow 處於停用狀態
 - **WHEN** 讀者查閱 `docs/deployment.md` 的 workflow 清單
-- **THEN** `cd.yml` 被列出且明確標註停用狀態、停用方式與重啟前置條件
+- **THEN** 該 workflow 被列出且明確標註停用狀態、停用方式與重啟前置條件
 
 #### Scenario: Release guide reflects the actual CI gate
 - **GIVEN** CI 以 `web/.nvmrc` 的單一 Node 版本執行

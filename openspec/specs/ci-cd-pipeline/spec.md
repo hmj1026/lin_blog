@@ -122,24 +122,16 @@ SHALL 在下一個對 `main` 的 PR 建立之前更新 Ruleset，並以 GitHub A
 - **WHEN** 下一個目標為 `main` 的 Pull Request 建立
 - **THEN** 檢查名稱不變，PR 不會等待不再產生的檢查
 
-### Requirement: Continuous Deployment Workflow
-若專案選擇啟用自動化部署（本能力對應 tasks §4，屬選配範疇），系統 SHALL 提供一個 CD workflow，於 push 到 `develop` 時自動部署至 Staging，並提供手動觸發的 Production 部署；若專案改採平台原生部署（如 Vercel），則可於實作階段決議不啟用此 workflow。
+### Requirement: Manual Production Deployment
+正式環境 SHALL 由維運者人工執行 `/var/www/products/deploy.sh`（來源為 `scripts/deploy.sh`）部署，並以 `BLOG_IMAGE_TAG` 指定不可變的版本或 commit 標籤。儲存庫 SHALL NOT 保留無法執行的自動部署 workflow。
 
-> 註（2026-07-05）：`cd.yml` 已實作但決議暫緩啟用 — 實際登入正式機確認 Staging 主機
-> 未建置、GitHub Environments 未設定必要 secrets，首次自動觸發已因缺少
-> `DEPLOY_HOST` 失敗（`gh run 28722905740`）。已移除自動觸發、以 `if: false` 擋下
-> 兩個部署 job，並執行 `gh workflow disable cd.yml`，正式環境持續採用人工執行
-> `/var/www/products/deploy.sh`（來源為 `scripts/deploy.sh`）。細節見 `docs/private/staging-deploy-guide.md`（本機限定，
-> 已列入 `.gitignore`，未納入版控）。
+#### Scenario: Production deploy is run manually
+- **WHEN** 維運者以 `BLOG_IMAGE_TAG=vX.Y.Z` 執行部署腳本
+- **THEN** 系統將指定版本部署至正式環境
 
-#### Scenario: Push to develop deploys to staging
-- **GIVEN** 一個成功通過 CI 的 commit 被 push 到 `develop`
-- **WHEN** CD workflow 被觸發
-- **THEN** 系統自動將該版本部署至 Staging 環境
-
-#### Scenario: Production deploy is manually triggered
-- **WHEN** 維運者手動觸發 Production 部署
-- **THEN** 系統以指定版本部署至 Production 環境
+#### Scenario: Deploy without a version is rejected
+- **WHEN** 維運者執行部署腳本但未設定 `BLOG_IMAGE_TAG`
+- **THEN** 腳本停止，現有服務不受影響
 
 ### Requirement: CI Run Deduplication and Concurrency Control
 系統 SHALL 為 `ci.yml`、`docker-build.yml`、`e2e.yml` 設定 `concurrency` 群組，讓

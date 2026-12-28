@@ -102,7 +102,6 @@ gh pr checks <PR> --watch
 | PR → `main` | `ci.yml`、`e2e.yml` | 品質檢查、整合測試、build、Playwright E2E |
 | 符合 paths 的 push → `main` | `docker-build.yml` | reusable CI、Docker image 建置與 GHCR 推送 |
 | push `vX.Y.Z` tag | `docker-build.yml` | release tag 的 reusable CI、版本化 Docker image 建置與 GHCR 推送 |
-| `cd.yml` | 已停用 | 目前不提供自動 staging 或 production deploy |
 
 PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-build.yml` 建置本機映像並驗證啟動與健康狀態，不推送映像。
 
@@ -266,7 +265,7 @@ gh release create "v$NEW_VERSION" \
 
 ### 7. 部署 immutable image
 
-正式環境目前使用人工部署，`cd.yml` 不會代為執行：
+正式環境使用人工部署，沒有自動部署的 workflow：
 
 ```bash
 ssh paul@your-server-ip
