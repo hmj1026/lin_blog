@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage } from "./helpers/page-drafts";
+import { waitForHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 // 兩則測試改同一份首頁草稿與公開內容，依序執行
@@ -11,7 +12,10 @@ const AUTOSAVE = { timeout: 15_000 };
 async function openEditor(page: Page) {
   await gotoSettled(page, "/admin/appearance");
   const title = page.getByLabel("主視覺標題", { exact: true });
-  await expect(title).toBeEnabled();
+  const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
+  await waitForHydrated(edit);
+  await edit.click();
+  await expect(title).toBeVisible();
   return title;
 }
 

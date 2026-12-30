@@ -6,6 +6,9 @@ import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domai
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
+// jsdom 沒有捲動
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -37,6 +40,9 @@ function setup({ initial = structuredClone(DEFAULT_HOMEPAGE), draft = null as nu
   return userEvent.setup();
 }
 
+/** 展開一個區塊；同時只有一個區塊展開。 */
+const openSection = (name: string) => fireEvent.click(screen.getByRole("button", { name: `編輯${name}` }));
+
 const heroTitle = () => screen.getByLabelText("主視覺標題");
 const type = (value: string) => fireEvent.change(heroTitle(), { target: { value } });
 
@@ -48,7 +54,9 @@ describe("首頁草稿編輯", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByLabelText("下移編輯精選")).toHaveFocus();
     await user.click(screen.getByLabelText("顯示編輯精選"));
+    openSection("編輯精選");
     await user.clear(screen.getByLabelText("編輯精選標題"));
+    openSection("最新文章");
     await user.clear(screen.getByDisplayValue("所有文章"));
     expect(screen.getByText("尚未儲存")).toBeVisible();
 
@@ -110,6 +118,7 @@ describe("首頁草稿編輯", () => {
   it("主視覺與關於的圖片欄位標示 1:1 建議尺寸", () => {
     setup();
     for (const name of ["主視覺", "關於"]) {
+      openSection(name);
       expect(within(screen.getByRole("region", { name })).getByText(/建議尺寸 1040×1040（1:1）/)).toBeVisible();
     }
   });
@@ -120,9 +129,11 @@ describe("首頁草稿編輯", () => {
     initial.sections[0].image = "https://tracker.example/x.png";
     initial.sections.find(({ key }) => key === "about")!.image = "/api/files/abc";
     const user = setup({ initial });
-    const sources = screen.getAllByRole<HTMLImageElement>("img", { name: "封面預覽" }).map((img) => img.getAttribute("src"));
-    expect(sources).toEqual(["/api/files/abc"]);
-    await user.click(screen.getAllByRole("button", { name: "移除封面" })[0]);
+    openSection("關於");
+    expect(screen.getByRole("img", { name: "封面預覽" })).toHaveAttribute("src", "/api/files/abc");
+    openSection("主視覺");
+    expect(screen.queryByRole("img", { name: "封面預覽" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "移除封面" }));
     expect(screen.getByLabelText("主視覺圖片網址")).toHaveValue("");
   });
 
@@ -299,32 +310,161 @@ describe("首頁草稿編輯", () => {
     expect(frame).toHaveStyle({ width: "390px" });
   });
 
-  it("保留並可移除失效分類與文章，精選上限三篇，並說明不足三篇", async () => {
+  it("保留並可移除失效的分類與文章，並說明精選不足三篇", () => {
+    server(saved(1));
     const initial = structuredClone(DEFAULT_HOMEPAGE);
-    const fetchPosts = vi.fn().mockImplementation(async (url: string) => (
-      url.startsWith("/api/page-drafts") ? saved(1) : ok({ items: posts, totalPages: 1 })
-    ));
-    vi.stubGlobal("fetch", fetchPosts);
     initial.sections[1].postIds = ["失效"];
     initial.sections[2].categoryIds = ["life"];
-    const user = setup({ initial });
-    expect(screen.getByLabelText("移除旅遊")).toBeVisible();
+    setup({ initial });
+    openSection("編輯精選");
     expect(screen.getByText("已不存在的文章")).toBeVisible();
-    expect(screen.getAllByText("目前不會顯示")).toHaveLength(2);
     expect(screen.getByText("沒有可公開的精選文章，前台不會顯示這個區塊。")).toBeVisible();
-    for (const button of screen.getAllByRole("button", { name: /^移除/ })) fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "移除已不存在的文章" }));
+    openSection("知識主題");
+    fireEvent.click(screen.getByRole("button", { name: "移除旅遊" }));
     expect(screen.queryByText("目前不會顯示")).toBeNull();
-    await user.type(screen.getByLabelText("文章關鍵字"), "測試");
-    await user.click(screen.getByText("搜尋文章"));
-    await user.click(await screen.findByLabelText("加入甲"));
-    expect(screen.getByText("精選文章不足三篇，目前只會顯示 1 篇。")).toBeVisible();
-    for (const title of ["乙", "丙"]) await user.click(screen.getByLabelText("加入" + title));
-    expect(screen.queryByText(/精選文章不足三篇/)).toBeNull();
-    expect(fetchPosts).toHaveBeenCalledWith("/api/site-appearance/featured-posts?query=%E6%B8%AC%E8%A9%A6&page=1");
-    expect(screen.getByText("大圖")).toBeVisible();
-    expect(screen.getByLabelText("加入丁")).toBeDisabled();
-    await user.click(screen.getByLabelText("下移甲"));
-    expect(screen.getByLabelText("下移甲")).toHaveFocus();
+  });
+
+  describe("更換精選文章", () => {
+    /** 三篇精選，第二篇有專用封面。 */
+    function fullSetup(ids = ["甲", "乙", "丙"]) {
+      const send = vi.fn().mockImplementation(async (url: string) => (
+        url.startsWith("/api/page-drafts") ? saved(1) : ok({ items: posts, totalPages: 1 })
+      ));
+      vi.stubGlobal("fetch", send);
+      const initial = structuredClone(DEFAULT_HOMEPAGE);
+      Object.assign(initial.sections[1], { postIds: ids, coverOverrides: ids.includes("乙") ? [{ postId: "乙", image: "/api/files/b", imageAlt: "舊封面" }] : [] });
+      render(<HomepageEditor initial={initial} draft={null} publicRevision={3} canPublish categories={[]}
+        posts={posts.map((post) => ({ ...post, readable: true }))} />);
+      openSection("編輯精選");
+      const featured = async () => {
+        await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+        const [, init] = send.mock.calls.find(([url]) => url.startsWith("/api/page-drafts"))!;
+        return JSON.parse(init.body).content.sections[1];
+      };
+      return { user: userEvent.setup(), send, featured };
+    }
+
+    it("滿三篇時可直接更換第二篇，其他位置不變並清除舊的專用封面", async () => {
+      const { user, send, featured } = fullSetup();
+      expect(screen.getByText(/已滿三篇。要換文章請按「更換文章」/)).toBeVisible();
+      expect(screen.queryByRole("button", { name: "加入文章" })).toBeNull();
+
+      await user.click(screen.getByRole("button", { name: "更換文章：乙" }));
+      const picker = within(screen.getByRole("group", { name: "更換乙" }));
+      // 不必先輸入關鍵字就有文章可選；已選的不可重複
+      expect(await picker.findByRole("button", { name: "已選甲" })).toBeDisabled();
+      expect(send).toHaveBeenCalledWith("/api/site-appearance/featured-posts?query=&page=1");
+      await user.type(picker.getByLabelText("文章關鍵字"), "測試{Enter}");
+      expect(send).toHaveBeenCalledWith("/api/site-appearance/featured-posts?query=%E6%B8%AC%E8%A9%A6&page=1");
+      await user.click(await picker.findByRole("button", { name: "選擇丁" }));
+
+      expect(screen.queryByRole("group", { name: "更換乙" })).toBeNull();
+      expect(screen.getByRole("button", { name: "更換文章：丁" })).toHaveFocus();
+      expect(await featured()).toMatchObject({ postIds: ["甲", "丁", "丙"], coverOverrides: [] });
+    });
+
+    it("更換其他文章時保留既有的專用封面", async () => {
+      const { user, featured } = fullSetup();
+      await user.click(screen.getByRole("button", { name: "更換文章：甲" }));
+      await user.click(await screen.findByRole("button", { name: "選擇丁" }));
+      const saved = await featured();
+      expect(saved.postIds).toEqual(["丁", "乙", "丙"]);
+      expect(saved.coverOverrides).toHaveLength(1);
+    });
+
+    it("未滿三篇時可加入，取消後焦點回到原按鈕", async () => {
+      const { user, featured } = fullSetup(["甲", "丙"]);
+      expect(screen.getByText("精選文章不足三篇，目前只會顯示 2 篇。")).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "加入文章" }));
+      await user.click(within(screen.getByRole("group", { name: "加入文章" })).getByRole("button", { name: "取消" }));
+      expect(screen.getByRole("button", { name: "加入文章" })).toHaveFocus();
+      await user.click(screen.getByRole("button", { name: "加入文章" }));
+      await user.click(await screen.findByRole("button", { name: "選擇乙" }));
+      expect(screen.getByRole("button", { name: "更換文章：乙" })).toHaveFocus();
+      expect(screen.queryByText(/精選文章不足三篇/)).toBeNull();
+      expect((await featured()).postIds).toEqual(["甲", "丙", "乙"]);
+    });
+
+    it("清單還在載入時就能搜尋，較慢回來的最新文章不蓋過搜尋結果", async () => {
+      const { user, send } = fullSetup();
+      let finishLatest!: (response: Response) => void;
+      send.mockReturnValueOnce(new Promise<Response>((resolve) => { finishLatest = resolve; }));
+      send.mockResolvedValueOnce(ok({ items: [{ id: "搜", title: "搜尋結果" }], totalPages: 1 }));
+      await user.click(screen.getByRole("button", { name: "更換文章：乙" }));
+      await user.type(screen.getByLabelText("文章關鍵字"), "搜尋{Enter}");
+      expect(await screen.findByRole("button", { name: "選擇搜尋結果" })).toBeEnabled();
+      await act(async () => finishLatest(ok({ items: posts, totalPages: 1 })));
+      expect(screen.queryByRole("button", { name: "選擇丁" })).toBeNull();
+    });
+
+    it("翻到最後一頁後，焦點留在文章清單", async () => {
+      const { user, send } = fullSetup();
+      send.mockResolvedValueOnce(ok({ items: posts, totalPages: 2 }));
+      send.mockResolvedValueOnce(ok({ items: [{ id: "戊", title: "戊" }], totalPages: 2 }));
+      await user.click(screen.getByRole("button", { name: "更換文章：乙" }));
+      await user.click(await screen.findByRole("button", { name: "下一頁" }));
+      expect(await screen.findByRole("button", { name: "選擇戊" })).toBeEnabled();
+      expect(screen.getByRole("list", { name: "文章清單" })).toHaveFocus();
+    });
+
+    it("文章清單讀取失敗時說明原因，可重新搜尋", async () => {
+      const { user, send } = fullSetup();
+      send.mockResolvedValueOnce(fail(500, "系統忙碌"));
+      await user.click(screen.getByRole("button", { name: "更換文章：乙" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("系統忙碌");
+      await user.click(screen.getByRole("button", { name: "搜尋文章" }));
+      expect(await screen.findByRole("button", { name: "選擇丁" })).toBeEnabled();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+  });
+
+  it.each([
+    ["專用封面替代文字", (draft: Homepage) => Object.assign(draft.sections[1], { postIds: ["draft"], coverOverrides: [{ postId: "draft", image: "/api/files/a", imageAlt: "  " }] }), "草稿標題專用封面替代文字"],
+    ["導覽名稱", (draft: Homepage) => Object.assign(draft.navItems[0], { label: "  " }), "/blog 導覽名稱"],
+  ])("%s只填空白時同樣不送出發布並移到該欄位", async (_name, change, label) => {
+    const send = server();
+    const draft = structuredClone(DEFAULT_HOMEPAGE);
+    change(draft);
+    const user = setup({ draft });
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    expect(screen.getByLabelText(new RegExp(label))).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("區塊預設收合，一次只展開一個", () => {
+    setup();
+    expect(heroTitle()).not.toBeVisible();
+    openSection("主視覺");
+    expect(heroTitle()).toBeVisible();
+    openSection("編輯精選");
+    expect(heroTitle()).not.toBeVisible();
+    expect(screen.getByLabelText("編輯精選標題")).toBeVisible();
+    expect(screen.getByRole("button", { name: "收合編輯精選" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("必填欄位空白時不送出發布，切回編輯區、展開區塊並移到該欄位", async () => {
+    const send = server();
+    const draft = structuredClone(DEFAULT_HOMEPAGE);
+    draft.sections[3].title = "  ";
+    const user = setup({ draft });
+    await user.click(screen.getByRole("button", { name: "預覽" }));
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    const title = screen.getByLabelText("最新文章標題");
+    expect(title).toBeVisible();
+    expect(title).toHaveFocus();
+    expect(screen.getByRole("button", { name: "編輯" })).toHaveAttribute("aria-pressed", "true");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("隱藏的區塊與留空的主視覺不要求標題", () => {
+    const draft = structuredClone(DEFAULT_HOMEPAGE);
+    Object.assign(draft.sections[3], { title: "", enabled: false });
+    setup({ draft });
+    expect(screen.getByLabelText("最新文章標題")).not.toBeRequired();
+    expect(heroTitle()).not.toBeRequired();
+    type("有標題");
+    expect(heroTitle()).toBeRequired();
   });
 
   it("導覽名稱空白與空白區塊會提示", async () => {
@@ -340,11 +480,14 @@ describe("首頁草稿編輯", () => {
     initial.sections[1].postIds = ["draft"];
     initial.sections[3].categoryIds = ["old", "missing"];
     setup({ initial });
+    openSection("編輯精選");
     expect(screen.getByLabelText("移除草稿標題")).toBeVisible();
+    openSection("最新文章");
     expect(screen.getByLabelText("移除舊分類")).toBeVisible();
     expect(screen.getByText("已不存在的分類")).toBeVisible();
     expect(screen.getAllByText("目前不會顯示")).toHaveLength(3);
     expect(screen.queryByRole("checkbox", { name: "舊分類" })).toBeNull();
+    openSection("生活靈感");
     expect(screen.getAllByRole("checkbox", { name: "旅遊" })).toHaveLength(1);
   });
 
@@ -353,13 +496,16 @@ describe("首頁草稿編輯", () => {
     /** 已選一篇精選的設定。 */
     function featuredSetup(coverOverrides: Homepage["sections"][number]["coverOverrides"] = [], initial = structuredClone(DEFAULT_HOMEPAGE)) {
       Object.assign(initial.sections[1], { postIds: ["draft"], coverOverrides });
-      return setup({ initial });
+      const user = setup({ initial });
+      openSection("編輯精選");
+      return user;
     }
 
     it("每個區塊都可填眉標，貼紙只出現在主視覺、編輯精選與最新文章", async () => {
       const send = server(saved(1));
       setup();
       for (const name of ["主視覺", "編輯精選", "知識主題", "最新文章", "關於", "生活靈感"]) {
+        openSection(name);
         expect(region(name).getByLabelText("眉標")).toBeVisible();
         expect(region(name).queryByLabelText("貼紙文字") !== null).toBe(["主視覺", "編輯精選", "最新文章"].includes(name));
       }
@@ -382,6 +528,7 @@ describe("首頁草稿編輯", () => {
     it("排除精選預設勾選，可關閉", async () => {
       const send = server(saved(1));
       const user = setup();
+      openSection("最新文章");
       const box = region("最新文章").getByRole("checkbox", { name: "排除編輯精選" });
       expect(box).toBeChecked();
       await user.click(box);
@@ -430,6 +577,7 @@ describe("首頁草稿編輯", () => {
       }
       setup({ draft });
       await act(() => vi.advanceTimersByTimeAsync(3000));
+      openSection("最新文章");
       expect(region("最新文章").getByRole("checkbox", { name: "排除編輯精選" })).toBeChecked();
       expect(send).not.toHaveBeenCalled();
     });
@@ -438,6 +586,7 @@ describe("首頁草稿編輯", () => {
   it("只在同列網址有內容時要求連結文字", async () => {
     server(saved(1), saved(2));
     const user = setup();
+    openSection("關於");
     // 依序為主視覺、編輯精選、最新文章、精選案例各一列，之後是「關於」兩列
     const label = screen.getAllByLabelText("文字")[5];
     await user.clear(label);

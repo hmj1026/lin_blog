@@ -25,7 +25,8 @@ export function DraftWorkspace({ children, preview }: { children: ReactNode; pre
   }
 
   return (
-    <div ref={root} className="scroll-mt-4">
+    // 發布檢查出未填的欄位時（checkValidity 觸發 invalid），先切回編輯區，欄位才能取得焦點
+    <div ref={root} className="scroll-mt-4" onInvalidCapture={() => flushSync(() => setView("edit"))}>
       {/* 手機左上角是選單按鈕，切換鈕靠右 */}
       <div role="group" aria-label="編輯或預覽"
         className="sticky top-4 z-20 mb-4 ml-auto flex w-fit gap-1 rounded-lg border border-line bg-surface p-1 shadow-card lg:hidden">

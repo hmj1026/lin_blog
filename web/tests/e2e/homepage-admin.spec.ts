@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pressWhenHydrated } from "./helpers/hydration";
+import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
 import { loginAsAdmin } from "./helpers/auth";
 import { discardHomepageDraft } from "./helpers/page-drafts";
 
@@ -17,6 +17,7 @@ test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async
     await pressWhenHydrated(down, "Enter");
     await expect(down).toBeFocused();
     await expect(headings.nth(1)).toHaveText(name);
+    await page.getByRole("button", { name: `編輯${name}`, exact: true }).click();
     await title.fill("鍵盤排序測試");
     await saved();
     await page.reload();
@@ -26,4 +27,46 @@ test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async
     // 草稿不影響公開內容，捨棄即可還原
     await discardHomepageDraft(page);
   }
+});
+
+test("手機寬度下，必填欄位空白時不發布，由預覽切回編輯並移到該欄位", async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/appearance");
+  const edit = page.getByRole("button", { name: "編輯最新文章", exact: true });
+  const title = page.getByLabel("最新文章標題", { exact: true });
+  const requests: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith("/publish")) requests.push(request.url()); });
+
+  try {
+    await waitForHydrated(edit);
+    await page.getByLabel("顯示最新文章").check();
+    await edit.click();
+    await title.fill("");
+    await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "收合最新文章", exact: true }).click();
+    await expect(title).toBeHidden();
+    await page.getByRole("group", { name: "編輯或預覽" }).getByRole("button", { name: "預覽" }).click();
+
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    await expect(title).toBeFocused();
+    await expect(title).toBeInViewport();
+    expect(requests).toEqual([]);
+  } finally {
+    await discardHomepageDraft(page);
+  }
+});
+
+test("展開下方區塊時，上方區塊收合後按鈕仍在畫面內", async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.goto("/admin/appearance");
+  const first = page.getByRole("button", { name: "編輯主視覺", exact: true });
+  await waitForHydrated(first);
+  // Chromium 會自動穩住捲動位置；關閉後才驗證得到頁面自己的捲動
+  await page.addStyleTag({ content: "* { overflow-anchor: none !important; }" });
+  await first.click();
+  const last = page.getByRole("button", { name: "編輯生活靈感", exact: true });
+  await last.click();
+  await expect(page.getByLabel("主視覺標題", { exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "收合生活靈感", exact: true })).toBeInViewport();
 });

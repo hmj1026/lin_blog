@@ -155,6 +155,12 @@ The classic layout's landing/home page SHALL render all hero, featured content, 
 - **THEN** 該篇使用專用封面，文章本身與其他頁面的封面不變
 - **AND** 缺少替代文字時不能儲存
 
+#### Scenario: 滿三篇時更換文章
+- **GIVEN** 編輯精選已有三篇文章
+- **WHEN** 管理者在第二篇按「更換文章」並選擇另一篇
+- **THEN** 新文章取代第二篇的位置，第一、三篇不變
+- **AND** 原文章的首頁專用封面一併清除，已選的文章不可重複選取
+
 #### Scenario: 尚未選滿三篇
 - **WHEN** 管理者只選了一或兩篇精選，或選取的文章已不公開
 - **THEN** 後台提示目前會顯示的篇數與不顯示的文章，但仍可儲存與發布
