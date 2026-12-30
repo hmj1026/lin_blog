@@ -8,6 +8,22 @@ import { mediaLibraryFetch, libraryImage } from "./media-library-fetch";
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 vi.mock("next/image", () => ({ default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img {...props} alt={props.alt} /> }));
+vi.mock("@/components/admin/image-cropper-modal", () => ({
+  ImageCropperModal: ({ file, error, frame = "auto", defaultRatio = "original", onConfirm, onCancel }: {
+    file: File | null;
+    error?: string | null;
+    frame?: string;
+    defaultRatio?: string;
+    onConfirm: (blob: Blob) => void | Promise<void>;
+    onCancel: () => void;
+  }) => file ? (
+    <div role="dialog" aria-label="裁切圖片" data-frame={frame} data-ratio={defaultRatio}>
+      {error && <p role="alert">{error}</p>}
+      <button type="button" onClick={() => onConfirm(new Blob(["cropped"], { type: "image/webp" }))}>套用並上傳</button>
+      <button type="button" onClick={onCancel}>取消裁切</button>
+    </div>
+  ) : null,
+}));
 
 const onSelect = vi.fn();
 const outerSubmit = vi.fn();
@@ -82,17 +98,46 @@ describe("MediaPicker", () => {
     await waitFor(() => expect(listUrls().at(-1)).toContain("page=1&q=x"));
   });
 
-  it("上傳新圖片後直接選用", async () => {
+  it("上傳新圖片先裁切，確認後以原檔名上傳", async () => {
     const dialog = await open();
 
     await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["x"], "new.png", { type: "image/png" }));
 
+    const cropDialog = await screen.findByRole("dialog", { name: "裁切圖片" });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(cropDialog).toHaveAttribute("data-ratio", "original");
+    expect(cropDialog).toHaveAttribute("data-frame", "auto");
+    await userEvent.click(within(cropDialog).getByRole("button", { name: "套用並上傳" }));
+
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/new", alt: "" }));
-    expect(fetchMock).toHaveBeenCalledWith("/api/uploads", expect.objectContaining({ method: "POST" }));
+    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST")!;
+    expect(init.body.get("file")).toMatchObject({ name: "new.png", type: "image/webp" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("上傳失敗時保留對話框並說明原因，不是圖片的檔案不上傳", async () => {
+  it("GIF 直接上傳原檔，保留動畫且不開裁切視窗", async () => {
+    const dialog = await open();
+
+    await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["gif"], "animation.gif", { type: "image/gif" }));
+
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/new", alt: "" }));
+    expect(screen.queryByRole("dialog", { name: "裁切圖片" })).not.toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST")!;
+    expect((init.body as FormData).get("file")).toMatchObject({ name: "animation.gif", type: "image/gif" });
+  });
+
+  it("取消裁切回到選擇器，不上傳也不選用", async () => {
+    const dialog = await open();
+    await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["x"], "new.png", { type: "image/png" }));
+
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "裁切圖片" })).getByRole("button", { name: "取消裁切" }));
+
+    expect(await screen.findByRole("dialog", { name: "選擇封面" })).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/uploads", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("上傳失敗時在裁切視窗顯示並可重試，不是圖片的檔案不上傳", async () => {
     const dialog = await open();
     const input = dialog.getByLabelText("上傳新圖片");
 
@@ -100,9 +145,12 @@ describe("MediaPicker", () => {
     expect(dialog.getByRole("alert")).toHaveTextContent("請選擇圖片檔案");
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ success: false, message: "檔案過大" }), { status: 413 }));
     await userEvent.upload(input, new File(["x"], "big.png", { type: "image/png" }));
+    const cropDialog = await screen.findByRole("dialog", { name: "裁切圖片" });
+    await userEvent.click(within(cropDialog).getByRole("button", { name: "套用並上傳" }));
 
-    expect(await dialog.findByText("檔案過大")).toBeInTheDocument();
-    expect(onSelect).not.toHaveBeenCalled();
+    expect(await within(cropDialog).findByText("檔案過大")).toBeInTheDocument();
+    await userEvent.click(within(cropDialog).getByRole("button", { name: "套用並上傳" }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/new", alt: "" }));
   });
 
   /** 讓下一個請求停住，回傳放行它的函式。 */
@@ -143,6 +191,8 @@ describe("MediaPicker", () => {
     ["上傳", async (dialog: Awaited<ReturnType<typeof open>>, hold: () => () => void) => {
       const release = hold();
       await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["x"], "n.png", { type: "image/png" }));
+      await userEvent.click(within(await screen.findByRole("dialog", { name: "裁切圖片" })).getByRole("button", { name: "套用並上傳" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/uploads", expect.objectContaining({ method: "POST" })));
       return release;
     }],
   ])("%s的回應在關閉後才到，不寫入欄位", async (_name, start) => {

@@ -13,23 +13,11 @@ type PostCardProps = {
   layout?: "vertical" | "horizontal";
 };
 
-/**
- * 根據寬高比判斷最適合的 aspect-ratio 類別
- */
-function getAspectClass(ratio: number): string {
-  if (ratio >= 1.6) return "aspect-video";      // 16:9 或更寬
-  if (ratio >= 1.2) return "aspect-[4/3]";      // 4:3
-  if (ratio >= 0.9) return "aspect-square";     // 1:1
-  return "aspect-[3/4]";                         // 直式圖片
-}
-
 export function PostCard({ post, layout = "vertical" }: PostCardProps) {
   const isHorizontal = layout === "horizontal";
   const unoptimized = post.hero.startsWith("/api/files/");
   
-  // 動態比例偵測：預設使用 16:9，載入後根據實際尺寸調整
-  const [aspectClass, setAspectClass] = useState("aspect-video");
-  const [imageLoaded, setImageLoaded] = useState(false);
+  const [aspectRatio, setAspectRatio] = useState<string>();
 
   return (
     <Link
@@ -40,24 +28,22 @@ export function PostCard({ post, layout = "vertical" }: PostCardProps) {
           : "flex flex-col"
       }`}
     >
-      {/* 圖片區域 - 動態 aspect-ratio + object-cover 滿版 */}
-      <div className={`relative overflow-hidden rounded-xl bg-base-50 dark:bg-base-200 ${aspectClass} ${
-        !imageLoaded ? "animate-pulse" : ""
-      }`}>
+      <div
+        className={`relative overflow-hidden rounded-xl bg-base-50 dark:bg-base-200 ${aspectRatio ? "" : "aspect-square animate-pulse"}`}
+        style={{ aspectRatio }}
+      >
         <Image
           src={post.hero}
           alt={post.heroAlt}
           fill
-          className="object-cover transition duration-500 group-hover:scale-105"
+          className="object-contain transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 50vw"
           preload={post.featured}
           unoptimized={unoptimized}
           onLoad={(e) => {
             const img = e.currentTarget;
             if (img.naturalWidth && img.naturalHeight) {
-              const ratio = img.naturalWidth / img.naturalHeight;
-              setAspectClass(getAspectClass(ratio));
-              setImageLoaded(true);
+              setAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`);
             }
           }}
         />

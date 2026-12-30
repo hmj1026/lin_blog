@@ -11,8 +11,8 @@ export function CaseCard({ post, info }: { post: FrontendPost; info: PublicCaseI
       href={casePath(post.slug)}
       className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
-      <div className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-        <Image src={post.hero} alt={post.heroAlt} fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw"
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
+        <Image src={post.hero} alt={post.heroAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw"
           unoptimized={post.hero.startsWith("/api/files/")} />
       </div>
       {info?.industry || info?.brandName ? (

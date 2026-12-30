@@ -1,5 +1,5 @@
 /** 後台總驗「編輯器與外觀」組缺陷的回歸測試。 */
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AdminPostForm } from "@/components/admin/post-form";
@@ -9,21 +9,9 @@ import { ModeSelector } from "@/components/admin/post-form/mode-selector";
 import { TiptapEditor } from "@/components/admin/tiptap-editor";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { fetchMock, mockInitial } from "./post-form/fixtures";
+import { loadCrop, mockCropBrowser } from "./crop-fixture";
 
 vi.mock("next/navigation", async () => (await import("./post-form/mocks")).navigationMock);
-vi.mock("react-easy-crop", async () => {
-  const { useEffect } = await import("react");
-  return {
-    default: function Cropper({ onCropComplete }: { onCropComplete: (a: unknown, b: unknown) => void }) {
-      useEffect(() => { onCropComplete({}, { x: 0, y: 0, width: 1, height: 1 }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-      return null;
-    },
-  };
-});
-vi.mock("@/components/admin/image-cropper-modal", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/components/admin/image-cropper-modal")>(),
-  cropImageToBlob: async () => new Blob(["x"], { type: "image/jpeg" }),
-}));
 vi.mock("@/components/admin/post-form/utils", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/admin/post-form/utils")>(),
   getImageDimensions: async () => {
@@ -38,10 +26,8 @@ const filled = { ...mockInitial, slug: "a", title: "標題甲", excerpt: "摘要
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
-  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 const allowed = (ui: React.ReactElement) => render(<UploadPermissionProvider canUpload>{ui}</UploadPermissionProvider>);
 const form = (props: Partial<React.ComponentProps<typeof AdminPostForm>> = {}) =>
@@ -112,10 +98,12 @@ describe("D2 確認流程關閉後的焦點", () => {
 });
 
 const chooseFile = async (container: HTMLElement) => {
+  mockCropBrowser();
   // userEvent.upload 會把焦點留在隱藏的檔案欄位；瀏覽器實際停在按鈕上
   fireEvent.change(container.querySelector<HTMLInputElement>('input[type="file"]')!,
     { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
   await screen.findByRole("dialog");
+  await loadCrop();
 };
 
 describe("D3、D7 封面裁切視窗", () => {
@@ -164,7 +152,7 @@ describe("正方形封面", () => {
 
     await chooseFile(container);
 
-    expect(screen.getByRole("button", { name: "封面 1040×1040（1:1）" })).toHaveClass("border-primary");
+    expect(screen.getByRole("button", { name: "正方形（1:1）" })).toHaveClass("border-primary");
   });
 
   it("其他圖片不顯示正方形建議，裁切預設維持橫式", async () => {
@@ -173,7 +161,7 @@ describe("正方形封面", () => {
 
     await chooseFile(container);
 
-    expect(screen.getByRole("button", { name: "橫式 1200×630" })).toHaveClass("border-primary");
+    expect(screen.getByRole("button", { name: "橫式（1200×630）" })).toHaveClass("border-primary");
   });
 });
 

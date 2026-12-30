@@ -7,8 +7,8 @@ import TextAlign from "@tiptap/extension-text-align";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
-import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
-import { uploadImageBlob } from "@/lib/media/upload-image";
+import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
+import { needsCrop, uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker, type PickedImage } from "@/components/admin/media-picker";
 import { PickedImagePanel } from "@/components/admin/picked-image-panel";
 import { useCanUpload } from "@/components/admin/upload-permission";
@@ -72,10 +72,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
   const [uploading, setUploading] = useState(false);
   const [mode, setMode] = useState<"visual" | "html">("visual");
   const [htmlDraft, setHtmlDraft] = useState(value);
-  // 圖片裁切狀態
-  const [cropOpen, setCropOpen] = useState(false);
-  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
-  const [selectedFileName, setSelectedFileName] = useState<string>("");
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   // 媒體庫選出、尚未插入的圖片
   const [picked, setPicked] = useState<PickedImage | null>(null);
@@ -140,12 +137,16 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
     }
   }
 
-  async function uploadBlobAndInsert(blob: Blob, fileName: string) {
+  async function uploadAndInsert(image: Blob, fileName: string) {
     if (!editor) return;
+    setUploadError(null);
     setUploading(true);
     try {
-      const result = await uploadImageBlob(blob, fileName);
+      const result = await uploadImageBlob(image, fileName);
       editor.chain().focus().setImage({ src: result.src, alt: fileName }).run();
+      setCropFile(null);
+    } catch (error) {
+      setUploadError(requestErrorMessage(error, "圖片上傳失敗"));
     } finally {
       setUploading(false);
     }
@@ -153,18 +154,8 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
 
   function handleFileSelect(file: File) {
     setUploadError(null);
-    // 清理之前的 URL
-    if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
-    const url = URL.createObjectURL(file);
-    setSelectedImageUrl(url);
-    setSelectedFileName(file.name);
-    setCropOpen(true);
-  }
-
-  function cleanupSelectedImage() {
-    if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
-    setSelectedImageUrl(null);
-    setSelectedFileName("");
+    if (needsCrop(file)) setCropFile(file);
+    else void uploadAndInsert(file, file.name);
   }
 
   function toggleLink() {
@@ -337,48 +328,17 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
 
       {/* 圖片裁切模態框 */}
       <ImageCropperModal
-        open={cropOpen}
-        imageUrl={selectedImageUrl}
-        initialAspect={16 / 9}
+        file={cropFile}
+        defaultRatio="original"
+        frame="auto"
+        error={uploadError}
         onCancel={() => {
-          setCropOpen(false);
+          setCropFile(null);
           setUploadError(null);
-          cleanupSelectedImage();
         }}
-        onConfirm={async ({ cropAreaPixels, outputWidth, outputHeight, mimeType }) => {
-          if (!selectedImageUrl) return;
-          setUploadError(null);
-          setUploading(true);
-          try {
-            const blob = await cropImageToBlob({
-              imageSrc: selectedImageUrl,
-              cropAreaPixels,
-              outputWidth,
-              outputHeight,
-              mimeType,
-            });
-            await uploadBlobAndInsert(blob, selectedFileName);
-            setCropOpen(false);
-            cleanupSelectedImage();
-          } catch (error) {
-            setCropOpen(false);
-            setUploadError(requestErrorMessage(error, "圖片裁切上傳失敗"));
-          } finally {
-            setUploading(false);
-          }
-        }}
+        onConfirm={(image) => cropFile ? uploadAndInsert(image, cropFile.name) : undefined}
       />
-      {uploadError ? (
-        <AdminFeedback
-          tone="error"
-          message={uploadError}
-          retryLabel="重新開啟裁切"
-          onRetry={() => {
-            setUploadError(null);
-            if (selectedImageUrl) setCropOpen(true);
-          }}
-        />
-      ) : null}
+      {uploadError && !cropFile ? <AdminFeedback tone="error" message={uploadError} /> : null}
       {mode === "html" ? (
         <div className="space-y-2">
           <textarea

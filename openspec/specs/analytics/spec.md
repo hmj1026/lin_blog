@@ -63,12 +63,21 @@ The system SHALL display device type distribution.
 - **THEN** a pie chart of device types SHALL be displayed
 
 ### Requirement: Cover Image Cropping Before Upload
-系統 SHALL 在後台封面上傳前提供裁切與縮放工具，並上傳裁切後的圖片以符合前台版面比例，同時保留使用者微調能力。
+系統 SHALL 在圖片欄位上傳圖片前提供裁切、移動、縮放與即時預覽，並支援自由比例與原始比例；前台 SHALL 在圖框內完整顯示圖片，不再次裁切。GIF 與媒體庫頁的上傳不經裁切。
 
-#### Scenario: Crop cover to recommended aspect ratio
+#### Scenario: Crop cover with a chosen ratio
 - **WHEN** 使用者選擇封面圖片
-- **THEN** 系統提供裁切 UI（固定比例/自由裁切、縮放）
-- **AND** 上傳後封面在前台不跑版
+- **THEN** 裁切視窗預設為 1:1，並可改選原始比例、自由比例或其他固定比例
+- **AND** 選自由比例時可拖曳四角與四邊調整範圍，圖片不變形
+
+#### Scenario: Keep the whole image with original ratio
+- **WHEN** 使用者選擇原始比例並直接套用
+- **THEN** 儲存的圖片保留原圖完整構圖
+
+#### Scenario: Display the complete uploaded image in the frontend frame
+- **WHEN** 前台圖框比例與上傳圖片比例不同
+- **THEN** 前台完整顯示圖片並以底色補滿圖框
+- **AND** 前台不對圖片再次裁切
 
 ### Requirement: Post View Analytics Collection
 系統 SHALL 收集文章瀏覽事件並儲存必要的時間與裝置/來源資訊，以供儀表板與分析頁使用。

@@ -9,7 +9,7 @@ import { toPostSourceRecord } from "@/modules/discovery/infrastructure/prisma/ma
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("next/image", () => ({
-  default: ({ src, alt }: { src: string; alt: string }) => <span data-testid="image" data-src={src} data-alt={alt} />,
+  default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <span className={className} data-testid="image" data-src={src} data-alt={alt} />,
 }));
 
 const record = (patch: { coverImage?: string | null; coverImageAlt?: string | null } = {}) => ({
@@ -38,6 +38,8 @@ describe("公開頁的封面替代文字", () => {
     const summary = toPublicPostSummary(toPostSourceRecord(record({ coverImageAlt })));
 
     render(<SearchResultCard post={summary} />);
+    expect(screen.getByTestId("image")).toHaveClass("object-contain");
+    expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-square");
 
     expect(imageAlt()).toBe(expected);
   });

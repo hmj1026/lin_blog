@@ -27,4 +27,26 @@ describe("processImage（實際 sharp）", () => {
       warn.mockRestore();
     },
   );
+
+  it.each([
+    [160, 80, 80, 160],
+    [80, 160, 100, 50],
+  ])("以轉正後的寬度處理方向 6 的 %i×%i JPEG", async (width, height, outputWidth, outputHeight) => {
+    const source = await sharp({
+      create: { width, height, channels: 3, background: "blue" },
+    })
+      .composite([{ input: { create: { width: width / 2, height, channels: 3, background: "red" } }, left: 0, top: 0 }])
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+    const result = await processImage(source, "image/jpeg", { enabled: true, maxWidth: 100, quality: 85 });
+    const image = sharp(result.buffer);
+    expect(await image.metadata()).toMatchObject({ format: "webp", width: outputWidth, height: outputHeight });
+
+    // 順時針轉正後，左紅右藍應變成上紅下藍。
+    const pixels = await image.raw().toBuffer();
+    const offset = (row: number) => (row * outputWidth + outputWidth / 2) * 3;
+    expect(pixels[offset(10)]).toBeGreaterThan(220);
+    expect(pixels[offset(outputHeight - 10) + 2]).toBeGreaterThan(220);
+  });
 });

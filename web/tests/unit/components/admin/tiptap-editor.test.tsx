@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TiptapEditor } from "@/components/admin/tiptap-editor";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
-import { cropImageToBlob, type ImageCropperModal } from "@/components/admin/image-cropper-modal";
+import type { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 
 // Vitest 4 轉換預覽網址時會讀取 jsdom 31 已移除的 Blob 私有欄位。
 vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
@@ -55,12 +55,15 @@ vi.mock("@tiptap/starter-kit", () => ({ default: { configure: vi.fn() } }));
 vi.mock("tiptap-extension-resize-image", () => ({ default: { configure: vi.fn() } }));
 vi.mock("@tiptap/extension-text-align", () => ({ default: { configure: vi.fn() } }));
 
-// Mock ImageCropperModal - 立即調用 onConfirm 模擬裁切確認
+// Mock ImageCropperModal，以 Blob 代表元件已完成裁切輸出。
 vi.mock("@/components/admin/image-cropper-modal", () => ({
-  ImageCropperModal: ({ open, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
-    return open ? <div data-testid="crop-modal"><button data-testid="crop-confirm" onClick={() => onConfirm({ cropAreaPixels: { x: 0, y: 0, width: 100, height: 100 }, outputWidth: 1200, outputHeight: 630, mimeType: "image/jpeg" })}>套用</button><button data-testid="crop-cancel" onClick={onCancel}>取消</button></div> : null;
+  ImageCropperModal: ({ file, defaultRatio, frame, error, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
+    return file ? <div data-testid="crop-modal" data-ratio={defaultRatio} data-frame={frame}>
+      {error ? <p role="alert">{error}</p> : null}
+      <button data-testid="crop-confirm" onClick={() => onConfirm(new Blob(["cropped"], { type: "image/webp" }))}>套用</button>
+      <button data-testid="crop-cancel" onClick={onCancel}>取消</button>
+    </div> : null;
   },
-  cropImageToBlob: vi.fn().mockResolvedValue(new Blob(["cropped"], { type: "image/jpeg" })),
 }));
 
 const Uploader = ({ children }: { children: React.ReactNode }) => (
@@ -156,6 +159,8 @@ describe("TiptapEditor", () => {
     await waitFor(() => {
       expect(screen.getByTestId("crop-modal")).toBeInTheDocument();
     });
+    expect(screen.getByTestId("crop-modal")).toHaveAttribute("data-ratio", "original");
+    expect(screen.getByTestId("crop-modal")).toHaveAttribute("data-frame", "auto");
 
     // 點擊套用按鈕確認裁切
     await userEvent.click(screen.getByTestId("crop-confirm"));
@@ -167,17 +172,62 @@ describe("TiptapEditor", () => {
     expect(mockChain.setImage).toHaveBeenCalledWith({ src: "/uploads/test.png", alt: "test.png" });
   });
 
-  it("shows a retryable inline error when image cropping fails", async () => {
+  it("上傳失敗時保留裁切視窗並顯示錯誤", async () => {
     const { container } = render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
     const input = container.querySelector('input[type="file"]');
     if (!input) throw new Error("File input not found");
 
-    vi.mocked(cropImageToBlob).mockRejectedValueOnce(new Error("圖片處理失敗"));
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ success: false, message: "上傳失敗" }),
+    });
     await userEvent.upload(input as HTMLElement, new File(["dummy"], "broken.png", { type: "image/png" }));
     await userEvent.click(screen.getByTestId("crop-confirm"));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("圖片處理失敗");
-    expect(screen.getByRole("button", { name: "重新開啟裁切" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("上傳失敗");
+    expect(screen.getByTestId("crop-modal")).toBeInTheDocument();
+    expect(mockChain.setImage).not.toHaveBeenCalled();
+  });
+
+  it("直接上傳 GIF 並插入原檔，不開啟裁切視窗", async () => {
+    const { container } = render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
+    const input = container.querySelector('input[type="file"]');
+    if (!input) throw new Error("File input not found");
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: { src: "/uploads/animation.gif" } }),
+    });
+    await userEvent.upload(input as HTMLElement, new File(["gif"], "animation.gif", { type: "image/gif" }));
+
+    await waitFor(() => expect(mockChain.setImage).toHaveBeenCalledWith({
+      src: "/uploads/animation.gif",
+      alt: "animation.gif",
+    }));
+    expect(screen.queryByTestId("crop-modal")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/uploads", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("GIF 上傳失敗時在編輯器顯示錯誤，重新選檔後可成功插入", async () => {
+    const { container } = render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
+    const input = container.querySelector('input[type="file"]');
+    if (!input) throw new Error("File input not found");
+
+    fetchMock.mockRejectedValueOnce(new TypeError("network down")).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: { src: "/uploads/animation.gif" } }),
+    });
+    await userEvent.upload(input as HTMLElement, new File(["gif"], "animation.gif", { type: "image/gif" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("圖片上傳失敗：無法連線，請檢查網路後再試");
+    expect(screen.queryByTestId("crop-modal")).not.toBeInTheDocument();
+
+    await userEvent.upload(input as HTMLElement, new File(["gif"], "animation.gif", { type: "image/gif" }));
+    await waitFor(() => expect(mockChain.setImage).toHaveBeenCalledWith({
+      src: "/uploads/animation.gif",
+      alt: "animation.gif",
+    }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("handles link insertion", async () => {

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { loadCrop, mockCropBrowser } from "./crop-fixture";
+import { afterEach, expect, it, vi } from "vitest";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 
 it("由外層控制取消與關閉，卸載時離開模態", async () => {
@@ -24,7 +25,9 @@ it("裁切上傳期間不能取消或用 Escape 離開", async () => {
   const cancel = vi.fn();
   let finish!: () => void;
   const uploading = new Promise<void>(resolve => { finish = resolve; });
-  render(<ImageCropperModal open imageUrl="test.jpg" onCancel={cancel} onConfirm={() => uploading} />);
+  mockCropBrowser();
+  render(<ImageCropperModal file={new File([], "test.jpg")} defaultRatio="square" frame="square" onCancel={cancel} onConfirm={() => uploading} />);
+  await loadCrop();
   await userEvent.click(screen.getByRole("button", { name: "套用並上傳" }));
   expect(screen.getByRole("button", { name: "取消" })).toBeDisabled();
   await userEvent.keyboard("{Escape}");
@@ -33,12 +36,4 @@ it("裁切上傳期間不能取消或用 Escape 離開", async () => {
   expect(await screen.findByRole("button", { name: "套用並上傳" })).toBeEnabled();
 });
 
-vi.mock("react-easy-crop", async () => {
-  const { useEffect, useState } = await import("react");
-  function Cropper({ onCropComplete }: { onCropComplete: (a: unknown, b: object) => void }) {
-    const [complete] = useState(() => onCropComplete);
-    useEffect(() => complete({}, { width: 100, height: 100, x: 0, y: 0 }), [complete]);
-    return null;
-  }
-  return { default: Cropper };
-});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });

@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { isSiteImage } from "@/lib/frontend/site-identity";
-import { uploadImageBlob } from "@/lib/media/upload-image";
+import { needsCrop, uploadImageBlob } from "@/lib/media/upload-image";
 import type { UploadListItemDto } from "@/modules/media/presentation/dto";
 import { AdminDialog } from "./admin-dialog";
+import type { CropFrame } from "./crop-preview";
+import { ImageCropperModal } from "./image-cropper-modal";
 import { useCanUpload } from "./upload-permission";
 
 export type PickedImage = { src: string; alt: string };
@@ -17,10 +19,12 @@ type Props = {
   label: string;
   onSelect: (image: PickedImage) => void;
   disabled?: boolean;
+  /** 裁切預覽使用的前台圖框。 */
+  cropFrame?: CropFrame;
 };
 
 /** 所有後台圖片欄位共用的媒體選擇器；沒有 uploads:write 時不顯示。 */
-export function MediaPicker({ label, onSelect, disabled }: Props) {
+export function MediaPicker({ label, onSelect, disabled, cropFrame = "auto" }: Props) {
   const canUpload = useCanUpload();
   const [open, setOpen] = useState(false);
   if (!canUpload) return null;
@@ -37,7 +41,7 @@ export function MediaPicker({ label, onSelect, disabled }: Props) {
         從媒體庫選擇
       </Button>
       {open && (
-        <PickerDialog title={`選擇${label}`} onClose={() => setOpen(false)}
+        <PickerDialog title={`選擇${label}`} cropFrame={cropFrame} onClose={() => setOpen(false)}
           onSelect={(image) => {
             onSelect(image);
             setOpen(false);
@@ -61,8 +65,9 @@ async function requestData<T>(url: string, fallback: string, signal: AbortSignal
 }
 
 /** 每次開啟都重新掛載，搜尋條件與清單不沿用上一次。 */
-function PickerDialog({ title, onClose, onSelect }: {
+function PickerDialog({ title, cropFrame, onClose, onSelect }: {
   title: string;
+  cropFrame: CropFrame;
   onClose: () => void;
   onSelect: (image: PickedImage) => void;
 }) {
@@ -72,6 +77,7 @@ function PickerDialog({ title, onClose, onSelect }: {
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   // 對話框關閉後，仍在路上的回應不可寫入欄位
   const closed = useRef(new AbortController());
 
@@ -119,13 +125,19 @@ function PickerDialog({ title, onClose, onSelect }: {
     load({ ...request });
   }
 
-  async function upload(file: File) {
+  function chooseFile(file: File) {
     if (!file.type.startsWith("image/")) return setError("請選擇圖片檔案");
+    setError("");
+    if (needsCrop(file)) setCropFile(file);
+    else void upload(file, file.name);
+  }
+
+  async function upload(image: Blob, fileName: string) {
     const { signal } = closed.current;
     setBusy(true);
     setError("");
     try {
-      const { src } = await uploadImageBlob(file, file.name);
+      const { src } = await uploadImageBlob(image, fileName);
       if (!signal.aborted) onSelect({ src, alt: "" });
     } catch (cause) {
       if (signal.aborted) return;
@@ -135,6 +147,7 @@ function PickerDialog({ title, onClose, onSelect }: {
   }
 
   return (
+    <>
     <AdminDialog open size="medium" title={title} onClose={onClose}
       actions={<Button type="button" variant="ghost" onClick={onClose}>取消</Button>}>
       <div className="space-y-4 overflow-y-auto p-4 text-sm">
@@ -160,12 +173,12 @@ function PickerDialog({ title, onClose, onSelect }: {
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) void upload(file);
+                if (file) chooseFile(file);
               }} />
           </label>
         </div>
 
-        {error && <p role="alert" className="text-danger">{error}</p>}
+        {error && !cropFile && <p role="alert" className="text-danger">{error}</p>}
         {loadError ? (
           <div className="space-y-2">
             <p role="alert" className="text-danger">{loadError}</p>
@@ -200,5 +213,12 @@ function PickerDialog({ title, onClose, onSelect }: {
         )}
       </div>
     </AdminDialog>
+    <ImageCropperModal file={cropFile} defaultRatio="original" frame={cropFrame} error={error}
+      onCancel={() => {
+        setCropFile(null);
+        setError("");
+      }}
+      onConfirm={(image) => cropFile ? upload(image, cropFile.name) : undefined} />
+    </>
   );
 }

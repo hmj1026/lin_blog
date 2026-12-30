@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 // Mock sharp before importing the module
 vi.mock("sharp", () => {
   const mockSharp = vi.fn(() => ({
-    metadata: vi.fn().mockResolvedValue({ width: 2000, height: 1500 }),
+    autoOrient: vi.fn().mockReturnThis(),
     resize: vi.fn().mockReturnThis(),
     webp: vi.fn().mockReturnThis(),
     toBuffer: vi.fn().mockResolvedValue(Buffer.from("compressed-image")),
