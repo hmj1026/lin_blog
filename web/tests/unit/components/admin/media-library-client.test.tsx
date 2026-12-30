@@ -88,6 +88,48 @@ describe("MediaLibraryClient", () => {
     expect(refreshMock).toHaveBeenCalled();
   });
 
+  it("可一次選取多個檔案，顯示進度並回報總數", async () => {
+    let finishFirst!: (value: unknown) => void;
+    const ok = { ok: true, json: async () => ({ success: true, data: {} }) };
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { finishFirst = resolve; })).mockResolvedValue(ok);
+    renderLibrary();
+    const input = screen.getByLabelText("上傳媒體檔案");
+
+    await userEvent.upload(input, [new File(["a"], "a.png", { type: "image/png" }), new File(["b"], "b.png", { type: "image/png" })]);
+
+    expect(await screen.findByText("上傳中 1/2…")).toBeInTheDocument();
+    expect(input).toBeDisabled();
+    finishFirst(ok);
+    expect(await screen.findByRole("status")).toHaveTextContent("已上傳 2 個檔案。");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    expect(input).toBeEnabled();
+  });
+
+  it("部分失敗時列出原因，重試只送出失敗的檔案", async () => {
+    const ok = { ok: true, json: async () => ({ success: true, data: {} }) };
+    fetchMock
+      .mockResolvedValueOnce(ok)
+      .mockResolvedValueOnce({ ok: false, json: async () => ({ success: false, message: "儲存失敗" }) })
+      .mockResolvedValueOnce(ok);
+    renderLibrary();
+
+    await userEvent.upload(screen.getByLabelText("上傳媒體檔案"), [
+      new File(["a"], "a.png", { type: "image/png" }), new File(["b"], "b.png", { type: "image/png" }),
+    ]);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("已上傳 1 個檔案，1 個失敗。");
+    expect(alert).toHaveTextContent("儲存失敗：「b.png」");
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "重試失敗的檔案" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("已上傳「b.png」。");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][1].body.get("file").name).toBe("b.png");
+  });
+
   it("複製連結並顯示回饋", async () => {
     renderLibrary();
 

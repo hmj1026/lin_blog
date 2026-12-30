@@ -16,6 +16,7 @@ import { useUnsavedChanges } from "@/components/admin/use-unsaved-changes";
 import { MEDIA_FILTER_TYPES } from "@/modules/media/presentation/media-filters";
 import type { MediaReference } from "@/modules/media/application/ports";
 import { requestErrorMessage } from "@/lib/api-client";
+import { describeUploadFailures, uploadBatch } from "@/lib/media/upload-batch";
 import { formatTaipeiDateTime } from "@/lib/format";
 
 type Upload = {
@@ -52,16 +53,17 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     setUploads(initialUploads);
   }
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
+  const uploading = uploadProgress !== null;
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Upload | null>(null);
   const [manualReviewRefs, setManualReviewRefs] = useState<MediaReference[]>([]);
-  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; collaboration?: boolean; homepage?: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; collaboration?: boolean; homepage?: boolean; retryFiles?: File[] } | null>(null);
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement | null>(null);
   // 尚未儲存的替代文字與說明，依媒體分開保存
   const [drafts, setDrafts] = useState<Record<string, MediaMetadata>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
-  const unsaved = useUnsavedChanges(Object.keys(drafts).length > 0);
+  const unsaved = useUnsavedChanges(uploading || Object.keys(drafts).length > 0);
 
   async function saveMetadata(upload: Upload, metadata: MediaMetadata) {
     setSavingId(upload.id);
@@ -93,22 +95,18 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     );
   }
 
-  const uploadFile = async (file: File) => {
-    setUploading(true);
+  const uploadFiles = async (files: File[]) => {
     setFeedback(null);
-    try {
-      const body = new FormData();
-      body.set("file", file);
-      const response = await fetch("/api/uploads", { method: "POST", body });
-      const json = await response.json();
-      if (!response.ok || !json.success) throw new Error(json.message || "上傳失敗");
-      setFeedback({ tone: "success", message: `已上傳「${file.name}」。` });
-      router.refresh();
-    } catch (error) {
-      setFeedback({ tone: "error", message: requestErrorMessage(error, "上傳失敗") });
-    } finally {
-      setUploading(false);
+    const failures = await uploadBatch(files, (current) => setUploadProgress({ current, total: files.length }));
+    setUploadProgress(null);
+    const uploaded = files.length - failures.length;
+    if (uploaded > 0) router.refresh();
+    if (failures.length === 0) {
+      setFeedback({ tone: "success", message: files.length === 1 ? `已上傳「${files[0].name}」。` : `已上傳 ${uploaded} 個檔案。` });
+      return;
     }
+    const summary = files.length > 1 ? `已上傳 ${uploaded} 個檔案，${failures.length} 個失敗。\n` : "";
+    setFeedback({ tone: "error", message: summary + describeUploadFailures(failures), retryFiles: failures.map((item) => item.file) });
   };
 
   const handleDelete = async (upload: Upload) => {
@@ -191,15 +189,17 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     <div className="space-y-6">
       <AdminPageHeader title="媒體庫" actions={
         <label className={cn(buttonStyles({ variant: "primary" }), "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-purple")}>
-          {uploading ? "上傳中…" : "上傳媒體"}
+          {uploadProgress ? (uploadProgress.total > 1 ? `上傳中 ${uploadProgress.current}/${uploadProgress.total}…` : "上傳中…") : "上傳媒體"}
           <input
             type="file"
+            multiple
             aria-label="上傳媒體檔案"
             className="sr-only"
             disabled={uploading}
             onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void uploadFile(file);
+              // 清空 value 會一併清空 FileList，先複製
+              const files = Array.from(event.target.files ?? []);
+              if (files.length > 0) void uploadFiles(files);
               event.target.value = "";
             }}
           />
@@ -220,7 +220,8 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
         <Link href={filters.deleted ? "/admin/media" : "/admin/media?deleted=true"} className={buttonStyles({ variant: "secondary" })}>{filters.deleted ? "返回媒體庫" : "已刪除的媒體"}</Link>
       </form>
 
-      {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message} /> : null}
+      {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message}
+        onRetry={feedback.retryFiles && (() => void uploadFiles(feedback.retryFiles!))} retryLabel="重試失敗的檔案" retryDisabled={uploading} /> : null}
       {feedback?.homepage && <Link className="underline" href="/admin/appearance">編輯首頁區塊</Link>}
       {feedback?.collaboration && collaborationLink}
       <p className="text-sm text-base-300">共 {pagination.total} 個{filters.deleted ? "已刪除的" : ""}檔案{filters.deleted ? "。原檔仍保留，復原後原網址可再次開啟。" : ""}</p>
