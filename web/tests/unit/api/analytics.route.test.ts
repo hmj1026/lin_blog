@@ -88,6 +88,24 @@ describe("Analytics API", () => {
       expect(analyticsUseCases.recordPostView).toHaveBeenCalledWith(expect.objectContaining({ ip: "203.0.113.9" }));
     });
 
+    it("來源採用前台送出的上一頁與網址參數，不用請求本身的 Referer", async () => {
+      (postsQueries.getPostBySlug as any).mockResolvedValue({ id: "p1", slug: "hello", deletedAt: null, status: "PUBLISHED" });
+      (analyticsUseCases.recordPostView as any).mockResolvedValue({});
+      const send = (body: object) => postViews(new Request("http://localhost/api/analytics/views", {
+        method: "POST", headers: { referer: "http://localhost/blog/hello" }, body: JSON.stringify({ slug: "hello", ...body }),
+      }));
+
+      await send({ referrer: "https://l.facebook.com/", search: "?fbclid=1" });
+      expect(analyticsUseCases.recordPostView).toHaveBeenLastCalledWith(
+        expect.objectContaining({ visit: { referrer: "https://l.facebook.com/", search: "?fbclid=1" } }));
+
+      // 部署前開啟的頁面不會送來源；型別不符也視為沒有
+      await send({});
+      expect(analyticsUseCases.recordPostView).toHaveBeenLastCalledWith(expect.objectContaining({ visit: undefined }));
+      await send({ referrer: 1 });
+      expect(analyticsUseCases.recordPostView).toHaveBeenLastCalledWith(expect.objectContaining({ visit: undefined }));
+    });
+
     it("views ignores an invalid payload without writing", async () => {
       const res = await postViews(
         new Request("http://localhost/api/analytics/views", {

@@ -6,7 +6,7 @@ describe("analytics use cases", () => {
   const analytics = {
     getPostSummary: vi.fn(),
     listPostAnalyticsSummaries: vi.fn(),
-    listRefererCounts: vi.fn(),
+    listSourceCounts: vi.fn(),
     countViewEventsSince: vi.fn(),
     findRecentViewEvent: vi.fn(),
     createViewEvent: vi.fn(),
@@ -93,7 +93,7 @@ describe("analytics use cases", () => {
           lastViewedAt: new Date("2026-07-18T12:00:00Z"),
         },
       ]);
-      analytics.listRefererCounts.mockResolvedValue([]);
+      analytics.listSourceCounts.mockResolvedValue([]);
 
       const result = await useCases.listPostAnalyticsSummary({ days: 7 });
 
@@ -108,12 +108,12 @@ describe("analytics use cases", () => {
 
     it("將分類、標籤與發布期間交給 repository，來源只查同批文章", async () => {
       analytics.listPostAnalyticsSummaries.mockResolvedValue([{ postId: "p1", slug: "s", title: "T", views: 2, uniqueCount: 2, previousViews: 1, previousUniqueCount: 1, lastViewedAt: null }]);
-      analytics.listRefererCounts.mockResolvedValue([]);
+      analytics.listSourceCounts.mockResolvedValue([]);
 
       await useCases.listPostAnalyticsSummary({ days: 30, categoryId: "cat-1", tagId: "tag-1", publishedFrom: new Date("2026-01-01"), publishedTo: new Date("2026-07-01") });
 
       expect(analytics.listPostAnalyticsSummaries).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "cat-1", tagId: "tag-1", publishedFrom: expect.any(Date), publishedTo: expect.any(Date) }));
-      expect(analytics.listRefererCounts).toHaveBeenCalledWith(expect.objectContaining({ postIds: ["p1"] }));
+      expect(analytics.listSourceCounts).toHaveBeenCalledWith(expect.objectContaining({ postIds: ["p1"] }));
     });
   });
 
@@ -199,7 +199,7 @@ describe("analytics use cases", () => {
         post: validPost,
         ip: "1.2.3.4",
         userAgent: "Mozilla/5.0 Chrome/100",
-        referer: "https://google.com",
+        visit: { referrer: "https://www.google.com/search?q=secret", search: "" },
         acceptLanguage: "zh-TW",
       });
       expect(result.ok).toBe(true);
@@ -209,9 +209,31 @@ describe("analytics use cases", () => {
           slug: "test",
           ip: "1.2.3.4",
           fingerprint: expect.any(String),
+          // 查詢字串可能含個人資訊，不保存
+          referer: "https://www.google.com/search",
+          source: "google",
         })
       );
     });
+  });
+
+  it("部署前開啟的頁面沒有送來源時留空，不當成直接造訪", async () => {
+    analytics.findRecentViewEvent.mockResolvedValue(null);
+    await useCases.recordPostView({
+      post: { id: "p1", slug: "test", deletedAt: null, status: "PUBLISHED" }, ip: "1.2.3.4", userAgent: "Mozilla/5.0 Chrome/100",
+    });
+    expect(analytics.createViewEvent).toHaveBeenCalledWith(expect.objectContaining({ source: null, referer: null }));
+  });
+
+  it("來源只列前 10 名，其餘併為其他且總數不變", async () => {
+    analytics.getDashboardStats.mockResolvedValue({
+      trend: [], topPosts: [], devices: [], userAgents: [], totalViews: 90, previousTotalViews: 0,
+      sources: Array.from({ length: 12 }, (_, i) => ({ source: `site-${i}.example`, count: i + 1 })),
+    });
+    const { sources } = await useCases.getDashboardStats({ days: 7 });
+    expect(sources).toHaveLength(11);
+    expect(sources.at(-1)).toEqual({ source: "others", name: "其他", count: 3 });
+    expect(sources.reduce((sum, { count }) => sum + count, 0)).toBe(78);
   });
 
   describe("getDashboardStats", () => {
@@ -220,7 +242,7 @@ describe("analytics use cases", () => {
         trend: [{ date: "2026-07-17", count: 3 }],
         topPosts: [],
         devices: [],
-        referers: [],
+        sources: [{ source: "facebook", count: 2 }, { source: null, count: 1 }],
         totalViews: 3,
         previousTotalViews: 2,
         userAgents: [
@@ -237,6 +259,10 @@ describe("analytics use cases", () => {
         now: () => new Date("2026-07-18T12:00:00.000Z"),
       });
       const result = await fixedUseCases.getDashboardStats({ days: 7 });
+      expect(result.sources).toEqual([
+        { source: "facebook", name: "Facebook", count: 2 },
+        { source: "unrecorded", name: "未記錄", count: 1 },
+      ]);
       expect(result.trend).toHaveLength(7);
       expect(result.trend).toContainEqual({ date: "2026-07-17", count: 3 });
       expect(result.trend).toContainEqual({ date: "2026-07-12", count: 0 });

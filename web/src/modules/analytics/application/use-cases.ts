@@ -5,14 +5,17 @@ import {
   buildAnalyticsDateRange,
   calculatePercentChange,
   clampInt,
-  classifyTrafficSource,
+  describeTrafficSource,
   detectDeviceType,
   fillDailyTrend,
   isBotUserAgent,
   parseSimpleUA,
-  TRAFFIC_SOURCE_LABELS,
+  resolveTrafficSource,
+  stripReferrer,
+  OTHER_SOURCES,
+  UNRECORDED_SOURCE,
   type DeviceType,
-  type TrafficSource,
+  type Visit,
 } from "../domain";
 
 export type AnalyticsUseCases = ReturnType<typeof createAnalyticsUseCases>;
@@ -20,6 +23,8 @@ export type AnalyticsUseCases = ReturnType<typeof createAnalyticsUseCases>;
 const MAX_PAGE_SIZE = 100;
 const RECENT_FINGERPRINT_WINDOW_MS = 30 * 60 * 1000;
 const TOP_POSTS_LIMIT = 10;
+/** 來源可由訪客的網址決定，種類沒有上限；清單只列前幾名。 */
+const TOP_SOURCES_LIMIT = 10;
 
 export function createAnalyticsUseCases(deps: {
   analytics: AnalyticsRepository;
@@ -38,10 +43,10 @@ export function createAnalyticsUseCases(deps: {
         publishedFrom: params.publishedFrom,
         publishedTo: params.publishedTo,
       });
-      const referers = rows.length > 0
-        ? await deps.analytics.listRefererCounts({ since: range.since, until: range.until, groupByPost: true, postIds: rows.map((row) => row.postId) })
+      const sources = rows.length > 0
+        ? await deps.analytics.listSourceCounts({ since: range.since, until: range.until, postIds: rows.map((row) => row.postId) })
         : [];
-      const sourcesByPost = aggregateTrafficSourcesByPost(referers, deps.internalHosts);
+      const sourcesByPost = aggregateTrafficSourcesByPost(sources);
 
       return rows.map((row) => ({
         ...row,
@@ -78,7 +83,7 @@ export function createAnalyticsUseCases(deps: {
         devices: stats.devices,
         browsers: toStatArray(browserMap),
         os: toStatArray(osMap),
-        sources: aggregateTrafficSources(stats.referers, deps.internalHosts),
+        sources: aggregateTrafficSources(stats.sources),
         comparison: {
           current: stats.totalViews,
           previous: stats.previousTotalViews,
@@ -93,7 +98,8 @@ export function createAnalyticsUseCases(deps: {
       source?: "frontend" | "preview";
       ip: string;
       userAgent: string;
-      referer?: string;
+      /** 部署前開啟的頁面不會提供，來源留空。 */
+      visit?: Visit;
       acceptLanguage?: string;
     }) => {
       if (params.source === "preview") return { ignored: true as const };
@@ -114,7 +120,8 @@ export function createAnalyticsUseCases(deps: {
         slug: params.post.slug,
         ip: params.ip,
         userAgent: ua,
-        referer: params.referer ?? null,
+        referer: params.visit ? stripReferrer(params.visit.referrer) : null,
+        source: params.visit ? resolveTrafficSource(params.visit, deps.internalHosts) : null,
         acceptLanguage: params.acceptLanguage ?? null,
         deviceType,
         fingerprint,
@@ -159,31 +166,18 @@ export function createAnalyticsUseCases(deps: {
   };
 }
 
-/** 將 referer 計數依來源 SSOT 合併並由高至低排序。 */
-function aggregateTrafficSources(
-  rows: Array<{ referer: string | null; count: number }>,
-  internalHosts: string[] = []
-) {
-  const totals = new Map<TrafficSource, number>();
-  for (const row of rows) {
-    const source = classifyTrafficSource(row.referer, { internalHosts });
-    totals.set(source, (totals.get(source) ?? 0) + row.count);
-  }
-  return Array.from(totals, ([source, count]) => ({ source, name: TRAFFIC_SOURCE_LABELS[source], count }))
+/** 加上顯示名稱並由高至低排序，超過上限的併為「其他」，總數不變。 */
+function aggregateTrafficSources(rows: Array<{ source: string | null; count: number }>) {
+  const sorted = rows
+    .map(({ source, count }) => ({ source: source ?? UNRECORDED_SOURCE, name: describeTrafficSource(source), count }))
     .sort((a, b) => b.count - a.count || a.source.localeCompare(b.source));
+  const rest = sorted.slice(TOP_SOURCES_LIMIT).reduce((sum, { count }) => sum + count, 0);
+  const top = sorted.slice(0, TOP_SOURCES_LIMIT);
+  return rest > 0 ? [...top, { source: OTHER_SOURCES, name: "其他", count: rest }] : top;
 }
 
-/** 將每篇文章的 referer 計數分組後套用同一來源分類規則。 */
-function aggregateTrafficSourcesByPost(
-  rows: Array<{ postId: string | null; referer: string | null; count: number }>,
-  internalHosts: string[] = []
-) {
-  const grouped = new Map<string, Array<{ referer: string | null; count: number }>>();
-  for (const row of rows) {
-    if (!row.postId) continue;
-    const current = grouped.get(row.postId) ?? [];
-    current.push({ referer: row.referer, count: row.count });
-    grouped.set(row.postId, current);
-  }
-  return new Map(Array.from(grouped, ([postId, counts]) => [postId, aggregateTrafficSources(counts, internalHosts)]));
+/** 將每篇文章的來源計數分組。 */
+function aggregateTrafficSourcesByPost(rows: Array<{ postId: string; source: string | null; count: number }>) {
+  const grouped = Map.groupBy(rows, (row) => row.postId);
+  return new Map(Array.from(grouped, ([postId, counts]) => [postId, aggregateTrafficSources(counts)]));
 }

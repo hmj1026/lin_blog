@@ -81,7 +81,7 @@ export default async function AdminPostAnalyticsPage({ searchParams }: Props) {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-base-300">
-                    {row.sources[0] ? `${row.sources[0].name} ${row.views > 0 ? Math.round((row.sources[0].count / row.views) * 100) : 0}%` : "直接／未知 0%"}
+                    {row.sources[0] ? `${row.sources[0].name} ${row.views > 0 ? Math.round((row.sources[0].count / row.views) * 100) : 0}%` : "-"}
                   </td>
                   <td className="px-4 py-3 text-base-300">{row.lastViewedAt ? formatTaipeiDateTime(row.lastViewedAt) : "-"}</td>
                   <td className="px-4 py-3">

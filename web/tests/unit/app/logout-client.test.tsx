@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { signOut } from "next-auth/react";
+import { isStaffBrowser, markStaffBrowser } from "@/lib/tracking-marker";
 import { LogoutClient } from "@/app/(frontend)/logout/logout-client";
 
 vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
@@ -15,9 +16,11 @@ afterEach(() => {
 it("登出時關閉預覽並保留原本的跳轉位置", async () => {
   const request = vi.fn().mockResolvedValue({ type: "opaqueredirect" });
   vi.stubGlobal("fetch", request);
+  markStaffBrowser();
   render(<LogoutClient callbackUrl="/login" />);
   fireEvent.click(screen.getByRole("button", { name: "登出" }));
   await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login" }));
+  expect(isStaffBrowser()).toBe(false);
   expect(request).toHaveBeenCalledWith("/api/preview/disable", expect.objectContaining({ redirect: "manual" }));
 });
 

@@ -122,4 +122,6 @@
    - Meta Pixel 是透過 `next/script` 元件，以 `strategy="afterInteractive"` 策略載入，確保前台首頁渲染優先，避免阻塞初始 Bundle。
    - `/newsletter/confirm` 與 `/newsletter/manage` 的網址會帶有訂閱憑證，直接開啟時不載入 GA、GTM 與 Meta Pixel，因此沒有流量統計。若從其他頁面以站內連結進入，先前載入的腳本仍在執行；憑證由 `useNewsletterFragmentToken` 在第三方監聽器讀取前移除。
    - 後台（`/admin` 全部）、合作聯絡頁（`/contact`）與登入頁（`/login`）含個資或密碼，同樣不載入。從其他公開頁以站內換頁（含上一頁、下一頁）進入時，`TrackingGuard` 依本站設下的 `window.__linBlogTracking` 標記整頁重新載入一次，移除先前載入的腳本。新增有個資的頁面時，除了在 `analytics-loader.tsx` 排除路徑，也要在該頁或其版面放 `TrackingGuard`。站內的文章瀏覽統計不受影響。
+   - 進入後台時會在瀏覽器留下 `lin-blog:staff-browser` 標記，登出時清除；有標記的瀏覽器在前台不載入這些腳本。
+   - GA4 與 GTM 可同時啟用。GA4 由網站直接載入時，GTM 容器內不可再設定同一個 GA4 ID，否則會重複計算。
 

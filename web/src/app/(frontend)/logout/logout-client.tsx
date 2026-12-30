@@ -4,6 +4,7 @@ import { PlainButton } from "@/components/ui/button";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { clearStaffBrowser } from "@/lib/tracking-marker";
 import { Logo } from "@/components/logo";
 
 export function LogoutClient({ callbackUrl }: { callbackUrl: string }) {
@@ -21,6 +22,7 @@ export function LogoutClient({ callbackUrl }: { callbackUrl: string }) {
     } catch (error) {
       console.warn("無法關閉草稿預覽，繼續登出", error);
     }
+    clearStaffBrowser();
     await signOut({ callbackUrl });
   };
 

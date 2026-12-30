@@ -7,7 +7,15 @@ import { postsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
 
-type Body = { slug?: string; source?: "frontend" | "preview" };
+const VISIT_MAX_LENGTH = 2000;
+
+type Body = { slug?: string; source?: "frontend" | "preview"; referrer?: unknown; search?: unknown };
+
+/** 請求本身的 Referer 是文章自己的網址，只能採用前台送出的上一頁。 */
+function parseVisit({ referrer, search }: Body) {
+  if (typeof referrer !== "string" || typeof search !== "string") return undefined;
+  return { referrer: referrer.slice(0, VISIT_MAX_LENGTH), search: search.slice(0, VISIT_MAX_LENGTH) };
+}
 
 export async function POST(request: Request) {
   let body: Body = {};
@@ -26,7 +34,6 @@ export async function POST(request: Request) {
 
   const ip = getClientIp(request.headers);
   const ua = request.headers.get("user-agent") ?? "";
-  const referer = request.headers.get("referer") ?? undefined;
   const acceptLanguage = request.headers.get("accept-language") ?? undefined;
 
   const result = await analyticsUseCases.recordPostView({
@@ -34,7 +41,7 @@ export async function POST(request: Request) {
     source: body.source,
     ip,
     userAgent: ua,
-    referer,
+    visit: parseVisit(body),
     acceptLanguage,
   });
 

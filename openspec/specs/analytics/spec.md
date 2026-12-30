@@ -137,12 +137,32 @@ unbounded or invalid range.
   range
 
 ### Requirement: Local Traffic Source Classification
-The system SHALL classify stored referers into deterministic local source groups without requiring GA4 or GTM reporting.
+The system SHALL record the source of each article view from the referrer and query string supplied by the visitor's browser, without requiring GA4 or GTM reporting. The order SHALL be `utm_source`, then `fbclid` or `gclid`, then the external referrer, then direct.
 
-#### Scenario: Referer belongs to a known search engine
-- **WHEN** a valid event referer matches a configured search-engine host
-- **THEN** the event SHALL contribute to the Organic Search source group
+#### Scenario: Visitor arrives from Facebook
+- **WHEN** a visitor opens an article from a Facebook link
+- **THEN** the event source SHALL be reported as Facebook
 
-#### Scenario: Referer is absent
-- **WHEN** an event has no usable referer
-- **THEN** the event SHALL contribute to Direct or Unknown according to one documented rule
+#### Scenario: Visitor enters the address directly
+- **WHEN** a visitor opens an article without a referrer or campaign parameters
+- **THEN** the event source SHALL be reported as direct
+
+#### Scenario: Visitor navigates within the site
+- **WHEN** a visitor opens another article through in-site navigation
+- **THEN** the event source SHALL be reported as internal, not as the original external source
+
+#### Scenario: Event predates source recording
+- **WHEN** an event has no recorded source
+- **THEN** it SHALL be reported as unrecorded and SHALL NOT be reported as internal or direct
+
+### Requirement: Exclude Staff From Third-party Tracking
+The system SHALL NOT load third-party tracking on public pages in a browser that has entered the admin area and has not logged out since.
+
+#### Scenario: Staff member views the public site
+- **GIVEN** a browser has opened an admin page
+- **WHEN** it opens a public page
+- **THEN** GA4, GTM and Meta Pixel SHALL NOT be loaded
+
+#### Scenario: Staff member logs out
+- **WHEN** the staff member logs out
+- **THEN** public pages in that browser SHALL load the configured tracking again

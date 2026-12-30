@@ -42,6 +42,24 @@ describe("AnalyticsProvider", () => {
     expect(screen.getByTestId("fb-pixel")).toBeInTheDocument();
   });
 
+  it("已登入後台的瀏覽器不載入任何第三方追蹤", async () => {
+    vi.doMock("@/env.public", () => ({
+      publicEnv: { NEXT_PUBLIC_GA_ID: "GA-TEST", NEXT_PUBLIC_GTM_ID: "GTM-TEST", NEXT_PUBLIC_FB_PIXEL_ID: "FB-TEST" },
+    }));
+    const { AnalyticsProvider } = await import("@/components/analytics-provider");
+    const { markStaffBrowser, clearStaffBrowser } = await import("@/lib/tracking-marker");
+    markStaffBrowser();
+    delete window.__linBlogTracking;
+
+    render(<AnalyticsProvider />);
+    clearStaffBrowser();
+
+    expect(screen.queryByTestId("ga")).toBeNull();
+    expect(screen.queryByTestId("gtm")).toBeNull();
+    expect(screen.queryByTestId("fb-pixel")).toBeNull();
+    expect(window.__linBlogTracking).toBeUndefined();
+  });
+
   it("renders nothing when ids are missing", async () => {
     vi.doMock("@/env.public", () => ({
       publicEnv: {

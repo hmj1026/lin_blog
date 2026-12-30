@@ -19,8 +19,8 @@ const mockStats = {
   browsers: [{ name: "Chrome", count: 80 }, { name: "Safari", count: 20 }],
   os: [{ name: "Windows", count: 60 }, { name: "Mac", count: 40 }],
   sources: [
-    { source: "ORGANIC_SEARCH", name: "自然搜尋", count: 18 },
-    { source: "DIRECT_UNKNOWN", name: "直接／未知", count: 12 },
+    { source: "google", name: "Google", count: 18 },
+    { source: "direct", name: "直接造訪", count: 12 },
   ],
   comparison: { current: 30, previous: 20, percentChange: 50 },
   period: { days: 7, timeZone: "Asia/Taipei" },
@@ -64,7 +64,7 @@ describe("DashboardCharts", () => {
     expect(screen.getByText("30")).toBeInTheDocument();
     expect(screen.getByText("較前期 +50%")).toBeInTheDocument();
     expect(screen.getByText("流量來源")).toBeInTheDocument();
-    expect(screen.getByText("自然搜尋")).toBeInTheDocument();
+    expect(screen.getByText("Google")).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "每日瀏覽文字資料" })).toBeInTheDocument();
   });
 
