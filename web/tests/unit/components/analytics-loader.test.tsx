@@ -45,7 +45,7 @@ describe("AnalyticsLoader", () => {
     },
   );
 
-  it.each(["/administrator-guide", "/contacts", "/blog/contact", "/login-guide", "/blog/login"])("路徑相近的公開頁 %s 照常追蹤", (pathname) => {
+  it.each(["/administrator-guide", "/contact/thanks", "/contacts", "/blog/contact", "/login-guide", "/blog/login"])("路徑相近的公開頁 %s 照常追蹤", (pathname) => {
     usePathname.mockReturnValue(pathname);
     render(<AnalyticsLoader><p>公開內容</p></AnalyticsLoader>);
     expect(screen.getByTestId("analytics")).toBeInTheDocument();

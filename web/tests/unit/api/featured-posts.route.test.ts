@@ -18,9 +18,10 @@ it("沒有草稿或設定權限時拒絕搜尋", async () => {
   expect(listAdminPosts).not.toHaveBeenCalled();
 });
 
-it("空白關鍵字不查詢文章", async () => {
-  expect(await (await request("query=+")).json()).toMatchObject({ data: { items: [], totalPages: 0 } });
-  expect(listAdminPosts).not.toHaveBeenCalled();
+it("空白關鍵字列出最新的公開文章", async () => {
+  listAdminPosts.mockResolvedValueOnce({ data: [], pagination: { totalPages: 1 } });
+  expect((await request("query=+")).status).toBe(200);
+  expect(listAdminPosts).toHaveBeenLastCalledWith(expect.objectContaining({ query: undefined, page: 1, sort: "published-desc", status: "PUBLISHED" }));
 });
 
 it.each([["2x", 1], ["2", 2]])("頁碼 %s 只回傳公開文章的識別碼與標題", async (raw, page) => {

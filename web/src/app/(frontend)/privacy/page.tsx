@@ -92,11 +92,11 @@ export default async function PrivacyPage() {
         <section className={SECTION_CLASS} aria-labelledby="analytics-privacy">
           <h2 id="analytics-privacy" className="font-display text-2xl text-primary">站內分析</h2>
           <p className="leading-7 text-base-300 dark:text-base-600">
-            本站使用第一方、本機資料庫的文章瀏覽分析，處理文章識別、時間、IP、瀏覽器與裝置資訊、來源頁及語言，並以短期指紋避免重複計數。資料用於了解內容表現與維護服務；目前未設定自動清除期限，會依營運與安全必要性檢視保存。
+            本站使用第一方、本機資料庫的文章瀏覽分析，處理文章識別、時間、IP、瀏覽器與裝置資訊、來源頁、網址中的來源標記及語言，並以短期指紋避免重複計數。資料用於了解內容表現與維護服務；目前未設定自動清除期限，會依營運與安全必要性檢視保存。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
             {externalAnalytics.length > 0
-              ? `此部署另啟用：${externalAnalytics.join("、")}；這些服務可能依各自政策處理瀏覽器、裝置與互動資訊。`
+              ? `此部署另啟用：${externalAnalytics.join("、")}；這些服務可能依各自政策處理瀏覽器、裝置與互動資訊。${env.NEXT_PUBLIC_GA_ID ? "送出合作聯絡或電子報申請後，只向 Google Analytics 記錄「已送出」，不含你填寫的任何內容。" : ""}`
               : "此部署目前未啟用額外的第三方分析整合。"}
           </p>
         </section>

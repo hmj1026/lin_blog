@@ -46,12 +46,6 @@ describe("categories use cases", () => {
       expect(result).toBeNull();
     });
 
-    it("countActiveCategories() returns count", async () => {
-      categories.countActive.mockResolvedValue(3);
-      const result = await useCases.countActiveCategories();
-      expect(result).toBe(3);
-    });
-
     it("createCategory() validates and creates", async () => {
       categories.create.mockResolvedValue({ status: "saved", record: { id: "new-cat" } });
       const result = await useCases.createCategory({
@@ -140,12 +134,6 @@ describe("tags use cases", () => {
       const result = await useCases.findTagsBySlugOrName("design");
       expect(tags.findBySlugOrName).toHaveBeenCalledWith("design");
       expect(result).toHaveLength(1);
-    });
-
-    it("countActiveTags() returns count", async () => {
-      tags.countActive.mockResolvedValue(5);
-      const result = await useCases.countActiveTags();
-      expect(result).toBe(5);
     });
 
     it("createTag() validates and creates", async () => {

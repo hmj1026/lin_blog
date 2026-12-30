@@ -255,6 +255,10 @@ model SiteSetting {
   showBlogLink      Boolean  @default(true)
   // 關閉後案例列表與內頁回應 404
   showCases         Boolean  @default(true)
+  // 頁首與頁尾的顯示開關；電子報是否收訂閱由 showNewsletter 決定
+  showSearchEntry      Boolean @default(true)
+  showFooterSocial     Boolean @default(true)
+  showFooterNewsletter Boolean @default(true)
   // 站點基本資訊
   siteName          String?
   authorName        String?
@@ -324,6 +328,8 @@ model SiteSetting {
   aboutSeoTitle       String?
   aboutSeoDescription String?
   aboutHideTitle      Boolean  @default(false)
+  // 「建議檢查的文章」的判斷門檻；null 表示使用預設，格式見 traffic-reports/domain/advice.ts
+  trafficAdviceRules  Json?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }
@@ -349,6 +355,9 @@ model Upload {
   storageKey   String           @unique
   mimeType     String
   size         Int
+  /// 裁切前的原圖，只供後台重新裁切；未裁切過的圖片為 NULL。同一張原圖可由多次裁切共用
+  sourceStorageKey String?
+  sourceMimeType   String?
   visibility   UploadVisibility @default(PUBLIC)
   deletedAt    DateTime?
   createdAt    DateTime         @default(now())
@@ -366,6 +375,8 @@ model PostViewEvent {
   ip             String
   userAgent      String
   referer        String?
+  /// 瀏覽來源；加入此欄位前的事件為 NULL
+  source         String?
   acceptLanguage String?
   deviceType     DeviceType
   fingerprint    String

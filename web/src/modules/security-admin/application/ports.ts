@@ -71,7 +71,6 @@ export interface SecurityAdminRepository {
   /** 復原已停用的使用者；其角色已刪除時回傳 role-deleted。 */
   restoreUser(id: string): Promise<{ ok: true; user: AdminUserRecord } | { ok: false; reason: "not-found" | "role-deleted" }>;
   softDeleteUser(id: string, options?: { enforceAdminFloor?: boolean }): Promise<AdminUserRecord>;
-  countActiveUsers(): Promise<number>;
   userHasPermission(userId: string, permissionKey: string): Promise<boolean>;
   countActiveUsersWithPermission(permissionKey: string): Promise<number>;
 

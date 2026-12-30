@@ -116,16 +116,3 @@ export function parseUserAgent(ua: string): ParsedUserAgent {
 export function detectDeviceTypeFromUA(ua: string): DeviceType {
   return parseUserAgent(ua).device.type;
 }
-
-/**
- * 簡化版解析 - 用於統計匯總（只返回 browser 和 os 名稱）
- * @param ua User-Agent 字串
- * @returns 瀏覽器和作業系統名稱
- */
-export function parseSimpleUA(ua: string): { browser: string; os: string } {
-  const parsed = parseUserAgent(ua);
-  return {
-    browser: parsed.isBot ? "Bot" : parsed.browser.name,
-    os: parsed.os.name,
-  };
-}

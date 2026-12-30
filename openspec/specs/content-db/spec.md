@@ -82,6 +82,6 @@ sanitized HTML）、`aboutAllowRawHtml`（Boolean，預設 `false`）、`aboutSh
 #### Scenario: Saving general settings does not clobber about content
 
 - **GIVEN** `aboutContent` 已有內容
-- **WHEN** 後台透過一般站點設定表單更新（例如切換 `showAbout`）
+- **WHEN** 後台透過一般站點設定表單更新（例如修改 `siteName`）
 - **THEN** `aboutContent` 維持原值不被清空
 

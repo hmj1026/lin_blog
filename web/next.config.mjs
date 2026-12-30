@@ -42,6 +42,8 @@ const nextConfig = {
     // ISR 快取只留在行程記憶體：任意網址的 404 也會被快取，寫磁碟可能塞滿與 Postgres 共用的磁碟
     isrFlushToDisk: false,
     agentUpgrade: false,
+    // 裁切上傳會同時送出裁切結果（10MB 內）與原圖（20MB 內，見 MAX_SOURCE_SIZE_MB）；超過此上限的內容會被截斷。與 Nginx 的 32M 一致
+    proxyClientMaxBodySize: '32mb',
     optimizePackageImports: ['lucide-react'],
   },
 };

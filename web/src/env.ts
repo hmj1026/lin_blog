@@ -50,6 +50,11 @@ const envSchema = z.object({
   /** 圖片壓縮品質 0-100（預設 85） */
   UPLOAD_IMAGE_QUALITY: uploadNumber.check(z.gte(1, { error }), z.lte(100, { error })).default(85),
   
+  // 後台流量報表（GA4、Search Console）；格式由 traffic-reports 模組判斷，有誤不阻擋啟動
+  GOOGLE_SERVICE_ACCOUNT_KEY_BASE64: text.optional(),
+  GA4_PROPERTY_ID: text.optional(),
+  SEARCH_CONSOLE_SITE_URL: text.optional(),
+
   // 前端可見變數
   NEXT_PUBLIC_APP_ENV: z.enum(["local", "staging", "production"], { error }).default("local"),
   NEXT_PUBLIC_SITE_URL: optionalUrl,
@@ -86,6 +91,10 @@ export const env = envSchema.parse({
   UPLOAD_IMAGE_COMPRESSION: process.env.UPLOAD_IMAGE_COMPRESSION,
   UPLOAD_IMAGE_MAX_WIDTH: process.env.UPLOAD_IMAGE_MAX_WIDTH,
   UPLOAD_IMAGE_QUALITY: process.env.UPLOAD_IMAGE_QUALITY,
+  // 後台流量報表
+  GOOGLE_SERVICE_ACCOUNT_KEY_BASE64: process.env.GOOGLE_SERVICE_ACCOUNT_KEY_BASE64,
+  GA4_PROPERTY_ID: process.env.GA4_PROPERTY_ID,
+  SEARCH_CONSOLE_SITE_URL: process.env.SEARCH_CONSOLE_SITE_URL,
   // Frontend
   NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,

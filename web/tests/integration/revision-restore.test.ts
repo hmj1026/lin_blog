@@ -49,7 +49,8 @@ describe("還原變更紀錄（資料庫）", () => {
 
     expect(await restoreNewest("homepage")).toEqual({ fields: ["sections"], audit: {} });
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(homepage);
-    expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(DEFAULT_HOMEPAGE);
+    // 草稿另外帶有目前的頁面開關
+    expect((await pageDraftUseCases.get("homepage"))?.content).toMatchObject(DEFAULT_HOMEPAGE);
     expect(await revisionsUseCases.listRevisions("homepage", SINGLETON_ID)).toHaveLength(1);
 
     await publish("homepage");
@@ -77,7 +78,7 @@ describe("還原變更紀錄（資料庫）", () => {
     await expect(restore({ replaceDraft: true })).rejects.toMatchObject({ status: 412 });
     expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(editing);
     await restore({ replaceDraft: true, draftRevision: seen });
-    expect((await pageDraftUseCases.get("homepage"))?.content).toEqual(DEFAULT_HOMEPAGE);
+    expect((await pageDraftUseCases.get("homepage"))?.content).toMatchObject(DEFAULT_HOMEPAGE);
     expect(await siteAppearanceUseCases.getHomepage()).toEqual(published);
   });
 

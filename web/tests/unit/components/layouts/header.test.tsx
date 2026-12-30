@@ -69,6 +69,13 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
     expect(screen.getByRole("link", { name: "搜尋" })).toHaveAttribute("href", "/search");
   });
 
+  it("關閉搜尋入口後頁首不列出搜尋，導覽照常", async () => {
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ siteName: "行銷靈感誌", showSearchEntry: false } as never);
+    await renderHeader();
+    expect(screen.queryByRole("link", { name: "搜尋" })).toBeNull();
+    expect(navLabels()).toContain("文章總覽");
+  });
+
   it("手機選單只用鍵盤開啟，Escape 關閉後焦點回到按鈕", async () => {
     await renderHeader();
     const toggle = menuButton();

@@ -143,19 +143,6 @@ describe("postRepositoryPrisma", () => {
     });
   });
 
-  describe("countActive", () => {
-    it("returns count of non-deleted posts", async () => {
-      (prisma.post.count as ReturnType<typeof vi.fn>).mockResolvedValue(100);
-      const result = await postRepositoryPrisma.countActive();
-      expect(result).toBe(100);
-      expect(prisma.post.count).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { deletedAt: null },
-        })
-      );
-    });
-  });
-
   describe("getBySlug", () => {
     it("returns post when found", async () => {
       const mockPost = {
@@ -693,14 +680,6 @@ describe("categoryRepositoryPrisma", () => {
     });
   });
 
-  describe("countActive", () => {
-    it("returns count of non-deleted categories", async () => {
-      (prisma.category.count as ReturnType<typeof vi.fn>).mockResolvedValue(5);
-      const result = await categoryRepositoryPrisma.countActive();
-      expect(result).toBe(5);
-    });
-  });
-
   describe("getBySlug", () => {
     it("returns category when found", async () => {
       (prisma.category.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -745,14 +724,6 @@ describe("tagRepositoryPrisma", () => {
       ]);
       const result = await tagRepositoryPrisma.listActive();
       expect(result).toHaveLength(1);
-    });
-  });
-
-  describe("countActive", () => {
-    it("returns count of non-deleted tags", async () => {
-      (prisma.tag.count as ReturnType<typeof vi.fn>).mockResolvedValue(10);
-      const result = await tagRepositoryPrisma.countActive();
-      expect(result).toBe(10);
     });
   });
 

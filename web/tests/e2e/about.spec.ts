@@ -9,7 +9,7 @@ import { gotoSettled } from "./helpers/streaming";
  *
  * 兩則測試共用同一個單例 site settings（showAbout），故用 serial 模式並各自
  * 在測試開頭把開關設為自己需要的狀態，確保測試獨立、不依賴執行順序。
- * 開關切換透過 /admin/appearance 的導覽開關儲存（PUT /api/site-settings），儲存後
+ * 開關切換透過 /admin/appearance 的首頁草稿發布，發布後
  * admin sidebar 的「關於我」入口是伺服器元件（web/src/app/(admin)/layout.tsx）
  * 依當前設定渲染，因此改用整頁導覽（page.goto）而非 client 端 soft navigation
  * 觸發重新渲染，避免讀到切換前的 layout RSC 快取。
@@ -22,9 +22,10 @@ async function setShowAbout(page: import("@playwright/test").Page, shouldShow: b
   const isChecked = await checkbox.isChecked();
   if (isChecked === shouldShow) return;
   await checkbox.click();
-  const saveButton = page.getByRole("button", { name: "儲存導覽開關", exact: true });
-  await saveButton.click();
-  await expect(page.getByText(/上次儲存/)).toBeVisible();
+  await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "發布", exact: true }).click();
+  await page.getByRole("button", { name: "確認發布", exact: true }).click();
+  await expect(page.getByText("已發布", { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 test.describe.configure({ mode: "serial" });

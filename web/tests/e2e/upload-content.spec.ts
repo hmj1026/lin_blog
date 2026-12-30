@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
+import { gotoSettled } from "./helpers/streaming";
 
 /** 上傳的圖片仍能在頁面中顯示，直接開啟時不會被當成網頁執行。 */
 
@@ -34,6 +35,24 @@ test("直接開啟上傳的 webm 可以播放", async ({ page, baseURL }) => {
   await page.goto((await response.json()).data.src);
 
   await expect.poll(() => page.evaluate(() => document.querySelector("video")?.videoWidth ?? 0)).toBe(32);
+});
+
+test("媒體庫可一次上傳多個檔案", async ({ page }) => {
+  const prefix = `batch-${Date.now()}`;
+  const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: "blue" } }).png().toBuffer();
+  await gotoSettled(page, "/admin/media");
+
+  await page.getByLabel("上傳媒體檔案").setInputFiles([
+    { name: `${prefix}-1.png`, mimeType: "image/png", buffer: png },
+    { name: `${prefix}-2.html`, mimeType: "text/html", buffer: Buffer.from("<p>x</p>") },
+    { name: `${prefix}-3.png`, mimeType: "image/png", buffer: png },
+  ]);
+
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("已上傳 2 個檔案，1 個失敗。");
+  await expect(alert).toContainText(`${prefix}-2.html`);
+  await expect(page.getByRole("group", { name: `${prefix}-1.png 操作` })).toBeVisible();
+  await expect(page.getByRole("group", { name: `${prefix}-3.png 操作` })).toBeVisible();
 });
 
 test("PNG 與 SVG 可由 <img> 顯示，網頁類型拒收", async ({ page, baseURL }) => {

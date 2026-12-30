@@ -39,13 +39,13 @@
 - **THEN** 可由明確的連結開啟前台，且不會登出
 
 #### Scenario: Authorized feature is discoverable
-- **WHEN** 管理者有權匯入文章或檢視文章統計
-- **THEN** 文章頁提供匯入／匯出入口，儀表板與文章頁提供文章統計入口
+- **WHEN** 管理者有權匯入文章或檢視流量分析
+- **THEN** 文章頁提供匯入／匯出入口，側欄、儀表板與文章頁提供流量分析入口
 
 #### Scenario: 只有統計權限
 - **GIVEN** 使用者可檢視統計，但沒有文章權限
 - **WHEN** 開啟儀表板
-- **THEN** 仍可進入文章統計
+- **THEN** 仍可進入流量分析
 
 #### Scenario: Taxonomy tabs
 - **WHEN** 管理者開啟「分類與標籤」
@@ -181,12 +181,20 @@ The system SHALL explain denied admin access without silently returning the user
 - **AND** no protected data SHALL be rendered
 
 ### Requirement: Action-Oriented Admin Dashboard
-The admin dashboard SHALL combine operational work summaries, content-performance context, and permission-aware shortcuts.
+儀表板 SHALL 由上到下顯示待處理事項、近 28 天流量摘要、進站趨勢與流量管道、熱門文章與建議檢查的文章，且只顯示使用者有權限的區塊。
 
-#### Scenario: Editor opens the dashboard
-- **WHEN** an editor opens the dashboard
-- **THEN** the page SHALL show relevant draft, scheduled, and recently updated content counts
-- **AND** shortcuts SHALL only target operations the editor can perform
+#### Scenario: 開啟儀表板
+- **WHEN** 具有各項權限的管理者開啟儀表板，且近 28 天進站滿 30 次
+- **THEN** 顯示進站次數、互動率、讀者行動與最大來源，最多 5 篇熱門文章與最多 3 篇建議檢查的文章
+- **AND** 數字與流量分析頁同一期間一致
+
+#### Scenario: 點選管道
+- **WHEN** 管理者點選儀表板的流量管道
+- **THEN** 開啟流量分析並套用該管道
+
+#### Scenario: 資料不足或讀取失敗
+- **WHEN** 近 28 天進站未滿 30 次，或讀不到 GA4
+- **THEN** 流量摘要改為說明文字，不顯示趨勢、管道與文章，也不以 0 代替
 
 ### Requirement: Site Settings Save Persists Cross-Tab Edits
 後台站台設定表單以分頁（tabs）組織欄位時，單次「儲存」SHALL 持久化使用者在**所有分頁**所做的待存編輯，
@@ -204,20 +212,17 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 - **THEN** 系統 SHALL 不變更任何設定值（或送出等價於無變更的請求）
 
 ### Requirement: Dashboard Work Summary Reflects Poster Visibility
-後台儀表板的「工作摘要」面板（草稿數、排程數、近期文章）SHALL 僅在使用者具備文章讀取權限
-（`posts:write` 或等價的文章可視性）時呈現文章工作狀態。當使用者不具文章可視性時，系統 MUST NOT
-以 `0` 假冒的計數呈現「0 篇草稿 / 0 篇排程」，以免對僅具分析權限者（`analytics:view`）誤示不存在的空狀態。
+儀表板的草稿與排程數 SHALL 僅在使用者具備 `posts:write` 時顯示；沒有權限時 MUST NOT 以 `0` 假冒計數。
 
 #### Scenario: Analytics-only user does not see fabricated post counts
-- **GIVEN** 使用者具備 `analytics:view` 但不具 `posts:write`（無文章可視性）
+- **GIVEN** 使用者具備 `analytics:view` 但不具 `posts:write`
 - **WHEN** 開啟後台儀表板
-- **THEN** 工作摘要面板 SHALL NOT 呈現以 `0` 假冒的草稿/排程計數
-- **AND** 系統 SHALL 隱藏該面板或明示「無文章可視權限」，而非宣稱「0 篇草稿 / 0 篇排程」
+- **THEN** 不顯示草稿與排程
 
 #### Scenario: Poster sees real work summary counts
 - **GIVEN** 使用者具備 `posts:write`
-- **WHEN** 開啟後台儀表板
-- **THEN** 工作摘要面板 SHALL 呈現真實的草稿數、排程數與近期文章
+- **WHEN** 點選儀表板的草稿或排程數
+- **THEN** 開啟已篩選的文章或案例列表，筆數與儀表板一致
 
 ### Requirement: About Entry Shows Publication State
 具有編輯權限的使用者 SHALL 能在側欄看到「關於我」，並得知頁面目前是否公開。
@@ -228,15 +233,16 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 - **THEN** 顯示「關於我」並標示前台未啟用
 
 ### Requirement: Navigation Switches In Appearance
-系統 SHALL 在「外觀與首頁」的導覽設定提供文章總覽、關於我與實戰案例的開關，並要求 `settings:manage` 權限。
+系統 SHALL 在「外觀與首頁」的導覽設定提供文章總覽、關於我與實戰案例的開關。
+具有首頁草稿權限的人 SHALL 能在草稿中修改，並要求 `settings:manage` 權限才能發布生效。
 
 #### Scenario: 關閉關於我
-- **WHEN** 管理者關閉「關於我」並儲存
+- **WHEN** 管理者關閉「關於我」並確認發布
 - **THEN** 導覽不顯示該項目，`/about` 回應 404
-- **AND** 畫面在儲存前說明此開關會立即影響頁面公開狀態
+- **AND** 發布前系統說明此開關會影響頁面是否公開
 
 #### Scenario: 關閉實戰案例頁
-- **WHEN** 管理者關閉「實戰案例」並儲存
+- **WHEN** 管理者關閉「實戰案例」並確認發布
 - **THEN** 導覽、sitemap 與搜尋不列出案例，`/cases` 與案例內頁回應 404
 
 ### Requirement: Single Editing Location
@@ -267,19 +273,15 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 - **THEN** 儀表板不顯示該項目
 
 ### Requirement: Unread Inquiry Summary
-儀表板 SHALL 向具有 `inquiries:manage` 權限的人顯示未讀合作聯絡數與最新未讀項目，且不顯示稱呼、Email 或內容。
+儀表板 SHALL 向具有 `inquiries:manage` 權限的人顯示未讀合作聯絡數與邀約類型，且不顯示稱呼、Email 或內容。
 
 #### Scenario: 進入未讀清單
 - **WHEN** 管理者選擇未讀數
 - **THEN** 系統開啟已套用未讀篩選的合作聯絡清單，筆數與儀表板一致
 
-#### Scenario: 開啟單筆未讀聯絡
-- **WHEN** 管理者以滑鼠或鍵盤選擇一筆最新未讀聯絡
-- **THEN** 系統開啟該筆詳情
-
 #### Scenario: 沒有權限
 - **WHEN** 使用者沒有 `inquiries:manage` 權限
-- **THEN** 儀表板不顯示未讀數、項目或入口
+- **THEN** 儀表板不顯示未讀數、類型或入口
 
 ### Requirement: Contact Workspace Entry
 後台側欄 SHALL 以「合作聯絡」作為單一入口，並由該處進入合作邀約頁面的編輯。

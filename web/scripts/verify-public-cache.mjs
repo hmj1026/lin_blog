@@ -157,7 +157,9 @@ async function main() {
   session = await login();
 
   // ---- 基礎資料 ----
-  await api("PUT", "/api/site-settings", { siteName: "VerifySiteOne", showAbout: true, showNewsletter: false });
+  // 「關於我」的開關隨首頁草稿發布，這裡直接寫入，由下一行的更新使快取失效
+  docker("exec", DB, "psql", "-U", DB_USER, "-d", DB_NAME, "-v", "ON_ERROR_STOP=1", "-c", `UPDATE "SiteSetting" SET "showAbout" = true WHERE key = 'default'`);
+  await api("PUT", "/api/site-settings", { siteName: "VerifySiteOne", showNewsletter: false });
   const category = await api("POST", "/api/categories", { slug: "vp-cat", name: "VPCatAlpha", showInNav: true, navOrder: 1 });
   const tag = await api("POST", "/api/tags", { slug: "vp-tag", name: "VPTagAlpha" });
   const inBoth = { categoryIds: [category.id], tagIds: [tag.id] };

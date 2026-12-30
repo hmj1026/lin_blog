@@ -6,8 +6,8 @@ import { isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-c
 import type { TocItem } from "@/lib/utils/toc";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
-import { uploadImageBlob } from "@/lib/media/upload-image";
+import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
+import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { useCanUpload } from "@/components/admin/upload-permission";
 import { buildImageHtml, insertTextAtSelection, type UploadResult } from "@/lib/media/media-insert";
@@ -31,57 +31,27 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [cropOpen, setCropOpen] = useState(false);
-  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
-  const [selectedFileName, setSelectedFileName] = useState<string>("");
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
   const [result, setResult] = useState<UploadResult | null>(null);
   const [alt, setAlt] = useState("");
 
-  function cleanupSelectedImage() {
-    if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
-    setSelectedImageUrl(null);
-    setSelectedFileName("");
-  }
-
   function handleFileSelect(file: File) {
-    if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
-    const url = URL.createObjectURL(file);
-    setSelectedImageUrl(url);
-    setSelectedFileName(file.name);
-    setCropOpen(true);
     setUploadError(null);
+    if (needsCrop(file)) setCropFile(file);
+    else void uploadImage(() => uploadImageBlob(file, file.name));
   }
 
-  async function handleCropConfirm({
-    cropAreaPixels,
-    outputWidth,
-    outputHeight,
-    mimeType,
-  }: {
-    cropAreaPixels: { x: number; y: number; width: number; height: number };
-    outputWidth: number;
-    outputHeight: number;
-    mimeType: string;
-  }) {
-    if (!selectedImageUrl) return;
+  async function uploadImage(send: () => Promise<UploadResult>) {
     setUploading(true);
     setUploadError(null);
     try {
-      const blob = await cropImageToBlob({
-        imageSrc: selectedImageUrl,
-        cropAreaPixels,
-        outputWidth,
-        outputHeight,
-        mimeType,
-      });
-      const uploaded = await uploadImageBlob(blob, selectedFileName);
+      const uploaded = await send();
       setResult(uploaded);
       setAlt("");
-      setCropOpen(false);
-      cleanupSelectedImage();
+      setCropFile(null);
     } catch (error: unknown) {
       setUploadError(requestErrorMessage(error, "上傳失敗"));
     } finally {
@@ -161,7 +131,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
             setAlt(picked);
           }} />
 
-        {uploadError && !cropOpen && (
+        {uploadError && !cropFile && (
           <p role="alert" className="text-xs text-danger">
             {uploadError}
           </p>
@@ -171,7 +141,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
           <div className="flex w-full flex-wrap items-center gap-3">
             <div className="overflow-hidden rounded-lg border border-line bg-surface">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={result.src} alt="插入圖片預覽" className="h-16 w-24 object-cover" />
+              <img src={result.src} alt="插入圖片預覽" className="h-16 w-24 object-contain" />
             </div>
 
             <label className="flex items-center gap-2 text-sm text-primary">
@@ -216,15 +186,15 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
       )}
 
       <ImageCropperModal
-        open={cropOpen}
-        imageUrl={selectedImageUrl}
-        initialAspect={16 / 9}
+        file={cropFile}
+        defaultRatio="original"
+        frame="auto"
         error={uploadError}
         onCancel={() => {
-          setCropOpen(false);
-          cleanupSelectedImage();
+          setCropFile(null);
+          setUploadError(null);
         }}
-        onConfirm={handleCropConfirm}
+        onConfirm={(image) => cropFile ? uploadImage(() => uploadCroppedImage(image, { file: cropFile })) : undefined}
       />
     </div>
   );

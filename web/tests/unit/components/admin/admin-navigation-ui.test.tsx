@@ -8,7 +8,7 @@ import { buildAdminNavigation } from "@/lib/admin-navigation";
 let pathname = "/admin";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
-const permissions = ["admin:access", "posts:write", "categories:manage", "tags:manage"];
+const permissions = ["admin:access", "posts:write", "categories:manage", "tags:manage", "analytics:view"];
 
 function renderSidebar() {
   render(
@@ -33,7 +33,7 @@ describe("側欄", () => {
     ["/admin", "儀表板"],
     ["/admin/posts/new", "文章"],
     ["/admin/import-export", "文章"],
-    ["/admin/analytics/posts", "文章"],
+    ["/admin/analytics/posts/1", "流量分析"],
     ["/admin/tags", "分類與標籤"],
   ])("位於 %s 時只標示「%s」為目前項目", (path, label) => {
     pathname = path;

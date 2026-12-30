@@ -17,6 +17,7 @@ const trackingState = (page: Page) => page.evaluate((selector) => ({
   scripts: document.querySelectorAll(selector).length,
   globals: ["fbq", "dataLayer", "google_tag_manager", "gtag"].filter((name) => name in window),
 }), TRACKING_SCRIPTS);
+const STAFF_KEY = "lin-blog:staff-browser";
 const CLEAN = { scripts: 0, globals: [] };
 
 /** 標記目前文件；之後用 `expectReloaded` 確認已換成新文件。 */
@@ -75,6 +76,22 @@ test.describe("Analytics scripts", () => {
     });
   }
 
+  test.describe("已登入後台的瀏覽器", () => {
+    test.use({ storageState: AUTH_FILE });
+
+    test("進過後台後，前台不載入第三方追蹤", async ({ page }) => {
+      await blockTracking(page);
+      await gotoSettled(page, "/admin");
+      await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), STAFF_KEY)).toBe("1");
+
+      await gotoSettled(page, "/");
+      // 頁首出現後台入口時，前台已完成 hydration
+      await expect(page.locator("header summary").first()).toBeVisible();
+      await waitForNoPendingRequests(page);
+      expect(await trackingState(page)).toEqual(CLEAN);
+    });
+  });
+
   test.describe("登入頁", () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -119,6 +136,8 @@ test.describe("Analytics scripts", () => {
 
     test("整頁重新載入移除追蹤，保留類型預選；離開後追蹤恢復", async ({ page }) => {
       test.setTimeout(90_000);
+      // 共用的登入狀態帶有後台標記，會停用追蹤；每次載入時移除，才能驗證腳本的清除與恢復
+      await page.addInitScript((key) => localStorage.removeItem(key), STAFF_KEY);
       const original = (await (await page.request.get("/api/site-settings")).json()).data;
       // 只有編輯風版型的頁首有聯絡頁連結
       await gotoSettled(page, "/");

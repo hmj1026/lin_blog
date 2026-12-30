@@ -37,7 +37,6 @@ async function merge(
 
 export function createTaxonomyUseCases({ categories, tags }: { categories: CategoryRepository; tags: TagRepository }) {
   return {
-    countActiveCategories: () => categories.countActive(),
     listActiveCategories: (params?: Parameters<CategoryRepository["listActive"]>[0]) => categories.listActive(params),
     listAllCategories: () => categories.listAll(),
     getCategoryBySlug: (slug: string) => categories.getBySlug(slug),
@@ -58,7 +57,6 @@ export function createTaxonomyUseCases({ categories, tags }: { categories: Categ
       merge("分類", categories, sourceId, targetId, actorId),
     undoCategoryMerge: (sourceId: string) => categories.undoMerge(sourceId),
 
-    countActiveTags: () => tags.countActive(),
     listActiveTags: (params?: Parameters<TagRepository["listActive"]>[0]) => tags.listActive(params),
     listAllTags: () => tags.listAll(),
     findTagsBySlugOrName: (value: string) => tags.findBySlugOrName(value),

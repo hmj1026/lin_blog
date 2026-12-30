@@ -63,7 +63,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
   const pageSize = Math.min(100, Math.max(1, Number(sp?.pageSize ?? "50") || 50));
 
   const post = await analyticsQueries.getPostSummary(postId);
-  if (!post || post.deletedAt) redirect("/admin/analytics/posts");
+  if (!post || post.deletedAt) redirect("/admin/analytics");
 
   const { total, events, page: safePage, totalPages } = await analyticsQueries.listPostViewEvents({
     postId,
@@ -93,10 +93,10 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
     <div className="space-y-6">
       <AdminPageHeader title="進階事件稽核" description={`${post.title}（/${post.slug}）`} actions={<>
           <Link
-            href="/admin/analytics/posts"
+            href="/admin/analytics"
             className={buttonStyles({ variant: "ghost", size: "sm" })}
           >
-            返回統計
+            返回流量分析
           </Link>
           <a
             href={postPath(post.slug)}

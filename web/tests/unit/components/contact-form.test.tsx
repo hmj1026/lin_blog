@@ -7,6 +7,8 @@ vi.mock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "e
 
 import { ContactForm } from "@/components/contact/contact-form";
 
+import { readContactReceipt } from "@/lib/contact-receipt";
+
 const types = [
   { id: "t1", slug: "project", name: "接案合作", hint: "請說明時程與預算" },
   { id: "t2", slug: "lecture", name: "講課邀約", hint: "請說明主題與人數" },
@@ -27,6 +29,7 @@ const sentBody = (call = 0) => JSON.parse(fetchMock.mock.calls[call][1].body);
 
 describe("ContactForm", () => {
   beforeEach(() => {
+    sessionStorage.clear();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -174,10 +177,53 @@ describe("ContactForm", () => {
     expect(screen.getByLabelText("邀約類型")).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("送出成功後只留下站方訊息並開啟感謝頁", async () => {
+    const user = userEvent.setup();
+    const openThanks = vi.fn();
+    fetchMock.mockReturnValue(reply(201, { success: true, data: { message: "已收到" } }));
+    render(<ContactForm types={types} openThanks={openThanks} />);
+    await fill(user);
+    await send(user);
+
+    await waitFor(() => expect(openThanks).toHaveBeenCalledOnce());
+    expect(readContactReceipt()).toBe("已收到");
+    expect(sessionStorage.getItem("lin-blog:reader-actions")).toBe("contact_submitted");
+    expect(JSON.stringify({ ...sessionStorage })).not.toMatch(/王小明|visitor@|想談合作/);
+    expect(screen.queryByLabelText("稱呼")).not.toBeInTheDocument();
+  });
+
+  it("送出失敗時不開啟感謝頁", async () => {
+    const user = userEvent.setup();
+    const openThanks = vi.fn();
+    fetchMock.mockReturnValue(reply(500, { success: false, message: "系統無法保存" }));
+    render(<ContactForm types={types} openThanks={openThanks} />);
+    await fill(user);
+    await send(user);
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("系統無法保存"));
+    expect(openThanks).not.toHaveBeenCalled();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("瀏覽器停用儲存空間時停在表單頁顯示成功訊息", async () => {
+    const user = userEvent.setup();
+    const openThanks = vi.fn();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new DOMException("denied", "SecurityError"); });
+    fetchMock.mockReturnValue(reply(201, { success: true, data: { message: "已收到" } }));
+    render(<ContactForm types={types} openThanks={openThanks} />);
+    await fill(user);
+    await send(user);
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
+    setItem.mockRestore();
+    expect(screen.getByRole("status")).toHaveTextContent("已收到");
+    expect(openThanks).not.toHaveBeenCalled();
+  });
+
   it("只用鍵盤即可填寫並送出", async () => {
     const user = userEvent.setup();
     fetchMock.mockReturnValue(reply(201, { success: true, data: { message: "已收到" } }));
-    render(<ContactForm types={types} typeParam="project" />);
+    render(<ContactForm types={types} typeParam="project" openThanks={vi.fn()} />);
     const tabTo = async (element: HTMLElement) => {
       for (let step = 0; step < 20 && document.activeElement !== element; step++) await user.tab();
       expect(element).toHaveFocus();

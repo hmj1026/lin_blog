@@ -1,32 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SettingsPanel } from "@/components/admin/post-form/settings-panel";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
-import type { ImageCropperModal } from "@/components/admin/image-cropper-modal";
+import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { useState } from "react";
 import { libraryImage, mediaLibraryFetch } from "./media-library-fetch";
 
-const { cropped } = vi.hoisted(() => ({ cropped: vi.fn() }));
 vi.mock("next/image", () => ({ default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img {...props} alt={props.alt} /> }));
 vi.mock("@/components/admin/post-form/utils", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/components/admin/post-form/utils")>(),
   getImageDimensions: async () => ({ width: 2000, height: 1200 }),
 }));
 vi.mock("@/components/admin/image-cropper-modal", () => ({
-  cropImageToBlob: async ({ imageSrc }: { imageSrc: string }) => {
-    cropped(imageSrc);
-    return new Blob(["x"], { type: "image/png" });
-  },
-  ImageCropperModal: ({ open, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => open ? (
+  ImageCropperModal: ({ file, onConfirm, onCancel }: {
+    file: File | null;
+    onConfirm: (blob: Blob) => void | Promise<void>;
+    onCancel: () => void;
+  }) => file ? (
     <div>
-      <button type="button" onClick={() => onConfirm({ cropAreaPixels: { x: 0, y: 0, width: 1, height: 1 }, outputWidth: 1, outputHeight: 1, mimeType: "image/png" })}>套用裁切</button>
+      <output data-testid="crop-file">{file.name}</output>
+      <button type="button" onClick={() => onConfirm(new Blob(["x"], { type: "image/webp" }))}>套用裁切</button>
       <button type="button" onClick={onCancel}>放棄裁切</button>
     </div>
   ) : null,
 }));
+
+// jsdom 沒有捲動
+Element.prototype.scrollIntoView = () => {};
 
 const fetchMock = vi.fn();
 const library = mediaLibraryFetch({ items: [libraryImage("b")] });
@@ -34,13 +37,12 @@ let uploads = 0;
 
 beforeEach(() => {
   uploads = 0;
-  cropped.mockReset();
   vi.stubGlobal("fetch", fetchMock);
-  vi.spyOn(URL, "createObjectURL").mockImplementation((file) => `blob:${(file as File).name}`);
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  fetchMock.mockReset().mockImplementation(async (url: string, init?: RequestInit) => init?.method === "POST"
-    ? Response.json({ success: true, data: { src: `/api/files/up${++uploads}` } })
-    : library(url, init));
+  fetchMock.mockReset().mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") return Response.json({ success: true, data: { src: `/api/files/up${++uploads}` } });
+    if (url.endsWith("/source")) return new Response("original", { headers: { "Content-Type": "image/png" } });
+    return library(url, init);
+  });
 });
 
 function Panel({ cover = "" }) {
@@ -62,9 +64,10 @@ function Panel({ cover = "" }) {
 }
 
 const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
-const choose = (input: HTMLInputElement, name: string) => userEvent.upload(input, new File(["x"], name, { type: "image/png" }));
+const choose = (input: HTMLInputElement, name: string, type = "image/png") => userEvent.upload(input, new File(["x"], name, { type }));
 const alt = () => screen.getByLabelText("封面替代文字");
 const recrop = () => screen.getByRole("button", { name: "重新裁切" });
+const lastUpload = () => fetchMock.mock.calls.filter(([, options]) => options?.method === "POST").at(-1)![1].body as FormData;
 const confirmCrop = async () => {
   await userEvent.click(await screen.findByRole("button", { name: "套用裁切" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "套用裁切" })).not.toBeInTheDocument());
@@ -75,13 +78,24 @@ const type = async (value: string) => {
 };
 
 describe("換封面時的替代文字", () => {
+  it("GIF 直接上傳原檔，保留動畫且不開裁切視窗", async () => {
+    const { container } = render(<Panel />);
+
+    await choose(fileInput(container), "animation.gif", "image/gif");
+
+    await waitFor(() => expect(screen.getByTestId("cover")).toHaveTextContent("/api/files/up1"));
+    expect(screen.queryByRole("dialog", { name: "裁切圖片" })).not.toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST")!;
+    expect((init.body as FormData).get("file")).toMatchObject({ name: "animation.gif", type: "image/gif" });
+  });
+
   it("上傳另一張圖時清空，同一張圖重新裁切時保留", async () => {
     const { container } = render(<Panel cover="/api/files/old" />);
-    expect(recrop()).toBeDisabled();
 
     await choose(fileInput(container), "a.png");
     await confirmCrop();
     expect(alt()).toHaveValue("");
+    expect(lastUpload().get("source")).toMatchObject({ name: "a.png", type: "image/png" });
 
     await type("A 圖");
     await userEvent.click(recrop());
@@ -89,9 +103,11 @@ describe("換封面時的替代文字", () => {
 
     expect(screen.getByTestId("cover")).toHaveTextContent("/api/files/up2");
     expect(alt()).toHaveValue("A 圖");
+    expect(lastUpload().get("sourceId")).toBe("up1");
+    expect(lastUpload().has("source")).toBe(false);
   });
 
-  it("從媒體庫換成另一張後不可再裁切先前上傳的圖", async () => {
+  it("從媒體庫換成另一張後，重新裁切的是新選的圖", async () => {
     const { container } = render(<Panel />);
     await choose(fileInput(container), "a.png");
     await confirmCrop();
@@ -100,7 +116,9 @@ describe("換封面時的替代文字", () => {
     await userEvent.click(await within(screen.getByRole("dialog")).findByRole("button", { name: "b.png" }));
 
     await waitFor(() => expect(alt()).toHaveValue("b 的替代文字"));
-    expect(recrop()).toBeDisabled();
+    await userEvent.click(recrop());
+    expect(await screen.findByTestId("crop-file")).toHaveTextContent("b");
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/uploads/b/source", expect.anything());
   });
 
   it("選了新檔又放棄裁切時，重新裁切的是目前顯示的圖", async () => {
@@ -112,10 +130,43 @@ describe("換封面時的替代文字", () => {
     await userEvent.click(screen.getByRole("button", { name: "放棄裁切" }));
 
     await userEvent.click(recrop());
+    expect(await screen.findByTestId("crop-file")).toHaveTextContent("up1");
     await confirmCrop();
 
-    expect(cropped).toHaveBeenLastCalledWith("blob:a.png");
     expect(alt()).toHaveValue("A 圖");
+  });
+
+  it.each([
+    ["原圖已遺失", () => Response.json({ success: false, message: "找不到原圖" }, { status: 404 }), "找不到原圖"],
+    ["連線中斷", () => { throw new TypeError("Failed to fetch"); }, "無法讀取原圖：無法連線，請檢查網路後再試"],
+  ])("%s時說明原因，不開裁切視窗", async (_name, response, message) => {
+    fetchMock.mockImplementation(async () => response());
+    const onError = vi.fn();
+    render(
+      <UploadPermissionProvider canUpload>
+        <CoverUploader coverImage="/api/files/old" onCoverChange={vi.fn()} onError={onError} />
+      </UploadPermissionProvider>,
+    );
+
+    await userEvent.click(recrop());
+
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(message));
+    expect(screen.queryByTestId("crop-file")).not.toBeInTheDocument();
+    expect(recrop()).toBeEnabled();
+  });
+
+  it("站外圖片不可重新裁切，顯示說明並連到按鈕", () => {
+    render(
+      <UploadPermissionProvider canUpload>
+        <CoverUploader coverImage="https://example.com/a.png" onCoverChange={vi.fn()} onError={vi.fn()} />
+      </UploadPermissionProvider>,
+    );
+
+    const recropButton = screen.getByRole("button", { name: "重新裁切" });
+    const description = screen.getByText("只有媒體庫的圖片可以重新裁切；要調整這張圖，請重新上傳原圖。");
+    expect(recropButton).toBeDisabled();
+    expect(recropButton).toHaveAttribute("aria-describedby", description.id);
+    expect(description.id).not.toBe("");
   });
 });
 
@@ -131,6 +182,7 @@ describe("首頁區塊換圖時的替代文字", () => {
         <HomepageEditor initial={sections()} draft={null} publicRevision={1} canPublish categories={[]} posts={[]} />
       </UploadPermissionProvider>,
     );
+    fireEvent.click(screen.getByRole("button", { name: "編輯主視覺" }));
     return within(screen.getByRole("region", { name: "主視覺" }));
   };
 

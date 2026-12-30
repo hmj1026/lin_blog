@@ -333,7 +333,6 @@ export const securityAdminRepositoryPrisma: SecurityAdminRepository = {
     });
   },
 
-  countActiveUsers: () => prisma.user.count({ where: { deletedAt: null } }),
 
   async userHasPermission(userId, permissionKey) {
     const user = await prisma.user.findFirst({

@@ -68,8 +68,7 @@ describe("首頁精選案例（資料庫）", () => {
   });
 
   it("案例頁關閉時隱藏", async () => {
-    await siteAppearanceUseCases.updateHomepage(homepage(caseId));
-    await siteSettingsUseCases.updateDefault({ showCases: false });
+    await siteAppearanceUseCases.updateHomepage({ ...homepage(caseId), showCases: false });
 
     expect(await section()).toBeUndefined();
   });

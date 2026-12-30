@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { SAME_ORIGIN } from "./helpers/auth";
-import { pressWhenHydrated } from "./helpers/hydration";
+import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -13,7 +13,7 @@ const ADMIN_PAGES = [
   "/admin/cases",
   "/admin/cases/new",
   "/admin/cases/industries",
-  "/admin/analytics/posts",
+  "/admin/analytics",
   "/admin/import-export",
   "/admin/categories",
   "/admin/tags",
@@ -89,6 +89,11 @@ for (const [path, field] of [["/admin/appearance", "主視覺標題"], ["/admin/
     const input = page.getByLabel(field, { exact: true });
     const preview = page.getByRole("region", { name: "預覽", exact: true });
     const switcher = page.getByRole("group", { name: "編輯或預覽" });
+    if (path === "/admin/appearance") {
+      const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
+      await waitForHydrated(edit);
+      await edit.click();
+    }
     await expect(input).toBeEnabled();
     await expect(switcher).toBeHidden();
     const { left, right } = await readBoxes({ left: input, right: preview });
@@ -170,15 +175,15 @@ test("未儲存的分類在離開前提醒，留下時保留輸入", async ({ pa
   await expect(page).toHaveURL(/\/admin\/tags$/);
 });
 
-test("匯入匯出與文章統計由文章頁進入", async ({ page }) => {
+test("匯入匯出與流量分析由文章頁進入", async ({ page }) => {
   await gotoSettled(page, "/admin/posts");
   const main = page.getByRole("main");
   await main.getByRole("link", { name: "匯入／匯出" }).click();
   await expect(page).toHaveURL(/\/admin\/import-export$/);
   await expect(page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "文章" })).toHaveAttribute("aria-current", "page");
   await main.getByRole("link", { name: "返回文章" }).click();
-  await main.getByRole("link", { name: "文章統計" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "文章統計" })).toBeVisible();
+  await main.getByRole("link", { name: "流量分析" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "流量分析" })).toBeVisible();
 });
 
 test("只開啟編輯頁而未修改時，離開不會詢問", async ({ page }) => {

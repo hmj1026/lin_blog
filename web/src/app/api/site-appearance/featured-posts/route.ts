@@ -9,9 +9,8 @@ import { isReadablePost } from "@/modules/posts";
 export async function GET(request: Request) {
   return guardedRoute(request, { any: PAGE_DRAFT_PERMISSIONS }, "admin.site_appearance.featured_posts.list_failed", async () => {
     const params = new URL(request.url).searchParams;
-    const query = params.get("query")?.trim();
-    if (!query) return jsonOk({ items: [], totalPages: 0 });
-
+    // 沒有關鍵字時列出最新文章
+    const query = params.get("query")?.trim() || undefined;
     const result = await postsQueries.listAdminPosts({
       query, page: parseSearchPage(params.get("page")), pageSize: 10,
       sort: "published-desc", deleted: false, type: "ARTICLE", status: "PUBLISHED",

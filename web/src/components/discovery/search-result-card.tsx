@@ -15,7 +15,7 @@ type SearchResultCardProps = {
  *
  * 只消費公開安全的 {@link DiscoveryPostSummary}（不含作者、標籤、內文等欄位），
  * 符合 public-post-discovery 規格「搜尋結果只包含公開展示需要的安全欄位」的要求。
- * 為純導覽 Link（伺服器元件），不做客戶端互動，封面採固定 16:9 比例。
+ * 為純導覽 Link（伺服器元件），不做客戶端互動，封面在 1:1 圖框內完整顯示。
  */
 export function SearchResultCard({ post }: SearchResultCardProps) {
   const hero = post.coverImage ?? DEFAULT_COVER;
@@ -26,12 +26,12 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
       href={contentPath(post.slug, post.type)}
       className="group flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
-      <div className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
+      <div className="relative aspect-square overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
         <Image
           src={hero}
           alt={coverAltText(post) || post.title}
           fill
-          className="object-cover transition duration-500 group-hover:scale-105"
+          className="object-contain transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 50vw"
           unoptimized={unoptimized}
         />

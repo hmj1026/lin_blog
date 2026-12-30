@@ -469,6 +469,10 @@ BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 - **首頁草稿**：草稿含「精選案例」區塊時，舊版可能無法發布首頁。退版前先發布或捨棄首頁草稿；退版期間若無法發布，捨棄草稿後重新編輯。
 - **案例頁開關**：舊版不認得「顯示實戰案例頁」。已關閉的案例頁退版後，有已發布案例就會重新公開；不想公開時，退版前先把案例改回草稿。
 
+### 從 v1.15.0 以後退版到 v1.14.0 以前
+
+新增的欄位保留即可。**換版本之前**先發布或捨棄首頁草稿：舊版不認得草稿中的導覽、搜尋入口、社群連結與電子報開關，會拒絕發布。退版期間若無法發布，捨棄草稿後重新編輯。
+
 ---
 
 ## 🔧 監控與除錯
@@ -551,6 +555,9 @@ docker exec blog_app node node_modules/prisma/build/index.js migrate status
 | `RECAPTCHA_SECRET_KEY` | reCAPTCHA v2 後端驗證私鑰 | ❌ 選填 | 僅與 site key 同時設定時生效 | 電子報訂閱防禦安全校驗 |
 | `RECAPTCHA_ALLOWED_HOSTNAMES` | 允許接收訂閱的 Hostname 清單 | ❌ 選填 | 逗號分隔（如 `linstar.win`） | 電子報訂閱 Hostname 檢查 |
 | `STORAGE_PROVIDER` | 媒體儲存體後端 | ❌ 選填 | `local` (可選 `local`, `s3`, `r2`, `gcs`) | 圖片與檔案儲存 |
+| `GOOGLE_SERVICE_ACCOUNT_KEY_BASE64` | Google 服務帳戶金鑰（JSON 檔的 base64） | ❌ 選填 | 留空時後台顯示「尚未設定」 | 後台流量報表，設定見 [操作手冊](runbooks/google-traffic-reports.md) |
+| `GA4_PROPERTY_ID` | GA4 資源編號 | ❌ 選填 | 純數字，不是 `G-` 開頭的評估 ID | 後台 GA4 報表 |
+| `SEARCH_CONSOLE_SITE_URL` | Search Console 資源 | ❌ 選填 | `https://example.com/` 或 `sc-domain:example.com` | 後台搜尋字詞報表 |
 | `BLOG_PORT` | Docker 容器對外對接埠 | ❌ 選填 | `3100` | Docker Compose 對外埠口 |
 | `NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS` | Newsletter 訂閱限流視窗 | ❌ 選填 | 秒，預設 `600` | 訂閱 API 防刷限流 |
 | `NEWSLETTER_RATE_LIMIT_MAX` | Newsletter 訂閱限流視窗內最大請求數 | ❌ 選填 | 預設 `5` | 訂閱 API 防刷限流 |

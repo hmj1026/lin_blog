@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "private": true,
   "engines": {
     "node": ">=26 <27"
@@ -25,7 +25,7 @@
     "key:generate": "node scripts/generate-secret.js"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1196.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@floating-ui/dom": "^1.8.1",
     "@google-cloud/storage": "^7.22.0",
     "@next/third-parties": "^16.5.3",
@@ -36,6 +36,8 @@
     "@tiptap/react": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
     "@types/sharp": "^0.32.0",
+    "@zag-js/image-cropper": "^1.50.0",
+    "@zag-js/react": "^1.50.0",
     "class-variance-authority": "^0.7.0",
     "htmlparser2": "^12.0.0",
     "jszip": "^3.10.2",
@@ -44,7 +46,6 @@
     "next-auth": "^4.24.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-easy-crop": "^6.2.5",
     "sanitize-html": "^2.19.0",
     "sharp": "^0.35.6",
     "tiptap-extension-resize-image": "^1.5.1",

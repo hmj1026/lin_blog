@@ -1,19 +1,24 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 
 const VIEWS = { edit: "編輯", preview: "預覽" } as const;
 type View = keyof typeof VIEWS;
+export type DraftWorkspaceHandle = { showEdit: () => void };
 
 /**
  * 草稿的編輯區與預覽：畫面夠寬時並排，較窄時以固定在上方的按鈕切換，不必捲過整份表單才看得到預覽。
  */
-export function DraftWorkspace({ children, preview }: { children: ReactNode; preview: ReactNode }) {
+export function DraftWorkspace({ children, preview, ref }: { children: ReactNode; preview: ReactNode; ref?: Ref<DraftWorkspaceHandle> }) {
   const [view, setView] = useState<View>("edit");
   const root = useRef<HTMLDivElement>(null);
   const editScroll = useRef(0);
+
+  /** 切回編輯區但不還原捲動位置，由呼叫端捲到要編輯的欄位。 */
+  const showEdit = () => flushSync(() => setView("edit"));
+  useImperativeHandle(ref, () => ({ showEdit }), []);
 
   function show(next: View) {
     if (next === view) return;
@@ -25,7 +30,8 @@ export function DraftWorkspace({ children, preview }: { children: ReactNode; pre
   }
 
   return (
-    <div ref={root} className="scroll-mt-4">
+    // 發布檢查出未填的欄位時（checkValidity 觸發 invalid），先切回編輯區，欄位才能取得焦點
+    <div ref={root} className="scroll-mt-4" onInvalidCapture={showEdit}>
       {/* 手機左上角是選單按鈕，切換鈕靠右 */}
       <div role="group" aria-label="編輯或預覽"
         className="sticky top-4 z-20 mb-4 ml-auto flex w-fit gap-1 rounded-lg border border-line bg-surface p-1 shadow-card lg:hidden">

@@ -50,11 +50,12 @@ const navigationDefinitions: Array<{ label: string; items: NavigationDefinition[
     label: "工作台",
     items: [
       { href: "/admin", label: "儀表板", permission: "admin:access" },
+      { href: "/admin/analytics", label: "流量分析", permission: "analytics:view" },
       {
         href: "/admin/posts",
         label: "文章",
         permission: "posts:write",
-        activePaths: ["/admin/posts", "/admin/import-export", "/admin/analytics"],
+        activePaths: ["/admin/posts", "/admin/import-export"],
       },
       { href: "/admin/cases", label: "實戰案例", permission: "posts:write" },
       { href: TAXONOMY_PLACEHOLDER, label: "分類與標籤", permission: TAXONOMY_PLACEHOLDER },

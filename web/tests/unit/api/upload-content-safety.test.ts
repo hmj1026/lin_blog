@@ -97,7 +97,7 @@ describe("POST /api/uploads 的類型限制", () => {
     return POST({
       url: "http://localhost/api/uploads",
       headers: new Headers({ origin: "http://localhost" }),
-      formData: async () => ({ get: () => file }),
+      formData: async () => ({ get: (key: string) => key === "file" ? file : null }),
     } as never);
   };
 

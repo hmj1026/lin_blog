@@ -19,7 +19,7 @@ export function CoverOverride({ name, cover, onChange }: {
         onPick={({ src, alt }) => onChange({ image: src, imageAlt: alt })} />
       {image && (
         <label>替代文字
-          <input aria-label={`${label}替代文字`} required aria-invalid={missingAlt} maxLength={120} value={imageAlt}
+          <input aria-label={`${label}替代文字`} required pattern=".*\S.*" aria-invalid={missingAlt} maxLength={120} value={imageAlt}
             onChange={(e) => onChange({ image, imageAlt: e.target.value })} />
         </label>
       )}

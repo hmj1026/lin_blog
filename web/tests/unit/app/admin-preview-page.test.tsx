@@ -28,7 +28,9 @@ vi.mock("@/components/raw-html-post-frame", () => ({
 vi.mock("@/components/layouts", () => {
   const layout = (name: string) => ({
     Header: ({ homepage }: { homepage?: Homepage }) => <a href="/blog">{name} 導覽 {homepage?.navItems[0].label}</a>,
-    Footer: () => <form aria-label="訂閱"><button>送出</button></form>,
+    Footer: ({ homepage }: { homepage?: Homepage }) => (
+      <footer>{homepage?.showFooterSocial === false ? "社群關閉" : ""}<form aria-label="訂閱"><button>送出</button></form></footer>
+    ),
     Home: ({ homepage }: { homepage?: Homepage }) => (
       <p>{name} 首頁 {homepage?.sections[0].title} 連結 {homepage?.sections[0].links.length}</p>
     ),
@@ -131,6 +133,12 @@ describe("草稿預覽頁", () => {
     await show("homepage");
     expect(fireEvent.click(screen.getByRole("link"))).toBe(false);
     expect(fireEvent.submit(screen.getByRole("form", { name: "訂閱" }))).toBe(false);
+  });
+
+  it("頁尾依草稿的開關顯示", async () => {
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({ ...draftHomepage(), showFooterSocial: false }));
+    await show("homepage");
+    expect(screen.getByText("社群關閉")).toBeInTheDocument();
   });
 
   it("不支援的頁面回 404", async () => {

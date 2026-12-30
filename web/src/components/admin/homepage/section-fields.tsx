@@ -1,4 +1,4 @@
-import { HOME_SECTION_FIELDS, HOME_SECTION_LABELS, type HomeSection } from "@/modules/site-appearance/client";
+import { HOME_SECTION_FIELDS, HOME_SECTION_LABELS, requiresTitle, type HomeSection } from "@/modules/site-appearance/client";
 import { CoverOverride } from "./cover-override";
 import { Categories, Featured, type Category, type Post } from "./selection";
 import { SectionImage } from "./section-image";
@@ -43,6 +43,7 @@ export function SectionFields({ section, update, categories, posts, cases, caseP
   const fields = HOME_SECTION_FIELDS[section.key];
   const name = HOME_SECTION_LABELS[section.key];
   const links = Array.from({ length: fields.links ?? 0 }, (_, i) => section.links[i] ?? { label: "", href: "" });
+  const titleRequired = requiresTitle(section);
   const purpose = section.key === "life" ? "LIFE" : "PROFESSIONAL";
 
   /** 固定列數讓管理者可先填後面的連結。 */
@@ -64,7 +65,11 @@ export function SectionFields({ section, update, categories, posts, cases, caseP
     <>
       <label>眉標<input maxLength={60} value={section.eyebrow} onChange={e => update({ eyebrow: e.target.value })} /></label>
       {fields.sticker && <label>貼紙文字<input maxLength={40} value={section.sticker} onChange={e => update({ sticker: e.target.value })} /></label>}
-      <label>標題<input aria-label={name + "標題"} maxLength={80} value={section.title} onChange={e => update({ title: e.target.value })} /></label>
+      <label>標題{titleRequired && "（必填）"}
+        <input aria-label={name + "標題"} maxLength={80} value={section.title} required={titleRequired}
+          pattern={titleRequired ? ".*\\S.*" : undefined} aria-invalid={titleRequired && !section.title.trim()}
+          onChange={e => update({ title: e.target.value })} />
+      </label>
       {fields.description && <label>描述<textarea rows={3} maxLength={400} value={section.description} onChange={e => update({ description: e.target.value })} /></label>}
       {fields.image && <>
         <SectionImage name={name} value={section.image}

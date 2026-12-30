@@ -85,7 +85,7 @@ export async function ClassicHome() {
                 alt="Community hero"
                 width={900}
                 height={520}
-                className="h-full w-full object-cover"
+                className="h-auto w-full"
                 preload
               />
               <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-primary/90 to-transparent p-6 text-white dark:from-black/80 dark:via-black/50">

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SAME_ORIGIN } from "./helpers/auth";
+import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 test("經典版文案在外觀與首頁儲存後立即公開，站點設定只留入口", async ({ page, browser }) => {
@@ -29,30 +30,42 @@ test("經典版文案在外觀與首頁儲存後立即公開，站點設定只�
   }
 });
 
-test("儀表板列出首頁健康提醒，經典版下標示為準備項目", async ({ page }) => {
+test("儀表板列出首頁提醒，經典版下標示為準備項目", async ({ page }) => {
   await gotoSettled(page, "/admin");
 
-  const health = page.getByRole("region", { name: "首頁健康提醒" });
+  const health = page.getByRole("region", { name: "首頁提醒" });
   await expect(health).toContainText("切換版型前的準備項目");
   await expect(health.getByRole("link", { name: "指定精選案例", exact: true })).toHaveAttribute("href", "/admin/appearance");
 });
 
-test("導覽開關關閉案例頁後立即回應 404", async ({ page, browser }) => {
+test("關閉案例頁：草稿階段仍公開且預覽已反映，確認發布後才回應 404", async ({ page, browser }) => {
+  test.setTimeout(60_000);
   const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  await gotoSettled(page, "/admin/appearance");
+  await discardHomepageDraft(page);
+  const since = await latestHomepageRevision(page);
   try {
     await gotoSettled(page, "/admin/appearance#navigation-switches");
-    const toggle = page.getByRole("checkbox", { name: "實戰案例：公開案例頁並顯示在導覽", exact: true });
+    const toggle = page.getByRole("checkbox", { name: "實戰案例：公開案例頁", exact: true });
     await expect(toggle).toBeEnabled();
     await toggle.uncheck();
-    await page.getByRole("button", { name: "儲存導覽開關", exact: true }).click();
-    await expect(page.getByText(/上次儲存/)).toBeVisible();
+    await page.getByRole("checkbox", { name: "關於我：公開頁面並顯示在導覽", exact: true }).check();
+    await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+    const nav = page.frameLocator("iframe[title='草稿預覽']").getByRole("banner");
+    await expect(nav.getByRole("link", { name: "關於我", exact: true })).toHaveCount(1, { timeout: 15_000 });
 
     const cases = await visitor.newPage();
+    expect((await cases.goto("/cases"))?.status()).toBe(200);
+
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    const warning = page.getByRole("dialog", { name: "發布會改變頁面是否公開" });
+    await expect(warning).toContainText("404");
+    await warning.getByRole("button", { name: "確認發布", exact: true }).click();
+    await expect(page.getByText("已發布", { exact: true })).toBeVisible({ timeout: 15_000 });
     expect((await cases.goto("/cases"))?.status()).toBe(404);
   } finally {
     await visitor.close();
-    const restored = await page.request.put("/api/site-settings", { headers: SAME_ORIGIN, data: { showCases: true } });
-    expect(restored.ok()).toBeTruthy();
+    await restorePublicHomepage(page, since);
   }
 });
 

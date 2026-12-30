@@ -14,10 +14,8 @@ const optionalText = text.trim().transform((value) => value || null).nullish();
 const optionalImage = optionalText.refine((value) => !value || isSiteImage(value), "請使用站內或指定 CDN 的圖片");
 
 export const siteSettingSchema = z.object({
-  // optional 讓表單可送出真正的 partial payload：僅傳送實際變動的欄位，
-  // 避免分區儲存時無條件覆寫其他管理員剛改過的 showBlogLink。
-  showBlogLink: flag.optional(),
-  showCases: flag.optional(),
+  // 欄位皆可省略，讓表單只送出實際變動的欄位，避免覆寫其他管理員剛改過的值。
+  // 頁面開關（PAGE_SWITCH_KEYS）不在這裡：隨首頁草稿發布。
   // 站點基本資訊
   siteName: text.nullish(),
   authorName: optionalText,
@@ -67,7 +65,6 @@ export const siteSettingSchema = z.object({
   threadsUrl: socialUrl,
   showLine: flag.optional(),
   lineUrl: socialUrl,
-  showAbout: flag.optional(),
 }, { error });
 
 export type SiteSettingInput = z.infer<typeof siteSettingSchema>;

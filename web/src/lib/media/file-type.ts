@@ -3,6 +3,9 @@
  * 不可直接開啟。
  */
 
+/** 裁切原圖的大小上限；連同裁切結果須小於 next.config.mjs 與 Nginx 的 32MB 請求上限。 */
+export const MAX_SOURCE_SIZE_MB = 20;
+
 const MIME_TOKEN = /^[!#$%&'*+.^_`|~0-9a-z-]+\/[!#$%&'*+.^_`|~0-9a-z-]+$/;
 
 /** 可由瀏覽器直接開啟的類型。 */
@@ -23,6 +26,11 @@ export function normalizeMimeType(value: string | null | undefined): string | nu
 
 export function isAcceptedUploadType(type: string) {
   return /^(image|video|audio)\//.test(type) || type === "application/pdf";
+}
+
+/** 可保留原圖並重新裁切的類型：GIF 裁切會失去動畫；SVG 可內含指令碼，不以本站網址載入後台。 */
+export function isRecroppable(type: string) {
+  return type.startsWith("image/") && type !== "image/gif" && type !== "image/svg+xml";
 }
 
 /** 依實際送出的類型決定回應標頭。 */

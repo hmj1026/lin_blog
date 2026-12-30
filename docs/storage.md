@@ -56,6 +56,11 @@
 | `UPLOAD_IMAGE_MAX_WIDTH` | `1920` | 圖片最大寬度 |
 | `UPLOAD_IMAGE_QUALITY` | `85` | 壓縮品質 (1-100) |
 
+裁切前的原圖另存一份供後台重新裁切，不轉檔；超過 20MB 時先在瀏覽器以原尺寸重新壓縮。
+
+> [!WARNING]
+> 原圖可能含裁掉的畫面與拍攝地點，和其他檔案存在同一個 bucket。bucket 設為公開時，知道檔名就能下載原圖；允許列出物件時，任何人都能取得全部原圖。使用雲端儲存請維持 bucket 私有，圖片改由 `/api/files/<id>` 提供；若必須公開，至少不可開放列出物件。
+
 ### 處理流程
 
 1. 上傳圖片 (JPEG/PNG/WebP)
@@ -319,7 +324,7 @@ NEXT_PUBLIC_UPLOAD_BASE_URL=https://storage.googleapis.com/your-bucket
 
 **設定步驟**：
 1. 建立 GCS bucket
-2. 設定公開讀取：`gsutil iam ch allUsers:objectViewer gs://your-bucket`
+2. 設定公開讀取：`gsutil iam ch allUsers:legacyObjectReader gs://your-bucket`（只能讀取，不能列出物件；先看上方原圖的警告）
 3. （選用）設定 Cloud CDN 加速
 
 ---

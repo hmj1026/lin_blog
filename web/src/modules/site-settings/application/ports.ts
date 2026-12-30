@@ -7,6 +7,9 @@ export type SiteSettingRecord = {
   showBlogLink: boolean;
   /** 實戰案例頁開關。 */
   showCases: boolean;
+  showSearchEntry: boolean;
+  showFooterSocial: boolean;
+  showFooterNewsletter: boolean;
   // 站點基本資訊
   siteName: string | null;
   authorName: string | null;

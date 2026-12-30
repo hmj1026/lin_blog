@@ -436,11 +436,4 @@ describe("securityAdminRepositoryPrisma", () => {
       expect(result).toHaveLength(1);
     });
   });
-
-  describe("countActiveUsers", () => {
-    it("counts non-deleted users", async () => {
-      (prisma.user.count as ReturnType<typeof vi.fn>).mockResolvedValue(5);
-      expect(await securityAdminRepositoryPrisma.countActiveUsers()).toBe(5);
-    });
-  });
 });

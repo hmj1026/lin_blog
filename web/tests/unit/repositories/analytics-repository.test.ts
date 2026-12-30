@@ -107,46 +107,4 @@ describe("analyticsRepositoryPrisma", () => {
       expect(result.id).toBe("evt-1");
     });
   });
-
-  describe("getDashboardStats", () => {
-    it("returns dashboard stats", async () => {
-      (prisma.$queryRaw as ReturnType<typeof vi.fn>).mockResolvedValue([
-        { date: "2023-01-01", count: BigInt(10) },
-      ]);
-      (prisma.postViewEvent.groupBy as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce([
-          { postId: "post-1", slug: "slug", _count: { id: 5 } },
-        ]) // topPosts
-        .mockResolvedValueOnce([{ deviceType: "DESKTOP", _count: { id: 10 } }]) // deviceStats
-        .mockResolvedValueOnce([{ userAgent: "Chrome", _count: { id: 10 } }]) // uaStats
-        .mockResolvedValueOnce([{ referer: "https://google.com", _count: { id: 10 } }]); // referers
-      (prisma.postViewEvent.count as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce(10)
-        .mockResolvedValueOnce(4);
-
-      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([mockPost]);
-
-      const result = await analyticsRepositoryPrisma.getDashboardStats({
-        since: new Date("2026-07-12T16:00:00Z"),
-        until: new Date("2026-07-19T16:00:00Z"),
-        previousSince: new Date("2026-07-05T16:00:00Z"),
-        previousUntil: new Date("2026-07-12T16:00:00Z"),
-        takeTopPosts: 5,
-      });
-
-      expect(result.trend).toHaveLength(1);
-      expect(result.trend[0].count).toBe(10);
-      expect(result.topPosts).toHaveLength(1);
-      expect(result.devices).toHaveLength(1);
-      expect(result.userAgents).toHaveLength(1);
-      expect(result.referers).toEqual([{ referer: "https://google.com", count: 10 }]);
-      expect(result.totalViews).toBe(10);
-      expect(result.previousTotalViews).toBe(4);
-
-      // 迴歸防護：UTC timestamp 必須先標記 UTC 再轉台北，直接 AT TIME ZONE 'Asia/Taipei' 會往反方向平移 8 小時。
-      const trendSql = ((prisma.$queryRaw as ReturnType<typeof vi.fn>).mock.calls[0][0] as readonly string[]).join("?");
-      expect(trendSql).toContain(`DATE(("viewedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Taipei')`);
-      expect(trendSql).not.toMatch(/DATE\("viewedAt" AT TIME ZONE 'Asia\/Taipei'\)/);
-    });
-  });
 });

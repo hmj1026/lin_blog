@@ -77,7 +77,7 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
                 alt={postView.heroAlt}
                 width={900}
                 height={520}
-                className="h-full w-full object-cover"
+                className="h-auto w-full"
                 preload
                 unoptimized={postView.hero.startsWith("/api/files/")}
               />

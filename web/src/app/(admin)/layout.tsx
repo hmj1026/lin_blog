@@ -1,5 +1,6 @@
 import "../admin.css";
 import { SkipLink } from "@/components/skip-link";
+import { StaffBrowserMarker } from "@/components/admin/staff-browser-marker";
 import { AdminSidebar } from "@/components/admin/sidebar";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { getSession } from "@/lib/auth";
@@ -40,6 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // 第三方追蹤排除與站內換頁重載由根版面的 AnalyticsLoader 統一處理
   return (
     <div className="admin-layout flex min-h-screen bg-base-50">
+      <StaffBrowserMarker />
       <SkipLink />
       <AdminSidebar
         navigationGroups={navigationGroups}

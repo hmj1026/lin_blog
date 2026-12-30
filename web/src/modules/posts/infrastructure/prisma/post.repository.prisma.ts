@@ -368,9 +368,6 @@ export const postRepositoryPrisma: PostRepository = {
     // 含已刪除：垃圾桶中的案例也算舊案例代稱（匯出檔可能早於它撤回公開）
     return (await prisma.post.count({ where: { id: history.resourceId, type: "CASE" } })) > 0;
   },
-  async countActive() {
-    return prisma.post.count({ where: { deletedAt: null } });
-  },
   async countPublishedUncategorized() {
     return prisma.post.count({ where: { ...publicPostWhere(new Date()), categories: WITHOUT_ACTIVE_CATEGORY } });
   },
@@ -380,6 +377,19 @@ export const postRepositoryPrisma: PostRepository = {
       select: { type: true, slug: true, updatedAt: true, publishedAt: true },
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
     });
+  },
+  async listPublishedWithFormerSlugs() {
+    const posts = await prisma.post.findMany({
+      where: publicPostWhere(new Date(), "ALL"),
+      select: { id: true, type: true, slug: true, title: true },
+      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+    });
+    const history = await prisma.slugHistory.findMany({
+      where: { resourceType: "POST", resourceId: { in: posts.map((post) => post.id) } },
+      select: { slug: true, resourceId: true },
+    });
+    const formerSlugs = Map.groupBy(history, (row) => row.resourceId);
+    return posts.map((post) => ({ ...post, formerSlugs: (formerSlugs.get(post.id) ?? []).map((row) => row.slug) }));
   },
   async getBySlug(slug) {
     const post = await prisma.post.findUnique({

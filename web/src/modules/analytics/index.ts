@@ -10,4 +10,5 @@ export const analyticsUseCases = createAnalyticsUseCases({
   internalHosts: configuredSiteUrl ? [new URL(configuredSiteUrl).hostname] : [],
 });
 export { DEVICE_TYPES, isDeviceType, type DeviceType } from "./domain/device-type";
+export { describeGa4Source } from "./domain/traffic-source";
 export { maskIpAddress } from "./domain/reporting";

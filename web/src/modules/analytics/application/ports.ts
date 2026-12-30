@@ -14,16 +14,6 @@ export type PostViewEventRecord = {
   fingerprint: string;
 };
 
-export type DashboardStats = {
-  trend: Array<{ date: string; count: number }>;
-  topPosts: Array<{ postId: string; slug: string; title: string; count: number }>;
-  devices: Array<{ type: DeviceType; count: number }>;
-  userAgents: Array<{ userAgent: string; count: number }>;
-  referers: Array<{ referer: string | null; count: number }>;
-  totalViews: number;
-  previousTotalViews: number;
-};
-
 export type PostAnalyticsAggregate = {
   postId: string;
   slug: string;
@@ -59,8 +49,7 @@ export type ListPostViewEventsFilter = {
 export interface AnalyticsRepository {
   getPostSummary(postId: string): Promise<PostSummary | null>;
   listPostAnalyticsSummaries(params: AnalyticsPeriod): Promise<PostAnalyticsAggregate[]>;
-  listRefererCounts(params: { since: Date; until: Date; groupByPost: boolean; postIds?: string[] }): Promise<Array<{ postId: string | null; referer: string | null; count: number }>>;
-  countViewEventsSince(params: { since: Date; until: Date }): Promise<number>;
+  listSourceCounts(params: { since: Date; until: Date; postIds: string[] }): Promise<Array<{ postId: string; source: string | null; count: number }>>;
   findRecentViewEvent(params: { postId: string; fingerprint: string; since: Date }): Promise<{ id: string } | null>;
   createViewEvent(data: {
     postId: string;
@@ -68,11 +57,11 @@ export interface AnalyticsRepository {
     ip: string;
     userAgent: string;
     referer?: string | null;
+    source?: string | null;
     acceptLanguage?: string | null;
     deviceType: DeviceType;
     fingerprint: string;
   }): Promise<{ id: string }>;
-  getDashboardStats(params: AnalyticsPeriod & { takeTopPosts: number }): Promise<DashboardStats>;
   listPostViewEvents(params: {
     filter: ListPostViewEventsFilter;
     page: number;

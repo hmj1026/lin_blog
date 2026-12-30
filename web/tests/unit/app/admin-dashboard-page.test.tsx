@@ -1,87 +1,53 @@
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminDashboardPage from "@/app/(admin)/admin/page";
 import { getSession } from "@/lib/auth";
-import { postsQueries, securityAdminQueries, analyticsQueries, inquiryQueries } from "@/lib/server-queries";
+import { inquiryQueries, postsQueries } from "@/lib/server-queries";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
-  postsQueries: { countActivePosts: vi.fn(), countActiveCategories: vi.fn(), countActiveTags: vi.fn(), listAdminPosts: vi.fn() },
-  securityAdminQueries: { countActiveUsers: vi.fn() },
-  analyticsQueries: { countViews: vi.fn(), listPostAnalyticsSummary: vi.fn() },
+  postsQueries: { listAdminPosts: vi.fn() },
   inquiryQueries: { unreadSummary: vi.fn(async () => ({ total: 3, latest: [] })) },
 }));
-// 首頁健康提醒另有 admin-dashboard-health.test.tsx
+// 首頁提醒與流量區塊另有各自的測試
 vi.mock("@/lib/server/storefront", () => ({ getHomepageHealth: vi.fn(async () => null) }));
-vi.mock("@/components/admin/dashboard-charts", () => ({ DashboardCharts: () => <div /> }));
-vi.mock("@/components/admin/dashboard-work-summary", () => ({ DashboardWorkSummary: (props: unknown) => <div data-testid="work-summary" data-props={JSON.stringify(props)} /> }));
+vi.mock("@/components/admin/traffic/dashboard-traffic", () => ({ DashboardTraffic: () => <div>流量區塊</div> }));
+
+async function show(...permissions: string[]) {
+  vi.mocked(getSession).mockResolvedValue({ user: { permissions } } as never);
+  render(await AdminDashboardPage());
+}
 
 describe("AdminDashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(postsQueries.countActivePosts).mockResolvedValue(10);
-    vi.mocked(postsQueries.countActiveCategories).mockResolvedValue(3);
-    vi.mocked(postsQueries.countActiveTags).mockResolvedValue(4);
-    vi.mocked(securityAdminQueries.countActiveUsers).mockResolvedValue(2);
-    vi.mocked(analyticsQueries.countViews).mockResolvedValue(20);
-    vi.mocked(postsQueries.listAdminPosts).mockResolvedValue({ data: [], pagination: { page: 1, pageSize: 5, total: 0, totalPages: 0 } });
-    vi.mocked(analyticsQueries.listPostAnalyticsSummary).mockResolvedValue([]);
+    vi.mocked(postsQueries.listAdminPosts).mockImplementation(async ({ type, status }) => ({
+      data: [], pagination: { page: 1, pageSize: 1, total: type === "CASE" && status === "DRAFT" ? 2 : type === "ARTICLE" ? 5 : 0, totalPages: 1 },
+    }));
   });
 
-  it("以有界查詢取得草稿、排程與近期更新", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["posts:write"] } } as never);
-
-    await AdminDashboardPage();
-
-    expect(postsQueries.listAdminPosts).toHaveBeenCalledTimes(3);
-    expect(postsQueries.listAdminPosts).toHaveBeenCalledWith(expect.objectContaining({ status: "DRAFT", page: 1, pageSize: 5 }));
-    expect(postsQueries.listAdminPosts).toHaveBeenCalledWith(expect.objectContaining({ status: "SCHEDULED", page: 1, pageSize: 5 }));
+  it("文章與案例分別計數，連到各自已篩選的列表", async () => {
+    await show("admin:access", "posts:write");
+    expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["5 篇草稿", "/admin/posts?status=DRAFT"],
+      ["5 篇排程", "/admin/posts?status=SCHEDULED"],
+      ["2 件案例草稿", "/admin/cases?status=DRAFT"],
+    ]);
   });
 
-  it("EDITOR 快捷操作不包含未授權管理入口", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["admin:access", "posts:write"] } } as never);
-
-    const ui = await AdminDashboardPage();
-    const props = (ui.props.children as Array<{ props?: { shortcuts?: Array<{ href: string }> } }>).find((child) => child?.props?.shortcuts)?.props;
-
-    expect(props?.shortcuts?.map((item) => item.href)).toEqual(expect.arrayContaining(["/admin/posts", "/admin/posts/new"]));
-    expect(props?.shortcuts?.map((item) => item.href)).not.toContain("/admin/users");
-  });
-
-  it("僅有 admin:access 時不查詢草稿或成效，也不洩露工作摘要", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["admin:access"] } } as never);
-
-    const ui = await AdminDashboardPage();
-
-    // 沒有 posts:write / analytics:view 就不得觸發對應查詢，避免洩露文章標題與成效數據。
+  it("僅有 admin:access 時不查詢也不顯示任何領域的資料", async () => {
+    await show("admin:access");
     expect(postsQueries.listAdminPosts).not.toHaveBeenCalled();
-    expect(analyticsQueries.listPostAnalyticsSummary).not.toHaveBeenCalled();
-    const children = ui.props.children as Array<{ props?: Record<string, unknown> } | null>;
-    expect(children.some((child) => child?.props ? "drafts" in child.props : false)).toBe(false);
+    expect(inquiryQueries.unreadSummary).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(screen.queryByText("流量區塊")).not.toBeInTheDocument();
   });
 
-  it("僅有 admin:access 時不查詢任何領域統計卡數據", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["admin:access"] } } as never);
-
-    await AdminDashboardPage();
-
-    // 統計卡查詢須依各自權限；無任何領域權限時完全不觸發，避免洩露未授予領域的統計。
-    expect(postsQueries.countActivePosts).not.toHaveBeenCalled();
-    expect(postsQueries.countActiveCategories).not.toHaveBeenCalled();
-    expect(postsQueries.countActiveTags).not.toHaveBeenCalled();
-    expect(securityAdminQueries.countActiveUsers).not.toHaveBeenCalled();
-    expect(analyticsQueries.countViews).not.toHaveBeenCalled();
-  });
-
-  it("analytics:view 但無 posts:write 者不見以 0 假冒的草稿／排程工作摘要 (C7)", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["analytics:view"] } } as never);
-
-    const ui = await AdminDashboardPage();
-
-    // 沒有 posts:write 就不得查詢草稿/排程，避免以 total:0 假冒實際計數。
+  it("只有分析權限時顯示流量，不以 0 假冒草稿數", async () => {
+    await show("admin:access", "analytics:view");
+    expect(screen.getByText("流量區塊")).toBeInTheDocument();
     expect(postsQueries.listAdminPosts).not.toHaveBeenCalled();
-    // 工作摘要面板（含 drafts/scheduled 假 0）不得渲染給僅具分析權限者。
-    const children = ui.props.children as Array<{ props?: Record<string, unknown> } | null>;
-    expect(children.some((child) => (child?.props ? "drafts" in child.props : false))).toBe(false);
+    expect(screen.queryByText(/草稿/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -89,23 +55,8 @@ describe("AdminDashboardPage", () => {
     [["admin:access", "posts:write", "settings:manage", "exports:download"], false],
     [["inquiries:manage"], false],
   ])("權限 %j 是否查詢並顯示未讀聯絡：%s", async (permissions, expected) => {
-    vi.mocked(getSession).mockResolvedValue({ user: { permissions } } as never);
-
-    const ui = await AdminDashboardPage();
-
+    await show(...permissions);
     expect(inquiryQueries.unreadSummary).toHaveBeenCalledTimes(expected ? 1 : 0);
-    const children = ui.props.children as Array<{ props?: Record<string, unknown> } | null>;
-    expect(children.some((child) => (child?.props ? "latest" in child.props : false))).toBe(expected);
-  });
-
-  it("僅具 posts:write 時只查詢文章統計，不查其他領域", async () => {
-    vi.mocked(getSession).mockResolvedValue({ user: { permissions: ["admin:access", "posts:write"] } } as never);
-
-    await AdminDashboardPage();
-
-    expect(postsQueries.countActivePosts).toHaveBeenCalledTimes(1);
-    expect(postsQueries.countActiveCategories).not.toHaveBeenCalled();
-    expect(securityAdminQueries.countActiveUsers).not.toHaveBeenCalled();
-    expect(analyticsQueries.countViews).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole("region", { name: "合作聯絡" })).toHaveLength(expected ? 1 : 0);
   });
 });

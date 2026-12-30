@@ -176,6 +176,13 @@ describe("首頁設定", () => {
     });
   });
 
+  it("發布時，會顯示的區塊必須有標題；隱藏的區塊與整個留空的主視覺不受限", () => {
+    expect(() => parsePublishableHomepage(withSection("latest", { title: " " }))).toThrow("首頁區塊「最新文章」標題：請填寫標題");
+    expect(() => parsePublishableHomepage(withSection("hero", { description: "只有描述" }))).toThrow("首頁區塊「主視覺」標題");
+    expect(() => parsePublishableHomepage(withSection("latest", { title: "", enabled: false }))).not.toThrow();
+    expect(() => parsePublishableHomepage(DEFAULT_HOMEPAGE)).not.toThrow();
+  });
+
   it("新設定的導覽依序為文章總覽、關於我、實戰案例、合作聯絡，合作邀約預設不顯示", () => {
     expect(DEFAULT_HOMEPAGE.navItems.filter((item) => item.enabled).map((item) => [item.key, item.label])).toEqual([
       ["blog", "文章總覽"], ["about", "關於我"], ["cases", "實戰案例"], ["contact", "合作聯絡"],

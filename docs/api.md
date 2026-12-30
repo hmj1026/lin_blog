@@ -125,7 +125,7 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | GET | `/api/uploads` | 取得上傳列表；`q` 比對檔名與替代文字，`missingAlt=true` 只列沒有替代文字的圖片，`deleted=true` 改列已刪除的檔案 | `uploads:write` |
-| POST | `/api/uploads` | 上傳檔案；只接受圖片、影片、音訊與 PDF，其他回 415；非 `multipart/form-data` 回 400。需同源 | `uploads:write` |
+| POST | `/api/uploads` | 上傳檔案，每次一個；只接受圖片、影片、音訊與 PDF，其他回 415；非 `multipart/form-data` 回 400。需同源 | `uploads:write` |
 | GET | `/api/uploads/[id]` | 取得未刪除檔案的資料（含 `altText`、`caption`）與引用位置；`view=metadata` 只回檔案資料、不查引用。已刪除回 404 | `uploads:write` |
 | PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
@@ -203,6 +203,7 @@
 - 400：內容未通過發布驗證，或「關於我」草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
+- 首頁的 `content` 另有選填的 `showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter`，發布時寫入站點設定的同名欄位；未帶時保留目前公開的值。
 - 首頁的精選案例區塊（`key: "cases"`）以 `caseId` 指定一筆案例，空字串代表未指定；改選時只接受已公開且標題不含「【範例】」的案例，否則回 400。
 
 ---
@@ -214,7 +215,7 @@
 | GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription` | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
 
-`PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定、外觀與首頁的導覽開關（`showBlogLink`、`showAbout`、`showCases`）與經典版專用文案。欄位名稱與公開回應不因編輯位置搬移而改變；`communityTitle`、`communityDesc` 與統計欄位仍可由 API 讀寫，但前台沒有使用，後台不提供編輯。經典版文案的空字串與未設定相同，前台顯示預設內容。
+`PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定與經典版專用文案。`showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter` 只能讀取，帶入時回 400；它們隨首頁草稿發布。欄位名稱與公開回應不因編輯位置搬移而改變；`communityTitle`、`communityDesc` 與統計欄位仍可由 API 讀寫，但前台沒有使用，後台不提供編輯。經典版文案的空字串與未設定相同，前台顯示預設內容。
 
 `PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?}`。後三欄未帶時保留目前值；SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400，空字串視為未填。
 
@@ -226,8 +227,8 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章） | Public |
-| GET | `/api/analytics/stats` | 取得統計數據 | `analytics:view` |
+| POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章）。`referrer`（上一頁）與 `search`（網址參數）用於判斷來源，缺少時來源留空；上一頁去除查詢字串後才保存 | Public |
+| PUT | `/api/admin/analytics/advice-rules` | 調整文章建議的判斷門檻（須送出全部欄位） | `settings:manage` |
 
 ---
 

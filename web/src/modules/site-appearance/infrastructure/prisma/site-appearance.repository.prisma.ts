@@ -5,8 +5,9 @@ import { badRequest } from "@/lib/errors";
 import { isReadablePost } from "@/modules/posts";
 import { changedFields, toSnapshot } from "@/modules/revisions/fields";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
+import { DEFAULT_SITE_SETTING_KEY } from "@/modules/site-settings/client";
 import { isEligibleFeaturedCase } from "../../domain/featured-case";
-import { DEFAULT_HOMEPAGE, type Homepage } from "../../domain/homepage";
+import { DEFAULT_HOMEPAGE, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, type Homepage } from "../../domain/homepage";
 import type { SiteAppearanceRepository } from "../../application/ports";
 
 const KEY = "default";
@@ -53,13 +54,22 @@ async function assertNewFeaturedCase(tx: Prisma.TransactionClient, sections: Hom
   if (!found || !isEligibleFeaturedCase(found, isReadablePost)) throw badRequest("精選案例須是已公開的案例，請重新選擇");
 }
 
-/** 在呼叫端的交易內寫入公開的首頁設定，並保留寫入前的內容；回傳改變的欄位。 */
-export async function writeHomepage(tx: Prisma.TransactionClient, { sections, navItems }: Homepage, revision: RevisionContext) {
+const SWITCH_SELECT = {
+  showBlogLink: true, showAbout: true, showCases: true, showSearchEntry: true, showFooterSocial: true, showFooterNewsletter: true,
+} as const satisfies Record<(typeof PAGE_SWITCH_KEYS)[number], true>;
+
+/** 在呼叫端的交易內寫入公開的首頁設定與頁面開關，並保留寫入前的內容；回傳改變的欄位。 */
+export async function writeHomepage(tx: Prisma.TransactionClient, homepage: Homepage, revision: RevisionContext) {
+  const { sections, navItems } = homepage;
   let changed: string[] = [];
   let before: object | undefined;
   await withRevision(tx, { resource: "homepage", id: SINGLETON_ID, ...revision }, async () => {
     const row = await tx.siteAppearance.findUnique({ where: { key: KEY }, select: { homeSections: true, navItems: true } });
-    const current = { sections: row?.homeSections ?? DEFAULT_HOMEPAGE.sections, navItems: row?.navItems ?? DEFAULT_HOMEPAGE.navItems };
+    const settings = await tx.siteSetting.findUnique({ where: { key: DEFAULT_SITE_SETTING_KEY }, select: SWITCH_SELECT });
+    const current = {
+      ...publicPageSwitches(settings),
+      sections: row?.homeSections ?? DEFAULT_HOMEPAGE.sections, navItems: row?.navItems ?? DEFAULT_HOMEPAGE.navItems,
+    };
     before ??= current;
     return current;
   }, async () => {
@@ -70,7 +80,13 @@ export async function writeHomepage(tx: Prisma.TransactionClient, { sections, na
     await assertNewFeaturedCase(tx, sections, (before as { sections?: unknown } | undefined)?.sections);
     const data = { homeSections: sections, navItems };
     await tx.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, ...data }, update: data });
-    changed = changedFields("homepage", toSnapshot("homepage", before!), { sections, navItems });
+    const switches = pickPageSwitches(homepage);
+    if (Object.keys(switches).length > 0) {
+      const where = { key: DEFAULT_SITE_SETTING_KEY };
+      await tx.siteSetting.upsert({ where, create: { ...where, ...switches }, update: switches });
+    }
+    // 以這次寫入的欄位為準比較：舊草稿沒有的開關不算變化
+    changed = changedFields("homepage", toSnapshot("homepage", homepage), toSnapshot("homepage", before!));
   });
   return changed;
 }

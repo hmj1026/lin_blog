@@ -74,22 +74,10 @@ export async function processImage(
   }
 
   try {
-    const image = sharp(buffer);
-    const metadata = await image.metadata();
-
-    // 建立處理 pipeline
-    let pipeline = image;
-
-    // 調整尺寸（只縮小，不放大）
-    if (metadata.width && metadata.width > options.maxWidth) {
-      pipeline = pipeline.resize(options.maxWidth, null, {
-        fit: "inside",
-        withoutEnlargement: true,
-      });
-    }
-
-    // 轉換為 WebP 格式（更好的壓縮率）
-    const outputBuffer = await pipeline
+    // WebP 輸出會移除 EXIF，先轉正再依轉正後的寬度縮小。
+    const outputBuffer = await sharp(buffer)
+      .autoOrient()
+      .resize({ width: options.maxWidth, withoutEnlargement: true })
       .webp({ quality: options.quality })
       .toBuffer();
 

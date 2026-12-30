@@ -11,7 +11,7 @@ const TINTS = ["bg-[#a9aea7]", "bg-[#e8ccca]", "bg-[#c7b7a7]", "bg-[#eae6dc]", "
 
 const HEADING = "font-display text-2xl font-semibold text-primary lg:text-3xl";
 
-/** 封面一律 1:1，圖上的文字才不會被裁掉。 */
+/** 圖框一律 1:1，圖片完整顯示。 */
 const TILES = {
   large: {
     link: "block", cover: "w-full", text: "mt-4", title: "text-xl lg:text-2xl",
@@ -47,7 +47,7 @@ function Tile({ post, index, variant, category = post.category }: {
             alt={post.imageAlt ?? ""}
             fill
             sizes={style.sizes}
-            className="object-cover transition duration-500 motion-safe:group-hover:scale-105"
+            className="object-contain transition duration-500 motion-safe:group-hover:scale-105"
           />
         )}
       </div>
@@ -85,7 +85,7 @@ function Section({ section, className = "", heading = true, children }: {
 }) {
   const { key, eyebrow, sticker, title, description, links } = section;
   return (
-    <section aria-label={title || HOME_SECTION_LABELS[key]} className={className}>
+    <section data-home-section={key} aria-label={title || HOME_SECTION_LABELS[key]} className={className}>
       <div className="section-shell py-10">
         {heading && (eyebrow || sticker || title || description || links.length > 0) && (
           <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
@@ -120,7 +120,7 @@ function Hero({ section }: { section: HomeSectionView }) {
         </div>
         {image && (
           <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden bg-[#d9ded5]">
-            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 480px, 100vw" className="object-cover" preload />
+            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 480px, 100vw" className="object-contain" preload />
           </div>
         )}
       </div>
@@ -184,8 +184,8 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
     <Section section={section}>
       <Link href={item.href as never} className={`group grid items-center gap-6 border border-line bg-surface p-5 ${item.image ? "md:grid-cols-2 lg:gap-10" : ""}`}>
         {item.image && (
-          <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden">
-            <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-cover" />
+          <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden bg-base-100">
+            <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-contain" />
           </div>
         )}
         <HomeCaseText item={item} titleClass="text-xl font-semibold lg:text-2xl" />
@@ -201,7 +201,7 @@ function About({ section }: { section: HomeSectionView }) {
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[2fr_3fr] md:gap-12" : ""}`}>
         {image && (
           <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden bg-[#c7b7a7]">
-            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 430px, 100vw" className="object-cover" />
+            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 430px, 100vw" className="object-contain" />
           </div>
         )}
         <div className="space-y-4">

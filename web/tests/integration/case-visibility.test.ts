@@ -10,7 +10,8 @@ import { getPublishedPages } from "@/lib/server/storefront";
 import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
 import { discoveryPostsRepositoryPrisma as search } from "@/modules/discovery/infrastructure/prisma/discovery-posts.repository.prisma";
 import { postsUseCases } from "@/modules/posts";
-import { siteSettingsUseCases } from "@/modules/site-settings";
+import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { proxy } from "@/proxy";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
@@ -39,7 +40,7 @@ async function seedCase() {
 }
 
 const setShowCases = async (showCases: boolean) => {
-  await siteSettingsUseCases.updateDefault({ showCases });
+  await siteAppearanceUseCases.updateHomepage({ ...DEFAULT_HOMEPAGE, showCases });
   invalidateSlugRedirects();
 };
 

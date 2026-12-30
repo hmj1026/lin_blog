@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { NewsletterForm } from "@/components/newsletter-form";
+import { sendReaderAction } from "@/lib/reader-actions";
+
+vi.mock("@/lib/reader-actions", () => ({ sendReaderAction: vi.fn() }));
 
 vi.mock("@/env.public", () => ({
   publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "test-site-key" },
@@ -44,6 +47,7 @@ describe("NewsletterForm", () => {
 
   beforeEach(() => {
     delete (window as any).grecaptcha;
+    vi.mocked(sendReaderAction).mockClear();
     fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -62,6 +66,20 @@ describe("NewsletterForm", () => {
     await fillValidFormAndVerify(grecaptcha);
     fireEvent.click(screen.getByRole("button", { name: "訂閱電子報" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時/));
+  });
+
+  it.each([
+    ["訂閱申請成功", {}, "訂閱電子報", { ok: true, status: 202, json: async () => ({ success: true }) }, 1],
+    ["訂閱申請失敗", {}, "訂閱電子報", { ok: false, status: 500, headers: new Headers(), json: async () => ({}) }, 0],
+    ["申請管理連結", { mode: "manage" }, "寄送管理連結", { ok: true, status: 202, json: async () => ({ success: true }) }, 0],
+  ])("%s 時送出的讀者行動次數正確", async (_name, props, button, response, count) => {
+    const grecaptcha = installGrecaptchaStub();
+    fetchMock.mockResolvedValue(response);
+    render(<NewsletterForm {...({ placement: "HOME", siteName: "晴天", ...props } as any)} />);
+    await fillValidFormAndVerify(grecaptcha);
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(count || button === "寄送管理連結" ? /申請已送出/ : /暫時無法完成/));
+    expect(vi.mocked(sendReaderAction).mock.calls).toEqual(count ? [["newsletter_requested"]] : []);
   });
 
   it("explains deferred confirmation before submission and never claims a confirmation was sent", async () => {

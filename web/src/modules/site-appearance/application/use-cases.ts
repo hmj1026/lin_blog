@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { RevisionContext } from "@/modules/revisions";
 import { DEFAULT_SITE_LAYOUT, isSiteLayout, SITE_LAYOUTS, type SiteLayout } from "../domain";
-import { DEFAULT_HOMEPAGE, homepageSchema, homeSectionSchema, navItemSchema, type Homepage } from "../domain/homepage";
+import { DEFAULT_HOMEPAGE, homepageSchema, homeSectionSchema, navItemSchema, pickPageSwitches, type Homepage } from "../domain/homepage";
 import { readStoredItems, type StoredItemProblem } from "../domain/stored-items";
 import type { SiteAppearanceRepository } from "./ports";
 
@@ -26,6 +26,7 @@ export function createSiteAppearanceUseCases({ repo, onInvalid = () => undefined
   /** 把已儲存的首頁設定轉成目前版本的完整內容；先前版本保存的變更紀錄也用它還原。 */
   function upgradeHomepage(stored: { sections?: unknown; navItems?: unknown } | null): Homepage {
     return {
+      ...pickPageSwitches(stored),
       sections: readStoredItems(stored?.sections, homeSectionSchema, DEFAULT_HOMEPAGE.sections, (problem) => onInvalid({ part: "sections", ...problem })),
       navItems: readStoredItems(stored?.navItems, navItemSchema, DEFAULT_HOMEPAGE.navItems, (problem) => onInvalid({ part: "navItems", ...problem })),
     };
@@ -43,6 +44,7 @@ export function createSiteAppearanceUseCases({ repo, onInvalid = () => undefined
       return { from, to: layout };
     },
 
+    /** 區塊與導覽；頁面開關的公開值在站點設定，不在這裡。 */
     getHomepage: async (): Promise<Homepage> => upgradeHomepage(await repo.getHomepage()),
 
     async updateHomepage(payload: unknown, revision: RevisionContext = { actorId: null }): Promise<Homepage> {

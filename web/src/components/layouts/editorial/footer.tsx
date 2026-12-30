@@ -6,10 +6,12 @@ import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
 import { SocialLinks } from "@/components/social-links";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { siteSettingsQueries } from "@/lib/server-queries";
+import { resolvePageSwitches, type Homepage } from "@/modules/site-appearance/client";
 
-/** 編輯風頁尾。輸出會進共用快取：讀取失敗直接拋錯；欄位留空就不顯示該項。 */
-export async function EditorialFooter() {
+/** 編輯風頁尾。輸出會進共用快取：讀取失敗直接拋錯；欄位留空就不顯示該項。homepage 只由草稿預覽傳入。 */
+export async function EditorialFooter({ homepage }: { homepage?: Homepage } = {}) {
   const settings = await siteSettingsQueries.getDefault();
+  const { showFooterSocial, showFooterNewsletter } = resolvePageSwitches(settings, homepage);
   const siteName = siteDisplayName(settings?.siteName);
   const tagline = settings?.siteTagline?.trim();
   const email = settings?.contactEmail?.trim();
@@ -24,9 +26,9 @@ export async function EditorialFooter() {
           <Logo brandLogo={settings?.brandLogo} siteName={siteName} />
           {tagline && <p>{tagline}</p>}
           {email && <p><a href={`mailto:${email}`} className="break-all underline underline-offset-4">{email}</a></p>}
-          <SocialLinks settings={settings} />
+          {showFooterSocial && <SocialLinks settings={settings} />}
         </div>
-        <FooterNewsletterSlot><NewsletterAcquisition compact placement="FOOTER" /></FooterNewsletterSlot>
+        {showFooterNewsletter && <FooterNewsletterSlot><NewsletterAcquisition compact placement="FOOTER" /></FooterNewsletterSlot>}
       </div>
       <div className="dark">
         <div className="section-shell">
