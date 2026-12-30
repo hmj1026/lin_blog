@@ -93,8 +93,8 @@ export function ArticleDetail({ article, analysis: { total, sources }, days, adv
         <ShareLinks links={PLATFORMS.map(({ name, platform }) => ({ name, url: shareUrl({ path, slug: article.slug, platform }) }))} />
       </Section>
       <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-        <a href={path} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "outline", size: "sm" })}>開前台</a>
-        {auditHref ? <Link href={auditHref as never} className={buttonStyles({ variant: "secondary", size: "sm" })}>進階稽核</Link> : null}
+        <a href={path} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "outline", size: "sm" })}>查看文章 <span aria-hidden="true">↗</span></a>
+        {auditHref ? <Link href={auditHref as never} className={buttonStyles({ variant: "secondary", size: "sm" })}>訪客瀏覽明細</Link> : null}
       </div>
     </>
   );

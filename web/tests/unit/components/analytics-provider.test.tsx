@@ -26,7 +26,7 @@ describe("AnalyticsProvider", () => {
     expect(Boolean(window.__linBlogTracking)).toBe(marked);
   });
 
-  it("renders analytics providers when ids are present", async () => {
+  it("有設定識別碼時載入追蹤元件", async () => {
     vi.doMock("@/env.public", () => ({
       publicEnv: {
         NEXT_PUBLIC_GA_ID: "GA-TEST",
@@ -63,8 +63,10 @@ describe("AnalyticsProvider", () => {
 
   it.each([
     ["GA4 啟用時補送載入前的行動，之後直接送出", { NEXT_PUBLIC_GA_ID: "GA-TEST" }, false, [["event", "contact_submitted"], ["event", "newsletter_requested"]]],
-    ["沒有 GA4 時不送出", { NEXT_PUBLIC_FB_PIXEL_ID: "FB-TEST" }, false, []],
-    ["已登入後台的瀏覽器不送出", { NEXT_PUBLIC_GA_ID: "GA-TEST" }, true, []],
+    ["只有 GTM 時只推送具名事件", { NEXT_PUBLIC_GTM_ID: "GTM-TEST" }, false, []],
+    ["兩者都有時各送一次", { NEXT_PUBLIC_GA_ID: "GA-TEST", NEXT_PUBLIC_GTM_ID: "GTM-TEST" }, false, [["event", "contact_submitted"], ["event", "newsletter_requested"]]],
+    ["只有像素時不送出", { NEXT_PUBLIC_FB_PIXEL_ID: "FB-TEST" }, false, []],
+    ["已登入後台的瀏覽器不送出", { NEXT_PUBLIC_GA_ID: "GA-TEST", NEXT_PUBLIC_GTM_ID: "GTM-TEST" }, true, []],
   ])("%s", async (_name, publicEnv, staff, sent) => {
     vi.doMock("@/env.public", () => ({ publicEnv }));
     const { sendReaderAction } = await import("@/lib/reader-actions");
@@ -84,10 +86,15 @@ describe("AnalyticsProvider", () => {
     clearStaffBrowser();
     delete window.gtag;
 
+    const layer = window.dataLayer;
+    delete window.dataLayer;
+    expect(layer ?? []).toEqual(!staff && "NEXT_PUBLIC_GTM_ID" in publicEnv
+      ? [{ event: "reader.contact_submitted" }, { event: "reader.newsletter_requested" }]
+      : []);
     expect(gtag.mock.calls).toEqual(sent);
   });
 
-  it("renders nothing when ids are missing", async () => {
+  it("未設定識別碼時不載入追蹤元件", async () => {
     vi.doMock("@/env.public", () => ({
       publicEnv: {
         NEXT_PUBLIC_GA_ID: undefined,

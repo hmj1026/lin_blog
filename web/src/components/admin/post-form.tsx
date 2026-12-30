@@ -143,7 +143,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
                       {versionDetail.snapshot ? (
                         <p>
                           網址代稱：{versionDetail.snapshot.slug}（還原時不變更）· 封面：{versionDetail.snapshot.coverImage || "無"} · 封面替代文字：{versionDetail.snapshot.coverImageAlt || "無"} · 閱讀時間：{versionDetail.snapshot.readingTime || "無"} · 精選：{versionDetail.snapshot.featured ? "是" : "否"}
-                          {" · "}SEO 標題：{versionDetail.snapshot.seoTitle || "無"} · SEO 說明：{versionDetail.snapshot.seoDescription || "無"} · 分享圖片：{versionDetail.snapshot.ogImage || "無"}
+                          {" · "}搜尋標題：{versionDetail.snapshot.seoTitle || "無"} · 搜尋描述：{versionDetail.snapshot.seoDescription || "無"} · 分享圖片：{versionDetail.snapshot.ogImage || "無"}
                           {" · "}分類：{versionDetail.snapshot.categories.map(({ name }) => name).join("、") || "無"} · 標籤：{versionDetail.snapshot.tags.map(({ name }) => name).join("、") || "無"}
                         </p>
                       ) : <p>此版本沒有保存封面、閱讀時間、精選、SEO、分類與標籤，還原時維持目前內容。</p>}

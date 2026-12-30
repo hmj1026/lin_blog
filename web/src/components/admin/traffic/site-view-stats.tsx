@@ -30,12 +30,12 @@ export async function SiteViewStats({ params, canAudit }: { params: TrafficParam
 
   return (
     <details className="admin-card p-5" open={ga4.status !== "ok" || FILTERS.some((key) => params[key])}>
-      <summary className="cursor-pointer text-lg font-semibold text-primary">站內瀏覽統計</summary>
+      <summary className="cursor-pointer text-lg font-semibold text-primary">本站瀏覽紀錄（非 GA4）</summary>
       <p className="mt-1 text-sm text-base-300">
         網站自己記錄的文章瀏覽，最近 {days} 天（含今天）。計算方式與 GA4 的進站次數不同，兩者數字不會相同。
       </p>
 
-      <form method="get" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="站內瀏覽統計篩選">
+      <form method="get" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="本站瀏覽紀錄篩選">
         {kept.map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
         <label className="grid gap-1 text-sm font-semibold">分類<select name="category" aria-label="分類篩選" defaultValue={params.category ?? ""} className="admin-input"><option value="">全部分類</option>{categories.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-semibold">標籤<select name="tag" aria-label="標籤篩選" defaultValue={params.tag ?? ""} className="admin-input"><option value="">全部標籤</option>{tags.filter((item) => !item.deletedAt).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -45,7 +45,7 @@ export async function SiteViewStats({ params, canAudit }: { params: TrafficParam
       </form>
 
       <p className="mt-4 text-sm font-semibold text-primary">成長 {growthCount} 篇・衰退 {declineCount} 篇</p>
-      <AdminTable stickyActions ariaLabel="站內瀏覽統計資料表" className="mt-3">
+      <AdminTable stickyActions ariaLabel="本站瀏覽紀錄資料表" className="mt-3">
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
             <th className="px-4 py-3">文章</th>
@@ -78,9 +78,9 @@ export async function SiteViewStats({ params, canAudit }: { params: TrafficParam
               <td className="px-4 py-3 text-base-300">{row.lastViewedAt ? formatTaipeiDateTime(row.lastViewedAt) : "-"}</td>
               <td className="px-4 py-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <a href={postPath(row.slug)} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "outline", size: "sm" })}>開前台</a>
+                  <a href={postPath(row.slug)} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "outline", size: "sm" })}>查看文章 <span aria-hidden="true">↗</span></a>
                   {canAudit ? (
-                    <Link href={`/admin/analytics/posts/${row.postId}?days=${days}`} className={buttonStyles({ variant: "secondary", size: "sm" })}>進階稽核</Link>
+                    <Link href={`/admin/analytics/posts/${row.postId}?days=${days}`} className={buttonStyles({ variant: "secondary", size: "sm" })}>訪客瀏覽明細</Link>
                   ) : null}
                 </div>
               </td>

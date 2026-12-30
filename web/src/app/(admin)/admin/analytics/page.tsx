@@ -34,7 +34,7 @@ export default async function AdminTrafficPage({ searchParams }: Props) {
     <div className="space-y-6">
       <AdminPageHeader
         title="流量分析"
-        description="資料來源：GA4、Search Console 與站內瀏覽紀錄"
+        description="資料來源：GA4、Search Console 與本站瀏覽紀錄（非 GA4）"
         actions={<>
           <DaysFilter baseUrl="/admin/analytics" currentDays={days} options={DAY_OPTIONS} extraParams={filters} />
           <Suspense key={days} fallback={null}><ChannelFilter params={params} /></Suspense>
@@ -45,12 +45,12 @@ export default async function AdminTrafficPage({ searchParams }: Props) {
         <TrafficOverview params={params} canAudit={canAudit} />
       </Suspense>
       <Suspense key={`search-${days}`} fallback={null}><SearchConsoleNotice params={params} /></Suspense>
-      <Suspense key={`site-${days}`} fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取站內瀏覽統計…</p>}>
+      <Suspense key={`site-${days}`} fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取本站瀏覽紀錄（非 GA4）…</p>}>
         <SiteViewStats params={params} canAudit={canAudit} />
       </Suspense>
       {sessionHasPermission(session, "settings:manage") ? (
         <details className="admin-card p-5">
-          <summary className="cursor-pointer text-lg font-semibold text-primary">文章建議的判斷門檻</summary>
+          <summary className="cursor-pointer text-lg font-semibold text-primary">調整建議規則</summary>
           <p className="mt-1 text-sm text-base-300">依序判斷，符合第一項就顯示該建議。儲存後立即套用到儀表板與文章表現。</p>
           <AdviceRulesForm initial={await trafficReportQueries.getAdviceRules()} />
         </details>

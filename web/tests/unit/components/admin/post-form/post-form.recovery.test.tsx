@@ -304,7 +304,7 @@ describe("AdminPostForm", () => {
           categories: [{ id: "c", name: "策略" }], tags: [{ id: "t1", name: "甲" }, { id: "t2", name: "乙" }],
         });
         const detail = await screen.findByText(/網址代稱：earlier-slug（還原時不變更）/);
-        for (const text of ["封面：/api/files/cover", "精選：是", "SEO 標題：搜尋用標題", "SEO 說明：無", "分類：策略", "標籤：甲、乙"]) {
+        for (const text of ["封面：/api/files/cover", "精選：是", "搜尋標題：搜尋用標題", "搜尋描述：無", "分類：策略", "標籤：甲、乙"]) {
           expect(detail).toHaveTextContent(text);
         }
       });

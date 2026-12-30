@@ -111,7 +111,7 @@ export type BrandMentionFields = {
 };
 
 const MENTION_LABELS: Record<keyof BrandMentionFields, string> = {
-  title: "標題", excerpt: "摘要", content: "內文", seoTitle: "SEO 標題", seoDescription: "SEO 說明",
+  title: "標題", excerpt: "摘要", content: "內文", seoTitle: "搜尋標題", seoDescription: "搜尋描述",
   coverImageAlt: "封面替代文字", metrics: "公開指標",
 };
 

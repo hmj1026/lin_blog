@@ -40,7 +40,7 @@ export async function TrafficOverview({ params, canAudit }: { params: TrafficPar
     published.then(loadAdvice),
   ]);
   if (report.status !== "ok") {
-    return <div className="admin-card p-5"><ReportProblem name="Google Analytics（GA4）" report={report}>仍可查看下方的站內瀏覽統計。</ReportProblem></div>;
+    return <div className="admin-card p-5"><ReportProblem name="Google Analytics（GA4）" report={report}>仍可查看下方的本站瀏覽紀錄（非 GA4）。</ReportProblem></div>;
   }
 
   const { rows, period } = report;

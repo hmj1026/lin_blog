@@ -112,10 +112,10 @@ describe("發布檢查", () => {
 });
 
 describe("未公開品牌名稱的提醒", () => {
-  const fields = { title: "與客戶甲合作", excerpt: "摘要", content: "<p>客戶<strong>甲</strong>的案例</p>", seoTitle: "", seoDescription: "客戶甲" };
+  const fields = { title: "與客戶甲合作", excerpt: "摘要", content: "<p>客戶<strong>甲</strong>的案例</p>", seoTitle: "客戶甲", seoDescription: "客戶甲" };
 
   it("指出出現名稱的欄位，包含被標籤分開的內文", () => {
-    expect(findBrandNameMentions("客戶甲", fields)).toEqual(["標題", "內文", "SEO 說明"]);
+    expect(findBrandNameMentions("客戶甲", fields)).toEqual(["標題", "內文", "搜尋標題", "搜尋描述"]);
   });
 
   it("不分大小寫", () => {

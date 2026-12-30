@@ -229,7 +229,7 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章）。`referrer`（上一頁）與 `search`（網址參數）用於判斷來源，缺少時來源留空；上一頁去除查詢字串後才保存 | Public |
-| PUT | `/api/admin/analytics/advice-rules` | 調整文章建議的判斷門檻（須送出全部欄位） | `settings:manage` |
+| PUT | `/api/admin/analytics/advice-rules` | 調整建議規則（須送出全部欄位） | `settings:manage` |
 
 ---
 
