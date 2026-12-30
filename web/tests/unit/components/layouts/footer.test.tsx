@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { HOMEPAGE_LAYOUTS } from "@/modules/site-appearance/domain";
+import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
@@ -52,6 +53,19 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
   it.each(["/blog/demo", "/cases/demo", "/newsletter/confirm", "/newsletter/manage"])("%s 不顯示訂閱表單", async (pathname) => {
     await renderFooter(null, pathname);
     expect(screen.queryByRole("form", { name: "訂閱" })).toBeNull();
+  });
+
+  it("關閉社群連結與電子報後不顯示，其他內容照常；草稿預覽以草稿的開關為準", async () => {
+    const settings = { contactEmail: "hi@example.com", showFacebook: true, facebookUrl: "https://facebook.com/demo" };
+    const { unmount } = await renderFooter({ ...settings, showFooterSocial: false, showFooterNewsletter: false });
+    expect(screen.queryByRole("link", { name: "Facebook" })).toBeNull();
+    expect(screen.queryByRole("form", { name: "訂閱" })).toBeNull();
+    expect(screen.getByRole("link", { name: "hi@example.com" })).toBeVisible();
+    unmount();
+
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
+    render(await LAYOUT_COMPONENTS[layout].Footer({ homepage: { ...DEFAULT_HOMEPAGE, showFooterSocial: false } }));
+    expect(screen.queryByRole("link", { name: "Facebook" })).toBeNull();
   });
 
   it("讀取失敗時拋錯，不以預設內容呈現", async () => {

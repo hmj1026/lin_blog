@@ -34,10 +34,14 @@ export const NAV_ITEM_PATHS: Record<NavItemKey, string> = {
 };
 
 /** 隨首頁草稿發布的頁面開關；公開值存在站點設定的同名欄位，適用所有版型。 */
-export const PAGE_SWITCH_KEYS = ["showBlogLink", "showAbout", "showCases"] as const;
+export const PAGE_SWITCH_KEYS = [
+  "showBlogLink", "showAbout", "showCases", "showSearchEntry", "showFooterSocial", "showFooterNewsletter",
+] as const;
 export type PageSwitches = Record<(typeof PAGE_SWITCH_KEYS)[number], boolean>;
 /** 尚未建立站點設定時的值，與資料表的預設值相同。 */
-const DEFAULT_PAGE_SWITCHES: PageSwitches = { showBlogLink: true, showAbout: false, showCases: true };
+const DEFAULT_PAGE_SWITCHES: PageSwitches = {
+  showBlogLink: true, showAbout: false, showCases: true, showSearchEntry: true, showFooterSocial: true, showFooterNewsletter: true,
+};
 
 /** 只取出有值的開關；舊草稿與舊版本紀錄沒有這些欄位，沿用公開的值。 */
 export function pickPageSwitches(source: object | null | undefined): Partial<PageSwitches> {
@@ -48,6 +52,11 @@ export function pickPageSwitches(source: object | null | undefined): Partial<Pag
 /** 由站點設定讀出目前公開的開關。 */
 export function publicPageSwitches(settings: object | null | undefined): PageSwitches {
   return { ...DEFAULT_PAGE_SWITCHES, ...pickPageSwitches(settings) };
+}
+
+/** 畫面要套用的開關；draft 只由草稿預覽傳入，取代公開的值。 */
+export function resolvePageSwitches(settings: object | null | undefined, draft?: object): PageSwitches {
+  return { ...publicPageSwitches(settings), ...pickPageSwitches(draft) };
 }
 
 /** 網址留空時由區塊決定去處（最新文章到文章總覽、生活靈感到生活總覽），其他區塊則不顯示該連結。 */
@@ -115,7 +124,10 @@ const homeSectionsSchema = z.preprocess(
   z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次"),
 );
 const navItemsSchema = z.array(navItemSchema).refine(eachOnce(NAV_ITEM_KEYS), "每個導覽項目必須剛好出現一次");
-const pageSwitchFields = { showBlogLink: flag.optional(), showAbout: flag.optional(), showCases: flag.optional() };
+const pageSwitchFields = {
+  showBlogLink: flag.optional(), showAbout: flag.optional(), showCases: flag.optional(),
+  showSearchEntry: flag.optional(), showFooterSocial: flag.optional(), showFooterNewsletter: flag.optional(),
+};
 export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema, ...pageSwitchFields }).strict();
 
 export type HomeSection = z.infer<typeof homeSectionSchema>;

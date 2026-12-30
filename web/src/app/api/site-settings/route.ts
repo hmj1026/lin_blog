@@ -25,7 +25,7 @@ export async function PUT(request: Request) {
       return jsonError("請使用訂閱管理設定寄信開關", 400);
     }
     if (PAGE_SWITCH_KEYS.some((key) => Object.hasOwn(data ?? {}, key))) {
-      return jsonError("請在外觀與首頁修改導覽開關，並隨首頁草稿發布", 400);
+      return jsonError("請在外觀與首頁修改導覽、頁首與頁尾的開關，並隨首頁草稿發布", 400);
     }
     if (NEWSLETTER_SECTION_FIELDS.some((field) => Object.hasOwn(data ?? {}, field))) {
       const configureError = await requirePermission("subscribers:configure");

@@ -85,7 +85,7 @@ function Section({ section, className = "", heading = true, children }: {
 }) {
   const { key, eyebrow, sticker, title, description, links } = section;
   return (
-    <section aria-label={title || HOME_SECTION_LABELS[key]} className={className}>
+    <section data-home-section={key} aria-label={title || HOME_SECTION_LABELS[key]} className={className}>
       <div className="section-shell py-10">
         {heading && (eyebrow || sticker || title || description || links.length > 0) && (
           <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">

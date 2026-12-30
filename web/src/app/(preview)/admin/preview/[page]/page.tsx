@@ -32,10 +32,10 @@ async function canPreview(): Promise<boolean> {
 function render(layout: SiteLayout, homepage: Homepage | undefined, content: React.ReactNode) {
   const { Header, Footer } = LAYOUT_COMPONENTS[layout];
   return (
-    <PreviewFrame layout={layout}>
+    <PreviewFrame layout={layout} selectable={Boolean(homepage)}>
       <Header homepage={homepage} />
       <main className="pb-20 has-[[data-flush-bottom]]:pb-0">{content}</main>
-      <Footer />
+      <Footer homepage={homepage} />
     </PreviewFrame>
   );
 }

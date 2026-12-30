@@ -10,7 +10,9 @@ export type Snapshot = Record<string, unknown>;
  * 站點設定不含寄信開關與額度：還原舊設定不可意外恢復寄信。
  */
 export const REVISION_FIELDS = {
-  homepage: ["sections", "navItems", "showBlogLink", "showAbout", "showCases"],
+  homepage: [
+    "sections", "navItems", "showBlogLink", "showAbout", "showCases", "showSearchEntry", "showFooterSocial", "showFooterNewsletter",
+  ],
   "site-settings": [
     "siteName", "authorName", "authorTitle", "authorAvatar", "brandLogo", "siteTagline", "siteDescription",
     "contactEmail", "copyrightText", "heroBadge", "heroTitle", "heroSubtitle", "heroImage",

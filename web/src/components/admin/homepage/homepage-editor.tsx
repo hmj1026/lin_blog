@@ -5,23 +5,18 @@ import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
-  fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_LABELS, isBlankSection, NAV_ITEM_PATHS, publicPageSwitches, SITE_LAYOUT_REGISTRY,
-  type Homepage, type HomeSection, type HomeSectionKey, type NavItemKey, type NavItemSetting, type PageSwitches, type SiteLayout,
+  fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_LABELS, isBlankSection, publicPageSwitches, SITE_LAYOUT_REGISTRY,
+  type Homepage, type HomeSection, type HomeSectionKey, type PageSwitches, type SiteLayout,
 } from "@/modules/site-appearance/client";
+import type { PreviewTarget } from "@/lib/preview-selection";
 import { DraftPreview } from "../draft-preview";
 import { DraftToolbar } from "../draft-toolbar";
-import { DraftWorkspace } from "../draft-workspace";
+import { DraftWorkspace, type DraftWorkspaceHandle } from "../draft-workspace";
 import { RevisionHistory } from "../revision-history";
 import { useDraft, type DraftState } from "../use-draft";
 import { MoveButtons } from "./move-buttons";
+import { FooterFields, NavigationFields } from "./navigation-fields";
 import { SectionFields, type Choices } from "./section-fields";
-
-/** 由頁面開關控制的導覽項目。文章總覽與關於我沒有另外的顯示選項。 */
-const NAV_SWITCHES: Partial<Record<NavItemKey, { key: keyof PageSwitches; label: string }>> = {
-  blog: { key: "showBlogLink", label: "文章總覽：顯示在導覽" },
-  about: { key: "showAbout", label: "關於我：公開頁面並顯示在導覽" },
-  cases: { key: "showCases", label: "實戰案例：公開案例頁" },
-};
 
 /** 決定頁面能否開啟的開關，以及切換後的影響。 */
 const PAGE_EFFECTS = {
@@ -43,12 +38,14 @@ function describePageChanges(published: PageSwitches, next: PageSwitches) {
 }
 
 /** 首頁區塊與導覽的草稿；停止編輯後自動儲存，發布後才公開。 */
-export function HomepageEditor({ initial, draft, publicRevision, canPublish, previewLayout, ...choices }: Omit<Choices, "casesClosed"> & {
+export function HomepageEditor({ initial, draft, publicRevision, canPublish, previewLayout, newsletterClosed = false, ...choices }: Omit<Choices, "casesClosed"> & {
   initial: Homepage;
   draft: DraftState<Homepage>;
   publicRevision: number;
   canPublish: boolean;
   previewLayout?: SiteLayout;
+  /** 電子報的總開關是否關閉。 */
+  newsletterClosed?: boolean;
 }) {
   const [sections, setSections] = useState(() => fillAddedFields(draft?.content ?? initial).sections);
   const [navItems, setNavItems] = useState((draft?.content ?? initial).navItems);
@@ -56,6 +53,7 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
   const router = useRouter();
   const [openKey, setOpenKey] = useState<HomeSectionKey | null>(null);
   const form = useRef<HTMLFieldSetElement>(null);
+  const workspace = useRef<DraftWorkspaceHandle>(null);
   // 略過全空的連結列與沒有圖片的專用封面，保留管理者刻意清空的文案
   const content = {
     sections: sections.map((section) => ({
@@ -78,6 +76,16 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
     section?.scrollIntoView({ block: "nearest" });
   }
 
+  /** 點選預覽畫面：切回編輯區並移到對應的欄位；首頁區塊同時展開。 */
+  function editFromPreview(target: PreviewTarget) {
+    workspace.current?.showEdit();
+    const chrome = target === "header" ? "#navigation-switches" : target === "footer" ? "#footer-switches" : null;
+    if (!chrome) flushSync(() => setOpenKey(target as HomeSectionKey));
+    const area = form.current?.querySelector<HTMLElement>(chrome ?? `[data-section="${target}"]`);
+    area?.scrollIntoView({ block: "start" });
+    (chrome ? area : area?.querySelector<HTMLElement>("[aria-expanded]"))?.focus({ preventScroll: true });
+  }
+
   /** 找出第一個未填好的欄位，展開所在區塊並移過去。 */
   function validate() {
     const field = form.current?.querySelector<HTMLInputElement>("input:invalid, textarea:invalid, select:invalid");
@@ -97,10 +105,11 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
         <RevisionHistory resource="homepage" name="首頁設定" unsaved={state.dirty} draft={{ revision: state.revision }}
           onReload={state.unsaved.reloadDiscardingChanges} />
       </div>
-      <p>只影響使用共用首頁設定的版型。編輯會自動儲存為草稿，發布後訪客才看得到。按「編輯」展開區塊的欄位。</p>
+      <p>只影響使用共用首頁設定的版型。編輯會自動儲存為草稿，發布後訪客才看得到。按「編輯」或點預覽畫面，就會展開區塊的欄位。</p>
       <DraftToolbar draft={state} canPublish={canPublish} validate={validate}
         publishWarning={describePageChanges(publicPageSwitches(initial), switches)} />
-      <DraftWorkspace preview={<DraftPreview page="homepage" version={state.version} layouts={layouts} />}>
+      <DraftWorkspace ref={workspace}
+        preview={<DraftPreview page="homepage" version={state.version} layouts={layouts} onSelect={editFromPreview} />}>
         <fieldset ref={form} disabled={!state.hydrated} className="min-w-0 space-y-4 text-sm [&_label]:block [&_input:not([type=checkbox]):not([type=file])]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-control [&_input]:p-2 [&_textarea]:block [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-control [&_textarea]:p-2">
           {sections.map((section, index) => {
             const name = HOME_SECTION_LABELS[section.key];
@@ -128,31 +137,8 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
               </section>
             );
           })}
-          <div id="navigation-switches" className="scroll-mt-20 space-y-1">
-            <h2 className="text-xl font-semibold">導覽項目</h2>
-            <p>文章總覽、關於我與實戰案例的開關適用所有版型，發布後生效。經典版的頁首不在草稿預覽中，也沒有實戰案例連結。</p>
-          </div>
-          {navItems.map((item, index) => {
-            const path = NAV_ITEM_PATHS[item.key];
-            const pageSwitch = NAV_SWITCHES[item.key];
-            /** 依固定識別碼更新，避免排序後寫入錯誤項目。 */
-            const update = (patch: Partial<NavItemSetting>) => (
-              setNavItems((previous) => previous.map((nav) => nav.key === item.key ? { ...nav, ...patch } : nav))
-            );
-            return (
-              <div key={item.key} className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface p-4">
-                <label className="grow">{path} 導覽名稱
-                  <input required pattern=".*\S.*" maxLength={20} value={item.label} aria-invalid={!item.label.trim()} onChange={(e) => update({ label: e.target.value })} />
-                  {!item.label.trim() && <span role="alert" className="text-danger">導覽名稱必填</span>}
-                </label>
-                {pageSwitch && <label><input type="checkbox" checked={switches[pageSwitch.key]}
-                  onChange={(e) => setSwitches((previous) => ({ ...previous, [pageSwitch.key]: e.target.checked }))} /> {pageSwitch.label}</label>}
-                {item.key !== "blog" && item.key !== "about" && <label><input type="checkbox" aria-label={"顯示" + path} checked={item.enabled}
-                      onChange={(e) => update({ enabled: e.target.checked })} /> 顯示在導覽（頁面未發布時不會顯示）</label>}
-                <MoveButtons name={item.label || path} items={navItems} index={index} onChange={setNavItems} />
-              </div>
-            );
-          })}
+          <NavigationFields navItems={navItems} onChange={setNavItems} switches={switches} onSwitch={setSwitches} />
+          <FooterFields newsletterClosed={newsletterClosed} switches={switches} onSwitch={setSwitches} />
         </fieldset>
       </DraftWorkspace>
     </div>

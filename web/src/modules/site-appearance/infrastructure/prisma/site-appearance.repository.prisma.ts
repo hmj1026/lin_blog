@@ -54,7 +54,9 @@ async function assertNewFeaturedCase(tx: Prisma.TransactionClient, sections: Hom
   if (!found || !isEligibleFeaturedCase(found, isReadablePost)) throw badRequest("精選案例須是已公開的案例，請重新選擇");
 }
 
-const SWITCH_SELECT = { showBlogLink: true, showAbout: true, showCases: true } as const satisfies Record<(typeof PAGE_SWITCH_KEYS)[number], true>;
+const SWITCH_SELECT = {
+  showBlogLink: true, showAbout: true, showCases: true, showSearchEntry: true, showFooterSocial: true, showFooterNewsletter: true,
+} as const satisfies Record<(typeof PAGE_SWITCH_KEYS)[number], true>;
 
 /** 在呼叫端的交易內寫入公開的首頁設定與頁面開關，並保留寫入前的內容；回傳改變的欄位。 */
 export async function writeHomepage(tx: Prisma.TransactionClient, homepage: Homepage, revision: RevisionContext) {

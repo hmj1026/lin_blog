@@ -56,7 +56,7 @@ const forms: Array<[string, () => Promise<string[]>]> = [
     }
     return sentKeys("儲存變更");
   }],
-  ["首頁草稿的導覽開關", async () => {
+  ["首頁草稿的頁面開關", async () => {
     render(<HomepageEditor initial={DEFAULT_HOMEPAGE} draft={null} publicRevision={0} canPublish categories={[]} posts={[]} />);
     fireEvent.click(screen.getByRole("checkbox", { name: "關於我：公開頁面並顯示在導覽" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
@@ -115,7 +115,9 @@ const OWNERS: Record<string, string[]> = {
     "authorName", "authorTitle", "authorAvatar", "brandLogo",
     "showFacebook", "facebookUrl", "showInstagram", "instagramUrl", "showThreads", "threadsUrl", "showLine", "lineUrl",
   ],
-  首頁草稿的導覽開關: ["showBlogLink", "showAbout", "showCases"],
+  首頁草稿的頁面開關: [
+    "showBlogLink", "showAbout", "showCases", "showSearchEntry", "showFooterSocial", "showFooterNewsletter",
+  ],
   經典版文案: [
     "heroBadge", "heroTitle", "heroSubtitle", "heroImage", "featuredTitle", "featuredDesc", "categoriesTitle", "categoriesDesc",
     "latestTitle", "latestDesc",

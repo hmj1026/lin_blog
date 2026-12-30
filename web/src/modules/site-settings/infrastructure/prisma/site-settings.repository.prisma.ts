@@ -11,6 +11,9 @@ import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/me
 function toRecord(data: {
   showBlogLink: boolean;
   showCases: boolean;
+  showSearchEntry: boolean;
+  showFooterSocial: boolean;
+  showFooterNewsletter: boolean;
   siteName: string | null;
   authorName: string | null;
   authorTitle: string | null;
@@ -67,6 +70,9 @@ function toRecord(data: {
   return {
     showBlogLink: data.showBlogLink,
     showCases: data.showCases,
+    showSearchEntry: data.showSearchEntry,
+    showFooterSocial: data.showFooterSocial,
+    showFooterNewsletter: data.showFooterNewsletter,
     siteName: data.siteName,
     authorName: data.authorName,
     authorTitle: data.authorTitle,
@@ -161,6 +167,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         key: params.key,
         showBlogLink: params.create.showBlogLink ?? true,
         showCases: params.create.showCases ?? true,
+        showSearchEntry: params.create.showSearchEntry ?? true,
+        showFooterSocial: params.create.showFooterSocial ?? true,
+        showFooterNewsletter: params.create.showFooterNewsletter ?? true,
         siteName: params.create.siteName,
         authorName: params.create.authorName,
         authorTitle: params.create.authorTitle,
@@ -217,6 +226,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
       update: {
         showBlogLink: params.update.showBlogLink,
         showCases: params.update.showCases,
+        showSearchEntry: params.update.showSearchEntry,
+        showFooterSocial: params.update.showFooterSocial,
+        showFooterNewsletter: params.update.showFooterNewsletter,
         siteName: params.update.siteName,
         authorName: params.update.authorName,
         authorTitle: params.update.authorTitle,

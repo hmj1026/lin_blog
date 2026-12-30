@@ -9,7 +9,7 @@ import { isReadablePost } from "@/modules/posts";
 import { UNCATEGORIZED_CATEGORY, type PublicCaseInfo } from "@/modules/posts/client";
 import { describeFeaturedCaseIneligibility, isEligibleFeaturedCase } from "@/modules/site-appearance";
 import {
-  HOME_SECTION_LABELS, NAV_ITEM_PATHS, pickPageSwitches, publicPageSwitches, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
+  HOME_SECTION_LABELS, NAV_ITEM_PATHS, resolvePageSwitches, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
 } from "@/modules/site-appearance/client";
 
 /**
@@ -26,7 +26,7 @@ export const getActiveLayout = cache(async () => {
 
 /** 目前要套用的頁面開關；草稿預覽以草稿的值取代公開的值。 */
 async function readPageSwitches(homepage?: Homepage): Promise<PageSwitches> {
-  return { ...publicPageSwitches(await siteSettingsQueries.getDefault()), ...pickPageSwitches(homepage) };
+  return resolvePageSwitches(await siteSettingsQueries.getDefault(), homepage);
 }
 
 /** 頁面開關以外，決定頁面能否開啟的狀態。 */
@@ -68,6 +68,7 @@ export async function getHeaderNavigation(homepage?: Homepage) {
   return {
     siteName: siteDisplayName(settings?.siteName),
     brandLogo: settings?.brandLogo,
+    showSearch: resolvePageSwitches(settings, homepage).showSearchEntry,
     navItems: visible.map(({ key, label }) => ({ href: NAV_ITEM_PATHS[key], label })),
   };
 }

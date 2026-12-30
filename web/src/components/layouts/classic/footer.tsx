@@ -5,6 +5,7 @@ import { Logo } from "@/components/logo";
 import { SocialLinks } from "@/components/social-links";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { publicCategoryPath } from "@/lib/utils/url";
+import { publicPageSwitches } from "@/modules/site-appearance/client";
 
 /**
  * 公開頁頁尾。
@@ -68,7 +69,7 @@ export async function Footer() {
               {contactEmail}
             </Link>
             {/* 社群連結按鈕 */}
-            <SocialLinks settings={settings} />
+            {publicPageSwitches(settings).showFooterSocial && <SocialLinks settings={settings} />}
           </div>
         </div>
       </div>

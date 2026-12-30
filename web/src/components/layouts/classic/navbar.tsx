@@ -2,6 +2,7 @@ import { NavbarClient, type NavItem } from "./navbar-client";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { publicCategoryPath } from "@/lib/utils/url";
+import { publicPageSwitches } from "@/modules/site-appearance/client";
 
 /**
  * 公開頁導覽列。
@@ -25,6 +26,7 @@ export async function Navbar() {
   return (
     <NavbarClient
       navItems={navItems}
+      showSearch={publicPageSwitches(settings).showSearchEntry}
       siteInfo={{
         brandLogo: settings?.brandLogo,
         siteName: siteDisplayName(settings?.siteName),

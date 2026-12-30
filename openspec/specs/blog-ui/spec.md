@@ -189,7 +189,7 @@ The classic layout's landing/home page SHALL render all hero, featured content, 
 - **THEN** 文章照常顯示，但不顯示該分類名稱
 
 ### Requirement: Editorial Navigation
-編輯風與筆記風 Header SHALL 為單層：品牌、導覽項目、搜尋與深色模式切換，並保留手機選單與管理員入口。預設項目為
+編輯風與筆記風 Header SHALL 為單層：品牌、導覽項目、搜尋（搜尋入口開啟時）與深色模式切換，並保留手機選單與管理員入口。預設項目為
 文章總覽、關於我、實戰案例、合作聯絡，合作邀約預設不顯示；名稱、順序與顯示可在後台調整。
 
 #### Scenario: 未發布的頁面不出現在導覽

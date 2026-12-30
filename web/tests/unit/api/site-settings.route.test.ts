@@ -1,3 +1,4 @@
+import { PAGE_SWITCH_KEYS } from "@/modules/site-appearance/client";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GET, PUT } from "@/app/api/site-settings/route";
 import { siteSettingsQueries } from "@/lib/server-queries";
@@ -64,7 +65,7 @@ describe("API: /api/site-settings", () => {
   });
 
   describe("PUT", () => {
-    it.each(["showBlogLink", "showAbout", "showCases"])("拒絕直接修改 %s，須隨首頁草稿發布", async (field) => {
+    it.each(PAGE_SWITCH_KEYS)("拒絕直接修改 %s，須隨首頁草稿發布", async (field) => {
       vi.mocked(requirePermission).mockResolvedValue(null);
       const response = await PUT(new Request("http://localhost/api/site-settings", {
         method: "PUT", body: JSON.stringify({ siteName: "站名", [field]: false }),

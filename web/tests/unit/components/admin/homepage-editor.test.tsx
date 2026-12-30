@@ -324,6 +324,59 @@ describe("首頁草稿編輯", () => {
     });
   });
 
+  describe("點選預覽畫面", () => {
+    const pick = (target: string) => act(() => {
+      const source = document.querySelector<HTMLIFrameElement>("iframe[title='草稿預覽']")!.contentWindow;
+      window.dispatchEvent(new MessageEvent("message", { source, origin: window.location.origin, data: { type: "homepage-preview:select", target } }));
+    });
+
+    it("展開該區塊並移到它的編輯按鈕，再點一次不會收合", () => {
+      setup();
+      pick("latest");
+      expect(screen.getByLabelText("最新文章標題")).toBeVisible();
+      expect(screen.getByRole("button", { name: "收合最新文章" })).toHaveFocus();
+      pick("latest");
+      expect(screen.getByLabelText("最新文章標題")).toBeVisible();
+      pick("hero");
+      expect(heroTitle()).toBeVisible();
+      expect(screen.getByLabelText("最新文章標題")).not.toBeVisible();
+    });
+
+    it("點頁首或頁尾移到對應的開關", () => {
+      setup();
+      pick("header");
+      expect(document.activeElement).toHaveTextContent("導覽項目");
+      pick("footer");
+      expect(document.activeElement).toHaveTextContent("頁尾");
+    });
+
+    it("在預覽畫面點選時切回編輯", async () => {
+      const user = setup();
+      const views = within(screen.getByRole("group", { name: "編輯或預覽" }));
+      await user.click(views.getByRole("button", { name: "預覽" }));
+      pick("hero");
+      expect(views.getByRole("button", { name: "編輯" })).toHaveAttribute("aria-pressed", "true");
+    });
+  });
+
+  it("搜尋入口、社群連結與頁尾電子報的開關隨草稿儲存", async () => {
+    const send = server(saved(1));
+    const user = setup();
+    for (const name of ["搜尋入口：顯示在頁首", "社群連結：顯示在頁尾", "電子報訂閱：顯示在頁尾"]) {
+      expect(screen.getByRole("checkbox", { name })).toBeChecked();
+      await user.click(screen.getByRole("checkbox", { name }));
+    }
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    expect(bodyOf(send, 0).content).toMatchObject({ showSearchEntry: false, showFooterSocial: false, showFooterNewsletter: false });
+  });
+
+  it("電子報總開關關閉時，說明開啟頁尾訂閱也不會顯示", async () => {
+    render(<HomepageEditor initial={DEFAULT_HOMEPAGE} canPublish publicRevision={0} draft={null} categories={[]} posts={[]} newsletterClosed />);
+    expect(screen.getByText(/總開關目前關閉/)).toBeVisible();
+    await userEvent.click(screen.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" }));
+    expect(screen.queryByText(/總開關目前關閉/)).toBeNull();
+  });
+
   it("尚未填完時發布被拒絕並列出欄位", async () => {
     server(fail(400, "首頁區塊「主視覺」連結 1文字：請填寫連結文字"));
     const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
