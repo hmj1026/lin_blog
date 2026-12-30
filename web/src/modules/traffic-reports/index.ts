@@ -1,11 +1,13 @@
 import "server-only";
 import { env } from "@/env";
 import { logger } from "@/lib/logger";
+import { createAdviceRules } from "./application/advice-rules";
 import { createTrafficReportUseCases } from "./application/use-cases";
 import { createGoogleClient } from "./infrastructure/google/client";
 import { resolveGoogleConnection } from "./infrastructure/google/config";
 import { createGa4SessionSource } from "./infrastructure/google/ga4";
 import { createSearchConsoleSource } from "./infrastructure/google/search-console";
+import { adviceRulesRepositoryPrisma } from "./infrastructure/prisma/advice-rules.repository.prisma";
 
 const { ga4, searchConsole } = resolveGoogleConnection({
   serviceAccountKey: env.GOOGLE_SERVICE_ACCOUNT_KEY_BASE64,
@@ -22,6 +24,8 @@ export const trafficReportUseCases = createTrafficReportUseCases({
     : searchConsole,
   warn: logger.warn,
 });
+
+export const adviceRules = createAdviceRules({ rules: adviceRulesRepositoryPrisma });
 
 export type { TrafficReport } from "./application/use-cases";
 export type { ReportFailureCode } from "./domain/report";

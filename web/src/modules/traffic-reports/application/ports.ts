@@ -1,3 +1,4 @@
+import type { AdviceRules } from "../domain/advice";
 import type { DateRange, SearchPageRow, SearchQueryRow, SessionRow } from "../domain/report";
 
 /** 讀取失敗時拋出 TrafficReportError，不以空清單代替。 */
@@ -16,3 +17,9 @@ export type Connection<Source> =
   | { status: "ready"; source: Source }
   | { status: "unconfigured"; missing: string[] }
   | { status: "invalid" };
+
+export interface AdviceRulesRepository {
+  /** 從未儲存時為 null；內容格式由使用端驗證。 */
+  read(): Promise<unknown>;
+  write(rules: AdviceRules): Promise<void>;
+}

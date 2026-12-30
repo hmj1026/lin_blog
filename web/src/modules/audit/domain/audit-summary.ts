@@ -56,6 +56,7 @@ const ALLOWED_CHANGED_FIELDS = new Set([
   "contactSuccessMessage",
   "inquiryNotifyEnabled",
   "inquiryNotifyEmail",
+  "trafficAdviceRules",
   "altText",
   "caption",
   ...SITE_SETTING_FIELD_KEYS,

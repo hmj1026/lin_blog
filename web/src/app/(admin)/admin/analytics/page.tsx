@@ -3,12 +3,14 @@ import { redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { DaysFilter } from "@/components/admin/days-filter";
+import { AdviceRulesForm } from "@/components/admin/traffic/advice-rules-form";
 import { SiteViewStats } from "@/components/admin/traffic/site-view-stats";
 import { ChannelFilter, SearchConsoleNotice, TrafficOverview } from "@/components/admin/traffic/traffic-overview";
 import { DAY_OPTIONS, readDays } from "@/components/admin/traffic/traffic-params";
 import { first } from "@/lib/admin-search-params";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
+import { trafficReportQueries } from "@/lib/server-queries";
 
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
@@ -46,6 +48,13 @@ export default async function AdminTrafficPage({ searchParams }: Props) {
       <Suspense key={`site-${days}`} fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取站內瀏覽統計…</p>}>
         <SiteViewStats params={params} canAudit={canAudit} />
       </Suspense>
+      {sessionHasPermission(session, "settings:manage") ? (
+        <details className="admin-card p-5">
+          <summary className="cursor-pointer text-lg font-semibold text-primary">文章建議的判斷門檻</summary>
+          <p className="mt-1 text-sm text-base-300">依序判斷，符合第一項就顯示該建議。儲存後立即套用到儀表板與文章表現。</p>
+          <AdviceRulesForm initial={await trafficReportQueries.getAdviceRules()} />
+        </details>
+      ) : null}
     </div>
   );
 }

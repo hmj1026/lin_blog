@@ -34,33 +34,20 @@ The system MUST include Facebook Pixel script when a Pixel ID is provided via en
 - **WHEN** the application loads
 - **THEN** the Facebook Pixel script with ID "123456789" should be initialized
 
-### Requirement: View Trend Chart
-The system SHALL display complete daily local view counts for the selected bounded period, including zero-view days and comparison with the immediately preceding equal-length period.
+### Requirement: Article Advice
+系統 SHALL 依近 28 天的進站與搜尋資料判斷每篇公開文章該檢查什麼，依固定順序採用第一個符合的條件，並顯示判斷依據的數字。結果 SHALL NOT 受畫面選取的期間或管道影響。
 
-#### Scenario: 7-day trend
-- **WHEN** an admin views the dashboard with a 7-day range
-- **THEN** exactly seven Asia/Taipei calendar-day points SHALL be displayed
-- **AND** missing-event days SHALL have a count of zero
+#### Scenario: 進站次數不足
+- **WHEN** 文章近 28 天的進站少於設定的次數（預設 30）
+- **THEN** 不判斷，並說明資料還不夠
 
-#### Scenario: 30-day trend
-- **WHEN** an admin selects a 30-day range
-- **THEN** the chart SHALL update to exactly thirty daily points and a prior-period comparison
+#### Scenario: 讀不到 Search Console
+- **WHEN** GA4 可讀取但 Search Console 無法讀取
+- **THEN** 略過搜尋點擊率條件並註明，其他條件照常判斷
 
-### Requirement: Top Posts Ranking
-The system SHALL display a ranked list of popular posts.
-
-#### Scenario: View top posts
-- **WHEN** an admin views the dashboard
-- **THEN** top 10 posts by view count SHALL be displayed
-
----
-
-### Requirement: Device Distribution
-The system SHALL display device type distribution.
-
-#### Scenario: View device stats
-- **WHEN** an admin views the dashboard
-- **THEN** a pie chart of device types SHALL be displayed
+#### Scenario: 調整門檻
+- **WHEN** 具有 `settings:manage` 權限的人儲存新的門檻
+- **THEN** 儀表板與流量分析的建議立即依新門檻判斷
 
 ### Requirement: Cover Image Cropping Before Upload
 系統 SHALL 在圖片欄位上傳圖片前提供裁切、移動、縮放與即時預覽，並支援自由比例、原始比例與指定寬高；裁切時 SHALL 保留不公開的原圖供重新裁切；前台 SHALL 在圖框內完整顯示圖片，不再次裁切。GIF 與一次上傳多個檔案時不經裁切；媒體庫頁上傳單張圖片時可略過裁切。
@@ -122,28 +109,6 @@ The system SHALL support querying view events over up to one year without requir
 - **GIVEN** an admin selects a range up to one year
 - **WHEN** the system counts or groups view events since a start date
 - **THEN** the underlying storage SHALL provide an index supporting `deletedAt` + `viewedAt` filtering
-
-### Requirement: Bounded Analytics Stats Range
-
-The analytics stats endpoint SHALL validate and bound the requested date
-range so that a client-supplied `days` parameter cannot request an
-unbounded or invalid range.
-
-#### Scenario: Days parameter within valid range is accepted
-- **GIVEN** a request to `/api/analytics/stats` with a `days` query
-  parameter within the supported range (e.g. 1 to 365)
-- **WHEN** the system processes the request
-- **THEN** it SHALL query `PostViewEvent` data for exactly that many days
-
-#### Scenario: Out-of-range or invalid days parameter is rejected or clamped
-- **GIVEN** a request to `/api/analytics/stats` with a `days` query
-  parameter that is missing, non-numeric, zero, negative, or exceeds the
-  supported maximum
-- **WHEN** the system processes the request
-- **THEN** it SHALL either reject the request with an error response or
-  clamp the value to the nearest valid bound
-- **AND** it SHALL NOT execute a query for an unbounded or negative date
-  range
 
 ### Requirement: Local Traffic Source Classification
 The system SHALL record the source of each article view from the referrer and query string supplied by the visitor's browser, without requiring GA4 or GTM reporting. The order SHALL be `utm_source`, then `fbclid` or `gclid`, then the external referrer, then direct.

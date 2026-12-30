@@ -1,5 +1,5 @@
 import { utcDateKey } from "@/lib/format";
-import type { ReportDays, ReportPeriod, SearchMetrics, SearchPageRow, SessionRow } from "./report";
+import type { ReportDays, ReportPeriod, SearchPageRow, SessionRow } from "./report";
 
 /** 對應進站頁用的文章資料；代稱在整站不重複，因此不需分辨文章或案例。 */
 export type TrackedArticle = { id: string; slug: string; formerSlugs: string[] };
@@ -29,7 +29,7 @@ export type TrafficAnalysis = {
   channels: ChannelSummary[];
   /** 以下只計算選取的管道；趨勢、裝置、文章加其他頁面的進站次數都等於 total。 */
   total: SessionSummary;
-  previousTotal: number;
+  previous: SessionSummary;
   trend: TrendPoint[];
   devices: Array<{ device: string; sessions: number }>;
   articles: ArticleSummary[];
@@ -48,7 +48,7 @@ const ARTICLE_PATH = /^\/(?:blog|cases)\/([^/]+)\/?$/;
 const sum = (rows: SessionRow[], key: "sessions" | "engagedSessions" | "engagementSeconds" | "keyEvents") =>
   rows.reduce((total, row) => total + row[key], 0);
 
-function summarize(rows: SessionRow[]): SessionSummary {
+export function summarize(rows: SessionRow[]): SessionSummary {
   const sessions = sum(rows, "sessions");
   return {
     sessions,
@@ -58,7 +58,7 @@ function summarize(rows: SessionRow[]): SessionSummary {
   };
 }
 
-const isCurrent = (row: SessionRow, period: ReportPeriod) => row.date >= period.startDate;
+export const isCurrent = (row: SessionRow, period: ReportPeriod) => row.date >= period.startDate;
 const bySessions = (a: { sessions: number }, b: { sessions: number }) => b.sessions - a.sessions;
 
 /** 解碼網址；編碼不完整的網址維持原樣，不會對應到任何文章。 */
@@ -72,7 +72,7 @@ function decode(value: string): string {
 }
 
 /** 改過代稱的文章，舊網址的進站也算在同一篇；現用代稱優先於其他文章的舊代稱。 */
-function createArticleLookup(articles: TrackedArticle[]): (row: SessionRow) => string | undefined {
+export function createArticleLookup(articles: TrackedArticle[]): (row: SessionRow) => string | undefined {
   const ids = new Map([
     ...articles.flatMap(({ id, formerSlugs }) => formerSlugs.map((slug) => [slug.normalize("NFC"), id] as const)),
     ...articles.map(({ id, slug }) => [slug.normalize("NFC"), id] as const),
@@ -141,7 +141,7 @@ export function analyzeTraffic(input: {
   return {
     channels: summarizeChannels(input.rows, period, sourceName),
     total,
-    previousTotal: sum(selected, "sessions") - total.sessions,
+    previous: summarize(selected.filter((row) => !isCurrent(row, period))),
     trend: buildTrend(current, period, input.days),
     devices: [...Map.groupBy(current, (row) => row.device)]
       .map(([device, rows]) => ({ device, sessions: sum(rows, "sessions") }))
@@ -167,9 +167,11 @@ export function analyzeArticle(input: {
   return { total: summarize(rows), sources: summarizeSources(rows, input.period, input.sourceName) };
 }
 
-/** 找出指定網址的搜尋成效；Google 回傳的網址編碼大小寫可能不同，因此解碼後比對。 */
-export function findSearchPage(rows: SearchPageRow[], url: string): (SearchMetrics & { page: string }) | undefined {
-  const normalize = (value: string) => decode(value).replace(/\/$/, "");
-  const target = normalize(url);
-  return rows.find((row) => normalize(row.page) === target);
+const normalizeUrl = (value: string) => decode(value).replace(/\/$/, "");
+
+/** 依網址找出搜尋成效；Google 回傳的網址編碼大小寫可能不同，因此解碼後比對。 */
+export function createSearchLookup(rows: SearchPageRow[]): (url: string) => SearchPageRow | undefined {
+  // 同一網址有多列時取第一列（點擊最高）
+  const pages = new Map(rows.toReversed().map((row) => [normalizeUrl(row.page), row]));
+  return (url) => pages.get(normalizeUrl(url));
 }

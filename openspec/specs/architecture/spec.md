@@ -95,7 +95,7 @@ endpoint with different dynamic path segments share the same limit.
 Every module whose reads are consumed by React Server Components or GET route handlers SHALL expose a corresponding query facade in `web/src/lib/server-queries.ts`, wrapped in React `cache()` for per-request deduplication.
 
 #### Scenario: Analytics reads use a query facade
-- **GIVEN** a Server Component or GET route handler needs analytics dashboard stats or per-post analytics data
+- **GIVEN** a Server Component or GET route handler needs per-post analytics data
 - **WHEN** it fetches that data
 - **THEN** it SHALL call `analyticsQueries` from `server-queries.ts` and SHALL NOT call `analyticsUseCases` read methods directly
 

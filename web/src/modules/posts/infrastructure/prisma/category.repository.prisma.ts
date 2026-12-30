@@ -31,9 +31,6 @@ export const categoryRepositoryPrisma: CategoryRepository = {
     const mergeTargets = await listMergeTargets("category", categories);
     return categories.map(({ _count, ...category }) => ({ ...category, postCount: _count.posts, mergedInto: mergeTargets.get(category.id) }));
   },
-  async countActive() {
-    return prisma.category.count({ where: { deletedAt: null } });
-  },
   async getBySlug(slug) {
     const category = await prisma.category.findUnique({ where: { slug } });
     if (!category || category.deletedAt) return null;

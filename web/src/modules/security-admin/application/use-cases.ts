@@ -201,8 +201,6 @@ export function createSecurityAdminUseCases(deps: { repo: SecurityAdminRepositor
       if (restored.ok) return restored.user;
       throw restored.reason === "role-deleted" ? conflict(ROLE_DELETED) : notFoundError("找不到已停用的使用者");
     },
-    /** 計算活躍使用者總數 */
-    countActiveUsers: () => deps.repo.countActiveUsers(),
 
     /** 取得全域權限版本號 */
     getPermissionsVersion: () => deps.repo.getPermissionsVersion(),

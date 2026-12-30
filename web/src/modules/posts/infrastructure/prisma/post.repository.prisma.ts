@@ -368,9 +368,6 @@ export const postRepositoryPrisma: PostRepository = {
     // 含已刪除：垃圾桶中的案例也算舊案例代稱（匯出檔可能早於它撤回公開）
     return (await prisma.post.count({ where: { id: history.resourceId, type: "CASE" } })) > 0;
   },
-  async countActive() {
-    return prisma.post.count({ where: { deletedAt: null } });
-  },
   async countPublishedUncategorized() {
     return prisma.post.count({ where: { ...publicPostWhere(new Date()), categories: WITHOUT_ACTIVE_CATEGORY } });
   },

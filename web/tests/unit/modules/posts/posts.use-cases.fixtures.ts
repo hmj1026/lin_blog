@@ -9,7 +9,6 @@ export function createPostsFixture() {
     listPublished: vi.fn(),
     listPublishedPaginated: vi.fn(),
     listForAdmin: vi.fn(),
-    countActive: vi.fn(),
     listPublishedForSitemap: vi.fn(),
     listPublishedWithFormerSlugs: vi.fn(),
     getBySlug: vi.fn(),
@@ -36,7 +35,6 @@ export function createPostsFixture() {
   const categories = {
     listActive: vi.fn(),
     listAll: vi.fn(),
-    countActive: vi.fn(),
     getBySlug: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -49,7 +47,6 @@ export function createPostsFixture() {
   const tags = {
     listActive: vi.fn(),
     listAll: vi.fn(),
-    countActive: vi.fn(),
     findBySlugOrName: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),

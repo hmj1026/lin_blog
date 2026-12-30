@@ -6,12 +6,13 @@ import { axisTicks } from "@/components/admin/traffic/session-trend";
 import { ChannelFilter, SearchConsoleNotice, TrafficOverview } from "@/components/admin/traffic/traffic-overview";
 import { trafficHref } from "@/components/admin/traffic/traffic-params";
 import { postsQueries, trafficReportQueries } from "@/lib/server-queries";
+import { DEFAULT_ADVICE_RULES } from "@/modules/traffic-reports/client";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: { listPublishedWithFormerSlugs: vi.fn() },
-  trafficReportQueries: { getSessions: vi.fn(), getSearchPages: vi.fn(), getSearchQueries: vi.fn() },
+  trafficReportQueries: { getSessions: vi.fn(), getSearchPages: vi.fn(), getSearchQueries: vi.fn(), getAdviceRules: vi.fn() },
 }));
 // 非同步的伺服器元件無法在測試環境巢狀渲染，另外單獨測試
 vi.mock("@/components/admin/traffic/search-terms", async (original) => {
@@ -39,6 +40,8 @@ const articleRows = () => within(screen.getByRole("region", { name: "文章表�
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(trafficReportQueries.getSessions).mockResolvedValue({ ...loaded, rows: ROWS });
+  vi.mocked(trafficReportQueries.getSearchPages).mockResolvedValue({ ...loaded, rows: [] });
+  vi.mocked(trafficReportQueries.getAdviceRules).mockResolvedValue(DEFAULT_ADVICE_RULES);
   vi.mocked(postsQueries.listPublishedWithFormerSlugs).mockResolvedValue([
     { id: "p1", type: "ARTICLE", slug: "smp", title: "紋髮會痛嗎", formerSlugs: [] },
     { id: "p2", type: "ARTICLE", slug: "ads", title: "關鍵字分組", formerSlugs: [] },
@@ -74,7 +77,7 @@ describe("流量分析", () => {
 
   it("文章依指定欄位排序，沒有資料的排在最後，其他頁面固定在最末列", async () => {
     await show({ sort: "engagementRate", order: "asc" });
-    expect(articleRows().map((text) => text?.slice(0, 4))).toEqual(["紋髮會痛", "關鍵字分", "剛發布0", "首頁與其"]);
+    expect(articleRows().map((text) => text?.slice(0, 4))).toEqual(["紋髮會痛", "關鍵字分", "剛發布資", "首頁與其"]);
     expect(screen.getByRole("columnheader", { name: /互動率/ })).toHaveAttribute("aria-sort", "ascending");
     expect(articleRows()[2]).toContain("—");
   });
@@ -93,6 +96,25 @@ describe("流量分析", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "關閉" }));
     expect(push).toHaveBeenCalledWith("/admin/analytics?channel=Direct&days=28", { scroll: false });
+  });
+
+  it("建議依近 28 天判斷，不受期間與管道影響，並顯示在表格與側欄", async () => {
+    vi.mocked(trafficReportQueries.getSessions).mockImplementation(async ({ days }) => ({
+      ...loaded, rows: days === 28 ? [session({ sessions: 40, engagedSessions: 4 }), session({ landingPage: "/", sessions: 200, engagedSessions: 180 })] : ROWS,
+    }));
+    await show({ post: "p1", days: "7", channel: "Direct" });
+    expect(articleRows()[0]).toContain("紋髮會痛嗎建議：檢查開頭是否回答讀者的問題");
+    expect(articleRows()[1]).toContain("資料還不夠，先不判斷");
+    expect(screen.getByRole("dialog")).toHaveTextContent("近 28 天：互動率 10%，低於全站 77%");
+  });
+
+  it("讀不到近 28 天的資料時不顯示建議，其他內容照常", async () => {
+    vi.mocked(trafficReportQueries.getSessions).mockImplementation(async ({ days }) =>
+      days === 28 ? { status: "failed", code: "UNAVAILABLE" } : { ...loaded, rows: ROWS });
+    const { container } = await show({ post: "p1", days: "7" });
+    expect(container).not.toHaveTextContent(/先不判斷|建議：/);
+    expect(container).toHaveTextContent("讀不到近 28 天的資料，暫時無法判斷建議");
+    expect(screen.getByText("進站趨勢")).toBeInTheDocument();
   });
 
   it("沒有敏感權限時側欄不提供進階稽核；不存在的文章不開啟側欄", async () => {

@@ -194,7 +194,6 @@ export interface PostRepository {
   findIndustryIdBySlug(slug: string): Promise<string | null>;
   /** 匯入用：代稱是否為某篇案例改名前使用的代稱。 */
   isFormerCaseSlug(slug: string): Promise<boolean>;
-  countActive(): Promise<number>;
   /** 公開中但沒有任何未刪除分類的文章數。 */
   countPublishedUncategorized(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
@@ -363,7 +362,6 @@ export interface CategoryRepository {
   /** `visibleOnly`：排除隱藏分類，公開畫面使用。`withPublicPosts`：只列有該用途公開文章的分類。 */
   listActive(params?: { showInNav?: boolean; purpose?: CategoryPurpose; visibleOnly?: boolean; withPublicPosts?: boolean }): Promise<CategoryRecord[]>;
   listAll(): Promise<CategoryRecord[]>;
-  countActive(): Promise<number>;
   getBySlug(slug: string): Promise<CategoryRecord | null>;
   create(data: { slug: string; name: string; showInNav?: boolean; purpose?: CategoryPurpose; navOrder?: number }): Promise<SaveCategoryResult>;
   update(
@@ -383,7 +381,6 @@ export interface TagRepository {
   /** `professionalOnly`：只列有公開專業文章的標籤，文章總覽使用。 */
   listActive(params?: { professionalOnly?: boolean }): Promise<TagRecord[]>;
   listAll(): Promise<TagRecord[]>;
-  countActive(): Promise<number>;
   findBySlugOrName(value: string): Promise<TagRecord[]>;
   create(data: { slug: string; name: string }): Promise<SaveTagResult>;
   update(id: string, data: { slug: string; name: string; deletedAt?: Date | null }, revision: RevisionContext): Promise<SaveTagResult>;

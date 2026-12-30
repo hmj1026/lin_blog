@@ -7,10 +7,8 @@ describe("analytics use cases", () => {
     getPostSummary: vi.fn(),
     listPostAnalyticsSummaries: vi.fn(),
     listSourceCounts: vi.fn(),
-    countViewEventsSince: vi.fn(),
     findRecentViewEvent: vi.fn(),
     createViewEvent: vi.fn(),
-    getDashboardStats: vi.fn(),
     listPostViewEvents: vi.fn(),
   };
 
@@ -117,24 +115,6 @@ describe("analytics use cases", () => {
     });
   });
 
-  describe("countViews", () => {
-    it("clamps days to 1-90 range", async () => {
-      analytics.countViewEventsSince.mockResolvedValue(100);
-      await useCases.countViews({ days: 200 });
-      const call = analytics.countViewEventsSince.mock.calls[0]?.[0];
-      expect(call.since).toBeInstanceOf(Date);
-      // 90 days max
-      const diff = (Date.now() - call.since.getTime()) / (24 * 60 * 60 * 1000);
-      expect(diff).toBeLessThanOrEqual(91);
-    });
-
-    it("returns count from repo", async () => {
-      analytics.countViewEventsSince.mockResolvedValue(42);
-      const result = await useCases.countViews({ days: 7 });
-      expect(result).toBe(42);
-    });
-  });
-
   describe("recordPostView", () => {
     const validPost = {
       id: "p1",
@@ -226,52 +206,14 @@ describe("analytics use cases", () => {
   });
 
   it("來源只列前 10 名，其餘併為其他且總數不變", async () => {
-    analytics.getDashboardStats.mockResolvedValue({
-      trend: [], topPosts: [], devices: [], userAgents: [], totalViews: 90, previousTotalViews: 0,
-      sources: Array.from({ length: 12 }, (_, i) => ({ source: `site-${i}.example`, count: i + 1 })),
-    });
-    const { sources } = await useCases.getDashboardStats({ days: 7 });
+    analytics.listPostAnalyticsSummaries.mockResolvedValue([
+      { postId: "p1", slug: "s", title: "T", views: 78, uniqueCount: 78, previousViews: 0, previousUniqueCount: 0, lastViewedAt: null },
+    ]);
+    analytics.listSourceCounts.mockResolvedValue(Array.from({ length: 12 }, (_, i) => ({ postId: "p1", source: `site-${i}.example`, count: i + 1 })));
+    const [{ sources }] = await useCases.listPostAnalyticsSummary({ days: 7 });
     expect(sources).toHaveLength(11);
     expect(sources.at(-1)).toEqual({ source: "others", name: "其他", count: 3 });
     expect(sources.reduce((sum, { count }) => sum + count, 0)).toBe(78);
-  });
-
-  describe("getDashboardStats", () => {
-    it("parses user agents into browser/os stats", async () => {
-      analytics.getDashboardStats.mockResolvedValue({
-        trend: [{ date: "2026-07-17", count: 3 }],
-        topPosts: [],
-        devices: [],
-        sources: [{ source: "facebook", count: 2 }, { source: null, count: 1 }],
-        totalViews: 3,
-        previousTotalViews: 2,
-        userAgents: [
-          // 完整的 Chrome on Windows UA
-          { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", count: 10 },
-          // 完整的 Safari on macOS UA
-          { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15", count: 5 },
-          // 完整的 Chrome on Android UA
-          { userAgent: "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36", count: 3 },
-        ],
-      });
-      const fixedUseCases = createAnalyticsUseCases({
-        analytics,
-        now: () => new Date("2026-07-18T12:00:00.000Z"),
-      });
-      const result = await fixedUseCases.getDashboardStats({ days: 7 });
-      expect(result.sources).toEqual([
-        { source: "facebook", name: "Facebook", count: 2 },
-        { source: "unrecorded", name: "未記錄", count: 1 },
-      ]);
-      expect(result.trend).toHaveLength(7);
-      expect(result.trend).toContainEqual({ date: "2026-07-17", count: 3 });
-      expect(result.trend).toContainEqual({ date: "2026-07-12", count: 0 });
-      expect(result.comparison).toEqual({ current: 3, previous: 2, percentChange: 50 });
-      expect(result.browsers).toContainEqual(expect.objectContaining({ name: "Chrome" }));
-      expect(result.browsers).toContainEqual(expect.objectContaining({ name: "Safari" }));
-      expect(result.os).toContainEqual(expect.objectContaining({ name: "Windows" }));
-      expect(result.os).toContainEqual(expect.objectContaining({ name: "macOS" }));
-    });
   });
 
   describe("getPostSummary", () => {

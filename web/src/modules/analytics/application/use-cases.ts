@@ -7,9 +7,7 @@ import {
   clampInt,
   describeTrafficSource,
   detectDeviceType,
-  fillDailyTrend,
   isBotUserAgent,
-  parseSimpleUA,
   resolveTrafficSource,
   stripReferrer,
   OTHER_SOURCES,
@@ -22,7 +20,6 @@ export type AnalyticsUseCases = ReturnType<typeof createAnalyticsUseCases>;
 
 const MAX_PAGE_SIZE = 100;
 const RECENT_FINGERPRINT_WINDOW_MS = 30 * 60 * 1000;
-const TOP_POSTS_LIMIT = 10;
 /** 來源可由訪客的網址決定，種類沒有上限；清單只列前幾名。 */
 const TOP_SOURCES_LIMIT = 10;
 
@@ -53,44 +50,6 @@ export function createAnalyticsUseCases(deps: {
         percentChange: calculatePercentChange(row.views, row.previousViews),
         sources: sourcesByPost.get(row.postId) ?? [],
       }));
-    },
-
-    countViews: async (params: { days: number }) => {
-      const range = buildAnalyticsDateRange({ days: params.days, now: now() });
-      return deps.analytics.countViewEventsSince({ since: range.since, until: range.until });
-    },
-
-    getDashboardStats: async (params: { days: number }) => {
-      const range = buildAnalyticsDateRange({ days: params.days, now: now() });
-      const stats = await deps.analytics.getDashboardStats({ ...range, takeTopPosts: TOP_POSTS_LIMIT });
-
-      const browserMap = new Map<string, number>();
-      const osMap = new Map<string, number>();
-      for (const row of stats.userAgents) {
-        const { browser, os } = parseSimpleUA(row.userAgent);
-        browserMap.set(browser, (browserMap.get(browser) || 0) + row.count);
-        osMap.set(os, (osMap.get(os) || 0) + row.count);
-      }
-
-      const toStatArray = (map: Map<string, number>) =>
-        Array.from(map.entries())
-          .map(([name, count]) => ({ name, count }))
-          .sort((a, b) => b.count - a.count);
-
-      return {
-        trend: fillDailyTrend(range.dateKeys, stats.trend),
-        topPosts: stats.topPosts,
-        devices: stats.devices,
-        browsers: toStatArray(browserMap),
-        os: toStatArray(osMap),
-        sources: aggregateTrafficSources(stats.sources),
-        comparison: {
-          current: stats.totalViews,
-          previous: stats.previousTotalViews,
-          percentChange: calculatePercentChange(stats.totalViews, stats.previousTotalViews),
-        },
-        period: { days: range.days, timeZone: range.timeZone },
-      };
     },
 
     recordPostView: async (params: {

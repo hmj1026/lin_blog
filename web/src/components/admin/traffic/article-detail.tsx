@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { contentPath, getSiteUrl, shareUrl } from "@/lib/utils/url";
-import type { analyzeArticle, ReportDays } from "@/modules/traffic-reports/client";
+import { ADVICE_DAYS, type analyzeArticle, type ArticleAdvice, type ReportDays } from "@/modules/traffic-reports/client";
 import type { PostType } from "@/modules/posts";
 import { BarRow } from "./bar-row";
 import { SearchTerms } from "./search-terms";
@@ -27,15 +27,28 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function AdviceText({ advice }: { advice: ArticleAdvice }) {
+  if (advice.status === "insufficient") return <p className="text-sm text-base-300">近 {ADVICE_DAYS} 天的資料還不夠，先不判斷。</p>;
+  if (advice.status === "fine") return <p className="text-sm text-primary">目前沒有明顯需要優先調整的地方。</p>;
+  return (
+    <>
+      <p className="font-semibold text-brand">{advice.suggestion}</p>
+      <p className="text-sm text-base-300">近 {ADVICE_DAYS} 天：{advice.reason}</p>
+    </>
+  );
+}
+
 type ArticleDetailProps = {
   article: TrafficArticle;
   analysis: ReturnType<typeof analyzeArticle>;
   days: ReportDays;
+  /** 讀不到近 28 天的資料時沒有建議。 */
+  advice?: ArticleAdvice;
   /** 具備 analytics:view_sensitive 才提供。 */
   auditHref?: string;
 };
 
-export function ArticleDetail({ article, analysis: { total, sources }, days, auditHref }: ArticleDetailProps) {
+export function ArticleDetail({ article, analysis: { total, sources }, days, advice, auditHref }: ArticleDetailProps) {
   const path = contentPath(article.slug, article.type);
   const facts = [
     ["進站次數", formatCount(total.sessions)],
@@ -57,6 +70,7 @@ export function ArticleDetail({ article, analysis: { total, sources }, days, aud
           ))}
         </dl>
       </div>
+      {advice ? <Section title="建議"><AdviceText advice={advice} /></Section> : null}
       <Section title="讀者從哪裡來">
         {sources.length === 0 ? <p className="text-sm text-base-300">這段期間沒有讀者從這篇文章進站。</p> : (
           <ul className="space-y-3">

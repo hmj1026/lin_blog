@@ -17,7 +17,6 @@ describe("security-admin use cases", () => {
     createUser: vi.fn(),
     updateUser: vi.fn(),
     softDeleteUser: vi.fn(),
-    countActiveUsers: vi.fn(),
     userHasPermission: vi.fn(),
     countActiveUsersWithPermission: vi.fn(),
     getPermissionsVersion: vi.fn(),
@@ -311,12 +310,6 @@ describe("security-admin use cases", () => {
         "至少需要保留一位啟用中的管理者"
       );
       expect(repo.softDeleteUser).not.toHaveBeenCalled();
-    });
-
-    it("countActiveUsers() delegates to repo", async () => {
-      repo.countActiveUsers.mockResolvedValue(5);
-      const result = await useCases.countActiveUsers();
-      expect(result).toBe(5);
     });
   });
 

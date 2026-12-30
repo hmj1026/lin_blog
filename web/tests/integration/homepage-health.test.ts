@@ -47,7 +47,7 @@ async function front() {
   return { featured: find("featured")?.posts.length ?? 0, life: find("life")?.posts.length ?? 0, cases: Boolean(find("cases")) };
 }
 
-describe("首頁健康提醒與前台公開規則（資料庫）", () => {
+describe("首頁提醒與前台公開規則（資料庫）", () => {
   beforeEach(() => truncateAll(db));
 
   it("草稿、排程、已刪除與案例不算精選或生活文章", async () => {

@@ -1,0 +1,34 @@
+import { render, screen, within } from "@testing-library/react";
+import { expect, it } from "vitest";
+import { DashboardTodo } from "@/components/admin/dashboard-todo";
+
+const POSTS = [
+  { label: "篇草稿", count: 5, href: "/admin/posts?status=DRAFT" },
+  { label: "篇排程", count: 0, href: "/admin/posts?status=SCHEDULED" },
+];
+
+it("未讀聯絡只列數量與不重複的邀約類型，並連到已篩選的清單", () => {
+  render(<DashboardTodo unread={{ total: 3, latest: [{ typeName: "講課邀約" }, { typeName: "接案合作" }, { typeName: "講課邀約" }] }} health={null} posts={null} />);
+  const item = screen.getByRole("region", { name: "合作聯絡" });
+  expect(item).toHaveTextContent("3 筆未讀，最新為：講課邀約、接案合作");
+  expect(within(item).getByRole("link")).toHaveAttribute("href", "/admin/inquiries?status=UNREAD");
+  expect(screen.queryByRole("region", { name: "首頁提醒" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "草稿與排程" })).not.toBeInTheDocument();
+});
+
+it("草稿與排程只列有內容的項目", () => {
+  render(<DashboardTodo unread={null} health={null} posts={POSTS} />);
+  expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["5 篇草稿", "/admin/posts?status=DRAFT"]]);
+});
+
+it("沒有待處理的項目時分別說明", () => {
+  render(<DashboardTodo unread={{ total: 0, latest: [] }} health={{ preparation: false, notices: [] }} posts={[]} />);
+  expect(screen.getByText("沒有未讀聯絡")).toBeVisible();
+  expect(screen.getByText("沒有需要你處理的首頁項目")).toBeVisible();
+  expect(screen.getByText("沒有草稿或排程中的內容")).toBeVisible();
+});
+
+it("沒有任何權限時不顯示區塊", () => {
+  const { container } = render(<DashboardTodo unread={null} health={null} posts={null} />);
+  expect(container).toBeEmptyDOMElement();
+});

@@ -24,9 +24,6 @@ export const tagRepositoryPrisma: TagRepository = {
     const mergeTargets = await listMergeTargets("tag", tags);
     return tags.map(({ _count, ...tag }) => ({ ...tag, postCount: _count.posts, mergedInto: mergeTargets.get(tag.id) }));
   },
-  async countActive() {
-    return prisma.tag.count({ where: { deletedAt: null } });
-  },
   async findBySlugOrName(value) {
     return prisma.tag.findMany({ where: { deletedAt: null, OR: [{ slug: value }, { name: value }] } });
   },

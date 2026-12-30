@@ -1,4 +1,3 @@
-import { utcDateKey } from "@/lib/format";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AnalyticsRepository } from "../../application/ports";
@@ -86,10 +85,6 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
     return rows.map(({ postId, source, _count }) => ({ postId, source, count: _count.id }));
   },
 
-  countViewEventsSince: (params) => prisma.postViewEvent.count({
-    where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
-  }),
-
   async findRecentViewEvent(params) {
     const recent = await prisma.postViewEvent.findFirst({
       where: { postId: params.postId, fingerprint: params.fingerprint, viewedAt: { gte: params.since }, deletedAt: null },
@@ -114,74 +109,6 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
       },
       select: { id: true },
     });
-  },
-
-  async getDashboardStats(params) {
-    // viewedAt 為無時區 timestamp（UTC 值）：先標記為 UTC 再轉台北，才能取得正確的台北日曆日。
-    // 五筆聚合與兩筆 count 彼此獨立，合併為單一 Promise.all 平行查詢以降低整體延遲。
-    const [viewsByDay, topPosts, deviceStats, uaStats, sourceStats, totalViews, previousTotalViews] = await Promise.all([
-      prisma.$queryRaw<{ date: string; count: bigint }[]>`
-      SELECT DATE(("viewedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Taipei') as date, COUNT(*) as count
-      FROM "PostViewEvent"
-      WHERE "deletedAt" IS NULL
-        AND "viewedAt" >= ${params.since}
-        AND "viewedAt" < ${params.until}
-      GROUP BY DATE(("viewedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Taipei')
-      ORDER BY date ASC
-    `,
-      prisma.postViewEvent.groupBy({
-        by: ["postId", "slug"],
-        where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
-        _count: { id: true },
-        orderBy: { _count: { id: "desc" } },
-        take: params.takeTopPosts,
-      }),
-      prisma.postViewEvent.groupBy({
-        by: ["deviceType"],
-        where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
-        _count: { id: true },
-      }),
-      prisma.postViewEvent.groupBy({
-        by: ["userAgent"],
-        where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
-        _count: { id: true },
-      }),
-      prisma.postViewEvent.groupBy({
-        by: ["source"],
-        where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
-        _count: { id: true },
-      }),
-      prisma.postViewEvent.count({
-        where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
-      }),
-      prisma.postViewEvent.count({
-        where: { deletedAt: null, viewedAt: { gte: params.previousSince, lt: params.previousUntil } },
-      }),
-    ]);
-
-    // posts 需先取得 topPosts 的 postId，故在平行聚合之後再查詢。
-    const postIds = topPosts.map((p) => p.postId);
-    // 含已刪除：熱門排行顯示歷史文章標題
-    const posts = await prisma.post.findMany({
-      where: { id: { in: postIds } },
-      select: { id: true, title: true },
-    });
-    const postMap = new Map(posts.map((p) => [p.id, p.title]));
-
-    return {
-      trend: viewsByDay.map((v) => ({ date: normalizeSqlDate(v.date), count: Number(v.count) })),
-      topPosts: topPosts.map((p) => ({
-        postId: p.postId,
-        slug: p.slug,
-        title: postMap.get(p.postId) || p.slug,
-        count: p._count.id,
-      })),
-      devices: deviceStats.map((d) => ({ type: mapDeviceTypeFromPrisma(d.deviceType), count: d._count.id })),
-      userAgents: uaStats.map((u) => ({ userAgent: u.userAgent, count: u._count.id })),
-      sources: sourceStats.map((row) => ({ source: row.source, count: row._count.id })),
-      totalViews,
-      previousTotalViews,
-    };
   },
 
   async listPostViewEvents(params) {
@@ -229,8 +156,3 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
     return { total, events: events.map((e) => ({ ...e, deviceType: mapDeviceTypeFromPrisma(e.deviceType) })) };
   },
 };
-
-/** 將 PostgreSQL DATE 結果正規化為報表使用的 YYYY-MM-DD key。 */
-function normalizeSqlDate(value: string | Date): string {
-  return typeof value === "string" ? value.slice(0, 10) : utcDateKey(value);
-}
