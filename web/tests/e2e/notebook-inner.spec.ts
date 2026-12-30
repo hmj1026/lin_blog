@@ -271,6 +271,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.getByTestId("recaptcha-stub-token-e2e-pass").first().click();
     await submit.click();
     const success = main.getByRole("status").filter({ hasText: "已收到" });
+    await expect(page).toHaveURL(/\/contact\/thanks$/);
     await expect(success).toBeFocused();
     await expect.poll(() => contrast(success)).toBeGreaterThanOrEqual(4.5);
   });

@@ -5,6 +5,8 @@ import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNod
 import { RecaptchaField } from "@/components/captcha/recaptcha-field";
 import { useRecaptcha } from "@/components/captcha/use-recaptcha";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { CONTACT_THANKS_PATH, saveContactReceipt } from "@/lib/contact-receipt";
+import { sendReaderAction } from "@/lib/reader-actions";
 import { useTrackedDocument } from "@/lib/tracking-marker";
 import {
   INQUIRY_LIMITS,
@@ -26,6 +28,9 @@ function createSubmissionId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** 整頁換到感謝頁：填寫的內容隨舊文件消失，返回鍵也不會回到已送出的表單。 */
+const openThanksPage = () => window.location.replace(CONTACT_THANKS_PATH);
+
 type Status = { kind: "idle" } | { kind: "submitting" } | { kind: "success" | "error"; message: string };
 
 function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string | null; children: ReactNode }) {
@@ -40,7 +45,11 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
 }
 
 /** 公開的合作聯絡表單；失敗時保留已填內容。 */
-export function ContactForm({ types, typeParam = null }: { types: PublicInquiryType[]; typeParam?: string | null }) {
+export function ContactForm({ types, typeParam = null, openThanks = openThanksPage }: {
+  types: PublicInquiryType[];
+  typeParam?: string | null;
+  openThanks?: () => void;
+}) {
   const mounted = useHydrated();
   // 帶著第三方腳本的文件即將重新載入，期間與 hydration 前一樣停用
   const tracked = useTrackedDocument();
@@ -97,7 +106,10 @@ export function ContactForm({ types, typeParam = null }: { types: PublicInquiryT
     });
     const body = await response.json() as { success?: boolean; message?: string; data?: { message?: string } };
     if (response.ok && body.success && body.data?.message) {
+      // 換頁前先移除表單；無法保存訊息時停在這裡顯示結果
       setStatus({ kind: "success", message: body.data.message });
+      sendReaderAction("contact_submitted");
+      if (saveContactReceipt(body.data.message)) openThanks();
       return;
     }
     captcha.resetCaptcha();

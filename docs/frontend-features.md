@@ -123,5 +123,6 @@
    - `/newsletter/confirm` 與 `/newsletter/manage` 的網址會帶有訂閱憑證，直接開啟時不載入 GA、GTM 與 Meta Pixel，因此沒有流量統計。若從其他頁面以站內連結進入，先前載入的腳本仍在執行；憑證由 `useNewsletterFragmentToken` 在第三方監聽器讀取前移除。
    - 後台（`/admin` 全部）、合作聯絡頁（`/contact`）與登入頁（`/login`）含個資或密碼，同樣不載入。從其他公開頁以站內換頁（含上一頁、下一頁）進入時，`TrackingGuard` 依本站設下的 `window.__linBlogTracking` 標記整頁重新載入一次，移除先前載入的腳本。新增有個資的頁面時，除了在 `analytics-loader.tsx` 排除路徑，也要在該頁或其版面放 `TrackingGuard`。站內的文章瀏覽統計不受影響。
    - 進入後台時會在瀏覽器留下 `lin-blog:staff-browser` 標記，登出時清除；有標記的瀏覽器在前台不載入這些腳本。
+   - 讀者行動以不帶參數的 GA4 事件送出：合作聯絡送出成功為 `contact_submitted`，電子報申請成功為 `newsletter_requested`（不代表已確認訂閱）。`/contact` 不載入追蹤，因此送出後整頁換到不含個資的 `/contact/thanks`，由該頁送出一次；重新整理或直接開啟不會計算。在不載入追蹤的頁面發生的行動，會等到同一分頁開啟下一個載入 GA4 的頁面才送出；分頁先關閉或瀏覽器停用儲存空間時不計算。
    - GA4 與 GTM 可同時啟用。GA4 由網站直接載入時，GTM 容器內不可再設定同一個 GA4 ID，否則會重複計算。
 

@@ -96,7 +96,7 @@ export default async function PrivacyPage() {
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
             {externalAnalytics.length > 0
-              ? `此部署另啟用：${externalAnalytics.join("、")}；這些服務可能依各自政策處理瀏覽器、裝置與互動資訊。`
+              ? `此部署另啟用：${externalAnalytics.join("、")}；這些服務可能依各自政策處理瀏覽器、裝置與互動資訊。${env.NEXT_PUBLIC_GA_ID ? "送出合作聯絡或電子報申請後，只向 Google Analytics 記錄「已送出」，不含你填寫的任何內容。" : ""}`
               : "此部署目前未啟用額外的第三方分析整合。"}
           </p>
         </section>

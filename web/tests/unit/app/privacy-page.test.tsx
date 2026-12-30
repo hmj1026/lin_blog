@@ -136,7 +136,7 @@ describe("Privacy page", () => {
 
     const { rerender } = render(await PrivacyPage());
 
-    expect(screen.getByText(/此部署另啟用：Google Analytics、Meta Pixel/)).toBeInTheDocument();
+    expect(screen.getByText(/此部署另啟用：Google Analytics、Meta Pixel/)).toHaveTextContent("只向 Google Analytics 記錄「已送出」，不含你填寫的任何內容");
     expect(screen.queryByText(/Google Tag Manager/)).not.toBeInTheDocument();
 
     env.NEXT_PUBLIC_GA_ID = undefined;

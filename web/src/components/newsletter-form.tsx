@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useId, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { validateNewsletterSubscriptionInput, DEFAULT_DEFERRED_RETENTION_DAYS, type NewsletterPlacement, type NewsletterSubscriptionFieldErrors } from "@/modules/newsletter/client";
+import { sendReaderAction } from "@/lib/reader-actions";
 import { RecaptchaField } from "@/components/captcha/recaptcha-field";
 import { useRecaptcha } from "@/components/captcha/use-recaptcha";
 
@@ -104,6 +105,7 @@ export function NewsletterForm({ siteName, compact = false, available = true, de
         if (body && typeof body === "object" && (body as { success?: unknown }).success === true) {
           setStatus("success");
           setErrorKind(null);
+          if (!isManagementRequest) sendReaderAction("newsletter_requested");
           return;
         }
         resetCaptcha();

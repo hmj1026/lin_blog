@@ -2,6 +2,7 @@
 
 import { publicEnv } from "@/env.public";
 import { isStaffBrowser, markTrackingLoaded } from "@/lib/tracking-marker";
+import { startReaderActions } from "@/lib/reader-actions";
 import { useEffect, useState } from "react";
 import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import Script from "next/script";
@@ -18,6 +19,10 @@ function TrackingScripts() {
   useEffect(() => {
     if (ga || gtm || pixel) markTrackingLoaded();
   }, [ga, gtm, pixel]);
+  // 子元件的 effect 先執行，此時 GoogleAnalytics 已放入 gtag 的設定
+  useEffect(() => {
+    if (ga) startReaderActions();
+  }, [ga]);
 
   return (
     <>
