@@ -70,3 +70,37 @@ test("展開下方區塊時，上方區塊收合後按鈕仍在畫面內", async
   await expect(page.getByLabel("主視覺標題", { exact: true })).toBeHidden();
   await expect(page.getByRole("button", { name: "收合生活靈感", exact: true })).toBeInViewport();
 });
+
+test("點預覽畫面展開對應的區塊，頁首與頁尾移到開關；關閉搜尋入口後預覽隨之更新", async ({ page }) => {
+  test.setTimeout(60_000);
+  await loginAsAdmin(page);
+  await page.goto("/admin/appearance");
+  await discardHomepageDraft(page);
+  await page.reload();
+  await waitForHydrated(page.getByRole("button", { name: "編輯主視覺", exact: true }));
+  const preview = page.frameLocator("iframe[title='草稿預覽']");
+
+  try {
+    // 有標題的主視覺一定會顯示，不受文章多寡影響
+    await page.getByRole("button", { name: "編輯主視覺", exact: true }).click();
+    await page.getByLabel("主視覺標題", { exact: true }).fill("點選測試");
+    await page.getByLabel("顯示主視覺").check();
+    await expect(preview.getByRole("heading", { name: "點選測試" })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "收合主視覺", exact: true }).click();
+
+    await preview.getByRole("heading", { name: "點選測試" }).click();
+    await expect(page.getByLabel("主視覺標題", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "收合主視覺", exact: true })).toBeFocused();
+
+    await preview.getByRole("contentinfo").getByRole("link", { name: "隱私權說明" }).click();
+    await expect(page.locator("#footer-switches")).toBeFocused();
+    await preview.getByRole("link", { name: "搜尋", exact: true }).click();
+    await expect(page.locator("#navigation-switches")).toBeFocused();
+    await expect(page.locator("#navigation-switches")).toBeInViewport();
+
+    await page.getByRole("checkbox", { name: "搜尋入口：顯示在頁首", exact: true }).uncheck();
+    await expect(preview.getByRole("link", { name: "搜尋", exact: true })).toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    await discardHomepageDraft(page);
+  }
+});

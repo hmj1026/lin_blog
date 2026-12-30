@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { readPreviewSelection, type PreviewTarget } from "@/lib/preview-selection";
 import type { DraftPage } from "@/modules/page-drafts/client";
 
 const DEVICES = { desktop: { label: "桌機", width: 1280 }, mobile: { label: "手機", width: 390 } } as const;
@@ -10,10 +11,12 @@ const VIEWPORT_HEIGHT = 640;
 /**
  * 嵌入草稿預覽頁。version 改變時重新載入：瀏覽器在新內容到達前保留目前畫面，載入後回到原捲動位置。
  */
-export function DraftPreview({ page, version, layouts = [] }: {
+export function DraftPreview({ page, version, layouts = [], onSelect }: {
   page: DraftPage;
   version: number;
   layouts?: Array<{ key: string; label: string }>;
+  /** 點選預覽畫面中的部分。 */
+  onSelect?: (target: PreviewTarget) => void;
 }) {
   const [device, setDevice] = useState<keyof typeof DEVICES>("desktop");
   const [layout, setLayout] = useState(layouts[0]?.key);
@@ -36,6 +39,16 @@ export function DraftPreview({ page, version, layouts = [] }: {
     reloading.current = true;
     view.location.reload();
   }, [version]);
+
+  const receive = useEffectEvent((event: MessageEvent) => {
+    const target = readPreviewSelection(event, frame.current?.contentWindow);
+    if (target) onSelect?.(target);
+  });
+  useEffect(() => {
+    const listener = (event: MessageEvent) => receive(event);
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
+  }, []);
 
   useEffect(() => {
     if (!container.current || typeof ResizeObserver === "undefined") return;
@@ -62,7 +75,7 @@ export function DraftPreview({ page, version, layouts = [] }: {
           </Button>
         ))}
       </div>
-      <p className="text-sm text-base-300">顯示已儲存的草稿，只有後台看得到；其中的連結不會開啟。</p>
+      <p className="text-sm text-base-300">顯示已儲存的草稿，只有後台看得到；{onSelect ? "點畫面上的區塊即可編輯，連結不會開啟。" : "其中的連結不會開啟。"}</p>
       <div ref={container} className="w-full overflow-hidden rounded-lg border border-line" style={{ height: VIEWPORT_HEIGHT }}>
         <iframe
           ref={frame}

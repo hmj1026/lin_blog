@@ -15,7 +15,7 @@ const optionalImage = optionalText.refine((value) => !value || isSiteImage(value
 
 export const siteSettingSchema = z.object({
   // 欄位皆可省略，讓表單只送出實際變動的欄位，避免覆寫其他管理員剛改過的值。
-  // showBlogLink、showAbout、showCases 不在這裡：隨首頁草稿發布。
+  // 頁面開關（PAGE_SWITCH_KEYS）不在這裡：隨首頁草稿發布。
   // 站點基本資訊
   siteName: text.nullish(),
   authorName: optionalText,

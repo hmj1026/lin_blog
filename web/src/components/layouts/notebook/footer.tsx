@@ -4,9 +4,10 @@ import { formatTaipeiYear } from "@/lib/format";
 import { SocialLinks } from "@/components/social-links";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { siteSettingsQueries } from "@/lib/server-queries";
+import { resolvePageSwitches, type Homepage } from "@/modules/site-appearance/client";
 
-/** 筆記風頁尾，不放訂閱表單（文章與案例內頁才有）。輸出會進共用快取：讀取失敗直接拋錯；欄位留空就不顯示該項。 */
-export async function NotebookFooter() {
+/** 筆記風頁尾，不放訂閱表單（文章與案例內頁才有）。輸出會進共用快取：讀取失敗直接拋錯；欄位留空就不顯示該項。homepage 只由草稿預覽傳入。 */
+export async function NotebookFooter({ homepage }: { homepage?: Homepage } = {}) {
   const settings = await siteSettingsQueries.getDefault();
   const siteName = siteDisplayName(settings?.siteName);
   const tagline = settings?.siteTagline?.trim();
@@ -25,7 +26,7 @@ export async function NotebookFooter() {
           {tagline && <p>{tagline}</p>}
           {email && <p><a href={`mailto:${email}`} className="break-all underline underline-offset-4">{email}</a></p>}
         </div>
-        <SocialLinks settings={settings} />
+        {resolvePageSwitches(settings, homepage).showFooterSocial && <SocialLinks settings={settings} />}
       </div>
       <div className="mx-auto w-full max-w-[1128px] px-6">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line py-4 text-xs text-base-300">

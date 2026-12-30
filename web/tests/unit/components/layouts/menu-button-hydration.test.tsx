@@ -16,8 +16,8 @@ const items = [{ href: "/blog", label: "文章" }];
 /** hydration 前點擊沒有作用，按鈕以停用狀態表示尚不可用。 */
 describe.each([
   ["經典", "切換選單", <NavbarClient key="c" navItems={items} />],
-  ["編輯風", "選單", <EditorialHeaderClient key="e" siteName="站名" navItems={items} />],
-  ["筆記風", "選單", <NotebookHeaderClient key="n" siteName="站名" navItems={items} />],
+  ["編輯風", "選單", <EditorialHeaderClient key="e" showSearch siteName="站名" navItems={items} />],
+  ["筆記風", "選單", <NotebookHeaderClient key="n" showSearch siteName="站名" navItems={items} />],
 ])("%s版型的手機選單按鈕", (_layout, name, header) => {
   it("伺服器輸出為停用，名稱不變", () => {
     const container = document.createElement("div");

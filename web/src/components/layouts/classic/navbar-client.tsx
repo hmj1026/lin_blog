@@ -82,8 +82,10 @@ function SearchInput() {
 export function NavbarClient({
   navItems,
   siteInfo,
+  showSearch = true,
 }: {
   navItems: NavItem[];
+  showSearch?: boolean;
   siteInfo?: { brandLogo?: string | null; siteName?: string; tagline?: string };
 }) {
   const [open, setOpen] = useState(false);
@@ -106,9 +108,11 @@ export function NavbarClient({
         </nav>
         <div className={`hidden items-center ${actionGap} lg:flex`}>
           {/* 搜尋欄位 */}
-          <Suspense fallback={null}>
-            <SearchInput />
-          </Suspense>
+          {showSearch && (
+            <Suspense fallback={null}>
+              <SearchInput />
+            </Suspense>
+          )}
           {/* 主題切換 */}
           <ThemeToggle />
           {adminUser && <AdminEntryMenu adminUser={adminUser} />}

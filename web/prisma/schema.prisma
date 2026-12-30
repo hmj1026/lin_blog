@@ -255,6 +255,10 @@ model SiteSetting {
   showBlogLink      Boolean  @default(true)
   // 關閉後案例列表與內頁回應 404
   showCases         Boolean  @default(true)
+  // 頁首與頁尾的顯示開關；電子報是否收訂閱由 showNewsletter 決定
+  showSearchEntry      Boolean @default(true)
+  showFooterSocial     Boolean @default(true)
+  showFooterNewsletter Boolean @default(true)
   // 站點基本資訊
   siteName          String?
   authorName        String?

@@ -64,7 +64,8 @@ export default async function AdminAppearancePage() {
       categories={categories.map(({ id, name, purpose, deletedAt }) => ({ id, name, purpose, active: !deletedAt }))}
       posts={posts}
       cases={publicCases.filter((post) => isEligibleFeaturedCase(post, isReadablePost)).map(({ id, title }) => ({ id, title }))}
-      caseProblem={problem ? { id: caseId, reason: problem } : null} />
+      caseProblem={problem ? { id: caseId, reason: problem } : null}
+      newsletterClosed={!settings?.showNewsletter} />
   );
   const usesHomepage = SITE_LAYOUT_REGISTRY[layout].usesHomepage;
   const classic = canPublish && settings

@@ -64,7 +64,7 @@ function CardText({ post, category = post.category, className = "", titleClass =
 function Section({ section, className = "", children }: { section: HomeSectionView; className?: string; children: ReactNode }) {
   const { key, eyebrow, title, description, links } = section;
   return (
-    <section aria-label={title || HOME_SECTION_LABELS[key]} className={`border-t border-line first:border-t-0 ${PADDING} ${className}`}>
+    <section data-home-section={key} aria-label={title || HOME_SECTION_LABELS[key]} className={`border-t border-line first:border-t-0 ${PADDING} ${className}`}>
       {(eyebrow || title || description || links.length > 0) && (
         <div className="mb-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
           <div className="min-w-0 space-y-1">
@@ -85,7 +85,7 @@ function Section({ section, className = "", children }: { section: HomeSectionVi
 function Hero({ section }: { section: HomeSectionView }) {
   const { eyebrow, sticker, title, description, image, imageAlt, links } = section;
   return (
-    <section aria-label={title || HOME_SECTION_LABELS.hero} className={`notebook-dots bg-base-100 ${PADDING} md:py-11 lg:px-12`}>
+    <section data-home-section="hero" aria-label={title || HOME_SECTION_LABELS.hero} className={`notebook-dots bg-base-100 ${PADDING} md:py-11 lg:px-12`}>
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[1.1fr_0.9fr]" : ""}`}>
         <div className="min-w-0 space-y-4">
           <Eyebrow text={eyebrow} />
@@ -193,7 +193,7 @@ function Latest({ section }: { section: HomeSectionView }) {
 function About({ section }: { section: HomeSectionView }) {
   const { eyebrow, title, description, image, imageAlt, links } = section;
   return (
-    <section aria-label={title || HOME_SECTION_LABELS.about} className={`border-t border-line bg-base-100 ${PADDING}`}>
+    <section data-home-section="about" aria-label={title || HOME_SECTION_LABELS.about} className={`border-t border-line bg-base-100 ${PADDING}`}>
       <div className={`grid items-center gap-7 ${image ? "md:grid-cols-[34%_1fr]" : ""}`}>
         {image && (
           <div className="mx-auto w-full max-w-sm px-2 pt-3">

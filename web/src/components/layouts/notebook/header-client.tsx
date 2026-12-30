@@ -24,10 +24,11 @@ function NavLinks({ items, pathname, className }: { items: NavItem[]; pathname: 
 }
 
 /** 筆記風頁首的互動部分：單層導覽、手機選單、搜尋、深色模式與管理員入口。 */
-export function NotebookHeaderClient({ siteName, brandLogo, navItems }: {
+export function NotebookHeaderClient({ siteName, brandLogo, navItems, showSearch }: {
   siteName: string;
   brandLogo?: string | null;
   navItems: NavItem[];
+  showSearch: boolean;
 }) {
   const { pathname, open, ready, menuId, buttonRef, toggle, onKeyDown } = useMobileMenu();
   const adminUser = useAdminEntry();
@@ -42,11 +43,13 @@ export function NotebookHeaderClient({ siteName, brandLogo, navItems }: {
           <NavLinks items={navItems} pathname={pathname} className="whitespace-nowrap text-sm" />
         </nav>
         <div className="flex shrink-0 items-center gap-1">
-          <Link href="/search" aria-label="搜尋" className="flex size-11 items-center justify-center text-primary">
-            <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </Link>
+          {showSearch && (
+            <Link href="/search" aria-label="搜尋" className="flex size-11 items-center justify-center text-primary">
+              <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </Link>
+          )}
           <div className="hidden items-center gap-2 lg:flex">
             <ThemeToggle />
             {adminUser && <AdminEntryMenu adminUser={adminUser} />}

@@ -165,6 +165,17 @@ describe("頁面草稿（資料庫）", () => {
       expect(await switches()).toEqual({ showBlogLink: true, showAbout: true, showCases: true });
     });
 
+    it("頁首與頁尾的開關預設開啟，發布後才寫入", async () => {
+      const read = () => siteSettingsUseCases.getDefault();
+      expect(await read()).toMatchObject({ showSearchEntry: true, showFooterSocial: true, showFooterNewsletter: true });
+      const { revision } = await save({ ...DEFAULT_HOMEPAGE, showSearchEntry: false, showFooterSocial: false, showFooterNewsletter: false });
+      expect(await read()).toMatchObject({ showSearchEntry: true, showFooterSocial: true, showFooterNewsletter: true });
+
+      const { changedFields } = await pageDraftUseCases.publish("homepage", { revision }, "actor");
+      expect(changedFields).toEqual(["showSearchEntry", "showFooterSocial", "showFooterNewsletter"]);
+      expect(await read()).toMatchObject({ showSearchEntry: false, showFooterSocial: false, showFooterNewsletter: false, showNewsletter: false });
+    });
+
     it("只改開關也留下變更紀錄，還原後先放進草稿，發布才恢復", async () => {
       await siteAppearanceUseCases.updateHomepage({ ...DEFAULT_HOMEPAGE, showAbout: false });
       const [row] = await history("homepage");

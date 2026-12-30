@@ -23,8 +23,8 @@ vi.mock("@/lib/server-queries", () => ({
 }));
 
 vi.mock("@/components/layouts/classic/navbar-client", () => ({
-  NavbarClient: ({ navItems, siteInfo }: { siteInfo?: { siteName?: string }; navItems: Array<{ label: string }> }) => (
-    <nav>{siteInfo?.siteName}{navItems.map((item) => <span key={item.label}>{item.label}</span>)}</nav>
+  NavbarClient: ({ navItems, siteInfo, showSearch }: { showSearch: boolean; siteInfo?: { siteName?: string }; navItems: Array<{ label: string }> }) => (
+    <nav data-search={showSearch}>{siteInfo?.siteName}{navItems.map((item) => <span key={item.label}>{item.label}</span>)}</nav>
   ),
 }));
 
@@ -39,6 +39,12 @@ describe("Navbar", () => {
     mocks.getSettings.mockResolvedValue(null);
     render(await Navbar());
     expect(screen.getByText(new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").hostname)).toBeVisible();
+  });
+
+  it.each([[{}, "true"], [{ showSearchEntry: false }, "false"]])("設定為 %o 時，搜尋欄位的顯示為 %s", async (settings, shown) => {
+    mocks.getSettings.mockResolvedValue(settings);
+    render(await Navbar());
+    expect(screen.getByRole("navigation")).toHaveAttribute("data-search", shown);
   });
 
   it("不在伺服器端讀取登入狀態，公開頁才能快取", async () => {
