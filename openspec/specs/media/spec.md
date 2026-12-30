@@ -24,6 +24,16 @@ The system SHALL provide an authorized, paginated media library with upload, sea
 - **WHEN** an authorized admin uploads a valid file from the media library
 - **THEN** the new media item SHALL become available for inspection and reuse
 
+#### Scenario: Upload multiple files at once
+- **WHEN** an authorized admin selects several files in the media library
+- **THEN** the files SHALL be uploaded one at a time with visible progress
+- **AND** a failed file SHALL NOT prevent the remaining files from uploading
+- **AND** failed files SHALL be listed with their reasons and be retryable without re-uploading the successful ones
+
+#### Scenario: Batch upload reaches the rate limit
+- **WHEN** the server responds with 429 during a batch upload
+- **THEN** the system SHALL stop sending files and report every file not yet uploaded as retryable
+
 #### Scenario: A specific type filter is not silently widened to all types
 - **GIVEN** a caller requests uploads with a specific type filter (e.g. `type=image/png`)
 - **WHEN** the system applies the filter
