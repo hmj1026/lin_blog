@@ -12,6 +12,9 @@ import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { libraryImage, mediaLibraryFetch } from "./media-library-fetch";
 import { mockInitial } from "./post-form/fixtures";
 
+// jsdom 沒有捲動
+Element.prototype.scrollIntoView = () => {};
+
 const fetchMock = vi.fn();
 // jsdom 沒有版面量測；視覺編輯器插入內容後會在下一個畫格捲到游標
 Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
@@ -101,6 +104,7 @@ describe("首頁區塊圖片", () => {
     const sections = structuredClone(DEFAULT_HOMEPAGE);
     renderAllowed(<HomepageEditor initial={sections} draft={null} publicRevision={1} canPublish categories={[]} posts={[]} />);
     const hero = within(screen.getByRole("region", { name: "主視覺" }));
+    await userEvent.click(hero.getByRole("button", { name: "編輯主視覺" }));
 
     await pick("主視覺圖片", file);
 

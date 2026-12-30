@@ -137,11 +137,24 @@ function describeIssue(content: Homepage, path: PropertyKey[], message: string) 
   return `首頁區塊「${name}」${where}：${message}`;
 }
 
+/** 只靠文字與圖片的區塊，全部留空時前台不顯示。 */
+export function isBlankSection({ key, eyebrow, title, description, image }: HomeSection) {
+  return (key === "hero" || key === "about") && !(eyebrow || title || description || image);
+}
+
+/** 前台會顯示的區塊必須有標題。 */
+export function requiresTitle(section: HomeSection) {
+  return section.enabled && !isBlankSection(section);
+}
+
 /** 發布前的完整驗證；失敗時逐項指出需要補上的欄位。 */
 export function parsePublishableHomepage(draft: Homepage): Homepage {
   const content = fillAddedFields(draft);
   const parsed = homepageSchema.safeParse(content);
   const problems = parsed.success ? [] : parsed.error.issues.map((issue) => describeIssue(content, issue.path, issue.message));
+  for (const section of content.sections) {
+    if (requiresTitle(section) && !section.title.trim()) problems.push(`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`);
+  }
   for (const item of content.navItems) {
     if (!item.label.trim()) problems.push(`導覽項目 ${NAV_ITEM_PATHS[item.key]}：請填寫名稱`);
   }

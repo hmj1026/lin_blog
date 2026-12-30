@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SettingsPanel } from "@/components/admin/post-form/settings-panel";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
@@ -27,6 +27,9 @@ vi.mock("@/components/admin/image-cropper-modal", () => ({
     </div>
   ) : null,
 }));
+
+// jsdom 沒有捲動
+Element.prototype.scrollIntoView = () => {};
 
 const fetchMock = vi.fn();
 const library = mediaLibraryFetch({ items: [libraryImage("b")] });
@@ -153,6 +156,7 @@ describe("首頁區塊換圖時的替代文字", () => {
         <HomepageEditor initial={sections()} draft={null} publicRevision={1} canPublish categories={[]} posts={[]} />
       </UploadPermissionProvider>,
     );
+    fireEvent.click(screen.getByRole("button", { name: "編輯主視覺" }));
     return within(screen.getByRole("region", { name: "主視覺" }));
   };
 

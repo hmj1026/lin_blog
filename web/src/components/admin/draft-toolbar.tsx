@@ -16,7 +16,11 @@ function statusText(draft: Draft) {
 }
 
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
-export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: boolean }) {
+export function DraftToolbar({ draft, canPublish, validate = () => true }: {
+  draft: Draft; canPublish: boolean;
+  /** 發布前檢查畫面上的欄位；回傳 false 時不送出，由呼叫端指出要補的欄位。 */
+  validate?: () => boolean;
+}) {
   const [discarding, setDiscarding] = useState(false);
   // 發布中按鈕停用而失去焦點，確認視窗關閉後交還
   const [publishButton, setPublishButton] = useState<HTMLElement | null>(null);
@@ -46,7 +50,7 @@ export function DraftToolbar({ draft, canPublish }: { draft: Draft; canPublish: 
         )}
         {canPublish && (
           // 不可直接傳入 draft.publish：點擊事件會被當成同意的版本號
-          <Button type="button" disabled={blocked} onClick={(event) => { setPublishButton(event.currentTarget); void draft.publish(); }}>
+          <Button type="button" disabled={blocked} onClick={(event) => { if (!validate()) return; setPublishButton(event.currentTarget); void draft.publish(); }}>
             {draft.busy === "publish" ? "發布中…" : "發布"}
           </Button>
         )}

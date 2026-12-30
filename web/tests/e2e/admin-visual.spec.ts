@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { SAME_ORIGIN } from "./helpers/auth";
-import { pressWhenHydrated } from "./helpers/hydration";
+import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -89,6 +89,11 @@ for (const [path, field] of [["/admin/appearance", "主視覺標題"], ["/admin/
     const input = page.getByLabel(field, { exact: true });
     const preview = page.getByRole("region", { name: "預覽", exact: true });
     const switcher = page.getByRole("group", { name: "編輯或預覽" });
+    if (path === "/admin/appearance") {
+      const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
+      await waitForHydrated(edit);
+      await edit.click();
+    }
     await expect(input).toBeEnabled();
     await expect(switcher).toBeHidden();
     const { left, right } = await readBoxes({ left: input, right: preview });
