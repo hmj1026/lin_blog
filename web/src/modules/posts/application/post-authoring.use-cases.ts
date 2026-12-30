@@ -1,10 +1,12 @@
 import type { z } from "zod";
-import { ApiException, badRequest, CASE_INDUSTRY_CODE, conflict } from "@/lib/errors";
+import { ApiException, badRequest, PUBLISH_PROBLEM_CODES, conflict } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, type PostStatus, type PostType } from "../domain";
-import { brandMentionWarning, casePublishProblems, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
+import { brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
+import { newSlugError, nextAvailableSlug, slugFromTitle } from "../domain/slug";
+import { publishProblems } from "../domain/publish-check";
 import { toPostVersion } from "../domain/post-version";
 import type { AdminPostListParams, AdminPostRecord, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
 
@@ -33,14 +35,19 @@ function keepActive(saved: Array<{ id: string; name: string }>, active: Array<{ 
   };
 }
 
-/** 發布與排程前的檢查；草稿不檢查。 */
-function assertPublishable(status: PostStatus, post: Parameters<typeof casePublishProblems>[0], industryMessage?: string) {
-  if (status === "DRAFT") return;
-  const problems = casePublishProblems(post, industryMessage);
+/** 草稿只檢查新代稱，發布與排程則按欄位順序列出所有問題。 */
+function assertPublishable(
+  status: PostStatus, post: Parameters<typeof publishProblems>[0], currentSlug?: string, industryMessage?: string,
+) {
+  const unchanged = currentSlug !== undefined && normalizeSlug(currentSlug) === normalizeSlug(post.slug);
+  const slugProblem = unchanged ? undefined : newSlugError(post.slug);
+  if (status === "DRAFT") {
+    if (slugProblem) throw new ApiException(slugProblem, 400, PUBLISH_PROBLEM_CODES.slug);
+    return;
+  }
+  const problems = publishProblems(post, industryMessage, slugProblem);
   if (!problems.length) return;
-  // 產業問題附代碼，畫面據此把焦點移到該欄位
-  const code = post.type === "CASE" && !post.industryId ? CASE_INDUSTRY_CODE : undefined;
-  throw new ApiException(problems.join("；"), 400, code);
+  throw new ApiException(problems.map(p => p.message).join("；"), 400, PUBLISH_PROBLEM_CODES[problems[0].field]);
 }
 
 /** 匯入或還原寫入後的案例內容是否帶有未公開的品牌名稱；省略的案例欄位沿用目前值。 */
@@ -76,7 +83,15 @@ function disclosureOf(post: AdminPostRecord) {
   };
 }
 
-type CaseInput = { type?: PostType; title: string; industryId?: string | null; metrics?: CaseMetric[] };
+type CaseInput = {
+  type?: PostType;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  industryId?: string | null;
+  metrics?: CaseMetric[];
+};
 
 /** 更新既有內容時的檢查：省略的欄位沿用目前值；只有原本就是已發布案例可沿用已刪除的產業。 */
 function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: AdminPostRecord) {
@@ -88,10 +103,10 @@ function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: A
     : publishedCase ? "請先選擇產業，才能儲存已發布的案例" : undefined;
   assertPublishable(status, {
     type: next.type ?? current.type,
-    title: next.title,
+    title: next.title, slug: next.slug, excerpt: next.excerpt, content: next.content,
     industryId: deleted ? null : industryId,
     metrics: next.metrics ?? current.caseData?.metrics ?? [],
-  }, industryMessage);
+  }, current.slug, industryMessage);
 }
 
 /** 寫入端需要的案例欄位；省略者維持 undefined。 */
@@ -133,6 +148,13 @@ export function createPostAuthoringUseCases(deps: {
   tags: Pick<TagRepository, "listActive">;
 }) {
   return {
+    async suggestSlug(title: string) {
+      const base = slugFromTitle(title);
+      if (!base) return "";
+      // 預留足夠的尾碼空間，讓截短後的候選代稱也在查詢範圍內。
+      const prefix = Array.from(base).slice(0, 60).join("");
+      return nextAvailableSlug(base, new Set(await deps.posts.listUsedSlugs(prefix)));
+    },
     /** 版本比較需要發佈狀態與時間，已刪除的文章不再提供標題。 */
     listActiveFeaturedPostMetadata: async (ids: string[]) => {
       if (!ids.length) return [];
@@ -204,11 +226,12 @@ export function createPostAuthoringUseCases(deps: {
     createPost: async (payload: z.infer<typeof postSchema>) => {
       const data = postSchema.parse(payload);
       const status = data.status ?? "DRAFT";
+      const fields = authoredFields(data, status);
       assertPublishable(status, {
-        type: data.type ?? "ARTICLE", title: data.title, industryId: data.industryId ?? null, metrics: data.metrics ?? [],
+        ...fields, type: data.type ?? "ARTICLE", industryId: data.industryId ?? null, metrics: data.metrics ?? [],
       });
       return deps.posts.create({
-        ...authoredFields(data, status),
+        ...fields,
         categoryIds: data.categoryIds ?? [],
         tagIds: data.tagIds ?? [],
       });
@@ -232,7 +255,8 @@ export function createPostAuthoringUseCases(deps: {
       const expectedUpdatedAt = data.expectedUpdatedAt ?? current.updatedAt;
 
       const nextStatus = data.status ?? "DRAFT";
-      assertPublishableUpdate(nextStatus, data, current);
+      const fields = authoredFields(data, nextStatus);
+      assertPublishableUpdate(nextStatus, fields, current);
       const result = await deps.posts.updateWithVersion({
         id,
         expectedUpdatedAt,
@@ -241,7 +265,7 @@ export function createPostAuthoringUseCases(deps: {
           editorId,
         },
         update: {
-          ...authoredFields(data, nextStatus),
+          ...fields,
           categoryIds: data.categoryIds ?? null,
           tagIds: data.tagIds ?? null,
         },
@@ -284,7 +308,8 @@ export function createPostAuthoringUseCases(deps: {
         // 已撤回公開的品牌名稱與指標不因還原而重新公開
         ...keepPrivate(savedCase, disclosureOf(post)).changes,
       };
-      assertPublishableUpdate(post.status, { ...restoredCase, title: version.title }, post);
+      const content = sanitizeContentByMode(version.content, version.allowRawHtml);
+      assertPublishableUpdate(post.status, { ...restoredCase, slug: post.slug, title: version.title, excerpt: version.excerpt, content }, post);
 
       // 原子地快照當前文章 + 還原到選定版本；並行更新導致 updatedAt 變動時回 conflict。
       const result = await deps.posts.updateWithVersion({
@@ -300,7 +325,7 @@ export function createPostAuthoringUseCases(deps: {
           slug: post.slug,
           title: version.title,
           excerpt: version.excerpt,
-          content: version.content,
+          content,
           allowRawHtml: version.allowRawHtml,
           showRawHtmlToc: normalizeShowRawHtmlToc(version.allowRawHtml, version.showRawHtmlToc),
           status: post.status,
@@ -323,7 +348,7 @@ export function createPostAuthoringUseCases(deps: {
       const warnings = [
         unreadable && saved?.metrics ? UNREADABLE_METRICS_NOTICE : null,
         post.type === "CASE"
-          ? writtenBrandWarning({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content: version.content }, restoredCase, post)
+          ? writtenBrandWarning({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content }, restoredCase, post)
           : null,
       ].filter((warning): warning is string => Boolean(warning));
       return { ok: true as const, skippedCategories: categories?.skipped ?? [], skippedTags: tags?.skipped ?? [], warnings };
@@ -423,8 +448,9 @@ export function createPostAuthoringUseCases(deps: {
             results.notices.push(...notices.filter(Boolean).map((notice) => `${slug}：${notice}`));
           };
 
+          const content = sanitizeContentByMode(p.content, allowRawHtml);
           if (overwriting && current) {
-            assertPublishableUpdate(status, { ...importedCase, type: p.type, title: p.title }, current);
+            assertPublishableUpdate(status, { ...importedCase, type: p.type, title: p.title, slug, excerpt: p.excerpt, content }, current);
             const saved = await deps.posts.updateWithVersion({
               id: existing.id,
               expectedUpdatedAt: existing.updatedAt,
@@ -434,7 +460,7 @@ export function createPostAuthoringUseCases(deps: {
                 slug,
                 title: p.title,
                 excerpt: p.excerpt,
-                content: sanitizeContentByMode(p.content, allowRawHtml),
+                content,
                 allowRawHtml,
                 showRawHtmlToc,
                 coverImage: p.coverImage ?? null,
@@ -458,14 +484,15 @@ export function createPostAuthoringUseCases(deps: {
           }
 
           assertPublishable(status, {
-            type: p.type ?? "ARTICLE", title: p.title, industryId: industryId ?? null, metrics: p.metrics ?? [],
+            type: p.type ?? "ARTICLE", title: p.title, slug, excerpt: p.excerpt, content,
+            industryId: industryId ?? null, metrics: importedCase.metrics ?? [],
           });
           await deps.posts.create({
             ...importedCase,
             slug,
             title: p.title,
             excerpt: p.excerpt,
-            content: sanitizeContentByMode(p.content, allowRawHtml),
+            content,
             allowRawHtml,
             showRawHtmlToc,
             coverImage: p.coverImage ?? null,

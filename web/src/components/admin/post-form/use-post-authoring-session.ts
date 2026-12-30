@@ -2,19 +2,20 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { getApiErrorMessage, isApiSuccess, requestErrorMessage } from "@/lib/api-client";
-import { CASE_INDUSTRY_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
+import { PUBLISH_PROBLEM_CODES, VERSION_CONFLICT_CODE } from "@/lib/errors";
 import { formatTaipeiTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+import { logger } from "@/lib/logger";
 import { slugError } from "@/lib/validations/slug.schema";
 import type { PostType, PostVersionSnapshot } from "@/modules/posts";
-import { findBrandNameMentions, keepPrivate } from "@/modules/posts/client";
+import { newSlugError, normalizeSlug, slugFromTitle, findBrandNameMentions, keepPrivate, publishProblems, type PublishField } from "@/modules/posts/client";
 import { useAuthoringContent } from "../use-authoring-content";
 import { useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
 import { useStripSaveConfirmation } from "../use-strip-save-confirmation";
 import { useUnsavedChanges } from "../use-unsaved-changes";
 import type { FieldError, PostField } from "./field-error";
 import type { PostFormData, PostStatus } from "./types";
-import { parseJson, slugify } from "./utils";
+import { parseJson } from "./utils";
 
 const AUTOSAVE_DELAY_MS = 1000;
 const MAX_AUTOSAVE_ATTEMPTS = 3;
@@ -54,11 +55,10 @@ function initialFields(initial: PostFormData) {
 
 type Values = ReturnType<typeof initialFields> & { content: string; allowRawHtml: boolean };
 
-function validateBeforeSubmit({ title, slug, excerpt, content, publishedAt }: Values): FieldError | null {
+function validateBeforeSubmit({ title, excerpt, content, publishedAt }: Values, slugValidationError: string | null): FieldError | null {
   // 先檢查標題：新文章填了標題就會自動產生 slug。
   if (!title.trim()) return { field: "title", message: "請輸入標題" };
-  const error = slugError(slug);
-  if (error) return { field: "slug", message: error };
+  if (slugValidationError) return { field: "slug", message: slugValidationError };
   if (!excerpt.trim()) return { field: "excerpt", message: "請輸入摘要" };
   if (!content.trim() || content.trim() === "<p></p>") return { field: "content", message: "請輸入內容" };
   if (publishedAt && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(publishedAt)) {
@@ -134,11 +134,87 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     setFieldError((current) => (current?.field === field ? null : current));
   }
 
+  const [savedSlug, setSavedSlug] = useState(mode === "edit" ? initial.slug : null);
+  const validateSlug = (value: string) => savedSlug !== null && normalizeSlug(value) === normalizeSlug(savedSlug)
+    ? slugError(value) : newSlugError(value);
+  const slugValidationError = validateSlug(slug);
+  const manualSlug = useRef(Boolean(initial.slug));
+  const latestTitleSlug = useRef({ title, slug });
+  const suggestion = useRef<{ abort: () => void; run: () => Promise<void> } | null>(null);
+  const waitingForSlug = useRef(false);
+  const [slugAdjusted, setSlugAdjusted] = useState(false);
+  useEffect(() => () => {
+    waitingForSlug.current = false;
+    suggestion.current?.abort();
+  }, []);
+
+  function setTitleSlug(next: Partial<{ title: string; slug: string }>) {
+    latestTitleSlug.current = { ...latestTitleSlug.current, ...next };
+    update(next);
+  }
+
+  function handleSlugChange(next: string) {
+    suggestion.current?.abort();
+    manualSlug.current = Boolean(next);
+    setSlugAdjusted(false);
+    setTitleSlug({ slug: next });
+    clearFieldError("slug");
+  }
+
   function handleTitleChange(next: string) {
-    const generateSlug = !initial.title && (!slug || slug === slugify(title));
-    update(generateSlug ? { title: next, slug: slugify(next) } : { title: next });
+    suggestion.current?.abort();
     clearFieldError("title");
-    if (generateSlug) clearFieldError("slug");
+    if (mode !== "create" || savedSlug !== null || initial.title || manualSlug.current) {
+      setTitleSlug({ title: next });
+      return;
+    }
+    const base = slugFromTitle(next);
+    setTitleSlug({ title: next, slug: base });
+    clearFieldError("slug");
+    setSlugAdjusted(false);
+    if (!base) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function query() {
+      try {
+        const response = await fetch("/api/posts/slug-suggestion", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: next }), signal,
+        });
+        const json = await parseJson<{ slug: string }>(response);
+        if (signal.aborted) return;
+        if (!isApiSuccess(response, json) || !json.data?.slug) {
+          logger.warn("posts.slug_suggestion_failed");
+          return;
+        }
+        setTitleSlug({ slug: json.data.slug });
+        setSlugAdjusted(json.data.slug !== base);
+      } catch {
+        if (!signal.aborted) logger.warn("posts.slug_suggestion_failed");
+      }
+    }
+
+    // 計時器與手動儲存共用同一個請求。改字時立即釋放等待者，不必等舊回應。
+    let request: Promise<void> | undefined;
+    let release!: () => void;
+    const cancelled = new Promise<void>(resolve => { release = resolve; });
+    function run() {
+      window.clearTimeout(timer);
+      return request ??= Promise.race([query(), cancelled]).finally(() => {
+        if (!signal.aborted) suggestion.current = null;
+      });
+    }
+    const timer = window.setTimeout(run, 400);
+    suggestion.current = {
+      run,
+      abort() {
+        suggestion.current = null;
+        window.clearTimeout(timer);
+        controller.abort();
+        release();
+      },
+    };
   }
 
   function handleTypeChange(next: PostType) {
@@ -146,11 +222,20 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     else update({ type: next });
   }
 
+  function validatePublication(candidate = values) {
+    // 避免把 sanitize-html 打包進瀏覽器，前端先檢查目前內容，最終以伺服器清理後的結果為準。
+    const problems: FieldError[] = publishProblems(candidate, undefined, validateSlug(candidate.slug));
+    const invalid = validateBeforeSubmit(candidate, validateSlug(candidate.slug));
+    if (invalid && !problems.some(problem => problem.field === invalid.field)) problems.push(invalid);
+    setFieldError(problems[0] ?? null);
+    setValidationSummary(problems.length ? `發布前請修正：${problems.map(p => p.message).join("；")}` : null);
+    return problems[0]?.field;
+  }
+
   function handleStatusChange(next: PostStatus) {
-    const invalid = next === "PUBLISHED" ? validateBeforeSubmit(values) : null;
-    if (invalid) {
-      setValidationSummary(`發布前請修正：${invalid.message}`);
-      return invalid.field;
+    if (next !== "DRAFT") {
+      const invalid = validatePublication();
+      if (invalid) return invalid;
     }
     setValidationSummary(null);
     update({ status: next });
@@ -162,14 +247,34 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
   }
 
   async function performSave(kind: "manual" | "auto"): Promise<boolean> {
-    if (inFlight.current) return false;
+    if (inFlight.current || waitingForSlug.current) return false;
+    let candidate = values;
+    if (kind === "manual" && suggestion.current) {
+      waitingForSlug.current = true;
+      setSaving(true);
+      try {
+        while (suggestion.current) await suggestion.current.run();
+        if (!waitingForSlug.current) return false;
+        candidate = { ...values, ...latestTitleSlug.current };
+      } finally {
+        waitingForSlug.current = false;
+        setSaving(false);
+      }
+    }
     setMessage(null);
     setErrorMessage(null);
-    const invalid = validateBeforeSubmit(values);
-    if (kind === "manual") setFieldError(invalid);
-    if (invalid) {
-      setMessage(invalid.message);
-      return false;
+    if (kind === "manual" && status !== "DRAFT") {
+      if (validatePublication(candidate)) return false;
+    } else {
+      const invalid = validateBeforeSubmit(candidate, validateSlug(candidate.slug));
+      if (kind === "manual") {
+        setFieldError(invalid);
+        setValidationSummary(null);
+      }
+      if (invalid) {
+        setMessage(invalid.message);
+        return false;
+      }
     }
 
     if (showRichHtmlWarning) {
@@ -182,12 +287,12 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       if (!(await stripConfirmation.ask())) return false;
     }
     if (kind === "manual" && type === "CASE" && status !== "DRAFT" && !brandPublic) {
-      const places = findBrandNameMentions(brandName, values);
+      const places = findBrandNameMentions(brandName, candidate);
       if (places.length && !(await brandWarning.ask(places))) return false;
     }
 
     // 使用者選了發布但尚未手動送出時，自動儲存仍只寫入草稿。
-    const submitted = kind === "auto" ? { ...values, status: saved.status } : values;
+    const submitted = kind === "auto" ? { ...candidate, status: saved.status } : candidate;
     const controller = new AbortController();
     inFlight.current = controller;
     setSaving(true);
@@ -204,21 +309,29 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       if (!isApiSuccess(response, json)) {
         // 圖片已刪除也回傳 409，只有樂觀鎖衝突才停止後續編輯的自動儲存。
         const versionConflict = !json.success && json.code === VERSION_CONFLICT_CODE;
-        const industryError = !json.success && json.code === CASE_INDUSTRY_CODE && kind === "manual";
+        const field = !json.success && kind === "manual"
+          ? (Object.keys(PUBLISH_PROBLEM_CODES) as PublishField[]).find(key => PUBLISH_PROBLEM_CODES[key] === json.code)
+          : undefined;
         if (versionConflict) setConflict(true);
-        if (industryError) setFieldError({ field: "industry", message: getApiErrorMessage(json, "請選擇產業") });
-        return fail(getApiErrorMessage(json, "儲存失敗"), response.status, versionConflict || industryError);
+        const message = getApiErrorMessage(json, "儲存失敗");
+        if (field) {
+          setFieldError({ field, message });
+          setValidationSummary(`發布前請修正：${message}`);
+        }
+        return fail(message, response.status, versionConflict || Boolean(field));
       }
 
+      suggestion.current?.abort();
+      setSavedSlug(payload.slug);
       if (json.data?.updatedAt) expectedUpdatedAtRef.current = json.data.updatedAt;
-      setSaved({ snapshot: submitted.status === status ? snapshot : JSON.stringify(submitted), status: submitted.status });
+      setSaved({ snapshot: JSON.stringify(submitted), status: submitted.status });
       persistedCaseRef.current = {
         metrics: payload.metrics ?? persistedCaseRef.current.metrics, brandName: payload.brandName, brandPublic: payload.brandPublic,
       };
       if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
       setAutoSave({ candidate: kind === "auto" ? snapshot : null, failures: 0 });
       setMessage(kind === "auto" ? `上次自動儲存：${formatTaipeiTime(new Date())}` : "儲存成功");
-      setValidationSummary(null);
+      if (kind === "manual") setValidationSummary(null);
       return true;
     } catch (error) {
       if (controller.signal.aborted) return false;
@@ -236,7 +349,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
         setAutoSave({ candidate: retry ? null : snapshot, failures });
         if (!retry) text += "（自動儲存已暫停，請手動儲存）";
       }
-      // 版本衝突與產業錯誤另有提示，避免重複播報。
+      // 版本衝突與發布錯誤另有提示，避免重複播報。
       if (shownElsewhere) setMessage(text);
       else showError(text);
       return false;
@@ -245,7 +358,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
 
   const runAutoSave = useEffectEvent(() => performSave("auto"));
   const waiting = mode === "edit" && !!postId && dirty && !saving && !conflict && saved.status === "DRAFT"
-    && snapshot !== autoSave.candidate && !validateBeforeSubmit(values);
+    && snapshot !== autoSave.candidate && !validateBeforeSubmit(values, slugValidationError);
   // 即使請求在同一次更新內結束，失敗次數變動也會重新排程。
   useEffect(() => {
     if (!waiting) return;
@@ -277,7 +390,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     authoring: {
       title, slug, excerpt, content, allowRawHtml, showRichHtmlWarning, fieldError,
       onTitleChange: handleTitleChange,
-      onSlugChange(next: string) { update({ slug: next }); clearFieldError("slug"); },
+      onSlugChange: handleSlugChange, slugAdjusted, slugValidationError,
       onExcerptChange(next: string) { update({ excerpt: next }); clearFieldError("excerpt"); },
       onContentChange(next: string) { editor.setContent(next); clearFieldError("content"); },
       authoringMode: editor.authoringMode,
@@ -296,7 +409,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       unreadableMetrics: fields.unreadableMetrics,
       onDiscardUnreadable: () => update({ unreadableMetrics: 0 }),
       metrics: fields.metrics,
-      onMetricsChange: (metrics: Values["metrics"]) => update({ metrics }),
+      onMetricsChange: (metrics: Values["metrics"]) => { update({ metrics }); clearFieldError("metrics"); },
       onBrandNameChange: (brandName: string) => update({ brandName }),
       onBrandPublicChange: (brandPublic: boolean) => update({ brandPublic }),
     },

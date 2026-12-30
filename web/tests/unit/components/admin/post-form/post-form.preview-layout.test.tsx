@@ -169,7 +169,7 @@ describe("AdminPostForm", () => {
       expect(within(mainRegion).getByTestId("tiptap-editor")).toBeInTheDocument();
     });
 
-    it("renders the settings region containing status, publish time, categories, tags, cover, featured, reading time, and SEO fields", () => {
+    it("設定欄包含狀態、發佈時間、分類、標籤、封面、精選、閱讀時間及搜尋與分享欄位", () => {
       renderEditForm();
 
       const settingsRegion = screen.getByTestId("post-form-settings");
@@ -187,9 +187,9 @@ describe("AdminPostForm", () => {
       expect(
         within(settingsRegion).getByText("精選文章（首頁 Featured）")
       ).toBeInTheDocument();
-      expect(within(settingsRegion).getByLabelText("SEO 標題")).toBeInTheDocument();
-      expect(within(settingsRegion).getByLabelText("SEO 描述")).toBeInTheDocument();
-      expect(within(settingsRegion).getByLabelText("OG 圖片")).toBeInTheDocument();
+      expect(within(settingsRegion).getByLabelText("搜尋標題")).toBeInTheDocument();
+      expect(within(settingsRegion).getByLabelText("搜尋描述")).toBeInTheDocument();
+      expect(within(settingsRegion).getByText("分享圖片")).toBeInTheDocument();
     });
 
     it("orders the regions in the DOM as action bar, then main authoring, then settings", () => {
@@ -228,16 +228,15 @@ describe("AdminPostForm", () => {
       });
     });
 
-    it("keeps editing title, excerpt, categories, tags, and SEO fields all reflected in the submit payload after the layout split", async () => {
-      fetchMock.mockResolvedValue({
-        ok: true,
-        json: async () => ({ success: true }),
-      });
+    it("版面拆分後仍送出標題、摘要、分類、標籤及搜尋設定", async () => {
+      fetchMock.mockImplementation(async (url: string) => Response.json({
+        success: true, data: (url === "/api/posts/slug-suggestion") ? { slug: "split-title" } : {},
+      }));
 
       render(
         <AdminPostForm
           mode="create"
-          initial={mockInitial}
+          initial={{ ...mockInitial, ogImage: "og.jpg" }}
           categories={mockCategories as any}
           tags={mockTags as any}
         />
@@ -248,14 +247,15 @@ describe("AdminPostForm", () => {
       await userEvent.type(screen.getByTestId("tiptap-editor"), "<p>Content</p>");
       await userEvent.click(screen.getByLabelText("Tech"));
       await userEvent.click(screen.getByLabelText("React"));
-      await userEvent.type(screen.getByLabelText("SEO 標題"), "Split SEO Title");
-      await userEvent.type(screen.getByLabelText("SEO 描述"), "Split SEO Desc");
-      await userEvent.type(screen.getByLabelText("OG 圖片"), "og.jpg");
+      await userEvent.click(screen.getByText("搜尋與分享"));
+      await userEvent.type(screen.getByLabelText("搜尋標題"), "Split SEO Title");
+      await userEvent.type(screen.getByLabelText("搜尋描述"), "Split SEO Desc");
 
       await userEvent.click(screen.getByRole("button", { name: "儲存" }));
 
-      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-      const call = fetchMock.mock.calls[0];
+      const submitted = () => fetchMock.mock.calls.find(([url, options]) => url === "/api/posts" && options.method === "POST");
+      await waitFor(() => expect(submitted()).toBeDefined());
+      const call = submitted();
       const body = JSON.parse(call?.[1]?.body as string);
 
       expect(body.title).toBe("Split Title");

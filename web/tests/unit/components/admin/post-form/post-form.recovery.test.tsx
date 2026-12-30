@@ -304,7 +304,7 @@ describe("AdminPostForm", () => {
           categories: [{ id: "c", name: "策略" }], tags: [{ id: "t1", name: "甲" }, { id: "t2", name: "乙" }],
         });
         const detail = await screen.findByText(/網址代稱：earlier-slug（還原時不變更）/);
-        for (const text of ["封面：/api/files/cover", "精選：是", "SEO 標題：搜尋用標題", "SEO 說明：無", "分類：策略", "標籤：甲、乙"]) {
+        for (const text of ["封面：/api/files/cover", "精選：是", "搜尋標題：搜尋用標題", "搜尋描述：無", "分類：策略", "標籤：甲、乙"]) {
           expect(detail).toHaveTextContent(text);
         }
       });
@@ -361,14 +361,15 @@ describe("AdminPostForm", () => {
       expect(bypassed.defaultPrevented).toBe(false);
     });
 
-    it("shows SEO counts, search preview, reading estimate and searchable taxonomy pickers", async () => {
+    it("顯示搜尋字數與預覽、閱讀時間估計及可搜尋的分類與標籤", async () => {
       renderDraft();
 
-      await userEvent.type(screen.getByLabelText("SEO 標題"), "搜尋標題");
-      await userEvent.type(screen.getByLabelText("SEO 描述"), "搜尋描述");
+      await userEvent.click(screen.getByText("搜尋與分享"));
+      await userEvent.type(screen.getByLabelText("搜尋標題"), "搜尋標題");
+      await userEvent.type(screen.getByLabelText("搜尋描述"), "搜尋描述");
 
-      expect(screen.getByText(/SEO 標題字數：4/)).toBeInTheDocument();
-      expect(screen.getByText(/SEO 描述字數：4/)).toBeInTheDocument();
+      expect(screen.getByText(/搜尋標題字數：4/)).toBeInTheDocument();
+      expect(screen.getByText(/搜尋描述字數：4/)).toBeInTheDocument();
       expect(screen.getByTestId("seo-preview")).toHaveTextContent("搜尋標題");
       expect(screen.getByText(/預估閱讀時間：/)).toBeInTheDocument();
       expect(screen.getByRole("searchbox", { name: "搜尋分類" })).toBeInTheDocument();

@@ -68,7 +68,7 @@ async function collectReferences(
       references.push({ resourceType: "post", resourceId: post.id, field: "coverImage", certainty: "exact", label: `文章封面：${post.title}` });
     }
     if (post.ogImage === src) {
-      references.push({ resourceType: "post", resourceId: post.id, field: "ogImage", certainty: "exact", label: `文章 OG 圖片：${post.title}` });
+      references.push({ resourceType: "post", resourceId: post.id, field: "ogImage", certainty: "exact", label: `文章分享圖片：${post.title}` });
     }
     if (post.content.includes(uploadId)) {
       const exact = post.content.includes(src);

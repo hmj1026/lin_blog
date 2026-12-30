@@ -54,6 +54,42 @@ describe("文章表單驗證錯誤與欄位的關聯", () => {
     fetchMock.mockReset();
   });
 
+  it.each(["<script>文字</script>", "<style>p { color: red }</style>"])("只有 %s 時阻擋發布並聚焦內容欄", async (content) => {
+    renderForm({ allowRawHtml: true, status: "PUBLISHED", content });
+    await click("儲存");
+    expect(screen.getByTestId("raw-html-editor")).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("伺服器回報內容無法發布時聚焦內容欄", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({
+      success: false, code: "PUBLISH_CONTENT", message: "內容清理後沒有可顯示的文字或圖片",
+    }, { status: 400 }));
+    renderForm({ status: "PUBLISHED" });
+    await click("儲存");
+    expect(screen.getByTestId("tiptap-editor")).toHaveFocus();
+  });
+
+  it("原始模式輸入腳本立即提醒，換成顯示用文字或其他標籤就消失", () => {
+    renderForm({ allowRawHtml: true });
+    const input = screen.getByTestId("raw-html-editor");
+    change(input, "<script src='demo'></script>");
+    expect(screen.getByText(/內容含 <script>/)).toBeVisible();
+    change(input, "&lt;script&gt;<scripture>");
+    expect(screen.queryByText(/內容含 <script>/)).toBeNull();
+  });
+
+  it("帶著腳本從原始模式切換到視覺模式仍有提醒", () => {
+    renderForm({ allowRawHtml: true, content: "<script>文字</script>" });
+    fireEvent.click(screen.getByRole("radio", { name: "視覺編輯器" }));
+    expect(screen.getByText(/內容含 <script>/)).toBeVisible();
+  });
+
+  it.each([true, false])("兩種模式均立即提醒腳本會移除（原始模式 %s）", (allowRawHtml) => {
+    renderForm({ allowRawHtml, content: "<ScRiPt>文字</script>" });
+    expect(screen.getByText(/內容含 <script>/)).toHaveAttribute("role", "status");
+  });
+
   it.each([
     { label: "標題", message: "請輸入標題", next: "新標題" },
     { label: "摘要", message: "請輸入摘要", next: "新摘要" },

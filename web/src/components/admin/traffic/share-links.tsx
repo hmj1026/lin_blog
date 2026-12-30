@@ -19,7 +19,7 @@ export function ShareLinks({ links }: { links: Array<{ name: string; url: string
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        {links.map((link) => <Button key={link.name} variant="secondary" size="sm" onClick={() => copy(link)}>{link.name}</Button>)}
+        {links.map((link) => <Button key={link.name} variant="secondary" size="sm" onClick={() => copy(link)}>複製 {link.name} 連結</Button>)}
       </div>
       <p role="status" className="mt-2 break-all text-sm text-base-300">{message}</p>
     </>

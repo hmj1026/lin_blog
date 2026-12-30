@@ -197,6 +197,8 @@ export interface PostRepository {
   /** 公開中但沒有任何未刪除分類的文章數。 */
   countPublishedUncategorized(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
+  /** 包含垃圾桶文章與歷史紀錄占用的代稱。 */
+  listUsedSlugs(prefix: string): Promise<string[]>;
   /** 公開中的文章與案例，附改名前的代稱；供流量報表對應進站網址。 */
   listPublishedWithFormerSlugs(): Promise<PublishedPostIdentity[]>;
   getBySlug(slug: string): Promise<PostRecord | null>;

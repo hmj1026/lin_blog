@@ -1,36 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { slugify, formatPreviewTime, parseJson } from "@/components/admin/post-form/utils";
+import { formatPreviewTime, parseJson } from "@/components/admin/post-form/utils";
 
 describe("post-form utils", () => {
-  describe("slugify", () => {
-    it("should convert text to lowercase slug", () => {
-      expect(slugify("Hello World")).toBe("hello-world");
-    });
-
-    it("should replace special characters with hyphens", () => {
-      expect(slugify("Hello! World?")).toBe("hello-world");
-    });
-
-    it("should handle multiple spaces and hyphens", () => {
-      expect(slugify("Hello   World")).toBe("hello-world");
-      expect(slugify("Hello---World")).toBe("hello-world");
-    });
-
-    it("should trim leading and trailing hyphens", () => {
-      expect(slugify("-Hello World-")).toBe("hello-world");
-    });
-
-    it("should return empty string for empty input", () => {
-      expect(slugify("")).toBe("");
-      expect(slugify("   ")).toBe("");
-    });
-
-    it("should handle unicode characters", () => {
-      expect(slugify("你好世界")).toBe("你好世界");
-      expect(slugify("Café Art")).toBe("café-art");
-    });
-  });
-
   describe("formatPreviewTime", () => {
     it.each([
       ["14:30:45", "24h", "2024-01-15 14:30:45"],

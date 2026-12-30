@@ -123,7 +123,7 @@ const OWNERS: Record<string, string[]> = {
     "latestTitle", "latestDesc",
   ],
   通知信箱: ["inquiryNotifyEmail"],
-  文章建議的判斷門檻: ["trafficAdviceRules"],
+  調整建議規則: ["trafficAdviceRules"],
   合作聯絡表單設定: ["showContact", "contactTitle", "contactDesc", "showContactForm", "contactSuccessMessage", "inquiryNotifyEnabled"],
   電子報設定: [
     "showNewsletter", "newsletterEmailEnabled", "newsletterRetentionDays", "newsletterDailyLimit", "newsletterMonthlyLimit",

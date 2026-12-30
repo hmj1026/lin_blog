@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+import { containsScriptTag, detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
+
+describe("腳本標籤偵測", () => {
+  it.each(["<ScRiPt>", '<script src="app.js">', "<script/>", "<script"])("辨認腳本標籤 %s", (html) => {
+    expect(containsScriptTag(html)).toBe(true);
+  });
+
+  it.each(["<scripted>", "<script-x>", "&lt;script&gt;"])("忽略其他標籤或顯示用文字 %s", (html) => {
+    expect(containsScriptTag(html)).toBe(false);
+  });
+});
 
 describe("detectStrippedRichHtml", () => {
   it("returns true for content containing a <div> block", () => {

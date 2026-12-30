@@ -59,3 +59,13 @@ base64 -w0 key.json
 - 成功的結果快取約 1 小時，失敗 1 分鐘後可重試；重新啟動容器會清除快取。
 - Search Console 的日期以太平洋時間計算，最近兩三天的資料可能尚未提供；每頁只取點擊最高的 100 個搜尋字詞，罕見字詞也不會列出，因此各字詞加總可能少於該頁總數。
 - 讀者行動取自 GA4 的重要事件。請在 GA4「管理 → 資料顯示 → 事件」將 `contact_submitted` 與 `newsletter_requested` 標記為重要事件；標記前的資料不會補算，其他重要事件也會一併計入。
+
+## 避免重複計算瀏覽
+
+網站直接載入 GA4，GTM 只放其他標籤。GTM 的「自訂事件」觸發條件請使用完整名稱 `reader.contact_submitted` 或 `reader.newsletter_requested`。事件只含名稱，請勿再轉送到同一個 GA4 資源。
+
+在 `web/` 執行 `npm run check:gtm -- GTM-XXXXXXX G-XXXXXXXXXX`，請換成實際 ID。已匯出 `NEXT_PUBLIC_GTM_ID` 和 `NEXT_PUBLIC_GA_ID` 時可直接執行 `npm run check:gtm`。
+
+- `0` 公開容器未找到相同的 GA4 ID。
+- `1` 瀏覽會重複計算，請在 GTM 移除該 GA4 設定並重新發布。
+- `2` 無法檢查，請確認 ID、連線與容器發布狀態後重試。

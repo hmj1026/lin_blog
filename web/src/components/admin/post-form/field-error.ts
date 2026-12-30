@@ -1,4 +1,6 @@
-export type PostField = "slug" | "title" | "excerpt" | "content" | "publishedAt" | "industry";
+import type { PublishField } from "@/modules/posts/client";
+
+export type PostField = PublishField | "publishedAt";
 
 export type FieldError = { field: PostField; message: string };
 

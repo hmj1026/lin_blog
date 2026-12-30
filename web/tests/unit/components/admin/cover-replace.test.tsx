@@ -57,8 +57,8 @@ function Panel({ cover = "" }) {
         coverImage={coverImage} onCoverChange={setCover} onCoverError={noop} coverImageAlt={alt} onCoverImageAltChange={setAlt}
         readingTime="" onReadingTimeChange={noop} featured={false} onFeaturedChange={noop} categories={[]} categoryIds={[]}
         onCategoryToggle={noop} tags={[]} tagIds={[]} onTagToggle={noop} seoTitle="" onSeoTitleChange={noop}
-        seoDescription="" onSeoDescriptionChange={noop} ogImage="" onOgImageChange={noop} previewTitle=""
-        previewDescription="" estimatedReadingMinutes={1} />
+        seoDescription="" onSeoDescriptionChange={noop} ogImage="" onOgImageChange={noop} title="" slug=""
+        excerpt="" estimatedReadingMinutes={1} />
     </UploadPermissionProvider>
   );
 }

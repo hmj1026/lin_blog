@@ -63,7 +63,12 @@ describe("AdminPostForm", () => {
     });
   });
 
-  it("submits create form", async () => {
+  function createPayload() {
+    const request = fetchMock.mock.calls.find(([url, options]) => url === "/api/posts" && options.method === "POST");
+    return JSON.parse(request?.[1].body);
+  }
+
+  it("送出新增文章表單", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ success: true }),
@@ -88,14 +93,14 @@ describe("AdminPostForm", () => {
     const saveButton = screen.getByRole("button", { name: "儲存" });
     await userEvent.click(saveButton);
 
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).type).toBe("CASE");
+    expect(createPayload().type).toBe("CASE");
     expect(fetchMock).toHaveBeenCalledWith("/api/posts", expect.objectContaining({
       method: "POST",
       body: expect.stringContaining("My Title"),
     }));
   });
 
-  it("defaults showRawHtmlToc to false in the create submit payload", async () => {
+  it("新增文章時預設不顯示原始 HTML 目錄", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ success: true }),
@@ -117,8 +122,7 @@ describe("AdminPostForm", () => {
     const saveButton = screen.getByRole("button", { name: "儲存" });
     await userEvent.click(saveButton);
 
-    const call = fetchMock.mock.calls[0];
-    const body = JSON.parse(call?.[1]?.body as string);
+    const body = createPayload();
     expect(body.showRawHtmlToc).toBe(false);
   });
 

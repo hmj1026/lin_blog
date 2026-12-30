@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PostFormData } from "@/components/admin/post-form/types";
@@ -33,6 +34,124 @@ describe("usePostAuthoringSession", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  function createSession() {
+    return renderHook(() => usePostAuthoringSession({ mode: "create", initial: mockInitial })).result;
+  }
+
+  it("立即產生代稱，停止輸入後採用建議並忽略過期回應", async () => {
+    const result = createSession();
+    let resolve!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; })).mockResolvedValueOnce(ok({ slug: "b-2" }));
+    act(() => result.current.authoring.onTitleChange("Ａ"));
+    expect(result.current.authoring.slug).toBe("a");
+    await tick(399);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await tick(1);
+    act(() => result.current.authoring.onTitleChange("B"));
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    await tick(400);
+    await act(async () => { resolve(ok({ slug: "a-2" })); });
+    expect(result.current.authoring.slug).toBe("b-2");
+    expect(result.current.authoring.slugAdjusted).toBe(true);
+  });
+
+  it("手動輸入相同值也停止，清空再改標題才恢復", async () => {
+    const result = createSession();
+    act(() => result.current.authoring.onTitleChange("A"));
+    act(() => result.current.authoring.onSlugChange("a"));
+    act(() => result.current.authoring.onTitleChange("B"));
+    await tick(400);
+    expect(result.current.authoring.slug).toBe("a");
+    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => result.current.authoring.onSlugChange(""));
+    act(() => result.current.authoring.onTitleChange("C"));
+    expect(result.current.authoring.slug).toBe("c");
+  });
+
+  it.each([0, 400])("輸入後 %i 毫秒儲存，等待同一筆建議並防止重複送出", async delay => {
+    const { result } = renderHook(() => usePostAuthoringSession({
+      mode: "create", initial: { ...initial, title: "", slug: "" },
+    }));
+    let finish!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { finish = done; })).mockResolvedValueOnce(ok());
+    act(() => result.current.authoring.onTitleChange("私人標題"));
+    await tick(delay);
+    expect(fetchMock).toHaveBeenCalledTimes(delay ? 1 : 0);
+    let saving!: Promise<boolean>;
+    act(() => { saving = result.current.save(); });
+    expect(result.current.saving).toBe(true);
+    expect(await result.current.save()).toBe(false);
+    await tick(500);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/posts/slug-suggestion");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    expect(payload(0)).toEqual({ title: "私人標題" });
+    await act(async () => { finish(ok({ slug: "私人標題-2" })); expect(await saving).toBe(true); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(payload(1).slug).toBe("私人標題-2");
+    expect(result.current.authoring.slug).toBe("私人標題-2");
+    expect(result.current.dirty).toBe(false);
+    act(() => result.current.authoring.onTitleChange("B"));
+    expect(result.current.authoring.slug).toBe("私人標題-2");
+  });
+
+  it.each([true, false])("等待儲存時改標題，採用最新代稱（手填 %s）", async manual => {
+    const { result } = renderHook(() => usePostAuthoringSession({
+      mode: "create", initial: { ...initial, title: "", slug: "" },
+    }));
+    let finish!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { finish = done; }));
+    if (!manual) fetchMock.mockResolvedValueOnce(ok({ slug: "b-2" }));
+    fetchMock.mockResolvedValueOnce(ok());
+    act(() => result.current.authoring.onTitleChange("A"));
+    let saving!: Promise<boolean>;
+    act(() => { saving = result.current.save(); });
+    act(() => {
+      result.current.authoring.onTitleChange("B");
+      if (manual) result.current.authoring.onSlugChange("custom");
+    });
+    await act(async () => { finish(ok({ slug: "a-2" })); await saving; });
+    expect(fetchMock).toHaveBeenCalledTimes(manual ? 2 : 3);
+    expect(payload(manual ? 1 : 2)).toMatchObject({ title: "B", slug: manual ? "custom" : "b-2" });
+  });
+
+  it("查詢失敗只記錄警告，保留本地代稱", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    fetchMock.mockRejectedValueOnce(new Error("私人標題"));
+    const result = createSession();
+    act(() => result.current.authoring.onTitleChange("私人標題"));
+    await tick(400);
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("私人標題");
+    expect(result.current.authoring.slug).toBe("私人標題");
+    expect(result.current.errorMessage).toBeNull();
+    warn.mockRestore();
+  });
+
+  it("舊代稱可以保留，改名後即時與送出都檢查", async () => {
+    const { result } = renderSession({ slug: "舊%" });
+    expect(result.current.authoring.slugValidationError).toBeFalsy();
+    act(() => result.current.authoring.onSlugChange("新%"));
+    expect(result.current.authoring.slugValidationError).toContain("%");
+    await act(async () => { expect(await result.current.save()).toBe(false); });
+    expect(result.current.authoring.fieldError?.field).toBe("slug");
+  });
+
+  it.each(["SCHEDULED", "PUBLISHED"] as const)("切換至 %s 指出第一欄並列出所有問題", (status) => {
+    const { result } = renderSession({ excerpt: "【待補】", content: "<p>&nbsp;</p>" });
+    act(() => { result.current.settings.onStatusChange(status); });
+    expect(result.current.authoring.fieldError?.field).toBe("excerpt");
+    expect(result.current.validationSummary).toMatch(/摘要.*內容/);
+    expect(result.current.settings.status).toBe("DRAFT");
+  });
+
+  it("伺服器拒絕清理後的內容時指向內容欄", async () => {
+    fetchMock.mockResolvedValueOnce(fail(400, "PUBLISH_CONTENT"));
+    const { result } = renderSession({ status: "PUBLISHED" });
+    await act(async () => { await result.current.save(); });
+    expect(result.current.authoring.fieldError).toEqual({ field: "content", message: "儲存失敗" });
   });
 
   it("手動驗證失敗後只在修改該欄位時清除錯誤，改回原值則不再需要儲存", async () => {

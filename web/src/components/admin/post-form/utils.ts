@@ -1,16 +1,6 @@
 import { formatTaipeiDateTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import type { ApiResponse } from "./types";
 
-export function slugify(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  return trimmed
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
 export async function parseJson<T>(res: Response): Promise<ApiResponse<T>> {
   const json = (await res.json()) as ApiResponse<T>;
   return json;

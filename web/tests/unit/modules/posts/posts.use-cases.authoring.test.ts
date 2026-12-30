@@ -10,6 +10,45 @@ describe("posts use cases", () => {
     posts.updateWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: new Date() });
   });
 
+  it("無文字時省略查詢，長代稱會避開截短後的尾碼", async () => {
+    expect(await useCases.suggestSlug("!?")).toBe("");
+    expect(posts.listUsedSlugs).not.toHaveBeenCalled();
+    const base = "文".repeat(80);
+    posts.listUsedSlugs.mockResolvedValue([base, "文".repeat(78) + "-2"]);
+    expect(await useCases.suggestSlug(base)).toBe("文".repeat(78) + "-3");
+    expect("文".repeat(78).startsWith(posts.listUsedSlugs.mock.calls[0][0])).toBe(true);
+  });
+
+  it("發布時新增、更新與匯入一起列出標題、代稱與內容問題", async () => {
+    const post = { title: "【待補】", slug: "a%", excerpt: "摘要", content: "<p></p>", status: "PUBLISHED" as const };
+    const error = { code: "PUBLISH_TITLE", message: expect.stringMatching(/標題.*代稱.*內容/) };
+    await expect(useCases.createPost(post)).rejects.toMatchObject(error);
+    await expect(useCases.updatePostWithVersion("1", post)).rejects.toMatchObject(error);
+    posts.getBySlug.mockResolvedValue(null);
+    expect((await useCases.importPosts({ posts: [post] })).errors[0]).toMatch(/標題.*代稱.*內容/);
+  });
+
+  it("新草稿、改名與匯入新增拒絕新禁字，原代稱可沿用", async () => {
+    const post = { title: "文章", slug: "a b%", excerpt: "摘要", content: "內容" };
+    posts.getById.mockResolvedValue({ id: "1", slug: "a b%", status: "DRAFT", categories: [], tags: [] });
+    await expect(useCases.createPost(post)).rejects.toMatchObject({ code: "PUBLISH_SLUG" });
+    await expect(useCases.updatePostWithVersion("1", { ...post, slug: "a b" })).rejects.toMatchObject({ code: "PUBLISH_SLUG" });
+    await useCases.updatePostWithVersion("1", { ...post, slug: " A B% " });
+    expect(posts.updateWithVersion).toHaveBeenCalledTimes(1);
+    posts.getBySlug.mockResolvedValue(null);
+    const result = await useCases.importPosts({ posts: [post] });
+    expect(result.errors[0]).toContain("空白");
+    expect(posts.create).not.toHaveBeenCalled();
+  });
+
+  it("新增與更新均拒絕清理後空白的公開內容，草稿可儲存", async () => {
+    const post = { title: "文章", slug: "post", excerpt: "摘要", content: "<script>文字</script>", status: "PUBLISHED" as const };
+    await expect(useCases.createPost(post)).rejects.toMatchObject({ code: "PUBLISH_CONTENT" });
+    await expect(useCases.updatePostWithVersion("1", { ...post, status: "SCHEDULED" })).rejects.toMatchObject({ code: "PUBLISH_CONTENT" });
+    await useCases.createPost({ ...post, status: "DRAFT" });
+    expect(posts.create).toHaveBeenCalledTimes(1);
+  });
+
   it("createPost() sanitizes HTML content", async () => {
     posts.create.mockResolvedValue({ id: "1" });
     await useCases.createPost({

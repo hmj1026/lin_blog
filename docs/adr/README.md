@@ -15,4 +15,6 @@
 | [0007](0007-newsletter-persistent-delivery.md) | Newsletter 服務信件採用持久化工作、readiness 與補寄批次 | ✅ 已採納；取代 0006 | 2026-09 |
 | [0008](0008-public-page-isr-and-invalidation.md) | 公開頁以 ISR 快取，內容異動時整站失效 | ✅ 已採納 | 2026-12 |
 | [0009](0009-built-in-site-layouts.md) | 內建兩種版型，由後台切換與預覽 | ✅ 已採納 | 2026-12 |
-| [0010](0010-site-layout-registry.md) | 以登錄方式管理多套內建版型 | ✅ 已採納 | 2026-12 |
+| [0010](0010-site-layout-registry.md) | 以登錄方式管理多套內建版型 | ✅ 已採納；部分由 0011 取代 | 2026-12 |
+| [0011](0011-layout-content-arrangement-layers.md) | 版型分為內容、編排與版型三層，內頁可由版型自訂 | ✅ 已採納；尚未實作 | 2026-12 |
+| [0012](0012-separate-draft-for-published-posts.md) | 已發布內容的修改存放在獨立的草稿資料表 | ✅ 已採納；尚未實作 | 2026-12 |

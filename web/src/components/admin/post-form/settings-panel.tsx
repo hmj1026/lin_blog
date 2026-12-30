@@ -4,13 +4,12 @@ import type { PostType } from "@/modules/posts";
 import { Field } from "./field";
 import { Picker } from "./picker";
 import { CoverUploader } from "./cover-uploader";
-import { MediaPicker } from "../media-picker";
+import { SearchSharingCard, type SearchSharingCardProps } from "./search-sharing-card";
 import { ALT_TEXT_MAX_LENGTH } from "@/modules/media/presentation/media-filters";
 import { isFutureTime } from "./utils";
 import type { PostStatus, CategoryOption, TagOption } from "./types";
 
-type SettingsPanelProps = {
-  type: PostType;
+type SettingsPanelProps = SearchSharingCardProps & {
   onTypeChange: (type: PostType) => void;
   status: PostStatus;
   onStatusChange: (status: PostStatus) => void;
@@ -19,7 +18,6 @@ type SettingsPanelProps = {
   publishedAtPreview: string;
   timeFormat: "24h" | "12h";
   onTimeFormatChange: (format: "24h" | "12h") => void;
-  coverImage: string;
   onCoverChange: (url: string) => void;
   onCoverError: (message: string) => void;
   coverImageAlt: string;
@@ -34,20 +32,12 @@ type SettingsPanelProps = {
   tags: TagOption[];
   tagIds: string[];
   onTagToggle: (id: string) => void;
-  seoTitle: string;
-  onSeoTitleChange: (value: string) => void;
-  seoDescription: string;
-  onSeoDescriptionChange: (value: string) => void;
-  ogImage: string;
-  onOgImageChange: (value: string) => void;
-  previewTitle: string;
-  previewDescription: string;
   estimatedReadingMinutes: number;
   publishedAtError?: string;
 };
 
 /**
- * 設定欄：發佈狀態/時間、封面、精選、閱讀時間、分類、標籤、SEO。
+ * 設定欄：發佈狀態/時間、封面、精選、閱讀時間、分類、標籤、搜尋與分享。
  */
 export function SettingsPanel({
   type,
@@ -74,16 +64,9 @@ export function SettingsPanel({
   tags,
   tagIds,
   onTagToggle,
-  seoTitle,
-  onSeoTitleChange,
-  seoDescription,
-  onSeoDescriptionChange,
-  ogImage,
-  onOgImageChange,
-  previewTitle,
-  previewDescription,
   estimatedReadingMinutes,
   publishedAtError,
+  ...sharing
 }: SettingsPanelProps) {
   const waiting = status !== "DRAFT" && isFutureTime(publishedAt);
   const purposes = new Set(categories.filter(c => categoryIds.includes(c.id)).map(c => c.purpose));
@@ -213,45 +196,7 @@ export function SettingsPanel({
       )}
       <Picker title="標籤（可多選）" options={tags} selected={tagIds} onToggle={onTagToggle} searchLabel="搜尋標籤" />
 
-      {/* SEO 設定 */}
-      <div className="rounded-2xl border border-line bg-base-50 p-4 space-y-4">
-        <div className="text-sm font-semibold text-primary">SEO 設定（選填）</div>
-        <Field label="SEO 標題" htmlFor="seo-title">
-          <input
-            id="seo-title"
-            className="w-full admin-input"
-            value={seoTitle}
-            onChange={(e) => onSeoTitleChange(e.target.value)}
-            placeholder="自訂搜尋引擎標題（留空使用文章標題）"
-          />
-          <div className="text-xs text-base-300">SEO 標題字數：{seoTitle.length}</div>
-        </Field>
-        <Field label="SEO 描述" htmlFor="seo-description">
-          <textarea
-            id="seo-description"
-            className="w-full admin-input"
-            rows={2}
-            value={seoDescription}
-            onChange={(e) => onSeoDescriptionChange(e.target.value)}
-            placeholder="自訂搜尋引擎描述（留空使用摘要）"
-          />
-          <div className="text-xs text-base-300">SEO 描述字數：{seoDescription.length}</div>
-        </Field>
-        <Field label="OG 圖片" htmlFor="og-image">
-          <input
-            id="og-image"
-            className="w-full admin-input"
-            value={ogImage}
-            onChange={(e) => onOgImageChange(e.target.value)}
-            placeholder="社群分享縮圖網址（留空使用封面）"
-          />
-          <MediaPicker label="社群分享圖" onSelect={({ src }) => onOgImageChange(src)} />
-        </Field>
-        <div data-testid="seo-preview" className="rounded-lg border border-line bg-surface p-3">
-          <div className="truncate text-base text-info">{seoTitle || previewTitle || "文章標題"}</div>
-          <div className="mt-1 line-clamp-2 text-xs text-base-300">{seoDescription || previewDescription || "文章摘要"}</div>
-        </div>
-      </div>
+      <SearchSharingCard {...sharing} type={type} coverImage={coverImage} />
     </div>
   );
 }

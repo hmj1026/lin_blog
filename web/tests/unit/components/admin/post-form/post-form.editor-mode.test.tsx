@@ -100,7 +100,7 @@ describe("AdminPostForm", () => {
     expect(screen.getByTestId("raw-html-editor")).toBeInTheDocument();
   });
 
-  it("submitting rich HTML in normal mode prompts confirm and cancel aborts save", async () => {
+  it("一般模式送出富文字時要求確認，取消後不儲存", async () => {
     render(
       <AdminPostForm
         mode="create"
@@ -125,12 +125,12 @@ describe("AdminPostForm", () => {
 
     const dialog = screen.getByRole("dialog", { name: "以一般模式儲存？" });
     expect(dialog).toHaveTextContent("一般模式將不可逆地剝除區塊結構與 inline 樣式");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.filter(([url]) => !(url === "/api/posts/slug-suggestion"))).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "取消" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.filter(([url]) => !(url === "/api/posts/slug-suggestion"))).toEqual([]);
     expect(screen.getByTestId("tiptap-editor")).toHaveValue('<div style="color:red">x</div>');
   });
 

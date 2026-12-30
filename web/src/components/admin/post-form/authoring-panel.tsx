@@ -1,6 +1,5 @@
 "use client";
 
-import { slugError } from "@/lib/validations/slug.schema";
 import { Field } from "./field";
 import { type AuthoringMode } from "./mode-selector";
 import { ContentEditorField } from "./content-editor-field";
@@ -10,6 +9,8 @@ type AuthoringPanelProps = {
   title: string;
   onTitleChange: (value: string) => void;
   slug: string;
+  slugAdjusted: boolean;
+  slugValidationError: string | null;
   onSlugChange: (value: string) => void;
   excerpt: string;
   onExcerptChange: (value: string) => void;
@@ -35,7 +36,7 @@ type AuthoringPanelProps = {
 export function AuthoringPanel({
   title,
   onTitleChange,
-  slug,
+  slug, slugAdjusted, slugValidationError,
   onSlugChange,
   excerpt,
   onExcerptChange,
@@ -84,7 +85,9 @@ export function AuthoringPanel({
             onChange={(e) => onSlugChange(e.target.value)}
             placeholder="例如：my-first-post"
           />
-          {slug && !slugFieldError && <span className="text-sm text-danger">{slugError(slug)}</span>}
+          <p className="text-sm">可改成簡短英文，網址較好分享</p>
+          {slugAdjusted && <p role="status" className="text-sm">此代稱已被使用，已改為 {slug}</p>}
+          {slug && !slugFieldError && slugValidationError && <span className="text-sm text-danger">{slugValidationError}</span>}
           {slugNotice}
         </Field>
       </div>

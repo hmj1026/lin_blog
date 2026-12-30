@@ -1,7 +1,9 @@
 import { UNCATEGORIZED_CATEGORY, type CategoryPurpose, type PostType } from "../../domain";
 import { PostStatus, Prisma } from "@prisma/client";
 import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
-import { brandMentionWarning, casePublishProblems, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
+import { sanitizeContentByMode } from "@/lib/content-pipeline";
+import { publishProblems as checkPublication } from "../../domain/publish-check";
+import { brandMentionWarning, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
 import { ApiException, CASE_INDUSTRY_CODE, badRequest, conflict } from "@/lib/errors";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
@@ -55,7 +57,7 @@ async function assertIndustry(tx: Prisma.TransactionClient, data: CaseWriteData,
 }
 
 const publishCheckSelect = {
-  id: true, slug: true, title: true, type: true, industryId: true, metrics: true,
+  id: true, slug: true, title: true, excerpt: true, content: true, allowRawHtml: true, type: true, industryId: true, metrics: true,
   publishedAt: true, updatedAt: true, publishBlockedReason: true,
   industry: { select: { deletedAt: true } },
 } as const;
@@ -63,19 +65,19 @@ const publishCheckSelect = {
 /** 批次發布另讀公開內容，提醒未公開的品牌名稱。 */
 const batchPublishSelect = {
   ...publishCheckSelect,
-  excerpt: true, content: true, seoTitle: true, seoDescription: true, coverImageAlt: true, brandName: true, brandPublic: true,
+  seoTitle: true, seoDescription: true, coverImageAlt: true, brandName: true, brandPublic: true,
 } as const;
 
 /** 批次與排程的發布檢查；這兩個入口都是從未公開轉為公開，已刪除的產業視同未選。 */
 function publishProblems(post: {
-  title: string; type: PostType; industryId: string | null; metrics: unknown; industry?: { deletedAt: Date | null } | null;
+  title: string; slug: string; excerpt: string; content: string; allowRawHtml: boolean; type: PostType; industryId: string | null; metrics: unknown; industry?: { deletedAt: Date | null } | null;
 }) {
-  return casePublishProblems({
-    type: post.type,
-    title: post.title,
+  return checkPublication({
+    ...post,
+    content: sanitizeContentByMode(post.content, post.allowRawHtml),
     industryId: post.industry?.deletedAt ? null : post.industryId,
     metrics: parseStoredMetrics(post.metrics),
-  });
+  }).map(problem => problem.message);
 }
 
 /** 文章更新的純量欄位映射（不含 categories/tags 關聯——updateMany 不支援 nested relation 寫入）。 */
@@ -377,6 +379,15 @@ export const postRepositoryPrisma: PostRepository = {
       select: { type: true, slug: true, updatedAt: true, publishedAt: true },
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
     });
+  },
+  async listUsedSlugs(prefix) {
+    const slug = { startsWith: prefix };
+    const [posts, history] = await Promise.all([
+      // 含已刪除：垃圾桶內的文章仍占用代稱
+      prisma.post.findMany({ where: { slug }, select: { slug: true } }),
+      prisma.slugHistory.findMany({ where: { resourceType: "POST", slug }, select: { slug: true } }),
+    ]);
+    return [...posts, ...history].map(row => row.slug);
   },
   async listPublishedWithFormerSlugs() {
     const posts = await prisma.post.findMany({
