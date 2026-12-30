@@ -43,6 +43,7 @@ All notable changes to this project will be documented in this file.
 ### 測試與維運 (test/ci/chore)
 
 - **deps**: 新增 `@zag-js/image-cropper` 與 `@zag-js/react`，移除 `react-easy-crop`（#245）
+- **deps**: 更新 `@aws-sdk/client-s3`（#246）
 
 ## 1.14.0 — 2026-12-28 — 首頁圖片改為 1:1 與手機、iPad 版面修正
 
