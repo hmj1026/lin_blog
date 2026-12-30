@@ -5,6 +5,7 @@ import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { readBoxes } from "./helpers/layout";
+import { setPageSwitches } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
 // 兩則測試改同一份站點設定，依序執行
@@ -32,9 +33,7 @@ async function ok(response: { ok(): boolean; status(): number; json(): Promise<{
   return (await response.json()).data;
 }
 
-async function setShowAbout(page: Page, showAbout: boolean) {
-  await ok(await page.request.put("/api/site-settings", { data: { showAbout }, headers: SAME_ORIGIN }), "切換關於我");
-}
+const setShowAbout = (page: Page, showAbout: boolean) => setPageSwitches(page, { showAbout });
 
 async function putAbout(page: Page, data: object) {
   await ok(await page.request.put("/api/site-settings/about", { data, headers: SAME_ORIGIN }), "儲存關於我");

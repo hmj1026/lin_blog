@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 // jsdom 沒有捲動
 Element.prototype.scrollIntoView = () => {};
@@ -250,6 +251,77 @@ describe("首頁草稿編輯", () => {
     expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: 12 });
     expect(screen.queryByText("有未發布的變更")).toBeNull();
     expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
+  });
+
+  describe("頁面開關", () => {
+    const open = { ...structuredClone(DEFAULT_HOMEPAGE), showBlogLink: true, showAbout: true, showCases: true };
+    const about = () => screen.getByRole("checkbox", { name: "關於我：公開頁面並顯示在導覽" });
+    const blog = () => screen.getByRole("checkbox", { name: "文章總覽：顯示在導覽" });
+    const cases = () => screen.getByRole("checkbox", { name: "實戰案例：公開案例頁" });
+    const publish = () => screen.getByRole("button", { name: "發布" });
+
+    it("與區塊一起自動儲存到草稿，關閉案例頁時立即說明精選案例不顯示", async () => {
+      const send = server(saved(1));
+      const user = setup({ initial: open });
+      await user.click(blog());
+      await user.click(cases());
+      openSection("精選案例");
+      expect(screen.getByText(/案例頁已關閉/)).toBeVisible();
+
+      await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+      expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage");
+      expect(bodyOf(send, 0).content).toMatchObject({ showBlogLink: false, showAbout: true, showCases: false });
+    });
+
+    it("會關閉公開頁面時，發布前列出 404 的頁面；取消不送出", async () => {
+      const send = server(ok({ publicRevision: 4 }));
+      const user = setup({ initial: open, draft: { ...open, showAbout: false, showCases: false } });
+      await user.click(publish());
+      const dialog = screen.getByRole("dialog", { name: "發布會改變頁面是否公開" });
+      expect(dialog).toHaveTextContent("「關於我」（/about）會回應 404");
+      expect(dialog).toHaveTextContent("「實戰案例」的列表與內頁會回應 404");
+      await user.click(within(dialog).getByRole("button", { name: "取消" }));
+      expect(send).not.toHaveBeenCalled();
+
+      await user.click(publish());
+      await user.click(screen.getByRole("button", { name: "確認發布" }));
+      expect(await screen.findByText("已發布")).toBeVisible();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog", { name: "發布會改變頁面是否公開" })).toBeNull();
+      // 側欄標記與公開值由伺服器端重新產生
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("草稿會開啟原本關閉的頁面時，發布前說明會公開", async () => {
+      const user = setup({ initial: { ...open, showAbout: false }, draft: open });
+      await user.click(publish());
+      expect(screen.getByRole("dialog", { name: "發布會改變頁面是否公開" })).toHaveTextContent("「關於我」（/about）會公開");
+    });
+
+    it("其他人剛開啟頁面時，重新讀取公開的值並在取代確認中說明會關閉", async () => {
+      server(Response.json({ success: false, message: "公開內容已經更新" }, { status: 428, headers: { "x-public-revision": "9" } }));
+      const closed = { ...open, showAbout: false };
+      const props = {
+        canPublish: true, publicRevision: 3, categories: [], posts: [],
+        draft: { content: closed, revision: 5, editorName: "阿明", updatedAt: new Date() },
+      };
+      const { rerender } = render(<HomepageEditor {...props} initial={closed} />);
+      refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} initial={open} />));
+      await userEvent.click(publish());
+
+      expect(await screen.findByRole("dialog", { name: "公開內容已更新" })).toHaveTextContent("「關於我」（/about）會回應 404");
+    });
+
+    it.each([
+      ["只隱藏文章總覽", open, { ...open, showBlogLink: false }],
+      ["頁面原本就關閉", { ...open, showAbout: false }, { ...open, showAbout: false }],
+    ])("%s時不需確認", async (_name, initial, draft) => {
+      const send = server(ok({ publicRevision: 4 }));
+      const user = setup({ initial, draft });
+      await user.click(publish());
+      expect(await screen.findByText("已發布")).toBeVisible();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("尚未填完時發布被拒絕並列出欄位", async () => {

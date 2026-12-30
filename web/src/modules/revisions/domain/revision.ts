@@ -10,14 +10,14 @@ export type Snapshot = Record<string, unknown>;
  * 站點設定不含寄信開關與額度：還原舊設定不可意外恢復寄信。
  */
 export const REVISION_FIELDS = {
-  homepage: ["sections", "navItems"],
+  homepage: ["sections", "navItems", "showBlogLink", "showAbout", "showCases"],
   "site-settings": [
-    "showBlogLink", "showCases", "siteName", "authorName", "authorTitle", "authorAvatar", "brandLogo", "siteTagline", "siteDescription",
+    "siteName", "authorName", "authorTitle", "authorAvatar", "brandLogo", "siteTagline", "siteDescription",
     "contactEmail", "copyrightText", "heroBadge", "heroTitle", "heroSubtitle", "heroImage",
     "statsArticles", "statsSubscribers", "statsRating", "featuredTitle", "featuredDesc", "categoriesTitle", "categoriesDesc",
     "latestTitle", "latestDesc", "communityTitle", "communityDesc", "showNewsletter", "newsletterTitle", "newsletterDesc", "newsletterConfirmHint",
     "showContact", "contactTitle", "contactDesc", "showFacebook", "facebookUrl", "showInstagram", "instagramUrl",
-    "showThreads", "threadsUrl", "showLine", "lineUrl", "showAbout",
+    "showThreads", "threadsUrl", "showLine", "lineUrl",
   ],
   about: [
     "aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc",

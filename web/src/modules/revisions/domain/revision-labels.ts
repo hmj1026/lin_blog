@@ -4,7 +4,7 @@ import type { RevisionField } from "./revision";
 /** 變更紀錄畫面使用的欄位名稱，與各編輯表單一致。 */
 export const REVISION_FIELD_LABELS: Record<RevisionField, string> = {
   sections: "首頁區塊", navItems: "導覽項目",
-  showBlogLink: "文章總覽：顯示在導覽", showCases: "實戰案例：公開案例頁並顯示在導覽", siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",
+  showBlogLink: "文章總覽：顯示在導覽", showCases: "實戰案例：公開案例頁", siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",
   authorAvatar: "作者頭像", brandLogo: "品牌標誌", siteTagline: "站點標語", siteDescription: "站點描述",
   contactEmail: "聯絡信箱", copyrightText: "版權文字",
   heroBadge: "Hero Badge 文字", heroTitle: "Hero 主標題", heroSubtitle: "Hero 副標題", heroImage: "Hero 圖片",
