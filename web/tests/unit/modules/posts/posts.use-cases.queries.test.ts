@@ -63,16 +63,6 @@ describe("posts use cases", () => {
     expect(result).toHaveLength(1);
   });
 
-  it("count methods delegate to repo", async () => {
-    posts.countActive.mockResolvedValue(15);
-    categories.countActive.mockResolvedValue(3);
-    tags.countActive.mockResolvedValue(5);
-
-    expect(await useCases.countActivePosts()).toBe(15);
-    expect(await useCases.countActiveCategories()).toBe(3);
-    expect(await useCases.countActiveTags()).toBe(5);
-  });
-
   describe("query methods", () => {
     it("listPublishedPostsPaginated calls repo with params", async () => {
       posts.listPublishedPaginated.mockResolvedValue({ posts: [], total: 0 });

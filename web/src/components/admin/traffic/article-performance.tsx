@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminTable } from "@/components/admin/table";
-import type { SessionSummary, TrafficAnalysis } from "@/modules/traffic-reports/client";
+import { ADVICE_DAYS, type ArticleAdvice, type SessionSummary, type TrafficAnalysis } from "@/modules/traffic-reports/client";
+import type { LoadedAdvice } from "./load-advice";
 import { formatCount, formatDuration, formatPercent, NO_DATA } from "./traffic-format";
 import { readSort, SORT_LABELS, trafficHref, type SortKey, type TrafficParams } from "./traffic-params";
 
@@ -50,8 +51,16 @@ function SummaryRow({ heading, source, summary }: { heading: ReactNode; source: 
   );
 }
 
+function AdviceNote({ advice }: { advice?: ArticleAdvice }) {
+  if (advice?.status === "insufficient") return <span className="block text-xs text-base-300">資料還不夠，先不判斷</span>;
+  if (advice?.status === "suggested") return <span className="block text-xs text-brand">建議：{advice.suggestion}</span>;
+  return null;
+}
+
+type ArticlePerformanceProps = { analysis: TrafficAnalysis; advice: LoadedAdvice | null; titles: Map<string, string>; params: TrafficParams };
+
 /** 每篇公開文章的進站成效；其他頁面另列一列，加總才會等於上方的進站次數。 */
-export function ArticlePerformance({ analysis, titles, params }: { analysis: TrafficAnalysis; titles: Map<string, string>; params: TrafficParams }) {
+export function ArticlePerformance({ analysis, advice, titles, params }: ArticlePerformanceProps) {
   const { key, ascending } = readSort(params);
   // 沒有進站而算不出的比率，不論升冪或降冪都排在最後
   const articles = analysis.articles.toSorted((a, b) => {
@@ -64,6 +73,10 @@ export function ArticlePerformance({ analysis, titles, params }: { analysis: Tra
     <section aria-labelledby="traffic-articles" className="admin-card p-5">
       <h2 id="traffic-articles" className="text-lg font-semibold text-primary">文章表現</h2>
       <p className="text-sm text-base-300">只計算從該文章進站的讀者。點文章標題，看來源、搜尋字詞和分享連結</p>
+      <p className="text-sm text-base-300">
+        {advice ? `建議一律依近 ${ADVICE_DAYS} 天的全部管道判斷` : `讀不到近 ${ADVICE_DAYS} 天的資料，暫時無法判斷建議`}
+        {advice?.searchMissing ? "；目前讀不到 Search Console，未判斷搜尋點擊率" : null}
+      </p>
       <nav aria-label="文章排序" className="mt-3 flex flex-wrap items-center gap-x-4 text-sm text-base-300 lg:hidden">
         排序
         {(Object.keys(SORT_LABELS) as SortKey[]).map((field) => <SortLink key={field} field={field} params={params} className="inline-flex min-h-11 items-center" />)}
@@ -83,11 +96,12 @@ export function ArticlePerformance({ analysis, titles, params }: { analysis: Tra
           {articles.map((article) => (
             <SummaryRow
               key={article.id}
-              heading={(
+              heading={<>
                 <Link href={trafficHref(params, { post: article.id }) as never} scroll={false} className="font-semibold text-primary underline decoration-line underline-offset-4 hover:decoration-current">
                   {titles.get(article.id)}
                 </Link>
-              )}
+                <AdviceNote advice={advice?.byArticle.get(article.id)} />
+              </>}
               source={article.mainSource}
               summary={article}
             />

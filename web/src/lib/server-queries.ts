@@ -8,7 +8,7 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { isReadablePost } from "@/modules/posts/domain";
 import { analyticsUseCases } from "@/modules/analytics";
-import { trafficReportUseCases } from "@/modules/traffic-reports";
+import { adviceRules, trafficReportUseCases } from "@/modules/traffic-reports";
 import { mediaUseCases } from "@/modules/media";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { discoveryUseCases } from "@/modules/discovery";
@@ -93,9 +93,6 @@ const listPublishedPosts = cacheByOptionalObject(postsUseCases.listPublishedPost
 const listPublishedPostsByIds = cacheByObject(postsUseCases.listPublishedPostsByIds);
 const listPublishedPostsPaginated = cacheByObject(postsUseCases.listPublishedPostsPaginated);
 const listAdminPosts = cacheByObject((params: Parameters<typeof postsUseCases.listAdminPosts>[0]) => postsUseCases.listAdminPosts(params));
-const countActivePosts = cacheFn(() => postsUseCases.countActivePosts());
-const countActiveCategories = cacheFn(() => postsUseCases.countActiveCategories());
-const countActiveTags = cacheFn(() => postsUseCases.countActiveTags());
 const countPublishedUncategorized = cacheFn(() => postsUseCases.countPublishedUncategorized());
 const listPublishedForSitemap = cacheFn(() => postsUseCases.listPublishedForSitemap());
 const listPublishedWithFormerSlugs = cacheFn(() => postsUseCases.listPublishedWithFormerSlugs());
@@ -162,9 +159,6 @@ export const postsQueries = {
   listPublishedPosts,
   listPublishedPostsPaginated,
   listAdminPosts,
-  countActivePosts,
-  countActiveCategories,
-  countActiveTags,
   countPublishedUncategorized,
   listPublishedForSitemap,
   listPublishedWithFormerSlugs,
@@ -233,8 +227,6 @@ const listPostAnalyticsSummaryCached = cacheFn((key: string) => {
   });
 });
 const listPostAnalyticsSummary = (params: PostAnalyticsSummaryParams) => listPostAnalyticsSummaryCached(toCacheKey(params));
-const countViews = cacheByObject((params: { days: number }) => analyticsUseCases.countViews(params));
-const getDashboardStats = cacheByObject((params: { days: number }) => analyticsUseCases.getDashboardStats(params));
 
 type ListPostViewEventsParams = Parameters<typeof analyticsUseCases.listPostViewEvents>[0];
 
@@ -257,8 +249,6 @@ const listPostViewEventsCached = cacheFn((key: string) => {
 export const analyticsQueries = {
   getPostSummary,
   listPostAnalyticsSummary,
-  countViews,
-  getDashboardStats,
   listPostViewEvents: (params: ListPostViewEventsParams) => listPostViewEventsCached(toCacheKey(params)),
 };
 
@@ -277,7 +267,6 @@ export const mediaQueries = {
 };
 
 // --- Security-admin read queries (per-request dedupe) ---
-const countActiveUsers = cacheFn(() => securityAdminUseCases.countActiveUsers());
 const listUsers = cacheByOptionalObject((params?: { includeDeleted?: boolean }) => securityAdminUseCases.listUsers(params));
 const listActiveRoles = cacheFn(() => securityAdminUseCases.listActiveRoles());
 const listDeletedRoles = cacheFn(() => securityAdminUseCases.listDeletedRoles());
@@ -287,7 +276,6 @@ const listRolesAndPermissions = cacheFn(() => securityAdminUseCases.listRolesAnd
  * Security-admin read queries (per-request dedupe).
  */
 export const securityAdminQueries = {
-  countActiveUsers,
   listUsers,
   listActiveRoles,
   listDeletedRoles,
@@ -421,6 +409,7 @@ export const trafficReportQueries = {
   getSessions: trafficReportUseCases.getSessions,
   getSearchPages: trafficReportUseCases.getSearchPages,
   getSearchQueries: trafficReportUseCases.getSearchQueries,
+  getAdviceRules: cacheFn(() => adviceRules.get()),
 };
 
 // --- Audit read queries (per-request dedupe) ---

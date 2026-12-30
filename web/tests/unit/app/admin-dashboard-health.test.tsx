@@ -8,28 +8,23 @@ import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: {
-    countActivePosts: vi.fn(async () => 0), countActiveCategories: vi.fn(async () => 0), countActiveTags: vi.fn(async () => 0),
     listAdminPosts: vi.fn(async () => ({ data: [], pagination: { total: 0 } })),
     listPublishedPosts: vi.fn(async () => []), listPublishedPostsByIds: vi.fn(async () => []), listActiveCategories: vi.fn(async () => []),
     countPublishedUncategorized: vi.fn(async () => 2), getPostById: vi.fn(async () => null),
   },
-  securityAdminQueries: { countActiveUsers: vi.fn(async () => 0) },
-  analyticsQueries: { countViews: vi.fn(async () => 0), listPostAnalyticsSummary: vi.fn(async () => []) },
   inquiryQueries: { unreadSummary: vi.fn(async () => ({ total: 0, latest: [] })) },
   siteAppearanceQueries: { getLayout: vi.fn(async () => "EDITORIAL"), getHomepage: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn(async () => ({ showCases: true })) },
 }));
-vi.mock("@/components/admin/dashboard-charts", () => ({ DashboardCharts: () => <div>圖表</div> }));
-vi.mock("@/components/admin/dashboard-work-summary", () => ({ DashboardWorkSummary: () => <div>工作摘要</div> }));
-vi.mock("@/components/admin/dashboard-inquiries", () => ({ DashboardInquiries: () => null }));
+vi.mock("@/components/admin/traffic/dashboard-traffic", () => ({ DashboardTraffic: () => <div>流量區塊</div> }));
 
 const ADMIN = ["admin:access", "posts:write", "pages:draft", "settings:manage"];
 const signIn = (...permissions: string[]) =>
   vi.mocked(getSession).mockResolvedValue({ user: { email: "a@b.c", permissions } } as never);
-const health = () => screen.getByRole("region", { name: "首頁健康提醒" });
+const health = () => screen.getByRole("region", { name: "首頁提醒" });
 const links = () => within(health()).getAllByRole("link").map((link) => link.getAttribute("href"));
 
-describe("儀表板的首頁健康提醒", () => {
+describe("儀表板的首頁提醒", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue(DEFAULT_HOMEPAGE);
@@ -82,7 +77,7 @@ describe("儀表板的首頁健康提醒", () => {
     signIn("admin:access", "analytics:view");
     render(await AdminDashboardPage());
 
-    expect(screen.queryByRole("region", { name: "首頁健康提醒" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "首頁提醒" })).toBeNull();
     expect(siteAppearanceQueries.getHomepage).not.toHaveBeenCalled();
     expect(postsQueries.countPublishedUncategorized).not.toHaveBeenCalled();
   });
@@ -93,8 +88,8 @@ describe("儀表板的首頁健康提醒", () => {
     render(await AdminDashboardPage());
 
     expect(within(health()).getByText(/暫時無法讀取/)).toBeVisible();
-    expect(screen.getByText("工作摘要")).toBeVisible();
-    expect(screen.getByText("圖表")).toBeVisible();
+    expect(screen.getByRole("region", { name: "草稿與排程" })).toBeVisible();
+    expect(screen.getByText("流量區塊")).toBeVisible();
   });
 
   it("沒有可列的項目時說明沒有需要處理的內容", async () => {

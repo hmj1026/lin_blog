@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeArticle, analyzeTraffic, findSearchPage } from "@/modules/traffic-reports/domain/analysis";
+import { analyzeArticle, analyzeTraffic, createSearchLookup } from "@/modules/traffic-reports/domain/analysis";
 import { buildReportPeriod, type ReportDays, type SessionRow } from "@/modules/traffic-reports/domain/report";
 
 const NOW = new Date("2026-12-30T04:00:00Z");
@@ -53,7 +53,7 @@ describe("流量分析的計算", () => {
 
   it("前期只列為比較，不計入本期", () => {
     const result = analyze(MIXED);
-    expect(result.previousTotal).toBe(100);
+    expect(result.previous).toMatchObject({ sessions: 100, engagementRate: 0.06, keyEvents: 1 });
     expect(result.channels.find((item) => item.channel === "Organic Search")).toMatchObject({ sessions: 17, previous: 100 });
   });
 
@@ -100,8 +100,8 @@ describe("流量分析的計算", () => {
   it("搜尋成效以解碼後的完整網址比對", () => {
     const metrics = { clicks: 1, impressions: 2, position: 3 };
     const rows = [{ page: "https://a.test/blog/%e9%97%9c", ...metrics }, { page: "https://b.test/blog/%E9%97%9C", ...metrics }];
-    expect(findSearchPage(rows, "https://b.test/blog/%E9%97%9C")?.page).toBe(rows[1].page);
-    expect(findSearchPage(rows, "https://a.test/blog/%E9%97%9C")?.page).toBe(rows[0].page);
-    expect(findSearchPage(rows, "https://a.test/blog/x")).toBeUndefined();
+    expect(createSearchLookup(rows)("https://b.test/blog/%E9%97%9C")?.page).toBe(rows[1].page);
+    expect(createSearchLookup(rows)("https://a.test/blog/%E9%97%9C")?.page).toBe(rows[0].page);
+    expect(createSearchLookup(rows)("https://a.test/blog/x")).toBeUndefined();
   });
 });

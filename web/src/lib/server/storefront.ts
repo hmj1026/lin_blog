@@ -113,7 +113,7 @@ function withCover(post: Article, covers: HomeSection["coverOverrides"]): Articl
   return cover ? { ...post, coverImage: cover.image, coverImageAlt: cover.imageAlt } : post;
 }
 
-/** 最新文章與生活靈感區塊實際列出的文章。首頁健康提醒也以此判斷，兩邊條件一致。 */
+/** 最新文章與生活靈感區塊實際列出的文章。首頁提醒也以此判斷，兩邊條件一致。 */
 function listSectionPosts(section: HomeSection, featured: Article[] = []) {
   const { key, categoryIds } = section;
   const excludeIds = key === "latest" && section.excludeFeatured && featured.length

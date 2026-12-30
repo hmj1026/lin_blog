@@ -170,8 +170,6 @@ export function createPostAuthoringUseCases(deps: {
     /** 有公開案例的產業，供案例列表篩選。 */
     listPublicIndustries: () => deps.posts.listPublicIndustries(),
 
-    /** 計算活躍文章總數（含草稿） */
-    countActivePosts: () => deps.posts.countActive(),
     /** 公開中未分類的文章數。 */
     countPublishedUncategorized: () => deps.posts.countPublishedUncategorized(),
 

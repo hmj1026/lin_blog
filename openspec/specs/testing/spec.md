@@ -140,17 +140,6 @@ The system SHALL have unit tests for `api/posts/[id]/versions/[versionId]/route.
 - **WHEN** a restore request is made for a valid `versionId`
 - **THEN** the post's current content is overwritten with the version's content and the write is persisted via the posts use case
 
-### Requirement: Analytics Stats Route Unit Tests
-The system SHALL have unit tests for `api/analytics/stats/route.ts` covering dashboard statistics retrieval.
-
-#### Scenario: Authorized request returns aggregated stats
-- **WHEN** an authenticated request with sufficient permission is made to the stats endpoint
-- **THEN** the route returns the aggregated analytics data in the standard `ApiResponse` envelope
-
-#### Scenario: Unauthorized request is rejected
-- **WHEN** a request is made without a session or without the required permission
-- **THEN** the route returns an authorization error and does not query analytics data
-
 ### Requirement: Analytics Views Route Unit Tests
 The system SHALL have unit tests for `api/analytics/views/route.ts` covering view-tracking ingestion.
 

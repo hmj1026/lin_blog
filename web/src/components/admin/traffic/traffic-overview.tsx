@@ -8,6 +8,7 @@ import { ArticlePerformance } from "./article-performance";
 import { BarRow } from "./bar-row";
 import { ChannelBreakdown } from "./channel-breakdown";
 import { ChannelSelect } from "./channel-select";
+import { loadAdvice } from "./load-advice";
 import { ReportProblem } from "./report-problem";
 import { SessionTrend } from "./session-trend";
 import { channelLabel, deviceLabel } from "./traffic-format";
@@ -32,9 +33,11 @@ export async function SearchConsoleNotice({ params }: { params: TrafficParams })
 /** GA4 的管道、趨勢、文章與裝置；全部由同一份明細計算。 */
 export async function TrafficOverview({ params, canAudit }: { params: TrafficParams; canAudit: boolean }) {
   const days = readDays(params);
-  const [report, articles] = await Promise.all([
+  const published = postsQueries.listPublishedWithFormerSlugs();
+  const [report, articles, advice] = await Promise.all([
     trafficReportQueries.getSessions({ days }),
-    postsQueries.listPublishedWithFormerSlugs(),
+    published,
+    published.then(loadAdvice),
   ]);
   if (report.status !== "ok") {
     return <div className="admin-card p-5"><ReportProblem name="Google Analytics（GA4）" report={report}>仍可查看下方的站內瀏覽統計。</ReportProblem></div>;
@@ -56,11 +59,11 @@ export async function TrafficOverview({ params, canAudit }: { params: TrafficPar
       <SessionTrend
         trend={analysis.trend}
         total={analysis.total.sessions}
-        previousTotal={analysis.previousTotal}
+        previousTotal={analysis.previous.sessions}
         scope={params.channel ? channelLabel(params.channel) : "全部管道"}
         weekly={analysis.trend.length < days}
       />
-      <ArticlePerformance analysis={analysis} titles={new Map(articles.map(({ id, title }) => [id, title]))} params={params} />
+      <ArticlePerformance analysis={analysis} advice={advice} titles={new Map(articles.map(({ id, title }) => [id, title]))} params={params} />
       <details className="admin-card p-5">
         <summary className="cursor-pointer font-semibold text-primary">使用裝置</summary>
         <ul className="mt-4 space-y-3">
@@ -76,6 +79,7 @@ export async function TrafficOverview({ params, canAudit }: { params: TrafficPar
             article={selected}
             analysis={analyzeArticle({ rows, period, article: selected, articles, sourceName: describeGa4Source })}
             days={days}
+            advice={advice?.byArticle.get(selected.id)}
             auditHref={canAudit ? `/admin/analytics/posts/${selected.id}?days=${days}` : undefined}
           />
         </ArticleDrawer>

@@ -14,16 +14,6 @@ export type PostViewEventRecord = {
   fingerprint: string;
 };
 
-export type DashboardStats = {
-  trend: Array<{ date: string; count: number }>;
-  topPosts: Array<{ postId: string; slug: string; title: string; count: number }>;
-  devices: Array<{ type: DeviceType; count: number }>;
-  userAgents: Array<{ userAgent: string; count: number }>;
-  sources: Array<{ source: string | null; count: number }>;
-  totalViews: number;
-  previousTotalViews: number;
-};
-
 export type PostAnalyticsAggregate = {
   postId: string;
   slug: string;
@@ -60,7 +50,6 @@ export interface AnalyticsRepository {
   getPostSummary(postId: string): Promise<PostSummary | null>;
   listPostAnalyticsSummaries(params: AnalyticsPeriod): Promise<PostAnalyticsAggregate[]>;
   listSourceCounts(params: { since: Date; until: Date; postIds: string[] }): Promise<Array<{ postId: string; source: string | null; count: number }>>;
-  countViewEventsSince(params: { since: Date; until: Date }): Promise<number>;
   findRecentViewEvent(params: { postId: string; fingerprint: string; since: Date }): Promise<{ id: string } | null>;
   createViewEvent(data: {
     postId: string;
@@ -73,7 +62,6 @@ export interface AnalyticsRepository {
     deviceType: DeviceType;
     fingerprint: string;
   }): Promise<{ id: string }>;
-  getDashboardStats(params: AnalyticsPeriod & { takeTopPosts: number }): Promise<DashboardStats>;
   listPostViewEvents(params: {
     filter: ListPostViewEventsFilter;
     page: number;

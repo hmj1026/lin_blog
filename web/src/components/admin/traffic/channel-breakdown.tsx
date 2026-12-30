@@ -40,8 +40,15 @@ function SourceTable({ channel }: { channel: ChannelSummary }) {
   );
 }
 
+type ChannelBreakdownProps = {
+  channels: ChannelSummary[];
+  params: TrafficParams;
+  /** 儀表板不在原地展開，點選後開啟流量分析並套用該管道。 */
+  onDashboard?: boolean;
+};
+
 /** 各管道的本期與前期；點選後展開來源明細，並讓其他區塊只看該管道。 */
-export function ChannelBreakdown({ channels, params }: { channels: ChannelSummary[]; params: TrafficParams }) {
+export function ChannelBreakdown({ channels, params, onDashboard = false }: ChannelBreakdownProps) {
   const max = Math.max(...channels.flatMap(({ sessions, previous }) => [sessions, previous]), 0);
   const total = channels.reduce((sum, { sessions }) => sum + sessions, 0);
 
@@ -49,8 +56,8 @@ export function ChannelBreakdown({ channels, params }: { channels: ChannelSummar
     <section aria-labelledby="traffic-channels" className="admin-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="traffic-channels" className="text-lg font-semibold text-primary">流量管道</h2>
-          <p className="text-sm text-base-300">點開管道看來源明細，下方的趨勢與文章也會只看該管道</p>
+          <h2 id="traffic-channels" className="text-lg font-semibold text-primary">{onDashboard ? "讀者從哪裡來" : "流量管道"}</h2>
+          <p className="text-sm text-base-300">{onDashboard ? "點管道看來源明細" : "點開管道看來源明細，下方的趨勢與文章也會只看該管道"}</p>
         </div>
         <PeriodLegend />
       </div>
@@ -61,8 +68,8 @@ export function ChannelBreakdown({ channels, params }: { channels: ChannelSummar
             <li key={channel.channel}>
               <Link
                 href={trafficHref(params, { channel: expanded ? undefined : channel.channel }) as never}
-                scroll={false}
-                aria-expanded={expanded}
+                scroll={onDashboard}
+                aria-expanded={onDashboard ? undefined : expanded}
                 className={`block min-h-11 rounded-lg px-2 py-2.5 hover:bg-base-100 ${expanded ? "bg-base-100" : ""}`}
               >
                 <BarRow

@@ -1,6 +1,6 @@
 import { AdminTable } from "@/components/admin/table";
 import { trafficReportQueries } from "@/lib/server-queries";
-import { findSearchPage, type ReportDays } from "@/modules/traffic-reports/client";
+import { createSearchLookup, type ReportDays } from "@/modules/traffic-reports/client";
 import { ReportProblem } from "./report-problem";
 import { formatCount } from "./traffic-format";
 
@@ -8,7 +8,7 @@ import { formatCount } from "./traffic-format";
 export async function SearchTerms({ url, days }: { url: string; days: ReportDays }) {
   const pages = await trafficReportQueries.getSearchPages({ days });
   if (pages.status !== "ok") return <ReportProblem name="Search Console" report={pages} />;
-  const page = findSearchPage(pages.rows, url);
+  const page = createSearchLookup(pages.rows)(url);
   if (!page) return <p className="text-sm text-base-300">這段期間沒有搜尋曝光。最近兩三天的資料 Google 可能尚未提供。</p>;
 
   const queries = await trafficReportQueries.getSearchQueries({ days, page: page.page });

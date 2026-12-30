@@ -1,19 +1,14 @@
-import { utcDateKey } from "@/lib/format";
 import { clampInt } from "./rules";
-
-export const ANALYTICS_TIME_ZONE = "Asia/Taipei";
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const TAIPEI_OFFSET_IN_MILLISECONDS = 8 * 60 * 60 * 1000;
 
 export type AnalyticsDateRange = {
   days: number;
-  timeZone: typeof ANALYTICS_TIME_ZONE;
   since: Date;
   until: Date;
   previousSince: Date;
   previousUntil: Date;
-  dateKeys: string[];
 };
 
 /** 建立以 Asia/Taipei 日界線切分、最長 90 天的本期與同長前期範圍。 */
@@ -31,28 +26,13 @@ export function buildAnalyticsDateRange(params: { days: number; now: Date }): An
   const until = new Date(untilLocal - TAIPEI_OFFSET_IN_MILLISECONDS);
   const previousUntil = since;
   const previousSince = new Date(since.getTime() - days * DAY_IN_MILLISECONDS);
-  const dateKeys = Array.from({ length: days }, (_, index) =>
-    utcDateKey(new Date(sinceLocal + index * DAY_IN_MILLISECONDS))
-  );
-
   return {
     days,
-    timeZone: ANALYTICS_TIME_ZONE,
     since,
     until,
     previousSince,
     previousUntil,
-    dateKeys,
   };
-}
-
-/** 依指定日期序列補齊沒有事件的零值日期。 */
-export function fillDailyTrend(
-  dateKeys: string[],
-  rows: Array<{ date: string; count: number }>
-): Array<{ date: string; count: number }> {
-  const counts = new Map(rows.map((row) => [row.date, row.count]));
-  return dateKeys.map((date) => ({ date, count: counts.get(date) ?? 0 }));
 }
 
 /** 遮罩事件稽核中的網路位址，避免預設揭露完整識別資訊。 */

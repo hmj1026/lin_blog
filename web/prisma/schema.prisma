@@ -328,6 +328,8 @@ model SiteSetting {
   aboutSeoTitle       String?
   aboutSeoDescription String?
   aboutHideTitle      Boolean  @default(false)
+  // 「建議檢查的文章」的判斷門檻；null 表示使用預設，格式見 traffic-reports/domain/advice.ts
+  trafficAdviceRules  Json?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 }
