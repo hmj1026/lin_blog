@@ -125,12 +125,12 @@ describe("AdminPostForm", () => {
 
     const dialog = screen.getByRole("dialog", { name: "以一般模式儲存？" });
     expect(dialog).toHaveTextContent("一般模式將不可逆地剝除區塊結構與 inline 樣式");
-    expect(fetchMock.mock.calls.filter(([url]) => !url.startsWith("/api/posts/slug-suggestion?"))).toEqual([]);
+    expect(fetchMock.mock.calls.filter(([url]) => !(url === "/api/posts/slug-suggestion"))).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "取消" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(fetchMock.mock.calls.filter(([url]) => !url.startsWith("/api/posts/slug-suggestion?"))).toEqual([]);
+    expect(fetchMock.mock.calls.filter(([url]) => !(url === "/api/posts/slug-suggestion"))).toEqual([]);
     expect(screen.getByTestId("tiptap-editor")).toHaveValue('<div style="color:red">x</div>');
   });
 

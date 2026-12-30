@@ -19,6 +19,15 @@ describe("posts use cases", () => {
     expect("文".repeat(78).startsWith(posts.listUsedSlugs.mock.calls[0][0])).toBe(true);
   });
 
+  it("發布時新增、更新與匯入一起列出標題、代稱與內容問題", async () => {
+    const post = { title: "【待補】", slug: "a%", excerpt: "摘要", content: "<p></p>", status: "PUBLISHED" as const };
+    const error = { code: "PUBLISH_TITLE", message: expect.stringMatching(/標題.*代稱.*內容/) };
+    await expect(useCases.createPost(post)).rejects.toMatchObject(error);
+    await expect(useCases.updatePostWithVersion("1", post)).rejects.toMatchObject(error);
+    posts.getBySlug.mockResolvedValue(null);
+    expect((await useCases.importPosts({ posts: [post] })).errors[0]).toMatch(/標題.*代稱.*內容/);
+  });
+
   it("新草稿、改名與匯入新增拒絕新禁字，原代稱可沿用", async () => {
     const post = { title: "文章", slug: "a b%", excerpt: "摘要", content: "內容" };
     posts.getById.mockResolvedValue({ id: "1", slug: "a b%", status: "DRAFT", categories: [], tags: [] });

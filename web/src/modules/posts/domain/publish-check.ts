@@ -37,7 +37,7 @@ function visibleContent(html: string) {
 }
 
 /** 呼叫端須先依編輯模式清理內文。 */
-export function publishProblems(post: PublishInput, industryMessage = "案例需要選擇產業才能發布"): PublishProblem[] {
+export function publishProblems(post: PublishInput, industryMessage = "案例需要選擇產業才能發布", slugProblem = slugError(post.slug)): PublishProblem[] {
   const problems: PublishProblem[] = [];
   function checkPlaceholder(field: PublishField, label: string, value: string) {
     if (value.includes("【待補】")) problems.push({ field, message: `${label}仍含「【待補】」，請先補完內容` });
@@ -45,8 +45,7 @@ export function publishProblems(post: PublishInput, industryMessage = "案例需
 
   if (!post.title.trim()) problems.push({ field: "title", message: "請輸入標題" });
   checkPlaceholder("title", "標題", post.title);
-  const error = slugError(post.slug);
-  if (error) problems.push({ field: "slug", message: error });
+  if (slugProblem) problems.push({ field: "slug", message: slugProblem });
   checkPlaceholder("excerpt", "摘要", post.excerpt);
   const { text, hasImage } = visibleContent(post.content);
   if (!text.trim() && !hasImage) problems.push({ field: "content", message: "內容清理後沒有可顯示的文字或圖片" });

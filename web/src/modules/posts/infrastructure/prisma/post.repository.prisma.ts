@@ -1,6 +1,7 @@
 import { UNCATEGORIZED_CATEGORY, type CategoryPurpose, type PostType } from "../../domain";
 import { PostStatus, Prisma } from "@prisma/client";
 import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
+import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { publishProblems as checkPublication } from "../../domain/publish-check";
 import { brandMentionWarning, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
 import { ApiException, CASE_INDUSTRY_CODE, badRequest, conflict } from "@/lib/errors";
@@ -56,7 +57,7 @@ async function assertIndustry(tx: Prisma.TransactionClient, data: CaseWriteData,
 }
 
 const publishCheckSelect = {
-  id: true, slug: true, title: true, excerpt: true, content: true, type: true, industryId: true, metrics: true,
+  id: true, slug: true, title: true, excerpt: true, content: true, allowRawHtml: true, type: true, industryId: true, metrics: true,
   publishedAt: true, updatedAt: true, publishBlockedReason: true,
   industry: { select: { deletedAt: true } },
 } as const;
@@ -69,10 +70,11 @@ const batchPublishSelect = {
 
 /** 批次與排程的發布檢查；這兩個入口都是從未公開轉為公開，已刪除的產業視同未選。 */
 function publishProblems(post: {
-  title: string; slug: string; excerpt: string; content: string; type: PostType; industryId: string | null; metrics: unknown; industry?: { deletedAt: Date | null } | null;
+  title: string; slug: string; excerpt: string; content: string; allowRawHtml: boolean; type: PostType; industryId: string | null; metrics: unknown; industry?: { deletedAt: Date | null } | null;
 }) {
   return checkPublication({
     ...post,
+    content: sanitizeContentByMode(post.content, post.allowRawHtml),
     industryId: post.industry?.deletedAt ? null : post.industryId,
     metrics: parseStoredMetrics(post.metrics),
   }).map(problem => problem.message);

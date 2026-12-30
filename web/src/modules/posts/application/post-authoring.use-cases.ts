@@ -35,16 +35,17 @@ function keepActive(saved: Array<{ id: string; name: string }>, active: Array<{ 
   };
 }
 
-function assertNewSlug(slug: string, current?: string) {
-  if (current !== undefined && normalizeSlug(current) === normalizeSlug(slug)) return;
-  const message = newSlugError(slug);
-  if (message) throw new ApiException(message, 400, PUBLISH_PROBLEM_CODES.slug);
-}
-
-/** 發布與排程前的檢查；草稿不檢查。 */
-function assertPublishable(status: PostStatus, post: Parameters<typeof publishProblems>[0], industryMessage?: string) {
-  if (status === "DRAFT") return;
-  const problems = publishProblems(post, industryMessage);
+/** 草稿只檢查新代稱，發布與排程則按欄位順序列出所有問題。 */
+function assertPublishable(
+  status: PostStatus, post: Parameters<typeof publishProblems>[0], currentSlug?: string, industryMessage?: string,
+) {
+  const unchanged = currentSlug !== undefined && normalizeSlug(currentSlug) === normalizeSlug(post.slug);
+  const slugProblem = unchanged ? undefined : newSlugError(post.slug);
+  if (status === "DRAFT") {
+    if (slugProblem) throw new ApiException(slugProblem, 400, PUBLISH_PROBLEM_CODES.slug);
+    return;
+  }
+  const problems = publishProblems(post, industryMessage, slugProblem);
   if (!problems.length) return;
   throw new ApiException(problems.map(p => p.message).join("；"), 400, PUBLISH_PROBLEM_CODES[problems[0].field]);
 }
@@ -105,7 +106,7 @@ function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: A
     title: next.title, slug: next.slug, excerpt: next.excerpt, content: next.content,
     industryId: deleted ? null : industryId,
     metrics: next.metrics ?? current.caseData?.metrics ?? [],
-  }, industryMessage);
+  }, current.slug, industryMessage);
 }
 
 /** 寫入端需要的案例欄位；省略者維持 undefined。 */
@@ -224,7 +225,6 @@ export function createPostAuthoringUseCases(deps: {
      */
     createPost: async (payload: z.infer<typeof postSchema>) => {
       const data = postSchema.parse(payload);
-      assertNewSlug(data.slug);
       const status = data.status ?? "DRAFT";
       const fields = authoredFields(data, status);
       assertPublishable(status, {
@@ -250,7 +250,6 @@ export function createPostAuthoringUseCases(deps: {
       const current = await deps.posts.getById(id);
       if (!current) return { ok: false as const, reason: "not-found" as const };
 
-      assertNewSlug(data.slug, current.slug);
       // 樂觀鎖 token：優先採用前端載入時的 updatedAt（偵測「你看到後他人已改」），
       // 未提供時退回目前資料庫值（僅保證原子性）。
       const expectedUpdatedAt = data.expectedUpdatedAt ?? current.updatedAt;
@@ -420,7 +419,6 @@ export function createPostAuthoringUseCases(deps: {
           const current = overwriting ? await deps.posts.getById(existing.id) : null;
           if (overwriting && !current) throw conflict("文章在匯入期間被更新，請重新匯入");
 
-          assertNewSlug(p.slug, current?.slug);
           let industryId: string | null | undefined;
           if (p.industry) {
             // 沿用該篇目前的產業時不重新查詢：已刪除的產業仍保留關聯

@@ -230,7 +230,7 @@ describe("AdminPostForm", () => {
 
     it("版面拆分後仍送出標題、摘要、分類、標籤及搜尋設定", async () => {
       fetchMock.mockImplementation(async (url: string) => Response.json({
-        success: true, data: url.startsWith("/api/posts/slug-suggestion?") ? { slug: "split-title" } : {},
+        success: true, data: (url === "/api/posts/slug-suggestion") ? { slug: "split-title" } : {},
       }));
 
       render(

@@ -135,18 +135,29 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
   }
 
   const [savedSlug, setSavedSlug] = useState(mode === "edit" ? initial.slug : null);
-  const slugValidationError = savedSlug !== null && normalizeSlug(slug) === normalizeSlug(savedSlug)
-    ? slugError(slug) : newSlugError(slug);
+  const validateSlug = (value: string) => savedSlug !== null && normalizeSlug(value) === normalizeSlug(savedSlug)
+    ? slugError(value) : newSlugError(value);
+  const slugValidationError = validateSlug(slug);
   const manualSlug = useRef(Boolean(initial.slug));
-  const suggestion = useRef<AbortController | null>(null);
+  const latestTitleSlug = useRef({ title, slug });
+  const suggestion = useRef<{ abort: () => void; run: () => Promise<void> } | null>(null);
+  const waitingForSlug = useRef(false);
   const [slugAdjusted, setSlugAdjusted] = useState(false);
-  useEffect(() => () => suggestion.current?.abort(), []);
+  useEffect(() => () => {
+    waitingForSlug.current = false;
+    suggestion.current?.abort();
+  }, []);
+
+  function setTitleSlug(next: Partial<{ title: string; slug: string }>) {
+    latestTitleSlug.current = { ...latestTitleSlug.current, ...next };
+    update(next);
+  }
 
   function handleSlugChange(next: string) {
     suggestion.current?.abort();
     manualSlug.current = Boolean(next);
     setSlugAdjusted(false);
-    update({ slug: next });
+    setTitleSlug({ slug: next });
     clearFieldError("slug");
   }
 
@@ -154,35 +165,56 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     suggestion.current?.abort();
     clearFieldError("title");
     if (mode !== "create" || savedSlug !== null || initial.title || manualSlug.current) {
-      update({ title: next });
+      setTitleSlug({ title: next });
       return;
     }
     const base = slugFromTitle(next);
-    update({ title: next, slug: base });
+    setTitleSlug({ title: next, slug: base });
     clearFieldError("slug");
     setSlugAdjusted(false);
     if (!base) return;
 
     const controller = new AbortController();
-    suggestion.current = controller;
     const { signal } = controller;
-    const timer = window.setTimeout(async () => {
+    async function query() {
       try {
-        const query = new URLSearchParams({ title: next });
-        const response = await fetch(`/api/posts/slug-suggestion?${query}`, { signal });
+        const response = await fetch("/api/posts/slug-suggestion", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: next }), signal,
+        });
         const json = await parseJson<{ slug: string }>(response);
         if (signal.aborted) return;
         if (!isApiSuccess(response, json) || !json.data?.slug) {
           logger.warn("posts.slug_suggestion_failed");
           return;
         }
-        update({ slug: json.data.slug });
+        setTitleSlug({ slug: json.data.slug });
         setSlugAdjusted(json.data.slug !== base);
       } catch {
         if (!signal.aborted) logger.warn("posts.slug_suggestion_failed");
       }
-    }, 400);
-    signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
+    }
+
+    // 計時器與手動儲存共用同一個請求。改字時立即釋放等待者，不必等舊回應。
+    let request: Promise<void> | undefined;
+    let release!: () => void;
+    const cancelled = new Promise<void>(resolve => { release = resolve; });
+    function run() {
+      window.clearTimeout(timer);
+      return request ??= Promise.race([query(), cancelled]).finally(() => {
+        if (!signal.aborted) suggestion.current = null;
+      });
+    }
+    const timer = window.setTimeout(run, 400);
+    suggestion.current = {
+      run,
+      abort() {
+        suggestion.current = null;
+        window.clearTimeout(timer);
+        controller.abort();
+        release();
+      },
+    };
   }
 
   function handleTypeChange(next: PostType) {
@@ -190,10 +222,10 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     else update({ type: next });
   }
 
-  function validatePublication() {
+  function validatePublication(candidate = values) {
     // 避免把 sanitize-html 打包進瀏覽器，前端先檢查目前內容，最終以伺服器清理後的結果為準。
-    const problems: FieldError[] = publishProblems(values);
-    const invalid = validateBeforeSubmit(values, slugValidationError);
+    const problems: FieldError[] = publishProblems(candidate, undefined, validateSlug(candidate.slug));
+    const invalid = validateBeforeSubmit(candidate, validateSlug(candidate.slug));
     if (invalid && !problems.some(problem => problem.field === invalid.field)) problems.push(invalid);
     setFieldError(problems[0] ?? null);
     setValidationSummary(problems.length ? `發布前請修正：${problems.map(p => p.message).join("；")}` : null);
@@ -215,13 +247,26 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
   }
 
   async function performSave(kind: "manual" | "auto"): Promise<boolean> {
-    if (inFlight.current) return false;
+    if (inFlight.current || waitingForSlug.current) return false;
+    let candidate = values;
+    if (kind === "manual" && suggestion.current) {
+      waitingForSlug.current = true;
+      setSaving(true);
+      try {
+        while (suggestion.current) await suggestion.current.run();
+        if (!waitingForSlug.current) return false;
+        candidate = { ...values, ...latestTitleSlug.current };
+      } finally {
+        waitingForSlug.current = false;
+        setSaving(false);
+      }
+    }
     setMessage(null);
     setErrorMessage(null);
     if (kind === "manual" && status !== "DRAFT") {
-      if (validatePublication()) return false;
+      if (validatePublication(candidate)) return false;
     } else {
-      const invalid = validateBeforeSubmit(values, slugValidationError);
+      const invalid = validateBeforeSubmit(candidate, validateSlug(candidate.slug));
       if (kind === "manual") {
         setFieldError(invalid);
         setValidationSummary(null);
@@ -232,7 +277,6 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       }
     }
 
-    suggestion.current?.abort();
     if (showRichHtmlWarning) {
       // 背景儲存不能彈出確認框，也不能默默剝除格式。
       if (kind === "auto") {
@@ -243,12 +287,12 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       if (!(await stripConfirmation.ask())) return false;
     }
     if (kind === "manual" && type === "CASE" && status !== "DRAFT" && !brandPublic) {
-      const places = findBrandNameMentions(brandName, values);
+      const places = findBrandNameMentions(brandName, candidate);
       if (places.length && !(await brandWarning.ask(places))) return false;
     }
 
     // 使用者選了發布但尚未手動送出時，自動儲存仍只寫入草稿。
-    const submitted = kind === "auto" ? { ...values, status: saved.status } : values;
+    const submitted = kind === "auto" ? { ...candidate, status: saved.status } : candidate;
     const controller = new AbortController();
     inFlight.current = controller;
     setSaving(true);
@@ -280,7 +324,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       suggestion.current?.abort();
       setSavedSlug(payload.slug);
       if (json.data?.updatedAt) expectedUpdatedAtRef.current = json.data.updatedAt;
-      setSaved({ snapshot: submitted.status === status ? snapshot : JSON.stringify(submitted), status: submitted.status });
+      setSaved({ snapshot: JSON.stringify(submitted), status: submitted.status });
       persistedCaseRef.current = {
         metrics: payload.metrics ?? persistedCaseRef.current.metrics, brandName: payload.brandName, brandPublic: payload.brandPublic,
       };

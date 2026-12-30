@@ -1,12 +1,13 @@
 import { jsonError, jsonOk } from "@/lib/api-utils";
+import { readJsonObject } from "@/lib/server/read-json";
 import { guardedRoute } from "@/lib/server/guarded-route";
 import { postsUseCases } from "@/modules/posts";
 
-export async function GET(request: Request) {
+// 公開快取不受影響：僅查詢代稱，不寫入資料。
+export async function POST(request: Request) {
   return guardedRoute(request, "posts:write", "admin.posts.slug_suggestion_failed", async () => {
-    const title = new URL(request.url).searchParams.get("title");
-    if (!title?.trim()) return jsonError("請輸入標題");
-    if (Array.from(title).length > 300) return jsonError("標題最多 300 字");
+    const { title } = await readJsonObject(request);
+    if (typeof title !== "string" || !title.trim()) return jsonError("請輸入標題");
     return jsonOk({ slug: await postsUseCases.suggestSlug(title) });
   });
 }

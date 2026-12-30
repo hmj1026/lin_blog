@@ -39,11 +39,14 @@ const TEXT_FIELDS = [
 /** 公開前的確認；`index` 為 null 代表品牌名稱。 */
 type Pending = { index: number | null };
 
-const isIncomplete = (metric: CaseMetric) => [metric.name, metric.value, metric.period, metric.basis].some((value) => !value.trim());
+const firstMissing = (metric: CaseMetric) =>
+  TEXT_FIELDS.find(({ key }) => key !== "sourceNote" && !metric[key].trim())?.key;
 
 /** 產業、品牌名稱、成果指標與卡片預覽；只在類型為實戰案例時顯示。 */
 export function CaseFields(props: Props) {
   const { industries, industryId, metrics, onMetricsChange, brandName, brandPublic, industryError, unreadableMetrics } = props;
+  const invalidIndex = metrics.findIndex(metric => metric.public && firstMissing(metric));
+  const invalidKey = invalidIndex < 0 ? undefined : firstMissing(metrics[invalidIndex]);
   const [discarding, setDiscarding] = useState(false);
   // hydration 前的輸入不會進到狀態
   const hydrated = useHydrated();
@@ -103,7 +106,7 @@ export function CaseFields(props: Props) {
             {TEXT_FIELDS.map(({ key, label }) => (
               <label key={key} className="grid gap-1 text-sm font-semibold text-primary">
                 {label}
-                <input id={!unreadableMetrics && index === 0 && key === "name" ? "post-metrics" : undefined} className="w-full admin-input font-normal" maxLength={CASE_METRIC_LIMITS[key]} value={metric[key]}
+                <input id={!unreadableMetrics && index === invalidIndex && key === invalidKey ? "post-metrics" : undefined} className="w-full admin-input font-normal" maxLength={CASE_METRIC_LIMITS[key]} value={metric[key]}
                   onChange={(event) => patch(index, { [key]: event.target.value })} />
               </label>
             ))}
@@ -112,7 +115,7 @@ export function CaseFields(props: Props) {
                 onChange={(event) => (event.target.checked ? setPending({ index }) : patch(index, { public: false }))} />
               公開這筆指標
             </label>
-            {metric.public && isIncomplete(metric)
+            {metric.public && firstMissing(metric)
               ? <p role="alert" className="text-sm text-danger">公開前請填寫名稱、數值、統計期間與口徑</p>
               : null}
             <div className="flex flex-wrap gap-2">
@@ -137,7 +140,7 @@ export function CaseFields(props: Props) {
           {metrics.map((metric, index) => (
             <li key={index} className="break-words">
               <span>{metric.name}</span><span className="ml-1 font-semibold">{metric.value}</span>
-              {metric.public && !isIncomplete(metric) ? null : <span className="text-base-300">（不公開）</span>}
+              {metric.public && !firstMissing(metric) ? null : <span className="text-base-300">（不公開）</span>}
             </li>
           ))}
         </ul>

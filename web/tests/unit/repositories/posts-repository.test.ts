@@ -221,6 +221,18 @@ describe("postRepositoryPrisma", () => {
       }));
     });
 
+    it("批次與定時發布都拒絕清理後空白的舊草稿", async () => {
+      const post = { id: "p1", slug: "demo", title: "文章", type: "ARTICLE", excerpt: "摘要", allowRawHtml: true, content: "<iframe>文字</iframe>", updatedAt: new Date() };
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce(post);
+      const result = await postRepositoryPrisma.batchAction({ action: "publish", postIds: ["p1"] });
+      expect(result.results).toMatchObject([{ error: "blocked", reason: expect.stringContaining("內容") }]);
+      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([post]);
+      await postRepositoryPrisma.publishDueScheduled(new Date());
+      expect(prisma.post.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: { updatedAt: post.updatedAt, publishBlockedReason: expect.stringContaining("內容") },
+      }));
+    });
+
     it("批次發布只更新檢查過的那一版", async () => {
       const updatedAt = new Date("2026-01-01T00:00:00Z");
       (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", slug: "demo", excerpt: "摘要", content: "內文", metrics: [], updatedAt });

@@ -70,21 +70,51 @@ describe("usePostAuthoringSession", () => {
     expect(result.current.authoring.slug).toBe("c");
   });
 
-  it("送出後即使建議先於儲存完成也不改寫代稱", async () => {
+  it.each([0, 400])("輸入後 %i 毫秒儲存，等待同一筆建議並防止重複送出", async delay => {
     const { result } = renderHook(() => usePostAuthoringSession({
       mode: "create", initial: { ...initial, title: "", slug: "" },
     }));
     let finish!: (response: Response) => void;
-    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { finish = done; }))
-      .mockResolvedValueOnce(ok({ slug: "a-2" }));
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { finish = done; })).mockResolvedValueOnce(ok());
+    act(() => result.current.authoring.onTitleChange("私人標題"));
+    await tick(delay);
+    expect(fetchMock).toHaveBeenCalledTimes(delay ? 1 : 0);
+    let saving!: Promise<boolean>;
+    act(() => { saving = result.current.save(); });
+    expect(result.current.saving).toBe(true);
+    expect(await result.current.save()).toBe(false);
+    await tick(500);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/posts/slug-suggestion");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    expect(payload(0)).toEqual({ title: "私人標題" });
+    await act(async () => { finish(ok({ slug: "私人標題-2" })); expect(await saving).toBe(true); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(payload(1).slug).toBe("私人標題-2");
+    expect(result.current.authoring.slug).toBe("私人標題-2");
+    expect(result.current.dirty).toBe(false);
+    act(() => result.current.authoring.onTitleChange("B"));
+    expect(result.current.authoring.slug).toBe("私人標題-2");
+  });
+
+  it.each([true, false])("等待儲存時改標題，採用最新代稱（手填 %s）", async manual => {
+    const { result } = renderHook(() => usePostAuthoringSession({
+      mode: "create", initial: { ...initial, title: "", slug: "" },
+    }));
+    let finish!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { finish = done; }));
+    if (!manual) fetchMock.mockResolvedValueOnce(ok({ slug: "b-2" }));
+    fetchMock.mockResolvedValueOnce(ok());
     act(() => result.current.authoring.onTitleChange("A"));
     let saving!: Promise<boolean>;
     act(() => { saving = result.current.save(); });
-    await tick(400);
-    await act(async () => { finish(ok()); await saving; });
-    expect(result.current.authoring.slug).toBe("a");
-    act(() => result.current.authoring.onTitleChange("B"));
-    expect(result.current.authoring.slug).toBe("a");
+    act(() => {
+      result.current.authoring.onTitleChange("B");
+      if (manual) result.current.authoring.onSlugChange("custom");
+    });
+    await act(async () => { finish(ok({ slug: "a-2" })); await saving; });
+    expect(fetchMock).toHaveBeenCalledTimes(manual ? 2 : 3);
+    expect(payload(manual ? 1 : 2)).toMatchObject({ title: "B", slug: manual ? "custom" : "b-2" });
   });
 
   it("查詢失敗只記錄警告，保留本地代稱", async () => {

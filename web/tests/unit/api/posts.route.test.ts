@@ -36,28 +36,30 @@ describe("API: /api/posts", () => {
   });
 
   describe("代稱建議", () => {
-    async function query(search: string) {
-      const { GET } = await import("@/app/api/posts/slug-suggestion/route");
-      return GET(new Request("http://localhost/api/posts/slug-suggestion" + search));
+    async function query(title: unknown) {
+      const { POST } = await import("@/app/api/posts/slug-suggestion/route");
+      return POST(new Request("http://localhost/api/posts/slug-suggestion", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }),
+      }));
     }
 
     it("未授權不能查詢", async () => {
       vi.mocked(requirePermission).mockResolvedValueOnce(NextResponse.json({ success: false as const, message: "禁止存取" }, { status: 403 }));
-      expect((await query("?title=A")).status).toBe(403);
+      expect((await query("A")).status).toBe(403);
       expect(requirePermission).toHaveBeenCalledWith("posts:write");
       expect(postsUseCases.suggestSlug).not.toHaveBeenCalled();
     });
 
-    it.each(["", "?title=%20", "?title=" + "a".repeat(301)])("拒絕缺漏、空白或過長的標題（第 %# 筆）", async search => {
+    it.each([undefined, " ", 123, null])("拒絕缺漏、空白或型別不符的標題（第 %# 筆）", async search => {
       vi.mocked(requirePermission).mockResolvedValueOnce(null);
       expect((await query(search)).status).toBe(400);
     });
 
-    it("回傳建議代稱", async () => {
+    it.each(["A", "長".repeat(301)])("回傳建議代稱（第 %# 筆）", async title => {
       vi.mocked(requirePermission).mockResolvedValueOnce(null);
       vi.mocked(postsUseCases.suggestSlug).mockResolvedValueOnce("a-2");
-      expect(await (await query("?title=A")).json()).toMatchObject({ data: { slug: "a-2" } });
-      expect(postsUseCases.suggestSlug).toHaveBeenCalledWith("A");
+      expect(await (await query(title)).json()).toMatchObject({ data: { slug: "a-2" } });
+      expect(postsUseCases.suggestSlug).toHaveBeenCalledWith(title);
     });
   });
 

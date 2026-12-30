@@ -197,10 +197,13 @@ describe("案例編輯欄位", () => {
     expect(sent()).toMatchObject(expected);
   });
 
-  it("發布時公開指標不完整，焦點移到第一筆名稱", async () => {
-    show({ status: "PUBLISHED", metrics: [{ ...metric, public: true }] });
+  it("發布時公開指標不完整，焦點移到第二筆缺少的統計期間", async () => {
+    show({ status: "PUBLISHED", metrics: [
+      { ...metric, public: true, period: "上半年", basis: "平台" },
+      { ...metric, public: true, basis: "平台" },
+    ] });
     await save();
-    expect(screen.getByDisplayValue("觸及")).toHaveFocus();
+    expect(screen.getAllByLabelText("統計期間")[1]).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
