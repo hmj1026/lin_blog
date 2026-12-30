@@ -124,7 +124,7 @@ describe("首頁健康提醒與前台公開規則（資料庫）", () => {
     expect((await front()).cases).toBe(false);
 
     await db.post.update({ where: { id: shown.id }, data: { status: "PUBLISHED" } });
-    await siteSettingsUseCases.updateDefault({ showCases: false });
+    await siteAppearanceUseCases.updateHomepage({ ...await siteAppearanceUseCases.getHomepage(), showCases: false });
     expect(await notices()).toMatchObject({ case: 0 });
     expect((await front()).cases).toBe(false);
   });

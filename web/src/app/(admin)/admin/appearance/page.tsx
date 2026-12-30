@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LayoutSwitcher } from "@/components/admin/layout-switcher";
 import { ClassicCopyForm, type ClassicCopyValues } from "@/components/admin/classic-copy-form";
-import { NavigationSwitchesForm } from "@/components/admin/navigation-switches-form";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
@@ -12,7 +11,7 @@ import { describeFeaturedCaseProblem, hideUnreadableTitles } from "@/lib/server/
 import { isReadablePost } from "@/modules/posts";
 import { isEligibleFeaturedCase } from "@/modules/site-appearance";
 import { PAGE_DRAFT_PERMISSIONS, PAGE_PUBLISH_PERMISSION } from "@/modules/page-drafts/client";
-import { SITE_LAYOUT_REGISTRY, type Homepage } from "@/modules/site-appearance/client";
+import { publicPageSwitches, SITE_LAYOUT_REGISTRY, type Homepage } from "@/modules/site-appearance/client";
 
 /** 只把經典版文案需要的欄位交給瀏覽器。 */
 function pickClassicCopy(settings: ClassicCopyValues): ClassicCopyValues {
@@ -52,19 +51,20 @@ export default async function AdminAppearancePage() {
   const [publicCases, problem, settings] = await Promise.all([
     postsQueries.listPublishedPosts({ type: "CASE" }),
     describeFeaturedCaseProblem(caseId),
-    // 經典版文案與導覽開關只給可發布的人；需要完整的預設值
+    // 經典版文案只給可發布的人；需要完整的預設值
     canPublish ? siteSettingsQueries.getOrCreateDefault() : siteSettingsQueries.getDefault(),
   ]);
 
+  // 舊草稿沒有頁面開關，沿用公開的值
+  const switches = publicPageSwitches(settings);
   const shared = (
-    <HomepageEditor key="shared" initial={homepage}
-      draft={draft && { content, revision: draft.revision, editorName: draft.editorName, updatedAt: draft.updatedAt }}
+    <HomepageEditor key="shared" initial={{ ...homepage, ...switches }}
+      draft={draft && { content: { ...switches, ...content }, revision: draft.revision, editorName: draft.editorName, updatedAt: draft.updatedAt }}
       publicRevision={publicRevision} canPublish={canPublish} previewLayout={layout}
       categories={categories.map(({ id, name, purpose, deletedAt }) => ({ id, name, purpose, active: !deletedAt }))}
       posts={posts}
       cases={publicCases.filter((post) => isEligibleFeaturedCase(post, isReadablePost)).map(({ id, title }) => ({ id, title }))}
-      caseProblem={problem ? { id: caseId, reason: problem } : null}
-      casesClosed={settings?.showCases === false} />
+      caseProblem={problem ? { id: caseId, reason: problem } : null} />
   );
   const usesHomepage = SITE_LAYOUT_REGISTRY[layout].usesHomepage;
   const classic = canPublish && settings
@@ -75,10 +75,6 @@ export default async function AdminAppearancePage() {
     <div className="space-y-6">
       <AdminPageHeader title="外觀與首頁" />
       {canPublish && <LayoutSwitcher activeLayout={layout} />}
-      {canPublish && settings && (
-        <NavigationSwitchesForm
-          initialSettings={{ showBlogLink: settings.showBlogLink, showAbout: settings.showAbout, showCases: settings.showCases }} />
-      )}
       {/* 目前版型用到的內容排在前面；以 key 保留切換版型時兩邊尚未儲存的輸入 */}
       {usesHomepage ? [shared, classic] : [classic, shared]}
     </div>

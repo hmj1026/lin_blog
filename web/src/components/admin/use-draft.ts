@@ -40,11 +40,13 @@ async function request<T>(url: string, fallback: string, method: string, body?: 
  *
  * content 為目前畫面要儲存的內容；第一次 render 的值視為已儲存。
  */
-export function useDraft({ page, content, draft, publicRevision }: {
+export function useDraft({ page, content, draft, publicRevision, onPublicChanged }: {
   page: DraftPage;
   content: object;
   draft: DraftMeta | null;
   publicRevision: number;
+  /** 自己發布成功，或發布時得知公開內容已被其他人更新。 */
+  onPublicChanged?: () => void;
 }) {
   const url = `/api/page-drafts/${page}`;
   const json = JSON.stringify(content);
@@ -150,7 +152,11 @@ export function useDraft({ page, content, draft, publicRevision }: {
         setSaved((value) => ({ json: value.json, revision: 0, editorName: null, updatedAt: null }));
         setPublished(true);
         setVersion((value) => value + 1);
-      } else if (result.status === 428) setOverwrite({ message: result.message, publicRevision: result.publicRevision! });
+        onPublicChanged?.();
+      } else if (result.status === 428) {
+        setOverwrite({ message: result.message, publicRevision: result.publicRevision! });
+        onPublicChanged?.();
+      }
       else if (result.status === 412) setConflict(result.message);
       else setActionError(result.message);
     }),

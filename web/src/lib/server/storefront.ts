@@ -9,7 +9,7 @@ import { isReadablePost } from "@/modules/posts";
 import { UNCATEGORIZED_CATEGORY, type PublicCaseInfo } from "@/modules/posts/client";
 import { describeFeaturedCaseIneligibility, isEligibleFeaturedCase } from "@/modules/site-appearance";
 import {
-  HOME_SECTION_LABELS, NAV_ITEM_PATHS, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey,
+  HOME_SECTION_LABELS, NAV_ITEM_PATHS, pickPageSwitches, publicPageSwitches, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
 } from "@/modules/site-appearance/client";
 
 /**
@@ -24,21 +24,29 @@ export const getActiveLayout = cache(async () => {
     : { layout: await siteAppearanceQueries.getLayout(), previewing: false };
 });
 
-/** 導覽可以指向的頁面。`blog` 為 false 只表示不列入導覽，文章總覽本身永遠可以開啟。 */
-export const getPublishedPages = cache(async (): Promise<Record<NavItemKey, boolean>> => {
+/** 目前要套用的頁面開關；草稿預覽以草稿的值取代公開的值。 */
+async function readPageSwitches(homepage?: Homepage): Promise<PageSwitches> {
+  return { ...publicPageSwitches(await siteSettingsQueries.getDefault()), ...pickPageSwitches(homepage) };
+}
+
+/** 頁面開關以外，決定頁面能否開啟的狀態。 */
+const readPageStates = cache(async () => {
   const [settings, cases, collaboration] = await Promise.all([
     siteSettingsQueries.getDefault(),
     postsQueries.listPublishedPostsPaginated({ page: 1, pageSize: 1, type: "CASE" }),
     sitePagesQueries.getCollaboration(),
   ]);
-  return {
-    blog: settings?.showBlogLink ?? true,
-    about: settings?.showAbout ?? false,
-    cases: (settings?.showCases ?? true) && cases.pagination.total > 0,
-    collaboration: collaboration.published,
-    contact: settings?.showContact ?? false,
-  };
+  return { hasCases: cases.pagination.total > 0, collaboration: collaboration.published, contact: settings?.showContact ?? false };
 });
+
+/**
+ * 導覽可以指向的頁面。`blog` 為 false 只表示不列入導覽，文章總覽本身永遠可以開啟。
+ * homepage 只由草稿預覽傳入。
+ */
+export async function getPublishedPages(homepage?: Homepage): Promise<Record<NavItemKey, boolean>> {
+  const [{ hasCases, collaboration, contact }, switches] = await Promise.all([readPageStates(), readPageSwitches(homepage)]);
+  return { blog: switches.showBlogLink, about: switches.showAbout, cases: switches.showCases && hasCases, collaboration, contact };
+}
 
 /** 連結是否指向尚未發布、會回應 404 的內建頁面。 */
 export function isUnpublishedPage(href: string, pages: Record<NavItemKey, boolean>) {
@@ -53,7 +61,7 @@ export async function getHeaderNavigation(homepage?: Homepage) {
   const [settings, { navItems }, pages] = await Promise.all([
     siteSettingsQueries.getDefault(),
     homepage ?? siteAppearanceQueries.getHomepage(),
-    getPublishedPages(),
+    getPublishedPages(homepage),
   ]);
   const visible = navItems.filter(({ key, enabled }) => pages[key] && (enabled || key === "blog" || key === "about"));
 
@@ -160,14 +168,14 @@ function hasContent({ key, posts, topics, eyebrow, title, description, image, fe
  * 只有草稿預覽會傳入 homepage；公開頁一律讀取公開內容。
  */
 export async function getEditorialHome(homepage?: Homepage) {
-  const [{ sections }, settings, pages] = await Promise.all([
+  const [{ sections }, settings, pages, { showCases }] = await Promise.all([
     homepage ?? siteAppearanceQueries.getHomepage(),
     siteSettingsQueries.getDefault(),
-    getPublishedPages(),
+    getPublishedPages(homepage),
+    readPageSwitches(homepage),
   ]);
   const enabled = sections.filter((section) => section.enabled);
   const featured = await loadFeatured(enabled);
-  const showCases = settings?.showCases ?? true;
   const loaded = await Promise.all(enabled.map((section) => loadSection(section, pages, featured, showCases)));
   return { siteName: siteDisplayName(settings?.siteName), sections: loaded.filter(hasContent) };
 }
@@ -190,7 +198,7 @@ export type HomepageHealth = {
   notices: HomepageNotice[];
 };
 
-type Can = { appearance: boolean; posts: boolean; settings: boolean };
+type Can = { appearance: boolean; posts: boolean };
 
 /** 關閉的區塊是刻意不顯示，不算缺少內容。 */
 const shown = (sections: HomeSection[], key: HomeSection["key"]) => sections.find((section) => section.key === key && section.enabled);
@@ -222,10 +230,10 @@ async function checkUncategorized(can: Can): Promise<HomepageNotice | null> {
   };
 }
 
-/** 案例頁關閉要改導覽開關，其他原因在首頁設定改選案例。 */
+/** 案例頁關閉要改首頁設定的導覽開關，其他原因在首頁設定改選案例。 */
 async function checkCase(sections: HomeSection[], showCases: boolean, can: Can): Promise<HomepageNotice | null> {
   const section = shown(sections, "cases");
-  if (!section || !(showCases ? can.appearance : can.settings)) return null;
+  if (!can.appearance || !section) return null;
   if (await readFeaturedCase(section.caseId, showCases)) return null;
   const notice = { key: "case", count: 0 } as const;
   if (!showCases) {
@@ -243,20 +251,19 @@ export async function getHomepageHealth(permissions: string[]): Promise<Homepage
   const can: Can = {
     appearance: permissions.includes("settings:manage") || permissions.includes("pages:draft"),
     posts: permissions.includes("posts:write"),
-    settings: permissions.includes("settings:manage"),
   };
   if (!can.appearance && !can.posts) return null;
 
-  const [layout, { sections }, settings] = await Promise.all([
+  const [layout, { sections }, { showCases }] = await Promise.all([
     siteAppearanceQueries.getLayout(),
     siteAppearanceQueries.getHomepage(),
-    siteSettingsQueries.getDefault(),
+    readPageSwitches(),
   ]);
   const notices = await Promise.all([
     checkFeatured(sections, can),
     checkLife(sections, can),
     checkUncategorized(can),
-    checkCase(sections, settings?.showCases ?? true, can),
+    checkCase(sections, showCases, can),
   ]);
   return {
     preparation: !SITE_LAYOUT_REGISTRY[layout].usesHomepage,

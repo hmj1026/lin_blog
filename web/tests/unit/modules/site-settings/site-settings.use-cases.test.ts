@@ -123,30 +123,30 @@ describe("siteSettingsUseCases", () => {
     it("更新設定", async () => {
       (prisma.siteSetting.upsert as ReturnType<typeof vi.fn>).mockResolvedValue({
         key: "default",
-        showBlogLink: false,
+        showContact: false,
       });
 
-      const result = await siteSettingsUseCases.updateDefault({ showBlogLink: false });
-      expect(result).toEqual(expect.objectContaining({ showBlogLink: false }));
+      const result = await siteSettingsUseCases.updateDefault({ showContact: false });
+      expect(result).toEqual(expect.objectContaining({ showContact: false }));
       expect(prisma.siteSetting.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { key: "default" },
-          create: expect.objectContaining({ key: "default", showBlogLink: false }),
-          update: expect.objectContaining({ showBlogLink: false }),
+          create: expect.objectContaining({ key: "default", showContact: false }),
+          update: expect.objectContaining({ showContact: false }),
         })
       );
     });
     
     it("當輸入無效時拋出錯誤 (Zod validation is inside)", async () => {
       // @ts-expect-error test invalid input
-      const verify = () => siteSettingsUseCases.updateDefault({ showBlogLink: "not-boolean" });
+      const verify = () => siteSettingsUseCases.updateDefault({ showContact: "not-boolean" });
       await expect(verify).rejects.toThrow();
     });
 
     it("更新一般設定不清空 aboutContent", async () => {
       (prisma.siteSetting.upsert as ReturnType<typeof vi.fn>).mockResolvedValue(fullRow());
 
-      await siteSettingsUseCases.updateDefault({ showBlogLink: true, showAbout: true });
+      await siteSettingsUseCases.updateDefault({ showContact: true });
 
       // repo 層將 update 對映到 prisma 呼叫時，對每個欄位都會取
       // params.update.<col>；未提供的欄位其值為 undefined（Prisma 會忽略

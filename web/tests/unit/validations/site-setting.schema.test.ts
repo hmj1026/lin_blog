@@ -3,18 +3,22 @@ import { siteSettingSchema } from "@/lib/validations/site-setting.schema";
 
 describe("siteSettingSchema", () => {
   it("accepts valid payload", () => {
-    expect(siteSettingSchema.parse({ showBlogLink: true })).toEqual({ showBlogLink: true });
-    expect(siteSettingSchema.parse({ showBlogLink: false })).toEqual({ showBlogLink: false });
+    expect(siteSettingSchema.parse({ showContact: true })).toEqual({ showContact: true });
+    expect(siteSettingSchema.parse({ showContact: false })).toEqual({ showContact: false });
+  });
+
+  it("不接受隨首頁草稿發布的頁面開關", () => {
+    expect(siteSettingSchema.parse({ siteName: "站", showBlogLink: false, showAbout: false, showCases: false })).toEqual({ siteName: "站" });
   });
 
   it("rejects invalid types", () => {
     // test invalid input
-    expect(() => siteSettingSchema.parse({ showBlogLink: "nope" })).toThrow();
+    expect(() => siteSettingSchema.parse({ showContact: "nope" })).toThrow();
   });
 
-  it("accepts a partial payload omitting showBlogLink", () => {
-    // 分區儲存只送出變動欄位，showBlogLink 缺席時不應觸發驗證錯誤，
-    // 且解析結果不會夾帶未提供的 showBlogLink。
+  it("accepts a partial payload omitting showContact", () => {
+    // 分區儲存只送出變動欄位，showContact 缺席時不應觸發驗證錯誤，
+    // 且解析結果不會夾帶未提供的 showContact。
     expect(siteSettingSchema.parse({})).toEqual({});
     expect(siteSettingSchema.parse({ siteName: "Only Name" })).toEqual({ siteName: "Only Name" });
   });
@@ -31,7 +35,7 @@ describe("siteSettingSchema", () => {
   describe("social platforms", () => {
     it("accepts valid social platform settings", () => {
       const payload = {
-        showBlogLink: true,
+        showContact: true,
         showFacebook: true,
         facebookUrl: "https://facebook.com/test",
         showInstagram: false,
@@ -53,7 +57,7 @@ describe("siteSettingSchema", () => {
 
     it("accepts empty string for URL fields", () => {
       const payload = {
-        showBlogLink: true,
+        showContact: true,
         facebookUrl: "",
         instagramUrl: "",
         threadsUrl: "",
@@ -66,7 +70,7 @@ describe("siteSettingSchema", () => {
 
     it("accepts null for URL fields", () => {
       const payload = {
-        showBlogLink: true,
+        showContact: true,
         facebookUrl: null,
         instagramUrl: null,
       };
@@ -77,7 +81,7 @@ describe("siteSettingSchema", () => {
 
     it("rejects invalid URL format", () => {
       const payload = {
-        showBlogLink: true,
+        showContact: true,
         facebookUrl: "not-a-valid-url",
       };
       expect(() => siteSettingSchema.parse(payload)).toThrow();
@@ -85,7 +89,7 @@ describe("siteSettingSchema", () => {
 
     it("rejects invalid boolean for show flags", () => {
       const payload = {
-        showBlogLink: true,
+        showContact: true,
         showFacebook: "yes", // should be boolean
       };
       expect(() => siteSettingSchema.parse(payload)).toThrow();

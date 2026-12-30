@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { getEditorialHome } from "@/lib/server/storefront";
+import { getEditorialHome, getPublishedPages } from "@/lib/server/storefront";
 import { toRenderableHomepage } from "@/modules/site-appearance/client";
 import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { pageDraftUseCases } from "@/modules/page-drafts";
@@ -134,6 +134,66 @@ describe("頁面草稿（資料庫）", () => {
     expect(rows).toMatchObject([{ kind: "UPDATE" }]);
     expect((await revisionsUseCases.getRevision(page, SINGLETON_ID, rows[0].id))?.snapshot).toMatchObject(before);
     expect(await pageDraftUseCases.get(page)).toBeNull();
+  });
+
+  describe("頁面開關", () => {
+    const switches = async () => {
+      const { showBlogLink, showAbout, showCases } = (await prisma.siteSetting.findUnique({ where: { key: "default" } }))!;
+      return { showBlogLink, showAbout, showCases };
+    };
+    beforeEach(() => prisma.siteSetting.create({ data: { key: "default", siteName: "站名", showAbout: true } }));
+
+    it("儲存草稿時公開頁不變，預覽已反映；發布後才生效", async () => {
+      const { revision } = await save({ ...DEFAULT_HOMEPAGE, showBlogLink: false, showAbout: false, showCases: false });
+      const content = (await pageDraftUseCases.get("homepage"))!.content as Homepage;
+
+      expect(await switches()).toEqual({ showBlogLink: true, showAbout: true, showCases: true });
+      expect(await getPublishedPages()).toMatchObject({ blog: true, about: true });
+      expect(await getPublishedPages(toRenderableHomepage(content))).toMatchObject({ blog: false, about: false, cases: false });
+
+      const { changedFields } = await pageDraftUseCases.publish("homepage", { revision }, "actor");
+      expect(changedFields).toEqual(["showBlogLink", "showAbout", "showCases"]);
+      expect(await switches()).toEqual({ showBlogLink: false, showAbout: false, showCases: false });
+      expect((await siteSettingsUseCases.getDefault())?.siteName).toBe("站名");
+    });
+
+    it("沒有開關欄位的舊草稿發布後沿用公開的值，也不記為變更", async () => {
+      const { revision } = await save(titled("舊草稿"));
+      const { changedFields } = await pageDraftUseCases.publish("homepage", { revision }, "actor");
+
+      expect(changedFields).toEqual(["sections"]);
+      expect(await switches()).toEqual({ showBlogLink: true, showAbout: true, showCases: true });
+    });
+
+    it("只改開關也留下變更紀錄，還原後先放進草稿，發布才恢復", async () => {
+      await siteAppearanceUseCases.updateHomepage({ ...DEFAULT_HOMEPAGE, showAbout: false });
+      const [row] = await history("homepage");
+      expect((await revisionsUseCases.describeRevision("homepage", SINGLETON_ID, row.id)).changes)
+        .toEqual([{ label: "關於我：公開頁面並顯示在導覽", revision: "是", current: "否" }]);
+
+      await revisionsUseCases.restoreRevision("homepage", SINGLETON_ID, row.id, { actorId: "actor" });
+      expect((await switches()).showAbout).toBe(false);
+      const { revision } = (await pageDraftUseCases.get("homepage"))!;
+      await pageDraftUseCases.publish("homepage", { revision }, "actor");
+      expect((await switches()).showAbout).toBe(true);
+    });
+
+    it("還原沒有開關欄位的舊版本時保留目前的開關", async () => {
+      const { id } = await prisma.contentRevision.create({
+        data: { resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: titled("舊版本") as object },
+      });
+      await revisionsUseCases.restoreRevision("homepage", SINGLETON_ID, id, { actorId: "actor" });
+      expect((await pageDraftUseCases.get("homepage"))!.content).toMatchObject({ showBlogLink: true, showAbout: true, showCases: true });
+    });
+
+    it("還原含舊開關欄位的站點設定版本，不改變開關", async () => {
+      const { id } = await prisma.contentRevision.create({
+        data: { resourceType: "site-settings", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: { siteName: "舊站名", showAbout: false } },
+      });
+      await revisionsUseCases.restoreRevision("site-settings", SINGLETON_ID, id, { actorId: "actor" });
+      expect((await siteSettingsUseCases.getDefault())?.siteName).toBe("舊站名");
+      expect((await switches()).showAbout).toBe(true);
+    });
   });
 
   it("只能發布看過的草稿版本", async () => {

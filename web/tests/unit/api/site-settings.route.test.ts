@@ -64,6 +64,16 @@ describe("API: /api/site-settings", () => {
   });
 
   describe("PUT", () => {
+    it.each(["showBlogLink", "showAbout", "showCases"])("拒絕直接修改 %s，須隨首頁草稿發布", async (field) => {
+      vi.mocked(requirePermission).mockResolvedValue(null);
+      const response = await PUT(new Request("http://localhost/api/site-settings", {
+        method: "PUT", body: JSON.stringify({ siteName: "站名", [field]: false }),
+      }));
+      expect(response.status).toBe(400);
+      expect((await response.json()).message).toContain("首頁草稿");
+      expect(siteSettingsUseCases.updateDefault).not.toHaveBeenCalled();
+    });
+
     it.each(["newsletterTitle", "newsletterDesc", "newsletterConfirmHint"])("修改訂閱文案 %s 同樣需要訂閱設定權限", async (field) => {
       vi.mocked(requirePermission).mockImplementation(async (key) => key === "subscribers:configure"
         ? NextResponse.json({ success: false as const, message: "Forbidden" }, { status: 403 }) : null);

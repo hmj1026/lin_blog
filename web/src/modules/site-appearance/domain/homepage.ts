@@ -33,6 +33,23 @@ export const NAV_ITEM_PATHS: Record<NavItemKey, string> = {
   blog: "/blog", about: "/about", cases: "/cases", collaboration: "/collaboration", contact: "/contact",
 };
 
+/** 隨首頁草稿發布的頁面開關；公開值存在站點設定的同名欄位，適用所有版型。 */
+export const PAGE_SWITCH_KEYS = ["showBlogLink", "showAbout", "showCases"] as const;
+export type PageSwitches = Record<(typeof PAGE_SWITCH_KEYS)[number], boolean>;
+/** 尚未建立站點設定時的值，與資料表的預設值相同。 */
+const DEFAULT_PAGE_SWITCHES: PageSwitches = { showBlogLink: true, showAbout: false, showCases: true };
+
+/** 只取出有值的開關；舊草稿與舊版本紀錄沒有這些欄位，沿用公開的值。 */
+export function pickPageSwitches(source: object | null | undefined): Partial<PageSwitches> {
+  const record = (source ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(PAGE_SWITCH_KEYS.filter((key) => typeof record[key] === "boolean").map((key) => [key, record[key]]));
+}
+
+/** 由站點設定讀出目前公開的開關。 */
+export function publicPageSwitches(settings: object | null | undefined): PageSwitches {
+  return { ...DEFAULT_PAGE_SWITCHES, ...pickPageSwitches(settings) };
+}
+
 /** 網址留空時由區塊決定去處（最新文章到文章總覽、生活靈感到生活總覽），其他區塊則不顯示該連結。 */
 function isSafeHref(href: string) {
   if (!href) return true;
@@ -98,7 +115,8 @@ const homeSectionsSchema = z.preprocess(
   z.array(homeSectionSchema).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次"),
 );
 const navItemsSchema = z.array(navItemSchema).refine(eachOnce(NAV_ITEM_KEYS), "每個導覽項目必須剛好出現一次");
-export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema }).strict();
+const pageSwitchFields = { showBlogLink: flag.optional(), showAbout: flag.optional(), showCases: flag.optional() };
+export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema, ...pageSwitchFields }).strict();
 
 export type HomeSection = z.infer<typeof homeSectionSchema>;
 export type NavItemSetting = z.infer<typeof navItemSchema>;
@@ -117,6 +135,7 @@ export const homepageDraftSchema = z.object({
     caseId: copy(60).default(""),
   })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次")),
   navItems: navItemsSchema,
+  ...pageSwitchFields,
 }).strict();
 
 /** 把 zod 的欄位路徑換成畫面上看得到的名稱；不帶入使用者輸入的內容。 */
@@ -164,8 +183,9 @@ export function parsePublishableHomepage(draft: Homepage): Homepage {
 
 /** 草稿預覽用：略過尚未填完或不安全的值，呈現發布後會看到的畫面。 */
 export function toRenderableHomepage(content: Homepage): Homepage {
-  const { sections, navItems } = fillAddedFields(content);
+  const { sections, navItems, ...switches } = fillAddedFields(content);
   return {
+    ...switches,
     sections: sections.map((section) => ({
       ...section,
       image: isSiteImage(section.image) ? section.image : "",
@@ -183,9 +203,9 @@ function addedFields() {
 }
 
 /** 草稿原樣保存，舊草稿可能沒有較晚加入的欄位或區塊；顯示、編輯或發布前先補齊。 */
-export function fillAddedFields({ sections, navItems }: Homepage): Homepage {
+export function fillAddedFields({ sections, ...rest }: Homepage): Homepage {
   const filled = sections.map((item) => ({ ...addedFields(), ...item }));
-  return { sections: insertMissing(filled, DEFAULT_HOMEPAGE.sections), navItems };
+  return { sections: insertMissing(filled, DEFAULT_HOMEPAGE.sections), ...rest };
 }
 
 /** 以空白欄位建立區塊，只列出不同之處。 */

@@ -6,9 +6,10 @@ import { AboutEditorForm } from "@/components/admin/about-editor-form";
 import { ClassicCopyForm } from "@/components/admin/classic-copy-form";
 import { InquiryNotifyEmailForm } from "@/components/admin/inquiry-notify-email-form";
 import { InquirySettingsClient } from "@/components/admin/inquiry-settings-client";
-import { NavigationSwitchesForm } from "@/components/admin/navigation-switches-form";
+import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
 import { SiteSettingsForm } from "@/components/admin/site-settings-form";
+import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/components/admin/draft-preview", () => ({ DraftPreview: () => null }));
@@ -55,10 +56,12 @@ const forms: Array<[string, () => Promise<string[]>]> = [
     }
     return sentKeys("儲存變更");
   }],
-  ["導覽開關", async () => {
-    render(<NavigationSwitchesForm initialSettings={site} />);
-    touchAll();
-    return sentKeys("儲存導覽開關");
+  ["首頁草稿的導覽開關", async () => {
+    render(<HomepageEditor initial={DEFAULT_HOMEPAGE} draft={null} publicRevision={0} canPublish categories={[]} posts={[]} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "關於我：公開頁面並顯示在導覽" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
+    const { content } = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    return Object.keys(content).filter((key) => key !== "sections" && key !== "navItems");
   }],
   ["經典版文案", async () => {
     render(<ClassicCopyForm initialSettings={site} active />);
@@ -112,7 +115,7 @@ const OWNERS: Record<string, string[]> = {
     "authorName", "authorTitle", "authorAvatar", "brandLogo",
     "showFacebook", "facebookUrl", "showInstagram", "instagramUrl", "showThreads", "threadsUrl", "showLine", "lineUrl",
   ],
-  導覽開關: ["showBlogLink", "showAbout", "showCases"],
+  首頁草稿的導覽開關: ["showBlogLink", "showAbout", "showCases"],
   經典版文案: [
     "heroBadge", "heroTitle", "heroSubtitle", "heroImage", "featuredTitle", "featuredDesc", "categoriesTitle", "categoriesDesc",
     "latestTitle", "latestDesc",

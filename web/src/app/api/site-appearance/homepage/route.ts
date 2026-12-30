@@ -5,21 +5,22 @@ import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revisionContext } from "@/lib/server/revision-context";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
-import { siteAppearanceQueries } from "@/lib/server-queries";
+import { publicPageSwitches } from "@/modules/site-appearance/client";
+import { changedFields, toSnapshot } from "@/modules/revisions/fields";
+import { siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 
-/** 一次儲存區塊與導覽，稽核只記錄異動的欄位名稱。 */
+/** 一次儲存區塊、導覽與頁面開關（未帶的開關不變），稽核只記錄異動的欄位名稱。 */
 export async function PUT(request: Request) {
   return guardedRoute(request, "settings:manage", "admin.site_appearance.homepage.update_failed", async () => {
     const payload = await readJsonObject(request);
-    const before = await siteAppearanceQueries.getHomepage();
+    const [homepage, settings] = await Promise.all([siteAppearanceQueries.getHomepage(), siteSettingsQueries.getDefault()]);
+    const before = { ...publicPageSwitches(settings), ...homepage };
     const updated = await siteAppearanceUseCases.updateHomepage(payload, await revisionContext());
-    const changedFields = (["sections", "navItems"] as const).filter(
-      key => JSON.stringify(before[key]) !== JSON.stringify(updated[key])
-    );
+    const changed = changedFields("homepage", toSnapshot("homepage", updated), toSnapshot("homepage", before));
     const action = "appearance.homepage_updated";
     revalidatePublicContent(action);
     await recordAuditEventSafely({
-      action, resourceType: "site-appearance", resourceId: "default", summary: { changedFields },
+      action, resourceType: "site-appearance", resourceId: "default", summary: { changedFields: changed },
     });
     return jsonOk(updated);
   });

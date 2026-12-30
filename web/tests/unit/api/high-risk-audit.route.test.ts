@@ -74,11 +74,11 @@ describe("高風險 mutation audit", () => {
     vi.mocked(siteSettingsUseCases.updateDefault).mockResolvedValue({} as never);
     vi.mocked(postsUseCases.batchPostAction).mockResolvedValue({ count: 2, results: [] } as never);
     await deleteUpload(new Request("http://local/api/uploads/file-1", { method: "DELETE", headers: { origin: "http://local" } }), { params: Promise.resolve({ id: "file-1" }) });
-    await updateSettings(new Request("http://local/api/site-settings", { method: "PUT", body: JSON.stringify({ siteName: "新名稱", showBlogLink: false }) }));
+    await updateSettings(new Request("http://local/api/site-settings", { method: "PUT", body: JSON.stringify({ siteName: "新名稱", showContact: false }) }));
     await batchPosts(new NextRequest("http://local/api/posts/batch", { method: "POST", body: JSON.stringify({ action: "publish", postIds: ["post-1", "post-2"] }) }));
     expect(recordAuditEventSafely).toHaveBeenNthCalledWith(1, { action: "media.deleted", resourceType: "upload", resourceId: "file-1", summary: {} });
     // 記錄實際變更的設定欄位名（僅欄位名，非值），而非固定的 "metadata"。
-    expect(recordAuditEventSafely).toHaveBeenNthCalledWith(2, { action: "settings.updated", resourceType: "site-settings", resourceId: "default", summary: { changedFields: ["siteName", "showBlogLink"] } });
+    expect(recordAuditEventSafely).toHaveBeenNthCalledWith(2, { action: "settings.updated", resourceType: "site-settings", resourceId: "default", summary: { changedFields: ["siteName", "showContact"] } });
     expect(recordAuditEventSafely).toHaveBeenNthCalledWith(3, { action: "posts.batch_publish", resourceType: "post", resourceId: "batch", summary: { affectedCount: 2, referenceIds: ["post-1", "post-2"] } });
   });
 

@@ -16,11 +16,14 @@ function statusText(draft: Draft) {
 }
 
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
-export function DraftToolbar({ draft, canPublish, validate = () => true }: {
+export function DraftToolbar({ draft, canPublish, validate = () => true, publishWarning }: {
   draft: Draft; canPublish: boolean;
   /** 發布前檢查畫面上的欄位；回傳 false 時不送出，由呼叫端指出要補的欄位。 */
   validate?: () => boolean;
+  /** 發布會造成的影響；有內容時須確認才送出。 */
+  publishWarning?: string;
 }) {
+  const [warning, setWarning] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   // 發布中按鈕停用而失去焦點，確認視窗關閉後交還
   const [publishButton, setPublishButton] = useState<HTMLElement | null>(null);
@@ -50,7 +53,12 @@ export function DraftToolbar({ draft, canPublish, validate = () => true }: {
         )}
         {canPublish && (
           // 不可直接傳入 draft.publish：點擊事件會被當成同意的版本號
-          <Button type="button" disabled={blocked} onClick={(event) => { if (!validate()) return; setPublishButton(event.currentTarget); void draft.publish(); }}>
+          <Button type="button" disabled={blocked} onClick={(event) => {
+            if (!validate()) return;
+            setPublishButton(event.currentTarget);
+            if (publishWarning) setWarning(true);
+            else void draft.publish();
+          }}>
             {draft.busy === "publish" ? "發布中…" : "發布"}
           </Button>
         )}
@@ -86,10 +94,23 @@ export function DraftToolbar({ draft, canPublish, validate = () => true }: {
         onCancel={() => setDiscarding(false)}
       />
       <ConfirmationDialog
+        open={warning}
+        title="發布會改變頁面是否公開"
+        returnFocus={publishButton}
+        description={publishWarning}
+        confirmLabel="確認發布"
+        pending={draft.busy !== null}
+        onConfirm={async () => {
+          await draft.publish();
+          setWarning(false);
+        }}
+        onCancel={() => setWarning(false)}
+      />
+      <ConfirmationDialog
         open={draft.overwrite !== null}
         title="公開內容已更新"
         returnFocus={publishButton}
-        description={draft.overwrite?.message}
+        description={publishWarning ? `${draft.overwrite?.message}。${publishWarning}` : draft.overwrite?.message}
         confirmLabel="仍要發布"
         pending={draft.busy === "publish"}
         onConfirm={() => void draft.publish(draft.overwrite?.publicRevision)}

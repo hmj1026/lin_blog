@@ -5,7 +5,7 @@ import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/mod
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
 import { DuplicateRoleKey, securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
-import { HOME_SECTION_LABELS, NAV_ITEM_PATHS } from "@/modules/site-appearance/client";
+import { HOME_SECTION_LABELS, NAV_ITEM_PATHS, publicPageSwitches } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
@@ -19,7 +19,11 @@ function draftPage(page: DraftPage): ResourceAdapter["update"] {
 
 const adapters: Record<RevisionResource, ResourceAdapter> = {
   homepage: {
-    current: async () => (await pageDraftUseCases.get("homepage"))?.content ?? siteAppearanceUseCases.getHomepage(),
+    // 舊草稿沒有頁面開關，與發布流程一樣沿用公開值。
+    current: async () => ({
+      ...publicPageSwitches(await siteSettingsUseCases.getDefault()),
+      ...((await pageDraftUseCases.get("homepage"))?.content ?? await siteAppearanceUseCases.getHomepage()),
+    }),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     update: draftPage("homepage"),
     async names(ids, canReadUnpublishedPosts) {

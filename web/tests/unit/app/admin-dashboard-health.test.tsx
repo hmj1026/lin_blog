@@ -50,7 +50,7 @@ describe("儀表板的首頁健康提醒", () => {
     expect(health()).toHaveTextContent("依已發布的首頁設定判斷");
   });
 
-  it("編輯者只看到自己能處理的項目；案例頁關閉需要站點設定權限", async () => {
+  it("編輯者只看到自己能處理的項目；案例頁關閉需要首頁編輯權限", async () => {
     signIn("admin:access", "posts:write");
     vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ showCases: false } as never);
     render(await AdminDashboardPage());
@@ -60,8 +60,8 @@ describe("儀表板的首頁健康提醒", () => {
     expect(health()).not.toHaveTextContent("案例");
   });
 
-  it("案例頁關閉時引導管理者到導覽開關", async () => {
-    signIn("admin:access", "settings:manage");
+  it.each(["settings:manage", "pages:draft"])("案例頁關閉時引導有 %s 的人到導覽開關", async (permission) => {
+    signIn("admin:access", permission);
     vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ showCases: false } as never);
     render(await AdminDashboardPage());
 

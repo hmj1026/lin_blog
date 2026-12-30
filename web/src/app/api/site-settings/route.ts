@@ -3,6 +3,7 @@ import { jsonError, jsonOk, requirePermission } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { siteSettingsQueries } from "@/lib/server-queries";
 import { siteSettingsUseCases } from "@/modules/site-settings";
+import { PAGE_SWITCH_KEYS } from "@/modules/site-appearance/client";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { recordAuditEventSafely, changedFieldNames } from "@/lib/server/audit-safe";
 import { revisionContext } from "@/lib/server/revision-context";
@@ -22,6 +23,9 @@ export async function PUT(request: Request) {
     const data = await readJsonObject(request);
     if (Object.hasOwn(data ?? {}, "newsletterEmailEnabled") || Object.hasOwn(data ?? {}, "newsletterRetentionDays")) {
       return jsonError("請使用訂閱管理設定寄信開關", 400);
+    }
+    if (PAGE_SWITCH_KEYS.some((key) => Object.hasOwn(data ?? {}, key))) {
+      return jsonError("請在外觀與首頁修改導覽開關，並隨首頁草稿發布", 400);
     }
     if (NEWSLETTER_SECTION_FIELDS.some((field) => Object.hasOwn(data ?? {}, field))) {
       const configureError = await requirePermission("subscribers:configure");

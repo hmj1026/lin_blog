@@ -4,6 +4,7 @@ import { createPrismaClient } from "../../src/lib/prisma-client";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
+import { setPageSwitches } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
 const BRAND = "E2E機密品牌";
@@ -19,10 +20,7 @@ async function ensureIndustry(page: Page, name: string, slug: string) {
   return (await list()).find((industry) => industry.slug === slug)!.id;
 }
 
-async function setShowCases(page: Page, showCases: boolean) {
-  const response = await page.request.put("/api/site-settings", { headers: SAME_ORIGIN, data: { showCases } });
-  expect(response.ok()).toBeTruthy();
-}
+const setShowCases = (page: Page, showCases: boolean) => setPageSwitches(page, { showCases });
 
 async function fillCase(page: Page, slug: string, title: string) {
   await gotoSettled(page, "/admin/cases/new");

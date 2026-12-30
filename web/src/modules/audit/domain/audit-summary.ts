@@ -59,11 +59,15 @@ const ALLOWED_CHANGED_FIELDS = new Set([
   "altText",
   "caption",
   ...SITE_SETTING_FIELD_KEYS,
+  // 改由首頁草稿發布前，記在站點設定的舊紀錄仍要看得到
+  "showBlogLink",
+  "showAbout",
+  "showCases",
 ]);
 
 // 還原涵蓋多種項目；欄位名稱皆來自變更紀錄的白名單，不含憑證。
 const REVISION_FIELD_KEYS = new Set<string>(Object.values(REVISION_FIELDS).flat());
-const HOMEPAGE_FIELDS = new Set(["sections", "navItems"]);
+const HOMEPAGE_FIELDS = new Set<string>(REVISION_FIELDS.homepage);
 const PAGE_FIELDS = new Set(Object.keys(sitePageSchema.shape));
 
 /** 將 audit 摘要縮減為有界且不含密碼、token 或完整內容的白名單資料。 */

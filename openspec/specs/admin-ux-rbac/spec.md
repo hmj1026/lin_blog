@@ -228,15 +228,16 @@ The admin dashboard SHALL combine operational work summaries, content-performanc
 - **THEN** 顯示「關於我」並標示前台未啟用
 
 ### Requirement: Navigation Switches In Appearance
-系統 SHALL 在「外觀與首頁」的導覽設定提供文章總覽、關於我與實戰案例的開關，並要求 `settings:manage` 權限。
+系統 SHALL 在「外觀與首頁」的導覽設定提供文章總覽、關於我與實戰案例的開關。
+具有首頁草稿權限的人 SHALL 能在草稿中修改，並要求 `settings:manage` 權限才能發布生效。
 
 #### Scenario: 關閉關於我
-- **WHEN** 管理者關閉「關於我」並儲存
+- **WHEN** 管理者關閉「關於我」並確認發布
 - **THEN** 導覽不顯示該項目，`/about` 回應 404
-- **AND** 畫面在儲存前說明此開關會立即影響頁面公開狀態
+- **AND** 發布前系統說明此開關會影響頁面是否公開
 
 #### Scenario: 關閉實戰案例頁
-- **WHEN** 管理者關閉「實戰案例」並儲存
+- **WHEN** 管理者關閉「實戰案例」並確認發布
 - **THEN** 導覽、sitemap 與搜尋不列出案例，`/cases` 與案例內頁回應 404
 
 ### Requirement: Single Editing Location

@@ -59,6 +59,12 @@ describe("已發布的獨立頁面", () => {
     expect(await getPublishedPages()).toEqual({ blog: false, about: true, cases: true, collaboration: true, contact: true });
   });
 
+  it("草稿預覽以草稿的開關取代公開的值，沒有的欄位沿用公開值", async () => {
+    given({ showBlogLink: true, showAbout: false, showCases: true }, 1, false);
+    expect(await getPublishedPages({ ...DEFAULT_HOMEPAGE, showAbout: true, showCases: false }))
+      .toMatchObject({ blog: true, about: true, cases: false });
+  });
+
   it("只有內建頁面未發布時才算失效連結，文章總覽永遠可以開啟", async () => {
     given({ showBlogLink: false }, 0, false);
     const pages = await getPublishedPages();

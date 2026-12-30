@@ -10,7 +10,9 @@ vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => (
 vi.mock("@/lib/api-utils", async original => ({ ...await original<typeof import("@/lib/api-utils")>(), requirePermission: vi.fn() }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
-vi.mock("@/lib/server-queries", () => ({ siteAppearanceQueries: { getHomepage: async () => DEFAULT_HOMEPAGE } }));
+vi.mock("@/lib/server-queries", () => ({
+  siteAppearanceQueries: { getHomepage: async () => DEFAULT_HOMEPAGE }, siteSettingsQueries: { getDefault: async () => ({ showAbout: true }) },
+}));
 vi.mock("@/modules/site-appearance", () => ({ siteAppearanceUseCases: { updateHomepage: async (value: unknown) => homepageSchema.parse(value) } }));
 
 const origin = "http://localhost";
@@ -45,7 +47,12 @@ it.each(["sections", "navItems"] as const)("稽核只記變動的 %s", async key
   expect(sanitizeAuditSummary(summary, action)).toEqual(summary);
 });
 
-it("首頁稽核只允許兩個首頁欄位", () => {
-  expect(sanitizeAuditSummary({ changedFields: ["name", "navItems", "sections"] }, "appearance.homepage_updated"))
-    .toEqual({ changedFields: ["navItems", "sections"] });
+it("稽核記錄變動的頁面開關，與公開值相同的不記", async () => {
+  expect((await save({ ...DEFAULT_HOMEPAGE, showAbout: false, showCases: true })).status).toBe(200);
+  expect(recordAuditEventSafely).toHaveBeenCalledWith(expect.objectContaining({ summary: { changedFields: ["showAbout"] } }));
+});
+
+it("首頁稽核只允許首頁欄位", () => {
+  expect(sanitizeAuditSummary({ changedFields: ["name", "navItems", "sections", "showAbout"] }, "appearance.homepage_updated"))
+    .toEqual({ changedFields: ["navItems", "sections", "showAbout"] });
 });
