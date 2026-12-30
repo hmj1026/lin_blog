@@ -39,13 +39,13 @@
 - **THEN** 可由明確的連結開啟前台，且不會登出
 
 #### Scenario: Authorized feature is discoverable
-- **WHEN** 管理者有權匯入文章或檢視文章統計
-- **THEN** 文章頁提供匯入／匯出入口，儀表板與文章頁提供文章統計入口
+- **WHEN** 管理者有權匯入文章或檢視流量分析
+- **THEN** 文章頁提供匯入／匯出入口，側欄、儀表板與文章頁提供流量分析入口
 
 #### Scenario: 只有統計權限
 - **GIVEN** 使用者可檢視統計，但沒有文章權限
 - **WHEN** 開啟儀表板
-- **THEN** 仍可進入文章統計
+- **THEN** 仍可進入流量分析
 
 #### Scenario: Taxonomy tabs
 - **WHEN** 管理者開啟「分類與標籤」

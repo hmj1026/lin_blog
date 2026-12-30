@@ -45,7 +45,7 @@ const permissionMatrix: PermissionFixture[] = [
   },
   {
     permission: "analytics:view",
-    routes: ["/admin/analytics/posts"],
+    routes: ["/admin/analytics"],
     apis: ["/api/analytics/stats", "/api/admin/analytics/posts"],
     allowedRoles: ["ADMIN", "ANALYTICS_VIEWER"],
   },

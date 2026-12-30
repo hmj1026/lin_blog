@@ -92,6 +92,8 @@ export type PostCaseData = {
 
 export type AdminPostRecord = Omit<PostRecord, "caseData"> & { caseData: PostCaseData };
 
+export type PublishedPostIdentity = Pick<PostRecord, "id" | "type" | "slug" | "title"> & { formerSlugs: string[] };
+
 export type PostListItemRecord = Omit<PostRecord, "content">;
 export type AdminPostListItemRecord = Omit<AdminPostRecord, "content">;
 
@@ -196,6 +198,8 @@ export interface PostRepository {
   /** 公開中但沒有任何未刪除分類的文章數。 */
   countPublishedUncategorized(): Promise<number>;
   listPublishedForSitemap(): Promise<Array<{ type: PostType; slug: string; updatedAt: Date; publishedAt: Date | null }>>;
+  /** 公開中的文章與案例，附改名前的代稱；供流量報表對應進站網址。 */
+  listPublishedWithFormerSlugs(): Promise<PublishedPostIdentity[]>;
   getBySlug(slug: string): Promise<PostRecord | null>;
   /** 僅供後台辨識已選精選，包含軟刪除項目。 */
   listFeaturedPostMetadata(ids: string[]): Promise<Array<Pick<PostRecord, "id" | "title" | "type" | "status" | "publishedAt" | "deletedAt">>>;

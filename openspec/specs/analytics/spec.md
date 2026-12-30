@@ -110,7 +110,7 @@ The system SHALL report complete, database-aggregated post performance for the r
 - **THEN** the totals SHALL remain complete and deterministic
 
 #### Scenario: Duplicated filter query parameter does not crash the page
-- **GIVEN** 請求 `/admin/analytics/posts?category=a&category=b`（同一參數出現多次，Next.js 提供陣列）
+- **GIVEN** 請求 `/admin/analytics?category=a&category=b`（同一參數出現多次，Next.js 提供陣列）
 - **WHEN** 頁面解析篩選條件
 - **THEN** 系統 SHALL 取用單一值（例如第一個）作為篩選條件
 - **AND** 頁面 SHALL 正常渲染統計結果，MUST NOT 因參數為陣列而拋出 Prisma 驗證錯誤或渲染錯誤邊界
@@ -191,3 +191,27 @@ The system SHALL read GA4 and Search Console reports only from the server with a
 #### Scenario: Provider request fails
 - **WHEN** Google rejects the request, times out or returns incomplete data
 - **THEN** the admin page SHALL show an error with the reason and SHALL NOT show zero
+
+### Requirement: Traffic Analysis Page
+The system SHALL provide a traffic analysis page for users with `analytics:view`, filtered by a 7, 28 or 90 day period and by traffic channel, showing channels, session trend, article performance and devices from GA4.
+
+#### Scenario: Totals agree
+- **WHEN** an admin views any period, with or without a channel selected
+- **THEN** the sessions of the selected channels, the trend, the devices, and the articles plus other pages SHALL add up to the same total
+
+#### Scenario: Open a channel
+- **WHEN** an admin selects a channel
+- **THEN** its sources SHALL be listed and the trend, articles and devices SHALL only count that channel
+
+#### Scenario: Renamed article
+- **WHEN** readers entered through an address the article used before it was renamed
+- **THEN** those sessions SHALL count toward the same article
+
+#### Scenario: Open an article
+- **WHEN** an admin selects an article
+- **THEN** its reader sources, engagement rate, average engagement time, search terms and share links with UTM parameters SHALL be shown for all channels
+
+#### Scenario: GA4 is unavailable
+- **WHEN** GA4 is not configured or cannot be read
+- **THEN** the page SHALL show the reason and SHALL still show the site's own view statistics
+- **AND** the advanced audit SHALL remain limited to `analytics:view_sensitive`

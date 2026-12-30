@@ -381,6 +381,19 @@ export const postRepositoryPrisma: PostRepository = {
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
     });
   },
+  async listPublishedWithFormerSlugs() {
+    const posts = await prisma.post.findMany({
+      where: publicPostWhere(new Date(), "ALL"),
+      select: { id: true, type: true, slug: true, title: true },
+      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+    });
+    const history = await prisma.slugHistory.findMany({
+      where: { resourceType: "POST", resourceId: { in: posts.map((post) => post.id) } },
+      select: { slug: true, resourceId: true },
+    });
+    const formerSlugs = Map.groupBy(history, (row) => row.resourceId);
+    return posts.map((post) => ({ ...post, formerSlugs: (formerSlugs.get(post.id) ?? []).map((row) => row.slug) }));
+  },
   async getBySlug(slug) {
     const post = await prisma.post.findUnique({
       where: { slug },

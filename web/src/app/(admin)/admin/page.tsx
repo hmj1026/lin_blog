@@ -67,7 +67,7 @@ export default async function AdminDashboardPage() {
       <AdminPageHeader
         title="儀表板"
         actions={canViewAnalytics
-          ? <Link href="/admin/analytics/posts" className={buttonStyles({ variant: "secondary", size: "sm" })}>文章統計</Link>
+          ? <Link href="/admin/analytics" className={buttonStyles({ variant: "secondary", size: "sm" })}>流量分析</Link>
           : null}
       />
       {statCards.length > 0 ? (

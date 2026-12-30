@@ -98,6 +98,7 @@ const countActiveCategories = cacheFn(() => postsUseCases.countActiveCategories(
 const countActiveTags = cacheFn(() => postsUseCases.countActiveTags());
 const countPublishedUncategorized = cacheFn(() => postsUseCases.countPublishedUncategorized());
 const listPublishedForSitemap = cacheFn(() => postsUseCases.listPublishedForSitemap());
+const listPublishedWithFormerSlugs = cacheFn(() => postsUseCases.listPublishedWithFormerSlugs());
 const listPublicIndustries = cacheFn(() => postsUseCases.listPublicIndustries());
 const getPostBySlug = cacheFn((slug: string) => postsUseCases.getPostBySlug(slug));
 const getPostById = cacheFn((id: string) => postsUseCases.getPostById(id));
@@ -166,6 +167,7 @@ export const postsQueries = {
   countActiveTags,
   countPublishedUncategorized,
   listPublishedForSitemap,
+  listPublishedWithFormerSlugs,
   listPublicIndustries,
   getPostBySlug,
   getPostById,

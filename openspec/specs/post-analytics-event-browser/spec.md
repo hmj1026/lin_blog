@@ -22,11 +22,11 @@
 - **THEN** 系統拒絕存取並導回 admin 首頁（或等價處理）
 
 ### Requirement: Link From Aggregation To Event Details
-系統 SHALL 在「文章統計彙總」頁提供「查看事件」動作，導向對應文章的事件明細頁。
+系統 SHALL 在流量分析頁提供「進階稽核」動作，導向對應文章的事件明細頁。
 
 #### Scenario: Navigate from aggregation row to event list
-- **GIVEN** 管理者正在文章統計彙總頁
-- **WHEN** 點擊某篇文章的「查看事件」
+- **GIVEN** 管理者正在流量分析頁，且具備 `analytics:view_sensitive`
+- **WHEN** 點擊某篇文章的「進階稽核」
 - **THEN** 導向事件明細頁且可看到該文章事件列表
 
 ### Requirement: Article Performance And Raw Event Separation
