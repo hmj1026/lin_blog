@@ -24,3 +24,7 @@ export async function uploadImageBlob(blob: Blob, fileName: string): Promise<Upl
 
   return { src: json.data.src };
 }
+
+export function needsCrop(file: File) {
+  return file.type !== "image/gif";
+}

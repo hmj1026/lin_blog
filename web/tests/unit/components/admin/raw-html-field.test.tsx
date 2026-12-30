@@ -17,23 +17,15 @@ Object.assign(navigator, {
   clipboard: { writeText: writeTextMock },
 });
 
-// Mock ImageCropperModal - immediately exposes a confirm button that calls
-// onConfirm with a fixed crop payload, same pattern as tiptap-editor.test.tsx.
+// Mock ImageCropperModal，以 Blob 代表元件已完成裁切輸出。
 vi.mock("@/components/admin/image-cropper-modal", () => ({
-  ImageCropperModal: ({ open, error, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
-    return open ? (
-      <div data-testid="crop-modal">
+  ImageCropperModal: ({ file, defaultRatio, frame, error, onConfirm, onCancel }: React.ComponentProps<typeof ImageCropperModal>) => {
+    return file ? (
+      <div data-testid="crop-modal" data-ratio={defaultRatio} data-frame={frame}>
         {error ? <p role="alert">{error}</p> : null}
         <button
           data-testid="crop-confirm"
-          onClick={() =>
-            onConfirm({
-              cropAreaPixels: { x: 0, y: 0, width: 100, height: 100 },
-              outputWidth: 1200,
-              outputHeight: 630,
-              mimeType: "image/jpeg",
-            })
-          }
+          onClick={() => onConfirm(new Blob(["cropped"], { type: "image/webp" }))}
         >
           套用
         </button>
@@ -43,7 +35,6 @@ vi.mock("@/components/admin/image-cropper-modal", () => ({
       </div>
     ) : null;
   },
-  cropImageToBlob: vi.fn().mockResolvedValue(new Blob(["cropped"], { type: "image/jpeg" })),
 }));
 
 async function uploadAndCrop(container: HTMLElement) {
@@ -54,6 +45,8 @@ async function uploadAndCrop(container: HTMLElement) {
   await waitFor(() => {
     expect(screen.getByTestId("crop-modal")).toBeInTheDocument();
   });
+    expect(screen.getByTestId("crop-modal")).toHaveAttribute("data-ratio", "original");
+    expect(screen.getByTestId("crop-modal")).toHaveAttribute("data-frame", "auto");
   await userEvent.click(screen.getByTestId("crop-confirm"));
 }
 
@@ -96,6 +89,7 @@ describe("RawHtmlField", () => {
     expect(screen.getByLabelText(/alt|替代文字/i)).toBeInTheDocument();
     const preview = screen.getByRole("img");
     expect(preview).toHaveAttribute("src", "/api/files/abc123");
+    expect(preview).toHaveClass("object-contain");
     expect(screen.getByRole("button", { name: "插入到游標" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "複製圖片網址" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "複製 <img> 標籤" })).toBeInTheDocument();
@@ -184,6 +178,35 @@ describe("RawHtmlField", () => {
 
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "插入到游標" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("crop-modal")).toBeInTheDocument();
+  });
+
+  it("直接上傳 GIF 原檔，不開啟裁切視窗", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: { src: "/api/files/animated" } }),
+    });
+    const { container } = render(<RawHtmlField value="" onChange={onChange} />, { wrapper: Uploader });
+    const input = container.querySelector('input[type="file"]');
+    if (!input) throw new Error("File input not found");
+
+    await userEvent.upload(input as HTMLElement, new File(["gif"], "animation.gif", { type: "image/gif" }));
+
+    expect(await screen.findByRole("button", { name: "插入到游標" })).toBeInTheDocument();
+    expect(screen.queryByTestId("crop-modal")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/uploads", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("GIF 上傳失敗時在編輯器顯示安全錯誤", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("network down"));
+    const { container } = render(<RawHtmlField value="" onChange={onChange} />, { wrapper: Uploader });
+    const input = container.querySelector('input[type="file"]');
+    if (!input) throw new Error("File input not found");
+
+    await userEvent.upload(input as HTMLElement, new File(["gif"], "animation.gif", { type: "image/gif" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("上傳失敗：無法連線，請檢查網路後再試");
+    expect(screen.queryByTestId("crop-modal")).not.toBeInTheDocument();
   });
 
   it("shows a copy-failed message and leaves value unchanged when clipboard write rejects", async () => {

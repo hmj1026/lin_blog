@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmationDialog } from "../confirmation-dialog";
 import { Button } from "@/components/ui/button";
-import { ImageCropperModal, cropImageToBlob } from "@/components/admin/image-cropper-modal";
+import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 import { Field } from "./field";
 import { getImageDimensions } from "./utils";
 import { MediaPicker, type PickedImage } from "../media-picker";
 import { requestErrorMessage } from "@/lib/api-client";
+import { needsCrop, uploadImageBlob } from "@/lib/media/upload-image";
 import { useCanUpload } from "../upload-permission";
 
 /** 文章封面的建議邊長；前台以 1:1 圖框顯示。 */
@@ -40,47 +41,33 @@ export function CoverUploader({
   const fromFileRef = useRef(false);
   const [cropError, setCropError] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
-  const [cropOpen, setCropOpen] = useState(false);
-  const [selectedCoverFile, setSelectedCoverFile] = useState<File | null>(null);
-  const [selectedCoverUrl, setSelectedCoverUrl] = useState<string | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropUploading, setCropUploading] = useState(false);
   // 本次上傳的原始檔與得到的網址；欄位換成別的圖後就不能再以它重新裁切
   const [origin, setOrigin] = useState<{ file: File; url: string } | null>(null);
   const recropFile = origin && origin.url === coverImage ? origin.file : null;
+  const recropNoteId = useId();
+  const showRecropNote = canUpload && !!coverImage && !recropFile;
+  const cropFrame = square ? "square" : imageLabel ? "circle" : "auto";
 
-  function cleanupSelectedCoverUrl() {
-    if (selectedCoverUrl) URL.revokeObjectURL(selectedCoverUrl);
-  }
-
-  async function uploadCoverBlob(blob: Blob) {
-    const form = new FormData();
-    form.append("file", new File([blob], "cover.jpg", { type: blob.type || "image/jpeg" }));
-    const res = await fetch("/api/uploads", { method: "POST", body: form });
-    const json = (await res.json()) as { success: boolean; data?: { src: string }; message?: string };
-    if (!res.ok || !json.success || !json.data?.src) {
-      throw new Error(json.message || "封面上傳失敗");
-    }
-    const sameImage = recropFile !== null && recropFile === selectedCoverFile;
-    if (selectedCoverFile) setOrigin({ file: selectedCoverFile, url: json.data.src });
-    onCoverChange(json.data.src, { sameImage });
+  async function uploadCover(file: File, image: Blob) {
+    const { src } = await uploadImageBlob(image, file.name);
+    setOrigin(needsCrop(file) ? { file, url: src } : null);
+    onCoverChange(src, { sameImage: recropFile === file });
   }
 
   const [smallCover, setSmallCover] = useState<{ file: File; width: number; height: number } | null>(null);
 
   useEffect(() => {
-    if (!fromFileRef.current || uploadingCover || cropUploading || cropOpen || smallCover) return;
+    if (!fromFileRef.current || uploadingCover || cropUploading || cropFile || smallCover) return;
     fromFileRef.current = false;
     // 讀檔時按鈕停用，瀏覽器焦點已落到 body，視窗無法自行還原
     if (document.activeElement === document.body) uploadButtonRef.current?.querySelector("button")?.focus();
-  }, [uploadingCover, cropUploading, cropOpen, smallCover]);
+  }, [uploadingCover, cropUploading, cropFile, smallCover]);
 
   function startCrop(file: File) {
     setCropError(null);
-    const url = URL.createObjectURL(file);
-    cleanupSelectedCoverUrl();
-    setSelectedCoverFile(file);
-    setSelectedCoverUrl(url);
-    setCropOpen(true);
+    setCropFile(file);
   }
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -89,6 +76,10 @@ export function CoverUploader({
     fromFileRef.current = true;
     setUploadingCover(true);
     try {
+      if (!needsCrop(file)) {
+        await uploadCover(file, file);
+        return;
+      }
       const { width, height } = await getImageDimensions(file);
       const tooSmall = width < minWidth || height < minHeight;
       if (!imageLabel && tooSmall) {
@@ -122,6 +113,7 @@ export function CoverUploader({
                 type="button"
                 variant="secondary"
                 disabled={!recropFile || cropUploading}
+                aria-describedby={showRecropNote ? recropNoteId : undefined}
                 onClick={() => recropFile && startCrop(recropFile)}
               >
                 重新裁切
@@ -136,7 +128,7 @@ export function CoverUploader({
           >
             移除{imageLabel ?? "封面"}
           </Button>
-          <MediaPicker label={pickerLabel} disabled={uploadingCover || cropUploading}
+          <MediaPicker label={pickerLabel} cropFrame={cropFrame} disabled={uploadingCover || cropUploading}
             onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
           {canUpload && (
             <input
@@ -149,11 +141,14 @@ export function CoverUploader({
             />
           )}
         </div>
-        {square && <p className="mt-2 text-xs text-base-300">建議尺寸 {COVER_SIZE}×{COVER_SIZE}（1:1），其他比例在首頁會被裁切。</p>}
+        {showRecropNote && (
+          <p id={recropNoteId} className="mt-2 text-xs text-base-300">只有本次上傳的圖片可以重新裁切；要調整這張圖，請重新上傳原圖。</p>
+        )}
+        {square && <p className="mt-2 text-xs text-base-300">建議尺寸 {COVER_SIZE}×{COVER_SIZE}（1:1），其他比例會完整顯示，並以底色補滿空白處。</p>}
         {!imageLabel && showPreview && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverImage} alt="封面預覽" className={`h-48 w-full ${square ? "object-contain" : "object-cover"}`} />
+            <img src={coverImage} alt="封面預覽" className="h-48 w-full object-contain" />
           </div>
         )}
       </Field>
@@ -170,26 +165,18 @@ export function CoverUploader({
         }}
       />
       <ImageCropperModal
-        initialAspect={square || imageLabel ? 1 : undefined}
-        open={cropOpen}
-        imageUrl={selectedCoverUrl}
+        file={cropFile}
+        defaultRatio={square || imageLabel ? "square" : "landscape"}
+        frame={cropFrame}
         error={cropError}
-        onCancel={() => { setCropOpen(false); setCropError(null); }}
-        onConfirm={async ({ cropAreaPixels, outputWidth, outputHeight, mimeType }) => {
-          if (!selectedCoverUrl) return;
+        onCancel={() => { setCropFile(null); setCropError(null); }}
+        onConfirm={async (image) => {
+          if (!cropFile) return;
           setCropUploading(true);
           setCropError(null);
           try {
-            const blob = await cropImageToBlob({
-              imageSrc: selectedCoverUrl,
-              cropAreaPixels,
-              outputWidth,
-              outputHeight,
-              mimeType,
-            });
-            await uploadCoverBlob(blob);
-            setCropOpen(false);
-            cleanupSelectedCoverUrl();
+            await uploadCover(cropFile, image);
+            setCropFile(null);
           } catch (error: unknown) {
             setCropError(requestErrorMessage(error, "封面上傳失敗"));
           } finally {

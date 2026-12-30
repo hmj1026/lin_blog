@@ -14,7 +14,7 @@ export function IdentityImage({ src, alt, children }: {
   if (!src || !isSiteImage(src) || failed === src) return children ?? null;
   return (
     <Image key={src} src={src} alt={alt} width={40} height={40}
-      className="size-10 shrink-0 rounded-full bg-white object-cover ring-1 ring-black/10 dark:ring-white/30"
+      className="size-10 shrink-0 rounded-full bg-white object-contain ring-1 ring-black/10 dark:ring-white/30"
       onError={() => setFailed(src)} />
   );
 }

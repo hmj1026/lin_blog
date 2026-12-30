@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import { PostCard } from "@/components/post-card";
 import { FrontendPost } from "@/lib/frontend/post";
@@ -71,18 +71,17 @@ describe("PostCard", () => {
     expect(link?.className).toContain("flex-col");
   });
 
-  it("uses dynamic aspect-ratio for image sizing", () => {
-    const { container } = render(<PostCard post={mockPost} />);
-    // 預設使用 aspect-video，載入後會根據實際尺寸調整
-    const imageContainer = container.querySelector('[class*="aspect-"]');
-    expect(imageContainer).toBeInTheDocument();
-    expect(imageContainer?.className).toContain("aspect-video");
-  });
-
-  it("applies object-cover for full-bleed images", () => {
-    const { container } = render(<PostCard post={mockPost} />);
-    const image = container.querySelector("img");
-    expect(image?.className).toContain("object-cover");
+  it("先以正方形佔位，載入後依原始比例完整顯示封面", async () => {
+    render(<PostCard post={mockPost} />);
+    const image = screen.getByRole("img");
+    expect(image.parentElement).toHaveClass("aspect-square");
+    expect(image).toHaveClass("object-contain");
+    Object.defineProperties(image, {
+      naturalWidth: { value: 500 },
+      naturalHeight: { value: 800 },
+    });
+    fireEvent.load(image);
+    await waitFor(() => expect(image.parentElement?.style.aspectRatio).toBe("500 / 800"));
   });
 
   it("applies line-clamp-2 to excerpt for truncation", () => {
