@@ -35,6 +35,21 @@ describe("usePostAuthoringSession", () => {
     vi.useRealTimers();
   });
 
+  it.each(["SCHEDULED", "PUBLISHED"] as const)("切換至 %s 指出第一欄並列出所有問題", (status) => {
+    const { result } = renderSession({ excerpt: "【待補】", content: "<p>&nbsp;</p>" });
+    act(() => { result.current.settings.onStatusChange(status); });
+    expect(result.current.authoring.fieldError?.field).toBe("excerpt");
+    expect(result.current.validationSummary).toMatch(/摘要.*內容/);
+    expect(result.current.settings.status).toBe("DRAFT");
+  });
+
+  it("伺服器拒絕清理後的內容時指向內容欄", async () => {
+    fetchMock.mockResolvedValueOnce(fail(400, "PUBLISH_CONTENT"));
+    const { result } = renderSession({ status: "PUBLISHED" });
+    await act(async () => { await result.current.save(); });
+    expect(result.current.authoring.fieldError).toEqual({ field: "content", message: "儲存失敗" });
+  });
+
   it("手動驗證失敗後只在修改該欄位時清除錯誤，改回原值則不再需要儲存", async () => {
     const { result } = renderSession();
     act(() => result.current.authoring.onTitleChange(""));

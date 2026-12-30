@@ -20,6 +20,14 @@ describe("posts use cases", () => {
         { slug: "s2", title: "t2", excerpt: "e2", content: "c2" }
     ];
 
+    it("新增與覆寫匯入逐篇拒絕清理後空白的文章", async () => {
+      posts.getBySlug.mockResolvedValueOnce(existingPost).mockResolvedValue(null);
+      const invalid = importData.map(post => ({ ...post, status: "PUBLISHED", content: "<script>文字</script>" }));
+      const result = await useCases.importPosts({ posts: [...invalid, { ...importData[0], slug: "ok", status: "PUBLISHED" }], mode: "overwrite" });
+      expect(result.errors).toHaveLength(2);
+      expect(result).toMatchObject({ created: 1, updated: 0 });
+    });
+
     it("封存保留案例類型，錯誤類型逐篇拒絕", async () => {
       posts.getBySlug.mockResolvedValue(null);
       const item = { ...importData[0], type: "CASE" };

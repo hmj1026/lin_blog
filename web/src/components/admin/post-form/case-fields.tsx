@@ -92,7 +92,7 @@ export function CaseFields(props: Props) {
       {unreadableMetrics ? (
         <div className="space-y-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-sm text-warning">
           <p role="alert">有 {unreadableMetrics} 筆指標資料格式不符，無法讀取。儲存時不會變更指標，原資料保留。</p>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setDiscarding(true)}>捨棄無法讀取的項目</Button>
+          <Button id="post-metrics" type="button" size="sm" variant="secondary" onClick={() => setDiscarding(true)}>捨棄無法讀取的項目</Button>
         </div>
       ) : null}
 
@@ -103,7 +103,7 @@ export function CaseFields(props: Props) {
             {TEXT_FIELDS.map(({ key, label }) => (
               <label key={key} className="grid gap-1 text-sm font-semibold text-primary">
                 {label}
-                <input className="w-full admin-input font-normal" maxLength={CASE_METRIC_LIMITS[key]} value={metric[key]}
+                <input id={!unreadableMetrics && index === 0 && key === "name" ? "post-metrics" : undefined} className="w-full admin-input font-normal" maxLength={CASE_METRIC_LIMITS[key]} value={metric[key]}
                   onChange={(event) => patch(index, { [key]: event.target.value })} />
               </label>
             ))}
@@ -123,7 +123,7 @@ export function CaseFields(props: Props) {
             </div>
           </div>
         ))}
-        <Button type="button" size="sm" variant="secondary" disabled={metrics.length >= CASE_METRIC_LIMITS.count}
+        <Button id={!unreadableMetrics && !metrics.length ? "post-metrics" : undefined} type="button" size="sm" variant="secondary" disabled={metrics.length >= CASE_METRIC_LIMITS.count}
           onClick={() => onMetricsChange([...metrics, EMPTY_METRIC])}>新增指標</Button>
       </fieldset>
 

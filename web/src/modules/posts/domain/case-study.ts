@@ -50,7 +50,7 @@ export function parseStoredMetrics(value: unknown): CaseMetric[] {
 }
 
 const PUBLIC_REQUIRED = ["name", "value", "period", "basis"] as const;
-const isComplete = (metric: CaseMetric) => PUBLIC_REQUIRED.every((key) => metric[key].trim());
+export const isComplete = (metric: CaseMetric) => PUBLIC_REQUIRED.every((key) => metric[key].trim());
 
 export function toPublicCaseInfo(post: {
   type: PostType;
@@ -103,21 +103,6 @@ export function keepPrivate(next: CaseDisclosure, current: Required<CaseDisclosu
     });
   }
   return { changes: result, hidden };
-}
-
-/** 發布或排程前必須解決的問題；沒有問題時為空陣列。 */
-export function casePublishProblems(
-  post: { type: PostType; title: string; industryId: string | null; metrics: CaseMetric[] },
-  industryMessage = "案例需要選擇產業才能發布",
-): string[] {
-  if (post.type !== "CASE") return [];
-  const problems: string[] = [];
-  if (!post.industryId) problems.push(industryMessage);
-  if (post.title.includes(SAMPLE_TITLE_MARKER)) problems.push(`標題仍含「${SAMPLE_TITLE_MARKER}」，請先改寫內容`);
-  post.metrics.forEach((metric, index) => {
-    if (metric.public && !isComplete(metric)) problems.push(`第 ${index + 1} 筆指標要公開，請填寫名稱、數值、統計期間與口徑`);
-  });
-  return problems;
 }
 
 export type BrandMentionFields = {

@@ -8,6 +8,12 @@ describe("posts use cases", () => {
     vi.clearAllMocks();
   });
 
+  it("已發布文章不可還原成清理後空白的版本", async () => {
+    posts.getById.mockResolvedValue({ slug: "post", status: "PUBLISHED", type: "ARTICLE" });
+    versions.getById.mockResolvedValue({ title: "舊版", excerpt: "摘要", content: "<script>文字</script>", allowRawHtml: true });
+    await expect(useCases.restorePostVersion("1", "2")).rejects.toMatchObject({ code: "PUBLISH_CONTENT" });
+  });
+
   it("updatePostWithVersion() saves current version before update", async () => {
     posts.getById.mockResolvedValue({
       id: "1",

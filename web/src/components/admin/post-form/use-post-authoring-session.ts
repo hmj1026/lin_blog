@@ -2,12 +2,12 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { getApiErrorMessage, isApiSuccess, requestErrorMessage } from "@/lib/api-client";
-import { CASE_INDUSTRY_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
+import { PUBLISH_PROBLEM_CODES, VERSION_CONFLICT_CODE } from "@/lib/errors";
 import { formatTaipeiTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import { slugError } from "@/lib/validations/slug.schema";
 import type { PostType, PostVersionSnapshot } from "@/modules/posts";
-import { findBrandNameMentions, keepPrivate } from "@/modules/posts/client";
+import { findBrandNameMentions, keepPrivate, publishProblems, type PublishField } from "@/modules/posts/client";
 import { useAuthoringContent } from "../use-authoring-content";
 import { useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
 import { useStripSaveConfirmation } from "../use-strip-save-confirmation";
@@ -146,11 +146,20 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     else update({ type: next });
   }
 
+  function validatePublication() {
+    // 避免把 sanitize-html 打包進瀏覽器，前端先檢查目前內容，最終以伺服器清理後的結果為準。
+    const problems: FieldError[] = publishProblems(values);
+    const invalid = validateBeforeSubmit(values);
+    if (invalid && !problems.some(problem => problem.field === invalid.field)) problems.push(invalid);
+    setFieldError(problems[0] ?? null);
+    setValidationSummary(problems.length ? `發布前請修正：${problems.map(p => p.message).join("；")}` : null);
+    return problems[0]?.field;
+  }
+
   function handleStatusChange(next: PostStatus) {
-    const invalid = next === "PUBLISHED" ? validateBeforeSubmit(values) : null;
-    if (invalid) {
-      setValidationSummary(`發布前請修正：${invalid.message}`);
-      return invalid.field;
+    if (next !== "DRAFT") {
+      const invalid = validatePublication();
+      if (invalid) return invalid;
     }
     setValidationSummary(null);
     update({ status: next });
@@ -165,11 +174,18 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     if (inFlight.current) return false;
     setMessage(null);
     setErrorMessage(null);
-    const invalid = validateBeforeSubmit(values);
-    if (kind === "manual") setFieldError(invalid);
-    if (invalid) {
-      setMessage(invalid.message);
-      return false;
+    if (kind === "manual" && status !== "DRAFT") {
+      if (validatePublication()) return false;
+    } else {
+      const invalid = validateBeforeSubmit(values);
+      if (kind === "manual") {
+        setFieldError(invalid);
+        setValidationSummary(null);
+      }
+      if (invalid) {
+        setMessage(invalid.message);
+        return false;
+      }
     }
 
     if (showRichHtmlWarning) {
@@ -204,10 +220,16 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       if (!isApiSuccess(response, json)) {
         // 圖片已刪除也回傳 409，只有樂觀鎖衝突才停止後續編輯的自動儲存。
         const versionConflict = !json.success && json.code === VERSION_CONFLICT_CODE;
-        const industryError = !json.success && json.code === CASE_INDUSTRY_CODE && kind === "manual";
+        const field = !json.success && kind === "manual"
+          ? (Object.keys(PUBLISH_PROBLEM_CODES) as PublishField[]).find(key => PUBLISH_PROBLEM_CODES[key] === json.code)
+          : undefined;
         if (versionConflict) setConflict(true);
-        if (industryError) setFieldError({ field: "industry", message: getApiErrorMessage(json, "請選擇產業") });
-        return fail(getApiErrorMessage(json, "儲存失敗"), response.status, versionConflict || industryError);
+        const message = getApiErrorMessage(json, "儲存失敗");
+        if (field) {
+          setFieldError({ field, message });
+          setValidationSummary(`發布前請修正：${message}`);
+        }
+        return fail(message, response.status, versionConflict || Boolean(field));
       }
 
       if (json.data?.updatedAt) expectedUpdatedAtRef.current = json.data.updatedAt;
@@ -218,7 +240,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
       setAutoSave({ candidate: kind === "auto" ? snapshot : null, failures: 0 });
       setMessage(kind === "auto" ? `上次自動儲存：${formatTaipeiTime(new Date())}` : "儲存成功");
-      setValidationSummary(null);
+      if (kind === "manual") setValidationSummary(null);
       return true;
     } catch (error) {
       if (controller.signal.aborted) return false;
@@ -236,7 +258,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
         setAutoSave({ candidate: retry ? null : snapshot, failures });
         if (!retry) text += "（自動儲存已暫停，請手動儲存）";
       }
-      // 版本衝突與產業錯誤另有提示，避免重複播報。
+      // 版本衝突與發布錯誤另有提示，避免重複播報。
       if (shownElsewhere) setMessage(text);
       else showError(text);
       return false;
@@ -296,7 +318,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       unreadableMetrics: fields.unreadableMetrics,
       onDiscardUnreadable: () => update({ unreadableMetrics: 0 }),
       metrics: fields.metrics,
-      onMetricsChange: (metrics: Values["metrics"]) => update({ metrics }),
+      onMetricsChange: (metrics: Values["metrics"]) => { update({ metrics }); clearFieldError("metrics"); },
       onBrandNameChange: (brandName: string) => update({ brandName }),
       onBrandPublicChange: (brandPublic: boolean) => update({ brandPublic }),
     },

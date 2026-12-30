@@ -10,6 +10,14 @@ describe("posts use cases", () => {
     posts.updateWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: new Date() });
   });
 
+  it("新增與更新均拒絕清理後空白的公開內容，草稿可儲存", async () => {
+    const post = { title: "文章", slug: "post", excerpt: "摘要", content: "<script>文字</script>", status: "PUBLISHED" as const };
+    await expect(useCases.createPost(post)).rejects.toMatchObject({ code: "PUBLISH_CONTENT" });
+    await expect(useCases.updatePostWithVersion("1", { ...post, status: "SCHEDULED" })).rejects.toMatchObject({ code: "PUBLISH_CONTENT" });
+    await useCases.createPost({ ...post, status: "DRAFT" });
+    expect(posts.create).toHaveBeenCalledTimes(1);
+  });
+
   it("createPost() sanitizes HTML content", async () => {
     posts.create.mockResolvedValue({ id: "1" });
     await useCases.createPost({

@@ -1,7 +1,7 @@
+import { publishProblems } from "@/modules/posts/client";
 import { describe, expect, it } from "vitest";
 import {
   CASE_METRIC_LIMITS,
-  casePublishProblems,
   caseMetricsSchema,
   findBrandNameMentions,
   parseStoredMetrics,
@@ -70,27 +70,44 @@ describe("公開資料過濾", () => {
 });
 
 describe("發布檢查", () => {
-  const ready = { type: "CASE" as const, title: "正式案例", industryId: "c-industry", metrics: [metric()] };
+  const ready = { slug: "demo", excerpt: "", content: "內文", type: "CASE" as const, title: "正式案例", industryId: "c-industry", metrics: [metric()] };
+
+  it.each(["<style>p{}</style><script>文字</script><!--註解--><p>&nbsp;&#32;&#x200B;​</p>", '<img data-src="x" src=" ">'])("無可顯示內容不能發布：%s", (content) => {
+    expect(publishProblems({ ...ready, content })).toMatchObject([{ field: "content" }]);
+  });
+
+  it("圖片可單獨發布，屬性與樣式不檢查待補", () => {
+    expect(publishProblems({ ...ready, content: '<style>【待補】</style><img alt="【待補】" src="/a">' })).toEqual([]);
+  });
+
+  it("一次指出所有問題，包含跨行內標籤的待補", () => {
+    const problems = publishProblems({ ...ready, type: "ARTICLE", title: " ", slug: "/", excerpt: "【待補】", content: "【待<b>補】</b>" });
+    expect(problems.map(p => p.field)).toEqual(["title", "slug", "excerpt", "content"]);
+  });
+
+  it("大量未閉合的小於符號仍可檢查標題", () => {
+    expect(publishProblems({ ...ready, title: "【待補】", content: "<".repeat(100_000) })).toMatchObject([{ field: "title" }]);
+  });
 
   it("資料齊全時沒有問題", () => {
-    expect(casePublishProblems(ready)).toEqual([]);
+    expect(publishProblems(ready)).toEqual([]);
   });
 
   it("案例必須選擇產業，標題不可含範例標記", () => {
-    const problems = casePublishProblems({ ...ready, title: "【範例】診所", industryId: null });
-    expect(problems.join()).toContain("產業");
-    expect(problems.join()).toContain("【範例】");
+    const problems = publishProblems({ ...ready, title: "【範例】診所", industryId: null });
+    expect(problems.map(p => p.message).join()).toContain("產業");
+    expect(problems.map(p => p.message).join()).toContain("【範例】");
   });
 
   it("公開指標需填寫期間與口徑，訊息只指出第幾筆", () => {
-    const problems = casePublishProblems({ ...ready, metrics: [metric({ public: false, period: "" }), metric({ basis: "" })] });
+    const problems = publishProblems({ ...ready, metrics: [metric({ public: false, period: "" }), metric({ basis: "" })] });
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("第 2 筆");
-    expect(problems[0]).not.toContain("觸及");
+    expect(problems[0].message).toContain("第 2 筆");
+    expect(problems[0].message).not.toContain("觸及");
   });
 
   it("文章不檢查案例欄位", () => {
-    expect(casePublishProblems({ type: "ARTICLE", title: "【範例】", industryId: null, metrics: [metric({ basis: "" })] })).toEqual([]);
+    expect(publishProblems({ ...ready, type: "ARTICLE", title: "【範例】", industryId: null, metrics: [metric({ basis: "" })] })).toEqual([]);
   });
 });
 
