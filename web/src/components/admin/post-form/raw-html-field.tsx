@@ -7,7 +7,7 @@ import type { TocItem } from "@/lib/utils/toc";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
-import { needsCrop, uploadImageBlob } from "@/lib/media/upload-image";
+import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { useCanUpload } from "@/components/admin/upload-permission";
 import { buildImageHtml, insertTextAtSelection, type UploadResult } from "@/lib/media/media-insert";
@@ -41,14 +41,14 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
   function handleFileSelect(file: File) {
     setUploadError(null);
     if (needsCrop(file)) setCropFile(file);
-    else void uploadImage(file, file.name);
+    else void uploadImage(() => uploadImageBlob(file, file.name));
   }
 
-  async function uploadImage(image: Blob, fileName: string) {
+  async function uploadImage(send: () => Promise<UploadResult>) {
     setUploading(true);
     setUploadError(null);
     try {
-      const uploaded = await uploadImageBlob(image, fileName);
+      const uploaded = await send();
       setResult(uploaded);
       setAlt("");
       setCropFile(null);
@@ -194,7 +194,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
           setCropFile(null);
           setUploadError(null);
         }}
-        onConfirm={(image) => cropFile ? uploadImage(image, cropFile.name) : undefined}
+        onConfirm={(image) => cropFile ? uploadImage(() => uploadCroppedImage(image, { file: cropFile })) : undefined}
       />
     </div>
   );

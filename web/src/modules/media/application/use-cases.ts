@@ -1,7 +1,8 @@
 import { randomUUID } from "crypto";
 import path from "path";
+import { isRecroppable } from "@/lib/media/file-type";
 import { loadPage } from "@/lib/pagination-utils";
-import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository, UploadMetadata } from "./ports";
+import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository, StoredFile, UploadMetadata } from "./ports";
 import type { UploadVisibility } from "../domain";
 
 const MAX_LIST_TAKE = 200;
@@ -10,6 +11,26 @@ function boundedInteger(value: number | undefined, fallback: number, min: number
   const normalized = Number.isFinite(value) ? Math.trunc(value as number) : fallback;
   return Math.max(min, Math.min(normalized, max));
 }
+
+const EXTENSIONS: Record<string, string> = {
+  "image/webp": ".webp",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/avif": ".avif",
+};
+
+/** 副檔名依實際類型決定，其他類型沿用原檔名。 */
+function createStorageKey(mimeType: string, originalName: string) {
+  const ext = EXTENSIONS[mimeType] || path.extname(originalName || "").toLowerCase() || ".bin";
+  return `uploads/${randomUUID()}${ext.length <= 10 ? ext : ".bin"}`;
+}
+
+/**
+ * 裁切結果的原圖：第一次裁切時附上原始檔，重新裁切時指定既有圖片。
+ */
+export type CropSource =
+  | { buffer: Buffer; mimeType: string }
+  | { uploadId: string };
 
 export type MediaUseCases = ReturnType<typeof createMediaUseCases>;
 
@@ -78,37 +99,47 @@ export function createMediaUseCases(deps: {
       buffer: Buffer;
       mimeType: string;
       originalName: string;
+      source?: CropSource;
     }): Promise<
       | { ok: true; id: string; src: string }
+      | { ok: false; error: "source-not-found" }
       | { ok: false; error: "storage"; retryable: boolean; message: string }
     > => {
+      const recropped = input.source && "uploadId" in input.source
+        ? await deps.uploads.getById(input.source.uploadId) : null;
+      if (input.source && "uploadId" in input.source
+        && (!recropped || recropped.deletedAt || !isRecroppable(recropped.mimeType))) {
+        return { ok: false, error: "source-not-found" };
+      }
+
       const processed = await deps.imageProcessor.process(input.buffer, input.mimeType);
       const buffer = Buffer.from(processed.buffer);
       const mimeType = processed.mimeType;
 
-      // 根據處理後的 mimeType 決定副檔名
-      const extMap: Record<string, string> = {
-        "image/webp": ".webp",
-        "image/jpeg": ".jpg",
-        "image/png": ".png",
-        "image/avif": ".avif",
-      };
-      const ext = extMap[mimeType] || path.extname(input.originalName || "").toLowerCase() || ".bin";
-      const safeExt = ext.length <= 10 ? ext : ".bin";
-      const fileName = `${randomUUID()}${safeExt}`;
-      const storageKey = `uploads/${fileName}`;
+      const storageKey = createStorageKey(mimeType, input.originalName);
 
       const put = await deps.storage.putObject({ key: storageKey, contentType: mimeType, body: buffer });
       if (!put.ok) {
         return { ok: false, error: "storage", retryable: put.retryable, message: put.message };
       }
 
+      let source: StoredFile | undefined = recropped
+        ? recropped.source ?? { storageKey: recropped.storageKey, mimeType: recropped.mimeType } : undefined;
+      if (input.source && "buffer" in input.source) {
+        // 原圖不壓縮也不轉檔，重新裁切時才有完整畫質
+        source = { storageKey: createStorageKey(input.source.mimeType, input.originalName), mimeType: input.source.mimeType };
+        const kept = await deps.storage.putObject({ key: source.storageKey, contentType: source.mimeType, body: input.source.buffer });
+        if (!kept.ok) return { ok: false, error: "storage", retryable: kept.retryable, message: kept.message };
+      }
+
       const created = await deps.uploads.create({
-        originalName: input.originalName || fileName,
+        originalName: recropped?.originalName || input.originalName || path.basename(storageKey),
         storageKey,
         mimeType,
         size: buffer.length,
         visibility: "PUBLIC",
+        ...(source ? { source } : {}),
+        ...(recropped ? { altText: recropped.altText, caption: recropped.caption } : {}),
       });
 
       return { ok: true, id: created.id, src: `/api/files/${created.id}` };
@@ -119,6 +150,15 @@ export function createMediaUseCases(deps: {
      * 儲存回報 NOT_FOUND 時回傳 { ok: false, reason: "not-found" }。
      */
     openFileStream: (storageKey: string) => deps.storage.getObjectStream({ key: storageKey }),
+
+    /** 開啟重新裁切用的原圖；未裁切過的圖片即為原圖。 */
+    openCropSource: async (id: string) => {
+      const upload = await deps.uploads.getById(id);
+      if (!upload || upload.deletedAt || !isRecroppable(upload.mimeType)) return { ok: false as const };
+      const file = upload.source ?? { storageKey: upload.storageKey, mimeType: upload.mimeType };
+      const stored = await deps.storage.getObjectStream({ key: file.storageKey });
+      return stored.ok ? { ...stored, mimeType: file.mimeType } : { ok: false as const };
+    },
 
     /** 取得刪除確認所需的檔案與結構化引用摘要。 */
     getUploadDeletionImpact: async (id: string) => {

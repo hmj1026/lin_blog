@@ -26,7 +26,7 @@ export async function GET(request: Request, context: RouteContext) {
     }
     const impact = await mediaUseCases.getUploadDeletionImpact(id);
     if (!impact.ok) return jsonError("檔案不存在", 404);
-    return jsonOk(impact);
+    return jsonOk({ references: impact.references });
   });
 }
 

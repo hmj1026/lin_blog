@@ -38,9 +38,11 @@ let uploads = 0;
 beforeEach(() => {
   uploads = 0;
   vi.stubGlobal("fetch", fetchMock);
-  fetchMock.mockReset().mockImplementation(async (url: string, init?: RequestInit) => init?.method === "POST"
-    ? Response.json({ success: true, data: { src: `/api/files/up${++uploads}` } })
-    : library(url, init));
+  fetchMock.mockReset().mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method === "POST") return Response.json({ success: true, data: { src: `/api/files/up${++uploads}` } });
+    if (url.endsWith("/source")) return new Response("original", { headers: { "Content-Type": "image/png" } });
+    return library(url, init);
+  });
 });
 
 function Panel({ cover = "" }) {
@@ -65,6 +67,7 @@ const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputE
 const choose = (input: HTMLInputElement, name: string, type = "image/png") => userEvent.upload(input, new File(["x"], name, { type }));
 const alt = () => screen.getByLabelText("封面替代文字");
 const recrop = () => screen.getByRole("button", { name: "重新裁切" });
+const lastUpload = () => fetchMock.mock.calls.filter(([, options]) => options?.method === "POST").at(-1)![1].body as FormData;
 const confirmCrop = async () => {
   await userEvent.click(await screen.findByRole("button", { name: "套用裁切" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "套用裁切" })).not.toBeInTheDocument());
@@ -88,11 +91,11 @@ describe("換封面時的替代文字", () => {
 
   it("上傳另一張圖時清空，同一張圖重新裁切時保留", async () => {
     const { container } = render(<Panel cover="/api/files/old" />);
-    expect(recrop()).toBeDisabled();
 
     await choose(fileInput(container), "a.png");
     await confirmCrop();
     expect(alt()).toHaveValue("");
+    expect(lastUpload().get("source")).toMatchObject({ name: "a.png", type: "image/png" });
 
     await type("A 圖");
     await userEvent.click(recrop());
@@ -100,9 +103,11 @@ describe("換封面時的替代文字", () => {
 
     expect(screen.getByTestId("cover")).toHaveTextContent("/api/files/up2");
     expect(alt()).toHaveValue("A 圖");
+    expect(lastUpload().get("sourceId")).toBe("up1");
+    expect(lastUpload().has("source")).toBe(false);
   });
 
-  it("從媒體庫換成另一張後不可再裁切先前上傳的圖", async () => {
+  it("從媒體庫換成另一張後，重新裁切的是新選的圖", async () => {
     const { container } = render(<Panel />);
     await choose(fileInput(container), "a.png");
     await confirmCrop();
@@ -111,7 +116,9 @@ describe("換封面時的替代文字", () => {
     await userEvent.click(await within(screen.getByRole("dialog")).findByRole("button", { name: "b.png" }));
 
     await waitFor(() => expect(alt()).toHaveValue("b 的替代文字"));
-    expect(recrop()).toBeDisabled();
+    await userEvent.click(recrop());
+    expect(await screen.findByTestId("crop-file")).toHaveTextContent("b");
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/uploads/b/source", expect.anything());
   });
 
   it("選了新檔又放棄裁切時，重新裁切的是目前顯示的圖", async () => {
@@ -123,21 +130,40 @@ describe("換封面時的替代文字", () => {
     await userEvent.click(screen.getByRole("button", { name: "放棄裁切" }));
 
     await userEvent.click(recrop());
-    expect(screen.getByTestId("crop-file")).toHaveTextContent("a.png");
+    expect(await screen.findByTestId("crop-file")).toHaveTextContent("up1");
     await confirmCrop();
 
     expect(alt()).toHaveValue("A 圖");
   });
 
-  it("現有封面沒有本次原圖時，顯示重新裁切說明並連到按鈕", () => {
+  it.each([
+    ["原圖已遺失", () => Response.json({ success: false, message: "找不到原圖" }, { status: 404 }), "找不到原圖"],
+    ["連線中斷", () => { throw new TypeError("Failed to fetch"); }, "無法讀取原圖：無法連線，請檢查網路後再試"],
+  ])("%s時說明原因，不開裁切視窗", async (_name, response, message) => {
+    fetchMock.mockImplementation(async () => response());
+    const onError = vi.fn();
     render(
       <UploadPermissionProvider canUpload>
-        <CoverUploader coverImage="/api/files/old" onCoverChange={vi.fn()} onError={vi.fn()} />
+        <CoverUploader coverImage="/api/files/old" onCoverChange={vi.fn()} onError={onError} />
+      </UploadPermissionProvider>,
+    );
+
+    await userEvent.click(recrop());
+
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(message));
+    expect(screen.queryByTestId("crop-file")).not.toBeInTheDocument();
+    expect(recrop()).toBeEnabled();
+  });
+
+  it("站外圖片不可重新裁切，顯示說明並連到按鈕", () => {
+    render(
+      <UploadPermissionProvider canUpload>
+        <CoverUploader coverImage="https://example.com/a.png" onCoverChange={vi.fn()} onError={vi.fn()} />
       </UploadPermissionProvider>,
     );
 
     const recropButton = screen.getByRole("button", { name: "重新裁切" });
-    const description = screen.getByText("只有本次上傳的圖片可以重新裁切；要調整這張圖，請重新上傳原圖。");
+    const description = screen.getByText("只有媒體庫的圖片可以重新裁切；要調整這張圖，請重新上傳原圖。");
     expect(recropButton).toBeDisabled();
     expect(recropButton).toHaveAttribute("aria-describedby", description.id);
     expect(description.id).not.toBe("");

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MediaLibraryClient } from "@/components/admin/media-library-client";
 
@@ -10,6 +10,18 @@ Object.assign(navigator, { clipboard: { writeText: vi.fn() } });
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: refreshMock }) }));
 vi.mock("next/image", () => ({ default: (props: any) => <img {...props} alt={props.alt} /> }));
+
+vi.mock("@/components/admin/image-cropper-modal", () => ({
+  ImageCropperModal: ({ file, error, onConfirm, onSkip }: {
+    file: File | null; error?: string | null; onConfirm: (blob: Blob) => void; onSkip?: () => void;
+  }) => file ? (
+    <div role="dialog" aria-label="裁切圖片">
+      {error && <p role="alert">{error}</p>}
+      <button type="button" onClick={() => onConfirm(new Blob(["x"], { type: "image/webp" }))}>套用並上傳</button>
+      {onSkip && <button type="button" onClick={onSkip}>不裁切，直接上傳</button>}
+    </div>
+  ) : null,
+}));
 
 const uploads = [
   { id: "1", originalName: "image1.jpg", mimeType: "image/jpeg", size: 512000, createdAt: "2023-01-01T10:00:00Z", src: "/api/files/1" },
@@ -76,12 +88,48 @@ describe("MediaLibraryClient", () => {
     expect(screen.getByRole("region", { name: "image1.jpg 詳情" })).toHaveTextContent("/api/files/1");
   });
 
+  const cropDialog = () => screen.findByRole("dialog", { name: "裁切圖片" });
+  const posted = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => init.body as FormData);
+
+  it("上傳單張圖片可先裁切，並附上原圖", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ success: true, data: { src: "/api/files/3" } }));
+    renderLibrary();
+    await userEvent.upload(screen.getByLabelText("上傳媒體檔案"), new File(["image"], "new.png", { type: "image/png" }));
+
+    await userEvent.click(within(await cropDialog()).getByRole("button", { name: "套用並上傳" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("已上傳「new.png」。");
+    expect(posted()[0].get("file")).toMatchObject({ name: "new.png", type: "image/webp" });
+    expect(posted()[0].get("source")).toMatchObject({ name: "new.png", type: "image/png" });
+    expect(refreshMock).toHaveBeenCalled();
+  });
+
+  it("重新裁切讀取原圖，結果存為新圖片；失敗時留在視窗內可重試", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("original", { headers: { "Content-Type": "image/png" } }))
+      .mockResolvedValueOnce(Response.json({ success: false, message: "儲存失敗" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ success: true, data: { src: "/api/files/3" } }));
+    renderLibrary();
+    expect(screen.queryByRole("button", { name: "重新裁切 doc.pdf" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "重新裁切 image1.jpg" }));
+    const dialog = within(await cropDialog());
+    expect(dialog.queryByRole("button", { name: "不裁切，直接上傳" })).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "套用並上傳" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("儲存失敗");
+    await userEvent.click(dialog.getByRole("button", { name: "套用並上傳" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("已使用原圖片的位置不變");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/uploads/1/source");
+    expect(posted()[1].get("sourceId")).toBe("1");
+  });
+
   it("上傳檔案後顯示成功回饋並重新整理伺服器資料", async () => {
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { id: "3", src: "/api/files/3" } }) });
     renderLibrary();
     const file = new File(["image"], "new.png", { type: "image/png" });
 
     await userEvent.upload(screen.getByLabelText("上傳媒體檔案"), file);
+    await userEvent.click(within(await cropDialog()).getByRole("button", { name: "不裁切，直接上傳" }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/uploads", expect.objectContaining({ method: "POST" })));
     expect(await screen.findByRole("status")).toHaveTextContent("已上傳");

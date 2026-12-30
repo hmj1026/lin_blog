@@ -12,7 +12,11 @@ export type UploadRecord = {
   createdAt: Date;
   altText: string | null;
   caption: string | null;
+  /** 裁切前的原圖；null 表示圖片未經裁切。 */
+  source: StoredFile | null;
 };
+
+export type StoredFile = { storageKey: string; mimeType: string };
 
 export type UploadMetadata = { altText?: string | null; caption?: string | null };
 
@@ -29,6 +33,9 @@ export interface UploadRepository {
     mimeType: string;
     size: number;
     visibility: UploadVisibility;
+    source?: StoredFile;
+    altText?: string | null;
+    caption?: string | null;
   }): Promise<{ id: string }>;
   softDelete(id: string): Promise<{ id: string }>;
   restore(id: string): Promise<{ id: string }>;

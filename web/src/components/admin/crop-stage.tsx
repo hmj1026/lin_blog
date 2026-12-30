@@ -1,8 +1,9 @@
 import * as cropper from "@zag-js/image-cropper";
 import { normalizeProps, useMachine, type PropTypes } from "@zag-js/react";
 import { useLayoutEffect, useEffectEvent, useId, useRef, useState, type TouchEvent, type RefObject } from "react";
-import { centeredCrop, cropRatios, type CropRatio, type CropRatioId } from "@/lib/media/crop-geometry";
+import { centeredCrop, cropRatios, resizedCrop, type CropRatio, type CropRatioId, type Size } from "@/lib/media/crop-geometry";
 import { PlainButton } from "@/components/ui/button";
+import { CropSizeFields } from "./crop-size-fields";
 
 const translations: cropper.IntlTranslations = {
   rootLabel: "圖片裁切工具",
@@ -57,7 +58,9 @@ export function useCropStage(defaultRatio: CropRatioId) {
     const touches = Array.from(event.touches, touch => ({ x: touch.clientX, y: touch.clientY }));
     service.send({ type: "PINCH_START", touches });
   }
-  return { api, ratio, original, setOriginal, ready, select, onTouchStart };
+  const resize = (change: Partial<Size>) =>
+    api.setCrop(resizedCrop(api.crop, api.viewportRect, api.naturalSize, api.zoom, change, aspectRatio));
+  return { api, ratio, original, setOriginal, ready, select, resize, onTouchStart };
 }
 
 type Stage = ReturnType<typeof useCropStage>;
@@ -115,7 +118,7 @@ export function CropStage({ stage, url, image, onError }: StageProps) {
   );
 }
 
-export function CropControls({ stage }: { stage: Stage }) {
+export function CropControls({ stage, source }: { stage: Stage; source?: Size }) {
   const { api, ratio, select } = stage;
   return (
     <>
@@ -129,6 +132,7 @@ export function CropControls({ stage }: { stage: Stage }) {
           </PlainButton>
         ))}
       </div>
+      {source && <CropSizeFields size={source} onChange={stage.resize} />}
       <label className="flex items-center gap-3">
         縮放
         <input aria-label="縮放" className="min-w-0 flex-1" type="range" min={1} max={5} step={0.01}

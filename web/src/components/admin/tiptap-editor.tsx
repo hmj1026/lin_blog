@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
-import { needsCrop, uploadImageBlob } from "@/lib/media/upload-image";
+import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker, type PickedImage } from "@/components/admin/media-picker";
 import { PickedImagePanel } from "@/components/admin/picked-image-panel";
 import { useCanUpload } from "@/components/admin/upload-permission";
@@ -137,12 +137,12 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
     }
   }
 
-  async function uploadAndInsert(image: Blob, fileName: string) {
+  async function uploadAndInsert(send: () => Promise<{ src: string }>, fileName: string) {
     if (!editor) return;
     setUploadError(null);
     setUploading(true);
     try {
-      const result = await uploadImageBlob(image, fileName);
+      const result = await send();
       editor.chain().focus().setImage({ src: result.src, alt: fileName }).run();
       setCropFile(null);
     } catch (error) {
@@ -155,7 +155,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
   function handleFileSelect(file: File) {
     setUploadError(null);
     if (needsCrop(file)) setCropFile(file);
-    else void uploadAndInsert(file, file.name);
+    else void uploadAndInsert(() => uploadImageBlob(file, file.name), file.name);
   }
 
   function toggleLink() {
@@ -336,7 +336,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
           setCropFile(null);
           setUploadError(null);
         }}
-        onConfirm={(image) => cropFile ? uploadAndInsert(image, cropFile.name) : undefined}
+        onConfirm={(image) => cropFile ? uploadAndInsert(() => uploadCroppedImage(image, { file: cropFile }), cropFile.name) : undefined}
       />
       {uploadError && !cropFile ? <AdminFeedback tone="error" message={uploadError} /> : null}
       {mode === "html" ? (

@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { Button } from "@/components/ui/button";
+import { exportCrop } from "@/lib/media/crop-output";
 import { outputSize, sourceRect, type CropRatioId } from "@/lib/media/crop-geometry";
 import { CropControls, CropStage, useCropStage } from "./crop-stage";
 import { CropPreview, type CropFrame } from "./crop-preview";
-import { exportCrop } from "./crop-output";
 
 type Props = {
   file: File | null;
@@ -16,6 +16,8 @@ type Props = {
   error?: string | null;
   onCancel(): void;
   onConfirm(image: Blob): Promise<void> | void;
+  /** 提供時可略過裁切，直接上傳原檔。 */
+  onSkip?(): Promise<void> | void;
 };
 
 export function ImageCropperModal({ file, ...props }: Props) {
@@ -42,7 +44,7 @@ function CropFile({ file, ...props }: Props & { file: File }) {
 
 type DialogProps = Props & { file: File; url: string };
 
-function useCropDialog({ defaultRatio, file, error, onConfirm }: DialogProps) {
+function useCropDialog({ defaultRatio, file, error, onConfirm, onSkip }: DialogProps) {
   const stage = useCropStage(defaultRatio);
   const image = useRef<HTMLImageElement>(null);
   const [busy, setBusy] = useState(false);
@@ -65,17 +67,26 @@ function useCropDialog({ defaultRatio, file, error, onConfirm }: DialogProps) {
       setBusy(false);
     }
   };
-  return { stage, image, busy, message, result, confirm, unreadable, onError: () => setUnreadable(true) };
+  const skip = onSkip && (async () => {
+    setBusy(true);
+    try {
+      await onSkip();
+    } finally {
+      setBusy(false);
+    }
+  });
+  return { stage, image, busy, message, result, confirm, skip, unreadable, onError: () => setUnreadable(true) };
 }
 
 function CropDialog(props: DialogProps) {
   const { url, frame, onCancel } = props;
-  const { stage, image, busy, message, result, confirm, unreadable, onError } = useCropDialog(props);
+  const { stage, image, busy, message, result, confirm, skip, unreadable, onError } = useCropDialog(props);
   return (
     <AdminDialog open size="medium" title="裁切圖片" dismissible={!busy} onClose={onCancel}
       actions={
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="ghost" onClick={onCancel} disabled={busy}>取消</Button>
+          {skip && <Button type="button" size="sm" variant="secondary" onClick={skip} disabled={busy}>不裁切，直接上傳</Button>}
           <Button type="button" size="sm" onClick={confirm} disabled={!result || busy || unreadable}>
             {busy ? "上傳中…" : "套用並上傳"}
           </Button>
@@ -88,9 +99,9 @@ function CropDialog(props: DialogProps) {
           <div inert={busy}><CropStage stage={stage} image={image} url={url} onError={onError} /></div>
           <div className="min-w-0 space-y-3">
             {result && <CropPreview {...result} url={url} frame={frame} />}
-            <div inert={busy} className="space-y-3"><CropControls stage={stage} /></div>
+            <div inert={busy} className="space-y-3"><CropControls stage={stage} source={result?.source} /></div>
             <p>拖曳框內移動裁切框，拖曳框外移動圖片；放大後可拖曳圖片。</p>
-            <p>套用後只會儲存框內的畫面。之後若要重新調整，請重新上傳原圖，建議自行保留原始檔。</p>
+            <p>寬高以原圖像素計算。套用後前台使用框內的畫面，原圖會保留，之後可重新裁切。</p>
           </div>
         </div>}
       </div>

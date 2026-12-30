@@ -126,9 +126,17 @@ async function main() {
     orderBy: { createdAt: "asc" },
   });
 
-  console.log(`📁 找到 ${uploads.length} 個檔案記錄\n`);
+  // 裁切過的圖片另有原圖，可由多筆記錄共用
+  const sources = new Map(uploads.filter((upload) => upload.sourceStorageKey).map((upload) => [
+    upload.sourceStorageKey,
+    { storageKey: upload.sourceStorageKey, mimeType: upload.sourceMimeType, originalName: `${upload.originalName}（原圖）` },
+  ]));
+  for (const upload of uploads) sources.delete(upload.storageKey);
+  const files = [...uploads, ...sources.values()];
 
-  if (uploads.length === 0) {
+  console.log(`📁 找到 ${files.length} 個檔案\n`);
+
+  if (files.length === 0) {
     console.log("✅ 沒有需要遷移的檔案");
     return;
   }
@@ -139,7 +147,7 @@ async function main() {
   let skipCount = 0;
   let errorCount = 0;
 
-  for (const upload of uploads) {
+  for (const upload of files) {
     const localPath = path.join(LOCAL_STORAGE_ROOT, upload.storageKey);
     const displayName = upload.originalName || upload.storageKey;
 

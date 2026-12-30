@@ -13,6 +13,8 @@ const apiRateLimitWindowMs = 5 * 60 * 1000;
 const apiRateLimitMax = 100;
 const autosaveRateLimitMax = 300;
 const fileRateLimitMax = 1000;
+/** 只有上傳端點需要放寬到 next.config.mjs 的 32MB，其餘請求維持 10MB。 */
+const defaultMaxBodyBytes = 10 * 1024 * 1024;
 const cleanupIntervalMs = 60 * 1000; // 清理間隔
 
 // 注意：僅限單一實例（single-instance only）。
@@ -72,6 +74,10 @@ const rateLimitDisabled = () => process.env.NODE_ENV !== "production" && process
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (pathname !== "/api/uploads" && Number(req.headers.get("content-length")) > defaultMaxBodyBytes) {
+    return NextResponse.json({ success: false, message: "內容過大" }, { status: 413 });
+  }
 
   // `/home/*` 只是 `/` 的 rewrite 目的（ADR-0008），直接請求改寫到不存在的路徑回 404。
   // rewrite 在 proxy 之後套用，所以經 `/` 進來的請求不受影響。

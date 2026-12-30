@@ -1,6 +1,6 @@
 import type { Rect, Size } from "@/lib/media/crop-geometry";
 
-export async function exportCrop(image: HTMLImageElement, source: Rect, size: Size, type: string) {
+export async function exportCrop(image: CanvasImageSource, source: Rect, size: Size, type: string) {
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;

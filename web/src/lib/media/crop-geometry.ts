@@ -4,6 +4,7 @@ export const cropRatios = [
   { id: "square", label: "正方形（1:1）", aspect: 1, width: 1040, height: 1040 },
   { id: "landscape", label: "橫式（1200×630）", aspect: 1200 / 630, width: 1200, height: 630 },
   { id: "wide", label: "16:9", aspect: 16 / 9, width: 1280, height: 720 },
+  { id: "portrait", label: "4:5", aspect: 4 / 5, width: 1080, height: 1350 },
 ] as const;
 
 export type CropRatio = typeof cropRatios[number];
@@ -28,6 +29,21 @@ export function sourceRect(crop: Rect, viewport: Size, natural: Size, zoom: numb
   const right = coordinate(crop.x + crop.width, offset.x, viewport.width, natural.width);
   const bottom = coordinate(crop.y + crop.height, offset.y, viewport.height, natural.height);
   return { x, y, width: right - x, height: bottom - y };
+}
+
+/** 以原圖像素指定裁切框寬或高；固定比例時另一邊跟著改變，超出畫面時縮到可容納的大小。 */
+export function resizedCrop(crop: Rect, viewport: Size, natural: Size, zoom: number, change: Partial<Size>, aspect?: number): Rect {
+  const wanted = {
+    width: change.width === undefined ? undefined : change.width * viewport.width * zoom / natural.width,
+    height: change.height === undefined ? undefined : change.height * viewport.height * zoom / natural.height,
+  };
+  const free = {
+    width: Math.min(wanted.width ?? crop.width, viewport.width),
+    height: Math.min(wanted.height ?? crop.height, viewport.height),
+  };
+  const lockedWidth = aspect && Math.min(wanted.width ?? free.height * aspect, viewport.width, viewport.height * aspect);
+  const { width, height } = lockedWidth ? { width: lockedWidth, height: lockedWidth / aspect } : free;
+  return { x: Math.min(crop.x, viewport.width - width), y: Math.min(crop.y, viewport.height - height), width, height };
 }
 
 export function outputSize(source: Size, ratio: CropRatio): Size {

@@ -353,6 +353,9 @@ model Upload {
   storageKey   String           @unique
   mimeType     String
   size         Int
+  /// 裁切前的原圖，只供後台重新裁切；未裁切過的圖片為 NULL。同一張原圖可由多次裁切共用
+  sourceStorageKey String?
+  sourceMimeType   String?
   visibility   UploadVisibility @default(PUBLIC)
   deletedAt    DateTime?
   createdAt    DateTime         @default(now())

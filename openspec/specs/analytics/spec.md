@@ -63,7 +63,7 @@ The system SHALL display device type distribution.
 - **THEN** a pie chart of device types SHALL be displayed
 
 ### Requirement: Cover Image Cropping Before Upload
-系統 SHALL 在圖片欄位上傳圖片前提供裁切、移動、縮放與即時預覽，並支援自由比例與原始比例；前台 SHALL 在圖框內完整顯示圖片，不再次裁切。GIF 與媒體庫頁的上傳不經裁切。
+系統 SHALL 在圖片欄位上傳圖片前提供裁切、移動、縮放與即時預覽，並支援自由比例、原始比例與指定寬高；裁切時 SHALL 保留不公開的原圖供重新裁切；前台 SHALL 在圖框內完整顯示圖片，不再次裁切。GIF 與一次上傳多個檔案時不經裁切；媒體庫頁上傳單張圖片時可略過裁切。
 
 #### Scenario: Crop cover with a chosen ratio
 - **WHEN** 使用者選擇封面圖片
@@ -73,6 +73,15 @@ The system SHALL display device type distribution.
 #### Scenario: Keep the whole image with original ratio
 - **WHEN** 使用者選擇原始比例並直接套用
 - **THEN** 儲存的圖片保留原圖完整構圖
+
+#### Scenario: Crop to an exact size
+- **WHEN** 使用者選自由比例並輸入寬 900、高 500
+- **THEN** 儲存的圖片為 900×500 且不變形
+
+#### Scenario: Crop again from the original
+- **WHEN** 使用者對已裁切的圖片按「重新裁切」
+- **THEN** 裁切視窗載入裁切前的原圖
+- **AND** 結果存為新圖片，已使用舊圖片的其他位置不變
 
 #### Scenario: Display the complete uploaded image in the frontend frame
 - **WHEN** 前台圖框比例與上傳圖片比例不同

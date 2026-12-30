@@ -379,3 +379,58 @@ test("極細長的圖以 1:1 裁切時不變形", async ({ page }) => {
   expect(saved.geometry.crop.width).toBeCloseTo(saved.geometry.crop.height, 0);
   await expectSavedPixels(saved);
 });
+
+/** 開發伺服器首次編譯讀取原圖的端點較久，先等回應再檢查視窗。 */
+async function openRecrop(page: Page, name: string) {
+  const source = page.waitForResponse((response) => response.url().endsWith("/source"));
+  await page.getByRole("button", { name }).click();
+  expect((await source).ok()).toBe(true);
+  await expect(page.getByRole("button", { name: "套用並上傳" })).toBeEnabled();
+}
+
+test("輸入 900×500 裁切，之後從原圖重新裁切成整張圖", async ({ page }) => {
+  const image = await quadrantImage(1600, 1200);
+  const saved = await uploadCover(page, image, "cover-size.png", async () => {
+    await page.getByRole("button", { name: "自由" }).click();
+    await page.getByLabel("裁切寬度（px）").fill("900");
+    await page.getByLabel("裁切高度（px）").fill("500");
+    await page.getByLabel("裁切高度（px）").blur();
+    await expect(page.getByTestId("crop-output-size")).toHaveText("輸出尺寸 900×500");
+  });
+  expect(await sharp(saved.buffer).metadata()).toMatchObject({ width: 900, height: 500 });
+
+  await openRecrop(page, "重新裁切");
+  await expect(page.getByRole("button", { name: "套用並上傳" })).toBeEnabled();
+  await page.getByRole("button", { name: "原始比例" }).click();
+  expect(await readOutputSize(page)).toEqual([1600, 1200]);
+  const uploaded = page.waitForResponse((response) => response.url().endsWith("/api/uploads") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "套用並上傳" }).click();
+  const { data } = await (await uploaded).json() as { data: { src: string } };
+  await expect(page.getByAltText("封面預覽")).toHaveAttribute("src", data.src);
+});
+
+test("媒體庫上傳大於 10MB 的原圖可裁切，並可從媒體庫重新裁切", async ({ page }) => {
+  const name = `library-crop-${Date.now()}.png`;
+  // 雜訊無法壓縮，2100×2100 的 PNG 約 13MB
+  const buffer = await sharp({
+    create: { width: 2100, height: 2100, channels: 3, background: "black", noise: { type: "gaussian", mean: 128, sigma: 60 } },
+  }).png().toBuffer();
+  expect(buffer.length).toBeGreaterThan(10 * 1024 * 1024);
+  await gotoSettled(page, "/admin/media");
+  await page.getByLabel("上傳媒體檔案").setInputFiles({ name, mimeType: "image/png", buffer });
+  await expect(page.getByRole("button", { name: "套用並上傳" })).toBeEnabled();
+  await page.getByRole("button", { name: "4:5" }).click();
+  expect(await readOutputSize(page)).toEqual([1080, 1350]);
+  await page.getByRole("button", { name: "套用並上傳" }).click();
+  await expect(page.getByRole("status").filter({ hasText: `已上傳「${name}」` })).toBeVisible();
+
+  const recrop = page.getByRole("button", { name: `重新裁切 ${name}` });
+  await openRecrop(page, `重新裁切 ${name}`);
+  await page.getByRole("button", { name: "取消" }).click();
+  await expect(recrop).toBeFocused();
+  await recrop.click();
+  await expect(page.getByRole("button", { name: "套用並上傳" })).toBeEnabled();
+  expect(await readOutputSize(page)).toEqual([1920, 1920]);
+  await page.getByRole("button", { name: "套用並上傳" }).click();
+  await expect(page.getByRole("button", { name: `重新裁切 ${name}` })).toHaveCount(2);
+});
