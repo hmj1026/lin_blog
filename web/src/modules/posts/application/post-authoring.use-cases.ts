@@ -177,6 +177,7 @@ export function createPostAuthoringUseCases(deps: {
 
     /** 取得給 Sitemap 使用的已發布文章列表 */
     listPublishedForSitemap: () => deps.posts.listPublishedForSitemap(),
+    listPublishedWithFormerSlugs: () => deps.posts.listPublishedWithFormerSlugs(),
 
     /** 根據 Slug 取得文章 */
     getPostBySlug: (slug: string) => deps.posts.getBySlug(slug),

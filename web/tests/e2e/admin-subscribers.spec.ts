@@ -306,9 +306,9 @@ test.describe("admin-subscribers", () => {
     test("可讀彙總分析但看不到敏感事件稽核與系統管理入口", async ({ page }) => {
       await login(page, editorEmail, editorPassword);
       await page.setViewportSize({ width: 1024, height: 900 });
-      await gotoSettled(page, "/admin/analytics/posts");
+      await gotoSettled(page, "/admin/analytics");
 
-      await expect(page.getByRole("heading", { name: "文章統計" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "流量分析", level: 1 })).toBeVisible();
       await expect(page.getByRole("link", { name: "進階稽核" })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "使用者", exact: true })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "角色權限" })).toHaveCount(0);

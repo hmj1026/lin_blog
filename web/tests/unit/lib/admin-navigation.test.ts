@@ -13,7 +13,7 @@ const hrefs = (permissions: string[]) => build(permissions).flatMap((group) => g
 describe("buildAdminNavigation", () => {
   it("管理者看到兩組選單，順序依業主規格", () => {
     expect(build(ALL).map((group) => [group.label, group.items.map((item) => item.label)])).toEqual([
-      ["工作台", ["儀表板", "文章", "實戰案例", "分類與標籤","媒體庫", "關於我", "合作聯絡", "電子報", "外觀與首頁", "站點設定"]],
+      ["工作台", ["儀表板", "流量分析", "文章", "實戰案例", "分類與標籤","媒體庫", "關於我", "合作聯絡", "電子報", "外觀與首頁", "站點設定"]],
       ["系統管理", ["使用者", "角色權限", "活動紀錄"]],
     ]);
   });
@@ -26,15 +26,14 @@ describe("buildAdminNavigation", () => {
     ]);
   });
 
-  it("匯入匯出與文章統計由文章項目涵蓋，不另列選單", () => {
+  it("匯入匯出由文章項目涵蓋，不另列選單", () => {
     expect(hrefs(ALL)).not.toContain("/admin/import-export");
-    expect(hrefs(ALL)).not.toContain("/admin/analytics/posts");
     expect(build(ALL)[0].items.find((item) => item.href === "/admin/posts")?.activePaths)
-      .toEqual(["/admin/posts", "/admin/import-export", "/admin/analytics"]);
+      .toEqual(["/admin/posts", "/admin/import-export"]);
   });
 
-  it("只有統計權限時只顯示儀表板，由儀表板進入統計", () => {
-    expect(hrefs(["admin:access", "analytics:view"])).toEqual(["/admin"]);
+  it("只有統計權限時顯示儀表板與流量分析", () => {
+    expect(hrefs(["admin:access", "analytics:view"])).toEqual(["/admin", "/admin/analytics"]);
   });
 
   it("分類與標籤連到第一個有權限的頁面", () => {

@@ -1,0 +1,87 @@
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
+import { buttonStyles } from "@/components/ui/button-styles";
+import { contentPath, getSiteUrl, shareUrl } from "@/lib/utils/url";
+import type { analyzeArticle, ReportDays } from "@/modules/traffic-reports/client";
+import type { PostType } from "@/modules/posts";
+import { BarRow } from "./bar-row";
+import { SearchTerms } from "./search-terms";
+import { ShareLinks } from "./share-links";
+import { channelLabel, formatCount, formatDuration, formatPercent } from "./traffic-format";
+
+const PLATFORMS = [
+  { name: "Facebook", platform: "facebook" },
+  { name: "Instagram", platform: "instagram" },
+  { name: "Threads", platform: "threads" },
+  { name: "LINE", platform: "line" },
+];
+
+export type TrafficArticle = { id: string; type: PostType; slug: string; title: string; formerSlugs: string[] };
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-2 font-semibold text-primary">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+type ArticleDetailProps = {
+  article: TrafficArticle;
+  analysis: ReturnType<typeof analyzeArticle>;
+  days: ReportDays;
+  /** 具備 analytics:view_sensitive 才提供。 */
+  auditHref?: string;
+};
+
+export function ArticleDetail({ article, analysis: { total, sources }, days, auditHref }: ArticleDetailProps) {
+  const path = contentPath(article.slug, article.type);
+  const facts = [
+    ["進站次數", formatCount(total.sessions)],
+    ["互動率", formatPercent(total.engagementRate)],
+    ["平均互動時間", formatDuration(total.averageSeconds)],
+  ];
+  const max = sources[0]?.sessions ?? 0;
+
+  return (
+    <>
+      <div>
+        <p className="text-sm text-base-300">近 {days} 天，全部管道</p>
+        <dl className="mt-3 grid grid-cols-3 gap-3 border-y border-line py-3">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-base-300">{label}</dt>
+              <dd className="mt-1 text-lg font-semibold text-primary">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <Section title="讀者從哪裡來">
+        {sources.length === 0 ? <p className="text-sm text-base-300">這段期間沒有讀者從這篇文章進站。</p> : (
+          <ul className="space-y-3">
+            {sources.map((source) => (
+              <li key={`${source.channel}/${source.name}`}>
+                <BarRow label={source.name} note={channelLabel(source.channel)} title={source.details.join("、")} value={source.sessions} max={max} total={total.sessions} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+      <Section title="Google 搜尋字詞">
+        <Suspense fallback={<p role="status" className="text-sm text-base-300">正在讀取 Search Console…</p>}>
+          <SearchTerms url={`${getSiteUrl()}${path}`} days={days} />
+        </Suspense>
+        {article.formerSlugs.length > 0 ? <p className="mt-1 text-xs text-base-300">這篇文章改過網址，搜尋資料只含目前的網址。</p> : null}
+      </Section>
+      <Section title="複製分享連結">
+        <p className="mb-2 text-sm text-base-300">連結會自動加上來源標記，之後就能分清是哪個平台帶來的</p>
+        <ShareLinks links={PLATFORMS.map(({ name, platform }) => ({ name, url: shareUrl({ path, slug: article.slug, platform }) }))} />
+      </Section>
+      <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+        <a href={path} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "outline", size: "sm" })}>開前台</a>
+        {auditHref ? <Link href={auditHref as never} className={buttonStyles({ variant: "secondary", size: "sm" })}>進階稽核</Link> : null}
+      </div>
+    </>
+  );
+}

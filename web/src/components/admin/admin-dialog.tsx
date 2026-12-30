@@ -8,11 +8,14 @@ type AdminDialogProps = {
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
-  size?: "small" | "medium" | "large";
+  /** drawer 為靠右、滿高的側欄，適合查看單筆明細。 */
+  size?: "small" | "medium" | "large" | "drawer";
   dismissible?: boolean;
 };
 
-const widths = { small: "max-w-md", medium: "max-w-4xl", large: "max-w-6xl" };
+const widths = { small: "max-w-md", medium: "max-w-4xl", large: "max-w-6xl", drawer: "max-w-xl" };
+const CENTERED = "m-auto! max-h-[90dvh] w-[calc(100%-2rem)] admin-card";
+const DRAWER = "m-0! ml-auto! h-dvh max-h-dvh w-full border-l border-line bg-surface";
 
 export function AdminDialog({
   open, title, onClose, children, actions, size = "small", dismissible = true,
@@ -46,10 +49,10 @@ export function AdminDialog({
         event.preventDefault();
         if (dismissible) onClose();
       }}
-      className={`m-auto! max-h-[90dvh] w-[calc(100%-2rem)] admin-card p-0 text-primary shadow-soft ${widths[size]}`}
+      className={`${size === "drawer" ? DRAWER : CENTERED} p-0 text-primary shadow-soft ${widths[size]}`}
     >
-      <div className={size === "small" ? "p-6" : "flex max-h-[89dvh] flex-col"}>
-        <div className={size === "small" ? "" : "flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3"}>
+      <div className={size === "small" ? "p-6" : `flex flex-col ${size === "drawer" ? "h-full" : "max-h-[89dvh]"}`}>
+        <div className={size === "small" ? "" : `flex ${size === "drawer" ? "items-start [&>button]:shrink-0" : "flex-wrap items-center"} justify-between gap-2 border-b border-line px-4 py-3`}>
           <h1 id={id} className="break-all text-lg font-semibold">{title}</h1>
           {size !== "small" && actions}
         </div>

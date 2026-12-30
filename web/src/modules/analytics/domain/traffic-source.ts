@@ -58,6 +58,14 @@ export function describeTrafficSource(source: string | null): string {
   return LABELS.get(source) ?? source;
 }
 
+/** GA4「來源 / 媒介」的顯示名稱，與站內統計使用同一份來源名稱。 */
+export function describeGa4Source(sourceMedium: string): string {
+  const source = sourceMedium.split(" / ")[0].trim().toLowerCase();
+  if (source === "(direct)") return "直接造訪";
+  if (source === "" || source.startsWith("(")) return "未知來源";
+  return describeTrafficSource(sourceOfUtm(source));
+}
+
 /** 只保存主機與路徑；查詢字串、hash 與帳號可能含搜尋字詞或個人資訊。 */
 export function stripReferrer(referrer: string): string | null {
   const url = parseReferrer(referrer);

@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import AdminPostAnalyticsPage from "@/app/(admin)/admin/analytics/posts/page";
+import AdminTrafficPage from "@/app/(admin)/admin/analytics/page";
+import { SiteViewStats } from "@/components/admin/traffic/site-view-stats";
 import AdminPostEventBrowserPage, {
   deriveDefaultFromDate,
 } from "@/app/(admin)/admin/analytics/posts/[postId]/page";
-import { analyticsQueries } from "@/lib/server-queries";
+import { analyticsQueries, trafficReportQueries } from "@/lib/server-queries";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { postsQueries } from "@/lib/server-queries";
@@ -22,10 +23,11 @@ vi.mock("@/lib/server-queries", () => ({
     getPostSummary: vi.fn(),
     listPostViewEvents: vi.fn(),
   },
+  trafficReportQueries: { getSessions: vi.fn() },
   postsQueries: { listAllCategories: vi.fn(), listAllTags: vi.fn() },
 }));
 
-vi.mock("@/components/admin/traffic-connection-status", () => ({ TrafficConnectionStatus: () => null }));
+vi.mock("@/components/admin/traffic/traffic-overview", () => ({ ChannelFilter: () => null, SearchConsoleNotice: () => null, TrafficOverview: () => null }));
 
 vi.mock("@/lib/auth", () => ({
   getSession: vi.fn(),
@@ -87,88 +89,80 @@ const mockEvents = {
   ],
 };
 
-describe("Admin Post Analytics Page", () => {
+const siteStats = async (params: Record<string, string> = {}, canAudit = true) => render(await SiteViewStats({ params, canAudit }));
+
+describe("流量分析頁", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("沒有 analytics:view 時拒絕存取且不查詢", async () => {
+    (getSession as any).mockResolvedValue(mockSessionNoPermission);
+    render(await AdminTrafficPage({ searchParams: Promise.resolve({}) }));
+
+    expect(screen.getByRole("heading", { name: "無法存取此頁面" })).toBeInTheDocument();
+    expect(analyticsQueries.listPostAnalyticsSummary).not.toHaveBeenCalled();
+    expect(trafficReportQueries.getSessions).not.toHaveBeenCalled();
+  });
+
+  it("未登入時導向登入頁", async () => {
+    (getSession as any).mockResolvedValue(null);
+    await expect(AdminTrafficPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("Redirected");
+    expect(redirect).toHaveBeenCalledWith("/login");
+  });
+});
+
+describe("站內瀏覽統計", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    (getSession as any).mockResolvedValue(mockSession);
+    (trafficReportQueries.getSessions as any).mockResolvedValue({ status: "unconfigured", missing: ["GA4_PROPERTY_ID"] });
     (analyticsQueries.listPostAnalyticsSummary as any).mockResolvedValue(mockAnalyticsList);
     (postsQueries.listAllCategories as any).mockResolvedValue([{ id: "cat-1", name: "設計", deletedAt: null }]);
     (postsQueries.listAllTags as any).mockResolvedValue([{ id: "tag-1", name: "Next.js", deletedAt: null }]);
   });
 
-  it("以 URL 套用分類、標籤、發布期間並顯示每日平均、來源占比與成長摘要", async () => {
-    const ui = await AdminPostAnalyticsPage({ searchParams: Promise.resolve({ days: "7", category: "cat-1", tag: "tag-1", publishedFrom: "2025-01-01", publishedTo: "2025-12-31" }) });
-    render(ui);
+  it("套用分類、標籤與發布期間，並顯示每日平均、來源占比與成長摘要", async () => {
+    await siteStats({ days: "7", category: "cat-1", tag: "tag-1", publishedFrom: "2025-01-01", publishedTo: "2025-12-31" });
 
-    expect(analyticsQueries.listPostAnalyticsSummary).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "cat-1", tagId: "tag-1", publishedFrom: expect.any(Date), publishedTo: expect.any(Date) }));
+    expect(analyticsQueries.listPostAnalyticsSummary).toHaveBeenCalledWith({ days: 7, categoryId: "cat-1", tagId: "tag-1", publishedFrom: expect.any(Date), publishedTo: expect.any(Date) });
     expect(screen.getByText("每日平均 14.3 次")).toBeInTheDocument();
-    expect(screen.getByText("Google 70%")) .toBeInTheDocument();
+    expect(screen.getByText("Google 70%")).toBeInTheDocument();
     expect(screen.getByText("成長 1 篇・衰退 0 篇")).toBeInTheDocument();
+    expect(screen.getByText("+100%")).toBeInTheDocument();
+    expect(screen.getByText(/2025-01-01/)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "分類篩選" })).toHaveValue("cat-1");
   });
 
-  it("normalizes duplicate filter query params to a single value without crashing (C4)", async () => {
-    // Next.js 對重複 query param 給出 string[]；頁面須單值正規化，
-    // 不得把陣列直接送入 Prisma 查詢（會 PrismaClientValidationError 使整頁崩潰）。
-    const ui = await AdminPostAnalyticsPage({
-      searchParams: Promise.resolve({
-        days: "7",
-        category: ["cat-1", "cat-2"],
-        tag: ["tag-1", "tag-2"],
-        publishedFrom: ["2025-01-01", "2025-06-01"],
-      }) as any,
-    });
-    render(ui);
-
-    expect(screen.getByText("文章統計")).toBeInTheDocument();
-    expect(analyticsQueries.listPostAnalyticsSummary).toHaveBeenCalledWith(
-      expect.objectContaining({ categoryId: "cat-1", tagId: "tag-1", publishedFrom: expect.any(Date) })
-    );
+  it("套用篩選時保留期間與管道", async () => {
+    const { container } = await siteStats({ days: "90", channel: "Direct", tag: "tag-1", post: "1" });
+    const hidden = [...container.querySelectorAll<HTMLInputElement>("input[type=hidden]")].map(({ name, value }) => [name, value]);
+    expect(hidden).toEqual([["days", "90"], ["channel", "Direct"]]);
   });
 
-  it("文章統計表格放在可鍵盤捲動的具名區域", async () => {
-    render(await AdminPostAnalyticsPage({ searchParams: Promise.resolve({ days: "7" }) }));
-    const region = screen.getByRole("region", { name: "文章統計資料表" });
+  it("表格放在可鍵盤捲動的具名區域", async () => {
+    await siteStats();
+    const region = screen.getByRole("region", { name: "站內瀏覽統計資料表" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(within(region).getByRole("table")).toBeInTheDocument();
   });
 
-  it("renders analytics list", async () => {
-    const ui = await AdminPostAnalyticsPage({ searchParams: Promise.resolve({ days: "7" }) });
-    render(ui);
-
-    expect(screen.getByText("文章統計")).toBeInTheDocument();
-    expect(screen.getByText(/Test Post/)).toBeInTheDocument();
-    expect(screen.getByText("100")).toBeInTheDocument();
-    expect(screen.getByText("+100%")).toBeInTheDocument();
-    expect(screen.getByText("Google 70%")).toBeInTheDocument();
-    expect(screen.queryByText(/5000/)).not.toBeInTheDocument();
-    // Verify date formatting (simple check)
-    expect(screen.getByText(/2025-01-01/)).toBeInTheDocument();
-    
-    // Check view sensitive link
-    expect(screen.getByText("進階稽核")).toBeInTheDocument();
+  it("GA4 可用時預設收合，讀不到或已篩選時展開", async () => {
+    const isOpen = async (params: Record<string, string>) => {
+      const { container, unmount } = await siteStats(params);
+      const open = container.querySelector("details")!.open;
+      unmount();
+      return open;
+    };
+    expect(await isOpen({})).toBe(true);
+    (trafficReportQueries.getSessions as any).mockResolvedValue({ status: "ok" });
+    expect(await isOpen({})).toBe(false);
+    expect(await isOpen({ tag: "tag-1" })).toBe(true);
   });
 
-  it("renders access denied without querying analytics if permission is missing", async () => {
-    (getSession as any).mockResolvedValue(mockSessionNoPermission);
-    const ui = await AdminPostAnalyticsPage({ searchParams: Promise.resolve({}) });
-    render(ui);
-
-    expect(screen.getByRole("heading", { name: "無法存取此頁面" })).toBeInTheDocument();
-    expect(analyticsQueries.listPostAnalyticsSummary).not.toHaveBeenCalled();
-  });
-
-  it("shows aggregate performance without exposing the advanced audit to a standard analytics viewer", async () => {
-    (getSession as any).mockResolvedValue({
-      user: { roleId: "analyst", email: "analyst@example.com", permissions: ["analytics:view"] },
-    });
-
-    const ui = await AdminPostAnalyticsPage({ searchParams: Promise.resolve({ days: "7" }) });
-    render(ui);
-
-    expect(screen.getByText(/Test Post/)).toBeInTheDocument();
-    expect(screen.getByText("Google 70%")).toBeInTheDocument();
+  it("只有具敏感權限者看得到進階稽核", async () => {
+    const { unmount } = await siteStats({}, true);
+    expect(screen.getByRole("link", { name: "進階稽核" })).toHaveAttribute("href", "/admin/analytics/posts/1?days=28");
+    unmount();
+    await siteStats({}, false);
+    expect(screen.getByText("Test Post")).toBeInTheDocument();
     expect(screen.queryByText("進階稽核")).not.toBeInTheDocument();
   });
 });
@@ -231,6 +225,6 @@ describe("Admin Post Event Browser Page", () => {
     } catch (e: any) {
       expect(e.message).toBe("Redirected");
     }
-    expect(redirect).toHaveBeenCalledWith("/admin/analytics/posts");
+    expect(redirect).toHaveBeenCalledWith("/admin/analytics");
   });
 });

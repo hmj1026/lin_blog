@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeTrafficSource, resolveTrafficSource, stripReferrer } from "@/modules/analytics/domain/traffic-source";
+import { describeGa4Source, describeTrafficSource, resolveTrafficSource, stripReferrer } from "@/modules/analytics/domain/traffic-source";
 
 const resolve = (referrer: string, search = "") => resolveTrafficSource({ referrer, search }, ["blog.example.com"]);
 
@@ -74,5 +74,19 @@ describe("stripReferrer", () => {
     ["", null],
   ])("%s 保存為 %s", (referrer, expected) => {
     expect(stripReferrer(referrer)).toBe(expected);
+  });
+});
+
+describe("describeGa4Source", () => {
+  it.each([
+    ["google / organic", "Google"],
+    ["m.facebook.com / referral", "Facebook"],
+    ["chatgpt.com / ai-assistant", "ChatGPT"],
+    ["(direct) / (none)", "直接造訪"],
+    ["(not set)", "未知來源"],
+    ["", "未知來源"],
+    ["partner.example.com / referral", "partner.example.com"],
+  ])("%s 顯示為 %s", (sourceMedium, label) => {
+    expect(describeGa4Source(sourceMedium)).toBe(label);
   });
 });

@@ -245,3 +245,13 @@ describe.each(taxonomies)("$kind代稱變更", ({ resource, path, create, update
     expect(await history()).toEqual(before);
   });
 });
+
+it("流量報表用的文章清單只含公開文章，並附改名前的代稱", async () => {
+  const post = await createPost("before");
+  await renamePost(post.id, "after");
+  await createPost("draft", { status: "DRAFT" });
+
+  expect(await postsUseCases.listPublishedWithFormerSlugs()).toEqual([
+    { id: post.id, type: "ARTICLE", slug: "after", title: "標題", formerSlugs: ["before"] },
+  ]);
+});

@@ -13,7 +13,7 @@ const ADMIN_PAGES = [
   "/admin/cases",
   "/admin/cases/new",
   "/admin/cases/industries",
-  "/admin/analytics/posts",
+  "/admin/analytics",
   "/admin/import-export",
   "/admin/categories",
   "/admin/tags",
@@ -175,15 +175,15 @@ test("未儲存的分類在離開前提醒，留下時保留輸入", async ({ pa
   await expect(page).toHaveURL(/\/admin\/tags$/);
 });
 
-test("匯入匯出與文章統計由文章頁進入", async ({ page }) => {
+test("匯入匯出與流量分析由文章頁進入", async ({ page }) => {
   await gotoSettled(page, "/admin/posts");
   const main = page.getByRole("main");
   await main.getByRole("link", { name: "匯入／匯出" }).click();
   await expect(page).toHaveURL(/\/admin\/import-export$/);
   await expect(page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "文章" })).toHaveAttribute("aria-current", "page");
   await main.getByRole("link", { name: "返回文章" }).click();
-  await main.getByRole("link", { name: "文章統計" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "文章統計" })).toBeVisible();
+  await main.getByRole("link", { name: "流量分析" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "流量分析" })).toBeVisible();
 });
 
 test("只開啟編輯頁而未修改時，離開不會詢問", async ({ page }) => {

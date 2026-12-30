@@ -219,7 +219,7 @@ export function PostListClient({
       <AdminPageHeader title={view.title} actions={<>
           {kind === "ARTICLE" ? <Link href="/admin/cases" className={buttonStyles({ variant: "secondary" })}>實戰案例</Link> : null}
           {canManageIndustries ? <Link href="/admin/cases/industries" className={buttonStyles({ variant: "secondary" })}>產業管理</Link> : null}
-          {canViewAnalytics ? <Link href="/admin/analytics/posts" className={buttonStyles({ variant: "secondary" })}>文章統計</Link> : null}
+          {canViewAnalytics ? <Link href="/admin/analytics" className={buttonStyles({ variant: "secondary" })}>流量分析</Link> : null}
           <Link href="/admin/import-export" className={buttonStyles({ variant: "secondary" })}>匯入／匯出</Link>
           <Link href={filters.deleted ? view.path : `${view.path}?view=trash`} className={buttonStyles({ variant: "secondary" })}>
             {filters.deleted ? view.back : "垃圾桶"}
