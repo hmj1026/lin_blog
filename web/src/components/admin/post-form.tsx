@@ -214,8 +214,9 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
           onTimeFormatChange={setTimeFormat}
           categories={categories}
           tags={tags}
-          previewTitle={title}
-          previewDescription={excerpt}
+          slug={slug}
+          title={title}
+          excerpt={excerpt}
           estimatedReadingMinutes={estimatedReadingMinutes}
         />
       </div>

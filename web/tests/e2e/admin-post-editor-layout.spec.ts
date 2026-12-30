@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -16,7 +17,7 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
       await expect(actionBar).toBeVisible();
 
       // 在編輯器中輸入大量內容以撐長頁面，確保有可捲動空間
-      // getByLabel("標題") 為子字串比對，會同時命中「SEO 標題」造成 strict mode
+      // getByLabel("標題") 為子字串比對，會同時命中「搜尋標題」造成 strict mode
       // violation；改用穩定的欄位 id。
       await page.getByRole("main").locator("#post-title").fill("Layout Sticky Test");
       await page.locator("#post-excerpt").fill("Sticky action bar regression check");
@@ -86,10 +87,11 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
       expect(hasNoHorizontalScroll).toBeTruthy();
     });
 
-    test("完整 tab 順序可到達所有控制項（標題、摘要、模式選擇器、編輯器、狀態、發佈時間、分類、標籤、封面、精選、閱讀時間、SEO、預覽、儲存）", async ({
+    test("完整 tab 順序可到達所有控制項（標題、摘要、模式選擇器、編輯器、狀態、發佈時間、分類、標籤、封面、精選、閱讀時間、搜尋與分享、預覽、儲存）", async ({
       page,
     }) => {
       await gotoSettled(page, "/admin/posts/new");
+      await waitForHydrated(page.locator("#post-title"));
       // 依序 Tab 並收集可聚焦元素的 accessible name / role，確認關鍵控制項皆可達
       const reachableTestIds = new Set<string>();
       const reachableLabels = new Set<string>();
@@ -100,12 +102,14 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
           const active = document.activeElement as HTMLElement | null;
           if (!active) return null;
           return {
+            sharing: active.matches("summary") && active.textContent?.includes("搜尋與分享"),
             testId: active.getAttribute("data-testid"),
             id: active.id,
             ariaLabel: active.getAttribute("aria-label"),
             name: (active as HTMLInputElement).name,
           };
         });
+        if (info?.sharing) await page.keyboard.press("Enter");
         if (info?.testId) reachableTestIds.add(info.testId);
         if (info?.id) reachableLabels.add(info.id);
         if (info?.ariaLabel) reachableLabels.add(info.ariaLabel);
@@ -120,7 +124,7 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
         "post-reading-time",
         "seo-title",
         "seo-description",
-        "og-image",
+        "從媒體庫選擇分享圖片",
       ];
       for (const fieldId of expectedFieldIds) {
         expect(reachableLabels.has(fieldId)).toBeTruthy();

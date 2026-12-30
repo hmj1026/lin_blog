@@ -117,6 +117,21 @@ describe("Post Page", () => {
     expect(redirect).toHaveBeenCalledWith(url);
   });
 
+  it.each([["ARTICLE", "/blog/test-post"], ["CASE", "/cases/test-post"]])("%s 的標準網址與分享網址一致，空白設定使用原文與封面", async (type, path) => {
+    vi.mocked(postsQueries.getPostBySlug).mockResolvedValueOnce({
+      ...mockPost, type, seoTitle: " ", seoDescription: " ", ogImage: " ", excerpt: "摘要", coverImage: "/cover.jpg",
+    } as never);
+    const metadata = await generateMetadata({ params: Promise.resolve({ slug: mockPost.slug }) });
+    expect(metadata.alternates?.canonical).toBe(metadata.openGraph?.url);
+    expect(metadata.alternates?.canonical?.endsWith(path)).toBe(true);
+    expect(metadata.openGraph).toMatchObject({ title: mockPost.title, description: "摘要", images: [{ url: "/cover.jpg" }] });
+  });
+
+  it("文章不存在時不輸出標準網址", async () => {
+    vi.mocked(postsQueries.getPostBySlug).mockResolvedValueOnce(null);
+    expect(await generateMetadata({ params: Promise.resolve({ slug: "missing" }) })).not.toHaveProperty("alternates");
+  });
+
   it("案例內頁與文章路由的分享資訊都使用案例網址，不查延伸閱讀", async () => {
     const post = { ...mockPost, type: "CASE" };
     const params = Promise.resolve({ slug: mockPost.slug });
