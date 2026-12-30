@@ -22,6 +22,7 @@ vi.mock("@/lib/db", () => {
       create: vi.fn(),
     },
     slugHistory: {
+      findMany: vi.fn(),
       deleteMany: vi.fn(),
       upsert: vi.fn(),
     },
@@ -59,6 +60,17 @@ import { tagRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/tag.r
 describe("postRepositoryPrisma", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.post.findMany).mockReset();
+    vi.mocked(prisma.slugHistory.findMany).mockReset();
+  });
+
+  it("查詢相同字首的所有文章含垃圾桶與文章舊代稱", async () => {
+    vi.mocked(prisma.post.findMany).mockResolvedValueOnce([{ slug: "文" }] as never);
+    vi.mocked(prisma.slugHistory.findMany).mockResolvedValueOnce([{ slug: "文-2" }] as never);
+    expect(await postRepositoryPrisma.listUsedSlugs("文")).toEqual(["文", "文-2"]);
+    const slug = { startsWith: "文" };
+    expect(prisma.post.findMany).toHaveBeenCalledWith({ where: { slug }, select: { slug: true } });
+    expect(prisma.slugHistory.findMany).toHaveBeenCalledWith({ where: { resourceType: "POST", slug }, select: { slug: true } });
   });
 
   describe("listPublished", () => {

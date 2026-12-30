@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PostFormData } from "@/components/admin/post-form/types";
@@ -33,6 +34,79 @@ describe("usePostAuthoringSession", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  function createSession() {
+    return renderHook(() => usePostAuthoringSession({ mode: "create", initial: mockInitial })).result;
+  }
+
+  it("立即產生代稱，停止輸入後採用建議並忽略過期回應", async () => {
+    const result = createSession();
+    let resolve!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; })).mockResolvedValueOnce(ok({ slug: "b-2" }));
+    act(() => result.current.authoring.onTitleChange("Ａ"));
+    expect(result.current.authoring.slug).toBe("a");
+    await tick(399);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await tick(1);
+    act(() => result.current.authoring.onTitleChange("B"));
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    await tick(400);
+    await act(async () => { resolve(ok({ slug: "a-2" })); });
+    expect(result.current.authoring.slug).toBe("b-2");
+    expect(result.current.authoring.slugAdjusted).toBe(true);
+  });
+
+  it("手動輸入相同值也停止，清空再改標題才恢復", async () => {
+    const result = createSession();
+    act(() => result.current.authoring.onTitleChange("A"));
+    act(() => result.current.authoring.onSlugChange("a"));
+    act(() => result.current.authoring.onTitleChange("B"));
+    await tick(400);
+    expect(result.current.authoring.slug).toBe("a");
+    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => result.current.authoring.onSlugChange(""));
+    act(() => result.current.authoring.onTitleChange("C"));
+    expect(result.current.authoring.slug).toBe("c");
+  });
+
+  it("送出後即使建議先於儲存完成也不改寫代稱", async () => {
+    const { result } = renderHook(() => usePostAuthoringSession({
+      mode: "create", initial: { ...initial, title: "", slug: "" },
+    }));
+    let finish!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>(done => { finish = done; }))
+      .mockResolvedValueOnce(ok({ slug: "a-2" }));
+    act(() => result.current.authoring.onTitleChange("A"));
+    let saving!: Promise<boolean>;
+    act(() => { saving = result.current.save(); });
+    await tick(400);
+    await act(async () => { finish(ok()); await saving; });
+    expect(result.current.authoring.slug).toBe("a");
+    act(() => result.current.authoring.onTitleChange("B"));
+    expect(result.current.authoring.slug).toBe("a");
+  });
+
+  it("查詢失敗只記錄警告，保留本地代稱", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    fetchMock.mockRejectedValueOnce(new Error("私人標題"));
+    const result = createSession();
+    act(() => result.current.authoring.onTitleChange("私人標題"));
+    await tick(400);
+    expect(warn).toHaveBeenCalled();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("私人標題");
+    expect(result.current.authoring.slug).toBe("私人標題");
+    expect(result.current.errorMessage).toBeNull();
+    warn.mockRestore();
+  });
+
+  it("舊代稱可以保留，改名後即時與送出都檢查", async () => {
+    const { result } = renderSession({ slug: "舊%" });
+    expect(result.current.authoring.slugValidationError).toBeFalsy();
+    act(() => result.current.authoring.onSlugChange("新%"));
+    expect(result.current.authoring.slugValidationError).toContain("%");
+    await act(async () => { expect(await result.current.save()).toBe(false); });
+    expect(result.current.authoring.fieldError?.field).toBe("slug");
   });
 
   it.each(["SCHEDULED", "PUBLISHED"] as const)("切換至 %s 指出第一欄並列出所有問題", (status) => {

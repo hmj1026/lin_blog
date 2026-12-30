@@ -16,6 +16,7 @@ vi.mock("@/lib/server-queries", () => ({
 vi.mock("@/modules/posts", async () => ({
   isVisibleCategory: (await import("@/modules/posts/domain/category-purpose")).isVisibleCategory,
   postsUseCases: {
+    suggestSlug: vi.fn(),
     createPost: vi.fn(),
   },
 }));
@@ -31,6 +32,33 @@ vi.mock("@/lib/api-utils", async (importOriginal) => {
 describe("API: /api/posts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(requirePermission).mockReset();
+  });
+
+  describe("代稱建議", () => {
+    async function query(search: string) {
+      const { GET } = await import("@/app/api/posts/slug-suggestion/route");
+      return GET(new Request("http://localhost/api/posts/slug-suggestion" + search));
+    }
+
+    it("未授權不能查詢", async () => {
+      vi.mocked(requirePermission).mockResolvedValueOnce(NextResponse.json({ success: false as const, message: "禁止存取" }, { status: 403 }));
+      expect((await query("?title=A")).status).toBe(403);
+      expect(requirePermission).toHaveBeenCalledWith("posts:write");
+      expect(postsUseCases.suggestSlug).not.toHaveBeenCalled();
+    });
+
+    it.each(["", "?title=%20", "?title=" + "a".repeat(301)])("拒絕缺漏、空白或過長的標題（第 %# 筆）", async search => {
+      vi.mocked(requirePermission).mockResolvedValueOnce(null);
+      expect((await query(search)).status).toBe(400);
+    });
+
+    it("回傳建議代稱", async () => {
+      vi.mocked(requirePermission).mockResolvedValueOnce(null);
+      vi.mocked(postsUseCases.suggestSlug).mockResolvedValueOnce("a-2");
+      expect(await (await query("?title=A")).json()).toMatchObject({ data: { slug: "a-2" } });
+      expect(postsUseCases.suggestSlug).toHaveBeenCalledWith("A");
+    });
   });
 
   describe("GET", () => {

@@ -228,11 +228,10 @@ describe("AdminPostForm", () => {
       });
     });
 
-    it("keeps editing title, excerpt, categories, tags, and SEO fields all reflected in the submit payload after the layout split", async () => {
-      fetchMock.mockResolvedValue({
-        ok: true,
-        json: async () => ({ success: true }),
-      });
+    it("版面拆分後仍送出標題、摘要、分類、標籤及搜尋設定", async () => {
+      fetchMock.mockImplementation(async (url: string) => Response.json({
+        success: true, data: url.startsWith("/api/posts/slug-suggestion?") ? { slug: "split-title" } : {},
+      }));
 
       render(
         <AdminPostForm
@@ -254,8 +253,9 @@ describe("AdminPostForm", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "儲存" }));
 
-      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-      const call = fetchMock.mock.calls[0];
+      const submitted = () => fetchMock.mock.calls.find(([url, options]) => url === "/api/posts" && options.method === "POST");
+      await waitFor(() => expect(submitted()).toBeDefined());
+      const call = submitted();
       const body = JSON.parse(call?.[1]?.body as string);
 
       expect(body.title).toBe("Split Title");

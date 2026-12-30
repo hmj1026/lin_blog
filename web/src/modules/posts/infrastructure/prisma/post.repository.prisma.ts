@@ -378,6 +378,15 @@ export const postRepositoryPrisma: PostRepository = {
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
     });
   },
+  async listUsedSlugs(prefix) {
+    const slug = { startsWith: prefix };
+    const [posts, history] = await Promise.all([
+      // 含已刪除：垃圾桶內的文章仍占用代稱
+      prisma.post.findMany({ where: { slug }, select: { slug: true } }),
+      prisma.slugHistory.findMany({ where: { resourceType: "POST", slug }, select: { slug: true } }),
+    ]);
+    return [...posts, ...history].map(row => row.slug);
+  },
   async listPublishedWithFormerSlugs() {
     const posts = await prisma.post.findMany({
       where: publicPostWhere(new Date(), "ALL"),

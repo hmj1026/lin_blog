@@ -5,6 +5,7 @@ import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, type PostStatus, type PostType } from "../domain";
 import { brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
+import { newSlugError, nextAvailableSlug, slugFromTitle } from "../domain/slug";
 import { publishProblems } from "../domain/publish-check";
 import { toPostVersion } from "../domain/post-version";
 import type { AdminPostListParams, AdminPostRecord, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
@@ -32,6 +33,12 @@ function keepActive(saved: Array<{ id: string; name: string }>, active: Array<{ 
     kept: saved.filter(({ id }) => ids.has(id)).map(({ id }) => id),
     skipped: saved.filter(({ id }) => !ids.has(id)).map(({ name }) => name),
   };
+}
+
+function assertNewSlug(slug: string, current?: string) {
+  if (current !== undefined && normalizeSlug(current) === normalizeSlug(slug)) return;
+  const message = newSlugError(slug);
+  if (message) throw new ApiException(message, 400, PUBLISH_PROBLEM_CODES.slug);
 }
 
 /** 發布與排程前的檢查；草稿不檢查。 */
@@ -140,6 +147,13 @@ export function createPostAuthoringUseCases(deps: {
   tags: Pick<TagRepository, "listActive">;
 }) {
   return {
+    async suggestSlug(title: string) {
+      const base = slugFromTitle(title);
+      if (!base) return "";
+      // 預留足夠的尾碼空間，讓截短後的候選代稱也在查詢範圍內。
+      const prefix = Array.from(base).slice(0, 60).join("");
+      return nextAvailableSlug(base, new Set(await deps.posts.listUsedSlugs(prefix)));
+    },
     /** 版本比較需要發佈狀態與時間，已刪除的文章不再提供標題。 */
     listActiveFeaturedPostMetadata: async (ids: string[]) => {
       if (!ids.length) return [];
@@ -210,6 +224,7 @@ export function createPostAuthoringUseCases(deps: {
      */
     createPost: async (payload: z.infer<typeof postSchema>) => {
       const data = postSchema.parse(payload);
+      assertNewSlug(data.slug);
       const status = data.status ?? "DRAFT";
       const fields = authoredFields(data, status);
       assertPublishable(status, {
@@ -235,6 +250,7 @@ export function createPostAuthoringUseCases(deps: {
       const current = await deps.posts.getById(id);
       if (!current) return { ok: false as const, reason: "not-found" as const };
 
+      assertNewSlug(data.slug, current.slug);
       // 樂觀鎖 token：優先採用前端載入時的 updatedAt（偵測「你看到後他人已改」），
       // 未提供時退回目前資料庫值（僅保證原子性）。
       const expectedUpdatedAt = data.expectedUpdatedAt ?? current.updatedAt;
@@ -404,6 +420,7 @@ export function createPostAuthoringUseCases(deps: {
           const current = overwriting ? await deps.posts.getById(existing.id) : null;
           if (overwriting && !current) throw conflict("文章在匯入期間被更新，請重新匯入");
 
+          assertNewSlug(p.slug, current?.slug);
           let industryId: string | null | undefined;
           if (p.industry) {
             // 沿用該篇目前的產業時不重新查詢：已刪除的產業仍保留關聯

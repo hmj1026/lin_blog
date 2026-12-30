@@ -32,6 +32,7 @@
 |------|------|------|------|
 | GET | `/api/posts` | 取得已發布文章列表 | Public |
 | POST | `/api/posts` | 新增文章 | `posts:write` |
+| GET | `/api/posts/slug-suggestion?title=…` | 依標題（必填，最多 300 字）建議可用代稱，回傳 `data.slug`。無法產生時為空字串，儲存前不保留代稱 | `posts:write` |
 | GET | `/api/posts/[id]` | 取得單篇文章（已公開為 Public；未發布或未到發布時間需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
 | PUT | `/api/posts/[id]` | 更新文章（含版本快照） | `posts:write` |
 | PATCH | `/api/posts/[id]` | 局部更新文章（目前僅支援切換 `featured`） | `posts:write` |

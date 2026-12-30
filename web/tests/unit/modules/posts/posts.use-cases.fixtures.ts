@@ -10,6 +10,7 @@ export function createPostsFixture() {
     listPublishedPaginated: vi.fn(),
     listForAdmin: vi.fn(),
     listPublishedForSitemap: vi.fn(),
+    listUsedSlugs: vi.fn(),
     listPublishedWithFormerSlugs: vi.fn(),
     getBySlug: vi.fn(),
     getById: vi.fn(),
