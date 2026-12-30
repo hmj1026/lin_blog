@@ -175,3 +175,19 @@ The system SHALL NOT load third-party tracking on public pages in a browser that
 #### Scenario: Staff member logs out
 - **WHEN** the staff member logs out
 - **THEN** public pages in that browser SHALL load the configured tracking again
+
+### Requirement: Read GA4 and Search Console From the Server
+The system SHALL read GA4 and Search Console reports only from the server with a read-only service account, cache successful results for about one hour, and SHALL NOT expose the credential or provider error text to the browser.
+
+#### Scenario: Integration is not configured
+- **WHEN** the credential, property or site setting is missing
+- **THEN** the admin page SHALL show that the integration is not configured and list the missing settings
+- **AND** the site and the rest of the admin SHALL keep working
+
+#### Scenario: Only one integration is available
+- **WHEN** GA4 is unavailable and Search Console is available, or the reverse
+- **THEN** each SHALL report its own state and the available one SHALL still show its data
+
+#### Scenario: Provider request fails
+- **WHEN** Google rejects the request, times out or returns incomplete data
+- **THEN** the admin page SHALL show an error with the reason and SHALL NOT show zero

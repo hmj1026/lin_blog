@@ -1,4 +1,5 @@
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { Suspense } from "react";
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -8,6 +9,7 @@ import { buttonStyles } from "@/components/ui/button-styles";
 import { formatTaipeiDateTime } from "@/lib/format";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { AdminTable } from "@/components/admin/table";
+import { TrafficConnectionStatus } from "@/components/admin/traffic-connection-status";
 import { first, parseDate } from "@/lib/admin-search-params";
 import { postPath } from "@/lib/utils/url";
 
@@ -40,6 +42,10 @@ export default async function AdminPostAnalyticsPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <AdminPageHeader title="文章統計" />
+
+      <Suspense fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取 Google 資料連線狀態…</p>}>
+        <TrafficConnectionStatus />
+      </Suspense>
 
       <form method="get" className="grid gap-3 admin-card p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" aria-label="文章統計篩選">
         <label className="grid gap-1 text-sm font-semibold">期間<select name="days" defaultValue={safeDays} className="admin-input"><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option><option value="90">90 天</option></select></label>

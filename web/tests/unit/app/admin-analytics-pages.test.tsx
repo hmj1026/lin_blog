@@ -25,6 +25,8 @@ vi.mock("@/lib/server-queries", () => ({
   postsQueries: { listAllCategories: vi.fn(), listAllTags: vi.fn() },
 }));
 
+vi.mock("@/components/admin/traffic-connection-status", () => ({ TrafficConnectionStatus: () => null }));
+
 vi.mock("@/lib/auth", () => ({
   getSession: vi.fn(),
 }));

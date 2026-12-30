@@ -8,6 +8,7 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { isReadablePost } from "@/modules/posts/domain";
 import { analyticsUseCases } from "@/modules/analytics";
+import { trafficReportUseCases } from "@/modules/traffic-reports";
 import { mediaUseCases } from "@/modules/media";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { discoveryUseCases } from "@/modules/discovery";
@@ -411,6 +412,13 @@ export const inquiryQueries = {
   listTypes: cacheFn(() => inquiryTypes.list()),
   getSettings: cacheFn(() => inquirySettings.get()),
   notificationStatus: cacheFn(() => inquiryNotification.status()),
+};
+
+/** 流量報表讀取（模組內快取約 1 小時），呼叫端須先檢查 `analytics:view` 權限。 */
+export const trafficReportQueries = {
+  getSessions: trafficReportUseCases.getSessions,
+  getSearchPages: trafficReportUseCases.getSearchPages,
+  getSearchQueries: trafficReportUseCases.getSearchQueries,
 };
 
 // --- Audit read queries (per-request dedupe) ---
