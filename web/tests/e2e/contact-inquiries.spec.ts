@@ -8,6 +8,7 @@ const SAME_ORIGIN = { Origin: "http://localhost:3000" };
 
 async function anonymousPage(browser: Browser) {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  await context.route(/googletagmanager\.com|connect\.facebook\.net/, (route) => route.abort());
   return { page: await context.newPage(), close: () => context.close() };
 }
 
@@ -31,7 +32,24 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
       await visitor.page.getByRole("checkbox", { name: /我同意/ }).check();
       await visitor.page.getByTestId("recaptcha-stub-token-e2e-pass").click();
       await visitor.page.getByRole("button", { name: "送出" }).click();
+      await expect(visitor.page).toHaveURL(/\/contact\/thanks$/);
       await expect(visitor.page.getByRole("status").filter({ hasText: "已收到" })).toBeFocused();
+    });
+
+    await test.step("感謝頁送出一次不含個資的 GA4 事件，重新整理不重複計算", async () => {
+      const layer = () => visitor.page.evaluate(() =>
+        ((window as unknown as { dataLayer?: ArrayLike<unknown>[] }).dataLayer ?? []).map((entry) => Array.from(entry)));
+      const events = async () => (await layer()).filter(([command]) => command === "event");
+      await expect.poll(events).toEqual([["event", "contact_submitted"]]);
+      // 設定完成前送出的事件會被 GA4 捨棄
+      const commands = (await layer()).map(([command]) => command).filter((command) => typeof command === "string");
+      expect(commands.indexOf("event")).toBeGreaterThan(commands.indexOf("config"));
+      expect(JSON.stringify(await layer())).not.toContain(email);
+
+      await visitor.page.reload();
+      await expect(visitor.page.getByRole("status").filter({ hasText: "已收到" })).toBeVisible();
+      await expect.poll(async () => (await layer()).some(([command]) => command === "config")).toBe(true);
+      expect(await events()).toEqual([]);
     });
 
     await test.step("清單只顯示遮蔽的 Email，詳情可處理", async () => {

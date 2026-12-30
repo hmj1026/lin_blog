@@ -215,3 +215,19 @@ The system SHALL provide a traffic analysis page for users with `analytics:view`
 - **WHEN** GA4 is not configured or cannot be read
 - **THEN** the page SHALL show the reason and SHALL still show the site's own view statistics
 - **AND** the advanced audit SHALL remain limited to `analytics:view_sensitive`
+
+### Requirement: Reader Action Events
+The system SHALL send one GA4 event without parameters when a contact inquiry or a newsletter application is accepted, and SHALL NOT load tracking on the contact form page.
+
+#### Scenario: Contact inquiry accepted
+- **WHEN** a visitor's inquiry is accepted
+- **THEN** the browser SHALL leave the form for a thank-you page without personal data, which sends the event once
+- **AND** reloading or directly opening the thank-you page SHALL NOT send it again
+
+#### Scenario: Newsletter application accepted
+- **WHEN** a newsletter application is accepted
+- **THEN** the event SHALL be sent once, or when the same tab next opens a tracked page if the form is on an untracked page; failed applications and management link requests SHALL NOT send it
+
+#### Scenario: Excluded browser
+- **WHEN** GA4 is not configured or the browser is marked as staff
+- **THEN** no event SHALL be sent
