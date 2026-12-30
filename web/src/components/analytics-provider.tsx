@@ -1,12 +1,18 @@
 "use client";
 
 import { publicEnv } from "@/env.public";
-import { markTrackingLoaded } from "@/lib/tracking-marker";
-import { useEffect } from "react";
+import { isStaffBrowser, markTrackingLoaded } from "@/lib/tracking-marker";
+import { useEffect, useState } from "react";
 import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import Script from "next/script";
 
+/** 只在瀏覽器掛載（見 AnalyticsLoader），可直接讀取瀏覽器標記。 */
 export function AnalyticsProvider() {
+  const [staff] = useState(isStaffBrowser);
+  return staff ? null : <TrackingScripts />;
+}
+
+function TrackingScripts() {
   const { NEXT_PUBLIC_GA_ID: ga, NEXT_PUBLIC_GTM_ID: gtm, NEXT_PUBLIC_FB_PIXEL_ID: pixel } = publicEnv;
   // 有任何追蹤腳本會載入時留下標記，個資頁據此整頁重新載入
   useEffect(() => {

@@ -58,7 +58,7 @@ const mockAnalyticsList = [
     previousViews: 50,
     previousUniqueCount: 40,
     percentChange: 100,
-    sources: [{ source: "ORGANIC_SEARCH", name: "自然搜尋", count: 70 }],
+    sources: [{ source: "google", name: "Google", count: 70 }],
     lastViewedAt: new Date("2025-01-01T12:00:00Z"),
   },
 ];
@@ -100,7 +100,7 @@ describe("Admin Post Analytics Page", () => {
 
     expect(analyticsQueries.listPostAnalyticsSummary).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "cat-1", tagId: "tag-1", publishedFrom: expect.any(Date), publishedTo: expect.any(Date) }));
     expect(screen.getByText("每日平均 14.3 次")).toBeInTheDocument();
-    expect(screen.getByText("自然搜尋 70%")) .toBeInTheDocument();
+    expect(screen.getByText("Google 70%")) .toBeInTheDocument();
     expect(screen.getByText("成長 1 篇・衰退 0 篇")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "分類篩選" })).toHaveValue("cat-1");
   });
@@ -139,7 +139,7 @@ describe("Admin Post Analytics Page", () => {
     expect(screen.getByText(/Test Post/)).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     expect(screen.getByText("+100%")).toBeInTheDocument();
-    expect(screen.getByText("自然搜尋 70%")).toBeInTheDocument();
+    expect(screen.getByText("Google 70%")).toBeInTheDocument();
     expect(screen.queryByText(/5000/)).not.toBeInTheDocument();
     // Verify date formatting (simple check)
     expect(screen.getByText(/2025-01-01/)).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe("Admin Post Analytics Page", () => {
     render(ui);
 
     expect(screen.getByText(/Test Post/)).toBeInTheDocument();
-    expect(screen.getByText("自然搜尋 70%")).toBeInTheDocument();
+    expect(screen.getByText("Google 70%")).toBeInTheDocument();
     expect(screen.queryByText("進階稽核")).not.toBeInTheDocument();
   });
 });

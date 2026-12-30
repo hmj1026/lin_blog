@@ -119,7 +119,7 @@ describe("analyticsRepositoryPrisma", () => {
         ]) // topPosts
         .mockResolvedValueOnce([{ deviceType: "DESKTOP", _count: { id: 10 } }]) // deviceStats
         .mockResolvedValueOnce([{ userAgent: "Chrome", _count: { id: 10 } }]) // uaStats
-        .mockResolvedValueOnce([{ referer: "https://google.com", _count: { id: 10 } }]); // referers
+        .mockResolvedValueOnce([{ source: "google", _count: { id: 10 } }]); // sources
       (prisma.postViewEvent.count as ReturnType<typeof vi.fn>)
         .mockResolvedValueOnce(10)
         .mockResolvedValueOnce(4);
@@ -139,7 +139,7 @@ describe("analyticsRepositoryPrisma", () => {
       expect(result.topPosts).toHaveLength(1);
       expect(result.devices).toHaveLength(1);
       expect(result.userAgents).toHaveLength(1);
-      expect(result.referers).toEqual([{ referer: "https://google.com", count: 10 }]);
+      expect(result.sources).toEqual([{ source: "google", count: 10 }]);
       expect(result.totalViews).toBe(10);
       expect(result.previousTotalViews).toBe(4);
 

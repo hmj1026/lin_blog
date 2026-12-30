@@ -77,30 +77,13 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
     }));
   },
 
-  async listRefererCounts(params) {
-    if (params.postIds?.length === 0) return [];
-    const postFilter = params.postIds?.length
-      ? Prisma.sql`AND "postId" IN (${Prisma.join(params.postIds)})`
-      : Prisma.empty;
-    if (params.groupByPost) {
-      const rows = await prisma.$queryRaw<Array<{ postId: string; referer: string | null; count: bigint }>>`
-        SELECT "postId", "referer", COUNT(*) AS "count"
-        FROM "PostViewEvent"
-        WHERE "deletedAt" IS NULL
-          AND "viewedAt" >= ${params.since}
-          AND "viewedAt" < ${params.until}
-          ${postFilter}
-        GROUP BY "postId", "referer"
-      `;
-      return rows.map((row) => ({ ...row, count: Number(row.count) }));
-    }
-
+  async listSourceCounts(params) {
     const rows = await prisma.postViewEvent.groupBy({
-      by: ["referer"],
-      where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
+      by: ["postId", "source"],
+      where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until }, postId: { in: params.postIds } },
       _count: { id: true },
     });
-    return rows.map((row) => ({ postId: null, referer: row.referer, count: row._count.id }));
+    return rows.map(({ postId, source, _count }) => ({ postId, source, count: _count.id }));
   },
 
   countViewEventsSince: (params) => prisma.postViewEvent.count({
@@ -124,6 +107,7 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
         ip: data.ip,
         userAgent: data.userAgent,
         referer: data.referer ?? null,
+        source: data.source ?? null,
         acceptLanguage: data.acceptLanguage ?? null,
         deviceType: mapDeviceTypeToPrisma(data.deviceType),
         fingerprint: data.fingerprint,
@@ -135,7 +119,7 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
   async getDashboardStats(params) {
     // viewedAt 為無時區 timestamp（UTC 值）：先標記為 UTC 再轉台北，才能取得正確的台北日曆日。
     // 五筆聚合與兩筆 count 彼此獨立，合併為單一 Promise.all 平行查詢以降低整體延遲。
-    const [viewsByDay, topPosts, deviceStats, uaStats, refererStats, totalViews, previousTotalViews] = await Promise.all([
+    const [viewsByDay, topPosts, deviceStats, uaStats, sourceStats, totalViews, previousTotalViews] = await Promise.all([
       prisma.$queryRaw<{ date: string; count: bigint }[]>`
       SELECT DATE(("viewedAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Taipei') as date, COUNT(*) as count
       FROM "PostViewEvent"
@@ -163,7 +147,7 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
         _count: { id: true },
       }),
       prisma.postViewEvent.groupBy({
-        by: ["referer"],
+        by: ["source"],
         where: { deletedAt: null, viewedAt: { gte: params.since, lt: params.until } },
         _count: { id: true },
       }),
@@ -194,7 +178,7 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
       })),
       devices: deviceStats.map((d) => ({ type: mapDeviceTypeFromPrisma(d.deviceType), count: d._count.id })),
       userAgents: uaStats.map((u) => ({ userAgent: u.userAgent, count: u._count.id })),
-      referers: refererStats.map((row) => ({ referer: row.referer, count: row._count.id })),
+      sources: sourceStats.map((row) => ({ source: row.source, count: row._count.id })),
       totalViews,
       previousTotalViews,
     };

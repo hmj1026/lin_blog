@@ -92,7 +92,7 @@ export default async function PrivacyPage() {
         <section className={SECTION_CLASS} aria-labelledby="analytics-privacy">
           <h2 id="analytics-privacy" className="font-display text-2xl text-primary">站內分析</h2>
           <p className="leading-7 text-base-300 dark:text-base-600">
-            本站使用第一方、本機資料庫的文章瀏覽分析，處理文章識別、時間、IP、瀏覽器與裝置資訊、來源頁及語言，並以短期指紋避免重複計數。資料用於了解內容表現與維護服務；目前未設定自動清除期限，會依營運與安全必要性檢視保存。
+            本站使用第一方、本機資料庫的文章瀏覽分析，處理文章識別、時間、IP、瀏覽器與裝置資訊、來源頁、網址中的來源標記及語言，並以短期指紋避免重複計數。資料用於了解內容表現與維護服務；目前未設定自動清除期限，會依營運與安全必要性檢視保存。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
             {externalAnalytics.length > 0

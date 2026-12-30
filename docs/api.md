@@ -226,7 +226,7 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章） | Public |
+| POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章）。`referrer`（上一頁）與 `search`（網址參數）用於判斷來源，缺少時來源留空；上一頁去除查詢字串後才保存 | Public |
 | GET | `/api/analytics/stats` | 取得統計數據 | `analytics:view` |
 
 ---

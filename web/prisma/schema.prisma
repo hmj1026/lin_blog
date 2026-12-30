@@ -366,6 +366,8 @@ model PostViewEvent {
   ip             String
   userAgent      String
   referer        String?
+  /// 瀏覽來源；加入此欄位前的事件為 NULL
+  source         String?
   acceptLanguage String?
   deviceType     DeviceType
   fingerprint    String

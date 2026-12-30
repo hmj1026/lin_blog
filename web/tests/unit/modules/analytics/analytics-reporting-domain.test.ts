@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildAnalyticsDateRange,
-  classifyTrafficSource,
   fillDailyTrend,
   maskIpAddress,
 } from "@/modules/analytics/domain/reporting";
@@ -42,22 +41,6 @@ describe("analytics reporting domain", () => {
       { date: "2026-07-18", count: 4 },
       { date: "2026-07-19", count: 0 },
     ]);
-  });
-
-  it.each([
-    [null, "DIRECT_UNKNOWN"],
-    ["", "DIRECT_UNKNOWN"],
-    ["/blog/post", "INTERNAL"],
-    ["https://blog.example.com/post", "INTERNAL"],
-    ["https://www.google.com/search?q=blog", "ORGANIC_SEARCH"],
-    ["https://www.google.co.jp/search", "ORGANIC_SEARCH"],
-    ["https://www.facebook.com/post", "SOCIAL"],
-    ["https://news.example.net/story", "REFERRAL"],
-    // 網域邊界：部分字串命中不得誤判為自然搜尋。
-    ["https://notgoogle.com/x", "REFERRAL"],
-    ["https://google.evil.example/x", "REFERRAL"],
-  ] as const)("classifies %s as %s", (referer, expected) => {
-    expect(classifyTrafficSource(referer, { internalHosts: ["blog.example.com"] })).toBe(expected);
   });
 
   it("masks IPv4 and IPv6 identifiers by default", () => {
