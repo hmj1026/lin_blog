@@ -161,7 +161,7 @@ test.describe("流量分析", () => {
     await expect(page).toHaveURL(/\/admin\/analytics$/);
     await expect(page.getByRole("heading", { name: "流量分析", level: 1 })).toBeVisible();
     await expect(page.getByText(/尚未設定 Google Analytics/)).toBeVisible();
-    await expect(page.getByRole("region", { name: "站內瀏覽統計資料表" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "本站瀏覽紀錄資料表" })).toBeVisible();
   });
 });
 
@@ -265,7 +265,7 @@ test.describe("後台鍵盤與手機導覽", () => {
     const viewports = [375, 768, 1024, 1440];
     const pages = [
       { path: "/admin/posts", table: "文章列表資料表" },
-      { path: "/admin/analytics", table: "站內瀏覽統計資料表" },
+      { path: "/admin/analytics", table: "本站瀏覽紀錄資料表" },
     ];
 
     for (const width of viewports) {

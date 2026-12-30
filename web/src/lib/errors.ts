@@ -1,7 +1,18 @@
+import type { PublishField } from "@/modules/posts/domain/publish-check";
+
 /** 同為 409 時讓畫面分辨原因的代碼。 */
 export const VERSION_CONFLICT_CODE = "VERSION_CONFLICT";
 export const MEDIA_DELETED_CODE = "MEDIA_DELETED";
 export const CASE_INDUSTRY_CODE = "CASE_INDUSTRY_REQUIRED";
+
+export const PUBLISH_PROBLEM_CODES: Record<PublishField, string> = {
+  title: "PUBLISH_TITLE",
+  slug: "PUBLISH_SLUG",
+  excerpt: "PUBLISH_EXCERPT",
+  content: "PUBLISH_CONTENT",
+  industry: CASE_INDUSTRY_CODE,
+  metrics: "PUBLISH_METRICS",
+};
 
 export class ApiException extends Error {
   status: number;

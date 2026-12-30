@@ -91,7 +91,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader title="進階事件稽核" description={`${post.title}（/${post.slug}）`} actions={<>
+      <AdminPageHeader title="訪客瀏覽明細" description={`${post.title}（/${post.slug}）`} actions={<>
           <Link
             href="/admin/analytics"
             className={buttonStyles({ variant: "ghost", size: "sm" })}
@@ -104,7 +104,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
             rel="noreferrer"
             className={buttonStyles({ variant: "outline", size: "sm" })}
           >
-            開前台
+            查看文章 <span aria-hidden="true">↗</span>
           </a>
       </>} />
 
@@ -175,7 +175,7 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
         </form>
       </div>
 
-      <AdminTable ariaLabel="進階事件稽核資料表" className="admin-card">
+      <AdminTable ariaLabel="訪客瀏覽明細資料表" className="admin-card">
           <thead className="bg-base-100 text-left text-base-300">
             <tr>
               <th className="px-4 py-3">時間</th>

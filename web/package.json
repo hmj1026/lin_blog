@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "private": true,
   "engines": {
     "node": ">=26 <27"
@@ -12,6 +12,7 @@
     "lint": "eslint src \"tests/e2e/**/*.ts\" --ext .js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck && npm run check:repo",
+    "check:gtm": "node scripts/check-gtm.mjs",
     "check:repo": "node ../scripts/repo-check.mjs",
     "db:push": "prisma db push",
     "db:migrate:dev": "prisma migrate dev",

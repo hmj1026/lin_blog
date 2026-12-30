@@ -73,11 +73,13 @@ describe("流量分析", () => {
     expect(container).toHaveTextContent("自然社群，每日進站次數，共 5 次");
     expect(screen.getByRole("link", { expanded: true })).toHaveAttribute("href", "/admin/analytics");
     expect(articleRows()[0]).toContain("關鍵字分組");
+    const title = screen.getByRole("link", { name: "紋髮會痛嗎" });
+    expect(screen.getByRole("link", { name: /查看成效.*紋髮會痛嗎/ })).toHaveAttribute("href", title.getAttribute("href"));
   });
 
   it("文章依指定欄位排序，沒有資料的排在最後，其他頁面固定在最末列", async () => {
     await show({ sort: "engagementRate", order: "asc" });
-    expect(articleRows().map((text) => text?.slice(0, 4))).toEqual(["紋髮會痛", "關鍵字分", "剛發布資", "首頁與其"]);
+    expect(articleRows()).toEqual(["紋髮會痛嗎", "關鍵字分組", "剛發布", "首頁與其他頁面"].map((title) => expect.stringMatching(new RegExp(`^${title}`))));
     expect(screen.getByRole("columnheader", { name: /互動率/ })).toHaveAttribute("aria-sort", "ascending");
     expect(articleRows()[2]).toContain("—");
   });
@@ -88,9 +90,10 @@ describe("流量分析", () => {
     const dialog = screen.getByRole("dialog", { name: "紋髮會痛嗎" });
     expect(within(dialog).getByText("Google")).toBeInTheDocument();
     expect(within(dialog).getByText("1 分 40 秒")).toBeInTheDocument();
-    expect(within(dialog).getByRole("link", { name: "進階稽核" })).toHaveAttribute("href", "/admin/analytics/posts/p1?days=28");
+    expect(within(dialog).getByRole("link", { name: "訪客瀏覽明細" })).toHaveAttribute("href", "/admin/analytics/posts/p1?days=28");
 
-    await user.click(within(dialog).getByRole("button", { name: "Facebook" }));
+    expect(within(dialog).getByRole("link", { name: "查看文章" })).toHaveAttribute("target", "_blank");
+    await user.click(within(dialog).getByRole("button", { name: "複製 Facebook 連結" }));
     expect(await navigator.clipboard.readText()).toMatch(/\/blog\/smp\?utm_source=facebook&utm_medium=social&utm_campaign=smp$/);
     expect(within(dialog).getByRole("status")).toHaveTextContent("已複製 Facebook 分享連結");
 
@@ -103,7 +106,7 @@ describe("流量分析", () => {
       ...loaded, rows: days === 28 ? [session({ sessions: 40, engagedSessions: 4 }), session({ landingPage: "/", sessions: 200, engagedSessions: 180 })] : ROWS,
     }));
     await show({ post: "p1", days: "7", channel: "Direct" });
-    expect(articleRows()[0]).toContain("紋髮會痛嗎建議：檢查開頭是否回答讀者的問題");
+    expect(articleRows()[0]).toContain("紋髮會痛嗎查看成效建議：檢查開頭是否回答讀者的問題");
     expect(articleRows()[1]).toContain("資料還不夠，先不判斷");
     expect(screen.getByRole("dialog")).toHaveTextContent("近 28 天：互動率 10%，低於全站 77%");
   });
@@ -117,9 +120,9 @@ describe("流量分析", () => {
     expect(screen.getByText("進站趨勢")).toBeInTheDocument();
   });
 
-  it("沒有敏感權限時側欄不提供進階稽核；不存在的文章不開啟側欄", async () => {
+  it("沒有敏感權限時側欄不提供訪客瀏覽明細；不存在的文章不開啟側欄", async () => {
     const { unmount } = await show({ post: "p1" }, false);
-    expect(screen.queryByRole("link", { name: "進階稽核" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "訪客瀏覽明細" })).not.toBeInTheDocument();
     unmount();
     await show({ post: "missing" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

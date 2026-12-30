@@ -93,19 +93,26 @@ export function ArticlePerformance({ analysis, advice, titles, params }: Article
           </tr>
         </thead>
         <tbody className="max-lg:block">
-          {articles.map((article) => (
-            <SummaryRow
-              key={article.id}
-              heading={<>
-                <Link href={trafficHref(params, { post: article.id }) as never} scroll={false} className="font-semibold text-primary underline decoration-line underline-offset-4 hover:decoration-current">
-                  {titles.get(article.id)}
-                </Link>
-                <AdviceNote advice={advice?.byArticle.get(article.id)} />
-              </>}
-              source={article.mainSource}
-              summary={article}
-            />
-          ))}
+          {articles.map((article) => {
+            const href = trafficHref(params, { post: article.id }) as never;
+            const title = titles.get(article.id);
+            return (
+              <SummaryRow
+                key={article.id}
+                heading={<>
+                  <Link href={href} scroll={false} className="font-semibold text-primary underline decoration-line underline-offset-4 hover:decoration-current">
+                    {title}
+                  </Link>
+                  <Link href={href} scroll={false} aria-label={`查看成效：${title}`} className="ml-2 inline-block whitespace-nowrap py-1 text-sm text-primary underline underline-offset-4">
+                    查看成效
+                  </Link>
+                  <AdviceNote advice={advice?.byArticle.get(article.id)} />
+                </>}
+                source={article.mainSource}
+                summary={article}
+              />
+            );
+          })}
           <SummaryRow heading={<span className="text-base-300">首頁與其他頁面</span>} source={null} summary={analysis.otherPages} />
         </tbody>
       </AdminTable>

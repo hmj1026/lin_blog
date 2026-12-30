@@ -22,6 +22,7 @@ vi.mock("@/lib/db", () => {
       create: vi.fn(),
     },
     slugHistory: {
+      findMany: vi.fn(),
       deleteMany: vi.fn(),
       upsert: vi.fn(),
     },
@@ -59,6 +60,17 @@ import { tagRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/tag.r
 describe("postRepositoryPrisma", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.post.findMany).mockReset();
+    vi.mocked(prisma.slugHistory.findMany).mockReset();
+  });
+
+  it("查詢相同字首的所有文章含垃圾桶與文章舊代稱", async () => {
+    vi.mocked(prisma.post.findMany).mockResolvedValueOnce([{ slug: "文" }] as never);
+    vi.mocked(prisma.slugHistory.findMany).mockResolvedValueOnce([{ slug: "文-2" }] as never);
+    expect(await postRepositoryPrisma.listUsedSlugs("文")).toEqual(["文", "文-2"]);
+    const slug = { startsWith: "文" };
+    expect(prisma.post.findMany).toHaveBeenCalledWith({ where: { slug }, select: { slug: true } });
+    expect(prisma.slugHistory.findMany).toHaveBeenCalledWith({ where: { resourceType: "POST", slug }, select: { slug: true } });
   });
 
   describe("listPublished", () => {
@@ -184,7 +196,7 @@ describe("postRepositoryPrisma", () => {
 
   describe("batchAction", () => {
     it("publishes multiple posts", async () => {
-      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", metrics: [] });
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", slug: "demo", excerpt: "摘要", content: "內文", metrics: [] });
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 3 });
       await postRepositoryPrisma.batchAction({
         action: "publish",
@@ -197,9 +209,33 @@ describe("postRepositoryPrisma", () => {
       });
     });
 
+    it("批次發布逐篇拒絕待補的文章，排程保留更新時間與原因", async () => {
+      const post = { id: "p1", slug: "demo", title: "文章", type: "ARTICLE", excerpt: "【待補】", content: "內文", updatedAt: new Date() };
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce(post);
+      const result = await postRepositoryPrisma.batchAction({ action: "publish", postIds: ["p1"] });
+      expect(result.results).toMatchObject([{ error: "blocked", reason: expect.stringContaining("摘要") }]);
+      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([post]);
+      await postRepositoryPrisma.publishDueScheduled(new Date());
+      expect(prisma.post.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: { updatedAt: post.updatedAt, publishBlockedReason: expect.stringContaining("摘要") },
+      }));
+    });
+
+    it("批次與定時發布都拒絕清理後空白的舊草稿", async () => {
+      const post = { id: "p1", slug: "demo", title: "文章", type: "ARTICLE", excerpt: "摘要", allowRawHtml: true, content: "<iframe>文字</iframe>", updatedAt: new Date() };
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValueOnce(post);
+      const result = await postRepositoryPrisma.batchAction({ action: "publish", postIds: ["p1"] });
+      expect(result.results).toMatchObject([{ error: "blocked", reason: expect.stringContaining("內容") }]);
+      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([post]);
+      await postRepositoryPrisma.publishDueScheduled(new Date());
+      expect(prisma.post.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: { updatedAt: post.updatedAt, publishBlockedReason: expect.stringContaining("內容") },
+      }));
+    });
+
     it("批次發布只更新檢查過的那一版", async () => {
       const updatedAt = new Date("2026-01-01T00:00:00Z");
-      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", metrics: [], updatedAt });
+      (prisma.post.findFirst as ReturnType<typeof vi.fn>).mockResolvedValue({ type: "ARTICLE", title: "t", slug: "demo", excerpt: "摘要", content: "內文", metrics: [], updatedAt });
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 0 });
 
       const result = await postRepositoryPrisma.batchAction({ action: "publish", postIds: ["p1"] });
@@ -523,10 +559,11 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("publishDueScheduled", () => {
+    const ready = { type: "ARTICLE", title: "文章", excerpt: "摘要", content: "內文" };
     it("publishes posts due for schedule with atomic eligibility re-check", async () => {
       const publishedAt = new Date();
       (prisma.post.findMany as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce([{ id: "p1", slug: "s1", publishedAt }])
+        .mockResolvedValueOnce([{ ...ready, id: "p1", slug: "s1", publishedAt }])
         .mockResolvedValueOnce([{ id: "p1" }]);
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 1 });
 
@@ -556,7 +593,7 @@ describe("postRepositoryPrisma", () => {
 
     it("排程發布只更新檢查過的版本", async () => {
       const updatedAt = new Date("2026-01-01T00:00:00Z");
-      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([{ id: "p1", slug: "s1", publishedAt: new Date(), updatedAt }]);
+      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([{ ...ready, id: "p1", slug: "s1", publishedAt: new Date(), updatedAt }]);
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 0 });
 
       await postRepositoryPrisma.publishDueScheduled(new Date());
@@ -570,8 +607,8 @@ describe("postRepositoryPrisma", () => {
       // 競態情境：p2 在 findMany 後被取消排程／延後，批次 updateMany 資格重驗未命中 p2。
       (prisma.post.findMany as ReturnType<typeof vi.fn>)
         .mockResolvedValueOnce([
-          { id: "p1", slug: "s1", publishedAt: new Date() },
-          { id: "p2", slug: "s2", publishedAt: new Date() },
+          { ...ready, id: "p1", slug: "s1", publishedAt: new Date() },
+          { ...ready, id: "p2", slug: "s2", publishedAt: new Date() },
         ])
         .mockResolvedValueOnce([{ id: "p1" }]);
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 1 });
@@ -586,8 +623,8 @@ describe("postRepositoryPrisma", () => {
       // 全部候選文章在原子重驗 updateMany 命中前皆已喪失資格（例如全被取消排程），
       // updateResult.count 為 0，應直接回傳空結果而不再發出第二次 findMany。
       (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
-        { id: "p1", slug: "s1", publishedAt: new Date() },
-        { id: "p2", slug: "s2", publishedAt: new Date() },
+        { ...ready, id: "p1", slug: "s1", publishedAt: new Date() },
+        { ...ready, id: "p2", slug: "s2", publishedAt: new Date() },
       ]);
       (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 0 });
 

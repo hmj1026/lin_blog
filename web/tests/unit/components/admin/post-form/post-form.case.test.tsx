@@ -197,11 +197,21 @@ describe("案例編輯欄位", () => {
     expect(sent()).toMatchObject(expected);
   });
 
+  it("發布時公開指標不完整，焦點移到第二筆缺少的統計期間", async () => {
+    show({ status: "PUBLISHED", metrics: [
+      { ...metric, public: true, period: "上半年", basis: "平台" },
+      { ...metric, public: true, basis: "平台" },
+    ] });
+    await save();
+    expect(screen.getAllByLabelText("統計期間")[1]).toHaveFocus();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("伺服器指出產業問題時，焦點移到產業欄位並說明", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => (
       { success: false, message: "請先選擇產業，才能儲存已發布的案例", code: "CASE_INDUSTRY_REQUIRED" }
     ) });
-    show({ status: "PUBLISHED", industryId: null, brandName: null });
+    show({ status: "PUBLISHED", industryId: "i1", brandName: null });
 
     await save();
 

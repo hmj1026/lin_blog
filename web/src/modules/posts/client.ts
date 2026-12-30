@@ -10,3 +10,5 @@ export {
 } from "./domain/case-study";
 export { INDUSTRY_LIMITS, industryInputErrors, type IndustryInput } from "./domain/industry";
 export { UNCATEGORIZED_CATEGORY } from "./domain/category-purpose";
+export { publishProblems, type PublishField } from "./domain/publish-check";
+export { newSlugError, nextAvailableSlug, normalizeSlug, slugFromTitle } from "./domain/slug";

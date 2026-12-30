@@ -199,13 +199,13 @@ describe("mediaUseCases", () => {
     it("returns structured deletion impact before confirmation", async () => {
       (mockRepo.getById as ReturnType<typeof vi.fn>).mockResolvedValue(mockUpload);
       mockReferences.listStructuredReferences.mockResolvedValue([
-        { resourceType: "post", resourceId: "post-1", field: "ogImage", label: "文章 OG 圖片" },
+        { resourceType: "post", resourceId: "post-1", field: "ogImage", label: "文章分享圖片" },
       ]);
 
       await expect(useCases.getUploadDeletionImpact("upload-1")).resolves.toEqual({
         ok: true,
         upload: mockUpload,
-        references: [{ resourceType: "post", resourceId: "post-1", field: "ogImage", label: "文章 OG 圖片" }],
+        references: [{ resourceType: "post", resourceId: "post-1", field: "ogImage", label: "文章分享圖片" }],
       });
     });
 

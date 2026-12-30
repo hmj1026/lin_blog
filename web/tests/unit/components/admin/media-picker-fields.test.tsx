@@ -81,15 +81,33 @@ describe("文章表單的圖片欄位", () => {
     expect(await save()).toMatchObject({ coverImage: null, coverImageAlt: null });
   });
 
-  it("社群分享圖帶入網址，仍可改寫", async () => {
-    renderAllowed(postForm());
-    await pick("社群分享圖");
-    const field = screen.getByLabelText("OG 圖片");
-    expect(field).toHaveValue("/api/files/a");
+  it("搜尋與分享預設收合，空白欄位使用原文與網站預設圖，選圖後可儲存", async () => {
+    renderAllowed(postForm({ seoTitle: " ", seoDescription: " ", ogImage: " " }));
+    const summary = screen.getByText("使用標題、摘要與封面");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    await userEvent.click(summary);
+    const preview = within(screen.getByTestId("seo-preview"));
+    expect(preview.getByText("/blog/p")).toBeVisible();
+    expect(preview.getAllByText("文章")).toHaveLength(2);
+    expect(preview.getAllByText("摘要")).toHaveLength(2);
+    expect(preview.getByText("將使用網站預設圖片")).toBeVisible();
+    await pick("分享圖片");
+    expect(preview.getByRole("img")).toHaveAttribute("src", "/api/files/a");
+    expect(await save()).toMatchObject({ ogImage: "/api/files/a" });
+  });
 
-    await userEvent.type(field, "x");
-
-    expect(await save()).toMatchObject({ ogImage: "/api/files/ax" });
+  it("案例可顯示既有外部分享圖片，移除後改用封面", async () => {
+    const ogImage = "https://example.org/image.jpg";
+    renderAllowed(postForm({ type: "CASE", seoTitle: "自訂", ogImage, coverImage: "/api/files/a" }));
+    await userEvent.click(screen.getByText("已自訂：搜尋標題、分享圖片"));
+    const preview = within(screen.getByTestId("seo-preview"));
+    expect(preview.getByText("/cases/p")).toBeVisible();
+    expect(preview.getAllByText("自訂")).toHaveLength(2);
+    expect(preview.getByRole("img")).toHaveAttribute("src", ogImage);
+    await userEvent.click(screen.getByRole("button", { name: "移除，改用封面" }));
+    expect(preview.getByRole("img")).toHaveAttribute("src", "/api/files/a");
+    expect(screen.getByText("已自訂：搜尋標題")).toBeVisible();
+    expect(await save()).toMatchObject({ ogImage: null });
   });
 
   it("沒有上傳權限時所有欄位都不提供選擇器", () => {

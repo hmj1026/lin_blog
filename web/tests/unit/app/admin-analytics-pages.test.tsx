@@ -110,7 +110,7 @@ describe("流量分析頁", () => {
   });
 });
 
-describe("站內瀏覽統計", () => {
+describe("本站瀏覽紀錄（非 GA4）", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (trafficReportQueries.getSessions as any).mockResolvedValue({ status: "unconfigured", missing: ["GA4_PROPERTY_ID"] });
@@ -139,7 +139,9 @@ describe("站內瀏覽統計", () => {
 
   it("表格放在可鍵盤捲動的具名區域", async () => {
     await siteStats();
-    const region = screen.getByRole("region", { name: "站內瀏覽統計資料表" });
+    expect(screen.getByText("本站瀏覽紀錄（非 GA4）")).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "本站瀏覽紀錄篩選" })).toBeInTheDocument();
+    const region = screen.getByRole("region", { name: "本站瀏覽紀錄資料表" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(within(region).getByRole("table")).toBeInTheDocument();
   });
@@ -157,13 +159,13 @@ describe("站內瀏覽統計", () => {
     expect(await isOpen({ tag: "tag-1" })).toBe(true);
   });
 
-  it("只有具敏感權限者看得到進階稽核", async () => {
+  it("只有具敏感權限者看得到訪客瀏覽明細", async () => {
     const { unmount } = await siteStats({}, true);
-    expect(screen.getByRole("link", { name: "進階稽核" })).toHaveAttribute("href", "/admin/analytics/posts/1?days=28");
+    expect(screen.getByRole("link", { name: "訪客瀏覽明細" })).toHaveAttribute("href", "/admin/analytics/posts/1?days=28");
     unmount();
     await siteStats({}, false);
     expect(screen.getByText("Test Post")).toBeInTheDocument();
-    expect(screen.queryByText("進階稽核")).not.toBeInTheDocument();
+    expect(screen.queryByText("訪客瀏覽明細")).not.toBeInTheDocument();
   });
 });
 
@@ -186,9 +188,9 @@ describe("Admin Post Event Browser Page", () => {
     vi.useRealTimers();
   });
 
-  it("事件稽核表格放在可鍵盤捲動的具名區域", async () => {
+  it("訪客瀏覽明細表格放在可鍵盤捲動的具名區域", async () => {
     render(await AdminPostEventBrowserPage({ params, searchParams: Promise.resolve({ days: "7" }) }));
-    const region = screen.getByRole("region", { name: "進階事件稽核資料表" });
+    const region = screen.getByRole("region", { name: "訪客瀏覽明細資料表" });
     expect(region).toHaveAttribute("tabindex", "0");
     expect(within(region).getByRole("table")).toBeInTheDocument();
   });
@@ -198,7 +200,7 @@ describe("Admin Post Event Browser Page", () => {
     const ui = await AdminPostEventBrowserPage({ params, searchParams });
     render(ui);
 
-    expect(screen.getByText("進階事件稽核")).toBeInTheDocument();
+    expect(screen.getByText("訪客瀏覽明細")).toBeInTheDocument();
     expect(screen.getByText(/Test Post/)).toBeInTheDocument();
     expect(screen.getByText("Chrome")).toBeInTheDocument();
     expect(screen.getByText("127.0.0.xxx")).toBeInTheDocument();

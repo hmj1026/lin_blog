@@ -1,3 +1,4 @@
+import { resolveSearchSharing } from "./search-sharing";
 import { publicAuthor } from "./site-identity";
 import { contentPath } from "@/lib/utils/url";
 import { formatTaipeiDate } from "@/lib/format";
@@ -78,11 +79,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
     allowRawHtml: post.allowRawHtml ?? false,
     showRawHtmlToc: post.showRawHtmlToc ?? false,
     content: post.content ?? "",
-    seo: {
-      title: post.seoTitle || post.title,
-      description: post.seoDescription || post.excerpt,
-      ogImage: post.ogImage || post.coverImage || null,
-    },
+    seo: resolveSearchSharing(post),
   };
 }
 

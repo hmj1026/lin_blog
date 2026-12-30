@@ -133,11 +133,13 @@ describe("排程發布", () => {
 
   it("不符者不發布並留下原因，不影響其他文章", async () => {
     await draft("blocked", due);
+    await draft("empty", { ...due, type: "ARTICLE", content: "<p>&nbsp;</p>" });
     await draft("ready", { ...due, industryId });
     await draft("article", { ...due, type: "ARTICLE" });
     await draft("sample", { ...due, industryId, title: "【範例】案例" });
 
     const result = await postsUseCases.publishScheduledPosts();
+    expect((await stored("empty")).publishBlockedReason).toContain("內容");
     expect((await stored("sample")).publishBlockedReason).toContain("【範例】");
 
     expect(result.published.map(({ slug }) => slug).sort()).toEqual(["article", "ready"]);

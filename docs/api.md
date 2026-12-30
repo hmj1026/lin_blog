@@ -32,6 +32,7 @@
 |------|------|------|------|
 | GET | `/api/posts` | 取得已發布文章列表 | Public |
 | POST | `/api/posts` | 新增文章 | `posts:write` |
+| POST | `/api/posts/slug-suggestion` | 以 JSON `{ "title": "標題" }`（必填、不可空白）建議可用代稱，回傳 `data.slug`。無法產生時為空字串，儲存前不保留代稱 | `posts:write` |
 | GET | `/api/posts/[id]` | 取得單篇文章（已公開為 Public；未發布或未到發布時間需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
 | PUT | `/api/posts/[id]` | 更新文章（含版本快照） | `posts:write` |
 | PATCH | `/api/posts/[id]` | 局部更新文章（目前僅支援切換 `featured`） | `posts:write` |
@@ -228,7 +229,7 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章）。`referrer`（上一頁）與 `search`（網址參數）用於判斷來源，缺少時來源留空；上一頁去除查詢字串後才保存 | Public |
-| PUT | `/api/admin/analytics/advice-rules` | 調整文章建議的判斷門檻（須送出全部欄位） | `settings:manage` |
+| PUT | `/api/admin/analytics/advice-rules` | 調整建議規則（須送出全部欄位） | `settings:manage` |
 
 ---
 

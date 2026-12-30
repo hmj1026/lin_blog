@@ -31,3 +31,8 @@ export function detectStrippedRichHtml(html: string): boolean {
     ID_CLASS_PATTERN.test(html)
   );
 }
+
+/** 偵測編輯中的腳本標籤，提醒作者儲存時會移除腳本。 */
+export function containsScriptTag(html: string): boolean {
+  return /<script(?=[\s/>]|$)/i.test(html);
+}

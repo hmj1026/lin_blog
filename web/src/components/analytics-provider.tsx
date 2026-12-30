@@ -21,8 +21,8 @@ function TrackingScripts() {
   }, [ga, gtm, pixel]);
   // 子元件的 effect 先執行，此時 GoogleAnalytics 已放入 gtag 的設定
   useEffect(() => {
-    if (ga) startReaderActions();
-  }, [ga]);
+    if (ga || gtm) startReaderActions({ ga: Boolean(ga), gtm: Boolean(gtm) });
+  }, [ga, gtm]);
 
   return (
     <>

@@ -39,11 +39,14 @@ const TEXT_FIELDS = [
 /** 公開前的確認；`index` 為 null 代表品牌名稱。 */
 type Pending = { index: number | null };
 
-const isIncomplete = (metric: CaseMetric) => [metric.name, metric.value, metric.period, metric.basis].some((value) => !value.trim());
+const firstMissing = (metric: CaseMetric) =>
+  TEXT_FIELDS.find(({ key }) => key !== "sourceNote" && !metric[key].trim())?.key;
 
 /** 產業、品牌名稱、成果指標與卡片預覽；只在類型為實戰案例時顯示。 */
 export function CaseFields(props: Props) {
   const { industries, industryId, metrics, onMetricsChange, brandName, brandPublic, industryError, unreadableMetrics } = props;
+  const invalidIndex = metrics.findIndex(metric => metric.public && firstMissing(metric));
+  const invalidKey = invalidIndex < 0 ? undefined : firstMissing(metrics[invalidIndex]);
   const [discarding, setDiscarding] = useState(false);
   // hydration 前的輸入不會進到狀態
   const hydrated = useHydrated();
@@ -92,7 +95,7 @@ export function CaseFields(props: Props) {
       {unreadableMetrics ? (
         <div className="space-y-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-sm text-warning">
           <p role="alert">有 {unreadableMetrics} 筆指標資料格式不符，無法讀取。儲存時不會變更指標，原資料保留。</p>
-          <Button type="button" size="sm" variant="secondary" onClick={() => setDiscarding(true)}>捨棄無法讀取的項目</Button>
+          <Button id="post-metrics" type="button" size="sm" variant="secondary" onClick={() => setDiscarding(true)}>捨棄無法讀取的項目</Button>
         </div>
       ) : null}
 
@@ -103,7 +106,7 @@ export function CaseFields(props: Props) {
             {TEXT_FIELDS.map(({ key, label }) => (
               <label key={key} className="grid gap-1 text-sm font-semibold text-primary">
                 {label}
-                <input className="w-full admin-input font-normal" maxLength={CASE_METRIC_LIMITS[key]} value={metric[key]}
+                <input id={!unreadableMetrics && index === invalidIndex && key === invalidKey ? "post-metrics" : undefined} className="w-full admin-input font-normal" maxLength={CASE_METRIC_LIMITS[key]} value={metric[key]}
                   onChange={(event) => patch(index, { [key]: event.target.value })} />
               </label>
             ))}
@@ -112,7 +115,7 @@ export function CaseFields(props: Props) {
                 onChange={(event) => (event.target.checked ? setPending({ index }) : patch(index, { public: false }))} />
               公開這筆指標
             </label>
-            {metric.public && isIncomplete(metric)
+            {metric.public && firstMissing(metric)
               ? <p role="alert" className="text-sm text-danger">公開前請填寫名稱、數值、統計期間與口徑</p>
               : null}
             <div className="flex flex-wrap gap-2">
@@ -123,7 +126,7 @@ export function CaseFields(props: Props) {
             </div>
           </div>
         ))}
-        <Button type="button" size="sm" variant="secondary" disabled={metrics.length >= CASE_METRIC_LIMITS.count}
+        <Button id={!unreadableMetrics && !metrics.length ? "post-metrics" : undefined} type="button" size="sm" variant="secondary" disabled={metrics.length >= CASE_METRIC_LIMITS.count}
           onClick={() => onMetricsChange([...metrics, EMPTY_METRIC])}>新增指標</Button>
       </fieldset>
 
@@ -137,7 +140,7 @@ export function CaseFields(props: Props) {
           {metrics.map((metric, index) => (
             <li key={index} className="break-words">
               <span>{metric.name}</span><span className="ml-1 font-semibold">{metric.value}</span>
-              {metric.public && !isIncomplete(metric) ? null : <span className="text-base-300">（不公開）</span>}
+              {metric.public && !firstMissing(metric) ? null : <span className="text-base-300">（不公開）</span>}
             </li>
           ))}
         </ul>

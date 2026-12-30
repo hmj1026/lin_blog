@@ -47,11 +47,10 @@ test.describe("實戰案例", () => {
 
     try {
       await fillCase(page, slug, title);
-      await page.getByRole("radio", { name: "已發佈" }).check();
-
-      // 沒有選產業時伺服器拒絕發布，已輸入內容保留
-      await saveButton(page).click();
-      await expect(page.getByTestId("post-form-status")).toContainText("產業");
+      const published = page.getByRole("radio", { name: "已發佈" });
+      await published.click();
+      await expect(page.getByRole("alert").filter({ hasText: "發布前請修正" })).toContainText("產業");
+      await expect(published).not.toBeChecked();
       await expect(page.locator("#post-title")).toHaveValue(title);
 
       await page.getByLabel("產業").selectOption({ label: "醫療服務" });
@@ -65,6 +64,7 @@ test.describe("實戰案例", () => {
       await metric.getByRole("checkbox", { name: "公開第 1 筆指標" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "確認公開" }).click();
       await page.getByLabel("品牌名稱", { exact: true }).fill(BRAND);
+      await published.check();
 
       const saved = page.waitForResponse((res) => res.url().endsWith("/api/posts") && res.request().method() === "POST" && res.ok());
       await saveButton(page).click();

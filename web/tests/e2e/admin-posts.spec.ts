@@ -148,7 +148,7 @@ test.describe("媒體管理", () => {
 test("拒絕路徑代稱，修正舊文章後可直接開啟 sitemap 與 RSS 連結", async ({ page }) => {
   const { createPrismaClient } = await import("../../src/lib/prisma-client");
   const db = createPrismaClient(process.env.DATABASE_URL);
-  const slug = `中文-%2f-${Date.now()}`;
+  const slug = `中文-代稱-${Date.now()}`;
   const data = {
     title: `代稱修正測試 ${slug}`,
     slug: `/topics/${slug}/`,

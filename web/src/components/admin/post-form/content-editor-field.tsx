@@ -1,5 +1,6 @@
 "use client";
 
+import { containsScriptTag } from "@/lib/utils/detect-rich-html";
 import dynamic from "next/dynamic";
 import { useRef } from "react";
 import { Button, PlainButton } from "@/components/ui/button";
@@ -138,6 +139,11 @@ export function ContentEditorField({
         </>
       ) : (
         <p className="text-xs text-base-300">內容會以 HTML 字串儲存，儲存時 server 會做 sanitize。</p>
+      )}
+      {containsScriptTag(content) && (
+        <div role="status" className="rounded-lg border border-warning-line bg-warning-soft p-2 text-xs text-warning">
+          內容含 &lt;script&gt;，儲存時會被移除；由它產生的畫面會變成空白。
+        </div>
       )}
       {!allowRawHtml && showRichHtmlWarning && (
         <div
