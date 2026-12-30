@@ -17,6 +17,9 @@ import { MEDIA_FILTER_TYPES } from "@/modules/media/presentation/media-filters";
 import type { MediaReference } from "@/modules/media/application/ports";
 import { requestErrorMessage } from "@/lib/api-client";
 import { describeUploadFailures, uploadBatch } from "@/lib/media/upload-batch";
+import { loadCropTarget, needsCrop, uploadCroppedImage, type CropTarget } from "@/lib/media/upload-image";
+import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
+import { isRecroppable } from "@/lib/media/file-type";
 import { formatTaipeiDateTime } from "@/lib/format";
 
 type Upload = {
@@ -55,6 +58,9 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
   const [deleting, setDeleting] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const uploading = uploadProgress !== null;
+  const [cropTarget, setCropTarget] = useState<(CropTarget & { name?: string }) | null>(null);
+  const [cropError, setCropError] = useState<string | null>(null);
+  const [loadingSourceId, setLoadingSourceId] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Upload | null>(null);
   const [manualReviewRefs, setManualReviewRefs] = useState<MediaReference[]>([]);
@@ -108,6 +114,45 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
     const summary = files.length > 1 ? `已上傳 ${uploaded} 個檔案，${failures.length} 個失敗。\n` : "";
     setFeedback({ tone: "error", message: summary + describeUploadFailures(failures), retryFiles: failures.map((item) => item.file) });
   };
+
+  function selectFiles(files: File[]) {
+    const [file] = files;
+    if (files.length > 1 || !file.type.startsWith("image/") || !needsCrop(file)) return void uploadFiles(files);
+    setFeedback(null);
+    setCropTarget({ file });
+  }
+
+  /** 讀取原圖重新裁切；結果存為新圖片，已使用原圖片的位置不變。 */
+  async function recrop(upload: Upload) {
+    setFeedback(null);
+    setLoadingSourceId(upload.id);
+    try {
+      setCropTarget({ ...await loadCropTarget(upload.id), name: upload.originalName });
+    } catch (error) {
+      setFeedback({ tone: "error", message: requestErrorMessage(error, "無法讀取原圖") });
+    } finally {
+      setLoadingSourceId(null);
+    }
+  }
+
+  function closeCrop() {
+    setCropTarget(null);
+    setCropError(null);
+  }
+
+  async function saveCrop(image: Blob, target: CropTarget & { name?: string }) {
+    setCropError(null);
+    try {
+      await uploadCroppedImage(image, target);
+      closeCrop();
+      setFeedback({ tone: "success", message: target.name
+        ? `已將「${target.name}」的新裁切存為另一張圖片，已使用原圖片的位置不變。`
+        : `已上傳「${target.file.name}」。` });
+      router.refresh();
+    } catch (error) {
+      setCropError(requestErrorMessage(error, "上傳失敗"));
+    }
+  }
 
   const handleDelete = async (upload: Upload) => {
     setDeleteTrigger(document.activeElement as HTMLElement | null);
@@ -195,11 +240,11 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
             multiple
             aria-label="上傳媒體檔案"
             className="sr-only"
-            disabled={uploading}
+            disabled={uploading || loadingSourceId !== null}
             onChange={(event) => {
               // 清空 value 會一併清空 FileList，先複製
               const files = Array.from(event.target.files ?? []);
-              if (files.length > 0) void uploadFiles(files);
+              if (files.length > 0) selectFiles(files);
               event.target.value = "";
             }}
           />
@@ -237,6 +282,11 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
                 <Button size="sm" variant="outline" aria-label="查看詳情" onClick={() => setDetailsId(detailsId === upload.id ? null : upload.id)}>詳情</Button>
                 {filters.deleted ? <Button size="sm" variant="secondary" aria-label={`復原 ${upload.originalName}`} onClick={() => restore(upload)}>復原</Button> : <>
                 <Button size="sm" variant="secondary" aria-label="複製連結" onClick={() => copyLink(upload)}>複製連結</Button>
+                {isRecroppable(upload.mimeType) && (
+                  // 讀取中的按鈕不停用（重複點擊由 Button 忽略），視窗關閉後焦點才能回到這裡
+                  <Button size="sm" variant="secondary" aria-label={`重新裁切 ${upload.originalName}`} disabled={loadingSourceId !== null && loadingSourceId !== upload.id}
+                    onClick={() => recrop(upload)}>{loadingSourceId === upload.id ? "讀取中…" : "重新裁切"}</Button>
+                )}
                 <Button size="sm" variant="danger" aria-label="刪除" disabled={deleting === upload.id} onClick={() => handleDelete(upload)}>{deleting === upload.id ? "刪除中…" : "刪除"}</Button>
                 </>}
               </div>
@@ -262,6 +312,12 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       />
+      <ImageCropperModal file={cropTarget?.file ?? null} defaultRatio="original" frame="auto" error={cropError} onCancel={closeCrop}
+        onConfirm={(image) => cropTarget ? saveCrop(image, cropTarget) : undefined}
+        onSkip={cropTarget && !cropTarget.uploadId ? async () => {
+          await uploadFiles([cropTarget.file]);
+          closeCrop();
+        } : undefined} />
       {unsaved.dialog}
     </div>
   );

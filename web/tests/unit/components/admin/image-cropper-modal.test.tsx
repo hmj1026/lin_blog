@@ -38,7 +38,7 @@ it("沒有檔案時關閉，換檔與重開時只使用有效網址", async () =
 
 it.each([
   ["原始比例", 1600, 1200], ["自由", 1600, 840], ["正方形（1:1）", 1040, 1040],
-  ["橫式（1200×630）", 1200, 630], ["16:9", 1280, 720],
+  ["橫式（1200×630）", 1200, 630], ["16:9", 1280, 720], ["4:5", 960, 1200],
 ] as const)("「%s」輸出符合裁切框與預覽", async (label, width, height) => {
   render(<ImageCropperModal {...props} />);
   expect(await screen.findByText("套用並上傳")).toBeDisabled();
@@ -68,6 +68,36 @@ it("自由保留縮放，重選固定比例重設，最小為一倍", async () =
   await screen.findByText("3.00x");
   await userEvent.click(screen.getByText("16:9"));
   expect(screen.getByText("1.00x")).toBeVisible();
+});
+
+it("輸入寬高可精確輸出 900×500，按 Enter 套用；無效值恢復原值", async () => {
+  render(<ImageCropperModal {...props} defaultRatio="free" />);
+  await loadCrop();
+  const width = screen.getByLabelText("裁切寬度（px）");
+  const height = screen.getByLabelText("裁切高度（px）");
+  await userEvent.clear(width);
+  await userEvent.type(width, "900{Enter}");
+  await userEvent.clear(height);
+  await userEvent.type(height, "500");
+  await userEvent.tab();
+  expect(await screen.findByText("輸出尺寸 900×500")).toBeVisible();
+
+  await userEvent.clear(width);
+  await userEvent.tab();
+  expect(width).toHaveValue(900);
+
+  await userEvent.click(screen.getByText("套用並上傳"));
+  const [, , , w, h, , , outW, outH] = draw.mock.calls[0];
+  expect([Math.round(w), Math.round(h), outW, outH]).toEqual([900, 500, 900, 500]);
+});
+
+it("可略過裁切直接上傳；讀不到圖片時仍可使用", async () => {
+  const onSkip = vi.fn();
+  render(<ImageCropperModal {...props} onSkip={onSkip} />);
+  fireEvent.error((await screen.findByTestId("crop-stage")).querySelector("img")!);
+  await userEvent.click(screen.getByText("不裁切，直接上傳"));
+  expect(onSkip).toHaveBeenCalledOnce();
+  expect(props.onConfirm).not.toHaveBeenCalled();
 });
 
 it("讀不到圖片時禁止套用", async () => {

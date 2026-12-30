@@ -1,5 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { uploadImageBlob } from "@/lib/media/upload-image";
+import { uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
+
+describe("uploadCroppedImage", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("原圖超過 20MB 時以原尺寸重新壓縮，仍完成上傳", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ success: true, data: { src: "/api/files/a" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 9000, height: 6000, close: vi.fn() }));
+    const drawImage = vi.fn();
+    vi.stubGlobal("document", { createElement: () => ({
+      getContext: () => ({ drawImage }),
+      toBlob: (callback: (blob: Blob) => void, type: string) => callback(new Blob(["small"], { type })),
+    }) });
+    const file = new File([new Uint8Array(20 * 1024 * 1024 + 1)], "big.jpg", { type: "image/jpeg" });
+
+    await uploadCroppedImage(new Blob(["crop"], { type: "image/jpeg" }), { file });
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: FormData }];
+    expect(init.body.get("source")).toMatchObject({ name: "big.jpg", type: "image/jpeg", size: 5 });
+    expect(drawImage.mock.calls[0].slice(1)).toEqual([0, 0, 9000, 6000, 0, 0, 9000, 6000]);
+  });
+});
 
 describe("uploadImageBlob", () => {
   beforeEach(() => {

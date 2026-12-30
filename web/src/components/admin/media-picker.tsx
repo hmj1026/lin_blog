@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import { isSiteImage } from "@/lib/frontend/site-identity";
-import { needsCrop, uploadImageBlob } from "@/lib/media/upload-image";
+import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import type { UploadListItemDto } from "@/modules/media/presentation/dto";
 import { AdminDialog } from "./admin-dialog";
 import type { CropFrame } from "./crop-preview";
@@ -129,15 +129,15 @@ function PickerDialog({ title, cropFrame, onClose, onSelect }: {
     if (!file.type.startsWith("image/")) return setError("請選擇圖片檔案");
     setError("");
     if (needsCrop(file)) setCropFile(file);
-    else void upload(file, file.name);
+    else void upload(() => uploadImageBlob(file, file.name));
   }
 
-  async function upload(image: Blob, fileName: string) {
+  async function upload(send: () => Promise<{ src: string }>) {
     const { signal } = closed.current;
     setBusy(true);
     setError("");
     try {
-      const { src } = await uploadImageBlob(image, fileName);
+      const { src } = await send();
       if (!signal.aborted) onSelect({ src, alt: "" });
     } catch (cause) {
       if (signal.aborted) return;
@@ -218,7 +218,7 @@ function PickerDialog({ title, cropFrame, onClose, onSelect }: {
         setCropFile(null);
         setError("");
       }}
-      onConfirm={(image) => cropFile ? upload(image, cropFile.name) : undefined} />
+      onConfirm={(image) => cropFile ? upload(() => uploadCroppedImage(image, { file: cropFile })) : undefined} />
     </>
   );
 }

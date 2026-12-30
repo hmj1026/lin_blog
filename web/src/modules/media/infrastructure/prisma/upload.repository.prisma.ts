@@ -39,6 +39,8 @@ function mapUpload(u: Awaited<ReturnType<typeof prisma.upload.findMany>>[number]
     createdAt: u.createdAt,
     altText: u.altText,
     caption: u.caption,
+    source: u.sourceStorageKey && u.sourceMimeType
+      ? { storageKey: u.sourceStorageKey, mimeType: u.sourceMimeType } : null,
   };
 }
 
@@ -80,6 +82,10 @@ export const uploadRepositoryPrisma: UploadRepository = {
         mimeType: data.mimeType,
         size: data.size,
         visibility: mapVisibilityToPrisma(data.visibility),
+        sourceStorageKey: data.source?.storageKey,
+        sourceMimeType: data.source?.mimeType,
+        altText: data.altText,
+        caption: data.caption,
       },
       select: { id: true },
     });

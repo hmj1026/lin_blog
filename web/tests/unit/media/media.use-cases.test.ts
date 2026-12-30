@@ -33,6 +33,7 @@ const mockUpload: UploadRecord = {
   createdAt: new Date(),
   altText: null,
   caption: null,
+  source: null,
 };
 
 describe("mediaUseCases", () => {
@@ -271,6 +272,59 @@ describe("mediaUseCases", () => {
       const result = await useCases.softDeleteUpload("upload-1");
 
       expect(result).toEqual(expect.objectContaining({ ok: false, error: "referenced" }));
+    });
+  });
+
+  describe("保留裁切前的原圖", () => {
+    const crop = { buffer: Buffer.from("crop"), mimeType: "image/webp", originalName: "a.png" };
+    beforeEach(() => { vi.mocked(mockRepo.create).mockResolvedValue({ id: "new" }); });
+
+    it("第一次裁切時另存未壓縮的原圖", async () => {
+      const source = { buffer: Buffer.from("original"), mimeType: "image/png" };
+      expect(await useCases.uploadFile({ ...crop, source })).toMatchObject({ ok: true, src: "/api/files/new" });
+
+      expect(mockImageProcessor.process).toHaveBeenCalledTimes(1);
+      const [[cropped], [original]] = vi.mocked(mockStorage.putObject).mock.calls;
+      expect(original).toMatchObject({ body: source.buffer, contentType: "image/png", key: expect.stringMatching(/\.png$/) });
+      expect(mockRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+        storageKey: cropped.key, source: { storageKey: original.key, mimeType: "image/png" },
+      }));
+    });
+
+    it("原圖儲存失敗時不建立紀錄", async () => {
+      vi.mocked(mockStorage.putObject).mockResolvedValueOnce({ ok: true })
+        .mockResolvedValueOnce({ ok: false, retryable: true, message: "逾時" });
+      expect(await useCases.uploadFile({ ...crop, source: { buffer: Buffer.from("o"), mimeType: "image/png" } }))
+        .toEqual({ ok: false, error: "storage", retryable: true, message: "逾時" });
+      expect(mockRepo.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["裁切過的圖片沿用同一張原圖", { storageKey: "uploads/o.png", mimeType: "image/png" }, { storageKey: "uploads/o.png", mimeType: "image/png" }],
+      ["未裁切過的圖片以本身為原圖", null, { storageKey: "uploads/test.jpg", mimeType: "image/jpeg" }],
+    ])("重新裁切：%s，並帶入檔名與替代文字", async (_name, stored, source) => {
+      vi.mocked(mockRepo.getById).mockResolvedValue({ ...mockUpload, altText: "山景", source: stored });
+      await useCases.uploadFile({ ...crop, source: { uploadId: "upload-1" } });
+
+      expect(mockStorage.putObject).toHaveBeenCalledTimes(1);
+      expect(mockRepo.create).toHaveBeenCalledWith(expect.objectContaining({ originalName: "test.jpg", altText: "山景", source }));
+
+      vi.mocked(mockStorage.getObjectStream).mockResolvedValue({ ok: true, stream: {} as never });
+      expect(await useCases.openCropSource("upload-1")).toMatchObject({ ok: true, mimeType: source.mimeType });
+      expect(mockStorage.getObjectStream).toHaveBeenCalledWith({ key: source.storageKey });
+    });
+
+    it.each([
+      ["不存在", null],
+      ["已刪除", { ...mockUpload, deletedAt: new Date() }],
+      ["為 SVG", { ...mockUpload, mimeType: "image/svg+xml" }],
+      ["不是圖片", { ...mockUpload, mimeType: "application/pdf" }],
+    ])("原圖片%s時不可重新裁切", async (_name, upload) => {
+      vi.mocked(mockRepo.getById).mockResolvedValue(upload);
+      expect(await useCases.uploadFile({ ...crop, source: { uploadId: "x" } })).toEqual({ ok: false, error: "source-not-found" });
+      expect(await useCases.openCropSource("x")).toEqual({ ok: false });
+      expect(mockStorage.putObject).not.toHaveBeenCalled();
+      expect(mockStorage.getObjectStream).not.toHaveBeenCalled();
     });
   });
 

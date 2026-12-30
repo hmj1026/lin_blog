@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { centeredCrop, cropRatios, outputSize, sourceRect } from "@/lib/media/crop-geometry";
+import { centeredCrop, cropRatios, outputSize, resizedCrop, sourceRect } from "@/lib/media/crop-geometry";
 import { needsCrop } from "@/lib/media/upload-image";
 
 const natural = { width: 1600, height: 900 };
@@ -21,6 +21,28 @@ it("將縮放及位移反算成原圖範圍，排除越界部分", () => {
 it("最大裁切框在橫圖與直圖都置中", () => {
   expect(centeredCrop(viewport, 1)).toEqual({ x: 87.5, y: 0, width: 225, height: 225 });
   expect(centeredCrop({ width: 200, height: 400 }, 2)).toEqual({ x: 0, y: 150, width: 200, height: 100 });
+});
+
+it("以原圖像素指定寬高，可得到 900×500 且不超出畫面", () => {
+  const size = (crop: typeof full, zoom = 1) => {
+    const { width, height } = sourceRect(crop, viewport, natural, zoom, { x: 0, y: 0 });
+    return { width: Math.round(width), height: Math.round(height) };
+  };
+  const wide = resizedCrop(full, viewport, natural, 1, { width: 900 });
+  const crop = resizedCrop(wide, viewport, natural, 1, { height: 500 });
+  expect(size(crop)).toEqual({ width: 900, height: 500 });
+  // 靠右下時往回移，不超出圖片
+  expect(resizedCrop({ x: 300, y: 200, width: 50, height: 20 }, viewport, natural, 1, { width: 800, height: 450 }))
+    .toEqual({ x: 200, y: 112.5, width: 200, height: 112.5 });
+  expect(size(resizedCrop(full, viewport, natural, 1, { width: 99999 }))).toEqual(natural);
+  // 放大後只能選到畫面內的範圍
+  expect(size(resizedCrop(full, viewport, natural, 2, { width: 1200, height: 300 }), 2)).toEqual({ width: 800, height: 300 });
+});
+
+it("固定比例時，改一邊另一邊跟著變", () => {
+  expect(resizedCrop(full, viewport, natural, 1, { width: 400 }, 1)).toEqual({ x: 0, y: 0, width: 100, height: 100 });
+  expect(resizedCrop(full, viewport, natural, 1, { height: 400 }, 2)).toEqual({ x: 0, y: 0, width: 200, height: 100 });
+  expect(resizedCrop(full, viewport, natural, 1, { width: 1600 }, 1)).toEqual({ x: 0, y: 0, width: 225, height: 225 });
 });
 
 it("原始比例保留原尺寸，自由比例限制長邊，固定比例不放大小圖", () => {

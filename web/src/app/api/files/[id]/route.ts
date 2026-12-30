@@ -1,9 +1,7 @@
-import { NextResponse } from "next/server";
-import { Readable } from "stream";
 import { jsonError } from "@/lib/api-utils";
 import { mediaUseCases } from "@/modules/media";
 import { mediaQueries } from "@/lib/server-queries";
-import { fileResponseHeaders } from "@/lib/media/file-type";
+import { fileResponse } from "@/lib/server/file-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,19 +23,7 @@ export async function GET(_req: Request, context: Context) {
     return jsonError("找不到檔案", 404);
   }
 
-  // 將 Node.js Readable 轉為 Web ReadableStream
-  let webStream: ReadableStream;
-  if (result.stream instanceof Readable) {
-    webStream = Readable.toWeb(result.stream) as unknown as ReadableStream;
-  } else {
-    webStream = result.stream;
-  }
-
-  return new NextResponse(webStream, {
-    headers: {
-      ...fileResponseHeaders(result.contentType || upload.mimeType),
-      "Cache-Control": "public, max-age=31536000, immutable",
-      ...(result.contentLength ? { "Content-Length": String(result.contentLength) } : {}),
-    },
-  });
+  const response = fileResponse(result, upload.mimeType);
+  response.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  return response;
 }

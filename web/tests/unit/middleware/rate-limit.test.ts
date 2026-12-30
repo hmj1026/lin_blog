@@ -20,6 +20,18 @@ async function exhaust(request: (index: number) => Promise<number>) {
 }
 
 // 計數由整個 process 共用，因此每個測試使用不同的訪客 IP
+describe("請求大小", () => {
+  const size = (path: string, bytes: number) =>
+    send(path, { "content-length": String(bytes), "x-real-ip": "203.0.113.99" }, "POST");
+
+  it("只有上傳端點可超過 10MB", async () => {
+    const limit = 10 * 1024 * 1024;
+    expect(await size("/api/analytics/views", limit)).toBe(200);
+    expect(await size("/api/analytics/views", limit + 1)).toBe(413);
+    expect(await size("/api/uploads", limit + 1)).toBe(200);
+  });
+});
+
 describe("API 限流", () => {
   afterEach(() => {
     vi.useRealTimers();
