@@ -138,3 +138,37 @@ The system SHALL support switching the upload storage backend via environment co
 #### Scenario: 圖片小於建議尺寸
 - **WHEN** 選用的圖片小於建議尺寸
 - **THEN** 系統說明目前尺寸與建議尺寸，由管理者決定是否使用
+
+### Requirement: Responsive Image Sizes
+系統 SHALL 為上傳的點陣圖片提供 480、960、1600 寬的 WebP，前台依顯示寬度選擇，且 SHALL NOT 放大原圖。
+
+#### Scenario: 手機瀏覽
+- **WHEN** 訪客以 375px 寬的裝置開啟含上傳圖片的公開頁
+- **THEN** 瀏覽器可選用較小的圖片，不需下載原圖
+
+#### Scenario: 既有圖片
+- **WHEN** 訪客第一次請求既有圖片的某個寬度
+- **THEN** 系統產生並保存該尺寸，後續請求直接提供
+
+#### Scenario: 不接受的寬度
+- **WHEN** 請求帶有清單以外的寬度
+- **THEN** 系統拒絕且不產生檔案
+
+#### Scenario: 轉檔失敗
+- **WHEN** 圖片無法轉檔
+- **THEN** 系統提供原圖並記錄錯誤
+
+#### Scenario: 圖片過大或為動畫
+- **WHEN** 圖片超過可安全轉檔的大小，或是動畫
+- **THEN** 系統提供原圖，且不重複嘗試轉檔
+
+#### Scenario: 已刪除或不公開的圖片
+- **WHEN** 請求已刪除或不公開圖片的任一尺寸
+- **THEN** 系統以和原圖相同的規則拒絕
+
+### Requirement: Editor Image Width On Public Pages
+公開頁 SHALL 套用編輯者在編輯器設定的圖片寬度，且圖片 SHALL NOT 超出內容寬度。
+
+#### Scenario: 縮小的圖片
+- **WHEN** 編輯者把圖片縮小為 400px 並發布
+- **THEN** 電腦版以 400px 顯示，窄螢幕縮到內容寬度並維持比例
