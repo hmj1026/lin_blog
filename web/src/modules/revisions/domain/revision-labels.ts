@@ -19,6 +19,7 @@ export const REVISION_FIELD_LABELS: Record<RevisionField, string> = {
   showThreads: "顯示 Threads", threadsUrl: "Threads 網址", showLine: "顯示 LINE", lineUrl: "LINE 網址", showAbout: "關於我：公開頁面並顯示在導覽",
   aboutTitle: "標題", aboutContent: "內容", aboutAllowRawHtml: "原始 HTML 模式", aboutShowRawHtmlToc: "顯示系統目錄",
   aboutSeoTitle: "SEO 標題", aboutSeoDescription: "SEO 說明", aboutHideTitle: "隱藏頁面標題區",
+  aboutExcerpt: "摘要", aboutPortrait: "人物圖片", aboutPortraitAlt: "人物圖片替代文字",
   title: "標題", content: "內容", allowRawHtml: "原始 HTML 模式", showRawHtmlToc: "顯示系統目錄",
   seoTitle: "SEO 標題", seoDescription: "SEO 說明", published: "發布此頁",
   slug: "網址代稱", name: "名稱", enabled: "啟用", showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { InlineToc } from "@/components/inline-toc";
 import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { prepareForRender } from "@/lib/content-pipeline";
@@ -12,9 +13,15 @@ type Props = {
   previewing?: boolean;
   /** 不顯示標題區，標題只提供給搜尋引擎與輔助科技。 */
   hideTitle?: boolean;
+  /** 摘要與圖片顯示在內文之前；皆留空時不輸出任何節點。 */
+  excerpt?: string | null;
+  portrait?: string | null;
+  portraitAlt?: string | null;
 };
 
-export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, testId, previewing, hideTitle }: Props) {
+export function SiteContentPage({
+  title, content, allowRawHtml, showRawHtmlToc, testId, previewing, hideTitle, excerpt, portrait, portraitAlt,
+}: Props) {
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     content ?? "",
     allowRawHtml
@@ -31,6 +38,19 @@ export function SiteContentPage({ title, content, allowRawHtml, showRawHtmlToc, 
             </h1>
           </div>
         </header>
+      )}
+
+      {(excerpt || portrait) && (
+        <section className={`section-shell flex flex-col gap-8 sm:flex-row sm:items-center ${hideTitle ? "pb-12" : ""}`}>
+          {/* 不限比例：寬高只是載入前的預留空間，載入後依原圖完整顯示 */}
+          {portrait && (
+            <Image src={portrait} alt={portraitAlt ?? ""} width={320} height={320} className="h-auto w-full max-w-80 rounded-3xl"
+              unoptimized={portrait.startsWith("/api/files/")} />
+          )}
+          {excerpt && (
+            <p className="min-w-0 whitespace-pre-line text-lg leading-relaxed text-base-300 dark:text-base-600">{excerpt}</p>
+          )}
+        </section>
       )}
 
       {isRawHtml ? (

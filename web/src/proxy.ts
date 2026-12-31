@@ -7,8 +7,10 @@ import { normalizeRoutePattern } from "@/lib/rate-limit-key";
 import { redirectRenamedSlug } from "@/lib/server/slug-redirect";
 import { redirectUnpublishedCollaboration } from "@/lib/server/collaboration-redirect";
 import { redirectPortfolio } from "@/lib/server/portfolio-redirect";
+import { DRAFT_PAGES } from "@/modules/page-drafts/client";
 
 const protectedPaths = ["/admin"];
+const pageDraftPaths = new Set(DRAFT_PAGES.map((page) => `/api/page-drafts/${page}`));
 const apiRateLimitWindowMs = 5 * 60 * 1000;
 const apiRateLimitMax = 100;
 const autosaveRateLimitMax = 300;
@@ -88,7 +90,7 @@ export async function proxy(req: NextRequest) {
   // Rate limiting for API routes
   if (pathname.startsWith("/api/")) {
     // 草稿自動儲存在每次停止輸入時送出，使用獨立且較高的額度
-    const autosave = req.method === "PUT" && /^\/api\/(page-drafts\/(homepage|about)|posts\/[\w-]+\/draft)$/.test(pathname);
+    const autosave = req.method === "PUT" && (pageDraftPaths.has(pathname) || /^\/api\/posts\/[\w-]+\/draft$/.test(pathname));
     // 一個頁面就會讀多張圖：讀檔使用獨立額度，所有檔案合併計算。只認單一區段的識別碼字元，
     // 編碼或多餘區段一律回到一般額度
     const fileRead = (req.method === "GET" || req.method === "HEAD") && /^\/api\/files\/[\w-]+$/.test(pathname);

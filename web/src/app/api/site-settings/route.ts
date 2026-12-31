@@ -11,10 +11,11 @@ import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
   const settings = await siteSettingsQueries.getOrCreateDefault();
-  // 這個端點不需登入，只回傳站點層級的設定；「關於我」的文字由它自己的頁面提供
+  // 這個端點不需登入，只回傳站點層級的設定；「關於我」的內容由它自己的頁面提供，未啟用時不可外洩
   return jsonOk({
     ...settings,
     aboutTitle: undefined, aboutContent: undefined, aboutSeoTitle: undefined, aboutSeoDescription: undefined,
+    aboutExcerpt: undefined, aboutPortrait: undefined, aboutPortraitAlt: undefined,
   });
 }
 

@@ -194,12 +194,12 @@
 |------|------|------|
 | GET | `/api/revisions/[resource]/[resourceId]` | 列出變更紀錄的時間、操作者與類型（`UPDATE`、`RESTORE`、`MERGE`），不含內容 |
 | GET | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 列出還原後會改變的欄位，以及該筆紀錄與目前的內容 |
-| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage` 與 `about` 只放進草稿：body `{draftRevision,replaceDraft?}`，`draftRevision` 是看到的草稿修訂號（沒有草稿時 0），不符回 412；已有草稿且未帶 `replaceDraft: true` 回 428 |
+| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage`、`about` 與 `collaboration` 只放進草稿：body `{draftRevision,replaceDraft?}`，`draftRevision` 是看到的草稿修訂號（沒有草稿時 0），不符回 412；已有草稿且未帶 `replaceDraft: true` 回 428 |
 
 | `resource` | `resourceId` | 權限 |
 |------|------|------|
-| `homepage`、`about` | `default` | `settings:manage` 或 `pages:draft` |
-| `site-settings`、`collaboration` | `default` | `settings:manage` |
+| `homepage`、`about`、`collaboration` | `default` | `settings:manage` 或 `pages:draft` |
+| `site-settings` | `default` | `settings:manage` |
 | `category` | 分類 ID | `categories:manage` |
 | `tag` | 標籤 ID | `tags:manage` |
 | `industry` | 產業 ID | `settings:manage` |
@@ -217,7 +217,7 @@
 
 ## 頁面草稿 Page Drafts
 
-`page` 為 `homepage` 或 `about`。回應一律 `Cache-Control: private, no-store`，且不回傳草稿內容。修改型方法需同源。
+`page` 為 `homepage`、`about` 或 `collaboration`，其他值回 404。回應一律 `Cache-Control: private, no-store`，且不回傳草稿內容。修改型方法需同源。
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
@@ -229,10 +229,12 @@
 - 412：草稿已被其他人修改、發布或捨棄；同時發布時後者也回 412。
 - 404：沒有草稿時捨棄或發布（`revision` 為 0）。
 - 428：草稿依據的公開版本已經過時。回應標頭 `X-Public-Revision` 是目前的公開版本號，確認後以 `confirm: <版本號>` 重送；期間公開內容又改變會再回 428。
-- 409：引用的媒體已被刪除。
-- 400：內容未通過發布驗證，或「關於我」草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
+- 409：引用的媒體已被刪除（`code` 為 `MEDIA_DELETED`）。
+- 400：內容未通過發布驗證（例如「關於我」有人物圖片但沒有替代文字），或「關於我」、合作邀約的草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 各草稿端點有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
+- 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,ogImage,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
+- `PUT /api/site-pages/collaboration`（`settings:manage`）的 body 與合作邀約的 `content` 相同，儲存即公開；已有未發布的草稿時回 409，須先發布或捨棄草稿。
 - 首頁的 `content` 另有選填的 `showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter`，發布時寫入站點設定的同名欄位；未帶時保留目前公開的值。
 - 首頁的精選案例區塊（`key: "cases"`）以 `caseId` 指定一筆案例，空字串代表未指定；改選時只接受已公開且標題不含「【範例】」的案例，否則回 400。
 
@@ -242,12 +244,12 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription` | Public |
+| GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription`、`aboutExcerpt`、`aboutPortrait`、`aboutPortraitAlt` | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
 
 `PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定與經典版專用文案。`showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter` 只能讀取，帶入時回 400；它們隨首頁草稿發布。欄位名稱與公開回應不因編輯位置搬移而改變；`communityTitle`、`communityDesc` 與統計欄位仍可由 API 讀寫，但前台沒有使用，後台不提供編輯。經典版文案的空字串與未設定相同，前台顯示預設內容。
 
-`PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?}`。後三欄未帶時保留目前值；SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400，空字串視為未填。
+`PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?,aboutExcerpt?,aboutPortrait?,aboutPortraitAlt?}`。選填欄位未帶時保留目前值，空字串視為未填。SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400。摘要上限 300 字，可換行。人物圖片只接受站內圖片，須與替代文字（上限 120 字）一起帶入；有圖片但替代文字空白時可存草稿，發布或直接儲存回 400。
 
 `showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
 
@@ -365,7 +367,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 限流以來源與路由樣式計算，每 5 分鐘：
 
 - 一般 API：100 次。
-- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/posts/[id]/draft`：各自獨立的 300 次；最後一項所有文章合計。
+- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/page-drafts/collaboration`、`PUT /api/posts/[id]/draft`：各自獨立的 300 次；最後一項所有文章合計。
 - `GET`、`HEAD /api/files/[id]`：所有檔案合計 1000 次，與上列分開計算。
 
 ### Newsletter 管理者測試

@@ -130,6 +130,46 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
   }
 });
 
+test("儲存合作邀約草稿後，公開頁不變，合作聯絡表單照常可送出", async ({ page, browser }) => {
+  const collaboration = "/api/site-pages/collaboration";
+  const drafts = "/api/page-drafts/collaboration";
+  const stamp = Date.now();
+  const originalPage = (await (await page.request.get(collaboration)).json()).data;
+  const originalSettings = (await (await page.request.get("/api/site-settings")).json()).data;
+  const send = async (method: "PUT" | "DELETE", url: string, data: object) => {
+    const response = await page.request.fetch(url, { method, headers: SAME_ORIGIN, data });
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).data;
+  };
+  const visitor = await anonymousPage(browser);
+
+  try {
+    await send("PUT", SETTINGS, { showContact: true, showContactForm: true });
+    await send("PUT", collaboration, { ...originalPage, title: `公開 ${stamp}`, published: true });
+    await send("PUT", drafts, { content: { ...originalPage, title: `草稿 ${stamp}`, published: false }, revision: 0 });
+
+    await visitor.page.goto("/collaboration");
+    await expect(visitor.page.getByRole("heading", { level: 1 })).toHaveText(`公開 ${stamp}`);
+    await gotoSettled(page, "/admin/preview/collaboration");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`草稿 ${stamp}`);
+
+    await visitor.page.goto("/contact?type=cooperation");
+    await visitor.page.getByLabel("稱呼").fill(`E2E 草稿 ${stamp}`);
+    await visitor.page.getByLabel("Email").fill(`draft-${stamp}@example.test`);
+    await visitor.page.getByLabel("內容").fill("想談合作");
+    await visitor.page.getByRole("checkbox", { name: /我同意/ }).check();
+    await visitor.page.getByTestId("recaptcha-stub-token-e2e-pass").click();
+    await visitor.page.getByRole("button", { name: "送出" }).click();
+    await expect(visitor.page).toHaveURL(/\/contact\/thanks$/);
+  } finally {
+    await visitor.close();
+    const draft = (await (await page.request.get(drafts)).json()).data;
+    if (draft) await send("DELETE", drafts, { revision: draft.revision });
+    await send("PUT", collaboration, originalPage);
+    await send("PUT", SETTINGS, { showContact: originalSettings.showContact, showContactForm: false });
+  }
+});
+
 test("合作邀約未發布時以不可快取的 301 轉到合作聯絡", async ({ page }) => {
   const collaboration = "/api/site-pages/collaboration";
   const originalPage = (await (await page.request.get(collaboration)).json()).data;
