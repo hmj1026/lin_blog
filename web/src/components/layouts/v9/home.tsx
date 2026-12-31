@@ -1,9 +1,9 @@
+import { Cover } from "./cover";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
-import { ContentImage } from "@/components/content-image";
+import { CaseCard } from "./case-card";
 import { Actions, LayoutImage, SmartLink } from "@/components/layouts/v9/parts";
 import type { V9Block, V9Card } from "@/lib/server/storefront-v9";
-import { ANONYMOUS_CASE_LABEL } from "@/modules/posts/client";
 import { LAYOUT_BLOCK_LABELS } from "@/modules/site-appearance/client";
 
 type Block<K extends V9Block["key"]> = Extract<V9Block, { key: K }>;
@@ -53,15 +53,6 @@ function Hero({ block, priority }: Props<"hero">) {
         </div>
       )}
     </section>
-  );
-}
-
-/** 沒有封面的文章以標題色塊代替；連結內已有標題，色塊不進輔助科技。 */
-function Cover({ post, sizes, priority }: { post: V9Card; sizes: string; priority?: boolean }) {
-  return post.image ? (
-    <div className="v9-cover"><ContentImage src={post.image} alt={post.imageAlt ?? ""} fill sizes={sizes} priority={priority} /></div>
-  ) : (
-    <div className="v9-cover is-text" data-cover-text aria-hidden="true"><span>{post.title}</span></div>
   );
 }
 
@@ -126,28 +117,11 @@ function Services({ block, priority }: Props<"services">) {
   );
 }
 
-/** 圖片的來源順序（封面、內文第一張圖）在讀取時決定；都沒有時只呈現文字。 */
 function Cases({ block, priority }: Props<"cases">) {
-  const { href, title, excerpt, image, imageAlt, info } = block.item;
   return (
     <Section block={block}>
       <Head block={block} />
-      <Link href={href as never} className={`v9-case ${image ? "is-pic" : ""}`}>
-        <div>
-          {info && <span className="v9-tag">{[info.industry?.name, info.brandName ?? ANONYMOUS_CASE_LABEL].filter(Boolean).join("｜")}</span>}
-          <h3>{title}</h3>
-          <p className="v9-text">{excerpt}</p>
-          {info && info.metrics.length > 0 && (
-            <ul className="v9-nums" aria-label="成果指標">
-              {info.metrics.map(({ name, value }, index) => (
-                // 短數值不拆成兩行（例如「4.41 萬」）；長的才允許換行
-                <li key={index}><b className={value.length <= 8 ? "is-short" : undefined}>{value}</b><span>{name}</span></li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {image && <div className="v9-chart"><ContentImage src={image} alt={imageAlt} fill priority={priority} sizes="(max-width: 860px) 100vw, 624px" /></div>}
-      </Link>
+      <CaseCard item={block.item} priority={priority} />
     </Section>
   );
 }

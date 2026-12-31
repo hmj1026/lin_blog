@@ -327,7 +327,7 @@ export type DiscoveryListResult = { ok: true; items: readonly PublicPostSummary[
  * 不重新拋出，避免探索模組的暫時性錯誤讓文章詳情頁整體失敗。
  */
 const searchPublicPosts = cacheByObject(
-  async (params: { query: string; page?: number; pageSize?: number }): Promise<DiscoverySearchResult> => {
+  async (params: Parameters<typeof discoveryUseCases.searchPublicPosts>[0]): Promise<DiscoverySearchResult> => {
     try {
       return await discoveryUseCases.searchPublicPosts(params);
     } catch {

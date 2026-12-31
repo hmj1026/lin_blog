@@ -11,7 +11,7 @@
 }
 
 /* 網頁字型的黑體只有 400：粗體一律改用系統黑體，瀏覽器不必合成 */
-[data-site-layout="v9"] :where(strong, b, th, h4, h5, h6, .font-semibold, .font-bold, .font-extrabold, .font-black),
+[data-site-layout="v9"] :where(strong, b, th, h4, h5, h6, .font-semibold, .font-bold, .font-extrabold, .font-black, .wysiwyg :is(a, blockquote)),
 :is(.v9-btn, .v9-more, .v9-eyebrow, .v9-tag, .v9-nav .v9-pill, .v9-menu > [aria-current="page"]) {
   font-family: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   font-weight: 600;
@@ -1080,4 +1080,169 @@
   .v9-footer-in {
     padding: 46px 20px 32px;
   }
+}
+
+.v9-page-head {
+  padding: 84px var(--v9-pad) 20px;
+  overflow-wrap: anywhere;
+}
+
+.v9-page-head h1 {
+  font-size: clamp(32px, 4.1vw, 50px);
+  line-height: 1.36;
+}
+
+.v9-page-head .v9-text {
+  max-width: 34em;
+  margin-top: 16px;
+  font-size: 18px;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+@media (width > 640px) {
+  .v9-page-head.is-pic {
+    min-height: clamp(330px, 33vw, 460px);
+    padding-block: 50px;
+  }
+
+  .v9-page-head.is-pic h1 {
+    font-size: clamp(31px, 3.7vw, 46px);
+  }
+}
+
+@media (max-width: 640px) {
+  .v9-page-head { padding: 44px 20px 8px; }
+  .v9-page-head.is-pic { padding: 0; }
+  .v9-page-head > .v9-slot { order: 0; aspect-ratio: 3 / 2; }
+  .v9-page-head h1 { font-size: 30px; }
+  .v9-page-head .v9-text { font-size: 17px; }
+}
+
+.v9-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  overflow-wrap: anywhere;
+}
+
+.v9-tools,
+.v9-tools form,
+.v9-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v9-tools {
+  gap: 18px;
+}
+
+.v9-tools input[type="search"] {
+  min-width: 0;
+  width: min(250px, 100%);
+  flex: 1 1 150px;
+  padding: 11px 20px;
+  border: 1px solid var(--color-control);
+  border-radius: 99px;
+  background: var(--color-card);
+  font-size: 16px;
+}
+
+.v9-tools input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.v9-list .v9-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 18px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.v9-list nav a {
+  min-width: 44px;
+  min-height: 44px;
+  border-color: var(--color-control);
+}
+
+.v9-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 44px 32px;
+}
+
+.v9-grid .v9-post {
+  display: block;
+}
+
+.v9-grid .v9-cover {
+  margin-bottom: 18px;
+  min-height: 0;
+}
+
+.v9-grid h2 {
+  margin-top: 6px;
+  font-size: 21px;
+  line-height: 1.5;
+}
+
+.v9-list a:hover :is(h2, h3),
+.v9-list .v9-more {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 860px) {
+  .v9-grid { gap: 34px 20px; }
+  .v9-grid h2 { font-size: 18px; }
+  .v9-grid .v9-cover.is-text { font-size: 18px; }
+}
+
+@media (max-width: 640px) {
+  .v9-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .v9-tools form, .v9-tools label { width: 100%; }
+}
+
+.v9-contact form {
+  max-width: 900px;
+}
+
+.v9-contact form > .grid {
+  gap: 24px;
+}
+
+.v9-contact :is(input:not([type="checkbox"]), select, textarea) {
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-control);
+  border-radius: 8px;
+  background: var(--color-card);
+  color: var(--color-primary);
+  font-size: 16px;
+}
+
+.v9-contact button[type="submit"] {
+  border-radius: 99px;
+  background: var(--color-brand-bg);
+  color: var(--v9-on-brand);
+}
+
+.v9-contact button[type="submit"]:hover {
+  background: var(--v9-brand-hover);
+}
+
+.v9-contact a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.v9-contact h2 {
+  margin-top: 48px;
+  font-size: 24px;
 }

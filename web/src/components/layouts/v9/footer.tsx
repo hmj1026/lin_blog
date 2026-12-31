@@ -25,7 +25,7 @@ function Cta({ cta: { eyebrow, title, description, links, image } }: { cta: V9Ct
 }
 
 /** V9 頁尾與合作區塊。輸出會進共用快取：讀取失敗直接拋錯；欄位留空就不顯示該項。homepage 只由草稿預覽傳入。 */
-export async function V9Footer({ homepage }: { homepage?: Homepage } = {}) {
+export async function V9Footer({ homepage, hideCta }: { homepage?: Homepage; hideCta?: boolean } = {}) {
   const { settings, siteName, navItems, switches, cta } = await getV9Shell(homepage);
   const tagline = settings?.siteTagline?.trim();
   const email = settings?.contactEmail?.trim();
@@ -34,7 +34,7 @@ export async function V9Footer({ homepage }: { homepage?: Homepage } = {}) {
 
   return (
     <>
-      {cta && <CtaSlot><Cta cta={cta} /></CtaSlot>}
+      {!hideCta && cta && <CtaSlot><Cta cta={cta} /></CtaSlot>}
       <footer className="v9-footer">
         <h2 className="sr-only">網站資訊</h2>
         {/* 底色固定為深綠，文字與表單一律套用深色配色 */}

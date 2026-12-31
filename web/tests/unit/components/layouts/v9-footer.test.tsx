@@ -30,6 +30,7 @@ describe("V9 頁尾與合作區塊", () => {
     const { container } = await show("/blog");
     const region = screen.getByRole("region", { name: "合作嗎？" });
     expect(within(region).getByRole("link", { name: "聊聊" })).toHaveAttribute("href", "/contact");
+    await within(region).findByAltText("合作照片");
     expect(container.querySelector('[data-placement="cta"] img')).toHaveAttribute("alt", "合作照片");
     expect(screen.getByRole("contentinfo")).not.toContainElement(region);
   });

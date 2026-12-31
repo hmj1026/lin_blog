@@ -5,6 +5,7 @@ import type { TemplatePost } from "@/lib/frontend/template-post";
 import type { PublicCaseInfo } from "@/modules/posts/client";
 
 export type CaseListProps = {
+  headerImage?: import("@/modules/site-appearance/client").Placement;
   cases: { post: TemplatePost; info: PublicCaseInfo | null }[];
   industries: { name: string; slug: string }[];
   /** 目前篩選的產業；未篩選時為 undefined。 */

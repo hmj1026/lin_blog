@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTemplate } from "@/components/templates";
 import { ContactTemplate } from "@/components/templates/contact";
+import { getPageImage } from "@/lib/server/page-image";
 import { inquiryQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export default async function ContactPage({ searchParams }: Props) {
   const social = { showFacebook, facebookUrl, showInstagram, instagramUrl, showThreads, threadsUrl, showLine, lineUrl };
   return (
     <Contact title={title} description={description} email={email} settings={social} form={form}
-      typeParam={typeof type === "string" ? type : null} serviceParam={typeof service === "string" ? service : null} />
+      typeParam={typeof type === "string" ? type : null} serviceParam={typeof service === "string" ? service : null}
+      headerImage={await getPageImage("contact-header")} />
   );
 }

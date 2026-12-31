@@ -35,7 +35,7 @@ function extractFirstFigure(document: Document) {
   const caption = DomUtils.getElementsByTagName("figcaption", target)[0];
   const figure = {
     html: DomUtils.getOuterHTML(target),
-    caption: caption ? DomUtils.textContent(caption).trim() : (image.attribs.alt ?? "").trim(),
+    caption: caption ? DomUtils.textContent(caption).trim() : "",
   };
   let parent = target.parent;
   DomUtils.removeElement(target);

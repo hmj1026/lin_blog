@@ -1,3 +1,4 @@
+import { getActiveLayout } from "@/lib/server/storefront";
 import { getTemplate } from "@/components/templates";
 import { PostListTemplate } from "@/components/templates/post-list";
 import { discoveryQueries } from "@/lib/server-queries";
@@ -17,7 +18,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const query = params?.q ?? "";
   const requestedPage = parseSearchPage(params?.page);
 
-  const result = await discoveryQueries.searchPublicPosts({ query, page: requestedPage });
+  const { layout } = await getActiveLayout();
+  const result = await discoveryQueries.searchPublicPosts({
+    query, page: requestedPage, ...(layout === "V9" && { includeTaxonomy: true }),
+  });
 
   const PostList = await getTemplate("postList", PostListTemplate);
   return <PostList kind="search" query={query} result={result} />;

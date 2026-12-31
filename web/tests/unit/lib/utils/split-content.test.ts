@@ -39,7 +39,7 @@ it("跳過同網址的隱藏圖、追蹤像素，取出完整圖說並移除空�
 });
 
 it("保留純圖片段落的連結與尺寸，混排時留下文字和其他媒體", () => {
-  expect(extract(linked).figure).toEqual({ html: serialize(linked), caption: "圖" });
+  expect(extract(linked).figure).toEqual({ html: serialize(linked), caption: "" });
   const mixed = extract('<p>前<a href="/x">' + img + "</a>後</p>" + media);
   expect(mixed.figure?.html).toBe(serialize(img));
   expect(mixed.lead).toBe(serialize("<p>前後</p>" + media));

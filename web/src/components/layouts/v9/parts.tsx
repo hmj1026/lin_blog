@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { ContentImage } from "@/components/content-image";
+import { ContentImage } from "./image-loader";
 import type { Placement } from "@/modules/site-appearance/client";
 
 /** 站內連結用 Link，其餘（https、mailto）用一般連結。 */

@@ -28,20 +28,20 @@ describe("V9 首頁", () => {
     expect(screen.getByRole("heading", { level: 1, name: "行銷靈感誌" })).toBeInTheDocument();
   });
 
-  it("圖片依焦點裁切並標記位置；第一張優先載入，其餘延後", () => {
+  it("圖片依焦點裁切並標記位置；第一張優先載入，其餘延後", async () => {
     const container = show(hero(image("hero")), life(image("life")));
     const slot = container.querySelector<HTMLElement>('[data-placement="life"]')!;
     expect(slot.style.getPropertyValue("--v9-focus")).toBe("80% 20%");
-    expect(screen.getByAltText("hero 的照片")).toHaveAttribute("fetchpriority", "high");
+    expect(await screen.findByAltText("hero 的照片")).toHaveAttribute("fetchpriority", "high");
     expect(screen.getByAltText("life 的照片")).toHaveAttribute("loading", "lazy");
   });
 
-  it("第一個區塊是服務或案例時，它的第一張圖優先載入", () => {
+  it("第一個區塊是服務或案例時，它的第一張圖優先載入", async () => {
     const service = (id: string, picture: ReturnType<typeof image> | null) => ({ id, name: id, summary: "", href: `/services#${id}`, image: picture });
     const services: V9Block = { key: "services", ...copy("服務"), items: [service("a", null), service("b", image("b")), service("c", image("c"))] };
     const cases: V9Block = { key: "cases", ...copy("案例"), item: { href: "/cases/x", title: "案例", excerpt: "", image: "/api/files/x", imageAlt: "圖表", info: null } };
     const { unmount } = render(<V9Home siteName="站" blocks={[services, cases]} />);
-    expect(screen.getByAltText("b 的照片")).toHaveAttribute("fetchpriority", "high");
+    expect(await screen.findByAltText("b 的照片")).toHaveAttribute("fetchpriority", "high");
     expect(screen.getByAltText("c 的照片")).toHaveAttribute("loading", "lazy");
     expect(screen.getByAltText("圖表")).toHaveAttribute("loading", "lazy");
     unmount();
