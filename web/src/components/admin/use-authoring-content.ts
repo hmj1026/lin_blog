@@ -9,7 +9,6 @@ export function useAuthoringContent(initialContent: string, initialRaw: boolean)
   const [content, setContent] = useState(initialContent);
   const [authoringMode, setAuthoringMode] = useState<AuthoringMode>(initialRaw ? "raw" : "visual");
   const [pendingSwitchTarget, setPendingSwitchTarget] = useState<AuthoringMode | null>(null);
-  const [editorVersion, setEditorVersion] = useState(0);
   const draftsRef = useRef<Record<AuthoringMode, string | null>>({
     visual: initialRaw ? null : initialContent,
     raw: initialRaw ? initialContent : null,
@@ -29,8 +28,6 @@ export function useAuthoringContent(initialContent: string, initialRaw: boolean)
     authoringMode,
     allowRawHtml: authoringMode === "raw",
     pendingSwitchTarget,
-    /** 重設內容後遞增，讓編輯器重新掛載。 */
-    editorVersion,
     switchMode(target: AuthoringMode) {
       if (target === authoringMode) return;
       if (authoringMode === "raw" && target === "visual" && detectStrippedRichHtml(content)) {
@@ -45,13 +42,5 @@ export function useAuthoringContent(initialContent: string, initialRaw: boolean)
       setPendingSwitchTarget(null);
     },
     cancelPendingSwitch: () => setPendingSwitchTarget(null),
-    /** 回到指定的內容與模式。 */
-    reset(nextContent: string, mode: AuthoringMode) {
-      setContent(nextContent);
-      setAuthoringMode(mode);
-      draftsRef.current = { visual: null, raw: null, [mode]: nextContent };
-      setPendingSwitchTarget(null);
-      setEditorVersion((version) => version + 1);
-    },
   };
 }

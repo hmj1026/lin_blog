@@ -73,6 +73,9 @@ export type SiteSettingRecord = {
   aboutSeoTitle: string | null;
   aboutSeoDescription: string | null;
   aboutHideTitle: boolean;
+  aboutExcerpt: string | null;
+  aboutPortrait: string | null;
+  aboutPortraitAlt: string | null;
 };
 
 /**

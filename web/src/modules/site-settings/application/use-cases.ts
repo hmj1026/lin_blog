@@ -6,6 +6,7 @@ import { siteSettingSchema, aboutContentSchema } from "@/lib/validations/site-se
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { DEFAULT_SITE_SETTING_KEY } from "../domain";
 import type { RevisionContext } from "@/modules/revisions";
+import { assertPortraitAlt } from "./about-draft";
 import type { SiteSettingRecord, SiteSettingsRepository } from "./ports";
 
 /** 訂閱區塊文案：清空代表回到前台預設文字。 */
@@ -86,6 +87,9 @@ const defaultRecord: SiteSettingRecord = {
   aboutSeoTitle: null,
   aboutSeoDescription: null,
   aboutHideTitle: false,
+  aboutExcerpt: null,
+  aboutPortrait: null,
+  aboutPortraitAlt: null,
 };
 
 /** Newsletter 設定讀寫共用的白名單投影。 */
@@ -157,6 +161,7 @@ export function createSiteSettingsUseCases(deps: { repo: SiteSettingsRepository 
      */
     async updateAboutContent(payload: unknown, revision: RevisionContext = { actorId: null }): Promise<SiteSettingRecord> {
       const { aboutTitle, aboutContent, aboutAllowRawHtml, aboutShowRawHtmlToc, ...optional } = aboutContentSchema.parse(payload);
+      assertPortraitAlt(optional);
       const sanitizedContent =
         aboutContent == null ? null : sanitizeContentByMode(aboutContent, aboutAllowRawHtml);
       const contentFields = {

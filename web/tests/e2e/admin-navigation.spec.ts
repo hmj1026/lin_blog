@@ -68,12 +68,17 @@ test("原有網址都能直接開啟，並標示所屬的選單與頁籤", async
   await expect(page).toHaveURL(/\/admin\/analytics$/);
 });
 
-test("固定頁面可進入關於我與合作邀約", async ({ page }) => {
+test("固定頁面可進入關於我與合作邀約，隱私權說明只能檢視", async ({ page }) => {
   await gotoSettled(page, "/admin/posts");
   await tabs(page, "內容管理").getByRole("link", { name: "固定頁面" }).click();
   const items = page.getByRole("main").getByRole("listitem");
-  await expect(items).toHaveCount(2);
-  for (const item of await items.all()) await expect(item).toContainText(/前台(已|未)啟用/);
+  await expect(items).toHaveCount(3);
+  for (const name of ["關於我", "合作邀約"]) {
+    await expect(items.filter({ hasText: name })).toContainText(/前台(已|未)啟用/);
+  }
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("main").getByRole("link", { name: "隱私權說明（開新分頁）" }).click();
+  await expect((await popup).getByRole("heading", { level: 1, name: "隱私權說明" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "合作邀約" }).click();
   await expect(page).toHaveURL(/\/admin\/collaboration$/);
 });
@@ -168,6 +173,28 @@ test("375px 以鍵盤開啟抽屜選單、換頁並切換頁籤", async ({ page 
   await page.goBack();
   await expect(nav.getByRole("link", { name: "文章" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "文章" })).toBeInViewport({ ratio: 0.99 });
+});
+
+test("375px 捲動後選單按鈕隨頁面捲走，不蓋住編輯頁頂列；回到頂端可開啟，關閉後焦點回到按鈕", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoSettled(page, "/admin/posts/new");
+  const trigger = page.getByRole("button", { name: "開啟導覽選單" });
+  const bar = page.getByTestId("post-form-action-bar");
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  await expect(trigger).not.toBeInViewport();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await trigger.click();
+  const drawer = page.getByRole("dialog", { name: "後台導覽選單" });
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toBeInViewport({ ratio: 1 });
 });
 
 async function createUnread() {

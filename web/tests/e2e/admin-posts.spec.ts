@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { SAME_ORIGIN } from "./helpers/auth";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 test.describe("文章管理列表", () => {
@@ -24,6 +25,39 @@ test.describe("文章管理列表", () => {
     // 至少要有搜尋框（表示頁面正確載入）
     expect(hasSearchInput).toBeTruthy();
   });
+});
+
+test("768 與 1024px 文章列表不捲動即可看到完整標題與固定的動作欄", async ({ page }) => {
+  const key = Date.now();
+  // 長標題：確認換行後仍完整顯示
+  const name = `固定欄寬度檢查：從內容策略到社群經營的完整實作筆記與常見問題整理 ${key}`;
+  const created = await page.request.post("/api/posts", {
+    headers: SAME_ORIGIN,
+    data: {
+      title: name, slug: `sticky-actions-${key}`, excerpt: "摘要", content: "<p>內文</p>",
+      status: "DRAFT", allowRawHtml: false, categoryIds: [], tagIds: [],
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { id } = (await created.json()).data;
+  try {
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoSettled(page, "/admin/posts");
+      const row = page.getByRole("region", { name: "文章列表資料表" }).getByRole("row").filter({ hasText: name });
+      const actions = row.getByRole("cell").last();
+      const title = row.getByRole("link", { name, exact: true });
+      await expect(actions).toHaveCSS("position", "sticky");
+      await expect(row.getByRole("checkbox")).toBeInViewport({ ratio: 1 });
+      await expect(row.getByRole("button", { name: `設為精選「${name}」` })).toBeInViewport({ ratio: 1 });
+      await expect(row.getByRole("link", { name: "編輯" })).toBeInViewport({ ratio: 1 });
+      const boxes = await readBoxes({ title, actions });
+      expect(boxes.title.x + boxes.title.width).toBeLessThanOrEqual(boxes.actions.x + 1);      // 1024px 以上維持原本的兩行截斷
+      if (width < 1024) expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+  } finally {
+    await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+  }
 });
 
 test.describe("新增文章流程", () => {

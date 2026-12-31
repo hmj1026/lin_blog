@@ -10,6 +10,7 @@ const ALLOWED = [
   "app/api/posts/[id]/draft/publish/route.ts",
   "app/api/posts/[id]/draft/route.ts",
   "app/api/posts/[id]/versions/[versionId]/route.ts",
+  "app/api/posts/[id]/withdraw/route.ts",
   "app/api/posts/batch/route.ts",
   "components/admin/post-editor-page.tsx",
   "lib/server-queries.ts",

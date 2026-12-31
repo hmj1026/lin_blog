@@ -153,7 +153,7 @@ export function AdminSidebar({
 
   return (
     <>
-      {/* 手機版 hamburger 觸發按鈕 */}
+      {/* 手機版選單按鈕：停在頁面頂端並隨頁面捲走，不蓋住內容 */}
       <PlainButton
         ref={triggerRef}
         type="button"
@@ -161,7 +161,7 @@ export function AdminSidebar({
         aria-label="開啟導覽選單"
         aria-expanded={open}
         aria-controls="admin-mobile-drawer"
-        className="fixed left-4 top-4 z-30 grid h-11 w-11 place-items-center rounded-lg border border-line bg-surface text-primary shadow-card md:hidden"
+        className="absolute left-4 top-4 z-30 grid h-11 w-11 place-items-center rounded-lg border border-line bg-surface text-primary shadow-card md:hidden"
       >
         <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />

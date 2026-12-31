@@ -108,7 +108,7 @@ describe("首頁草稿編輯", () => {
     server(saved(1), saved(2));
     setup();
     const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
-    const view = { scrollY: 240, scrollTo: vi.fn(), location: { reload: vi.fn() } };
+    const view = { scrollY: 240, scrollTo: vi.fn(), location: { href: frame.src, reload: vi.fn() } };
     Object.defineProperty(frame, "contentWindow", { configurable: true, value: view });
     type("一");
     await waitFor(() => expect(view.location.reload).toHaveBeenCalledTimes(1), AUTOSAVE);
@@ -428,7 +428,7 @@ describe("首頁草稿編輯", () => {
     const user = setup();
     const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
     expect(frame).toHaveAttribute("src", "/admin/preview/homepage?layout=EDITORIAL");
-    const view = { scrollY: 240, scrollTo: vi.fn(), location: { reload: vi.fn() } };
+    const view = { scrollY: 240, scrollTo: vi.fn(), location: { href: frame.src, reload: vi.fn() } };
     Object.defineProperty(frame, "contentWindow", { configurable: true, value: view });
     type("新標題");
     expect(view.location.reload).not.toHaveBeenCalled();

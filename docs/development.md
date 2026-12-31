@@ -82,7 +82,7 @@ Prisma schema 在 `web/prisma/schema.prisma`。
 
 | 腳本 | 用途 |
 |---|---|
-| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值**；EDITOR 預設含分類、標籤與頁面草稿（`pages:draft`），不含發布首頁與關於我 |
+| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值**；EDITOR 預設含分類、標籤與頁面草稿（`pages:draft`），不含發布首頁、關於我與合作邀約 |
 | `create-user.js` | 建立使用者 |
 | `migrate-storage.js` | 把本機媒體搬到 R2／S3／GCS，見 [Storage 指南](storage.md#遷移既有檔案) |
 | `generate-secret.js` | 產生 `NEXTAUTH_SECRET` |

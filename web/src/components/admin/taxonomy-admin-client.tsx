@@ -356,7 +356,7 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
             {columns.map((column) => column === "name"
-              ? <th key="name" className="min-w-[16rem] px-2 py-3">名稱／Slug</th>
+              ? <th key="name" className="min-w-[16rem] px-2 py-3 md:max-lg:min-w-0">名稱／Slug</th>
               : <th key={column.header} className="w-px whitespace-nowrap px-2 py-3">{column.header}</th>)}
             <th className="w-px whitespace-nowrap px-2 py-3">使用量</th>
             <th className="w-[var(--actions-width)] px-2 py-3">動作</th>
@@ -403,15 +403,16 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
 function NameCell({ row, change }: { row: Fields; change: (patch: Partial<Fields>) => void }) {
   const error = slugError(row.slug);
   return (
-    <td className="min-w-[16rem] space-y-2 px-2 py-3">
+    <td className="min-w-[16rem] space-y-2 px-2 py-3 md:max-lg:min-w-0">
       <label className="grid gap-1 text-xs text-base-300">
         名稱
-        <input className="w-full admin-input" aria-label={`${row.name} 名稱`} value={row.name}
+        {/* md 到 lg 之間固定寬度，輸入框才不會伸到固定的動作欄下方 */}
+        <input className="w-full admin-input md:max-lg:w-36" aria-label={`${row.name} 名稱`} value={row.name}
           onChange={(event) => change({ name: event.target.value })} />
       </label>
       <label className="grid gap-1 text-xs text-base-300">
         Slug
-        <input className="w-full admin-input" aria-label={`${row.name} Slug`} value={row.slug}
+        <input className="w-full admin-input md:max-lg:w-36" aria-label={`${row.name} Slug`} value={row.slug}
           onChange={(event) => change({ slug: event.target.value })} />
       </label>
       {error ? <span role="alert" className="text-sm text-danger">{error}</span> : null}

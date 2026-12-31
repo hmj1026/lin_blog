@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Browser } from "@playwright/test";
+import { publishPage, readCollaboration, savePageDraft } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 const SETTINGS = "/api/admin/inquiries/settings";
@@ -130,12 +131,51 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
   }
 });
 
-test("合作邀約未發布時以不可快取的 301 轉到合作聯絡", async ({ page }) => {
-  const collaboration = "/api/site-pages/collaboration";
-  const originalPage = (await (await page.request.get(collaboration)).json()).data;
+test("儲存合作邀約草稿後，公開頁不變，合作聯絡表單照常可送出；發布後公開頁才更新", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const stamp = Date.now();
+  const originalPage = await readCollaboration();
   const originalSettings = (await (await page.request.get("/api/site-settings")).json()).data;
-  const setPublished = async (published: boolean) =>
-    expect((await page.request.put(collaboration, { headers: SAME_ORIGIN, data:{ ...originalPage, published } })).ok()).toBeTruthy();
+  const saveSettings = async (data: object) =>
+    expect((await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data })).ok()).toBeTruthy();
+  const visitor = await anonymousPage(browser);
+
+  try {
+    await saveSettings({ showContact: true, showContactForm: true });
+    await publishPage(page, "collaboration", { ...originalPage, title: `公開 ${stamp}`, published: true });
+    await savePageDraft(page, "collaboration", { ...originalPage, title: `草稿 ${stamp}`, published: true });
+
+    await visitor.page.goto("/collaboration");
+    await expect(visitor.page.getByRole("heading", { level: 1 })).toHaveText(`公開 ${stamp}`);
+    await gotoSettled(page, "/admin/preview/collaboration");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`草稿 ${stamp}`);
+
+    await visitor.page.goto("/contact?type=cooperation");
+    await visitor.page.getByLabel("稱呼").fill(`E2E 草稿 ${stamp}`);
+    await visitor.page.getByLabel("Email").fill(`draft-${stamp}@example.test`);
+    await visitor.page.getByLabel("內容").fill("想談合作");
+    await visitor.page.getByRole("checkbox", { name: /我同意/ }).check();
+    await visitor.page.getByTestId("recaptcha-stub-token-e2e-pass").click();
+    await visitor.page.getByRole("button", { name: "送出" }).click();
+    await expect(visitor.page).toHaveURL(/\/contact\/thanks$/);
+
+    // 發布以編輯頁操作：另一人先存的草稿，管理者開啟後可直接發布
+    await gotoSettled(page, "/admin/collaboration");
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    await expect(page.getByText("已發布", { exact: true })).toBeVisible();
+    await visitor.page.goto("/collaboration");
+    await expect(visitor.page.getByRole("heading", { level: 1 })).toHaveText(`草稿 ${stamp}`);
+  } finally {
+    await visitor.close();
+    await publishPage(page, "collaboration", originalPage);
+    await saveSettings({ showContact: originalSettings.showContact, showContactForm: false });
+  }
+});
+
+test("合作邀約未發布時以不可快取的 301 轉到合作聯絡", async ({ page }) => {
+  const originalPage = await readCollaboration();
+  const originalSettings = (await (await page.request.get("/api/site-settings")).json()).data;
+  const setPublished = (published: boolean) => publishPage(page, "collaboration", { ...originalPage, published });
   const setContact = async (showContact: boolean) =>
     expect((await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data: { showContact } })).ok()).toBeTruthy();
   const open = () => page.request.get("/collaboration", { maxRedirects: 0 });

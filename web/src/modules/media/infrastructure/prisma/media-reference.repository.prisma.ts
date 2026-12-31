@@ -1,8 +1,15 @@
+import type { DraftPage } from "@/modules/page-drafts/client";
 import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { lockMediaReferencesExclusive } from "@/lib/media-reference-lock";
 import type { MediaReference, MediaReferenceRepository } from "../../application/ports";
+
+const SETTING_IMAGES = [
+  ["authorAvatar", "作者頭像"], ["brandLogo", "品牌標誌"], ["heroImage", "站點 Hero 圖片"], ["aboutPortrait", "關於我人物圖片"],
+] as const;
+
+const DRAFT_PAGE_NAMES: Record<DraftPage, string> = { homepage: "首頁", about: "關於我", collaboration: "合作邀約" };
 
 /** Prisma 交易在可序列化隔離下遇到寫入衝突時回傳的錯誤碼。 */
 const SERIALIZATION_FAILURE = "P2034";
@@ -51,8 +58,8 @@ async function collectReferences(
       select: { id: true, title: true, coverImage: true, ogImage: true, content: true, allowRawHtml: true },
     }),
     client.siteSetting.findMany({
-      where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutContent: { contains: uploadId } }] },
-      select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutContent: true },
+      where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutPortrait: src }, { aboutContent: { contains: uploadId } }] },
+      select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutPortrait: true, aboutContent: true },
     }),
     client.siteAppearance.findUnique({ where: { key: "default" }, select: { homeSections: true } }),
     client.sitePage.findMany({
@@ -88,13 +95,10 @@ async function collectReferences(
     }
   }
   for (const setting of settings) {
-    for (const field of ["authorAvatar", "brandLogo"] as const) {
+    for (const [field, label] of SETTING_IMAGES) {
       if (setting[field] === src) {
-        references.push({ resourceType: "site-setting", resourceId: setting.key, field, certainty: "exact", label: field === "authorAvatar" ? "作者頭像" : "品牌標誌" });
+        references.push({ resourceType: "site-setting", resourceId: setting.key, field, certainty: "exact", label });
       }
-    }
-    if (setting.heroImage === src) {
-      references.push({ resourceType: "site-setting", resourceId: setting.key, field: "heroImage", certainty: "exact", label: "站點 Hero 圖片" });
     }
     if (setting.aboutContent?.includes(uploadId)) {
       const exact = setting.aboutContent.includes(src);
@@ -118,12 +122,12 @@ async function collectReferences(
     });
   }
   references.push(...homepageReferences(appearance?.homeSections, src));
-  // 草稿發布後就會公開，引用的媒體同樣要保護；草稿最多兩筆，直接檢查整份內容
+  // 草稿發布後就會公開，引用的媒體同樣要保護；每頁最多一筆，直接檢查整份內容
   for (const draft of drafts) {
     const content = JSON.stringify(draft.content);
     if (!content.includes(uploadId)) continue;
     const exact = content.includes(src);
-    const name = draft.page === "homepage" ? "首頁草稿" : "關於我草稿";
+    const name = `${DRAFT_PAGE_NAMES[draft.page as DraftPage]}草稿`;
     references.push({
       resourceType: "page-draft", resourceId: draft.page, field: "draftContent",
       certainty: exact ? "exact" : "manual-review",

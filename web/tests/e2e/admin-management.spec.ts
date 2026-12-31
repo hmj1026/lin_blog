@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { AUTH_FILE, SAME_ORIGIN } from "./helpers/auth";
 import { focusWhenHydrated, pressWhenHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 let adminContext: BrowserContext;
@@ -343,6 +344,33 @@ test("1280 寬度下長標題與中文網址不會擠出編輯和刪除按鈕", 
     await fixture.close();
   }
 });
+
+for (const [label, path] of [["分類", "/admin/categories"], ["標籤", "/admin/tags"]]) {
+  test(`768px ${label}管理不捲動即可看到完整的名稱與 Slug 輸入框`, async () => {
+    const fixture = await adminContext.newPage();
+    try {
+      await fixture.setViewportSize({ width: 768, height: 900 });
+      await gotoSettled(fixture, path);
+      const region = fixture.getByRole("region", { name: `${label}管理資料表` });
+      const row = region.locator("tbody tr").first();
+      const actions = row.getByRole("cell").last();
+      await expect(actions).toHaveCSS("position", "sticky");
+      const boxes = await readBoxes({
+        region,
+        name: row.getByRole("textbox", { name: / 名稱$/ }),
+        slug: row.getByRole("textbox", { name: / Slug$/ }),
+        actions,
+      });
+      for (const input of [boxes.name, boxes.slug]) {
+        expect(input.x).toBeGreaterThanOrEqual(boxes.region.x);
+        expect(input.x + input.width).toBeLessThanOrEqual(boxes.actions.x + 1);
+      }
+      expect(await region.evaluate((el) => el.scrollLeft)).toBe(0);
+    } finally {
+      await fixture.close();
+    }
+  });
+}
 
 test("未來時間的已發佈文章列為已排程", async () => {
   const fixture = await adminContext.newPage();

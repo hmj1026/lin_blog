@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import * as preview from "@/app/(preview)/admin/preview/[page]/page";
@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: vi.fn() },
   siteAppearanceQueries: { getLayout: vi.fn(), getHomepage: vi.fn() },
+  sitePagesQueries: { getCollaboration: vi.fn(async () => ({ title: " ", content: "<p>公開邀約</p>", allowRawHtml: false, showRawHtmlToc: false })) },
   siteSettingsQueries: { getDefault: vi.fn(async () => ({ aboutTitle: "公開標題", aboutContent: "<p>公開內容</p>" })) },
 }));
 vi.mock("@/components/raw-html-post-frame", () => ({
@@ -123,6 +124,18 @@ describe("草稿預覽頁", () => {
     expect(screen.getByRole("heading", { level: 1, name: "舊草稿" })).toHaveClass("sr-only");
   });
 
+  it.each([
+    ["草稿的摘要與人物圖片", { aboutExcerpt: "草稿摘要", aboutPortrait: "/images/new.png", aboutPortraitAlt: "新照片" }, "草稿摘要", "新照片"],
+    ["舊草稿沒有這些欄位時，目前公開的值", {}, "公開摘要", "公開照片"],
+  ])("關於我預覽顯示%s", async (_name, fields, excerpt, alt) => {
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValueOnce(
+      { aboutExcerpt: "公開摘要", aboutPortrait: "/images/old.png", aboutPortraitAlt: "公開照片" } as never);
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({ aboutTitle: "草稿", aboutContent: "", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false, ...fields }));
+    await show("about");
+    expect(screen.getByText(excerpt)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: alt })).toBeInTheDocument();
+  });
+
   it("原始 HTML 內容的連結在預覽中不導頁", async () => {
     vi.mocked(pageDraftQueries.get).mockResolvedValue(record({ aboutTitle: "草稿", aboutContent: "<p>原始</p>", aboutAllowRawHtml: true, aboutShowRawHtmlToc: false }));
     await show("about");
@@ -141,8 +154,23 @@ describe("草稿預覽頁", () => {
     expect(screen.getByText("社群關閉")).toBeInTheDocument();
   });
 
+  it("合作邀約以自己的內容顯示草稿，沒有草稿時顯示公開內容", async () => {
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({ title: "草稿邀約", content: "<p>草稿段落</p>", allowRawHtml: false, showRawHtmlToc: false, published: false }));
+    await show("collaboration");
+    expect(screen.getByRole("heading", { level: 1, name: "草稿邀約" })).toBeInTheDocument();
+    expect(screen.getByText("草稿段落")).toBeInTheDocument();
+    expect(screen.getByText(/經典 導覽/)).toBeInTheDocument();
+    expect(screen.queryByText(/編輯風 首頁/)).not.toBeInTheDocument();
+
+    cleanup();
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(null);
+    await show("collaboration");
+    expect(screen.getByRole("heading", { level: 1, name: "合作邀約" })).toBeInTheDocument();
+    expect(screen.getByText("公開邀約")).toBeInTheDocument();
+  });
+
   it("不支援的頁面回 404", async () => {
-    await expect(show("collaboration")).rejects.toThrow("not-found");
+    await expect(show("contact")).rejects.toThrow("not-found");
     expect(notFound).toHaveBeenCalled();
   });
 });

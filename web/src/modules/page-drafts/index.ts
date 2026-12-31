@@ -1,4 +1,5 @@
 import { homepageDraftSchema, parsePublishableHomepage, type Homepage } from "@/modules/site-appearance/draft";
+import { parseCollaborationDraft, parsePublishableCollaboration } from "@/modules/site-pages/draft";
 import { parseAboutDraft, parsePublishableAbout } from "@/modules/site-settings/draft";
 import { createPageDraftUseCases } from "./application/use-cases";
 import { pageDraftRepositoryPrisma } from "./infrastructure/prisma/page-draft.repository.prisma";
@@ -14,5 +15,6 @@ export const pageDraftUseCases = createPageDraftUseCases({
       parsePublish: (content) => parsePublishableHomepage(content as Homepage),
     },
     about: { parseDraft: parseAboutDraft, parsePublish: parsePublishableAbout },
+    collaboration: { parseDraft: parseCollaborationDraft, parsePublish: parsePublishableCollaboration },
   },
 });

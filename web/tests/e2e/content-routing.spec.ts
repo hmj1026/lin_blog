@@ -148,3 +148,21 @@ test("後台改分類代稱前顯示新舊網址，確認後舊網址轉址", as
     await data.dispose();
   }
 });
+
+test("合作聯絡與首頁帶查詢參數時，標準網址不含參數", async ({ page }) => {
+  const SETTINGS = "/api/admin/inquiries/settings";
+  const original = (await (await page.request.get("/api/site-settings")).json()).data;
+  const setContact = async (showContact: boolean) =>
+    expect((await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data: { showContact } })).ok()).toBeTruthy();
+  const canonical = page.locator('link[rel="canonical"]');
+  try {
+    await setContact(true);
+    await gotoSettled(page, "/contact?type=project");
+    await expect(canonical).toHaveAttribute("href", "http://localhost:3000/contact");
+
+    await gotoSettled(page, "/?utm_source=newsletter&utm_medium=email");
+    await expect(canonical).toHaveAttribute("href", /^http:\/\/localhost:3000\/?$/);
+  } finally {
+    await setContact(original.showContact);
+  }
+});

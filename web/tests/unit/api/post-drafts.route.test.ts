@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE, GET, PUT } from "@/app/api/posts/[id]/draft/route";
 import { POST as publish } from "@/app/api/posts/[id]/draft/publish/route";
+import { POST as withdrawRoute } from "@/app/api/posts/[id]/withdraw/route";
 import { getSession } from "@/lib/auth";
 import { ApiException, PublicContentChanged } from "@/lib/errors";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -23,8 +24,9 @@ const request = (method: string, body: unknown, source = origin) =>
 const save = (source?: string) => PUT(request("PUT", { content: { title: SECRET }, revision: 0 }, source), params);
 const discard = (source?: string) => DELETE(request("DELETE", { revision: 3 }, source), params);
 const send = (source?: string) => publish(request("POST", { revision: 3 }, source), params);
+const withdraw = (source?: string) => withdrawRoute(request("POST", {}, source), params);
 const read = () => GET(new Request(`${origin}/api/posts/p1/draft`), params);
-const all = async (source?: string) => [await save(source), await discard(source), await send(source)];
+const all = async (source?: string) => [await save(source), await discard(source), await send(source), await withdraw(source)];
 
 describe("文章未發布變更 API", () => {
   beforeEach(() => {
@@ -35,6 +37,9 @@ describe("文章未發布變更 API", () => {
     );
     vi.spyOn(postDraftUseCases, "get").mockResolvedValue({ content: { title: SECRET }, revision: 3, editorName: "小編", updatedAt } as never);
     vi.spyOn(postDraftUseCases, "discard").mockResolvedValue(undefined);
+    vi.spyOn(postDraftUseCases, "withdrawOne").mockResolvedValue([
+      { action: "post.unpublished", summary: { scope: "ARTICLE", fromStatus: "PUBLISHED", toStatus: "DRAFT" } },
+    ]);
     vi.spyOn(postDraftUseCases, "publish").mockResolvedValue({
       publicRevision: 9, scope: "CASE", changedFields: ["slug", "metrics"], skippedCategories: ["舊分類"], skippedTags: [],
       changes: [{ action: "post.slug_changed", summary: { scope: "CASE" } }],
@@ -57,8 +62,9 @@ describe("文章未發布變更 API", () => {
 
   it("跨站請求不可寫入", async () => {
     signIn("posts:write");
-    expect((await all("https://evil.example")).map(({ status }) => status)).toEqual([403, 403, 403]);
+    expect((await all("https://evil.example")).map(({ status }) => status)).toEqual([403, 403, 403, 403]);
     expect(postDraftUseCases.save).not.toHaveBeenCalled();
+    expect(postDraftUseCases.withdrawOne).not.toHaveBeenCalled();
   });
 
   it("儲存只回傳狀態不回傳內容；儲存與捨棄不清除公開快取、不留活動紀錄", async () => {
@@ -86,6 +92,35 @@ describe("文章未發布變更 API", () => {
       [{ action: "post.changes_published", resourceType: "post", resourceId: "p1", summary: { scope: "CASE", changedFields: ["slug", "metrics"] } }],
       [{ action: "post.slug_changed", resourceType: "post", resourceId: "p1", summary: { scope: "CASE" } }],
     ]);
+  });
+
+  it("改回草稿清除公開快取，活動紀錄以這篇為對象而不是批次", async () => {
+    signIn("posts:write");
+    expect((await withdraw()).status).toBe(200);
+    expect(postDraftUseCases.withdrawOne).toHaveBeenCalledWith("p1", "u1");
+    expect(revalidatePublicContent).toHaveBeenCalledExactlyOnceWith("post.unpublished");
+    expect(vi.mocked(recordAuditEventSafely).mock.calls).toEqual([[{
+      action: "post.unpublished", resourceType: "post", resourceId: "p1",
+      summary: { scope: "ARTICLE", fromStatus: "PUBLISHED", toStatus: "DRAFT" },
+    }]]);
+  });
+
+  it("這篇已由其他人改回草稿時視為完成，不清除快取也不留紀錄", async () => {
+    signIn("posts:write");
+    vi.mocked(postDraftUseCases.withdrawOne).mockResolvedValue(null);
+    expect((await withdraw()).status).toBe(200);
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
+    expect(recordAuditEventSafely).not.toHaveBeenCalled();
+  });
+
+  it("改回草稿被拒時回傳原因，不清除快取也不留紀錄", async () => {
+    signIn("posts:write");
+    vi.mocked(postDraftUseCases.withdrawOne).mockRejectedValue(new ApiException("代稱已被使用", 409));
+    const response = await withdraw();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ message: "代稱已被使用" });
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
+    expect(recordAuditEventSafely).not.toHaveBeenCalled();
   });
 
   it("公開內容已更新時以標頭回傳目前的公開版本號", async () => {

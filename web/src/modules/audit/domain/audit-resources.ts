@@ -31,7 +31,7 @@ const RESOURCES = {
   upload: { label: "媒體", permissions: ["uploads:write"], href: "/admin/media", lookup: true },
   "site-settings": { label: "站點設定", permissions: SETTINGS, href: "/admin/settings" },
   "site-appearance": { label: "外觀與首頁", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/appearance" },
-  "site-page": { label: "合作邀約頁面", permissions: SETTINGS, href: "/admin/collaboration" },
+  "site-page": { label: "合作邀約頁面", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/collaboration" },
   "contact-inquiry": { label: "合作聯絡", permissions: ["inquiries:manage"], href: (id) => `/admin/inquiries/${id}`, lookup: true },
   "inquiry-type": { label: "邀約類型", permissions: SETTINGS, href: "/admin/inquiries/types", lookup: true },
   "newsletter-subscription": { label: "訂閱者" },

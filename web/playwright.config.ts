@@ -31,6 +31,7 @@ const AUTHED_SPECS = [
   "admin-subscribers.spec.ts",
   "admin-visual.spec.ts",
   "contact-inquiries.spec.ts",
+  "content-editor.spec.ts",
   "content-routing.spec.ts",
   "media-picker.spec.ts",
   "newsletter-admin.spec.ts",

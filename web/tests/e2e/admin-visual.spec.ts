@@ -82,39 +82,59 @@ for (const [type, list] of [["ARTICLE", "posts"], ["CASE", "cases"]] as const) {
   });
 }
 
-for (const [path, field] of [["/admin/appearance", "主視覺標題"], ["/admin/about", "標題"]] as const) {
-  test(`${path} 在 iPad 橫向並排預覽，較窄時以按鈕切換`, async ({ page }) => {
-    test.setTimeout(90_000);
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await gotoSettled(page, path);
-    const input = page.getByLabel(field, { exact: true });
-    const preview = page.getByRole("region", { name: "預覽", exact: true });
-    const switcher = page.getByRole("group", { name: "編輯或預覽" });
-    if (path === "/admin/appearance") {
-      const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
-      await waitForHydrated(edit);
-      await edit.click();
-    }
-    await expect(input).toBeEnabled();
-    await expect(switcher).toBeHidden();
-    const { left, right } = await readBoxes({ left: input, right: preview });
-    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
-    // 與編輯區同一列，不排在整份表單下方
-    expect(right.y).toBeLessThanOrEqual(left.y);
+test("首頁在 iPad 橫向並排預覽，較窄時以按鈕切換", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await gotoSettled(page, "/admin/appearance");
+  const input = page.getByLabel("主視覺標題", { exact: true });
+  const preview = page.getByRole("region", { name: "預覽", exact: true });
+  const switcher = page.getByRole("group", { name: "編輯或預覽" });
+  const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
+  await waitForHydrated(edit);
+  await edit.click();
+  await expect(input).toBeEnabled();
+  await expect(switcher).toBeHidden();
+  const { left, right } = await readBoxes({ left: input, right: preview });
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+  // 與編輯區同一列，不排在整份表單下方
+  expect(right.y).toBeLessThanOrEqual(left.y);
 
-    for (const width of [390, 768]) {
-      await page.setViewportSize({ width, height: 844 });
-      await expect(preview).toBeHidden();
-      await switcher.getByRole("button", { name: "預覽" }).click();
-      await expect(preview).toBeInViewport();
-      await expect(input).toBeHidden();
-      expect(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
-      await capture(page, `${path.slice(1).replaceAll("/", "-")}-preview-${width}`);
-      await switcher.getByRole("button", { name: "編輯" }).click();
-      await expect(input).toBeVisible();
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(preview).toBeHidden();
+    await switcher.getByRole("button", { name: "預覽" }).click();
+    await expect(preview).toBeInViewport();
+    await expect(input).toBeHidden();
+    expect(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
+    await capture(page, `admin-appearance-preview-${width}`);
+    await switcher.getByRole("button", { name: "編輯" }).click();
+    await expect(input).toBeVisible();
+  }
+});
+
+test("關於我在各種寬度按「預覽」開啟，可切換桌機與手機，畫面不超出", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSettled(page, "/admin/about");
+  const open = page.getByTestId("post-form-action-bar").getByRole("button", { name: "預覽" });
+  await waitForHydrated(open);
+  for (const width of [390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "預覽：關於我" });
+    for (const [device, frameWidth] of [["手機", "390px"], ["桌機", "1280px"]] as const) {
+      await dialog.getByRole("button", { name: device }).click();
+      await expect(dialog.getByTitle("草稿預覽")).toHaveCSS("width", frameWidth);
     }
-  });
-}
+    // 1280px 的頁面縮小到對話框內，不需水平捲動
+    const { frame, box } = await readBoxes({ frame: dialog.getByTitle("草稿預覽"), box: dialog });
+    expect(frame.x + frame.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
+    await capture(page, `admin-about-preview-${width}`);
+    await dialog.getByRole("button", { name: "關閉" }).click();
+    await expect(open).toBeFocused();
+  }
+});
 
 test.describe("使用者偏好深色", () => {
   test.use({ colorScheme: "dark" });

@@ -57,6 +57,11 @@ export function useUnsavedChanges(dirty: boolean) {
     window.location.reload();
   }
 
+  function requestReload(description: string) {
+    if (!dirty) return reloadDiscardingChanges();
+    setPending({ label: "重新載入", description, run: reloadDiscardingChanges });
+  }
+
   function runPending() {
     setPending(null);
     pending?.run();
@@ -70,10 +75,9 @@ export function useUnsavedChanges(dirty: boolean) {
     },
     reloadDiscardingChanges,
     /** 重新載入；有未儲存的輸入時先詢問。 */
-    requestReload() {
-      if (!dirty) return reloadDiscardingChanges();
-      setPending({ label: "重新載入", description: "重新載入會遺失尚未儲存的輸入，請先複製需要保留的內容。", run: reloadDiscardingChanges });
-    },
+    requestReload: () => requestReload("重新載入會遺失尚未儲存的輸入，請先複製需要保留的內容。"),
+    /** 內容已被其他人更新時重新載入，說明會換成對方的版本。 */
+    requestReloadLatest: () => requestReload("會載入對方更新後的版本，你尚未儲存的輸入會遺失，請先複製需要保留的內容。"),
     dialog: (
       <ConfirmationDialog
         open={pending !== null}

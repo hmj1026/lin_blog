@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
 import { POST_NOT_PUBLIC_CODE } from "@/lib/errors";
+import { leaveReloadNotice } from "./reload-notice";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 /** 停止編輯多久後自動儲存。 */
@@ -188,8 +189,10 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
       setActionError(null);
       const result = await request(url, `捨棄${noun}失敗`, "DELETE", JSON.stringify({ revision: saved.revision }));
       // 重新載入即回到目前公開的內容
-      if ("data" in result) unsaved.reloadDiscardingChanges();
-      else if (result.status === 412) setConflict(result.message);
+      if ("data" in result) {
+        leaveReloadNotice(`已捨棄${noun}`);
+        unsaved.reloadDiscardingChanges();
+      } else if (result.status === 412) setConflict(result.message);
       else setActionError(result.message);
     }),
   };

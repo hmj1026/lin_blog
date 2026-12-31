@@ -9,13 +9,13 @@ type ResourcePolicy = {
 
 export function resourcePolicies(draftPermissions: string[]): Record<RevisionResource, ResourcePolicy> {
   const settings = { permission: "settings:manage", affectsPublic: true };
-  // 還原首頁與關於我只會寫入草稿，發布後才影響公開頁。
+  // 還原有草稿流程的頁面只會寫入草稿，發布後才影響公開頁。
   const draft = { permission: draftPermissions, affectsPublic: false };
   return {
     homepage: { ...draft, audit: "site-appearance" },
     "site-settings": { ...settings, audit: "site-settings" },
     about: { ...draft, audit: "site-settings" },
-    collaboration: { ...settings, audit: "site-page" },
+    collaboration: { ...draft, audit: "site-page" },
     category: { permission: "categories:manage", audit: "category", affectsPublic: true },
     tag: { permission: "tags:manage", audit: "tag", affectsPublic: true },
     industry: { ...settings, audit: "industry" },

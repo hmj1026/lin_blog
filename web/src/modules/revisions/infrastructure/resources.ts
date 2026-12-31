@@ -1,7 +1,7 @@
 import { conflict } from "@/lib/errors";
 import { uniqueConflictFields } from "@/lib/prisma-errors";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
-import { PAGE_DRAFT_PERMISSIONS, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
+import { PAGE_DRAFT_PERMISSIONS, isDraftPage, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
 import { DuplicateRoleKey, securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -12,20 +12,14 @@ import type { ResourceAdapter, RevisionDependencies } from "../application/ports
 import type { RevisionResource, Snapshot } from "../domain/revision";
 import { REVISION_FIELD_LABELS } from "../domain/revision-labels";
 
-function draftPage(page: DraftPage): ResourceAdapter["update"] {
-  return (_id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
-    pageDraftUseCases.restore(page, data, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId });
-}
+type PageSource = Pick<ResourceAdapter, "upgrade" | "names"> & { publicContent: () => Promise<object> };
 
-const adapters: Record<RevisionResource, ResourceAdapter> = {
+const pages: Record<DraftPage, PageSource> = {
   homepage: {
-    // 舊草稿沒有頁面開關，與發布流程一樣沿用公開值。
-    current: async () => ({
-      ...publicPageSwitches(await siteSettingsUseCases.getDefault()),
-      ...((await pageDraftUseCases.get("homepage"))?.content ?? await siteAppearanceUseCases.getHomepage()),
+    publicContent: async () => ({
+      ...publicPageSwitches(await siteSettingsUseCases.getDefault()), ...await siteAppearanceUseCases.getHomepage(),
     }),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
-    update: draftPage("homepage"),
     async names(ids, canReadUnpublishedPosts) {
       const [categories, posts] = await Promise.all([
         postsUseCases.listActiveCategories(), postsUseCases.listActiveFeaturedPostMetadata(ids),
@@ -38,20 +32,26 @@ const adapters: Record<RevisionResource, ResourceAdapter> = {
       return names;
     },
   },
+  about: { publicContent: () => siteSettingsUseCases.getOrCreateDefault() },
+  collaboration: { publicContent: () => sitePagesUseCases.getCollaboration() },
+};
+
+/** 與草稿比較，還原也只放進草稿；舊草稿缺少後來新增的欄位，與發布流程一樣沿用公開值。 */
+function draftAdapter(page: DraftPage): ResourceAdapter {
+  const { publicContent, ...rest } = pages[page];
+  return {
+    ...rest,
+    current: async () => ({ ...await publicContent(), ...(await pageDraftUseCases.get(page))?.content }),
+    update: (_id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
+      pageDraftUseCases.restore(page, data, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
+  };
+}
+
+/** 還原時直接更新的項目；型別排除有草稿流程的頁面，避免還原略過草稿。 */
+const directAdapters: Record<Exclude<RevisionResource, DraftPage>, ResourceAdapter> = {
   "site-settings": {
     current: () => siteSettingsUseCases.getOrCreateDefault(),
     update: (_id, data, by) => siteSettingsUseCases.updateDefault(data, by),
-  },
-  about: {
-    // 舊草稿缺少後來新增的欄位，與發布流程一樣沿用公開值。
-    current: async () => ({
-      ...await siteSettingsUseCases.getOrCreateDefault(), ...(await pageDraftUseCases.get("about"))?.content,
-    }),
-    update: draftPage("about"),
-  },
-  collaboration: {
-    current: () => sitePagesUseCases.getCollaboration(),
-    update: (_id, data, by) => sitePagesUseCases.updateCollaboration(data, by),
   },
   category: {
     current: async (id) => (await postsUseCases.listActiveCategories()).find((item) => item.id === id),
@@ -118,7 +118,7 @@ export const revisionResources: Omit<RevisionDependencies, "repository"> = {
     navItems: new Map(Object.entries(NAV_ITEM_PATHS)),
   },
   getResource(resource) {
-    const { current, update, upgrade, names } = adapters[resource];
+    const { current, update, upgrade, names } = isDraftPage(resource) ? draftAdapter(resource) : directAdapters[resource];
     return {
       current: (id) => withConflict(() => current(id)),
       update: (id, payload, context, options) => withConflict(() => update(id, payload, context, options), payload),

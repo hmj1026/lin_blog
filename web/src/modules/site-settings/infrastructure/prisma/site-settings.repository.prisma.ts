@@ -66,6 +66,9 @@ function toRecord(data: {
   aboutSeoTitle: string | null;
   aboutSeoDescription: string | null;
   aboutHideTitle: boolean;
+  aboutExcerpt: string | null;
+  aboutPortrait: string | null;
+  aboutPortraitAlt: string | null;
 }): SiteSettingRecord {
   return {
     showBlogLink: data.showBlogLink,
@@ -125,6 +128,9 @@ function toRecord(data: {
     aboutSeoTitle: data.aboutSeoTitle,
     aboutSeoDescription: data.aboutSeoDescription,
     aboutHideTitle: data.aboutHideTitle,
+    aboutExcerpt: data.aboutExcerpt,
+    aboutPortrait: data.aboutPortrait,
+    aboutPortraitAlt: data.aboutPortraitAlt,
   };
 }
 
@@ -156,10 +162,12 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         params.create.authorAvatar,
         params.create.brandLogo,
         params.create.aboutContent,
+        params.create.aboutPortrait,
         params.update.heroImage,
         params.update.authorAvatar,
         params.update.brandLogo,
         params.update.aboutContent,
+        params.update.aboutPortrait,
       ]);
       return tx.siteSetting.upsert({
       where: { key: params.key },
@@ -222,6 +230,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         aboutSeoTitle: params.create.aboutSeoTitle,
         aboutSeoDescription: params.create.aboutSeoDescription,
         aboutHideTitle: params.create.aboutHideTitle ?? false,
+        aboutExcerpt: params.create.aboutExcerpt,
+        aboutPortrait: params.create.aboutPortrait,
+        aboutPortraitAlt: params.create.aboutPortraitAlt,
       },
       update: {
         showBlogLink: params.update.showBlogLink,
@@ -281,6 +292,9 @@ export const siteSettingsRepositoryPrisma: SiteSettingsRepository = {
         aboutSeoTitle: params.update.aboutSeoTitle,
         aboutSeoDescription: params.update.aboutSeoDescription,
         aboutHideTitle: params.update.aboutHideTitle,
+        aboutExcerpt: params.update.aboutExcerpt,
+        aboutPortrait: params.update.aboutPortrait,
+        aboutPortraitAlt: params.update.aboutPortraitAlt,
       },
       });
     })));

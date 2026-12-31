@@ -2,21 +2,11 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { pageDraftQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { AboutEditorForm } from "@/components/admin/about-editor-form";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
+import { AboutEditor, type AboutContent } from "@/components/admin/content-editor/fixed-page-editor";
 import { PAGE_DRAFT_PERMISSIONS, PAGE_PUBLISH_PERMISSION } from "@/modules/page-drafts/client";
 
 export const dynamic = "force-dynamic";
-
-type AboutDraft = {
-  aboutTitle: string | null;
-  aboutContent: string | null;
-  aboutAllowRawHtml: boolean;
-  aboutShowRawHtmlToc: boolean;
-  aboutSeoTitle: string | null;
-  aboutSeoDescription: string | null;
-  aboutHideTitle: boolean;
-};
 
 export default async function AdminAboutPage() {
   const session = await getSession();
@@ -35,11 +25,11 @@ export default async function AdminAboutPage() {
     siteSettingsQueries.getOrCreateDefault(),
   ]);
   return (
-    <AboutEditorForm
+    <AboutEditor
       canPublish={canPublish}
       publicRevision={publicRevision}
       draft={draft && {
-        content: draft.content as AboutDraft,
+        content: draft.content as AboutContent,
         revision: draft.revision,
         editorName: draft.editorName,
         updatedAt: draft.updatedAt,
@@ -52,6 +42,9 @@ export default async function AdminAboutPage() {
         aboutSeoTitle: settings.aboutSeoTitle,
         aboutSeoDescription: settings.aboutSeoDescription,
         aboutHideTitle: settings.aboutHideTitle,
+        aboutExcerpt: settings.aboutExcerpt,
+        aboutPortrait: settings.aboutPortrait,
+        aboutPortraitAlt: settings.aboutPortraitAlt,
       }}
     />
   );

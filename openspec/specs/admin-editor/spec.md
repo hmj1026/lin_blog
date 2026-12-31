@@ -2,7 +2,9 @@
 
 ## Purpose
 定義後台文章 WYSIWYG 編輯器的需求，包括輸出 HTML 內容、以相對路徑插入圖片，以及伺服器端對編輯內容進行 HTML 消毒的安全機制。
+
 ## Requirements
+
 ### Requirement: Admin WYSIWYG Editor Outputs HTML
 系統 SHALL 在後台提供 WYSIWYG 編輯器，並以 HTML 字串輸出存入 `Post.content`。
 
@@ -142,3 +144,42 @@ The editor SHALL present the search title, search description, and sharing image
 - **WHEN** a field has a custom value
 - **THEN** the preview SHALL use it
 - **AND** the collapsed card SHALL indicate that custom values exist
+
+### Requirement: Shared Content Editor
+文章、案例與固定頁面 SHALL 使用一致的編輯頁：主要區域為標題、摘要與內文，設定區只顯示該類型適用的欄位，並以相同方式顯示狀態、儲存、預覽、發布與衝突。
+
+#### Scenario: 編輯不同類型
+- **WHEN** 管理者依序開啟文章、案例、關於我與合作邀約
+- **THEN** 主要操作位於相同位置並使用相同名稱
+- **AND** 不適用的設定不顯示
+
+#### Scenario: 固定頁面
+- **WHEN** 管理者編輯固定頁面
+- **THEN** 不提供刪除與修改網址
+
+#### Scenario: 隱私權說明
+- **WHEN** 管理者在固定頁面開啟隱私權說明
+- **THEN** 可以檢視公開內容，並說明修改需由工程師處理
+
+#### Scenario: 手機捲動
+- **WHEN** 在手機捲動後台頁面
+- **THEN** 選單按鈕隨頁面捲走，不遮住內容；回到頁面頂端可開啟選單
+
+#### Scenario: 旋轉裝置
+- **WHEN** 在平板或手機編輯時改變方向
+- **THEN** 版面正確重排，已輸入的內容保留
+
+### Requirement: About Summary And Portrait
+關於我 SHALL 可填寫摘要與人物圖片，兩者皆可留空。
+
+#### Scenario: 填寫後發布
+- **WHEN** 管理者填寫摘要與人物圖片並發布
+- **THEN** 前台在內文前顯示，圖片有替代文字
+
+#### Scenario: 圖片沒有替代文字
+- **WHEN** 有人物圖片但替代文字空白
+- **THEN** 可以儲存草稿，但拒絕發布並指出需要補上的欄位
+
+#### Scenario: 留空
+- **WHEN** 兩個欄位都留空
+- **THEN** 前台與升級前相同，沒有空白框
