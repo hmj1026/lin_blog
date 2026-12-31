@@ -93,6 +93,14 @@ it("預覽只捲動指定容器，僅轉交通過檢查的連結", () => {
   expect(current.scrollTo).toHaveBeenCalledWith({ top: 120, behavior: "smooth" });
 });
 
+it.each([["mailto:a@example.org", true], ["tel:+88621234", true], ["ftp://example.org/", false], ["javascript:alert(1)", false]])("內容連結 %s 是否由父頁面開啟：%s", (href, opened) => {
+  const onNavigate = vi.fn();
+  render(<RawHtmlPostFrame html="" tocItems={[]} onNavigate={onNavigate} />);
+  const source = (screen.getByTitle("post-content") as HTMLIFrameElement).contentWindow;
+  fireEvent(window, new MessageEvent("message", { source, data: { type: "raw-html-frame:navigate", href } }));
+  expect(onNavigate.mock.calls).toEqual(opened ? [[href]] : []);
+});
+
 it("停用導頁時忽略內容送來的導頁訊息", () => {
   const onNavigate = vi.fn();
   render(<RawHtmlPostFrame html="" tocItems={[]} onNavigate={onNavigate} navigationDisabled />);

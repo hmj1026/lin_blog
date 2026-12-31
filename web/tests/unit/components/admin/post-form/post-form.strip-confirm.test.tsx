@@ -12,7 +12,7 @@ vi.mock("@/components/admin/post-form/cover-uploader", async () => (await import
 vi.mock("@/components/admin/post-form/preview-modal", async () => (await import("./mocks")).previewModalMock);
 
 const RICH = '<div style="color:red">rich</div>';
-const DIALOG = { name: "以一般模式儲存？" };
+const DIALOG = { name: "移除格式並儲存？" };
 
 function renderRichDraft() {
   return render(
@@ -48,7 +48,8 @@ describe("以一般模式儲存前的確認", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
 
-    await click("仍要儲存");
+    const confirm = within(screen.getByRole("dialog", DIALOG)).getByRole("button", { name: "移除格式並儲存" });
+    await act(async () => { fireEvent.click(confirm); });
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);

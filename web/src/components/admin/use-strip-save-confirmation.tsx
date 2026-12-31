@@ -34,9 +34,9 @@ export function useStripSaveConfirmation() {
   const dialog = (
     <ConfirmationDialog
       open={open}
-      title="以一般模式儲存？"
+      title="移除格式並儲存？"
       description="儲存時會移除不支援的格式（例如 <div>、style 樣式），移除後無法復原。要保留格式，請取消並切換為「原始 HTML」。"
-      confirmLabel="仍要儲存"
+      confirmLabel="移除格式並儲存"
       returnFocus={returnFocus}
       onConfirm={() => answer(true)}
       onCancel={() => answer(false)}

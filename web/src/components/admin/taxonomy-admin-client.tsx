@@ -353,11 +353,11 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
       </div>
 
       {/* md 到 lg 之間動作改為直排，固定欄才不會蓋住左側的輸入框 */}
-      <AdminTable stickyActions className="[--actions-width:15rem] md:max-lg:[--actions-width:8.5rem]" ariaLabel={`${label}管理資料表`}>
+      <AdminTable stickyActions className="scroll-hint [--actions-width:15rem] md:max-lg:[--actions-width:8.5rem]" ariaLabel={`${label}管理資料表`}>
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
             {columns.map((column) => column === "name"
-              ? <th key="name" className="min-w-[16rem] px-2 py-3 md:max-lg:min-w-40">名稱／Slug</th>
+              ? <th key="name" className="min-w-[16rem] px-2 py-3 md:max-lg:min-w-41.5">名稱／Slug</th>
               : <th key={column.header} className="w-px whitespace-nowrap px-2 py-3">{column.header}</th>)}
             <th className="w-px whitespace-nowrap px-2 py-3">使用量</th>
             <th className="w-[var(--actions-width)] px-2 py-3">動作</th>
@@ -405,7 +405,7 @@ function NameCell({ row, change }: { row: Fields; change: (patch: Partial<Fields
   const error = slugError(row.slug);
   return (
     // 寬度設在儲存格：admin.css 讓 label.grid 內的輸入框一律填滿，寫在 input 上的寬度不會生效
-    <td className="min-w-[16rem] space-y-2 px-2 py-3 md:max-lg:min-w-40">
+    <td className="min-w-[16rem] space-y-2 px-2 py-3 md:max-lg:min-w-41.5">
       <label className="grid gap-1 text-xs text-base-300">
         名稱
         <input className="admin-input" aria-label={`${row.name} 名稱`} value={row.name}

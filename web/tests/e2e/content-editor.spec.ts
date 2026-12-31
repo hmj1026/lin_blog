@@ -7,6 +7,7 @@ import { SITE_LAYOUTS } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { waitForHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
 import { discardPageDraft, publishPage, readCollaboration } from "./helpers/page-drafts";
 import { setPageSwitches } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
@@ -152,7 +153,7 @@ test("合作邀約：一般模式會剝除格式時不自動儲存，取消保�
   await expect(page.getByText("尚未儲存", { exact: true })).toBeVisible();
 
   const save = bar(page).getByRole("button", { name: "儲存" });
-  const confirm = page.getByRole("dialog", { name: "以一般模式儲存？" });
+  const confirm = page.getByRole("dialog", { name: "移除格式並儲存？" });
   await save.click();
   await confirm.getByRole("button", { name: "取消" }).click();
   await expect(save).toBeFocused();
@@ -160,9 +161,93 @@ test("合作邀約：一般模式會剝除格式時不自動儲存，取消保�
   expect(writes).toEqual([]);
 
   await save.click();
-  await confirm.getByRole("button", { name: "仍要儲存" }).click();
+  await confirm.getByRole("button", { name: "移除格式並儲存" }).click();
   await expect(page.getByText("草稿已儲存")).toBeVisible(SAVED);
   expect(writes).toHaveLength(1);
+});
+
+test("文章：分隔線與置中在自動儲存、重新整理與發布後都保留", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const slug = `${KEY}-format`;
+  const { id } = await data(await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+    slug, title: PUBLIC_TITLE, excerpt: "摘要", content: "<p>置中的段落</p>", status: "PUBLISHED", allowRawHtml: false, categoryIds: [], tagIds: [],
+  } })) as { id: string };
+  postIds.push(id);
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: "http://localhost:3000" });
+  try {
+    await gotoSettled(page, `/admin/posts/${id}`);
+    const editor = page.locator(".tiptap.ProseMirror");
+    await editor.getByText("置中的段落").click();
+    await page.getByRole("button", { name: "置中", exact: true }).click();
+    await page.getByRole("button", { name: "分隔線", exact: true }).click();
+    await expect(editor.locator("hr")).toHaveCount(1);
+    await expect(page.getByText("變更已儲存")).toBeVisible(SAVED);
+    await expect(page.getByText(/已暫停自動儲存/)).toHaveCount(0);
+
+    await gotoSettled(page, `/admin/posts/${id}`);
+    await expect(editor.getByText("置中的段落")).toHaveCSS("text-align", "center");
+    await expect(editor.locator("hr")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    await expect(page.getByText("已發布", { exact: true })).toBeFocused(SAVED);
+    const publicPage = await visitor.newPage();
+    await gotoSettled(publicPage, `/blog/${slug}`);
+    const content = publicPage.locator(".wysiwyg");
+    await expect(content.getByText("置中的段落")).toHaveCSS("text-align", "center");
+    await expect(content.locator("hr")).toBeVisible();
+    expect(await content.locator("hr").evaluate((hr) => getComputedStyle(hr).borderTopWidth)).toBe("1px");
+  } finally {
+    await visitor.close();
+  }
+});
+
+test("文章：輸入的 Email 與清單起始編號、縮放後的圖片寬度，在儲存與發布後都保留，圖片不提供對齊", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const slug = `${KEY}-typed`;
+  const image = (await sharp({ create: { width: 400, height: 200, channels: 3, background: "#657b69" } }).png().toBuffer()).toString("base64");
+  const { id } = await data(await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+    slug, title: PUBLIC_TITLE, excerpt: "摘要", content: `<p>開頭</p><img src="data:image/png;base64,${image}" alt="圖" width="300" />`,
+    status: "PUBLISHED", allowRawHtml: false, categoryIds: [], tagIds: [],
+  } })) as { id: string };
+  postIds.push(id);
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: "http://localhost:3000" });
+  try {
+    await gotoSettled(page, `/admin/posts/${id}`);
+    const editor = page.locator(".tiptap.ProseMirror");
+    await editor.getByRole("img", { name: "圖" }).click();
+    // 套件仍會產生對齊控制，只是隱藏；數量為 0 代表套件改版，須重新確認
+    const alignment = editor.locator("[data-resize-image-ui='position-controller']");
+    await expect(alignment).toHaveCount(1);
+    await expect(alignment).toBeHidden();
+    const { handle } = await readBoxes({ handle: editor.locator("[data-resize-image-ui='resize-handle']").nth(3) });
+    const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 100, y, { steps: 5 });
+    await page.mouse.up();
+    // 套件以不含外框的寬度起算，與拖曳距離差幾 px
+    await expect(editor.getByRole("img", { name: "圖" })).toHaveAttribute("width", /^(?:19\d|200)$/);
+    const resized = (await editor.getByRole("img", { name: "圖" }).getAttribute("width"))!;
+
+    // 段落很短，點在後半即為行尾
+    await editor.getByText("開頭").click({ position: { x: 200, y: 10 } });
+    await editor.pressSequentially("\n寫信到 me@example.com \n3. 第三項");
+    await expect(page.getByText("變更已儲存")).toBeVisible(SAVED);
+    await expect(page.getByText(/已暫停自動儲存/)).toHaveCount(0);
+
+    await gotoSettled(page, `/admin/posts/${id}`);
+    await expect(editor.getByRole("img", { name: "圖" })).toHaveAttribute("width", resized);
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    await expect(page.getByText("已發布", { exact: true })).toBeFocused(SAVED);
+    const publicPage = await visitor.newPage();
+    await gotoSettled(publicPage, `/blog/${slug}`);
+    const content = publicPage.locator(".wysiwyg");
+    await expect(content.getByRole("link", { name: "me@example.com" })).toHaveAttribute("href", "mailto:me@example.com");
+    await expect(content.locator("ol", { hasText: "第三項" })).toHaveAttribute("start", "3");
+    await expect(content.locator("img[alt='圖']")).toHaveAttribute("width", resized);
+  } finally {
+    await visitor.close();
+  }
 });
 
 test("預覽首次載入的內容早於儲存產生時，載入後更新為剛儲存的內容", async ({ page }) => {

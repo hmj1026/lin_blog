@@ -60,8 +60,8 @@ export function RawHtmlPostFrame({
           behavior: getScrollBehavior(),
         });
       } else if (data && data.type === NAVIGATE_MESSAGE && typeof data.href === "string") {
-        // 連結來自已消毒內容（限 http/https/mailto）；父頁面於此代為導覽（sandbox 內被擋）。
-        if (!navigationDisabled && /^(https?:|mailto:)/i.test(data.href)) {
+        // 連結來自已消毒內容（限 http/https/mailto/tel）；父頁面於此代為導覽（sandbox 內被擋）。
+        if (!navigationDisabled && /^(https?|mailto|tel):/i.test(data.href)) {
           if (onNavigate) onNavigate(data.href);
           else window.location.href = data.href;
         }

@@ -69,6 +69,16 @@ describe("關於我摘要與人物圖片（資料庫）", () => {
     expect(await current()).toMatchObject({ aboutContent: "<p>舊草稿</p>", ...intro });
   });
 
+  it.each([false, true])("清理規則更新前存下、含連結的草稿仍可發布（原始 HTML：%s）", async (aboutAllowRawHtml) => {
+    const aboutContent = '<p><a target="_blank" rel="noopener noreferrer" href="https://example.com/a">連結</a></p>';
+    const content = { ...base, aboutContent, aboutAllowRawHtml };
+    await siteSettingsUseCases.updateAboutContent(base);
+    await prisma.pageDraft.create({ data: { page: "about", baseRevision: await pageDraftUseCases.publicRevision("about"), content } });
+
+    await publish();
+    expect(await current()).toMatchObject({ aboutContent, aboutAllowRawHtml });
+  });
+
   it("還原沒有這三個欄位的舊紀錄後再編輯並發布，公開的摘要與圖片不遺失", async () => {
     await siteSettingsUseCases.updateAboutContent({ ...base, ...intro });
     const { id } = await prisma.contentRevision.create({

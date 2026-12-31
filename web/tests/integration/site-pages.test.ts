@@ -52,6 +52,13 @@ describe("合作邀約（資料庫）", () => {
     expect(await draft()).toMatchObject({ content });
   });
 
+  it("清理規則更新前存下、含連結的草稿仍可發布", async () => {
+    const content = { ...page, content: '<p><a target="_blank" rel="noopener noreferrer" href="https://example.com/a">連結</a></p>' };
+    const { revision } = await prisma.pageDraft.create({ data: { page: PAGE, baseRevision: 0, content } });
+    await publish(revision);
+    expect(await current()).toMatchObject({ content: content.content });
+  });
+
   it("兩個同時的發布只有一個成功，只留下一筆版本", async () => {
     const { revision } = await save(page);
     let attempts: Promise<PromiseSettledResult<unknown>[]> | undefined;

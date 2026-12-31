@@ -181,12 +181,13 @@ SHALL NOT 加入限制作者內容的 max-width 或左右 padding。iframe 內�
 ### Requirement: Guard Against Silent Rich HTML Loss In Normal Mode
 
 當管理員以「原始 HTML 模式」關閉（OFF，預設）的狀態儲存文章時，後台編輯器 SHALL 偵測內容是否含有
-區塊級標籤（例如 `<div>`、`<section>`、`<table>`）、inline `style=` 屬性，或 `<style>` 區塊；若偵測
+嚴格 allowlist 以外的標籤（例如 `<div>`、`<section>`、`<table>`、`<style>`）、allowlist 以外的屬性或屬性值（例如 `id`、`class`、允許的對齊以外的 `style=`、`ftp:` 連結）；若偵測
 到，系統 SHALL 於儲存前向作者提出警告（明確說明此丟失為不可逆），並提供一鍵切換為「原始 HTML 模式」
 的操作。作者 MAY 仍選擇以一般模式儲存，但嚴格消毒器對結構與樣式的剝除 SHALL NOT 再靜默發生（必須經過
 作者確認）。偵測邏輯 SHALL 由純函式工具（`detectStrippedRichHtml`）提供，作為單一真實來源。純
-WYSIWYG 內容（僅 `p`/`h2`/`h3`/`ul`/`strong` 等既有允許標籤、無 inline `style`／`<style>`）SHALL NOT
-觸發任何警告。
+WYSIWYG 內容（僅 `p`/`h2`/`h3`/`ul`/`strong`/`hr` 等允許標籤，inline `style` 只有段落與標題的靠左、置中、靠右）
+SHALL NOT 觸發任何警告。編輯器工具列每個按鈕產生的內容 SHALL 在儲存後保留；編輯器能產生的其他格式
+SHALL 保留或觸發警告，不得沒有提示就移除。連結的 `rel` 由系統統一設定，不在此限。圖片不提供對齊控制。
 
 #### Scenario: Rich HTML in normal mode surfaces a warning affordance
 
@@ -204,8 +205,8 @@ WYSIWYG 內容（僅 `p`/`h2`/`h3`/`ul`/`strong` 等既有允許標籤、無 inl
 
 #### Scenario: Plain WYSIWYG content saves without warning
 
-- **GIVEN** 管理員在「原始 HTML 模式」為 OFF，內容僅含 `p`/`h2`/`h3`/`ul`/`strong` 等既有允許標籤，
-  且不含 inline `style`／`<style>`／區塊級包裹層
+- **GIVEN** 管理員在「原始 HTML 模式」為 OFF，內容僅含 `p`/`h2`/`h3`/`ul`/`strong`/`hr` 等允許標籤，
+  且除段落與標題的對齊外不含 inline `style`／`<style>`／區塊級包裹層
 - **WHEN** 管理員送出表單儲存
 - **THEN** 系統不顯示警告、不要求額外確認，直接儲存
 
@@ -277,9 +278,9 @@ WYSIWYG 內容（僅 `p`/`h2`/`h3`/`ul`/`strong` 等既有允許標籤、無 inl
 - **THEN** 頁面依 `strategy === "inline"` 渲染，內容經嚴格 allowlist 消毒
 
 ### Requirement: Desynced Flag Renders Safely
-當已儲存內容與目前模式旗標不一致（內容曾以 raw 模式的寬鬆 allowlist 消毒，旗標其後為 false 且內容未重存）時，系統 SHALL 於渲染前以嚴格 allowlist sanitizer 重消毒，確保 inline 渲染不含 `<style>`、`style=` 屬性與事件屬性。
+當已儲存內容與目前模式旗標不一致（內容曾以 raw 模式的寬鬆 allowlist 消毒，旗標其後為 false 且內容未重存）時，系統 SHALL 於渲染前以嚴格 allowlist sanitizer 重消毒，確保 inline 渲染不含 `<style>`、事件屬性，以及段落與標題對齊以外的 `style=` 屬性。
 
 #### Scenario: Raw-sanitized content with flag off is strictly cleaned at render
 - **WHEN** 資料庫中的文章 content 含 raw 模式放行的 `style=` 屬性與 `<style>` 區塊，且 `allowRawHtml=false`
-- **THEN** 頁面 inline 輸出不含 `style=` 屬性與 `<style>` 區塊，僅保留嚴格 allowlist 內的標籤與屬性
+- **THEN** 頁面 inline 輸出不含 `<style>` 區塊與段落、標題對齊以外的 `style=` 屬性，僅保留嚴格 allowlist 內的標籤與屬性
 
