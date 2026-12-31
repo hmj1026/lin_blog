@@ -1,14 +1,12 @@
 import { SiteLayout as LegacyLayout, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
-import { badRequest } from "@/lib/errors";
-import { isReadablePost } from "@/modules/posts";
 import { changedFields, toSnapshot } from "@/modules/revisions/fields";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
 import { DEFAULT_SITE_SETTING_KEY } from "@/modules/site-settings/client";
-import { isEligibleFeaturedCase } from "../../domain/featured-case";
 import { DEFAULT_HOMEPAGE, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, type Homepage } from "../../domain/homepage";
 import type { SiteAppearanceRepository } from "../../application/ports";
+import { assertNewFeaturedCase } from "./assert-new-featured-case";
 
 const KEY = "default";
 
@@ -40,20 +38,6 @@ function featuredCaseId(sections: unknown): string {
   return typeof id === "string" ? id : "";
 }
 
-/**
- * 改選精選案例時只接受已公開的案例。沿用原本的選擇不檢查：
- * 案例之後下架時，首頁其他內容仍可儲存，前台則隱藏整區。
- */
-async function assertNewFeaturedCase(tx: Prisma.TransactionClient, sections: Homepage["sections"], previous: unknown) {
-  const caseId = featuredCaseId(sections);
-  if (!caseId || caseId === featuredCaseId(previous)) return;
-  const found = await tx.post.findFirst({
-    where: { id: caseId, deletedAt: null },
-    select: { type: true, title: true, status: true, publishedAt: true, deletedAt: true },
-  });
-  if (!found || !isEligibleFeaturedCase(found, isReadablePost)) throw badRequest("精選案例須是已公開的案例，請重新選擇");
-}
-
 const SWITCH_SELECT = {
   showBlogLink: true, showAbout: true, showCases: true, showSearchEntry: true, showFooterSocial: true, showFooterNewsletter: true,
 } as const satisfies Record<(typeof PAGE_SWITCH_KEYS)[number], true>;
@@ -77,7 +61,7 @@ export async function writeHomepage(tx: Prisma.TransactionClient, homepage: Home
     await assertReferencedMediaUsable(tx, sections.flatMap((section) => [
       section.image, ...section.coverOverrides.map((cover) => cover.image),
     ]));
-    await assertNewFeaturedCase(tx, sections, (before as { sections?: unknown } | undefined)?.sections);
+    await assertNewFeaturedCase(tx, featuredCaseId(sections), featuredCaseId((before as { sections?: unknown } | undefined)?.sections));
     const data = { homeSections: sections, navItems };
     await tx.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, ...data }, update: data });
     const switches = pickPageSwitches(homepage);

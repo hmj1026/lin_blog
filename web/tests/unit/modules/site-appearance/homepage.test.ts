@@ -46,7 +46,7 @@ describe("首頁設定", () => {
       expect(sections.map(({ key }) => key)).toEqual(["hero", "life", "about", "cases", "latest", "featured", "topics"]);
       expect(sections.filter(({ key }) => key !== "topics" && key !== "hero")).toEqual(custom.filter(({ key }) => key !== "topics" && key !== "hero"));
       expect(sections.at(-1)).toEqual(defaultSection("topics"));
-      expect(navItems.map(({ key }) => key)).toEqual(["collaboration", "contact", "about", "cases", "blog"]);
+      expect(navItems.map(({ key }) => key)).toEqual(["collaboration", "contact", "about", "cases", "services", "blog"]);
       expect(navItems[0].label).toBe("選單 collaboration");
       expect(onInvalid).not.toHaveBeenCalled();
     });
@@ -190,10 +190,20 @@ describe("首頁設定", () => {
     expect(DEFAULT_HOMEPAGE.navItems.find((item) => item.key === "collaboration")?.enabled).toBe(false);
   });
 
+  it("加入服務項目前儲存的首頁草稿，預覽與發布時補上關閉的服務項目，其他導覽不變", () => {
+    const navItems = DEFAULT_HOMEPAGE.navItems.filter(({ key }) => key !== "services").reverse();
+    const draft = { ...DEFAULT_HOMEPAGE, navItems };
+    for (const result of [parsePublishableHomepage(draft), toRenderableHomepage(draft)]) {
+      expect(result.navItems.find(({ key }) => key === "services")).toEqual({ key: "services", label: "服務項目", enabled: false });
+      expect(result.navItems.filter(({ key }) => key !== "services")).toEqual(navItems);
+    }
+  });
+
   it("已儲存的導覽名稱與順序保持不變", async () => {
     const navItems = [
       { key: "contact", label: "聯絡我", enabled: true }, { key: "collaboration", label: "合作邀約", enabled: true },
       { key: "cases", label: "案例", enabled: false }, { key: "about", label: "關於", enabled: true }, { key: "blog", label: "文章", enabled: true },
+      { key: "services", label: "我的服務", enabled: true },
     ];
     const { useCases } = setup({ sections: DEFAULT_HOMEPAGE.sections, navItems });
     expect((await useCases.getHomepage()).navItems).toEqual(navItems);

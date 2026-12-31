@@ -22,6 +22,7 @@ export const REVISION_FIELD_LABELS: Record<RevisionField, string> = {
   aboutExcerpt: "摘要", aboutPortrait: "人物圖片", aboutPortraitAlt: "人物圖片替代文字",
   title: "標題", content: "內容", allowRawHtml: "原始 HTML 模式", showRawHtmlToc: "顯示系統目錄",
   seoTitle: "SEO 標題", seoDescription: "SEO 說明", published: "前台啟用此頁",
+  intro: "說明", concerns: "你的困擾", services: "服務", caseId: "案例", steps: "合作流程", ogImage: "分享圖片",
   slug: "網址代稱", name: "名稱", enabled: "啟用", showInNav: "顯示於導覽", navOrder: "排序", purpose: "用途",
   key: "識別鍵", permissionKeys: "權限", email: "Email", roleId: "角色",
 };
@@ -55,15 +56,17 @@ export type RevisionChange = { label: string; revision: string; current: string 
 export const isBlankChange = ({ revision, current }: RevisionChange) => revision === EMPTY && current === EMPTY;
 export type KeyedItem = { key: string } & Record<string, unknown>;
 
-/** 首頁區塊與導覽逐項比較，只列出不同的欄位；順序不同時另外列出。`names` 是區塊名稱，`references` 是指定分類與文章的名稱。 */
-export function describeKeyedItems(label: string, revision: KeyedItem[], current: KeyedItem[], names: Names, references: Names): RevisionChange[] {
+/** 逐項比較首頁區塊、導覽或服務，只列出不同的欄位；順序不同時另外列出。`names` 是項目名稱，`references` 是指定分類與文章的名稱。 */
+export function describeKeyedItems(
+  label: string, revision: KeyedItem[], current: KeyedItem[], names: Names, references: Names, labels = NESTED_LABELS,
+): RevisionChange[] {
   const nameOf = (key: string) => names.get(key) ?? key;
   const changes: RevisionChange[] = [];
   const order = (items: KeyedItem[]) => items.map(({ key }) => nameOf(key)).join("、");
   if (order(revision) !== order(current)) changes.push({ label: `${label}順序`, revision: order(revision), current: order(current) });
   for (const item of revision) {
     const now = current.find(({ key }) => key === item.key);
-    for (const [field, fieldLabel] of Object.entries(NESTED_LABELS)) {
+    for (const [field, fieldLabel] of Object.entries(labels)) {
       if (!(field in item) || isDeepStrictEqual(item[field], now?.[field])) continue;
       changes.push({
         label: `${nameOf(item.key)}：${fieldLabel}`,
@@ -72,4 +75,31 @@ export function describeKeyedItems(label: string, revision: KeyedItem[], current
     }
   }
   return changes;
+}
+
+const SERVICE_LABELS: Record<string, string> = { enabled: "上架", name: "名稱", summary: "一句說明", items: "服務內容" };
+type ServicesContent = {
+  services?: Array<{ id: string; name: string } & Record<string, unknown>>;
+  concerns?: Array<{ text: string; serviceId: string }>;
+  steps?: Array<{ title: string; description: string }>;
+};
+
+/** 服務項目頁的清單欄位；其他欄位回傳 null，由一般方式比較。 */
+export function describeServicesField(field: string, revision: ServicesContent, current: ServicesContent): RevisionChange[] | null {
+  const namesOf = ({ services = [] }: ServicesContent) => services.map(({ id, name }) => [id, name || "未命名的服務"] as const);
+  if (field === "services") {
+    const keyed = ({ services = [] }: ServicesContent): KeyedItem[] => services.map((service) => ({ ...service, key: service.id }));
+    const names = new Map([...namesOf(revision), ...namesOf(current)]);
+    return describeKeyedItems("服務", keyed(revision), keyed(current), names, new Map(), SERVICE_LABELS);
+  }
+  if (field !== "concerns" && field !== "steps") return null;
+  const lines = (content: ServicesContent) => {
+    const names = new Map(namesOf(content));
+    return field === "steps"
+      ? content.steps?.map(({ title, description }) => (description ? `${title}（${description}）` : title))
+      : content.concerns?.map(({ text, serviceId }) => `${text}（${names.get(serviceId) ?? "未選擇服務"}）`);
+  };
+  return [{
+    label: REVISION_FIELD_LABELS[field], revision: formatRevisionValue(field, lines(revision)), current: formatRevisionValue(field, lines(current)),
+  }];
 }

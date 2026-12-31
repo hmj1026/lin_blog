@@ -48,7 +48,7 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
   newsletterClosed?: boolean;
 }) {
   const [sections, setSections] = useState(() => fillAddedFields(draft?.content ?? initial).sections);
-  const [navItems, setNavItems] = useState((draft?.content ?? initial).navItems);
+  const [navItems, setNavItems] = useState(() => fillAddedFields(draft?.content ?? initial).navItems);
   const [switches, setSwitches] = useState(() => publicPageSwitches(draft?.content ?? initial));
   const router = useRouter();
   const [openKey, setOpenKey] = useState<HomeSectionKey | null>(null);

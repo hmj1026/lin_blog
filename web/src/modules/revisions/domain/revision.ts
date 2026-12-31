@@ -26,6 +26,7 @@ export const REVISION_FIELDS = {
     "aboutSeoTitle", "aboutSeoDescription", "aboutHideTitle", "aboutExcerpt", "aboutPortrait", "aboutPortraitAlt",
   ],
   collaboration: ["title", "content", "allowRawHtml", "showRawHtmlToc", "seoTitle", "seoDescription", "published"],
+  services: ["title", "intro", "concerns", "services", "caseId", "steps", "seoTitle", "seoDescription", "ogImage", "published"],
   category: ["slug", "name", "showInNav", "navOrder", "purpose"],
   tag: ["slug", "name"],
   industry: ["slug", "name", "enabled"],

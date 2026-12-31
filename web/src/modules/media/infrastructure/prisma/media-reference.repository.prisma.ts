@@ -9,7 +9,7 @@ const SETTING_IMAGES = [
   ["authorAvatar", "作者頭像"], ["brandLogo", "品牌標誌"], ["heroImage", "站點 Hero 圖片"], ["aboutPortrait", "關於我人物圖片"],
 ] as const;
 
-const DRAFT_PAGE_NAMES: Record<DraftPage, string> = { homepage: "首頁", about: "關於我", collaboration: "合作邀約" };
+const PAGE_NAMES: Record<DraftPage, string> = { homepage: "首頁", about: "關於我", collaboration: "合作邀約", services: "服務項目" };
 
 /** Prisma 交易在可序列化隔離下遇到寫入衝突時回傳的錯誤碼。 */
 const SERIALIZATION_FAILURE = "P2034";
@@ -63,8 +63,8 @@ async function collectReferences(
     }),
     client.siteAppearance.findUnique({ where: { key: "default" }, select: { homeSections: true } }),
     client.sitePage.findMany({
-      where: { content: { contains: uploadId } },
-      select: { key: true, content: true },
+      where: { OR: [{ ogImage: src }, { content: { contains: uploadId } }] },
+      select: { key: true, content: true, ogImage: true },
     }),
     client.pageDraft.findMany({ select: { page: true, content: true } }),
     client.postDraft.findMany({
@@ -112,13 +112,18 @@ async function collectReferences(
     }
   }
   for (const page of pages) {
-    const exact = page.content?.includes(src);
+    const name = PAGE_NAMES[page.key as DraftPage];
+    if (page.ogImage === src) {
+      references.push({ resourceType: "site-page", resourceId: page.key, field: "ogImage", certainty: "exact", label: `${name}分享圖片` });
+    }
+    if (!page.content?.includes(uploadId)) continue;
+    const exact = page.content.includes(src);
     references.push({
       resourceType: "site-page",
       resourceId: page.key,
       field: "content",
       certainty: exact ? "exact" : "manual-review",
-      label: exact ? "合作邀約內容" : "合作邀約內容可能引用（需人工檢查）",
+      label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
     });
   }
   references.push(...homepageReferences(appearance?.homeSections, src));
@@ -127,7 +132,7 @@ async function collectReferences(
     const content = JSON.stringify(draft.content);
     if (!content.includes(uploadId)) continue;
     const exact = content.includes(src);
-    const name = `${DRAFT_PAGE_NAMES[draft.page as DraftPage]}草稿`;
+    const name = `${PAGE_NAMES[draft.page as DraftPage]}草稿`;
     references.push({
       resourceType: "page-draft", resourceId: draft.page, field: "draftContent",
       certainty: exact ? "exact" : "manual-review",
