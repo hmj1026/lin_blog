@@ -200,7 +200,7 @@ describe("MediaLibraryClient", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { message: "檔案已刪除" } }) });
     renderLibrary();
 
-    await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "刪除 image1.jpg" }));
     await userEvent.click(await screen.findByRole("button", { name: "確認刪除" }));
 
     await waitFor(() => expect(screen.queryByText("image1.jpg")).not.toBeInTheDocument());
@@ -212,7 +212,7 @@ describe("MediaLibraryClient", () => {
       .mockResolvedValueOnce({ ok: false, json: async () => ({ success: false, message: "檔案仍被其他流程引用" }) });
     renderLibrary();
 
-    await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "刪除 image1.jpg" }));
     await userEvent.click(await screen.findByRole("button", { name: "確認刪除" }));
 
     expect(await screen.findByText("檔案仍被其他流程引用")).toBeInTheDocument();
@@ -225,7 +225,7 @@ describe("MediaLibraryClient", () => {
       .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { message: "檔案已刪除" } }) });
     renderLibrary();
 
-    await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "刪除 image1.jpg" }));
 
     // 全為低確定性候選 → 不硬阻擋，放行進確認對話框；
     expect(await screen.findByRole("button", { name: "確認刪除" })).toBeInTheDocument();
@@ -238,7 +238,7 @@ describe("MediaLibraryClient", () => {
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { upload: uploads[0], references: [{ label: "作用中封面", certainty: "exact" }] } }) });
     renderLibrary();
 
-    await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+    await userEvent.click(screen.getByRole("button", { name: "刪除 image1.jpg" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("無法刪除");
     expect(screen.queryByRole("button", { name: "確認刪除" })).not.toBeInTheDocument();
@@ -249,14 +249,24 @@ it.each([["collaboration", "合作邀約"], ["services", "服務項目"]])("固�
   const references = [{ resourceType: "site-page", resourceId, label: `${name}內容`, certainty: "exact" }];
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { references } }) });
   renderLibrary();
-  await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+  await userEvent.click(screen.getByRole("button", { name: "刪除 image1.jpg" }));
   expect(await screen.findByRole("link", { name: `編輯${name}` })).toHaveAttribute("href", `/admin/${resourceId}`);
+});
+
+it.each(["site-appearance", "page-draft"])("版面圖片擋下刪除時（%s），連結開到版面圖片頁籤", async (resourceType) => {
+  const resourceId = resourceType === "page-draft" ? "homepage" : "default";
+  const references = [{ resourceType, resourceId, field: "placements", label: "版面圖片：生活靈感區塊", certainty: "exact" }];
+  fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { references } }) });
+  renderLibrary();
+  await userEvent.click(screen.getByRole("button", { name: "刪除 image1.jpg" }));
+  expect(await screen.findByRole("link", { name: "編輯版面圖片" })).toHaveAttribute("href", "/admin/appearance?tab=images");
+  expect(screen.queryByRole("link", { name: "編輯首頁區塊" })).toBeNull();
 });
 
 it("人工檢查合作邀約引用時也能開啟編輯頁", async () => {
   const references = [{ resourceType: "site-page", resourceId: "collaboration", label: "可能引用", certainty: "manual-review" }];
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { references } }) });
   renderLibrary();
-  await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
+  await userEvent.click(screen.getByRole("button", { name: "刪除 image1.jpg" }));
   expect(await screen.findByRole("link", { name: "編輯合作邀約" })).toHaveAttribute("href", "/admin/collaboration");
 });

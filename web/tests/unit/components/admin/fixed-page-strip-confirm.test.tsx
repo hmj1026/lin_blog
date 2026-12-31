@@ -120,11 +120,13 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     send.mockClear();
 
     await click("以我的內容取代");
+    await click("確認取代");
     await answer("取消");
     expect(send).not.toHaveBeenCalled();
     expect(screen.getByLabelText("內文")).toHaveValue(RICH);
 
     await click("以我的內容取代");
+    await click("確認取代");
     await answer("移除格式並儲存");
     expect(await screen.findByText("草稿已儲存")).toBeVisible();
     expect(sent("PUT")).toHaveLength(1);

@@ -162,8 +162,12 @@ export function blankMissingLayoutKeys<T extends object>(version: T, current: ob
   return result as T;
 }
 
+/** 兩邊內容不同的鍵；稽核紀錄用來指出改了哪些位置。 */
+export const changedKeys = (a: object = {}, b: object = {}) => [...new Set([...Object.keys(a), ...Object.keys(b)])]
+  .filter((key) => !isSame(a[key as keyof typeof a], b[key as keyof typeof b]));
+
 /** 不受鍵的順序影響的比較；資料庫回傳的 JSON 不保留順序。 */
-function isSame(a: unknown, b: unknown): boolean {
+export function isSame(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
   const [left, right] = [a, b] as Record<string, unknown>[];

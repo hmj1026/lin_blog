@@ -11,6 +11,9 @@ export function layoutLabel(layout: string) {
   return isArranged(layout) ? ARRANGEMENT_DECLARATIONS[layout].label : layout;
 }
 
+/** 可選用且會顯示版面圖片的版型名稱：有宣告編排，也已註冊畫面。 */
+export const supportedLayoutNames = () => Object.keys(ARRANGEMENT_DECLARATIONS).filter(isSiteLayout).map(layoutLabel);
+
 /** 版型頁籤：改選只寫入草稿。整站預覽用公開內容，只給可發布的人。 */
 export function LayoutFields({ selected, published, arrangement, canPreviewSite, onSelect, onPalette }: {
   selected: string;

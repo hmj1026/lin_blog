@@ -18,8 +18,10 @@ type LayoutOption = { key: string; label: string };
  * 嵌入草稿預覽頁。version 改變時重新載入：瀏覽器在新內容到達前保留目前畫面，載入後回到原捲動位置。
  * 首次載入或切換版型完成前呼叫 reload() 無效，會停在儲存前的內容，因此等載入完成再更新。
  */
-export function DraftPreview({ page, version, stale = false, layouts = [], viewLayout, views = false, onSelect, ref }: {
+export function DraftPreview({ page, version, stale = false, layouts = [], viewLayout, views = false, homeNote, onSelect, ref }: {
   page: DraftPage;
+  /** 首頁預覽的版型不是公開版型時的原因。 */
+  homeNote?: string;
   version: number;
   /** 畫面上有尚未存進草稿的內容；「看位置」等儲存並重新載入後才送出。 */
   stale?: boolean;
@@ -147,8 +149,19 @@ export function DraftPreview({ page, version, stale = false, layouts = [], viewL
 
   return (
     <section aria-label="預覽" className="min-w-0 space-y-3 admin-card p-4">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* 寬度按鈕固定與標題同一行，下拉選單放不下時自行換行 */}
+      <div className="flex items-center gap-2">
         <h2 className="mr-auto text-lg font-semibold text-primary">預覽</h2>
+        <div className="flex shrink-0 gap-2 whitespace-nowrap">
+          {(Object.keys(DEVICES) as Array<keyof typeof DEVICES>).map((key) => (
+            <Button key={key} type="button" size="sm" variant={key === device ? "primary" : "secondary"} aria-pressed={key === device}
+              onClick={() => setDevice(key)}>
+              {DEVICES[key].label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         {options.length > 1 && (
           <label className="text-sm">版型
             <select className="ml-2 admin-input" value={layout} onChange={(event) => setPicked(event.target.value)}>
@@ -163,13 +176,8 @@ export function DraftPreview({ page, version, stale = false, layouts = [], viewL
             </select>
           </label>
         )}
-        {(Object.keys(DEVICES) as Array<keyof typeof DEVICES>).map((key) => (
-          <Button key={key} type="button" size="sm" variant={key === device ? "primary" : "secondary"} aria-pressed={key === device}
-            onClick={() => setDevice(key)}>
-            {DEVICES[key].label}
-          </Button>
-        ))}
       </div>
+      {homeNote && view === "home" && <p className="text-sm text-base-300">{homeNote}</p>}
       <p className="text-sm text-base-300">顯示已儲存的草稿，只有後台看得到；{onSelect ? "點畫面上的區塊即可編輯，連結不會開啟。" : "其中的連結不會開啟。"}</p>
       <p role="status" className="text-sm text-warning">
         {missing && "預覽中找不到這個位置；目前版型可能不顯示它，或這個頁面尚未公開。"}

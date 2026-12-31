@@ -28,7 +28,8 @@ export function AppearanceTabs({ current, onSelect }: { current: AppearanceTab; 
       {APPEARANCE_TAB_KEYS.map((key) => (
         <PlainButton key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={key === current} aria-controls={`panel-${key}`}
           tabIndex={key === current ? 0 : -1} onClick={() => onSelect(key)}
-          className={`min-h-11 shrink-0 whitespace-nowrap border-b-2 px-4 text-sm font-semibold ${
+          // 頁籤列可橫向捲動，焦點框畫在按鈕內才不會被裁掉
+          className={`min-h-11 shrink-0 whitespace-nowrap border-b-2 focus-visible:!-outline-offset-2 px-4 text-sm font-semibold ${
             key === current ? "border-brand text-purple" : "border-transparent text-base-300 hover:text-primary"
           }`}>
           {APPEARANCE_TABS[key]}

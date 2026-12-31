@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSiteAppearanceUseCases } from "@/modules/site-appearance/application/use-cases";
 import {
-  DEFAULT_HOMEPAGE, homepageDraftSchema, homepageSchema, parsePublishableHomepage, toRenderableHomepage, type Homepage,
+  DEFAULT_HOMEPAGE, describeDraftChanges, homepageDraftSchema, homepageSchema, parsePublishableHomepage, toRenderableHomepage, type Homepage,
 } from "@/modules/site-appearance/domain/homepage";
 
 /** 以記憶體保存首頁設定的假 repository。 */
@@ -212,4 +212,10 @@ describe("首頁設定", () => {
   ])("拒絕%s", (_name, payload) => {
     expect(() => homepageSchema.parse(payload)).toThrow();
   });
+});
+
+it("草稿差異清單不重複列同名項目", () => {
+  const placement = { image: "/api/files/a", alt: "圖", focus: { x: 50, y: 50 } };
+  const draft = { ...DEFAULT_HOMEPAGE, placements: { "service:gone-1": placement, "service:gone-2": placement } };
+  expect(describeDraftChanges(draft, DEFAULT_HOMEPAGE)).toEqual(["版面圖片「服務圖片」"]);
 });

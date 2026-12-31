@@ -1,5 +1,6 @@
 import { conflict } from "@/lib/errors";
 import { uniqueConflictFields } from "@/lib/prisma-errors";
+import { mediaUseCases } from "@/modules/media";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { PAGE_DRAFT_PERMISSIONS, isDraftPage, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
@@ -34,6 +35,14 @@ async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
   });
 }
 
+/** 版面圖片網址對應的檔名；變更紀錄不顯示儲存路徑。 */
+async function uploadNames(images: string[]) {
+  return Promise.all(images.map(async (image): Promise<[string, string]> => {
+    const upload = image.startsWith("/api/files/") ? await mediaUseCases.getUploadById(image.slice("/api/files/".length)) : null;
+    return [image, upload ? `${upload.originalName}${upload.deletedAt ? "（已刪除）" : ""}` : "找不到的圖片"];
+  }));
+}
+
 const pages: Record<DraftPage, PageSource> = {
   homepage: {
     publicContent: async () => ({
@@ -46,12 +55,13 @@ const pages: Record<DraftPage, PageSource> = {
     completeVersion: blankMissingLayoutKeys,
     fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
-    async names(ids, canReadUnpublishedPosts) {
-      const [categories, posts, { services }] = await Promise.all([
+    async names(ids, canReadUnpublishedPosts, images = []) {
+      const [categories, posts, { services }, files] = await Promise.all([
         postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts), sitePagesUseCases.getServices(),
+        uploadNames(images),
       ]);
       return new Map([
-        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts,
+        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...files,
       ]);
     },
   },
@@ -156,7 +166,7 @@ export const revisionResources: Omit<RevisionDependencies, "repository"> = {
       describe,
       inheritsPublic,
       completeVersion,
-      names: names && ((ids, canRead) => withConflict(() => names(ids, canRead))),
+      names: names && ((ids, canRead, images) => withConflict(() => names(ids, canRead, images))),
     };
   },
 };

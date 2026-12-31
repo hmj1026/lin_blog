@@ -66,8 +66,10 @@ function PlacementCard({ position, placement, missing, onChange, onLocate }: {
   const altInput = useRef<HTMLInputElement>(null);
   const problem = !image ? "" : closed ? "這個位置還不能使用，請移除圖片" : missing ? "圖片已不存在，請重新選圖或移除" : "";
 
+  // 瀏覽器預設訊息看不出問題是空白
+  const invalid = problem || (image && !alt.trim() ? "請填寫替代文字（不能只有空白）" : "");
   // 讓發布前的欄位檢查找得到這張圖片
-  useEffect(() => altInput.current?.setCustomValidity(problem), [problem]);
+  useEffect(() => altInput.current?.setCustomValidity(invalid), [invalid]);
 
   const pick = (next: string, nextAlt: string) => onChange({ image: next, alt: next ? nextAlt : "", focus: CENTER });
 
@@ -99,12 +101,18 @@ function PlacementCard({ position, placement, missing, onChange, onLocate }: {
 }
 
 /** 版面圖片頁籤。版型不支援時內容照樣保留與編輯。 */
-export function PlacementFields({ placements, services, unpublishedServices, missingImages, supported, onChange, onLocate }: {
+export function PlacementFields({
+  placements, services, unpublishedServices, missingImages, layoutName, supported, supportedNames, onChange, onLocate,
+}: {
   placements: Record<string, Placement>;
   services: Service[];
   unpublishedServices: string[];
   missingImages: string[];
+  /** 草稿選用版型的名稱，以及它是否顯示版面圖片。 */
+  layoutName: string;
   supported: boolean;
+  /** 會顯示版面圖片的可選版型。 */
+  supportedNames: string[];
   onChange: (key: string, placement: Placement) => void;
   onLocate: (view: PreviewView, key: string) => void;
 }) {
@@ -116,7 +124,11 @@ export function PlacementFields({ placements, services, unpublishedServices, mis
   return (
     <div className="space-y-4">
       <p>換好圖片後按「發布」，前台才會更新。</p>
-      {!supported && <p className="text-warning">目前版型不使用，選用支援的版型後才會顯示。已放的圖片仍會保留。</p>}
+      {supported ? <p>目前版型「{layoutName}」會顯示這些圖片。</p> : (
+        <p className="text-warning">{supportedNames.length
+          ? `目前版型「${layoutName}」不顯示這些圖片；支援的版型：${supportedNames.join("、")}。已放的圖片仍會保留。`
+          : "目前沒有任何版型會顯示版面圖片，發布後訪客看不到變化。已放的圖片仍會保留。"}</p>
+      )}
       {positions.map((position) => {
         const placement = { ...EMPTY, ...placements[position.key] };
         return (

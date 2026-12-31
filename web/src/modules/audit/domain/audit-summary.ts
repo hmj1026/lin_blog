@@ -13,6 +13,8 @@ const ALLOWED_KEYS = new Set([
   "toRoleId",
   "fromLayout",
   "toLayout",
+  // 版面圖片的位置代號，不含圖片或文字
+  "placementKeys",
   "fromStatus",
   "toStatus",
   "scope",
