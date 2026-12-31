@@ -4,7 +4,9 @@ import { useState } from "react";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { CASE_BRAND_NAME_LIMIT, CASE_METRIC_LIMITS, type CaseMetric } from "@/modules/posts/client";
+import { ALT_TEXT_MAX_LENGTH } from "@/modules/media/presentation/media-filters";
+import { ANONYMOUS_CASE_LABEL, CASE_BRAND_NAME_LIMIT, CASE_METRIC_LIMITS, displayedPeriod, missingMetricField, type CaseMetric } from "@/modules/posts/client";
+import { CoverUploader } from "./cover-uploader";
 import { Field } from "./field";
 
 export type IndustryOption = { id: string; name: string };
@@ -15,6 +17,15 @@ type Props = {
   onIndustryChange: (id: string) => void;
   metrics: CaseMetric[];
   onMetricsChange: (metrics: CaseMetric[]) => void;
+  casePeriod: string;
+  onCasePeriodChange: (value: string) => void;
+  caseCoverImage: string;
+  onCaseCoverChange: (url: string) => void;
+  caseCoverImageAlt: string;
+  onCaseCoverAltChange: (value: string) => void;
+  onCoverError: (message: string) => void;
+  /** 依封面順序決定、前台實際顯示的圖；沒有時為空字串。 */
+  previewCover: string;
   brandName: string;
   onBrandNameChange: (value: string) => void;
   brandPublic: boolean;
@@ -31,22 +42,20 @@ const EMPTY_METRIC: CaseMetric = { name: "", value: "", period: "", basis: "", s
 const TEXT_FIELDS = [
   { key: "name", label: "名稱" },
   { key: "value", label: "數值" },
-  { key: "period", label: "統計期間" },
-  { key: "basis", label: "口徑（公開）" },
-  { key: "sourceNote", label: "來源備註（僅後台）" },
+  { key: "basis", label: "口徑（選填，公開）" },
+  { key: "sourceNote", label: "來源備註（選填，僅後台）" },
 ] as const;
 
 /** 公開前的確認；`index` 為 null 代表品牌名稱。 */
 type Pending = { index: number | null };
 
-const firstMissing = (metric: CaseMetric) =>
-  TEXT_FIELDS.find(({ key }) => key !== "sourceNote" && !metric[key].trim())?.key;
-
 /** 產業、品牌名稱、成果指標與卡片預覽；只在類型為實戰案例時顯示。 */
 export function CaseFields(props: Props) {
-  const { industries, industryId, metrics, onMetricsChange, brandName, brandPublic, industryError, unreadableMetrics } = props;
-  const invalidIndex = metrics.findIndex(metric => metric.public && firstMissing(metric));
-  const invalidKey = invalidIndex < 0 ? undefined : firstMissing(metrics[invalidIndex]);
+  const { industries, industryId, metrics, onMetricsChange, brandName, brandPublic, industryError, unreadableMetrics, casePeriod } = props;
+  const invalidIndex = metrics.findIndex(metric => metric.public && missingMetricField(metric));
+  const invalidKey = invalidIndex < 0 ? undefined : missingMetricField(metrics[invalidIndex]);
+  const periodMissing = metrics.some((metric) => metric.public && !displayedPeriod(metric, casePeriod));
+  const ownPeriods = metrics.flatMap(({ period }, index) => (period.trim() ? [`第 ${index + 1} 筆：${period}`] : []));
   const [discarding, setDiscarding] = useState(false);
   // hydration 前的輸入不會進到狀態
   const hydrated = useHydrated();
@@ -89,7 +98,23 @@ export function CaseFields(props: Props) {
             onChange={(event) => (event.target.checked ? setPending({ index: null }) : props.onBrandPublicChange(false))} />
           公開顯示品牌名稱
         </label>
-        <p className="text-xs text-base-300">這個設定只控制此欄位。標題、內文、SEO 與圖片是否出現客戶名稱，請自行確認。</p>
+        <p className="text-xs text-base-300">這個設定只控制此欄位。不公開時前台標示「{ANONYMOUS_CASE_LABEL}」；標題、內文、SEO 與圖片是否出現客戶名稱，請自行確認。</p>
+      </Field>
+
+      <CoverUploader purpose="caseCover" label="案例封面" coverImage={props.caseCoverImage} onError={props.onCoverError}
+        onCoverChange={(url, change) => {
+          props.onCaseCoverChange(url);
+          // 換了另一張圖，原本的描述不再適用
+          if (!change?.sameImage) props.onCaseCoverAltChange("");
+        }}
+        onPick={({ src, alt }) => {
+          props.onCaseCoverChange(src);
+          props.onCaseCoverAltChange(alt);
+        }} />
+      <p className="text-xs text-base-300">留空時依序使用文章封面與內文第一張圖；都沒有時只顯示文字。</p>
+      <Field label="案例封面替代文字" htmlFor="post-case-cover-alt">
+        <input id="post-case-cover-alt" className="w-full admin-input" maxLength={ALT_TEXT_MAX_LENGTH} value={props.caseCoverImageAlt}
+          onChange={(event) => props.onCaseCoverAltChange(event.target.value)} placeholder="描述案例封面（留空使用案例標題）" />
       </Field>
 
       {unreadableMetrics ? (
@@ -101,6 +126,15 @@ export function CaseFields(props: Props) {
 
       <fieldset disabled={unreadableMetrics > 0} aria-label="成果指標" className="min-w-0 space-y-3">
         <p className="text-sm font-semibold text-primary">成果指標（最多 {CASE_METRIC_LIMITS.count} 筆）</p>
+        <Field label="統計期間" htmlFor="post-casePeriod" error={periodMissing ? "公開指標前請填寫統計期間" : undefined} errorId="post-casePeriod-error">
+          <input id="post-casePeriod" className="w-full admin-input" maxLength={CASE_METRIC_LIMITS.period} value={casePeriod}
+            onChange={(event) => props.onCasePeriodChange(event.target.value)}
+            aria-invalid={periodMissing || undefined} aria-describedby={`${periodMissing ? "post-casePeriod-error " : ""}post-casePeriod-hint`} />
+          <p id="post-casePeriod-hint" className="text-xs text-base-300">所有指標共用，例如「2026 年 1 至 6 月」。</p>
+          {!casePeriod.trim() && ownPeriods.length ? (
+            <p role="status" className="text-sm text-warning">各筆指標目前使用原本的期間（{ownPeriods.join("、")}）。填寫後，全部改用這裡的統計期間。</p>
+          ) : null}
+        </Field>
         {metrics.map((metric, index) => (
           <div key={index} role="group" aria-label={`第 ${index + 1} 筆指標`} className="space-y-2 rounded-lg border border-line p-3">
             {TEXT_FIELDS.map(({ key, label }) => (
@@ -115,8 +149,8 @@ export function CaseFields(props: Props) {
                 onChange={(event) => (event.target.checked ? setPending({ index }) : patch(index, { public: false }))} />
               公開這筆指標
             </label>
-            {metric.public && firstMissing(metric)
-              ? <p role="alert" className="text-sm text-danger">公開前請填寫名稱、數值、統計期間與口徑</p>
+            {metric.public && missingMetricField(metric)
+              ? <p role="alert" className="text-sm text-danger">公開前請填寫名稱與數值</p>
               : null}
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant="secondary" aria-label={`上移第 ${index + 1} 筆指標`} onClick={() => move(index, -1)}>上移</Button>
@@ -132,15 +166,19 @@ export function CaseFields(props: Props) {
 
       <section aria-label="案例卡片預覽" className="space-y-2 rounded-lg border border-line bg-base-50 p-3 text-sm">
         <p className="text-xs font-semibold text-base-300">卡片預覽</p>
+        {props.previewCover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={props.previewCover} alt="案例卡片封面" className="aspect-video w-full max-w-sm rounded-lg border border-line object-contain" />
+        ) : null}
         <p className="text-xs font-semibold text-accent-600">{industries.find(({ id }) => id === industryId)?.name ?? "未選擇產業"}</p>
-        {brandName.trim() ? <p>{brandName}{brandPublic ? "" : "（不公開）"}</p> : null}
+        <p>{brandPublic && brandName.trim() ? brandName : ANONYMOUS_CASE_LABEL}</p>
         <p className="break-words font-semibold text-primary">{props.title || "（未填標題）"}</p>
         <p className="break-words text-base-300">{props.excerpt}</p>
         <ul className="space-y-1">
           {metrics.map((metric, index) => (
             <li key={index} className="break-words">
               <span>{metric.name}</span><span className="ml-1 font-semibold">{metric.value}</span>
-              {metric.public && !firstMissing(metric) ? null : <span className="text-base-300">（不公開）</span>}
+              {metric.public && !missingMetricField(metric) && displayedPeriod(metric, casePeriod) ? null : <span className="text-base-300">（不公開）</span>}
             </li>
           ))}
         </ul>

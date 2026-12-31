@@ -25,8 +25,8 @@ export const tiptapEditorMock = {
 };
 
 export const coverUploaderMock = {
-  CoverUploader: ({ onCoverChange }: any) => (
-    <button onClick={() => onCoverChange("new-cover.jpg")}>Upload Cover</button>
+  CoverUploader: ({ onCoverChange, label = "Cover" }: any) => (
+    <button onClick={() => onCoverChange("new-cover.jpg")}>Upload {label}</button>
   ),
 };
 

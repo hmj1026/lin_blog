@@ -11,6 +11,8 @@ import { isFutureTime } from "./utils";
 import type { PostStatus, CategoryOption, TagOption } from "./types";
 
 type SettingsPanelProps = SearchSharingCardProps & {
+  /** 沒有自訂分享圖片時使用的封面；案例依案例封面的順序。 */
+  sharingCover: string;
   /** 目前公開中：狀態與精選改在列表操作。 */
   live?: boolean;
   onWithdraw?: () => void;
@@ -56,6 +58,7 @@ export function SettingsPanel({
   timeFormat,
   onTimeFormatChange,
   coverImage,
+  sharingCover,
   onCoverChange,
   onCoverError,
   coverImageAlt,
@@ -211,7 +214,7 @@ export function SettingsPanel({
       )}
       <Picker title="標籤（可多選）" options={tags} selected={tagIds} onToggle={onTagToggle} searchLabel="搜尋標籤" />
 
-      <SearchSharingCard {...sharing} type={type} coverImage={coverImage} />
+      <SearchSharingCard {...sharing} type={type} coverImage={sharingCover} />
     </div>
   );
 }

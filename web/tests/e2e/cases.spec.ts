@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { Prisma } from "@prisma/client";
+import sharp from "sharp";
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
@@ -58,9 +59,8 @@ test.describe("實戰案例", () => {
       const metric = page.getByRole("group", { name: "第 1 筆指標" });
       await metric.getByLabel("名稱").fill("自然觸及");
       await metric.getByLabel("數值").fill("+804");
-      await metric.getByLabel("統計期間").fill("2026 上半年");
-      await metric.getByLabel("口徑（公開）").fill("平台後台數據");
-      await metric.getByLabel("來源備註（僅後台）").fill(SOURCE_NOTE);
+      await page.getByLabel("統計期間", { exact: true }).fill("2026 上半年");
+      await metric.getByLabel("來源備註（選填，僅後台）").fill(SOURCE_NOTE);
       await metric.getByRole("checkbox", { name: "公開第 1 筆指標" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "確認公開" }).click();
       await page.getByLabel("品牌名稱", { exact: true }).fill(BRAND);
@@ -68,6 +68,9 @@ test.describe("實戰案例", () => {
 
       const saved = page.waitForResponse((res) => res.url().endsWith("/api/posts") && res.request().method() === "POST" && res.ok());
       await saveButton(page).click();
+      const reminder = page.getByRole("dialog", { name: "客戶名稱不公開" });
+      await expect(reminder).toContainText("請檢查標題、內文與圖片");
+      await reminder.getByRole("button", { name: "仍要發布" }).click();
       id = (await (await saved).json()).data.id;
       await expect(page).toHaveURL(/\/admin\/cases$/);
       await expect(page.getByRole("link", { name: title })).toBeVisible();
@@ -78,13 +81,17 @@ test.describe("實戰案例", () => {
       const card = page.locator(`a[href="/cases/${slug}"]`);
       await expect(card).toContainText("+804");
       await expect(card).toContainText("醫療服務");
+      await expect(card).toContainText("客戶名稱已匿名");
+      await expect(card).not.toContainText("2026 上半年");
+      await expect(card.locator("img")).toHaveCount(0);
       await page.getByRole("navigation", { name: "依產業篩選" }).getByRole("link", { name: "醫療服務" }).click();
       await expect(page).toHaveURL(/\/cases\?industry=medical$/);
       await page.reload();
       await expect(card).toBeVisible();
       await card.click();
       await expect(page).toHaveURL(new RegExp(`/cases/${slug}$`));
-      await expect(page.getByRole("region", { name: "案例摘要" })).toContainText("平台後台數據");
+      await expect(page.getByRole("region", { name: "案例摘要" })).toContainText("2026 上半年");
+      await expect(page.getByRole("region", { name: "案例摘要" })).not.toContainText("口徑");
       await page.goBack();
       await expect(page).toHaveURL(/\/cases\?industry=medical$/);
 
@@ -219,6 +226,63 @@ test.describe("實戰案例", () => {
       await expectHidden([privateValue, BRAND, SOURCE_NOTE]);
     } finally {
       await visitor.close();
+      await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+    }
+  });
+
+  test("升級前的案例照常顯示；可從媒體庫選案例封面，發布後列表、內頁與分享縮圖都使用", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await loginAsAdmin(page);
+    const industryId = await ensureIndustry(page, "醫療服務", "medical");
+    const slug = `case-legacy-${Date.now()}`;
+    const metric = (name: string, period: string) => ({ name, value: "+1", period, basis: "平台後台", sourceNote: SOURCE_NOTE, public: true });
+    const image = await sharp({ create: { width: 1600, height: 900, channels: 3, background: "#7a8b99" } }).png().toBuffer();
+    const uploaded = await page.request.post("/api/uploads", { headers: SAME_ORIGIN, multipart: { file: { name: `${slug}.png`, mimeType: "image/png", buffer: image } } });
+    expect(uploaded.ok()).toBeTruthy();
+    const upload = (await uploaded.json()).data as { id: string; src: string };
+    const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+      slug, title: `舊案例 ${slug}`, excerpt: "摘要", content: "<p>內容</p>", type: "CASE", status: "PUBLISHED", industryId,
+      metrics: [metric("觸及", "第一季"), metric("互動", "第二季")],
+    } });
+    const { id } = (await created.json()).data;
+    try {
+      const summary = page.getByRole("region", { name: "案例摘要" });
+      await gotoSettled(page, `/cases/${slug}`);
+      for (const text of ["第一季", "第二季", "口徑：平台後台"]) await expect(summary).toContainText(text);
+
+      await gotoSettled(page, `/admin/cases/${id}`);
+      await expect(page.getByLabel("產業")).toBeEnabled();
+      await expect(page.getByLabel("統計期間", { exact: true })).toHaveValue("");
+      await expect(page.getByText("第 1 筆：第一季、第 2 筆：第二季")).toBeVisible();
+      await page.getByLabel("統計期間", { exact: true }).fill("2026 上半年");
+      await page.getByRole("button", { name: "從媒體庫選擇案例封面" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: `${slug}.png` }).click();
+      await expect(page.getByRole("region", { name: "案例卡片預覽" }).getByRole("img")).toHaveAttribute("src", upload.src);
+      await page.getByLabel("案例封面替代文字").fill("案例成果圖");
+      await page.getByRole("button", { name: "發布", exact: true }).click();
+      await page.getByRole("dialog", { name: "客戶名稱不公開" }).getByRole("button", { name: "確認發布" }).click();
+      await expect(page.getByText("已發布", { exact: true })).toBeVisible();
+
+      const deleted = await page.request.delete(`/api/uploads/${upload.id}`, { headers: SAME_ORIGIN });
+      expect(deleted.ok()).toBe(false);
+      expect(await deleted.text()).toContain(`案例封面：舊案例 ${slug}`);
+
+      await gotoSettled(page, "/cases");
+      const cover = page.locator(`a[href="/cases/${slug}"]`).getByRole("img", { name: "案例成果圖" });
+      await cover.scrollIntoViewIfNeeded();
+      await expect.poll(() => cover.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+      for (const width of [1280, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        await testInfo.attach(`列表-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await gotoSettled(page, `/cases/${slug}`);
+      await expect(summary).toContainText("2026 上半年");
+      await expect(summary).not.toContainText("第一季");
+      await expect(page.locator("meta[property='og:image']")).toHaveAttribute("content", new RegExp(upload.id));
+      await expect(page.getByRole("img", { name: "案例成果圖" })).toBeVisible();
+    } finally {
       await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
     }
   });

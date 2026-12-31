@@ -24,7 +24,7 @@ vi.mock("@/lib/db", () => {
   const none = { findMany: async () => [], findUnique: async () => null, findFirst: async () => null };
   return {
     prisma: {
-      post: none, siteSetting: none, siteAppearance: none, contentRevision: none, postDraft: none,
+      post: none, siteSetting: none, siteAppearance: none, contentRevision: none, postDraft: none, postVersion: none,
       sitePage: { ...none, findMany: async () => db.pages }, pageDraft: { ...none, findMany: async () => db.drafts },
     },
   };

@@ -17,6 +17,7 @@ export const PUBLISH_PROBLEM_CODES: Record<PublishField, string> = {
   excerpt: "PUBLISH_EXCERPT",
   content: "PUBLISH_CONTENT",
   industry: CASE_INDUSTRY_CODE,
+  casePeriod: "PUBLISH_CASE_PERIOD",
   metrics: "PUBLISH_METRICS",
 };
 

@@ -253,7 +253,7 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
       <Stickered text={section.sticker}>
         <Link href={item.href as never} className={`${CARD} items-center gap-5 bg-[var(--notebook-mint)] p-5 ${item.image ? "grid md:grid-cols-2" : ""} ${section.sticker && !item.image ? "pt-14" : ""}`}>
           {item.image && (
-            <div data-cover className="relative mx-auto aspect-square bg-base-100 w-full max-w-md overflow-hidden">
+            <div data-cover className="relative mx-auto aspect-video bg-base-100 w-full max-w-md overflow-hidden">
               <ContentImage src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 448px, 100vw" className="object-contain" />
             </div>
           )}

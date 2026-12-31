@@ -1,9 +1,9 @@
 import { Parser } from "htmlparser2";
 import { slugError } from "@/lib/validations/slug.schema";
-import { isComplete, SAMPLE_TITLE_MARKER, type CaseMetric } from "./case-study";
+import { displayedPeriod, missingMetricField, SAMPLE_TITLE_MARKER, type CaseMetric } from "./case-study";
 import type { PostType } from "./post-type";
 
-export type PublishField = "title" | "slug" | "excerpt" | "content" | "industry" | "metrics";
+export type PublishField = "title" | "slug" | "excerpt" | "content" | "industry" | "casePeriod" | "metrics";
 type PublishProblem = { field: PublishField; message: string };
 type PublishInput = {
   type: PostType;
@@ -13,6 +13,7 @@ type PublishInput = {
   content: string;
   industryId: string | null;
   metrics: CaseMetric[];
+  casePeriod?: string | null;
 };
 
 /** 逐段解析並解碼實體，跨行內標籤保留連續文字，略過註解與非顯示區塊。 */
@@ -53,9 +54,13 @@ export function publishProblems(post: PublishInput, industryMessage = "案例需
   if (post.type === "CASE") {
     if (!post.industryId) problems.push({ field: "industry", message: industryMessage });
     if (post.title.includes(SAMPLE_TITLE_MARKER)) problems.push({ field: "title", message: `標題仍含「${SAMPLE_TITLE_MARKER}」，請先改寫內容` });
+    // 期間由案例填一次，不逐筆重複提醒；升級前的指標可沿用自己的期間
+    if (post.metrics.some((metric) => metric.public && !displayedPeriod(metric, post.casePeriod))) {
+      problems.push({ field: "casePeriod", message: "有公開的指標時，請填寫統計期間" });
+    }
     post.metrics.forEach((metric, index) => {
-      if (metric.public && !isComplete(metric)) {
-        problems.push({ field: "metrics", message: `第 ${index + 1} 筆指標要公開，請填寫名稱、數值、統計期間與口徑` });
+      if (metric.public && missingMetricField(metric)) {
+        problems.push({ field: "metrics", message: `第 ${index + 1} 筆指標要公開，請填寫名稱與數值` });
       }
     });
   }

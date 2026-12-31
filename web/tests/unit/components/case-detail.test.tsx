@@ -6,6 +6,7 @@ const info = {
   industry: { name: "醫療服務", slug: "medical" },
   metrics: [{ name: "觸及", value: "+804", period: "2026 上半年", basis: "平台後台" }],
   brandName: "公開品牌",
+  cover: null,
 };
 
 describe("案例內頁的案例資料", () => {
@@ -23,9 +24,17 @@ describe("案例內頁的案例資料", () => {
   });
 
   it("沒有公開指標時不顯示指標區，聯絡頁未發布時不顯示連結", () => {
-    render(<CaseSummary info={{ industry: null, metrics: [], brandName: null }} contactHref={null} />);
+    render(<CaseSummary info={{ industry: null, metrics: [], brandName: null, cover: null }} contactHref={null} />);
 
     expect(screen.queryByRole("list", { name: "成果指標" })).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("region", { name: "案例摘要" })).toHaveTextContent("客戶名稱已匿名");
+  });
+
+  it("口徑沒有填寫時不顯示該行", () => {
+    render(<CaseSummary info={{ ...info, metrics: [{ ...info.metrics[0], basis: "" }] }} contactHref={null} />);
+
+    expect(screen.getByRole("listitem")).toHaveTextContent("統計期間：2026 上半年");
+    expect(screen.getByRole("listitem")).not.toHaveTextContent("口徑");
   });
 });

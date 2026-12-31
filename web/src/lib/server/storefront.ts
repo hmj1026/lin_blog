@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { coverAltText, toPostTile, type PostTile } from "@/lib/frontend/post";
+import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
 import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
@@ -93,7 +93,7 @@ async function readFeaturedCase(caseId: string, showCases: boolean): Promise<Fea
   if (!post || !isEligibleFeaturedCase(post, isReadablePost)) return null;
   return {
     href: casePath(post.slug), title: post.title, excerpt: post.excerpt,
-    image: post.coverImage, imageAlt: coverAltText(post), info: post.caseInfo ?? null,
+    image: post.caseInfo?.cover?.image ?? null, imageAlt: post.caseInfo?.cover?.alt ?? "", info: post.caseInfo ?? null,
   };
 }
 

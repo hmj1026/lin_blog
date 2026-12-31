@@ -29,6 +29,9 @@ type ImportPost = {
   metrics?: unknown;
   brandName?: string | null;
   brandPublic?: boolean;
+  casePeriod?: string | null;
+  caseCoverImage?: string | null;
+  caseCoverImageAlt?: string | null;
 };
 
 /**

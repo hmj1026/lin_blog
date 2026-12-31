@@ -8,9 +8,9 @@ import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import { logger } from "@/lib/logger";
 import { slugError } from "@/lib/validations/slug.schema";
 import type { PostType, PostVersionSnapshot } from "@/modules/posts";
-import { newSlugError, normalizeSlug, slugFromTitle, findBrandNameMentions, keepPrivate, publishProblems, type PublishField } from "@/modules/posts/client";
+import { newSlugError, normalizeSlug, slugFromTitle, anonymousCaseWarning, keepPrivate, publishProblems, resolveCaseCover, sharedPeriod, type PublishField } from "@/modules/posts/client";
 import { useAuthoringContent } from "../use-authoring-content";
-import { brandMentionWarning, useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
+import { useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
 import { useDraft } from "../use-draft";
 import { STRIPPED_WARNING, useStripSaveConfirmation } from "../use-strip-save-confirmation";
 import { leaveReloadNotice, takeReloadNotice } from "../reload-notice";
@@ -55,6 +55,10 @@ function initialFields(initial: PostFormData) {
     unreadableMetrics: initial.unreadableMetrics ?? 0,
     brandName: initial.brandName ?? "",
     brandPublic: initial.brandPublic ?? false,
+    // 升級前的案例，公開指標的期間相同時直接帶入；不同時留空，由編輯者統整
+    casePeriod: initial.casePeriod ?? sharedPeriod(initial.metrics ?? []),
+    caseCoverImage: initial.caseCoverImage ?? "",
+    caseCoverImageAlt: initial.caseCoverImageAlt ?? "",
   };
 }
 
@@ -80,7 +84,7 @@ function publishedAtPayload(value: string): string | null {
 }
 
 function savePayload(values: Values, updatedAt: string | null) {
-  const { unreadableMetrics, metrics, ...fields } = values;
+  const { unreadableMetrics, metrics, casePeriod, ...fields } = values;
   return {
     ...fields,
     slug: fields.slug.trim(),
@@ -95,8 +99,10 @@ function savePayload(values: Values, updatedAt: string | null) {
     ogImage: fields.ogImage.trim() || null,
     industryId: fields.industryId || null,
     brandName: fields.brandName.trim() || null,
-    // 有無法讀取的項目時不覆寫指標。
-    ...(unreadableMetrics ? {} : { metrics }),
+    caseCoverImage: fields.caseCoverImage.trim() || null,
+    caseCoverImageAlt: fields.caseCoverImageAlt.trim() || null,
+    // 有無法讀取的項目時不覆寫指標與說明它們的期間。
+    ...(unreadableMetrics ? {} : { metrics, casePeriod: casePeriod.trim() || null }),
     updatedAt,
   };
 }
@@ -160,7 +166,7 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
       withPublishedAt(values, publishedAt);
       setPublicUrl({ slug: normalizeSlug(slug), type });
       setSavedSlug(slug);
-      persistedCaseRef.current = { metrics: fields.metrics, brandName: brandName.trim() || null, brandPublic };
+      persistedCaseRef.current = { metrics: fields.metrics, casePeriod: fields.casePeriod.trim() || null, brandName: brandName.trim() || null, brandPublic };
     },
   });
   const dirty = live ? draft.dirty : snapshot !== saved.snapshot;
@@ -169,7 +175,7 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
   // 等待發布確認時背景儲存可能已完成，送出前才讀取最新版本時間。
   const expectedUpdatedAtRef = useRef(initial.updatedAt ?? null);
   const persistedCaseRef = useRef(live?.disclosure ?? {
-    metrics: fields.metrics, brandName: initial.brandName ?? null, brandPublic,
+    metrics: fields.metrics, casePeriod: initial.casePeriod ?? null, brandName: initial.brandName ?? null, brandPublic,
   });
   const [autoSave, setAutoSave] = useState<{ candidate: string | null; failures: number }>({ candidate: null, failures: 0 });
   const inFlight = useRef<AbortController | null>(null);
@@ -361,9 +367,9 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
       }
       if (!(await stripConfirmation.ask())) return false;
     }
-    if (kind === "manual" && type === "CASE" && status !== "DRAFT" && !brandPublic) {
-      const places = findBrandNameMentions(brandName, candidate);
-      if (places.length && !(await brandWarning.ask(places))) return false;
+    if (kind === "manual" && type === "CASE" && status !== "DRAFT") {
+      const warning = anonymousCaseWarning(candidate, candidate);
+      if (warning && !(await brandWarning.ask(warning))) return false;
     }
 
     // 使用者選了發布但尚未手動送出時，自動儲存仍只寫入草稿。
@@ -415,7 +421,9 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
       const stored = withPublishedAt(submitted, json.data?.publishedAt);
       setSaved({ snapshot: JSON.stringify(stored), status: stored.status });
       persistedCaseRef.current = {
-        metrics: payload.metrics ?? persistedCaseRef.current.metrics, brandName: payload.brandName, brandPublic: payload.brandPublic,
+        metrics: payload.metrics ?? persistedCaseRef.current.metrics,
+        casePeriod: payload.casePeriod === undefined ? persistedCaseRef.current.casePeriod : payload.casePeriod,
+        brandName: payload.brandName, brandPublic: payload.brandPublic,
       };
       if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
       changedDuringSave.current = latestSnapshot.current !== JSON.stringify(submitted);
@@ -502,7 +510,8 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
     }
   }
 
-  const brandPlaces = live && type === "CASE" && !brandPublic ? findBrandNameMentions(brandName, values) : [];
+  const publishWarning = live && type === "CASE" ? anonymousCaseWarning(values, values) : null;
+  const caseCover = type === "CASE" ? resolveCaseCover(values)?.image ?? "" : null;
 
   const history = useVersionHistory({
     postId, type, showError, clearError: () => setErrorMessage(null),
@@ -528,8 +537,8 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
         },
       },
       validate: () => !validatePublication(),
-      publishWarning: brandPlaces.length ? brandMentionWarning.description(brandPlaces) : undefined,
-      publishWarningTitle: brandMentionWarning.title,
+      publishWarning: publishWarning?.description,
+      publishWarningTitle: publishWarning?.title,
     } : null,
     stripDialog: stripConfirmation.dialog,
     brandDialog: brandWarning.dialog,
@@ -565,6 +574,14 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
       onDiscardUnreadable: () => update({ unreadableMetrics: 0 }),
       metrics: fields.metrics,
       onMetricsChange: (metrics: Values["metrics"]) => { update({ metrics }); clearFieldError("metrics"); },
+      casePeriod: fields.casePeriod,
+      onCasePeriodChange(casePeriod: string) { update({ casePeriod }); clearFieldError("casePeriod"); },
+      previewCover: caseCover ?? "",
+      caseCoverImage: fields.caseCoverImage,
+      onCaseCoverChange: (caseCoverImage: string) => update({ caseCoverImage }),
+      caseCoverImageAlt: fields.caseCoverImageAlt,
+      onCaseCoverAltChange: (caseCoverImageAlt: string) => update({ caseCoverImageAlt }),
+      onCoverError: showError,
       onBrandNameChange: (brandName: string) => update({ brandName }),
       onBrandPublicChange: (brandPublic: boolean) => update({ brandPublic }),
     },
@@ -576,6 +593,7 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
       onPublishedAtChange(publishedAt: string) { update({ publishedAt }); clearFieldError("publishedAt"); },
       publishedAtError: fieldError?.field === "publishedAt" ? fieldError.message : undefined,
       coverImage: fields.coverImage,
+      sharingCover: caseCover ?? fields.coverImage,
       onCoverChange: (coverImage: string) => update({ coverImage }),
       onCoverError: showError,
       coverImageAlt: fields.coverImageAlt,

@@ -25,8 +25,21 @@ describe("前台圖片", () => {
     expect(html).not.toContain('loading="lazy"');
   });
 
-  it("其他圖片沿用原本的處理", () => {
+  it("外部 HTTPS 封面可直接顯示，不經圖片最佳化", () => {
+    const src = "https://example.org/cover.jpg";
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      render(<ContentImage src={src} alt="封面" sizes="50vw" fill />);
+      expect(screen.getByRole("img")).toHaveAttribute("src", src);
+      expect(screen.getByRole("img")).not.toHaveAttribute("srcset");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("站內圖片仍經過圖片最佳化", () => {
     render(<ContentImage src="/images/a.png" alt="封面" sizes="50vw" fill />);
+    expect(screen.getByRole("img").getAttribute("src")).toContain("/_next/image");
     expect(screen.getByRole("img").getAttribute("srcset")).toContain("/_next/image");
   });
 

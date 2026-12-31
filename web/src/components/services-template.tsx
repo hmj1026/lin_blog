@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ContentImage } from "@/components/content-image";
 import { HomeCaseText } from "@/components/home-case-text";
 import { buttonStyles } from "@/components/ui/button-styles";
 import type { FeaturedCaseView } from "@/lib/server/storefront";
@@ -73,8 +73,7 @@ function FeaturedCase({ item }: { item: FeaturedCaseView }) {
       <Link href={item.href as never} className={`group grid gap-6 p-6 ${item.image ? "md:grid-cols-2" : ""} ${CARD}`}>
         {item.image && (
           <span className="relative block aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-            <Image src={item.image} alt={item.imageAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw"
-              unoptimized={item.image.startsWith("/api/files/")} />
+            <ContentImage src={item.image} alt={item.imageAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw" />
           </span>
         )}
         <HomeCaseText item={item} titleClass="font-display text-xl" />

@@ -41,12 +41,13 @@ function assertPublic(post: AdminPostRecord) {
 /** 公開版本中可編輯的內容；指標有無法讀取的項目時省略，避免覆寫掉原資料。 */
 function publicContent(post: AdminPostRecord): PostDraftContent {
   const { slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, allowRawHtml, showRawHtmlToc, type, publishedAt } = post;
-  const { industryId, metrics, unreadableMetrics, brandName, brandPublic } = post.caseData;
+  const { industryId, metrics, unreadableMetrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt } = post.caseData;
   return {
     slug, title, excerpt, content, coverImage, coverImageAlt, readingTime, allowRawHtml, showRawHtmlToc, type, publishedAt,
     seoTitle: post.seoTitle, seoDescription: post.seoDescription, ogImage: post.ogImage,
     categoryIds: post.categories.map(({ id }) => id), tagIds: post.tags.map(({ id }) => id),
     industryId, metrics: unreadableMetrics ? undefined : metrics, brandName, brandPublic,
+    casePeriod, caseCoverImage, caseCoverImageAlt,
   };
 }
 
@@ -169,6 +170,9 @@ export function createPostDraftUseCases({ drafts, ...deps }: {
             brandName: update.brandName === undefined ? current.brandName : update.brandName,
             brandPublic: update.brandPublic ?? current.brandPublic,
             metrics: update.metrics ?? current.metrics,
+            casePeriod: update.casePeriod === undefined ? current.casePeriod : update.casePeriod,
+            caseCoverImage: update.caseCoverImage === undefined ? current.caseCoverImage : update.caseCoverImage,
+            caseCoverImageAlt: update.caseCoverImageAlt === undefined ? current.caseCoverImageAlt : update.caseCoverImageAlt,
             coverImageAlt: update.coverImageAlt ?? null,
             categoryIds: update.categoryIds ?? current.categoryIds,
             tagIds: update.tagIds ?? current.tagIds,

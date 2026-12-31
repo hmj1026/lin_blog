@@ -22,6 +22,12 @@ describe("服務項目頁範本", () => {
     expect(screen.getByRole("link", { name: /案例標題/ })).toHaveAttribute("href", "/cases/demo");
   });
 
+  it("精選案例可顯示外部 HTTPS 封面", () => {
+    const image = "https://example.org/cover.jpg";
+    render(<ServicesTemplate page={page} featuredCase={{ ...featuredCase, image, imageAlt: "案例封面" }} contactOpen />);
+    expect(screen.getByRole("img", { name: "案例封面" })).toHaveAttribute("src", image);
+  });
+
   it("困擾連到固定的服務位置，不受順序影響", () => {
     render(<ServicesTemplate page={page} featuredCase={null} contactOpen />);
     const link = screen.getByRole("link", { name: /沒有整體方向.*策略/ });

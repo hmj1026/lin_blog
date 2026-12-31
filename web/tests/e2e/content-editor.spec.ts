@@ -125,6 +125,8 @@ for (const kind of KINDS) {
       expect(await publicHtml()).not.toContain(published);
 
       await page.getByRole("button", { name: "發布", exact: true }).click();
+      // 客戶名稱不公開的案例，發布前提醒檢查
+      if (kind.name === "案例") await page.getByRole("dialog", { name: "客戶名稱不公開" }).getByRole("button", { name: "確認發布" }).click();
       await expect(page.getByText("已發布", { exact: true })).toBeFocused(SAVED);
       expect(await publicHtml()).toContain(published);
 
