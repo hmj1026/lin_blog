@@ -1,0 +1,57 @@
+# 固定由 staging.sh 以 -p lin_blog_staging 執行。Compose 1.29.2 的 2.4 格式
+# 直接把 mem_limit 與 cpu_shares 套到容器（含 run），不依賴 Swarm。
+version: "2.4"
+services:
+  db:
+    image: postgres:16.16-alpine
+    container_name: blog_staging_db
+    restart: "no"
+    mem_limit: 96m
+    cpu_shares: 128
+    command: ["postgres", "-c", "shared_buffers=16MB", "-c", "max_connections=20", "-c", "work_mem=1MB", "-c", "maintenance_work_mem=8MB"]
+    environment:
+      POSTGRES_DB: lin_blog_staging
+      POSTGRES_USER: staging
+      POSTGRES_PASSWORD: ${STAGING_PASSWORD:?}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "staging", "-d", "lin_blog_staging"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    image: ghcr.io/hmj1026/lin_blog:${STAGING_TAG:?}
+    container_name: blog_staging_app
+    restart: "no"
+    mem_limit: 320m
+    memswap_limit: 640m
+    cpu_shares: 128
+    ports:
+      - "127.0.0.1:3101:3000"
+    environment:
+      DATABASE_URL: postgresql://staging:${STAGING_PASSWORD:?}@db:5432/lin_blog_staging
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
+      NEXTAUTH_URL: https://staging.linstar.win
+      NEXT_PUBLIC_SITE_URL: https://staging.linstar.win
+      NODE_ENV: production
+      APP_ENV: staging
+      STORAGE_PROVIDER: local
+      CRON_SECRET: ${CRON_SECRET:?}
+      # Google 公開的 reCAPTCHA v2 測試私鑰，非機密。
+      RECAPTCHA_SECRET_KEY: 6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe
+      RECAPTCHA_ALLOWED_HOSTNAMES: testkey.google.com
+    volumes:
+      - storage:/app/storage
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+volumes:
+  data: {}
+  storage: {}
+networks:
+  default:
+    driver: bridge

@@ -16,6 +16,7 @@
 |---|---|
 | [部署指南](deployment.md) | CI/CD、部署、回滾、環境變數、疑難排解 |
 | [Storage 與 CDN](storage.md) | R2／S3／GCS 與快取設定 |
+| [測試環境](runbooks/staging-environment.md) | 建立、更新、驗收與移除 |
 | [電子報寄信設定](runbooks/newsletter-email-setup.md) | Resend 帳號與 DNS、改用 Cloudflare |
 | [電子報 Runbook](runbooks/newsletter-consent-lifecycle.md) | 上線、維護排程與故障處理 |
 | [連接 GA4 與 Search Console](runbooks/google-traffic-reports.md) | 服務帳戶、權限與主機設定 |
