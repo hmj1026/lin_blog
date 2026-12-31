@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import sharp from "sharp";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
+import { publishPage } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 上下緣各有一條色帶的正方形封面；被裁切時色帶會消失。 */
@@ -37,14 +38,11 @@ async function uploadCovers(page: Page) {
   return [src, portrait, landscape] as const;
 }
 
-async function saveHomepage(page: Page, data: object) {
-  const response = await page.request.put("/api/site-appearance/homepage", { headers: SAME_ORIGIN, data });
-  expect(response.ok(), await response.text()).toBe(true);
-}
+const saveHomepage = (page: Page, data: object) => publishPage(page, "homepage", data);
 
 async function checkLayouts(page: Page, testInfo: TestInfo) {
   for (const label of ["筆記風", "編輯風"]) {
-    await page.goto("/admin/appearance");
+    await page.goto("/admin/appearance?tab=layout");
     const popup = page.waitForEvent("popup");
     await page.getByRole("button", { name: `預覽「${label}」（開新分頁）` }).click();
     const preview = await popup;

@@ -26,6 +26,23 @@ it("更新後回到原捲動位置，離開預覽網址後不重新整理", () =
   expect(location.reload).toHaveBeenCalledTimes(1);
 });
 
+it("草稿改選版型後，預覽從頂端開始", () => {
+  const layouts = [{ key: "EDITORIAL", label: "編輯風" }, { key: "NOTEBOOK", label: "筆記風" }];
+  const { rerender } = render(<DraftPreview page="homepage" version={0} layouts={layouts} />);
+  const frame = screen.getByTitle("草稿預覽") as HTMLIFrameElement;
+  const location = { href: frame.src, reload: vi.fn() };
+  const scrollTo = vi.fn();
+  Object.defineProperty(frame, "contentWindow", { value: { location, scrollY: 320, scrollTo } });
+  rerender(<DraftPreview page="homepage" version={1} layouts={layouts} />);
+  fireEvent.load(frame);
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 320);
+
+  rerender(<DraftPreview page="homepage" version={1} layouts={[...layouts].reverse()} />);
+  location.href = frame.src;
+  fireEvent.load(frame);
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+});
+
 it("讀取預覽時的其他例外仍會拋出", () => {
   const { rerender } = render(<DraftPreview page="homepage" version={0} />);
   Object.defineProperty(screen.getByTitle("草稿預覽"), "contentWindow", {

@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AUTH_FILE, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "./helpers/auth";
 import { waitForNoPendingRequests } from "./helpers/network";
+import { publishHomepage } from "./helpers/page-switches";
+import type { SiteLayout } from "../../src/modules/site-appearance/domain";
 import { gotoSettled } from "./helpers/streaming";
 
 const TRACKING_HOSTS = /googletagmanager\.com|google-analytics\.com|facebook\.(?:net|com)/;
@@ -142,8 +144,7 @@ test.describe("Analytics scripts", () => {
       // 只有編輯風版型的頁首有聯絡頁連結
       await gotoSettled(page, "/");
       const layout = (await page.locator("[data-site-layout]").getAttribute("data-site-layout"))!.toUpperCase();
-      const setLayout = async (value: string) =>
-        expect((await page.request.put("/api/site-appearance", { headers: SAME_ORIGIN, data: { layout: value } })).ok()).toBeTruthy();
+      const setLayout = (value: string) => publishHomepage(page, { layout: value as SiteLayout });
       const setContact = async (data: Record<string, boolean>) =>
         expect((await page.request.put("/api/admin/inquiries/settings", { headers: SAME_ORIGIN, data })).ok()).toBeTruthy();
 

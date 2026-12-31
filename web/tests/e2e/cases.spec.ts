@@ -5,6 +5,7 @@ import { createPrismaClient } from "../../src/lib/prisma-client";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
+import { publishPage } from "./helpers/page-drafts";
 import { setPageSwitches } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -146,10 +147,7 @@ test.describe("實戰案例", () => {
     const sections = DEFAULT_HOMEPAGE.sections.map((section) => (section.key === "cases" ? { ...section, caseId: data.id } : section));
 
     try {
-      const saved = await page.request.put("/api/site-appearance/homepage", {
-        headers: SAME_ORIGIN, data: { sections, navItems: DEFAULT_HOMEPAGE.navItems },
-      });
-      expect(saved.ok()).toBeTruthy();
+      await publishPage(page, "homepage", { sections, navItems: DEFAULT_HOMEPAGE.navItems });
       await gotoSettled(page, "/admin/appearance");
       await expect(page.getByRole("region", { name: "精選案例" }).getByLabel("指定案例")).toHaveValue(data.id);
 

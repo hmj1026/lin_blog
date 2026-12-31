@@ -32,6 +32,8 @@ export interface ResourceAdapter {
   describe?(field: string, revision: Snapshot, current: Snapshot, names: ReadonlyMap<string, string>): RevisionChange[] | null;
   /** 舊版本沒有時，還原不帶目前值，讓發布沿用公開的值。 */
   inheritsPublic?: readonly string[];
+  /** 還原前補上舊版本沒有、但目前有而必須明確清掉的內容。 */
+  completeVersion?(snapshot: Snapshot, current: Snapshot): Snapshot;
 }
 
 export interface RevisionDependencies {

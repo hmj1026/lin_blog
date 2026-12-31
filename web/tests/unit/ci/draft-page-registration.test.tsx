@@ -38,7 +38,10 @@ vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }
 vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: async () => null },
   postsQueries: { listPublishedPostsPaginated: async () => ({ pagination: { total: 0 } }), listPublishedPosts: async () => [] },
-  siteAppearanceQueries: { getLayout: async () => "EDITORIAL", getHomepage: async () => (await import("@/modules/site-appearance/domain/homepage")).DEFAULT_HOMEPAGE },
+  siteAppearanceQueries: {
+    getLayout: async () => "EDITORIAL", getHomepage: async () => (await import("@/modules/site-appearance/domain/homepage")).DEFAULT_HOMEPAGE,
+    getLayoutContent: async () => ({ layout: "EDITORIAL" }),
+  },
   siteSettingsQueries: { getDefault: async () => null },
   sitePagesQueries: {
     getCollaboration: async () => ({ title: null, content: null, allowRawHtml: false, showRawHtmlToc: false, published: false }),

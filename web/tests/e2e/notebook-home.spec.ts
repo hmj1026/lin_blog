@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_HOMEPAGE, type Homepage } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin } from "./helpers/auth";
+import { publishPage } from "./helpers/page-drafts";
 import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 由後台開啟版型預覽；只影響這個瀏覽器，不改變訪客看到的版型。 */
 async function openPreview(page: Page, label: string) {
   await loginAsAdmin(page);
-  await page.goto("/admin/appearance");
+  await page.goto("/admin/appearance?tab=layout");
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: `預覽「${label}」（開新分頁）` }).click();
   const preview = await popup;
@@ -15,12 +16,7 @@ async function openPreview(page: Page, label: string) {
   return preview;
 }
 
-async function saveHomepage(page: Page, homepage: Homepage) {
-  const response = await page.request.put("/api/site-appearance/homepage", {
-    data: homepage, headers: { origin: new URL(page.url()).origin },
-  });
-  expect(response.ok(), await response.text()).toBe(true);
-}
+const saveHomepage = (page: Page, homepage: Homepage) => publishPage(page, "homepage", homepage);
 
 /** 主視覺與最新文章都有內容的首頁。 */
 function content() {

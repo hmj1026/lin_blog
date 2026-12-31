@@ -11,6 +11,8 @@ type ConfirmationDialogProps = {
   description: React.ReactNode;
   confirmLabel?: string;
   pending?: boolean;
+  /** 只停用確認鈕，仍可取消。 */
+  confirmDisabled?: boolean;
   returnFocus?: HTMLElement | null;
   onConfirm: () => void;
   onCancel: () => void;
@@ -23,6 +25,7 @@ export function ConfirmationDialog({
   description,
   confirmLabel = "確認",
   pending = false,
+  confirmDisabled = false,
   returnFocus,
   onConfirm,
   onCancel,
@@ -46,7 +49,7 @@ export function ConfirmationDialog({
           <Button type="button" variant="ghost" onClick={onCancel} disabled={pending}>
             取消
           </Button>
-          <Button type="button" variant="danger" onClick={onConfirm} disabled={pending}>
+          <Button type="button" variant="danger" onClick={onConfirm} disabled={pending || confirmDisabled}>
             {confirmLabel}
           </Button>
         </div>

@@ -15,10 +15,19 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn(() => { throw new Error("redirect"); }),
   notFound: vi.fn(() => { throw new Error("not-found"); }),
 }));
+vi.mock("@/app/(frontend)/blog/page", () => ({ default: () => <p>文章總覽內容</p> }));
+vi.mock("@/app/(frontend)/cases/page", () => ({ default: () => <p>案例內容</p> }));
+vi.mock("@/app/(frontend)/contact/page", () => ({ default: () => <p>聯絡內容</p> }));
 vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: vi.fn() },
-  siteAppearanceQueries: { getLayout: vi.fn(), getHomepage: vi.fn() },
-  sitePagesQueries: { getCollaboration: vi.fn(async () => ({ title: " ", content: "<p>公開邀約</p>", allowRawHtml: false, showRawHtmlToc: false })) },
+  siteAppearanceQueries: {
+    getLayout: vi.fn(), getHomepage: vi.fn(),
+    getLayoutContent: vi.fn(async () => ({ layout: "CLASSIC", arrangements: {}, sectionExtras: {}, placements: {} })),
+  },
+  sitePagesQueries: {
+    getCollaboration: vi.fn(async () => ({ title: " ", content: "<p>公開邀約</p>", allowRawHtml: false, showRawHtmlToc: false })),
+    getServices: vi.fn(async () => ({ published: false })),
+  },
   siteSettingsQueries: { getDefault: vi.fn(async () => ({ aboutTitle: "公開標題", aboutContent: "<p>公開內容</p>" })) },
 }));
 vi.mock("@/components/raw-html-post-frame", () => ({
@@ -48,8 +57,8 @@ const draftHomepage = (): Homepage => {
 };
 const record = (content: object) => ({ content, revision: 1, baseRevision: 0, restored: false, editorName: null, updatedAt: new Date() });
 
-async function show(page: string, layout?: string) {
-  render(await preview.default({ params: Promise.resolve({ page }), searchParams: Promise.resolve({ layout }) }));
+async function show(page: string, layout?: string, view?: string) {
+  render(await preview.default({ params: Promise.resolve({ page }), searchParams: Promise.resolve({ layout, view }) }));
 }
 
 describe("草稿預覽頁", () => {
@@ -90,9 +99,28 @@ describe("草稿預覽頁", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, "CLASSIC", "不存在"])("版型 %s 不使用共用首頁設定時，改用使用它的版型", async (layout) => {
+  it.each([undefined, "不存在"])("版型 %s 且草稿沒有改選時，改用使用共用首頁設定的版型", async (layout) => {
     await show("homepage", layout);
     expect(screen.getByText(new RegExp(`編輯風 首頁 ${SECRET}`))).toBeInTheDocument();
+  });
+
+  it("沒指定版型時依草稿改選的版型顯示", async () => {
+    vi.mocked(siteAppearanceQueries.getLayout).mockResolvedValue("EDITORIAL");
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({ ...draftHomepage(), layout: "CLASSIC" }));
+    await show("homepage");
+    expect(screen.getByText(new RegExp(`經典 首頁 ${SECRET}`))).toBeInTheDocument();
+  });
+
+  it.each([
+    ["blog", "文章總覽內容"],
+    ["cases", "案例內容"],
+    ["services", "「服務項目」頁面目前未公開，訪客看不到。"],
+    ["contact", "「合作聯絡」頁面目前未公開，訪客看不到。"],
+  ])("可切到 %s 頁面，頁首依草稿", async (view, text) => {
+    await show("homepage", "EDITORIAL", view);
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText(/編輯風 導覽/)).toBeInTheDocument();
+    expect(screen.queryByText(/編輯風 首頁/)).toBeNull();
   });
 
   it("沒有草稿時顯示公開內容", async () => {

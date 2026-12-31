@@ -10,7 +10,12 @@ vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/rbac", () => ({ roleHasPermission: vi.fn(), roleHasAnyPermission: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: vi.fn(async () => null), publicRevision: vi.fn(async () => 0) },
-  siteAppearanceQueries: { getLayout: vi.fn(async () => "CLASSIC"), getHomepage: vi.fn(async () => DEFAULT_HOMEPAGE) },
+  siteAppearanceQueries: {
+    getLayoutContent: vi.fn(async () => ({ layout: "CLASSIC", arrangements: {}, sectionExtras: {}, placements: {} })),
+    getHomepage: vi.fn(async () => DEFAULT_HOMEPAGE),
+  },
+  sitePagesQueries: { listOpenServices: vi.fn(async () => []) },
+  mediaQueries: { getUploadById: vi.fn(async (id: string) => (id === "gone" ? { deletedAt: new Date() } : { deletedAt: null })) },
   postsQueries: { listAllCategories: vi.fn(async () => []), listFeaturedPostChoices: vi.fn(), listPublishedPosts: vi.fn(async () => []) },
   siteSettingsQueries: { getDefault: vi.fn(async () => null), getOrCreateDefault: vi.fn(async () => ({ showBlogLink: true, showAbout: false, showCases: false, heroTitle: "主標" })) },
 }));
@@ -19,13 +24,21 @@ vi.mock("@/components/admin/classic-copy-form", () => ({
     <div data-testid="group" data-keys={Object.keys(initialSettings).length}>經典版文案{active ? "（啟用中）" : ""}</div>
   ),
 }));
-vi.mock("@/components/admin/layout-switcher", () => ({ LayoutSwitcher: () => <div>版型切換</div> }));
+const editorProps = vi.hoisted(() => ({ last: {} as object }));
 vi.mock("@/components/admin/homepage/homepage-editor", () => ({
-  HomepageEditor: ({ canPublish, posts, initial, draft }: {
+  HomepageEditor: (props: {
     canPublish: boolean; posts: Array<{ title: string }>; initial: Homepage; draft: { content: Homepage } | null;
-  }) => (
-    <div data-testid="group" data-initial={switchesOf(initial)} data-draft={draft ? switchesOf(draft.content) : undefined}>{canPublish ? "可發布" : "僅草稿"}：{posts.map(({ title }) => title).join("、")}</div>
-  ),
+    classic: React.ReactNode;
+  }) => {
+    editorProps.last = props;
+    const { canPublish, posts, initial, draft, classic } = props;
+    return (
+      <>
+        <div data-testid="group" data-initial={switchesOf(initial)} data-draft={draft ? switchesOf(draft.content) : undefined}>{canPublish ? "可發布" : "僅草稿"}：{posts.map(({ title }) => title).join("、")}</div>
+        {classic}
+      </>
+    );
+  },
 }));
 
 const switchesOf = ({ showBlogLink, showAbout, showCases }: Homepage) => [showBlogLink, showAbout, showCases].join();
@@ -45,19 +58,28 @@ describe("外觀與首頁頁面", () => {
     ]);
   });
 
-  it("只有草稿權限時看不到版型切換，也看不到不可公開文章的標題", async () => {
+  it("只有草稿權限時看不到不可公開文章的標題", async () => {
     grant("pages:draft");
     render(await AdminAppearancePage());
-    expect(screen.queryByText("版型切換")).toBeNull();
     expect(screen.getByText("僅草稿：公開文章、未公開的文章")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent("機密標題");
   });
 
-  it("可發布且可管理文章的人看得到版型切換與完整標題", async () => {
+  it("可發布且可管理文章的人看得到完整標題", async () => {
     grant("settings:manage", "posts:write");
     render(await AdminAppearancePage());
-    expect(screen.getByText("版型切換")).toBeInTheDocument();
     expect(screen.getByText("可發布：公開文章、未公開的機密標題")).toBeInTheDocument();
+  });
+
+  it("依網址開啟頁籤，並標出草稿中媒體庫已刪除的版面圖片", async () => {
+    grant("settings:manage");
+    const image = (src: string) => ({ image: src, alt: "圖", focus: { x: 50, y: 50 } });
+    vi.mocked(pageDraftQueries.get).mockResolvedValueOnce({
+      content: { ...DEFAULT_HOMEPAGE, placements: { life: image("/api/files/gone"), cta: image("/api/files/here") } },
+      revision: 1, editorName: null, updatedAt: new Date(),
+    } as never);
+    render(await AdminAppearancePage({ searchParams: Promise.resolve({ tab: "images" }) }));
+    expect(editorProps.last).toMatchObject({ initialTab: "images", missingImages: ["/api/files/gone"] });
   });
 
   it("只有草稿權限時看不到經典版文案，也不讀取站點設定全文", async () => {
@@ -67,18 +89,12 @@ describe("外觀與首頁頁面", () => {
     expect(siteSettingsQueries.getOrCreateDefault).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["CLASSIC", ["經典版文案（啟用中）", "可發布"]],
-    ["EDITORIAL", ["可發布", "經典版文案"]],
-    ["NOTEBOOK", ["可發布", "經典版文案"]],
-  ])("啟用 %s 時，目前版型用的內容排在前面", async (layout, order) => {
+  it.each([["CLASSIC", "經典版文案（啟用中）"], ["EDITORIAL", "經典版文案"]])("啟用 %s 時標示經典版文案是否啟用中", async (layout, label) => {
     grant("settings:manage");
-    vi.mocked(siteAppearanceQueries.getLayout).mockResolvedValueOnce(layout as never);
+    vi.mocked(siteAppearanceQueries.getLayoutContent).mockResolvedValueOnce({ layout } as never);
     render(await AdminAppearancePage());
-    const groups = screen.getAllByTestId("group").map((node) => node.textContent!.split("：")[0]);
-    expect(groups).toEqual(order);
     // 只把經典版文案需要的 10 個欄位交給瀏覽器
-    expect(screen.getByText(/經典版文案/)).toHaveAttribute("data-keys", "10");
+    expect(screen.getByText(label)).toHaveAttribute("data-keys", "10");
   });
 
   it("編輯器帶入公開的開關；草稿有值時以草稿為準，舊草稿沿用公開的值", async () => {

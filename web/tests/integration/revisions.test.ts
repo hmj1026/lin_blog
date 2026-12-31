@@ -3,7 +3,7 @@ import { pageDraftUseCases } from "@/modules/page-drafts";
 import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { REVISION_LIMIT, SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";

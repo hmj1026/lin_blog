@@ -1,4 +1,6 @@
-import { HOME_SECTION_FIELDS, HOME_SECTION_LABELS, requiresTitle, type HomeSection } from "@/modules/site-appearance/client";
+import {
+  HOME_SECTION_FIELDS, HOME_SECTION_LABELS, isSafeHref, requiresTitle, type HomeSection,
+} from "@/modules/site-appearance/client";
 import { CoverOverride } from "./cover-override";
 import { Categories, Featured, type Category, type Post } from "./selection";
 import { SectionImage } from "./section-image";
@@ -40,20 +42,44 @@ export function CaseChoice({ id, error, caseId, onChange, cases = [], caseProble
   );
 }
 
+/** 發布會被拒的連結：缺文字，或網址不安全。 */
+export const hasInvalidLinks = ({ links }: HomeSection) => links.some(({ label, href }) => (
+  (!label.trim() && Boolean(href.trim())) || !isSafeHref(href.trim())
+));
+
+/** 區塊的連結列；固定列數讓管理者可先填後面的連結。 */
+export function LinkFields({ section, update }: { section: HomeSection; update: (patch: Partial<HomeSection>) => void }) {
+  const links = Array.from({ length: HOME_SECTION_FIELDS[section.key].links ?? 0 }, (_, i) => section.links[i] ?? { label: "", href: "" });
+
+  function editLink(index: number, patch: Partial<HomeSection["links"][number]>) {
+    update({ links: links.map((link, i) => i === index ? { ...link, ...patch } : link) });
+  }
+
+  return links.map((link, index) => (
+    <fieldset key={index}>
+      <legend>連結 {index + 1}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>文字<input required={!!link.href.trim()} pattern={link.href.trim() ? ".*\\S.*" : undefined} maxLength={40} value={link.label} onChange={e => editLink(index, { label: e.target.value })} /></label>
+        <label>網址
+          {/* 讓發布前的欄位檢查找得到不安全的網址 */}
+          <input ref={(input) => input?.setCustomValidity(isSafeHref(link.href.trim()) ? "" : "連結須為站內路徑、https 網址或 mailto")}
+            value={link.href} onChange={e => editLink(index, { href: e.target.value })} />
+          {section.key === "latest" && <span className="text-xs text-base-300">留空時連到文章總覽</span>}
+          {section.key === "life" && <span className="text-xs text-base-300">留空時連到生活分類</span>}
+        </label>
+      </div>
+    </fieldset>
+  ));
+}
+
 /** 依區塊支援的欄位顯示設定，保留未編輯的內容。 */
 export function SectionFields({ section, update, categories, posts, cases, caseProblem, casesClosed }: Choices & {
   section: HomeSection; update: (patch: Partial<HomeSection>) => void;
 }) {
   const fields = HOME_SECTION_FIELDS[section.key];
   const name = HOME_SECTION_LABELS[section.key];
-  const links = Array.from({ length: fields.links ?? 0 }, (_, i) => section.links[i] ?? { label: "", href: "" });
   const titleRequired = requiresTitle(section);
   const purpose = section.key === "life" ? "LIFE" : "PROFESSIONAL";
-
-  /** 固定列數讓管理者可先填後面的連結。 */
-  function editLink(index: number, patch: Partial<HomeSection["links"][number]>) {
-    update({ links: links.map((link, i) => i === index ? { ...link, ...patch } : link) });
-  }
 
   /** 依文章識別碼更新專用封面，排序精選後仍對應同一篇。 */
   function coverFor(postId: string, title: string) {
@@ -81,18 +107,7 @@ export function SectionFields({ section, update, categories, posts, cases, caseP
           onPick={({ src, alt }) => update({ image: src, imageAlt: alt })} />
         <label>圖片替代文字<input maxLength={120} value={section.imageAlt} onChange={e => update({ imageAlt: e.target.value })} /></label>
       </>}
-      {links.map((link, index) => (
-        <fieldset key={index}>
-          <legend>連結 {index + 1}</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>文字<input required={!!link.href.trim()} pattern={link.href.trim() ? ".*\\S.*" : undefined} maxLength={40} value={link.label} onChange={e => editLink(index, { label: e.target.value })} /></label>
-            <label>網址<input value={link.href} onChange={e => editLink(index, { href: e.target.value })} />
-              {section.key === "latest" && <span className="text-xs text-base-300">留空時連到文章總覽</span>}
-              {section.key === "life" && <span className="text-xs text-base-300">留空時連到生活分類</span>}
-            </label>
-          </div>
-        </fieldset>
-      ))}
+      <LinkFields section={section} update={update} />
       {fields.count && <label>篇數<input type="number" min={1} max={12} required value={section.count || ""}
         onChange={e => update({ count: Number(e.target.value) })} /></label>}
       {fields.categories && <Categories categories={categories} purpose={purpose} sortable={section.key === "topics"}

@@ -3,7 +3,7 @@ import { pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
 import { SINGLETON_ID, revisionsUseCases, type RestoreOptions, type RevisionResource } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";

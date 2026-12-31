@@ -80,7 +80,7 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
       if (!allowed) return { missingPermission: "subscribers:configure" } as const;
     }
 
-    const restored = { ...current, ...snapshot };
+    const restored = { ...current, ...(adapter.completeVersion?.(snapshot, current) ?? snapshot) };
     // 不覆寫其他人剛修改的訂閱設定，只送出這次還原會改變的訂閱欄位。
     const payload = { ...restored };
     for (const field of deps.newsletterFields) {

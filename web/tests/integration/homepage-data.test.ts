@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getEditorialHome } from "@/lib/server/storefront";
 import { postsUseCases } from "@/modules/posts";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 

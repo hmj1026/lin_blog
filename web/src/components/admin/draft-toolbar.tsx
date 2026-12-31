@@ -154,7 +154,9 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         returnFocus={publishButton}
         description={lines(draft.overwrite?.message, publishWarning)}
         confirmLabel="仍要發布"
+        // 發布送出的是已儲存的草稿，有未存的修改時不可確認；取消只在發布中停用
         pending={draft.busy === "publish"}
+        confirmDisabled={draft.busy !== null || draft.dirty}
         onConfirm={() => void draft.publish(draft.overwrite?.publicRevision)}
         onCancel={draft.dismissOverwrite}
       />

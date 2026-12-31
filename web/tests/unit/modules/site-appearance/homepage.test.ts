@@ -8,9 +8,7 @@ import {
 function setup(stored: { sections: unknown; navItems: unknown } | null = null) {
   const repo = {
     getLayout: vi.fn(async () => null),
-    setLayout: vi.fn(async () => undefined),
     getHomepage: vi.fn(async () => stored),
-    saveHomepage: vi.fn<(homepage: Homepage) => Promise<void>>(async () => undefined),
     getLayoutContent: vi.fn(async () => null),
   };
   const onInvalid = vi.fn();
@@ -77,20 +75,17 @@ describe("首頁設定", () => {
     });
   });
 
-  it("儲存調整後的順序、開關與文案", async () => {
-    const { repo, useCases } = setup();
+  it("儲存調整後的順序、開關與文案", () => {
     const next = withSection("latest", { title: " 近期文章 ", count: 3, enabled: false });
     next.sections.reverse();
-    await useCases.updateHomepage(next);
-    const saved = repo.saveHomepage.mock.calls[0][0];
+    const saved = homepageSchema.parse(next);
     expect(saved.sections.map((section) => section.key)).toEqual(["life", "about", "cases", "latest", "topics", "featured", "hero"]);
     expect(saved.sections[3]).toMatchObject({ title: "近期文章", count: 3, enabled: false });
   });
 
-  it("清空的標題維持空白，不補回預設文案", async () => {
-    const { repo, useCases } = setup();
-    await useCases.updateHomepage(withSection("latest", { title: "", links: [] }));
-    expect(repo.saveHomepage.mock.calls[0][0].sections.find((section) => section.key === "latest")).toMatchObject({ title: "", links: [] });
+  it("清空的標題維持空白，不補回預設文案", () => {
+    const saved = homepageSchema.parse(withSection("latest", { title: "", links: [] }));
+    expect(saved.sections.find((section) => section.key === "latest")).toMatchObject({ title: "", links: [] });
   });
 
   describe("眉標、貼紙、專用封面與排除精選", () => {
@@ -126,10 +121,9 @@ describe("首頁設定", () => {
       expect(rendered.sections[0]).toMatchObject({ sticker: "", coverOverrides: [], excludeFeatured: true });
     });
 
-    it("保存各區眉標、貼紙、專用封面與排除設定", async () => {
-      const { repo, useCases } = setup();
-      await useCases.updateHomepage(withSection("featured", { eyebrow: " 眉標 ", sticker: " 貼紙 ", postIds: [postId], coverOverrides: [override], excludeFeatured: false }));
-      expect(repo.saveHomepage.mock.calls[0][0].sections[1]).toMatchObject({
+    it("保存各區眉標、貼紙、專用封面與排除設定", () => {
+      const saved = homepageSchema.parse(withSection("featured", { eyebrow: " 眉標 ", sticker: " 貼紙 ", postIds: [postId], coverOverrides: [override], excludeFeatured: false }));
+      expect(saved.sections[1]).toMatchObject({
         eyebrow: "眉標", sticker: "貼紙", coverOverrides: [override], excludeFeatured: false,
       });
     });
@@ -138,15 +132,12 @@ describe("首頁設定", () => {
       ["缺少替代文字", { ...override, imageAlt: " " }],
       ["站外圖片", { ...override, image: "https://example.com/a.png" }],
       ["沒有圖片", { ...override, image: "" }],
-    ])("專用封面%s時不能儲存", async (_name, item) => {
-      const { repo, useCases } = setup();
-      await expect(useCases.updateHomepage(withSection("featured", { postIds: [postId], coverOverrides: [item] }))).rejects.toThrow();
-      expect(repo.saveHomepage).not.toHaveBeenCalled();
+    ])("專用封面%s時不能儲存", (_name, item) => {
+      expect(() => homepageSchema.parse(withSection("featured", { postIds: [postId], coverOverrides: [item] }))).toThrow();
     });
 
-    it("貼紙過長時不能儲存", async () => {
-      const { useCases } = setup();
-      await expect(useCases.updateHomepage(withSection("hero", { sticker: "字".repeat(41) }))).rejects.toThrow();
+    it("貼紙過長時不能儲存", () => {
+      expect(() => homepageSchema.parse(withSection("hero", { sticker: "字".repeat(41) }))).toThrow();
     });
 
     it("草稿可暫缺替代文字，發布時指出是哪一篇封面", () => {
@@ -156,11 +147,7 @@ describe("首頁設定", () => {
     });
 
     it.each([
-      ["儲存公開設定", async (content: Homepage) => {
-        const { repo, useCases } = setup();
-        await useCases.updateHomepage(content);
-        return repo.saveHomepage.mock.calls[0][0];
-      }],
+      ["儲存公開設定", async (content: Homepage) => homepageSchema.parse(content)],
       ["發布驗證", async (content: Homepage) => parsePublishableHomepage(content)],
       ["儲存草稿", async (content: Homepage) => homepageDraftSchema.parse(content)],
     ])("%s時移除不在精選清單的專用封面", async (_name, run) => {
@@ -222,9 +209,7 @@ describe("首頁設定", () => {
     ["以站內路徑偽裝的站外連結", withSection("hero", { links: [{ label: "點我", href: "//example.com" }] })],
     ["反斜線偽裝的站外連結", withSection("hero", { links: [{ label: "點我", href: "/\\example.com" }] })],
     ["沒有文字的連結", withSection("hero", { links: [{ label: " ", href: "/blog" }] })],
-  ])("拒絕%s", async (_name, payload) => {
-    const { repo, useCases } = setup();
-    await expect(useCases.updateHomepage(payload)).rejects.toThrow();
-    expect(repo.saveHomepage).not.toHaveBeenCalled();
+  ])("拒絕%s", (_name, payload) => {
+    expect(() => homepageSchema.parse(payload)).toThrow();
   });
 });

@@ -5,7 +5,7 @@ import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/p
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
 import { SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
