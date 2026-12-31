@@ -90,6 +90,7 @@ function cacheByObject<P, R>(fn: (params: P) => Promise<R>) {
 }
 
 const listPublishedPosts = cacheByOptionalObject(postsUseCases.listPublishedPosts);
+const listSameCategoryPosts = cacheByObject(postsUseCases.listSameCategoryPosts);
 const listPublishedPostsByIds = cacheByObject(postsUseCases.listPublishedPostsByIds);
 const listPublishedPostsPaginated = cacheByObject(postsUseCases.listPublishedPostsPaginated);
 const listAdminPosts = cacheByObject((params: Parameters<typeof postsUseCases.listAdminPosts>[0]) => postsUseCases.listAdminPosts(params));
@@ -168,6 +169,10 @@ export const postsQueries = {
   getReadablePostBySlug: (input: { slug: string; allowDraft: boolean }) => getReadablePostBySlug(toCacheKey(input)),
   /** 含未發布的變更；只能在 `canPreviewDraft()` 為真時呼叫。 */
   getPreviewPost: cacheFn((slug: string) => postDraftUseCases.preview(slug)),
+  listSameCategoryPosts: ({ post, take }: Parameters<typeof postsUseCases.listSameCategoryPosts>[0]) => {
+    const categories = post.categories.map(c => c.id).sort().map(id => ({ id }));
+    return listSameCategoryPosts({ post: { slug: post.slug, categories }, take });
+  },
   listRelatedPublishedPosts: (input: { post: { slug: string; categories: { id: string }[]; tags: { id: string }[] } }) =>
     listRelatedPublishedPosts(toRelatedKey(input)),
   listActiveCategories,

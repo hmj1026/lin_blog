@@ -18,6 +18,7 @@ vi.mock("react", async (importOriginal) => {
 });
 
 const mockPostsUseCases = {
+  listSameCategoryPosts: vi.fn(),
   listPublishedPosts: vi.fn(),
 };
 
@@ -60,6 +61,15 @@ vi.mock("@/modules/newsletter", () => ({
 }));
 
 describe("server-queries", () => {
+  it("同分類查詢忽略分類順序和文章內文，篇數不同時分開快取", async () => {
+    const { postsQueries } = await import("@/lib/server-queries");
+    const post = { slug: "p", categories: [{ id: "b" }, { id: "a" }], content: "內文" };
+    await postsQueries.listSameCategoryPosts({ post, take: 3 });
+    await postsQueries.listSameCategoryPosts({ post: { slug: "p", categories: [...post.categories].reverse() }, take: 3 });
+    await postsQueries.listSameCategoryPosts({ post, take: 1 });
+    expect(mockPostsUseCases.listSameCategoryPosts).toHaveBeenCalledTimes(2);
+  });
+
   beforeEach(() => {
     vi.resetModules();
     mockPostsUseCases.listPublishedPosts.mockReset();
