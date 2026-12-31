@@ -159,11 +159,11 @@ test("兩人同時編輯公開中的文章，後儲存的一方收到提示並�
 
     // 對方已儲存的內容沒有被覆蓋
     await otherPage.getByRole("button", { name: "載入最新變更" }).click();
-    const dialog = otherPage.getByRole("dialog", { name: "尚有未儲存變更" });
+    const dialog = otherPage.getByRole("dialog", { name: "載入最新變更" });
     await dialog.getByRole("button", { name: "取消" }).click();
     await expect(otherPage.locator("#post-excerpt")).toHaveValue(`乙的摘要${key}`);
     await otherPage.getByRole("button", { name: "載入最新變更" }).click();
-    await dialog.getByRole("button", { name: "重新載入" }).click();
+    await dialog.getByRole("button", { name: "載入最新變更" }).click();
     await expect(otherPage.locator("#post-title")).toHaveValue(`甲的標題${key}`);
     await expect(otherPage.locator("#post-excerpt")).toHaveValue("公開摘要");
   } finally {

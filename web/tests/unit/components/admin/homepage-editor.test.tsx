@@ -236,9 +236,10 @@ describe("首頁草稿編輯", () => {
     const user = setup();
     type("我的版本");
     await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
-    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/遺失.*先複製/);
+    const dialog = screen.getByRole("dialog", { name: "載入最新草稿" });
+    expect(dialog).toHaveTextContent(/遺失.*先複製/);
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
-    await user.click(screen.getByRole("button", { name: "重新載入" }));
+    await user.click(within(dialog).getByRole("button", { name: "載入最新草稿" }));
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
   });

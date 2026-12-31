@@ -59,7 +59,15 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
   });
 
-  it.each(["儲存", "預覽", "重試"])("按「%s」先確認：取消不送出且保留輸入，確認後才送出", async (button) => {
+  it("以純文字貼入的標籤不會被移除，照常自動儲存", async () => {
+    open();
+    paste('<p>&lt;div style="color:red"&gt;測試&lt;/div&gt;</p>');
+    expect(await screen.findByText("草稿已儲存", {}, { timeout: 3000 })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(sent("PUT")).toHaveLength(1);
+  });
+
+  it.each(["儲存", "預覽", "移除格式並儲存"])("按「%s」先確認：取消不送出且保留輸入，確認後才送出", async (button) => {
     open();
     paste();
     await click(button);

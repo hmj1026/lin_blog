@@ -15,7 +15,7 @@ test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404"
 
   try {
     // 從未啟用開始，兩次發布都會改變前台啟用狀態
-    await publishPage(page, "collaboration", { ...original, published: false });
+    await publishPage(page, "collaboration", { ...original, seoDescription: null, published: false });
     for (const published of [true, false]) {
       await gotoSettled(page, "/admin/collaboration");
       const editor = page.getByTestId("collaboration-editor-form");
@@ -38,6 +38,8 @@ test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404"
         const response = await page.goto(path);
         expect(response?.status()).toBe(published ? 200 : 404);
         if (published) await expect(page.getByRole("heading", { name: title })).toBeVisible();
+        // SEO 說明留空時不輸出說明，與編輯頁欄位的提示一致
+        if (published && path === "/collaboration") await expect(page.locator('meta[name="description"]')).toHaveCount(0);
       }
     }
   } finally {

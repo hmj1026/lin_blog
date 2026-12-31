@@ -36,6 +36,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
   // 發布中按鈕停用而失去焦點，確認視窗關閉後交還
   const [publishButton, setPublishButton] = useState<HTMLElement | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  const loadLatest = `載入最新${noun}`;
   const blocked = !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null || draft.unavailable !== null;
 
   // 發布後按鈕停用，焦點會掉到頁面開頭；等確認視窗關閉再移到狀態文字。使用者已在編輯其他欄位時不搶焦點
@@ -85,7 +86,10 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         )}
       </div>
 
-      {draft.failure && <AdminFeedback tone="error" message={draft.failure} onRetry={() => void draft.save()} />}
+      {draft.failure && (
+        <AdminFeedback tone="error" message={draft.failure} onRetry={() => void draft.save()}
+          retryLabel={draft.paused ? "移除格式並儲存" : undefined} />
+      )}
       {draft.actionError && <AdminFeedback tone="error" message={draft.actionError} />}
       {draft.skipped.length > 0 && (
         <AdminFeedback tone="info" message={`以下分類或標籤已刪除，發布時略過：${draft.skipped.join("、")}。如需使用，請先從垃圾桶復原。`} />
@@ -100,8 +104,8 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         <div className="space-y-2">
           <AdminFeedback tone="error" message={`${draft.conflict}。你的輸入還在畫面上，尚未覆蓋任何人的內容。`} />
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.requestReloadLatest}>
-              載入最新{noun}
+            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.unsaved.requestReloadLatest(loadLatest)}>
+              {loadLatest}
             </Button>
             <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.replaceWithMine()}>
               以我的內容取代

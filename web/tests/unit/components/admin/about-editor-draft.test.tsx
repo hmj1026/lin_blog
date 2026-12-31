@@ -69,7 +69,7 @@ describe("關於我草稿編輯", () => {
     send.mockImplementation(async () => Response.json({ success: false, message: "草稿已被其他人修改" }, { status: 412 }));
     await user.type(screen.getByLabelText("標題"), "二");
     await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
-    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "載入最新草稿" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(screen.getByLabelText("標題")).toHaveValue("公開標題二");
   });

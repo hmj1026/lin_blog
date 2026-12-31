@@ -47,6 +47,11 @@ describe("合作邀約草稿編輯", () => {
     });
   });
 
+  it("SEO 說明提示留空時的實際結果", () => {
+    setup();
+    expect(screen.getByLabelText("SEO 說明")).toHaveAttribute("placeholder", expect.stringContaining("留空時不提供說明"));
+  });
+
   it("只有草稿權限時沒有發布按鈕，仍可捨棄", () => {
     setup({ draft: { title: "新標題" }, canPublish: false });
     expect(screen.queryByRole("button", { name: "發布" })).toBeNull();
@@ -64,7 +69,7 @@ describe("合作邀約草稿編輯", () => {
 
   it.each([
     ["啟用", false, true, /\/collaboration.*公開/],
-    ["下架", true, false, /下架.*訪客看不到.*\/contact/],
+    ["下架", true, false, /下架.*訪客看不到.*合作聯絡頁已發布時.*\/contact/],
   ])("%s時先說明影響，確認後才發布", async (_name, before, after, notice) => {
     const user = setup({ published: { published: before }, draft: { published: after } });
     await user.click(screen.getByRole("button", { name: "發布" }));

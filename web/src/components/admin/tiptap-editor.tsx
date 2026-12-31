@@ -193,7 +193,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             }
           }}
           aria-label="視覺內容原始碼"
-          title="視覺內容原始碼（仍會嚴格 sanitize，非文章層級原始 HTML 模式）"
+          title="視覺內容原始碼（儲存時會移除不支援的格式；要保留請改用「原始 HTML」）"
           className="size-9 p-2!"
         >
           <Code className="h-4 w-4" />
@@ -355,8 +355,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             }}
           />
           <p className="text-xs text-base-300">
-            進階「視覺內容原始碼」檢視：僅供編輯目前視覺內容的 HTML，儲存時仍會嚴格 sanitize；
-            這不是文章層級的「原始 HTML 模式」。
+            這裡編輯的是視覺內容的原始碼，儲存時會移除不支援的格式；要保留格式，請切換為「原始 HTML」。
           </p>
         </div>
       ) : (
