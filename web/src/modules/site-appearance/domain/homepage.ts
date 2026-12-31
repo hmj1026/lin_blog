@@ -4,7 +4,7 @@ import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
 import { copy, draftLinkSchema, isSafeHref, linkSchema } from "./copy-fields";
 import { placementLabel, SECTION_EXTRA_LABELS } from "./declarations";
-import { draftLayoutFields, findMergedProblems, publishLayoutFields } from "./layout-content";
+import { draftLayoutFields, findMergedProblems, isSame, omitUnchangedLayoutKeys, publishLayoutFields } from "./layout-content";
 import { insertMissing } from "./stored-items";
 
 /** 共用首頁設定的區塊；預設順序即顯示順序。 */
@@ -203,6 +203,59 @@ export function parsePublishableHomepage(draft: Homepage): Homepage {
   }
   if (!parsed.success || problems.length) throw badRequest(problems.join("\n"));
   return parsed.data;
+}
+
+const PAGE_SWITCH_LABELS: Record<(typeof PAGE_SWITCH_KEYS)[number], string> = {
+  showBlogLink: "文章總覽開關", showAbout: "關於我開關", showCases: "實戰案例開關", showSearchEntry: "搜尋入口開關",
+  showFooterSocial: "頁尾社群開關", showFooterNewsletter: "頁尾訂閱開關",
+};
+
+/** 比較前略過畫面上的空白列，與送出草稿時相同。 */
+const comparable = (section: HomeSection) => ({
+  ...section,
+  links: section.links.filter((link) => link.label.trim() || link.href.trim()),
+  coverOverrides: section.coverOverrides.filter((cover) => cover.image),
+});
+
+/** 清單型內容逐項比較；順序不同另外列出。 */
+function changedItems<T extends { key: string }>(
+  draft: T[], published: T[], order: string, nameOf: (key: T["key"]) => string, view: (item: T) => object = (item) => item,
+) {
+  const keys = (items: T[]) => items.map(({ key }) => key).join();
+  const changed = draft.filter((item) => {
+    const now = published.find(({ key }) => key === item.key);
+    return !now || !isSame(view(item), view(now));
+  }).map(({ key }) => nameOf(key));
+  return keys(draft) === keys(published) ? changed : [order, ...changed];
+}
+
+/**
+ * 草稿和公開內容不同的項目，也就是發布後會改變公開內容的部分；空陣列代表兩者相同。
+ * 版型欄位缺少的鍵沿用公開值，不列出。
+ */
+export function describeDraftChanges(
+  draft: Homepage, published: Homepage & { layout?: string }, services: ReadonlyArray<{ id: string; name: string }> = [],
+): string[] {
+  const placementName = (key: string) => {
+    const service = services.find(({ id }) => key === `service:${id}`);
+    return service ? `${placementLabel(key)}：${service.name}` : placementLabel(key);
+  };
+  const [mine, theirs] = [fillAddedFields(draft), fillAddedFields(published)];
+  const edits = omitUnchangedLayoutKeys(Object.fromEntries(
+    (["layout", "placements", "arrangements", "sectionExtras"] as const)
+      .filter((key) => draft[key] !== undefined).map((key) => [key, draft[key]]),
+  ) as Pick<Homepage, "layout" | "placements" | "arrangements" | "sectionExtras">, published);
+  const switches = [publicPageSwitches(draft), publicPageSwitches(published)];
+  // 多個項目可能同名（例如都已下架的服務圖片），清單只列一次
+  return [...new Set([
+    ...(edits.layout === undefined ? [] : ["版型"]),
+    ...changedItems(mine.sections, theirs.sections, "首頁區塊順序", (key) => `首頁區塊「${HOME_SECTION_LABELS[key]}」`, comparable),
+    ...changedItems(mine.navItems, theirs.navItems, "導覽順序", (key) => `導覽項目 ${NAV_ITEM_PATHS[key]}`),
+    ...PAGE_SWITCH_KEYS.filter((key) => switches[0][key] !== switches[1][key]).map((key) => PAGE_SWITCH_LABELS[key]),
+    ...Object.keys(edits.placements ?? {}).map((key) => `版面圖片「${placementName(key)}」`),
+    ...Object.keys(edits.arrangements ?? {}).map((key) => `版型編排（${key}）`),
+    ...Object.keys(edits.sectionExtras ?? {}).map((key) => `區塊「${SECTION_EXTRA_LABELS[key as keyof typeof SECTION_EXTRA_LABELS]}」`),
+  ])];
 }
 
 /** 草稿預覽用：略過尚未填完或不安全的值，呈現發布後會看到的畫面。 */

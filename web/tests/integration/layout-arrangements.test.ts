@@ -213,6 +213,28 @@ describe("版型編排與版面圖片（資料庫）", () => {
       .rejects.toThrow("版面圖片「合作區塊」替代文字：請填寫替代文字（目前公開的內容");
   });
 
+  it("發布回傳改到的圖片位置；變更紀錄用檔名指出圖片", async () => {
+    const [a, b] = [await upload(), await upload()];
+    await prisma.upload.update({ where: { id: b.id }, data: { originalName: "b.jpg" } });
+    await publish(homepage({ placements: { life: placement(a.id) } }));
+    const result = await publish(homepage({ placements: { life: placement(b.id) } }));
+    expect(result.placementKeys).toEqual(["life"]);
+
+    const [latest] = await history();
+    const { changes } = await revisionsUseCases.describeRevision("homepage", SINGLETON_ID, latest.id);
+    expect(changes).toContainEqual({ label: "版面圖片「生活靈感區塊」：圖片", revision: "a.jpg", current: "b.jpg" });
+    expect(JSON.stringify(changes)).not.toContain("/api/files/");
+  });
+
+  it("同名的不同檔案在變更紀錄分得出來", async () => {
+    const [a, b] = [await upload(), await upload()];
+    await publish(homepage({ placements: { life: placement(a.id) } }));
+    await publish(homepage({ placements: { life: placement(b.id) } }));
+    const [latest] = await history();
+    const { changes } = await revisionsUseCases.describeRevision("homepage", SINGLETON_ID, latest.id);
+    expect(changes).toContainEqual({ label: "版面圖片「生活靈感區塊」：圖片", revision: "a.jpg", current: "a.jpg（重新裁切或另一個檔案）" });
+  });
+
   it("公開回應不含未啟用版型的編排，也不含草稿的版型與圖片", async () => {
     const drafted = await upload();
     await publish(homepage({

@@ -1,4 +1,5 @@
 import { badRequest, notFoundError } from "@/lib/errors";
+import { changedKeys } from "@/modules/site-appearance/client";
 import { changedFields, toSnapshot, type RevisionResource, type Snapshot } from "../domain/revision";
 import {
   REVISION_FIELD_LABELS, describeKeyedItems, describeServicesField, formatRevisionValue, isBlankChange, type KeyedItem, type RevisionChange,
@@ -12,6 +13,10 @@ type RestoreCapabilities = { canConfigureNewsletter?: boolean | (() => Promise<b
 function describeForAudit(resource: RevisionResource, from: Snapshot, to: Snapshot): Record<string, unknown> {
   if (resource === "user") return { fromRoleId: from.roleId, toRoleId: to.roleId };
   if (resource === "role") return { affectedCount: (to.permissionKeys as string[]).length };
+  if (resource === "homepage") {
+    const placementKeys = changedKeys(from.placements as object | undefined, to.placements as object | undefined);
+    if (placementKeys.length) return { placementKeys };
+  }
   return {};
 }
 
@@ -46,7 +51,9 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
   ) {
     if (!names) return new Map<string, string>();
     const ids = resource === "homepage" || resource === "services" ? referencedPostIds(contents) : [];
-    return names(ids, options.canReadUnpublishedPosts === true);
+    const images = contents.flatMap((content) => Object.values((content.placements ?? {}) as Record<string, { image?: string }>))
+      .flatMap(({ image }) => (image ? [image] : []));
+    return names(ids, options.canReadUnpublishedPosts === true, [...new Set(images)]);
   }
 
   async function describeRevision(resource: RevisionResource, id: string, revisionId: number, options: DescribeOptions = {}) {

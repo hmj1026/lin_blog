@@ -30,9 +30,13 @@ export async function POST(request: Request, context: Context) {
   return guardedRoute(request, PAGE_PUBLISH_PERMISSION, "admin.page_drafts.publish_failed", async () => {
     const payload = await readJsonObject(request);
     const { actorId } = await revisionContext();
-    const { changedFields, publicRevision, layoutChange } = await pageDraftUseCases.publish(page, payload, actorId);
+    const { changedFields, placementKeys, publicRevision, layoutChange } = await pageDraftUseCases.publish(page, payload, actorId);
     revalidatePublicContent(PAGES[page].action);
-    await recordAuditEventSafely({ ...PAGES[page], summary: { changedFields } });
+    // 版型變更另有一筆帶前後名稱的紀錄，發布紀錄不重複列出
+    const fields = layoutChange ? changedFields.filter((field) => field !== "layout") : changedFields;
+    if (!layoutChange || fields.length > 0) {
+      await recordAuditEventSafely({ ...PAGES[page], summary: { changedFields: fields, ...(placementKeys && { placementKeys }) } });
+    }
     if (layoutChange) {
       await recordAuditEventSafely({
         ...PAGES[page], action: "appearance.layout_changed",

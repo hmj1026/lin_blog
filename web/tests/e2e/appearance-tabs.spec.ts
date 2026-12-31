@@ -5,8 +5,9 @@ import { createPrismaClient } from "../../src/lib/prisma-client";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { login, loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
-import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
-import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage } from "./helpers/page-drafts";
+import { focusWhenHydrated, pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
+import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage, savePageDraft } from "./helpers/page-drafts";
 import { publishHomepage } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -234,6 +235,60 @@ test("只有草稿權限的人可以改版型，但不能發布",async ({ page, 
     await editor.close();
     await page.request.delete(`/api/users/${(await created.json()).data.id}`, { headers: SAME_ORIGIN });
   }
+});
+
+test("儲存衝突的提示在頁面下方也看得到，焦點留在原欄位", async ({ page }, testInfo: TestInfo) => {
+  test.setTimeout(60_000);
+  for (const width of [375, 1280]) {
+    await discardHomepageDraft(page);
+    await page.setViewportSize({ width, height: 800 });
+    await gotoSettled(page, "/admin/appearance?tab=images");
+    const alt = page.getByRole("group", { name: "合作區塊" });
+    await expect(alt).toBeVisible();
+    await waitForHydrated(tab(page, "版面圖片"));
+    // 另一個人先存了草稿
+    await savePageDraft(page, "homepage", DEFAULT_HOMEPAGE);
+    await alt.scrollIntoViewIfNeeded();
+    const upload = alt.getByRole("button", { name: /從媒體庫選擇/ });
+    await focusWhenHydrated(upload);
+    // 任何修改都會觸發自動儲存；版型改選在另一個頁籤，這裡改首頁開關
+    await tab(page, "首頁").click();
+    await page.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: "尚未覆蓋任何人的內容" });
+    await expect(alert).toBeInViewport(SAVED);
+    await expect(page.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" })).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath(`conflict-${width}.png`) });
+    if (width === 1280) {
+      const { notice, rail } = await readBoxes({ notice: page.locator("[data-conflict]"), rail: page.locator("aside.admin-rail") });
+      expect(notice.x).toBeGreaterThanOrEqual(rail.x + rail.width);
+      // 中心點沒有被其他元素蓋住
+      expect(await page.locator("[data-conflict]").evaluate((element) => {
+        const { x, y, width: w, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(x + w / 2, y + height / 2));
+      })).toBe(true);
+      const device = (name: string) => page.getByRole("button", { name, exact: true });
+      const { mobile, desktop } = await readBoxes({ mobile: device("手機"), desktop: device("桌機") });
+      expect(mobile.y).toBe(desktop.y);
+    }
+  }
+});
+
+test("衝突提示佔位：375px 捲到底時最後一個欄位完整露出", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await gotoSettled(page, "/admin/appearance?tab=images");
+  await waitForHydrated(tab(page, "版面圖片"));
+  await savePageDraft(page, "homepage", DEFAULT_HOMEPAGE);
+  await tab(page, "首頁").click();
+  await page.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" }).click();
+  const notice = page.locator("[data-conflict]");
+  await expect(notice).toBeVisible(SAVED);
+
+  const last = page.locator("main :is(input, textarea, select, button):visible:not([data-conflict] *)").last();
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const { field, cover } = await readBoxes({ field: last, cover: notice });
+    expect(field.y + field.height).toBeLessThanOrEqual(cover.y);
+  }).toPass({ timeout: 15_000 });
 });
 
 test("三個頁籤在手機與桌機寬度都沒有水平捲動", async ({ page }, testInfo: TestInfo) => {

@@ -35,6 +35,13 @@ function homepageReferences(sections: unknown, src: string): MediaReference[] {
   });
 }
 
+/** 草稿中只有版面圖片引用這個媒體。 */
+function onlyPlacements(content: unknown, uploadId: string) {
+  if (!isRecord(content)) return false;
+  const rest = { ...content, placements: undefined };
+  return !JSON.stringify(rest).includes(uploadId);
+}
+
 /** 版面圖片；儲存內容未經驗證，逐層確認型別。 */
 function placementReferences(placements: unknown, src: string): MediaReference[] {
   if (!isRecord(placements)) return [];
@@ -151,7 +158,8 @@ async function collectReferences(
     const exact = content.includes(src);
     const name = `${PAGE_NAMES[draft.page as DraftPage]}草稿`;
     references.push({
-      resourceType: "page-draft", resourceId: draft.page, field: "draftContent",
+      // 只有版面圖片用到時，刪除提示連到版面圖片頁籤
+      resourceType: "page-draft", resourceId: draft.page, field: onlyPlacements(draft.content, uploadId) ? "placements" : "draftContent",
       certainty: exact ? "exact" : "manual-review",
       label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
     });
