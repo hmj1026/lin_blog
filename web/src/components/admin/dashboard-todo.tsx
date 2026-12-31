@@ -13,6 +13,8 @@ type DashboardTodoProps = {
   /** `"error"` 代表讀取失敗，只影響這個項目。 */
   health: HomepageHealth | "error" | null;
   posts: PostWork[] | null;
+  /** 近 7 天（台北時間，含今天）的高風險操作；`href` 帶相同期間與等級。`"error"` 代表讀取失敗。 */
+  highRisk: { count: number; from: string; to: string; href: string } | "error" | null;
 };
 
 function TodoItem({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -45,8 +47,8 @@ function HealthNotices({ health }: { health: HomepageHealth | "error" }) {
 }
 
 /** 今天要處理的事；合作聯絡只顯示邀約類型，不含任何訪客資料。 */
-export function DashboardTodo({ unread, health, posts }: DashboardTodoProps) {
-  if (!unread && !health && !posts) return null;
+export function DashboardTodo({ unread, health, posts, highRisk }: DashboardTodoProps) {
+  if (!unread && !health && !posts && !highRisk) return null;
   const pending = posts?.filter(({ count }) => count > 0) ?? [];
   const types = [...new Set(unread?.latest.map(({ typeName }) => typeName))];
 
@@ -71,6 +73,16 @@ export function DashboardTodo({ unread, health, posts }: DashboardTodoProps) {
               <ul className="flex flex-wrap gap-x-4">
                 {pending.map(({ label, count, href }) => <li key={href}><Link href={href as Href} className={LINK}>{count} {label}</Link></li>)}
               </ul>
+            )}
+          </TodoItem>
+        ) : null}
+        {highRisk ? (
+          <TodoItem id="todo-high-risk" title="高風險操作">
+            {highRisk === "error" ? <p role="alert" className="text-danger">高風險操作暫時無法讀取，請重新整理頁面。</p> : (
+              <>
+                <p className="text-base-300">近 7 天（台北時間 {highRisk.from} 至 {highRisk.to}）</p>
+                <Link href={highRisk.href as Href} className={LINK}>{highRisk.count} 筆高風險操作</Link>
+              </>
             )}
           </TodoItem>
         ) : null}

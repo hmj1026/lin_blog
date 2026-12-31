@@ -24,7 +24,13 @@ const ALLOWED_KEYS = new Set([
   "filterTo",
   "filterActor",
   "filterResource",
+  "filterType",
+  "filterLevel",
 ]);
+
+/** 批次操作一次最多 100 篇，須能列出全部識別碼；其他清單以 20 項為限。 */
+const MAX_ITEMS = 20;
+const MAX_REFERENCES = 100;
 
 // 站點設定與 About 的欄位名皆為非敏感識別字（值不會進 changedFields），
 // 以 schema shape 作為單一事實來源，讓稽核可記錄實際變更的設定欄位。
@@ -68,13 +74,16 @@ const ALLOWED_CHANGED_FIELDS = new Set([
 
 // 還原涵蓋多種項目；欄位名稱皆來自變更紀錄的白名單，不含憑證。
 const REVISION_FIELD_KEYS = new Set<string>(Object.values(REVISION_FIELDS).flat());
+/** 以變更紀錄還原的動作；使用者與角色屬高風險，另用自己的動作。 */
+const REVISION_ACTIONS = new Set(["revision.restored", "user.reverted", "role.reverted"]);
 const HOMEPAGE_FIELDS = new Set<string>(REVISION_FIELDS.homepage);
 const PAGE_FIELDS = new Set(Object.keys(sitePageSchema.shape));
 
 /** 將 audit 摘要縮減為有界且不含密碼、token 或完整內容的白名單資料。 */
 export function sanitizeAuditSummary(value: unknown, action?: string): AuditSummary {
+  const reverting = action !== undefined && REVISION_ACTIONS.has(action);
   const allowedFields = action === "appearance.homepage_updated" ? HOMEPAGE_FIELDS
-    : action === "revision.restored" ? REVISION_FIELD_KEYS
+    : reverting ? REVISION_FIELD_KEYS
     : action === "page.collaboration_updated" ? PAGE_FIELDS : ALLOWED_CHANGED_FIELDS;
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
 
@@ -85,7 +94,7 @@ export function sanitizeAuditSummary(value: unknown, action?: string): AuditSumm
       if (Array.isArray(rawValue)) {
         result[key] = rawValue
           .filter((item): item is string => typeof item === "string" && allowedFields.has(item))
-          .slice(0, action === "revision.restored" ? REVISION_FIELD_KEYS.size : 20);
+          .slice(0, reverting ? REVISION_FIELD_KEYS.size : MAX_ITEMS);
       }
       continue;
     }
@@ -95,7 +104,7 @@ export function sanitizeAuditSummary(value: unknown, action?: string): AuditSumm
     else if (Array.isArray(rawValue)) {
       result[key] = rawValue
         .filter((item): item is string => typeof item === "string")
-        .slice(0, 20)
+        .slice(0, key === "referenceIds" ? MAX_REFERENCES : MAX_ITEMS)
         .map((item) => item.slice(0, 100));
     }
   }

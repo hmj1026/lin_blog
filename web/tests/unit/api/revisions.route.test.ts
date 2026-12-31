@@ -144,8 +144,8 @@ describe("變更紀錄 API", () => {
     await restore(request(), params("user"));
     expect(revalidatePublicContent).not.toHaveBeenCalled();
     const userSummary = { changedFields: ["roleId"], scope: "user", referenceIds: ["7"], fromRoleId: "editor", toRoleId: "admin" };
-    expect(recordAuditEventSafely).toHaveBeenLastCalledWith(expect.objectContaining({ summary: userSummary }));
-    expect(sanitizeAuditSummary(userSummary, "revision.restored")).toEqual(userSummary);
+    expect(recordAuditEventSafely).toHaveBeenLastCalledWith(expect.objectContaining({ action: "user.reverted", summary: userSummary }));
+    expect(sanitizeAuditSummary(userSummary, "user.reverted")).toEqual(userSummary);
   });
 
   it("一次還原大量欄位時，稽核列出全部欄位", () => {

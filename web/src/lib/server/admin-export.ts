@@ -4,6 +4,7 @@ import { csvResponse, type CsvValue } from "@/lib/csv";
 import { formatTaipeiDate } from "@/lib/format";
 import { logger } from "@/lib/logger";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import type { AuditAction } from "@/modules/audit";
 
 /** 其他網站不能讓管理者的瀏覽器發起匯出；舊瀏覽器不送此標頭。 */
 export function rejectCrossSiteExport(request: Request): Response | null {
@@ -13,7 +14,7 @@ export function rejectCrossSiteExport(request: Request): Response | null {
 
 /** 個資匯出共用流程：稽核寫入成功才開始輸出 CSV。摘要只放條件與筆數。 */
 export async function auditedCsvExport(options: {
-  audit: { action: string; resourceType: string; summary: Record<string, string | number | boolean> };
+  audit: { action: AuditAction; resourceType: string; summary: Record<string, string | number | boolean> };
   filenamePrefix: string;
   header: string[];
   rows: AsyncIterable<CsvValue[]>;

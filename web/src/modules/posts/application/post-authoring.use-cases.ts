@@ -3,7 +3,7 @@ import { ApiException, badRequest, PUBLISH_PROBLEM_CODES, conflict } from "@/lib
 import { logger } from "@/lib/logger";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
-import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, type PostStatus, type PostType } from "../domain";
+import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, publicationChanges, type PostStatus, type PostType, type PublicationChange } from "../domain";
 import { brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
 import { newSlugError, nextAvailableSlug, slugFromTitle } from "../domain/slug";
 import { publishProblems } from "../domain/publish-check";
@@ -116,6 +116,19 @@ function caseFields({ industryId, metrics, brandName, brandPublic }: {
   return { industryId, metrics, brandName, brandPublic };
 }
 
+/** 儲存前後的公開狀態與網址改變；省略類型或發布時間時沿用目前值。 */
+function changesOf(
+  current: Pick<AdminPostRecord, "status" | "publishedAt" | "slug" | "type"> | null,
+  saved: { status: PostStatus; publishedAt?: Date | null; slug: string; type?: PostType },
+) {
+  return publicationChanges(current && { ...current, slug: normalizeSlug(current.slug) }, {
+    status: saved.status,
+    slug: saved.slug,
+    type: saved.type ?? current?.type ?? "ARTICLE",
+    publishedAt: saved.publishedAt === undefined ? current?.publishedAt ?? null : saved.publishedAt,
+  });
+}
+
 /** 新增與編輯共用的欄位。省略分類與標籤時，新增用空清單，編輯則保留原關聯。 */
 function authoredFields(data: z.infer<typeof postSchema>, status: PostStatus) {
   const allowRawHtml = data.allowRawHtml ?? false;
@@ -221,7 +234,7 @@ export function createPostAuthoringUseCases(deps: {
       }),
 
     /**
-     * 建立新文章
+     * 建立新文章；`changes` 供呼叫端留下發布類紀錄
      */
     createPost: async (payload: z.infer<typeof postSchema>) => {
       const data = postSchema.parse(payload);
@@ -230,11 +243,12 @@ export function createPostAuthoringUseCases(deps: {
       assertPublishable(status, {
         ...fields, type: data.type ?? "ARTICLE", industryId: data.industryId ?? null, metrics: data.metrics ?? [],
       });
-      return deps.posts.create({
+      const created = await deps.posts.create({
         ...fields,
         categoryIds: data.categoryIds ?? [],
         tagIds: data.tagIds ?? [],
       });
+      return { ...created, changes: changesOf(null, fields) };
     },
     setPostFeatured: async (id: string, featured: boolean) => {
       const status = await deps.posts.setFeatured(id, featured);
@@ -271,7 +285,9 @@ export function createPostAuthoringUseCases(deps: {
         },
       });
       // 是否影響公開頁由呼叫端決定要不要讓快取失效
-      return result.ok ? { ...result, affectsPublic: changeAffectsPublicSite(current.status, nextStatus) } : result;
+      return result.ok
+        ? { ...result, affectsPublic: changeAffectsPublicSite(current.status, nextStatus), changes: changesOf(current, fields) }
+        : result;
     },
     removePost: (id: string) => deps.posts.softDelete(id),
     restorePost: (id: string) => deps.posts.restore(id),
@@ -389,6 +405,7 @@ export function createPostAuthoringUseCases(deps: {
       const mode = params.mode ?? "skip";
       // notices：匯入成功但需要編輯者確認的事項
       const results = { created: 0, updated: 0, skipped: 0, errors: [] as string[], notices: [] as string[] };
+      const changed: Array<PublicationChange & { id: string }> = [];
 
       for (const rawPost of params.posts) {
         // 逐篇嚴格驗證：非布林旗標/缺欄位一律回報 validation error，不做 truthy coercion 也不寫入。
@@ -479,6 +496,7 @@ export function createPostAuthoringUseCases(deps: {
             });
             if (!saved.ok) throw conflict("文章在匯入期間被更新，請重新匯入");
             results.updated += 1;
+            changed.push(...changesOf(current, { status, publishedAt, slug, type: p.type }).map((change) => ({ id: current.id, ...change })));
             report();
             continue;
           }
@@ -487,7 +505,7 @@ export function createPostAuthoringUseCases(deps: {
             type: p.type ?? "ARTICLE", title: p.title, slug, excerpt: p.excerpt, content,
             industryId: industryId ?? null, metrics: importedCase.metrics ?? [],
           });
-          await deps.posts.create({
+          const created = await deps.posts.create({
             ...importedCase,
             slug,
             title: p.title,
@@ -509,6 +527,7 @@ export function createPostAuthoringUseCases(deps: {
             tagIds: [],
           });
           results.created += 1;
+          changed.push(...changesOf(null, { status, publishedAt, slug, type: p.type }).map((change) => ({ id: created.id, ...change })));
           report();
         } catch (error) {
           // 只有自己寫的訊息可以給使用者看；資料庫錯誤的原文含欄位與查詢內容
@@ -518,7 +537,7 @@ export function createPostAuthoringUseCases(deps: {
         }
       }
 
-      return results;
+      return { ...results, publicationChanges: changed };
     },
   };
 }

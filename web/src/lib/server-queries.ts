@@ -23,7 +23,7 @@ import {
   newsletterRecovery,
   newsletterUseCases,
 } from "@/modules/newsletter";
-import { auditUseCases } from "@/modules/audit";
+import { auditUseCases, type AuditQuery } from "@/modules/audit";
 import { inquiryHandling, inquiryNotification, inquirySettings, inquirySubmission, inquiryTypes } from "@/modules/inquiries";
 import { logger } from "@/lib/logger";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
@@ -419,16 +419,19 @@ export const trafficReportQueries = {
 };
 
 // --- Audit read queries (per-request dedupe) ---
-type AuditListParams = { page?: number; pageSize?: number; since?: Date; until?: Date; actor?: string; resource?: string };
+type AuditListParams = Parameters<typeof auditUseCases.listAuditEvents>[0];
 // cache key 以 JSON 序列化，Date 會退化為字串，故取回時重建為 Date（與 listPostAnalyticsSummary 同一模式）。
-const listAuditEventsCached = cacheFn((key: string) => {
-  const params = fromCacheKey<AuditListParams>(key)!;
-  return auditUseCases.listAuditEvents({
+function auditParams<T extends AuditQuery>(key: string): T {
+  const params = fromCacheKey<T>(key)!;
+  return {
     ...params,
     since: params.since ? new Date(params.since) : undefined,
     until: params.until ? new Date(params.until) : undefined,
-  });
-});
+  };
+}
+const listAuditEventsCached = cacheFn((key: string) => auditUseCases.listAuditEvents(auditParams<AuditListParams>(key)));
+const countAuditEventsCached = cacheFn((key: string) => auditUseCases.countAuditEvents(auditParams<AuditQuery>(key)));
+const listActorSummaryCached = cacheFn((key: string) => auditUseCases.listActorSummary(auditParams<AuditQuery>(key)));
 const listAuditEvents = (params: AuditListParams) => listAuditEventsCached(toCacheKey(params));
 
 /**
@@ -436,4 +439,6 @@ const listAuditEvents = (params: AuditListParams) => listAuditEventsCached(toCac
  */
 export const auditQueries = {
   listAuditEvents,
+  countAuditEvents: (params: AuditQuery) => countAuditEventsCached(toCacheKey(params)),
+  listActorSummary: (period: Pick<AuditQuery, "since" | "until">) => listActorSummaryCached(toCacheKey(period)),
 };

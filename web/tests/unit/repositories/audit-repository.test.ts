@@ -10,7 +10,7 @@ describe("auditRepositoryPrisma", () => {
 
   it("建立具 actor、action、resource 與摘要的事件", async () => {
     vi.mocked(prisma.auditEvent.create).mockResolvedValue({ id: "event-1" } as never);
-    const input = { actorId: "actor-1", action: "role.updated", resourceType: "role", resourceId: "role-1", summary: { changedFields: ["permissions"] } };
+    const input = { actorId: "actor-1", action: "role.updated" as const, resourceType: "role", resourceId: "role-1", summary: { changedFields: ["permissions"] } };
     await auditRepositoryPrisma.create(input);
     expect(prisma.auditEvent.create).toHaveBeenCalledWith({ data: input });
   });
@@ -35,5 +35,18 @@ describe("auditRepositoryPrisma", () => {
       take: 20,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }));
+  });
+
+  it.each([
+    ["high", { in: expect.arrayContaining(["user.updated"]) }],
+    ["low", { in: expect.arrayContaining(["auth.login_succeeded"]) }],
+    ["medium", { notIn: expect.arrayContaining(["user.updated", "auth.login_succeeded"]) }],
+  ] as const)("%s 等級轉成資料庫條件，筆數與清單相同", async (level, action) => {
+    vi.mocked(prisma.auditEvent.count).mockResolvedValue(0);
+    vi.mocked(prisma.auditEvent.findMany).mockResolvedValue([]);
+    await auditRepositoryPrisma.listPage({ since: new Date(0), level, type: "user", skip: 0, take: 20 });
+    const where = expect.objectContaining({ action, resourceType: "user" });
+    expect(prisma.auditEvent.count).toHaveBeenCalledWith({ where });
+    expect(prisma.auditEvent.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
   });
 });

@@ -85,7 +85,7 @@ describe("Posts Import API", () => {
         created: 2,
         updated: 0,
         skipped: 0,
-        errors: [],
+        errors: [], publicationChanges: [],
       });
 
       const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
@@ -109,7 +109,7 @@ describe("Posts Import API", () => {
         created: 0,
         updated: 1,
         skipped: 0,
-        errors: [],
+        errors: [], publicationChanges: [],
       });
 
       const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },

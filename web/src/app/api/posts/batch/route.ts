@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       action: `posts.batch_${action}`,
       resourceType: "post",
       resourceId: "batch",
-      summary: { affectedCount: result.count, referenceIds: postIds.slice(0, 20) },
+      summary: { affectedCount: result.count, referenceIds: result.results.filter(({ ok }) => ok).map(({ id }) => id) },
     });
 
     return jsonOk({

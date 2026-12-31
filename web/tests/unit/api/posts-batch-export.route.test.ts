@@ -126,7 +126,7 @@ describe("Posts Batch/Export API", () => {
 
     it("should handle draft action", async () => {
       (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.batchPostAction as any).mockResolvedValue({ count: 1 });
+      (postsUseCases.batchPostAction as any).mockResolvedValue({ count: 1, results: [{ id: "1", ok: true }] });
 
       const req = new NextRequest("http://localhost/api/posts/batch", {
         method: "POST",
@@ -140,7 +140,7 @@ describe("Posts Batch/Export API", () => {
 
     it("should handle delete action", async () => {
       (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.batchPostAction as any).mockResolvedValue({ count: 3 });
+      (postsUseCases.batchPostAction as any).mockResolvedValue({ count: 3, results: ["1", "2", "3"].map((id) => ({ id, ok: true })) });
 
       const req = new NextRequest("http://localhost/api/posts/batch", {
         method: "POST",

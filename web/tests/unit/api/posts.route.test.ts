@@ -81,7 +81,7 @@ describe("API: /api/posts", () => {
   describe("POST", () => {
     it("creates a post when authorized and valid", async () => {
       (requirePermission as any).mockResolvedValue(null); // Authorized
-      (postsUseCases.createPost as any).mockResolvedValue({ id: "1" });
+      (postsUseCases.createPost as any).mockResolvedValue({ id: "1", changes: [] });
 
       const request = new Request("http://localhost/api/posts", {
         method: "POST",
@@ -102,7 +102,7 @@ describe("API: /api/posts", () => {
 
     it("passes showRawHtmlToc through to createPost when provided", async () => {
       (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.createPost as any).mockResolvedValue({ id: "1" });
+      (postsUseCases.createPost as any).mockResolvedValue({ id: "1", changes: [] });
 
       const request = new Request("http://localhost/api/posts", {
         method: "POST",

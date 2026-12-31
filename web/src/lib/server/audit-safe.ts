@@ -2,14 +2,9 @@ import "server-only";
 
 import { getSession } from "@/lib/auth";
 import { logger } from "@/lib/logger";
-import { auditUseCases } from "@/modules/audit";
+import { writeAuditEventSafely, type SafeAuditEvent } from "@/lib/server/audit-write";
 
-type SafeAuditInput = {
-  action: string;
-  resourceType: string;
-  resourceId: string;
-  summary?: unknown;
-};
+type SafeAuditInput = Omit<SafeAuditEvent, "actorId">;
 
 /**
  * 從 partial payload 取出實際變更的欄位名（僅欄位名，非值），供稽核摘要使用。
@@ -28,10 +23,10 @@ export function changedFieldNames(payload: unknown): string[] {
  * 避免「長期無高風險 mutation」或「事件寫入持續失敗」時保留政策失效、資料表無限成長。
  */
 export async function recordAuditEventSafely(input: SafeAuditInput): Promise<boolean> {
+  let actorId: string | undefined;
   try {
-    const session = await getSession();
-    if (!session?.user?.id) throw new Error("missing-audit-actor");
-    await auditUseCases.recordAuditEvent({ ...input, actorId: session.user.id });
+    actorId = (await getSession())?.user?.id;
+    if (!actorId) throw new Error("missing-audit-actor");
   } catch {
     logger.error("Audit event write failed", {
       action: input.action,
@@ -40,6 +35,5 @@ export async function recordAuditEventSafely(input: SafeAuditInput): Promise<boo
     });
     return false;
   }
-
-  return true;
+  return writeAuditEventSafely({ ...input, actorId });
 }
