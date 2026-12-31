@@ -66,3 +66,10 @@ Every public post and case page SHALL declare a canonical URL built from its cur
 #### Scenario: Opened with tracking parameters
 - **WHEN** a post is opened with query parameters such as `utm_source`
 - **THEN** the canonical URL SHALL exclude them
+
+### Requirement: Canonical URL On Fixed Pages
+首頁、`/about` 與 `/contact` SHALL 輸出不含查詢參數的標準網址。
+
+#### Scenario: 帶參數開啟
+- **WHEN** 訪客以 `/contact?type=project` 或帶追蹤參數的網址開啟
+- **THEN** 標準網址指向不含參數的同一頁
