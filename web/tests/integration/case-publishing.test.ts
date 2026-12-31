@@ -447,6 +447,8 @@ describe("公開讀取", () => {
       metrics: [{ name: "觸及", value: "+804", period: "2026 上半年", basis: "平台後台" }],
       brandName: null,
       cover: null,
+      ownCover: false,
+      period: null,
     });
     const serialized = JSON.stringify(results);
     for (const secret of [SECRET_NOTE, SECRET_BRAND, "機密指標丙"]) expect(serialized).not.toContain(secret);

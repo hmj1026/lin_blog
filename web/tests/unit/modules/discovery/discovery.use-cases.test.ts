@@ -37,6 +37,12 @@ describe("discovery use cases", () => {
   });
 
   describe("searchPublicPosts", () => {
+    it("可選擇搜尋公開分類與標籤", async () => {
+      vi.mocked(posts.searchPublished).mockResolvedValue({ items: [], total: 0 });
+      await useCases.searchPublicPosts({ query: "行銷", includeTaxonomy: true });
+      expect(posts.searchPublished).toHaveBeenCalledWith(expect.objectContaining({ includeTaxonomy: true }));
+    });
+
     it("returns an empty-query result without calling the repository when query is blank", async () => {
       const result = await useCases.searchPublicPosts({ query: "   " });
       expect(result.kind).toBe("empty-query");

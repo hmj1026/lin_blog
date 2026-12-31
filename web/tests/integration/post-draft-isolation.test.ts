@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
   redirect: (path: string) => { throw new Error(`redirect:${path}`); },
 }));
 const previewing = vi.hoisted(() => ({ allowed: false }));
-vi.mock("@/lib/server/draft-preview", () => ({ canPreviewDraft: async () => previewing.allowed }));
+vi.mock("@/lib/server/draft-preview", () => ({ canPreviewDraft: async () => previewing.allowed, getPreviewLayout: async () => null }));
 vi.mock("@/lib/auth", () => ({ getSession: async () => null }));
 
 const db = createTestPrismaClient();

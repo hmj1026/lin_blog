@@ -174,6 +174,7 @@ describe("公開中文章的編輯頁", () => {
 
     fetchMock.mockImplementation(async (_url, { method }) => reply(method === "GET" ? { ...meta, revision: 9 } : undefined));
     await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
+    await user.click(screen.getByRole("button", { name: "確認取代" }));
     await waitFor(() => expect(calls("PUT")).toHaveLength(2));
     expect(calls("GET")[0]![0]).toBe(URL);
     expect(bodyOf(calls("PUT")[1]!)).toMatchObject({ revision: 9, content: { title: "我的標題" } });

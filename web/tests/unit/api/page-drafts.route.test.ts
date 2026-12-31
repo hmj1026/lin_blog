@@ -96,6 +96,31 @@ describe("頁面草稿 API", () => {
     expect(pageDraftUseCases.save).toHaveBeenCalledWith("homepage", { content: DEFAULT_HOMEPAGE, revision: 0 }, "u1");
   });
 
+  it("只改版型時只記一筆版型變更", async () => {
+    signIn("settings:manage");
+    vi.mocked(pageDraftUseCases.publish).mockResolvedValue({
+      changedFields: ["layout"], publicRevision: 2, layoutChange: { from: "CLASSIC", to: "EDITORIAL" },
+    });
+    await publish(request("POST", { revision: 1 }), params());
+    expect(recordAuditEventSafely).toHaveBeenCalledExactlyOnceWith({
+      action: "appearance.layout_changed", resourceType: "site-appearance", resourceId: "default",
+      summary: { fromLayout: "CLASSIC", toLayout: "EDITORIAL" },
+    });
+  });
+
+  it("版型以外還有變更時，首頁發布紀錄不重複列版型，並帶圖片位置", async () => {
+    signIn("settings:manage");
+    vi.mocked(pageDraftUseCases.publish).mockResolvedValue({
+      changedFields: ["layout", "placements"], placementKeys: ["life"], publicRevision: 2,
+      layoutChange: { from: "CLASSIC", to: "EDITORIAL" },
+    });
+    await publish(request("POST", { revision: 1 }), params());
+    expect(recordAuditEventSafely).toHaveBeenCalledTimes(2);
+    expect(recordAuditEventSafely).toHaveBeenCalledWith(expect.objectContaining({
+      action: "appearance.homepage_updated", summary: { changedFields: ["placements"], placementKeys: ["life"] },
+    }));
+  });
+
   it.each([
     ["homepage", "appearance.homepage_updated", "site-appearance", "default", "sections"],
     ["about", "settings.about_updated", "site-settings", "default", "aboutTitle"],

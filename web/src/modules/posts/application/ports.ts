@@ -222,6 +222,7 @@ export interface PostRepository {
   /** 僅供後台辨識已選精選，包含軟刪除項目。 */
   listFeaturedPostMetadata(ids: string[]): Promise<Array<Pick<PostRecord, "id" | "title" | "type" | "status" | "publishedAt" | "deletedAt">>>;
   getById(id: string): Promise<AdminPostRecord | null>;
+  listSameCategory(params: { excludeSlug: string; categoryIds: string[]; take: number }): Promise<PostListItemRecord[]>;
   listRelated(params: {
     excludeSlug: string;
     categoryIds: string[];

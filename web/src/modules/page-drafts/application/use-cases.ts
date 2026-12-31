@@ -69,7 +69,7 @@ export function createPageDraftUseCases({ repo, rules }: {
       });
     },
 
-    /** 驗證、保留發布前內容、寫入公開資料、刪除草稿，全部在同一交易內。回傳改變的欄位。 */
+    /** 驗證、保留發布前內容、寫入公開資料、刪除草稿，全部在同一交易內。回傳改變的內容。 */
     async publish(page: DraftPage, payload: unknown, actorId: string | null) {
       const { revision, confirm } = publishSchema.parse(payload);
       return repo.locked(page, async (session) => {
@@ -80,9 +80,9 @@ export function createPageDraftUseCases({ repo, rules }: {
         const content = rules[page].parsePublish(draft.content);
         const current = await session.publicRevision();
         if (draft.baseRevision !== current && confirm !== current) throw new PublicContentChanged(current);
-        const changedFields = await session.publish(content, { actorId, kind: draft.restored ? "RESTORE" : "UPDATE" });
+        const changes = await session.publish(content, { actorId, kind: draft.restored ? "RESTORE" : "UPDATE" });
         await session.delete();
-        return { changedFields, publicRevision: await session.publicRevision() };
+        return { ...changes, publicRevision: await session.publicRevision() };
       });
     },
   };

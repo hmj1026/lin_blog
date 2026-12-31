@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Prisma } from "@prisma/client";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import BlogPage from "@/app/(frontend)/blog/page";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
+
+// 測試不在請求範圍內，沒有版型預覽可讀
+vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: async () => null }));
 
 const db = createTestPrismaClient();
 

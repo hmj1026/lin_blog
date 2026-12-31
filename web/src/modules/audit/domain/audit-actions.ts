@@ -1,5 +1,6 @@
 import { POST_CHANGE_LABELS } from "@/modules/posts/client";
 import { REVISION_FIELD_LABELS } from "@/modules/revisions/fields";
+import { isSiteLayout, placementLabel, SITE_LAYOUT_REGISTRY } from "@/modules/site-appearance/client";
 import type { AuditSummary } from "./audit-summary";
 
 export const AUDIT_LEVELS = ["high", "medium", "low"] as const;
@@ -21,6 +22,10 @@ const low = (text: ActionEntry["text"], counted?: true): ActionEntry => ({ level
 /** 文章與案例共用動作，以摘要的內容類型區分；較早的紀錄沒有類型。 */
 const post = ({ scope }: AuditSummary) => (scope === "CASE" ? "案例" : scope === "ARTICLE" ? "文章" : "文章或案例");
 
+const layoutName = (key: unknown) => (
+  typeof key === "string" && isSiteLayout(key) ? SITE_LAYOUT_REGISTRY[key].label : String(key)
+);
+
 /**
  * 所有可寫入的動作及其風險等級與描述，也是等級的唯一來源。
  * 等級只由動作決定，才能轉成資料庫條件；同一操作需要不同等級時使用不同動作。
@@ -28,7 +33,9 @@ const post = ({ scope }: AuditSummary) => (scope === "CASE" ? "案例" : scope =
 export const AUDIT_ACTIONS = {
   "analytics.advice_rules_updated": medium("修改流量建議規則"),
   "appearance.homepage_updated": medium("發布首頁設定"),
-  "appearance.layout_changed": medium("切換版型"),
+  "appearance.layout_changed": medium(({ fromLayout, toLayout }) => (
+    fromLayout && toLayout ? `切換版型：${layoutName(fromLayout)} → ${layoutName(toLayout)}` : "切換版型"
+  )),
   "audit.exported": high("匯出活動紀錄", true),
   "auth.login_failed_repeatedly": high(({ affectedCount }) => `連續登入失敗${typeof affectedCount === "number" ? ` ${affectedCount} 次` : ""}`),
   "auth.login_succeeded": low("登入成功"),
@@ -120,9 +127,14 @@ const FIELD_LABELS: Record<string, string> = {
 };
 const MAX_FIELDS = 5;
 
-function describeFields({ changedFields }: AuditSummary): string {
+function describeFields({ changedFields, placementKeys }: AuditSummary): string {
   if (!Array.isArray(changedFields) || changedFields.length === 0) return "";
-  const labels = [...new Set(changedFields.map((field) => (Object.hasOwn(FIELD_LABELS, field) ? FIELD_LABELS[field] : "其他欄位")))];
+  const positions = Array.isArray(placementKeys) ? [...new Set(placementKeys.map(placementLabel))].join("、") : "";
+  const labelOf = (field: string) => {
+    const label = Object.hasOwn(FIELD_LABELS, field) ? FIELD_LABELS[field] : "其他欄位";
+    return field === "placements" && positions ? `${label}（${positions}）` : label;
+  };
+  const labels = [...new Set(changedFields.map(labelOf))];
   const shown = labels.slice(0, MAX_FIELDS).join("、");
   return `：${shown}${labels.length > MAX_FIELDS ? `等 ${labels.length} 項` : ""}`;
 }

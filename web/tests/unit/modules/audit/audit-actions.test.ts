@@ -87,6 +87,10 @@ describe("描述", () => {
     ["post.unpublished", { scope: "ARTICLE", fromStatus: "PUBLISHED", toStatus: "DRAFT" }, "下架文章"],
     ["settings.updated", { changedFields: ["siteName", "siteTagline", "contactEmail", "copyrightText", "heroTitle", "heroBadge"] },
       "修改站點設定：站點名稱、站點標語、聯絡信箱、版權文字、Hero 主標題等 6 項"],
+    ["appearance.layout_changed", { fromLayout: "NOTEBOOK", toLayout: "EDITORIAL" }, "切換版型：筆記風 → 編輯風"],
+    ["appearance.homepage_updated", { changedFields: ["placements"], placementKeys: ["life", "blog-header", "service:abc"] },
+      "發布首頁設定：版面圖片（生活靈感區塊、文章總覽頁首、服務圖片）"],
+    ["revision.restored", { changedFields: ["placements"], placementKeys: ["cta"] }, "還原變更紀錄：版面圖片（合作區塊）"],
   ])("%s %j", (action, summary, expected) => {
     expect(describeAuditEvent({ action, summary })).toBe(expected);
   });

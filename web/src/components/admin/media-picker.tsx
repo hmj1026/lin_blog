@@ -22,10 +22,12 @@ type Props = {
   purpose: ImagePurpose;
   onSelect: (image: PickedImage) => void;
   disabled?: boolean;
+  /** 呼叫端已說明建議尺寸，且同一列還有其他按鈕時使用。 */
+  compact?: boolean;
 };
 
 /** 所有後台圖片欄位共用的媒體選擇器；沒有 uploads:write 時不顯示。 */
-export function MediaPicker({ purpose, label = imagePurposes[purpose].name, onSelect, disabled }: Props) {
+export function MediaPicker({ purpose, label = imagePurposes[purpose].name, onSelect, disabled, compact }: Props) {
   const canUpload = useCanUpload();
   const [open, setOpen] = useState(false);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -42,8 +44,8 @@ export function MediaPicker({ purpose, label = imagePurposes[purpose].name, onSe
 
   return (
     <>
-      <Button type="button" variant="secondary" aria-haspopup="dialog" aria-label={`從媒體庫選擇${label}`}
-        disabled={disabled}
+      <Button type="button" variant="secondary" size={compact ? "sm" : undefined} aria-haspopup="dialog"
+        aria-label={compact ? `從媒體庫選擇：${label}` : `從媒體庫選擇${label}`} disabled={disabled}
         onClick={(event) => {
           // Safari 點擊按鈕不會取得焦點，關閉後才有地方可以返回
           event.currentTarget.focus();
@@ -52,11 +54,13 @@ export function MediaPicker({ purpose, label = imagePurposes[purpose].name, onSe
         }}>
         從媒體庫選擇
       </Button>
-      <span className="text-xs text-base-300">
-        {recommendedSize(purpose)}
-        {imagePurposes[purpose].frame === "square" && "（1:1），其他比例會完整顯示，並以底色補滿空白處。"}
-        {purpose === "content" && "（不限比例）"}
-      </span>
+      {!compact && (
+        <span className="text-xs text-base-300">
+          {recommendedSize(purpose)}
+          {imagePurposes[purpose].frame === "square" && "（1:1），其他比例會完整顯示，並以底色補滿空白處。"}
+          {purpose === "content" && "（不限比例）"}
+        </span>
+      )}
       {open && (
         <PickerDialog title={`選擇${label}`} purpose={purpose} onClose={() => setOpen(false)}
           onSelect={(image) => {

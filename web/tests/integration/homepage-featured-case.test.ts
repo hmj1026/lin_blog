@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getEditorialHome, describeFeaturedCaseProblem } from "@/lib/server/storefront";
 import { mediaUseCases } from "@/modules/media";
 import { postsUseCases } from "@/modules/posts";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";

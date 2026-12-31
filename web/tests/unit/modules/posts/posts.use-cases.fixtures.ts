@@ -14,6 +14,7 @@ export function createPostsFixture() {
     listPublishedWithFormerSlugs: vi.fn(),
     getBySlug: vi.fn(),
     getById: vi.fn(),
+    listSameCategory: vi.fn(),
     listRelated: vi.fn(),
     create: vi.fn(),
     setFeatured: vi.fn(),

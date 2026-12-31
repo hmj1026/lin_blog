@@ -15,13 +15,18 @@ export const discoveryPostsRepositoryPrisma: DiscoveryPostsPort = {
   async searchPublished(params) {
     // 案例頁關閉時搜尋只含文章
     const types = (await readShowCases()) ? "ALL" : "ARTICLE";
+    const match = { contains: params.query, mode: "insensitive" as const };
     const where = {
       AND: [
         publicPostWhere(new Date(), types),
         {
           OR: [
-            { title: { contains: params.query, mode: "insensitive" as const } },
-            { excerpt: { contains: params.query, mode: "insensitive" as const } },
+            { title: match },
+            { excerpt: match },
+            ...(params.includeTaxonomy ? [
+              { categories: { some: { deletedAt: null, purpose: { not: "HIDDEN" as const }, name: match } } },
+              { tags: { some: { deletedAt: null, name: match } } },
+            ] : []),
           ],
         },
       ],

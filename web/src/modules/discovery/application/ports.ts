@@ -31,7 +31,7 @@ export type SearchResult = {
  */
 export interface DiscoveryPostsPort {
   /** 以已 trim 的 query 比對標題／摘要；page/pageSize 已由 use case 夾限。 */
-  searchPublished(params: { query: string; page: number; pageSize: number }): Promise<SearchResult>;
+  searchPublished(params: { query: string; page: number; pageSize: number; includeTaxonomy?: boolean }): Promise<SearchResult>;
   /** 取得 asOf 時已發佈的最新文章，依 publishedAt DESC、id 決勝排序。 */
   listLatestPublished(params: { take: number; asOf: Date }): Promise<PostSourceRecord[]>;
 }

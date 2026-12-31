@@ -35,6 +35,17 @@ describe("posts use cases", () => {
     expect(allowed?.id).toBe("1");
   });
 
+  it("無分類時不查詢", async () => {
+    expect(await useCases.listSameCategoryPosts({ post: { slug: "p", categories: [] }, take: 3 })).toEqual([]);
+    expect(posts.listSameCategory).not.toHaveBeenCalled();
+  });
+
+  it("只用分類查詢，交由資料庫排除自己並限制篇數", async () => {
+    const post = { slug: "p", categories: [{ id: "a" }, { id: "b" }], tags: [{ id: "t" }] };
+    await useCases.listSameCategoryPosts({ post, take: 3 });
+    expect(posts.listSameCategory).toHaveBeenCalledWith({ excludeSlug: "p", categoryIds: ["a", "b"], take: 3 });
+  });
+
   it("listRelatedPublishedPosts() calls repo with ids and take=3", async () => {
     posts.listRelated.mockResolvedValue([]);
     await useCases.listRelatedPublishedPosts({

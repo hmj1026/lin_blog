@@ -1,19 +1,26 @@
 import { conflict } from "@/lib/errors";
 import { uniqueConflictFields } from "@/lib/prisma-errors";
+import { mediaUseCases } from "@/modules/media";
 import { NEWSLETTER_SECTION_FIELDS } from "@/modules/newsletter/client";
 import { PAGE_DRAFT_PERMISSIONS, isDraftPage, pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
 import { DuplicateRoleKey, securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
-import { fillAddedFields, HOME_SECTION_LABELS, NAV_ITEM_PATHS, publicPageSwitches, type Homepage } from "@/modules/site-appearance/client";
+import {
+  blankMissingLayoutKeys, fillAddedFields, HOME_SECTION_LABELS, LAYOUT_DRAFT_KEYS, mergeLayoutContent, NAV_ITEM_PATHS,
+  publicPageSwitches, type Homepage,
+} from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
 import type { RevisionResource, Snapshot } from "../domain/revision";
 import { REVISION_FIELD_LABELS } from "../domain/revision-labels";
+import { describeLayoutField } from "./describe-layout";
 
-type PageSource = Pick<ResourceAdapter, "upgrade" | "names"> & {
+type PageSource = Pick<ResourceAdapter, "upgrade" | "names" | "describe" | "inheritsPublic" | "completeVersion"> & {
   publicContent: () => Promise<object>;
+  /** 草稿疊在公開內容上的方式；預設整個欄位取代。 */
+  merge?: (published: object, draft: object | undefined) => object;
   /** 補齊較早儲存的草稿沒有的內容，未填完的值維持原樣。 */
   fill?: (content: object) => object;
 };
@@ -28,18 +35,34 @@ async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
   });
 }
 
+/** 版面圖片網址對應的檔名；變更紀錄不顯示儲存路徑。 */
+async function uploadNames(images: string[]) {
+  return Promise.all(images.map(async (image): Promise<[string, string]> => {
+    const upload = image.startsWith("/api/files/") ? await mediaUseCases.getUploadById(image.slice("/api/files/".length)) : null;
+    return [image, upload ? `${upload.originalName}${upload.deletedAt ? "（已刪除）" : ""}` : "找不到的圖片"];
+  }));
+}
+
 const pages: Record<DraftPage, PageSource> = {
   homepage: {
     publicContent: async () => ({
       ...publicPageSwitches(await siteSettingsUseCases.getDefault()), ...await siteAppearanceUseCases.getHomepage(),
+      ...await siteAppearanceUseCases.getLayoutContent(),
     }),
+    describe: describeLayoutField,
+    inheritsPublic: LAYOUT_DRAFT_KEYS,
+    merge: mergeLayoutContent,
+    completeVersion: blankMissingLayoutKeys,
     fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
-    async names(ids, canReadUnpublishedPosts) {
-      const [categories, posts] = await Promise.all([
-        postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts),
+    async names(ids, canReadUnpublishedPosts, images = []) {
+      const [categories, posts, { services }, files] = await Promise.all([
+        postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts), sitePagesUseCases.getServices(),
+        uploadNames(images),
       ]);
-      return new Map([...categories.map(({ id, name }): [string, string] => [id, name]), ...posts]);
+      return new Map([
+        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...files,
+      ]);
     },
   },
   about: { publicContent: () => siteSettingsUseCases.getOrCreateDefault() },
@@ -52,10 +75,12 @@ const pages: Record<DraftPage, PageSource> = {
 
 /** 與草稿比較，還原也只放進草稿；舊草稿缺少後來新增的欄位，與發布流程一樣沿用公開值。 */
 function draftAdapter(page: DraftPage): ResourceAdapter {
-  const { publicContent, fill = (content) => content, ...rest } = pages[page];
+  const {
+    publicContent, fill = (content) => content, merge = (published, draft) => ({ ...published, ...draft }), ...rest
+  } = pages[page];
   return {
     ...rest,
-    current: async () => fill({ ...await publicContent(), ...(await pageDraftUseCases.get(page))?.content }),
+    current: async () => fill(merge(await publicContent(), (await pageDraftUseCases.get(page))?.content)),
     update: (_id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
       pageDraftUseCases.restore(page, data, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
   };
@@ -132,12 +157,16 @@ export const revisionResources: Omit<RevisionDependencies, "repository"> = {
     navItems: new Map(Object.entries(NAV_ITEM_PATHS)),
   },
   getResource(resource) {
-    const { current, update, upgrade, names } = isDraftPage(resource) ? draftAdapter(resource) : directAdapters[resource];
+    const { current, update, upgrade, names, describe, inheritsPublic, completeVersion } = isDraftPage(resource)
+      ? draftAdapter(resource) : directAdapters[resource];
     return {
       current: (id) => withConflict(() => current(id)),
       update: (id, payload, context, options) => withConflict(() => update(id, payload, context, options), payload),
       upgrade,
-      names: names && ((ids, canRead) => withConflict(() => names(ids, canRead))),
+      describe,
+      inheritsPublic,
+      completeVersion,
+      names: names && ((ids, canRead, images) => withConflict(() => names(ids, canRead, images))),
     };
   },
 };

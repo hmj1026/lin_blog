@@ -2,6 +2,11 @@ import { z } from "zod";
 import { badRequest } from "@/lib/errors";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
+import { copy, draftLinkSchema, isSafeHref, linkSchema } from "./copy-fields";
+import { placementLabel, SECTION_EXTRA_LABELS, type LayoutBlockKey } from "./declarations";
+import {
+  defaultArrangement, draftLayoutFields, findMergedProblems, isSame, omitUnchangedLayoutKeys, publishLayoutFields, type SectionExtras,
+} from "./layout-content";
 import { insertMissing } from "./stored-items";
 
 /** 共用首頁設定的區塊；預設順序即顯示順序。 */
@@ -18,7 +23,7 @@ export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
   sticker?: true; description?: true; image?: true; links?: number; count?: true; categories?: true; posts?: true;
   excludeFeatured?: true; featuredCase?: true;
 }> = {
-  hero: { sticker: true, description: true, image: true, links: 1 },
+  hero: { sticker: true, description: true, image: true, links: 2 },
   featured: { sticker: true, description: true, links: 1, posts: true },
   topics: { categories: true },
   latest: { sticker: true, links: 1, count: true, categories: true, excludeFeatured: true },
@@ -59,16 +64,6 @@ export function resolvePageSwitches(settings: object | null | undefined, draft?:
   return { ...publicPageSwitches(settings), ...pickPageSwitches(draft) };
 }
 
-/** 網址留空時由區塊決定去處（最新文章到文章總覽、生活靈感到生活總覽），其他區塊則不顯示該連結。 */
-function isSafeHref(href: string) {
-  if (!href) return true;
-  if (/[\\\s]/.test(href)) return false;
-  if (href.startsWith("/")) return !href.startsWith("//");
-  return /^(https:\/\/|mailto:)/i.test(href) && URL.canParse(href);
-}
-
-const copy = (max: number) => text.trim().max(max, `最多 ${max} 個字`);
-
 /** 精選文章在首頁改用的封面；不影響文章本身與其他頁面。 */
 const coverOverrideSchema = z.object({
   postId: cuid,
@@ -84,10 +79,7 @@ export const homeSectionSchema = z.object({
   description: copy(400),
   image: text.trim().refine((value) => !value || isSiteImage(value), "請使用站內或指定 CDN 的圖片"),
   imageAlt: copy(120),
-  links: z.array(z.object({
-    label: copy(40).refine(Boolean, "請填寫連結文字"),
-    href: text.trim().refine(isSafeHref, "連結須為站內路徑、https 網址或 mailto"),
-  })).max(2, "最多兩個連結"),
+  links: z.array(linkSchema).max(2, "最多兩個連結"),
   count: integer.min(1, "篇數至少為 1").max(12, "篇數最多為 12"),
   categoryIds: z.array(cuid).max(30, "最多 30 個分類"),
   postIds: z.array(cuid).max(3, "編輯精選最多三篇"),
@@ -128,17 +120,19 @@ const pageSwitchFields = {
   showBlogLink: flag.optional(), showAbout: flag.optional(), showCases: flag.optional(),
   showSearchEntry: flag.optional(), showFooterSocial: flag.optional(), showFooterNewsletter: flag.optional(),
 };
+/** 區塊、導覽與頁面開關；不含只能隨草稿發布的版型欄位。 */
 export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema, ...pageSwitchFields }).strict();
+const publishableHomepageSchema = homepageSchema.extend(publishLayoutFields);
 
 export type HomeSection = z.infer<typeof homeSectionSchema>;
 export type NavItemSetting = z.infer<typeof navItemSchema>;
-export type Homepage = z.infer<typeof homepageSchema>;
+export type Homepage = z.infer<typeof publishableHomepageSchema>;
 
 /** 草稿只檢查結構與長度，允許尚未填完；完整驗證在發布時執行。 */
 export const homepageDraftSchema = z.object({
   sections: z.preprocess(dropOrphanCovers, z.array(homeSectionSchema.extend({
     image: copy(2000),
-    links: z.array(z.object({ label: copy(40), href: copy(2000) })).max(2, "最多兩個連結"),
+    links: z.array(draftLinkSchema).max(2, "最多兩個連結"),
     count: integer.min(0).max(999),
     categoryIds: z.array(copy(60)).max(30, "最多 30 個分類"),
     postIds: z.array(copy(60)).max(3, "編輯精選最多三篇"),
@@ -148,11 +142,20 @@ export const homepageDraftSchema = z.object({
   })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次")),
   navItems: navItemsSchema,
   ...pageSwitchFields,
+  ...draftLayoutFields,
 }).strict();
 
 /** 把 zod 的欄位路徑換成畫面上看得到的名稱；不帶入使用者輸入的內容。 */
 function describeIssue(content: Homepage, path: PropertyKey[], message: string) {
   const [list, index, field, linkIndex, linkField] = path;
+  if (list === "placements" && typeof index === "string") {
+    const where = field === "alt" ? "替代文字" : field === "image" ? "圖片" : "";
+    return `版面圖片「${placementLabel(index)}」${where}：${message}`;
+  }
+  if (list === "sectionExtras" && typeof index === "string" && Object.hasOwn(SECTION_EXTRA_LABELS, index)) {
+    const where = field === "links" && typeof linkIndex === "number" ? `連結 ${linkIndex + 1}${linkField === "label" ? "文字" : "網址"}` : "";
+    return `區塊「${SECTION_EXTRA_LABELS[index as keyof typeof SECTION_EXTRA_LABELS]}」${where}：${message}`;
+  }
   if (list !== "sections" || typeof index !== "number") return message;
   const name = HOME_SECTION_LABELS[content.sections[index].key];
   const fields: Record<string, string> = {
@@ -168,6 +171,19 @@ function describeIssue(content: Homepage, path: PropertyKey[], message: string) 
   return `首頁區塊「${name}」${where}：${message}`;
 }
 
+/** 接在問題項目後：這一項自己沒改，是目前公開的內容有問題。 */
+export const PUBLIC_PROBLEM_HINT = "（目前公開的內容，請在此一併修正）";
+
+/** 草稿併入公開值後的完整驗證。 */
+export function assertPublishableMerge(draft: Homepage, merged: Homepage) {
+  const problems = findMergedProblems(draft, merged).map(({ path, message, fromPublic }) => (
+    describeIssue(merged, path, message) + (fromPublic ? PUBLIC_PROBLEM_HINT : "")
+  ));
+  // 版型、編排與服務標題都可能沿用公開值，併入後才知道 V9 實際會顯示什麼
+  problems.push(...findBlankV9Titles(merged));
+  if (problems.length) throw badRequest(problems.join("\n"));
+}
+
 /** 只靠文字與圖片的區塊，全部留空時前台不顯示。 */
 export function isBlankSection({ key, eyebrow, title, description, image }: HomeSection) {
   return (key === "hero" || key === "about") && !(eyebrow || title || description || image);
@@ -178,14 +194,43 @@ export function requiresTitle(section: HomeSection) {
   return section.enabled && !isBlankSection(section);
 }
 
+/** V9 區塊使用的共用首頁區塊；專業服務與工具箱的內容不在共用首頁。 */
+const sectionKeyOf = (block: LayoutBlockKey) => (block === "content" ? "featured" : block);
+
+/** 換算成 V9 實際的開關：依編排決定，共用區塊自己的開關只影響其他版型；V9 沒有的區塊視為關閉。 */
+export function applyV9Switches(sections: HomeSection[], arrangement = defaultArrangement("V9")): HomeSection[] {
+  const shown = new Set<string>(arrangement.blocks.filter(({ enabled }) => enabled).map(({ key }) => sectionKeyOf(key)));
+  return sections.map((section) => ({ ...section, enabled: shown.has(section.key) }));
+}
+
+const SERVICES_TITLE_PROBLEM = `區塊「${SECTION_EXTRA_LABELS.services}」標題：請填寫標題`;
+
+/**
+ * V9 開啟的區塊必須有標題；主視覺與關於全部留空時不顯示，照舊可以發布。
+ * 傳入併入公開值之後的完整內容：缺少的部分視為沒有內容。
+ */
+export function findBlankV9Titles({ layout, arrangements, sectionExtras, sections }: Homepage): string[] {
+  if (layout !== "V9") return [];
+  const { blocks } = arrangements?.V9 ?? defaultArrangement("V9");
+  return blocks.flatMap(({ key, enabled }) => {
+    if (!enabled) return [];
+    if (key === "services") return sectionExtras?.services?.title.trim() ? [] : [SERVICES_TITLE_PROBLEM];
+    const section = sections.find((item) => item.key === sectionKeyOf(key));
+    return !section || section.title.trim() || isBlankSection(section) ? [] : [`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`];
+  });
+}
+
 /** 發布前的完整驗證；失敗時逐項指出需要補上的欄位。 */
 export function parsePublishableHomepage(draft: Homepage): Homepage {
   const content = fillAddedFields(draft);
-  const parsed = homepageSchema.safeParse(content);
+  const parsed = publishableHomepageSchema.safeParse(content);
   const problems = parsed.success ? [] : parsed.error.issues.map((issue) => describeIssue(content, issue.path, issue.message));
   for (const section of content.sections) {
     if (requiresTitle(section) && !section.title.trim()) problems.push(`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`);
   }
+  // 草稿沒有帶專業服務時會沿用公開的值，這裡無從判斷，由併入後的檢查負責
+  problems.push(...findBlankV9Titles(content).filter((problem) => !problems.includes(problem)
+    && (problem !== SERVICES_TITLE_PROBLEM || content.sectionExtras?.services)));
   for (const item of content.navItems) {
     if (!item.label.trim()) problems.push(`導覽項目 ${NAV_ITEM_PATHS[item.key]}：請填寫名稱`);
   }
@@ -193,16 +238,80 @@ export function parsePublishableHomepage(draft: Homepage): Homepage {
   return parsed.data;
 }
 
+const usableLinks = (links: HomeSection["links"]) => links.filter((link) => link.label.trim() && isSafeHref(link.href));
+
+const PAGE_SWITCH_LABELS: Record<(typeof PAGE_SWITCH_KEYS)[number], string> = {
+  showBlogLink: "文章總覽開關", showAbout: "關於我開關", showCases: "實戰案例開關", showSearchEntry: "搜尋入口開關",
+  showFooterSocial: "頁尾社群開關", showFooterNewsletter: "頁尾訂閱開關",
+};
+
+/** 比較前略過畫面上的空白列，與送出草稿時相同。 */
+const comparable = (section: HomeSection) => ({
+  ...section,
+  links: section.links.filter((link) => link.label.trim() || link.href.trim()),
+  coverOverrides: section.coverOverrides.filter((cover) => cover.image),
+});
+
+/** 清單型內容逐項比較；順序不同另外列出。 */
+function changedItems<T extends { key: string }>(
+  draft: T[], published: T[], order: string, nameOf: (key: T["key"]) => string, view: (item: T) => object = (item) => item,
+) {
+  const keys = (items: T[]) => items.map(({ key }) => key).join();
+  const changed = draft.filter((item) => {
+    const now = published.find(({ key }) => key === item.key);
+    return !now || !isSame(view(item), view(now));
+  }).map(({ key }) => nameOf(key));
+  return keys(draft) === keys(published) ? changed : [order, ...changed];
+}
+
+/**
+ * 草稿和公開內容不同的項目，也就是發布後會改變公開內容的部分；空陣列代表兩者相同。
+ * 版型欄位缺少的鍵沿用公開值，不列出。
+ */
+export function describeDraftChanges(
+  draft: Homepage, published: Homepage & { layout?: string }, services: ReadonlyArray<{ id: string; name: string }> = [],
+): string[] {
+  const placementName = (key: string) => {
+    const service = services.find(({ id }) => key === `service:${id}`);
+    return service ? `${placementLabel(key)}：${service.name}` : placementLabel(key);
+  };
+  const [mine, theirs] = [fillAddedFields(draft), fillAddedFields(published)];
+  const edits = omitUnchangedLayoutKeys(Object.fromEntries(
+    (["layout", "placements", "arrangements", "sectionExtras"] as const)
+      .filter((key) => draft[key] !== undefined).map((key) => [key, draft[key]]),
+  ) as Pick<Homepage, "layout" | "placements" | "arrangements" | "sectionExtras">, published);
+  const switches = [publicPageSwitches(draft), publicPageSwitches(published)];
+  // 多個項目可能同名（例如都已下架的服務圖片），清單只列一次
+  return [...new Set([
+    ...(edits.layout === undefined ? [] : ["版型"]),
+    ...changedItems(mine.sections, theirs.sections, "首頁區塊順序", (key) => `首頁區塊「${HOME_SECTION_LABELS[key]}」`, comparable),
+    ...changedItems(mine.navItems, theirs.navItems, "導覽順序", (key) => `導覽項目 ${NAV_ITEM_PATHS[key]}`),
+    ...PAGE_SWITCH_KEYS.filter((key) => switches[0][key] !== switches[1][key]).map((key) => PAGE_SWITCH_LABELS[key]),
+    ...Object.keys(edits.placements ?? {}).map((key) => `版面圖片「${placementName(key)}」`),
+    ...Object.keys(edits.arrangements ?? {}).map((key) => `版型編排（${key}）`),
+    ...Object.keys(edits.sectionExtras ?? {}).map((key) => `區塊「${SECTION_EXTRA_LABELS[key as keyof typeof SECTION_EXTRA_LABELS]}」`),
+  ])];
+}
+
 /** 草稿預覽用：略過尚未填完或不安全的值，呈現發布後會看到的畫面。 */
 export function toRenderableHomepage(content: Homepage): Homepage {
   const { sections, navItems, ...switches } = fillAddedFields(content);
+  const { placements, sectionExtras } = switches;
   return {
     ...switches,
+    ...(sectionExtras && {
+      sectionExtras: Object.fromEntries(Object.entries(sectionExtras).map(
+        ([key, extra]) => [key, "links" in extra ? { ...extra, links: usableLinks(extra.links) } : extra],
+      )) as SectionExtras,
+    }),
+    ...(placements && {
+      placements: Object.fromEntries(Object.entries(placements).filter(([, { image }]) => image && isSiteImage(image))),
+    }),
     sections: sections.map((section) => ({
       ...section,
       image: isSiteImage(section.image) ? section.image : "",
       coverOverrides: section.coverOverrides.filter((cover) => cover.image && isSiteImage(cover.image)),
-      links: section.links.filter((link) => link.label.trim() && isSafeHref(link.href)),
+      links: usableLinks(section.links),
       count: Math.min(12, Math.max(1, section.count)),
     })),
     navItems: navItems.map((item) => (item.label.trim() ? item : DEFAULT_HOMEPAGE.navItems.find(({ key }) => key === item.key)!)),

@@ -106,6 +106,9 @@ function Section({ section, className = "", heading = true, children }: {
 
 function Hero({ section }: { section: HomeSectionView }) {
   const { eyebrow, sticker, title, description, image, imageAlt, links } = section;
+  const buttons = links.map((link) => (
+    <TextLink key={link.label} {...link} className="inline-flex min-h-11 items-center bg-brand px-6 text-sm font-semibold text-white transition hover:opacity-90" />
+  ));
   return (
     <Section section={section} heading={false} className="bg-base-100">
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[1.2fr_1fr] lg:gap-14" : "lg:min-h-[320px]"}`}>
@@ -113,9 +116,7 @@ function Hero({ section }: { section: HomeSectionView }) {
           <Eyebrow text={eyebrow} />
           {title && <h1 className="text-balance font-display text-3xl font-semibold leading-tight text-primary lg:text-5xl lg:leading-tight">{title}</h1>}
           {description && <p className="max-w-xl whitespace-pre-line text-base-600 lg:text-lg">{description}</p>}
-          {links.map((link) => (
-            <TextLink key={link.label} {...link} className="inline-flex min-h-11 items-center bg-brand px-6 text-sm font-semibold text-white transition hover:opacity-90" />
-          ))}
+          {buttons.length > 1 ? <div className="flex flex-wrap gap-3">{buttons}</div> : buttons}
           <Sticker text={sticker} />
         </div>
         {image && (

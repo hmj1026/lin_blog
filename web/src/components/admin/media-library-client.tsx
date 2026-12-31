@@ -175,7 +175,8 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       if (blocking.length > 0) {
         setFeedback({
           tone: "error",
-          homepage: blocking.some(item => item.resourceType === "site-appearance"),
+          homepage: blocking.some(item => item.field !== "placements" && (item.resourceType === "site-appearance"
+            || (item.resourceType === "page-draft" && item.resourceId === "homepage"))),
           blocking,
           message: `無法刪除，檔案仍被引用：${blocking.map((item) => item.label).join("、")}`,
         });
@@ -274,6 +275,9 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message}
         onRetry={feedback.retryFiles && (() => void uploadFiles(feedback.retryFiles!))} retryLabel="重試失敗的檔案" retryDisabled={uploading} /> : null}
       {feedback?.homepage && <Link className="underline" href="/admin/appearance">編輯首頁區塊</Link>}
+      {feedback?.blocking?.some((item) => item.field === "placements") && (
+        <Link className="underline" href="/admin/appearance?tab=images">編輯版面圖片</Link>
+      )}
       {feedback?.blocking && <FixedPageLinks references={feedback.blocking} />}
       <p className="text-sm text-base-300">共 {pagination.total} 個{filters.deleted ? "已刪除的" : ""}檔案{filters.deleted ? "。原檔仍保留，復原後原網址可再次開啟。" : ""}</p>
       {uploads.length === 0 ? (
@@ -293,7 +297,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
                   <Button size="sm" variant="secondary" aria-label={`重新裁切 ${upload.originalName}`} disabled={loadingSourceId !== null && loadingSourceId !== upload.id}
                     onClick={() => recrop(upload)}>{loadingSourceId === upload.id ? "讀取中…" : "重新裁切"}</Button>
                 )}
-                <Button size="sm" variant="danger" aria-label="刪除" disabled={deleting === upload.id} onClick={() => handleDelete(upload)}>{deleting === upload.id ? "刪除中…" : "刪除"}</Button>
+                <Button size="sm" variant="danger" aria-label={`刪除 ${upload.originalName}`} disabled={deleting === upload.id} onClick={() => handleDelete(upload)}>{deleting === upload.id ? "刪除中…" : "刪除"}</Button>
                 </>}
               </div>
               {detailsId === upload.id ? <section role="region" aria-label={`${upload.originalName} 詳情`} className="space-y-1 border-t border-line p-3 text-xs text-base-300"><p>MIME：{upload.mimeType}</p><p>大小：{formatSize(upload.size)}</p><p>上傳時間：{formatTaipeiDateTime(new Date(upload.createdAt))}</p><p className="break-all">網址：{upload.src}</p>{metadataForm(upload)}</section> : null}

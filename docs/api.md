@@ -93,7 +93,7 @@
 - 發布與排程的案例須有產業、標題不含「【範例】」，公開指標須填寫名稱、數值，並有 `casePeriod` 或自己的 `period`；`basis` 與 `sourceNote` 選填。不符回 400。匯入與版本還原套用同一規則。
 - `POST /api/posts/batch` 的 `publish` 逐篇檢查，不符者在 `results` 回 `{ok:false,error:"blocked",reason}`。
 - 排程時間到了仍不符者維持排程中，原因記在文章上，不影響其他文章。
-- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，已公開的 `brandName`，以及 `cover`），文章為 `null`。`period` 是實際顯示的期間。`cover` 為 `{image,alt}`，依序取案例封面、文章封面、內文第一張看得見的站內或 http(s) 圖片（略過隱藏與 1px 以下的圖），都沒有時為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
+- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，已公開的 `brandName`、`cover`、`ownCover`、`period`），文章為 `null`。指標的 `period` 是實際顯示的期間；`caseInfo.period` 是案例的資料期間，沒有公開指標時為 `null`。`ownCover` 表示 `cover` 是專用的案例封面。`cover` 為 `{image,alt}`，依序取案例封面、文章封面、內文第一張看得見的站內或 http(s) 圖片（略過隱藏與 1px 以下的圖），都沒有時為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
 - 匯出入以 `industry`（產業代稱）、`metrics`、`casePeriod`、`caseCoverImage`、`caseCoverImageAlt`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入時產業代稱等於該篇目前的產業（含已刪除）就沿用；其他情況產業不存在或已刪除時該篇回報錯誤，不自動建立。
 - 覆寫匯入不會把目前不公開的品牌名稱或指標改為公開：該項維持不公開，列在回應的 `notices`。新建案例照匯出檔保留公開狀態。`notices` 另列出沒有公開品牌名稱的已發布或排程案例，文字與批次發布的 `warning` 相同；草稿只在內容含未公開品牌名稱時列出（不阻擋）。
 - `POST /api/posts/batch` 發布沒有公開品牌名稱的案例時，該筆結果帶 `warning`，提醒檢查並列出名稱出現的位置。
@@ -237,7 +237,9 @@
 - 409：引用的媒體已被刪除（`code` 為 `MEDIA_DELETED`）。
 - 400：內容未通過發布驗證（例如「關於我」有人物圖片但沒有替代文字），或「關於我」、合作邀約的草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 各草稿端點有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
-- 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。`PUT /api/site-appearance/homepage` 的 `navItems` 必須包含全部導覽項目（含 `services`），缺少時回 400；較早儲存的首頁草稿在發布時自動補上。
+- 首頁、版型與版面圖片只能經由草稿發布。首頁的 `content` 為 `{sections,navItems}` 加下列選填鍵；`navItems` 須包含全部導覽項目（含 `services`），較早儲存的草稿在發布時自動補上。關於我的 `content` 與 `PUT /api/site-settings/about` 相同，該端點仍是儲存即公開。
+- 首頁草稿另有四個選填鍵：`layout`（版型代號）、`arrangements`（`{版型:{blocks,palette,options}}`）、`sectionExtras`（`hero`、`about` 的 `focus`，`services`、`tools`、`cta` 的 `eyebrow`、`title`、`description`、`links`；`services` 另有 `serviceIds`，最多 5 個不重複的服務 ID，空陣列代表依服務頁順序取前 5 項上架服務）、`placements`（`{位置:{image,alt,focus:{x,y}}}`，服務圖片的位置為 `service:<服務 ID>`）。有圖片時替代文字必填，焦點為 0–100、預設 50。發布時拒絕啟用尚未開放的區塊，以及放在尚未開放位置的圖片（目前為工具箱）；草稿可以儲存。
+- 缺少的鍵發布後沿用公開值。`arrangements`、`sectionExtras`、`placements` 再往下一層比照辦理：只需帶要改的版型、區塊或圖片位置，發布時在同一交易內併入當時的公開值；有帶的那一項整個取代（清空圖片送 `image: ""`，省略該位置代表不改）。發布驗證針對併入後的結果，問題出在沒帶到的公開內容時，訊息會註明。還原舊版本放進草稿時，該版本沒有、目前有的項目帶空值或預設值；沒有版型欄位的更舊版本沿用公開值。
 - 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
 - 服務項目的 `content` 為 `{title,intro,concerns,services,caseId,steps,seoTitle,seoDescription,ogImage,published}`，全部是純文字。`concerns` 為 `{text,serviceId}`，`services` 為 `{id,name,summary,items,enabled}`，`steps` 為 `{title,description}`；服務的 `id` 不可重複。發布時，困擾指向不存在或已下架的服務、上架的服務缺少名稱、說明或內容，或公開頁面卻沒有上架的服務，都回 400。改選的 `caseId` 不是已公開的案例時也回 400（`code` 為 `FEATURED_CASE_UNAVAILABLE`）；沿用目前公開的案例不檢查。發布過的服務不能刪除：`content` 少了它時，發布後保留並標為下架。
 - `POST /api/service-ids` 產生新服務的 `id`，回傳 `{id}`；需同源與 `settings:manage` 或 `pages:draft`，不寫入資料。

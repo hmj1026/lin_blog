@@ -9,10 +9,11 @@ import { takeReloadNotice } from "./reload-notice";
 import { StatusBadge } from "./status-badge";
 import type { Draft } from "./use-draft";
 
-function statusText(draft: Draft, noun: string) {
+function statusText(draft: Draft, noun: string, unchanged: boolean) {
   if (draft.busy === "save") return "儲存中…";
   if (draft.dirty) return "尚未儲存";
   if (draft.published) return "已發布";
+  if (draft.hasDraft && unchanged) return `${noun}與公開內容相同`;
   return draft.hasDraft ? `${noun}已儲存` : "沒有未發布的變更";
 }
 
@@ -21,8 +22,14 @@ const lines = (...texts: Array<string | undefined>) =>
   <span className="whitespace-pre-line break-words">{texts.filter(Boolean).join("\n")}</span>;
 
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
-export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開", onRejected }: {
+export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開", onRejected, unchanged = false, overwriteDetail, reloadPublic }: {
   draft: Draft; canPublish: boolean;
+  /** 畫面上的內容和公開的相同；有草稿也不標示未發布的變更。 */
+  unchanged?: boolean;
+  /** 公開內容已更新時的說明，指出哪些項目會被取代；沒給時用伺服器的訊息。 */
+  overwriteDetail?: string;
+  /** 有給表示新的公開內容還沒讀回來：此時不能確認覆寫，可用它重新讀取。 */
+  reloadPublic?: () => void;
   /** 未發布內容的稱呼；文章另有「草稿」狀態，須用別的詞區分。 */
   noun?: string;
   /** 發布前檢查畫面上的欄位；回傳 false 時不送出，由呼叫端指出要補的欄位。 */
@@ -37,7 +44,29 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
   const [discarding, setDiscarding] = useState(false);
   // 發布中按鈕停用而失去焦點，確認視窗關閉後交還
   const [publishButton, setPublishButton] = useState<HTMLElement | null>(null);
+  const [replacing, setReplacing] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
+  const [notice, setNotice] = useState<HTMLDivElement | null>(null);
+  // 衝突提示固定在畫面底部：頁尾與捲動定位都留出等高的空間，欄位才不會被蓋住
+  useEffect(() => {
+    if (!notice) return;
+    const host = notice.closest("main") ?? document.body;
+    const root = document.documentElement;
+    const reserve = () => {
+      // 加上提示與畫面底部的間距
+      const space = `${notice.offsetHeight + 32}px`;
+      host.style.paddingBottom = space;
+      root.style.scrollPaddingBottom = space;
+    };
+    reserve();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reserve);
+    observer?.observe(notice);
+    return () => {
+      observer?.disconnect();
+      host.style.paddingBottom = "";
+      root.style.scrollPaddingBottom = "";
+    };
+  }, [notice]);
   const loadLatest = `載入最新${noun}`;
   const blocked = !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null || draft.unavailable !== null;
 
@@ -64,8 +93,8 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 admin-card p-4">
         <div className="mr-auto space-y-1 text-sm">
           {/* 不用 role="status"：同頁另有操作結果訊息，狀態列只需朗讀變化 */}
-          <p ref={status} tabIndex={-1} aria-live="polite" className="font-semibold text-primary">{statusText(draft, noun)}</p>
-          {draft.hasDraft && (
+          <p ref={status} tabIndex={-1} aria-live="polite" className="font-semibold text-primary">{statusText(draft, noun, unchanged)}</p>
+          {draft.hasDraft && (draft.dirty || !unchanged) && (
             <p className="flex flex-wrap items-center gap-2 text-base-300">
               <StatusBadge tone="warning">有未發布的變更</StatusBadge>
               <span>
@@ -109,19 +138,34 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         </div>
       )}
       {draft.conflict && (
-        <div className="space-y-2">
+        // 固定在可見範圍：在頁面下方編輯的人也看得到；由 role="alert" 宣告，不搬移焦點
+        // 層級低於手機導覽抽屜
+        <div ref={setNotice} data-conflict className="fixed inset-x-4 bottom-4 z-30 mx-auto max-h-[60vh] max-w-2xl space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-soft">
           <AdminFeedback tone="error" message={`${draft.conflict}。你的輸入還在畫面上，尚未覆蓋任何人的內容。`} />
+          {draft.replacing && <p role="status" className="px-2 text-sm text-primary">正在以你的內容取代…</p>}
+          {draft.replaceError && <AdminFeedback tone="error" message={draft.replaceError} />}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.unsaved.requestReloadLatest(loadLatest)}>
               {loadLatest}
             </Button>
-            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.replaceWithMine()}>
+            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => setReplacing(true)}>
               以我的內容取代
             </Button>
           </div>
         </div>
       )}
 
+      <ConfirmationDialog
+        open={replacing}
+        title="以我的內容取代"
+        description="對方尚未發布的修改會被你畫面上的內容取代，無法復原。如果對方已經發布，之後你發布時可能取代他已公開的內容。"
+        confirmLabel="確認取代"
+        onConfirm={() => {
+          setReplacing(false);
+          void draft.replaceWithMine();
+        }}
+        onCancel={() => setReplacing(false)}
+      />
       <ConfirmationDialog
         open={discarding}
         title={`捨棄${noun}`}
@@ -152,9 +196,16 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         open={draft.overwrite !== null}
         title="公開內容已更新"
         returnFocus={publishButton}
-        description={lines(draft.overwrite?.message, publishWarning)}
+        description={reloadPublic ? (
+          <>
+            <span role="status">正在讀取最新的公開內容…讀到後才會列出要取代的項目。</span>
+            <Button type="button" size="sm" variant="secondary" className="mt-2 block" onClick={reloadPublic}>重新讀取</Button>
+          </>
+        ) : lines(overwriteDetail ?? draft.overwrite?.message, publishWarning)}
         confirmLabel="仍要發布"
+        // 發布送出的是已儲存的草稿，有未存的修改時不可確認；取消只在發布中停用
         pending={draft.busy === "publish"}
+        confirmDisabled={draft.busy !== null || draft.dirty || reloadPublic !== undefined}
         onConfirm={() => void draft.publish(draft.overwrite?.publicRevision)}
         onCancel={draft.dismissOverwrite}
       />

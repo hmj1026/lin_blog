@@ -1,4 +1,5 @@
 import { badRequest, notFoundError } from "@/lib/errors";
+import { changedKeys } from "@/modules/site-appearance/client";
 import { changedFields, toSnapshot, type RevisionResource, type Snapshot } from "../domain/revision";
 import {
   REVISION_FIELD_LABELS, describeKeyedItems, describeServicesField, formatRevisionValue, isBlankChange, type KeyedItem, type RevisionChange,
@@ -12,6 +13,10 @@ type RestoreCapabilities = { canConfigureNewsletter?: boolean | (() => Promise<b
 function describeForAudit(resource: RevisionResource, from: Snapshot, to: Snapshot): Record<string, unknown> {
   if (resource === "user") return { fromRoleId: from.roleId, toRoleId: to.roleId };
   if (resource === "role") return { affectedCount: (to.permissionKeys as string[]).length };
+  if (resource === "homepage") {
+    const placementKeys = changedKeys(from.placements as object | undefined, to.placements as object | undefined);
+    if (placementKeys.length) return { placementKeys };
+  }
   return {};
 }
 
@@ -35,11 +40,10 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
     const current = await adapter.current(id);
     if (!current) throw notFoundError("項目不存在或已刪除，請先復原項目");
     const { snapshot, ...revision } = saved;
-    return {
-      adapter, revision,
-      snapshot: toSnapshot(resource, adapter.upgrade?.(snapshot) ?? snapshot),
-      current: toSnapshot(resource, current),
-    };
+    const version = toSnapshot(resource, adapter.upgrade?.(snapshot) ?? snapshot);
+    const now = toSnapshot(resource, current);
+    // 比較與還原看同一份版本內容，還原並發布後才不會顯示假差異
+    return { adapter, revision, snapshot: adapter.completeVersion?.(version, now) ?? version, current: now };
   }
 
   async function loadNames(
@@ -47,7 +51,9 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
   ) {
     if (!names) return new Map<string, string>();
     const ids = resource === "homepage" || resource === "services" ? referencedPostIds(contents) : [];
-    return names(ids, options.canReadUnpublishedPosts === true);
+    const images = contents.flatMap((content) => Object.values((content.placements ?? {}) as Record<string, { image?: string }>))
+      .flatMap(({ image }) => (image ? [image] : []));
+    return names(ids, options.canReadUnpublishedPosts === true, [...new Set(images)]);
   }
 
   async function describeRevision(resource: RevisionResource, id: string, revisionId: number, options: DescribeOptions = {}) {
@@ -59,7 +65,8 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
         // 區塊與導覽有相同的識別鍵（about），名稱須分開查。
         return describeKeyedItems(label, snapshot[field] as KeyedItem[], current[field] as KeyedItem[], deps.itemLabels[field], names);
       }
-      const listed = resource === "services" && describeServicesField(field, snapshot, current);
+      const listed = adapter.describe?.(field, snapshot, current, names)
+        ?? (resource === "services" && describeServicesField(field, snapshot, current));
       if (listed) return listed;
       return [{ label, revision: formatRevisionValue(field, snapshot[field], names), current: formatRevisionValue(field, current[field], names) }];
     });
@@ -84,6 +91,9 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
     const payload = { ...restored };
     for (const field of deps.newsletterFields) {
       if (!changed.has(field)) delete payload[field];
+    }
+    for (const field of adapter.inheritsPublic ?? []) {
+      if (!(field in snapshot)) delete payload[field];
     }
     await adapter.update(id, payload, { ...context, kind: "RESTORE" }, options);
     return { fields, audit: describeForAudit(resource, current, restored) };

@@ -38,7 +38,7 @@ function memoryRepository() {
               state.published.set(page, content);
               state.publicRevisions.set(page, revisionOf(page) + 1);
               state.history.push(revision);
-              return ["title"];
+              return { changedFields: ["title"] };
             },
           });
         } catch (error) {

@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { PostDetail } from "@/components/post-detail";
+import { PostEssentials, postTemplateProps } from "@/components/post-page";
+import { getTemplate } from "@/components/templates";
+import { PostDetail } from "@/components/templates/post-detail";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { canPreviewDraft } from "@/lib/server/draft-preview";
 import { getPublishedPages } from "@/lib/server/storefront";
@@ -35,5 +37,11 @@ export default async function CasePage({ params }: PostPageProps) {
   if (settings?.showCases === false && !allowDraft) return notFound();
   const pages = await getPublishedPages();
   const contactHref = pages.contact ? "/contact" : pages.collaboration ? "/collaboration" : null;
-  return <PostDetail post={post} postView={toFrontendPost(post, settings)} allowDraft={allowDraft} contactHref={contactHref} />;
+  const CaseTemplate = await getTemplate("case", PostDetail);
+  const postView = toFrontendPost(post, settings);
+  return (
+    <PostEssentials post={post} postView={postView} allowDraft={allowDraft}>
+      <CaseTemplate {...postTemplateProps(post, postView)} caseStudy={{ info: post.caseInfo ?? null, contactHref }} />
+    </PostEssentials>
+  );
 }

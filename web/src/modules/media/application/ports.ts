@@ -53,7 +53,7 @@ export interface UploadRepository {
 export type MediaReference = {
   resourceType: "post" | "site-setting" | "site-page" | "site-appearance" | "page-draft" | "post-draft" | "post-version";
   resourceId: string;
-  field: "coverImage" | "caseCoverImage" | "ogImage" | "heroImage" | "authorAvatar" | "brandLogo" | "content" | "aboutContent" | "aboutPortrait" |"homeSections" | "draftContent";
+  field: "coverImage" | "caseCoverImage" | "ogImage" | "heroImage" | "authorAvatar" | "brandLogo" | "content" | "aboutContent" | "aboutPortrait" |"homeSections" | "placements" | "draftContent";
   certainty: "exact" | "manual-review";
   label: string;
 };

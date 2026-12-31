@@ -90,6 +90,7 @@ function cacheByObject<P, R>(fn: (params: P) => Promise<R>) {
 }
 
 const listPublishedPosts = cacheByOptionalObject(postsUseCases.listPublishedPosts);
+const listSameCategoryPosts = cacheByObject(postsUseCases.listSameCategoryPosts);
 const listPublishedPostsByIds = cacheByObject(postsUseCases.listPublishedPostsByIds);
 const listPublishedPostsPaginated = cacheByObject(postsUseCases.listPublishedPostsPaginated);
 const listAdminPosts = cacheByObject((params: Parameters<typeof postsUseCases.listAdminPosts>[0]) => postsUseCases.listAdminPosts(params));
@@ -168,6 +169,10 @@ export const postsQueries = {
   getReadablePostBySlug: (input: { slug: string; allowDraft: boolean }) => getReadablePostBySlug(toCacheKey(input)),
   /** 含未發布的變更；只能在 `canPreviewDraft()` 為真時呼叫。 */
   getPreviewPost: cacheFn((slug: string) => postDraftUseCases.preview(slug)),
+  listSameCategoryPosts: ({ post, take }: Parameters<typeof postsUseCases.listSameCategoryPosts>[0]) => {
+    const categories = post.categories.map(c => c.id).sort().map(id => ({ id }));
+    return listSameCategoryPosts({ post: { slug: post.slug, categories }, take });
+  },
   listRelatedPublishedPosts: (input: { post: { slug: string; categories: { id: string }[]; tags: { id: string }[] } }) =>
     listRelatedPublishedPosts(toRelatedKey(input)),
   listActiveCategories,
@@ -213,6 +218,7 @@ export const siteSettingsQueries = {
 export const siteAppearanceQueries = {
   getLayout: cacheFn(() => siteAppearanceUseCases.getLayout()),
   getHomepage: cacheFn(() => siteAppearanceUseCases.getHomepage()),
+  getLayoutContent: cacheFn(() => siteAppearanceUseCases.getLayoutContent()),
 };
 
 /** 文章的未發布變更：只供後台使用，公開頁不可讀取。 */
@@ -321,7 +327,7 @@ export type DiscoveryListResult = { ok: true; items: readonly PublicPostSummary[
  * 不重新拋出，避免探索模組的暫時性錯誤讓文章詳情頁整體失敗。
  */
 const searchPublicPosts = cacheByObject(
-  async (params: { query: string; page?: number; pageSize?: number }): Promise<DiscoverySearchResult> => {
+  async (params: Parameters<typeof discoveryUseCases.searchPublicPosts>[0]): Promise<DiscoverySearchResult> => {
     try {
       return await discoveryUseCases.searchPublicPosts(params);
     } catch {

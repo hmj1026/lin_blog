@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
+import { defaultArrangement } from "@/modules/site-appearance/domain/layout-content";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
@@ -91,6 +92,38 @@ describe("首頁草稿編輯", () => {
     draft.navItems = draft.navItems.filter(({ key }) => key !== "services");
     setup({ draft });
     expect(screen.getByRole("checkbox", { name: "顯示/services" })).not.toBeChecked();
+  });
+
+  const layoutContent = {
+    layout: "EDITORIAL" as const,
+    // 與預設編排不同，才算自己改過
+    arrangements: { V9: { ...defaultArrangement("V9"), options: { showLatest: !defaultArrangement("V9").options.showLatest } } },
+    sectionExtras: { hero: { focus: { x: 10, y: 20 } } },
+    placements: { life: { image: "/api/files/a", alt: "海邊", focus: { x: 50, y: 50 } } },
+  };
+
+  it("儲存時帶回草稿裡的版型欄位，發布後不再帶", async () => {
+    const send = server(saved(6), ok({ publicRevision: 4 }), saved(7));
+    const user = setup({ draft: { ...structuredClone(DEFAULT_HOMEPAGE), ...layoutContent } });
+    openSection("主視覺");
+    type("改過的標題");
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    expect(bodyOf(send, 0).content).toMatchObject(layoutContent);
+
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    await screen.findByText("已發布");
+    type("再改一次");
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(3), AUTOSAVE);
+    for (const key of Object.keys(layoutContent)) expect(bodyOf(send, 2).content).not.toHaveProperty(key);
+  });
+
+  it("草稿沒有版型欄位時儲存不帶", async () => {
+    const send = server(saved(6));
+    setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    openSection("主視覺");
+    type("改過的標題");
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    for (const key of Object.keys(layoutContent)) expect(bodyOf(send, 0).content).not.toHaveProperty(key);
   });
 
   it("區塊排序後以即時訊息告知位置", async () => {
@@ -231,6 +264,7 @@ describe("首頁草稿編輯", () => {
     expect(send).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
+    await user.click(screen.getByRole("button", { name: "確認取代" }));
     expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
     // 取代他人草稿時仍送出自己載入時看到的公開版本
     expect(bodyOf(send, 2)).toMatchObject({ revision: 9, publicRevision: 3 });
@@ -254,10 +288,16 @@ describe("首頁草稿編輯", () => {
   it("發布草稿；公開內容已更新時先確認", async () => {
     const changed = Response.json({ success: false, message: "發布會取代較新的公開內容" }, { status: 428, headers: { "X-Public-Revision": "12" } });
     const send = server(changed, ok({ publicRevision: 13 }));
-    const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    const user = userEvent.setup();
+    const props = {
+      initial: structuredClone(DEFAULT_HOMEPAGE), canPublish: true, publicRevision: 3, categories: [], posts: [],
+      draft: { content: structuredClone(DEFAULT_HOMEPAGE), revision: 5, editorName: "阿明", updatedAt: new Date() },
+    };
+    const { rerender } = render(<HomepageEditor {...props} />);
+    refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} publicRevision={12} />));
     await user.click(screen.getByRole("button", { name: "發布" }));
     const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
-    expect(dialog).toHaveTextContent("發布會取代較新的公開內容");
+    expect(dialog).toHaveTextContent("你的草稿和目前公開的內容相同，發布不會改變公開內容");
     await user.click(screen.getByRole("button", { name: "仍要發布" }));
     await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
@@ -320,7 +360,7 @@ describe("首頁草稿編輯", () => {
         draft: { content: closed, revision: 5, editorName: "阿明", updatedAt: new Date() },
       };
       const { rerender } = render(<HomepageEditor {...props} initial={closed} />);
-      refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} initial={open} />));
+      refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} initial={open} publicRevision={9} />));
       await userEvent.click(publish());
 
       expect(await screen.findByRole("dialog", { name: "公開內容已更新" })).toHaveTextContent("「關於我」（/about）會回應 404");
@@ -396,7 +436,8 @@ describe("首頁草稿編輯", () => {
     const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
     await user.click(screen.getByRole("button", { name: "發布" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("請填寫連結文字");
-    expect(screen.getByText("有未發布的變更")).toBeVisible();
+    // 草稿仍在，沒有因發布失敗被當成已發布
+    expect(screen.getByRole("button", { name: "捨棄草稿" })).toBeVisible();
   });
 
   it("只有草稿權限時沒有發布按鈕，並說明需由管理者發布", () => {
@@ -726,8 +767,8 @@ describe("首頁草稿編輯", () => {
     server(saved(1), saved(2));
     const user = setup();
     openSection("關於");
-    // 依序為主視覺、編輯精選、最新文章、精選案例各一列，之後是「關於」兩列
-    const label = screen.getAllByLabelText("文字")[5];
+    // 依序為主視覺兩列，編輯精選、最新文章、精選案例各一列，之後是「關於」兩列
+    const label = screen.getAllByLabelText("文字")[6];
     await user.clear(label);
     expect(label).toBeRequired();
     expect(label).toBeInvalid();

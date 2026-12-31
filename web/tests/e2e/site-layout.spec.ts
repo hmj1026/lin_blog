@@ -1,24 +1,29 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_SITE_LAYOUT, SITE_LAYOUT_REGISTRY, SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
 import { loginAsAdmin } from "./helpers/auth";
+import { discardHomepageDraft } from "./helpers/page-drafts";
+import { publishHomepage } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
 const shell = (page: Page, layout: SiteLayout) => page.locator(`[data-site-layout="${layout.toLowerCase()}"]`);
 
-/** 由後台介面啟用指定版型。 */
+/** 由後台版型頁籤改選並發布。 */
 async function activate(page: Page, layout: SiteLayout) {
   const { label } = SITE_LAYOUT_REGISTRY[layout];
-  await page.goto("/admin/appearance");
-  await page.getByRole("button", { name: `啟用「${label}」` }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "確認啟用" }).click();
-  // 同頁的其他設定表單各有自己的狀態訊息
-  await expect(page.getByRole("region", { name: "版型", exact: true }).getByRole("status")).toContainText(`已啟用「${label}」版型`);
+  await discardHomepageDraft(page);
+  await page.goto("/admin/appearance?tab=layout");
+  const radio = page.getByRole("radio", { name: new RegExp(`^${label}`) });
+  await radio.check();
+  await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "發布", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "確認發布" }).click();
+  await expect(page.getByText("已發布", { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
 /** 由後台開啟版型預覽；只影響這個瀏覽器。 */
 async function openPreview(page: Page, layout: SiteLayout) {
   await loginAsAdmin(page);
-  await page.goto("/admin/appearance");
+  await page.goto("/admin/appearance?tab=layout");
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: `預覽「${SITE_LAYOUT_REGISTRY[layout].label}」（開新分頁）` }).click();
   const preview = await popup;
@@ -50,7 +55,7 @@ for (const layout of SITE_LAYOUTS) {
       for (const path of ["/", "/blog", "/search", "/privacy"]) {
         await gotoSettled(preview, path);
         await expect(preview.getByRole("contentinfo")).toBeVisible();
-        for (const width of [375, 768, 1280]) {
+        for (const width of [375, 768, 1024, 1280]) {
           await preview.setViewportSize({ width, height: 900 });
           const overflow = () => preview.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           await expect.poll(overflow, `${path}（${width}px）`).toBe(0);
@@ -80,19 +85,24 @@ for (const layout of SITE_LAYOUTS) {
   });
 }
 
-test("依序啟用每種版型再切回，立即對訪客生效", async ({ page, browser }) => {
+test("依序改選每種版型並發布再切回，發布後對訪客生效",async ({ page, browser }) => {
   await loginAsAdmin(page);
   const visitor = await browser.newContext();
   const visitorPage = await visitor.newPage();
   try {
+    // V9 顯示專業服務區塊時必須有標題才能發布
+    await publishHomepage(page, { sectionExtras: { services: { eyebrow: "", title: "專業服務", description: "", links: [], serviceIds: [] } } });
     for (const layout of SITE_LAYOUTS.filter((item) => item !== DEFAULT_SITE_LAYOUT)) {
       await activate(page, layout);
       await gotoSettled(visitorPage, "/");
       await expect(shell(visitorPage, layout)).toBeVisible();
     }
-  } finally {
-    await activate(page, DEFAULT_SITE_LAYOUT);
+  } catch (error) {
+    // 清理失敗只記錄，保留原本的失敗原因
+    await publishHomepage(page, { layout: DEFAULT_SITE_LAYOUT }).catch((cleanup) => console.error("還原版型失敗", cleanup));
+    throw error;
   }
+  await activate(page, DEFAULT_SITE_LAYOUT);
   await gotoSettled(visitorPage, "/");
   await expect(shell(visitorPage, DEFAULT_SITE_LAYOUT)).toBeVisible();
   await visitor.close();

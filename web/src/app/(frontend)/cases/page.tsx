@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CaseCard } from "@/components/case-card";
-import { Pagination } from "@/components/pagination";
+import { getTemplate } from "@/components/templates";
+import { CaseListTemplate } from "@/components/templates/case-list";
 import { toFrontendPost } from "@/lib/frontend/post";
+import { toTemplatePost } from "@/lib/frontend/template-post";
+import { getPageImage } from "@/lib/server/page-image";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 // 讀取 searchParams → 每次請求動態渲染
@@ -43,45 +44,8 @@ export async function generateMetadata({ searchParams }: CasesPageProps): Promis
 export default async function CasesPage({ searchParams }: CasesPageProps) {
   const { settings, industries, active, data, pagination } = await readCases(searchParams);
 
-  return (
-    <section className="section-shell space-y-6 py-12">
-      <h1 className="font-display text-4xl text-primary dark:text-amber-100">實戰案例</h1>
-      {pagination.total ? (
-        <>
-          {industries.length ? (
-            <nav aria-label="依產業篩選" className="flex flex-wrap gap-2">
-              <FilterLink label="全部" href="/cases" active={!active} />
-              {industries.map(({ name, slug }) => (
-                <FilterLink key={slug} label={name} href={`/cases?industry=${encodeURIComponent(slug)}`} active={active?.slug === slug} />
-              ))}
-            </nav>
-          ) : null}
-          <h2 className="sr-only">案例列表</h2>
-          <div className="grid gap-6 md:grid-cols-2">
-            {data.map((post) => <CaseCard key={post.slug} post={toFrontendPost(post, settings)} info={post.caseInfo ?? null} />)}
-          </div>
-          {pagination.totalPages > 1 && (
-            <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} baseUrl="/cases"
-              queryParams={active ? { industry: active.slug } : {}} />
-          )}
-        </>
-      ) : (
-        <p className="rounded-2xl border border-line bg-white p-6 text-base text-base-300 dark:bg-base-100">案例整理中，敬請期待。</p>
-      )}
-    </section>
-  );
-}
-
-function FilterLink({ label, href, active }: { label: string; href: string; active: boolean }) {
-  return (
-    <Link
-      href={href as never}
-      aria-current={active || undefined}
-      className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold transition ${
-        active ? "border-accent-600 bg-accent-600 text-white" : "border-line bg-white text-primary hover:border-primary/40 dark:bg-base-100"
-      }`}
-    >
-      {label}
-    </Link>
-  );
+  const cases = data.map((post) => ({ post: toTemplatePost(toFrontendPost(post, settings)), info: post.caseInfo ?? null }));
+  const CaseList = await getTemplate("caseList", CaseListTemplate);
+  return <CaseList cases={cases} industries={industries} activeSlug={active?.slug} pagination={pagination}
+    headerImage={await getPageImage("cases-header")} />;
 }
