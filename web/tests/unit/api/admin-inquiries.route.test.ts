@@ -50,12 +50,12 @@ const request = (path: string, method = "GET", body?: unknown, headers: Record<s
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 const version = { updatedAt: NOW.toISOString() };
-const PII = ["王小明", "visitor@example.test", "想談合作", "內部備註"];
+const PII = ["王小明", "visitor@example.test", "想談合作", "內部備註", "=機密服務"];
 let logs: string[] = [];
 let rows: ReturnType<typeof memoryInquiries>["rows"];
 let inquiries: ReturnType<typeof memoryInquiries>;
 
-function setup(seed = [inquiryRecord({ note: "內部備註" })]) {
+function setup(seed = [inquiryRecord({ note: "內部備註", details: { service: "seo", serviceName: "=機密服務", budget: "30k-100k" } })]) {
   inquiries = memoryInquiries(seed);
   rows = inquiries.rows;
   const settings = memorySettings({ inquiryNotifyEnabled: true, inquiryNotifyEmail: "owner@example.test" });
@@ -121,7 +121,7 @@ describe("聯絡資料 API", () => {
 
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(JSON.parse(text).data).toMatchObject({ total: 1, items: [{ maskedEmail: "v***@example.test" }] });
-    for (const secret of ["visitor@example.test", "想談合作", "內部備註"]) expect(text).not.toContain(secret);
+    for (const secret of ["visitor@example.test", "想談合作", "內部備註", "=機密服務", "30k-100k"]) expect(text).not.toContain(secret);
   });
 
   it("詳情含完整 Email 與備註，不含送出識別碼，且不改變狀態", async () => {
@@ -231,6 +231,21 @@ describe("聯絡資料匯出 API", () => {
     expect(text).toContain(`"'=1+1"`);
     expect(text).toContain(`"'@SUM(A1)"`);
     expect(text).toContain(`"'-2"`);
+  });
+
+  it("類型欄位以中文名稱接在最後，內容同樣防公式；沒有的欄位留空", async () => {
+    setup([
+      inquiryRecord({ id: "3", details: { service: "seo", serviceName: "=機密服務", budget: "30k-100k" } }),
+      inquiryRecord({ id: "2", submissionId: "2", details: { topic: "seo-ai-search", schedule: "+3 月中" } }),
+      inquiryRecord({ id: "1", submissionId: "1" }),
+    ]);
+
+    const [header, first, second, third] = (await (await exportCsv()).text()).trimEnd().split("\r\n").map((line) => line.split(","));
+
+    expect(header.slice(-7)).toEqual(['"內部備註"', '"想詢問的服務"', '"每月行銷預算"', '"講題方向"', '"預計日期與人數"', '"體驗類型"', '"希望的合作形式"']);
+    expect(first.slice(-6)).toEqual([`"'=機密服務"`, '"3–10 萬元"', '""', '""', '""', '""']);
+    expect(second.slice(-6)).toEqual(['""', '""', '"SEO／AI 搜尋"', `"'+3 月中"`, '""', '""']);
+    expect(third.slice(-6)).toEqual(Array(6).fill('""'));
   });
 
   it("稽核記載條件與筆數，不含個資", async () => {

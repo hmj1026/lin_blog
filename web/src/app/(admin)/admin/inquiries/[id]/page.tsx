@@ -8,6 +8,7 @@ import { ApiException } from "@/lib/errors";
 import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/format";
 import { requireAdminPage } from "@/lib/server/require-admin-page";
 import { inquiryQueries } from "@/lib/server-queries";
+import { describeInquiryDetails } from "@/modules/inquiries/client";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export default async function AdminInquiryPage({ params }: { params: Promise<{ i
           email: record.email,
           typeName: record.typeName,
           message: record.message,
+          details: describeInquiryDetails(record.details),
           note: record.note,
           status: record.status,
           receivedAt: formatTaipeiDateTime(record.createdAt).slice(0, 16),

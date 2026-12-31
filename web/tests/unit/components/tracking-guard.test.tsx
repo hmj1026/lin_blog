@@ -104,7 +104,7 @@ describe("個資頁在載入過第三方追蹤的文件中", () => {
   it("聯絡表單在重新載入完成前停用", () => {
     markTrackingLoaded();
 
-    const { container } = render(<ContactForm types={[{ id: "t1", slug: "project", name: "接案合作", hint: null }]} />);
+    const { container } = render(<ContactForm types={[{ id: "t1", slug: "project", name: "接案合作", hint: null, fieldGroup: "PROJECT" }]} services={[]} />);
 
     for (const control of container.querySelectorAll("input, select, textarea, button")) expect(control).toBeDisabled();
   });

@@ -1,11 +1,12 @@
 /** 合作聯絡的業務常數與純函式；不依賴框架，瀏覽器與伺服器共用。 */
+import { UNSURE_SERVICE, type InquiryDetailErrors, type InquiryFieldGroup, type InquiryService } from "./inquiry-fields";
 
 /** 收件後保存天數；到期即永久清除，隱私頁與後台提醒讀同一個值。 */
 export const INQUIRY_RETENTION_DAYS = 180;
 /** 到期前多少天內標示尚未處理的資料。 */
 export const EXPIRY_WARNING_DAYS = 14;
 /** 送出時同意的聲明版本；收集欄位、用途、處理者或保存期限有實質擴張時更新。 */
-export const CONTACT_CONSENT_VERSION = "2026-12-25-v1";
+export const CONTACT_CONSENT_VERSION = "2026-12-31-v2";
 export const DEFAULT_SUCCESS_MESSAGE = "已收到你的訊息，我們會以 Email 回覆。";
 
 export const INQUIRY_LIMITS = { name: 100, email: 254, message: 5000, note: 5000, successMessage: 500 } as const;
@@ -53,7 +54,7 @@ export function isValidEmail(email: string): boolean {
 }
 
 export type ContactInput = { name: string; email: string; typeId: string; message: string; consent: boolean };
-export type ContactFieldErrors = Partial<Record<keyof ContactInput, string>>;
+export type ContactFieldErrors = Partial<Record<keyof ContactInput, string>> & InquiryDetailErrors;
 
 function textError(value: string, label: string, limit: number): string | undefined {
   if (!value) return `請填寫${label}`;
@@ -78,7 +79,7 @@ export function validateContactInput(input: ContactInput): { value: ContactInput
   return { value, errors: Object.fromEntries(checks.filter(([, error]) => error)) };
 }
 
-export type PublicInquiryType = { id: string; slug: string; name: string; hint: string | null };
+export type PublicInquiryType = { id: string; slug: string; name: string; hint: string | null; fieldGroup: InquiryFieldGroup };
 
 /** 舊版網址參數，視為接案合作，不可再指定給任何類型。 */
 const LEGACY_TYPE_PARAMS: Record<string, string> = { cooperation: "project" };
@@ -88,6 +89,18 @@ export function preselectTypeId(param: string | null, types: PublicInquiryType[]
   if (!param) return "";
   const slug = Object.hasOwn(LEGACY_TYPE_PARAMS, param) ? LEGACY_TYPE_PARAMS[param] : param;
   return types.find((type) => type.slug === slug)?.id ?? "";
+}
+
+/** `/contact?type=&service=` 的預選結果；指定服務時選接案類型，服務已下架則改為「還不確定」。 */
+export function preselectContact(
+  params: { type: string | null; service: string | null }, types: PublicInquiryType[], services: readonly InquiryService[]
+): { typeId: string; service: string; serviceClosed: boolean } {
+  const typeId = preselectTypeId(params.type, types);
+  const projects = types.filter((type) => type.fieldGroup === "PROJECT");
+  const project = projects.find((type) => type.id === typeId) ?? projects[0];
+  if (!params.service || !project) return { typeId, service: "", serviceClosed: false };
+  const open = services.some(({ id }) => id === params.service);
+  return { typeId: project.id, service: open ? params.service : UNSURE_SERVICE, serviceClosed: !open };
 }
 
 export type InquiryTypeInput = { name: string; slug: string; hint: string; enabled: boolean };

@@ -26,6 +26,11 @@ const post = (payload: unknown) => POST(new Request("http://localhost/api/contac
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
 }));
 const DAY = 24 * 60 * 60 * 1000;
+const service = (id: string, name: string, enabled = true) => ({ id, name, summary: "說明", items: ["項目"], enabled });
+const saveServices = (services: ReturnType<typeof service>[], published = true) => {
+  const row = { published, title: "服務", data: { services } };
+  return prisma.sitePage.upsert({ where: { key: "services" }, create: { key: "services", ...row }, update: row });
+};
 
 describe("合作聯絡收件與保存（資料庫）", () => {
   beforeEach(async () => {
@@ -50,6 +55,30 @@ describe("合作聯絡收件與保存（資料庫）", () => {
     const saved = await prisma.contactInquiry.findFirstOrThrow();
     expect(saved.expiresAt.getTime() - saved.createdAt.getTime()).toBe(180 * DAY);
     expect(saved.consentVersion).toBeTruthy();
+  });
+
+  it("服務選項只含已公開頁面中上架的服務；保存送出當時的名稱，改名、排序或下架都不影響既有紀錄", async () => {
+    await inquiryTypes.update(typeId, { name: "接案合作", slug: "project", hint: "", enabled: true, fieldGroup: "PROJECT" });
+    await saveServices([service("a", "策略"), service("b", "廣告"), service("off", "停售", false)], false);
+    expect((await inquirySubmission.availability()).services).toEqual([]);
+    await saveServices([service("a", "策略"), service("b", "廣告"), service("off", "停售", false)]);
+    expect((await inquirySubmission.availability()).services).toEqual([{ id: "a", name: "策略" }, { id: "b", name: "廣告" }]);
+
+    const response = await post({ ...body("submission-detail-00001"), details: { service: "a", budget: "30k-100k", topic: "social" } });
+    expect(response.status).toBe(201);
+    await saveServices([service("b", "廣告"), service("a", "改名後", false)]);
+
+    const [{ id }] = (await inquiryHandling.list({})).items;
+    expect((await inquiryHandling.detail(id)).details).toEqual({ service: "a", serviceName: "策略", budget: "30k-100k" });
+    const closed = await post({ ...body("submission-detail-00002"), details: { service: "a" } });
+    expect([closed.status, (await closed.json()).code]).toEqual([409, "service"]);
+    expect(await prisma.contactInquiry.count()).toBe(1);
+  });
+
+  it("沒有填寫選填欄位時資料庫存為空值，不是 JSON 的 null", async () => {
+    expect((await post(body("submission-detail-00003"))).status).toBe(201);
+
+    expect(await prisma.$queryRaw`SELECT count(*)::int AS count FROM "ContactInquiry" WHERE "details" IS NULL`).toEqual([{ count: 1 }]);
   });
 
   it("類型改名、停用或刪除後，舊資料保留送出時的名稱，表單不再提供", async () => {

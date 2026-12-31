@@ -27,6 +27,7 @@ const body = {
   message: "機密的合作內容",
   consent: true,
   captchaToken: "captcha-token-value",
+  details: { service: "seo", budget: "over-100k" },
 };
 
 const post = (payload: unknown = body) => POST(new Request("http://localhost/api/contact", {
@@ -43,6 +44,7 @@ function setup(options: { showContactForm?: boolean; captchaConfigured?: boolean
   state.submission = createInquirySubmission({
     inquiries: inquiries.repo,
     types: memoryTypes().repo,
+    services: { listOpen: async () => [{ id: "seo", name: "機密服務名稱" }] },
     settings: memorySettings({ showContactForm: options.showContactForm ?? true }).repo,
     captcha: () => ({ verify: async () => options.verified === false ? { ok: false, reason: "provider-error" } : { ok: true } }),
     captchaConfigured: () => options.captchaConfigured ?? true,
@@ -53,7 +55,7 @@ function setup(options: { showContactForm?: boolean; captchaConfigured?: boolean
 }
 
 const logs: string[] = [];
-const PII = ["王小明", "visitor@example.test", "機密的合作內容", "203.0.113.9", "captcha-token-value"];
+const PII = ["王小明", "visitor@example.test", "機密的合作內容", "203.0.113.9", "captcha-token-value", "機密服務名稱", "over-100k"];
 
 describe("POST /api/contact", () => {
   beforeEach(() => {
@@ -78,7 +80,7 @@ describe("POST /api/contact", () => {
     expect(response.status).toBe(201);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response.json()).toMatchObject({ success: true, data: { message: expect.any(String) } });
-    expect(rows.size).toBe(1);
+    expect([...rows.values()]).toMatchObject([{ details: { service: "seo", serviceName: "機密服務名稱", budget: "over-100k" } }]);
     expect(state.notify).not.toHaveBeenCalled();
     await state.after[0]();
     expect(state.notify).toHaveBeenCalledWith("inquiry-1");
@@ -104,14 +106,16 @@ describe("POST /api/contact", () => {
     ["人機驗證失敗", { verified: false }, body, 403],
     ["超過頻率限制", { limited: true }, body, 429],
     ["欄位有誤", {}, { ...body, email: "bad" }, 400],
-    ["類型已停用", {}, { ...body, typeId: "gone" }, 409],
-  ])("%s 時不保存", async (_label, options, payload, status) => {
+    ["類型已停用", {}, { ...body, typeId: "gone" }, 409, "typeId"],
+    ["服務已下架", {}, { ...body, details: { service: "gone" } }, 409, "service"],
+    ["選項無效", {}, { ...body, details: { budget: "bad" } }, 400, "budget"],
+  ])("%s 時不保存", async (_label, options, payload, status, code?: string) => {
     const rows = setup(options);
 
     const response = await post(payload);
 
     expect(response.status).toBe(status);
-    expect(await response.json()).toMatchObject({ success: false, message: expect.any(String) });
+    expect(await response.json()).toMatchObject({ success: false, message: expect.any(String), ...(code ? { code } : {}) });
     expect(rows.size).toBe(0);
     expect(state.after).toHaveLength(0);
     expectNoPiiInLogs();
@@ -144,13 +148,20 @@ describe("POST /api/contact", () => {
     expect(rows.size).toBe(0);
   });
 
+  it("尚未更新的舊頁面沒有送出明細時照常收件", async () => {
+    const rows = setup();
+
+    expect((await post({ ...body, details: undefined })).status).toBe(201);
+    expect([...rows.values()][0].details).toBeNull();
+  });
+
   it("限流回應附 Retry-After", async () => {
     setup({ limited: true });
 
     expect((await post()).headers.get("Retry-After")).toBe("42");
   });
 
-  it.each(["not-json", { ...body, consent: "yes" }, { ...body, message: "字".repeat(20001) }, null])("格式不符（%#）回 400", async (payload) => {
+  it.each(["not-json", { ...body, details: { budget: 1 } }, { ...body, consent: "yes" }, { ...body, message: "字".repeat(20001) }, null])("格式不符（%#）回 400", async (payload) => {
     const rows = setup();
 
     expect((await post(payload)).status).toBe(400);

@@ -6,11 +6,12 @@ import sitemap from "@/app/sitemap";
 
 const { settings, page, services, posts, error, form } = vi.hoisted(() => ({
   settings: vi.fn(), services: vi.fn(async () => ({ published: false })), page: vi.fn(), posts: vi.fn(), error: vi.fn(),
-  form: vi.fn(async () => ({ available: false, reasons: ["form-off"], types: [] as unknown[] })),
+  form: vi.fn(async () => ({ available: false, reasons: ["form-off"], types: [] as unknown[], services: [] as unknown[] })),
 }));
 vi.mock("@/components/contact/contact-form", () => ({
-  ContactForm: ({ types, typeParam }: { types: unknown[]; typeParam: string | null }) => (
-    <form data-testid="contact-form" data-types={types.length} data-type-param={typeParam ?? ""} />
+  ContactForm: ({ types, services, typeParam, serviceParam }: { types: unknown[]; services: unknown[]; typeParam: string | null; serviceParam: string | null }) => (
+    <form data-testid="contact-form" data-types={types.length} data-type-param={typeParam ?? ""}
+      data-services={services.length} data-service-param={serviceParam ?? ""} />
   ),
 }));
 vi.mock("@/lib/server-queries", () => ({
@@ -22,14 +23,16 @@ vi.mock("@/lib/server-queries", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { error } }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("404"); } }));
 
-const contactPage = (type?: string | string[]) => Contact({ searchParams: Promise.resolve(type ? { type } : {}) });
+const contactPage = (type?: string | string[], service?: string | string[]) => Contact({ searchParams: Promise.resolve({ ...(type ? { type } : {}), ...(service ? { service } : {}) }) });
 
 it("表單可用時顯示表單並帶入網址參數，Email 與社群作為備用", async () => {
   settings.mockResolvedValue({ showContact: true, contactEmail: "a@example.org", showLine: true, lineUrl: "https://line.me/" });
-  form.mockResolvedValueOnce({ available: true, reasons: [], types: [{}, {}] });
-  render(await contactPage("lecture"));
+  form.mockResolvedValueOnce({ available: true, reasons: [], types: [{}, {}], services: [{}] });
+  render(await contactPage("lecture", "seo"));
   expect(screen.getByTestId("contact-form")).toHaveAttribute("data-types", "2");
   expect(screen.getByTestId("contact-form")).toHaveAttribute("data-type-param", "lecture");
+  expect(screen.getByTestId("contact-form")).toHaveAttribute("data-services", "1");
+  expect(screen.getByTestId("contact-form")).toHaveAttribute("data-service-param", "seo");
   expect(screen.getByRole("heading", { level: 2, name: "其他聯絡方式" })).toBeVisible();
   expect(screen.getByText("a@example.org")).toHaveAttribute("href", "mailto:a@example.org");
 });

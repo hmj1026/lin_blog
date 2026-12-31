@@ -5,7 +5,7 @@ vi.mock("@/env.public", () => ({ publicEnv: { NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "r
 
 import { ContactForm } from "@/components/contact/contact-form";
 
-const types = [{ id: "t1", slug: "project", name: "接案合作", hint: null }];
+const types = [{ id: "t1", slug: "project", name: "接案合作", hint: null, fieldGroup: "PROJECT" as const }];
 
 describe("合作聯絡表單的人機驗證狀態", () => {
   afterEach(() => {
@@ -14,7 +14,7 @@ describe("合作聯絡表單的人機驗證狀態", () => {
   });
 
   it("載入失敗時朗讀，並說明可改用下方聯絡方式", async () => {
-    render(<ContactForm types={types} />);
+    render(<ContactForm types={types} services={[]} />);
     const script = await waitFor(() => {
       const found = document.querySelector('script[src*="recaptcha"]');
       expect(found).not.toBeNull();
@@ -40,7 +40,7 @@ describe("合作聯絡表單的人機驗證狀態", () => {
       },
       reset,
     };
-    render(<ContactForm types={types} />);
+    render(<ContactForm types={types} services={[]} />);
 
     act(() => expire());
 

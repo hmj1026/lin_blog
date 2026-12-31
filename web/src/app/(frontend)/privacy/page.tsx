@@ -82,7 +82,7 @@ export default async function PrivacyPage() {
         <section className={`${SECTION_CLASS} lg:col-span-2`} aria-labelledby="contact-privacy">
           <h2 id="contact-privacy" className="font-display text-2xl text-primary">合作聯絡</h2>
           <p className="leading-7 text-base-300 dark:text-base-600">
-            透過合作聯絡表單送出時，本站收集稱呼、Email、邀約類型、內容、送出時間與同意聲明版本，只用於處理與回覆這次合作聯絡。資料由本站管理者處理，管理者可能另外記下內部備註。送出時以 Google reCAPTCHA 防止自動送出；來源 IP 只用於限制送出頻率，不寫入資料庫。若啟用新聯絡通知，寄信服務 {emailProvider} 只會收到邀約類型、收件時間與後台連結，不含你的稱呼、Email 或內容。
+            透過合作聯絡表單送出時，本站收集稱呼、Email、邀約類型、內容、送出時間與同意聲明版本。依邀約類型另有選填欄位：接案為想詢問的服務、每月行銷預算；講課為講題方向、預計日期與人數；體驗為體驗類型、希望的合作形式。這些資料只用於處理與回覆這次合作聯絡。資料由本站管理者處理，管理者可能另外記下內部備註。送出時以 Google reCAPTCHA 防止自動送出；來源 IP 只用於限制送出頻率，不寫入資料庫。若啟用新聯絡通知，寄信服務 {emailProvider} 只會收到邀約類型、收件時間與後台連結，不含你的稱呼、Email、內容或選填欄位。
           </p>
           <p className="leading-7 text-base-300 dark:text-base-600">
             聯絡資料收件滿 {INQUIRY_RETENTION_DAYS} 天後永久清除，封存或刪除不會延長期限。資料庫備份中的副本依備份輪替週期清除；管理者為處理邀約而匯出或以 Email 往來的內容不在自動清除範圍。想查詢、更正或刪除資料，請使用本頁下方的隱私聯絡方式。合作聯絡的同意與 Newsletter 分開，送出聯絡不會訂閱電子報。聯絡同意聲明版本：{CONTACT_CONSENT_VERSION}。
