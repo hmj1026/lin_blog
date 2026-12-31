@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { AUTH_FILE, SAME_ORIGIN } from "./helpers/auth";
 import { focusWhenHydrated, pressWhenHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 let adminContext: BrowserContext;
@@ -343,6 +344,83 @@ test("1280 寬度下長標題與中文網址不會擠出編輯和刪除按鈕", 
     await fixture.close();
   }
 });
+
+for (const [label, path] of [["分類", "/admin/categories"], ["標籤", "/admin/tags"]]) {
+  for (const width of [768, 1023]) {
+    test(`${width}px ${label}管理不捲動即可看到完整的輸入框與文字，固定的動作欄不蓋住輸入框`, async () => {
+      const fixture = await adminContext.newPage();
+      try {
+        await fixture.setViewportSize({ width, height: 900 });
+        await gotoSettled(fixture, path);
+        const region = fixture.getByRole("region", { name: `${label}管理資料表` });
+        const row = region.locator("tbody tr").first();
+        const actions = row.getByRole("cell").last();
+        await expect(actions).toHaveCSS("position", "sticky");
+
+        // 只改畫面上的值，不儲存；欄寬不可依賴資料剛好很短
+        const name = row.getByRole("textbox", { name: / 名稱$/ });
+        const slug = row.getByRole("textbox", { name: / Slug$/ });
+        await name.fill("生活靈感");
+        await slug.fill("social-strategy");
+        const inputs = [name, slug, ...(label === "分類" ? [row.getByRole("spinbutton", { name: / 導覽排序$/ })] : [])];
+        await expect(name).toHaveValue("生活靈感");
+        await region.evaluate((el) => { el.scrollLeft = 0; });
+        for (const input of inputs) {
+          const boxes = await readBoxes({ region, input, actions });
+          expect(boxes.input.x).toBeGreaterThanOrEqual(boxes.region.x);
+          expect(boxes.input.x + boxes.input.width).toBeLessThanOrEqual(boxes.actions.x);
+          expect(await input.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+        }
+
+        // 其餘欄位可在表格內捲動取得，頁面本身不水平捲動
+        if (label === "分類") {
+          await region.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+          const boxes = await readBoxes({ purpose: row.getByRole("combobox", { name: / 首頁用途$/ }), actions });
+          expect(boxes.purpose.x + boxes.purpose.width).toBeLessThanOrEqual(boxes.actions.x);
+        }
+        expect(await fixture.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      } finally {
+        await fixture.close();
+      }
+    });
+  }
+}
+
+for (const [label, page, api] of [["分類", "/admin/categories", "/api/categories"], ["標籤", "/admin/tags", "/api/tags"]]) {
+  test(`768px ${label}垃圾桶的 Slug 完整顯示，表格右側還有內容時動作欄左緣有陰影`, async () => {
+    const fixture = await adminContext.newPage();
+    try {
+      const key = `social-${String(Date.now()).slice(-8)}`;
+      const created = await fixture.request.post(api, { headers: SAME_ORIGIN, data: {
+        name: key, slug: key, ...(label === "分類" ? { purpose: "LIFE", showInNav: false, navOrder: 0 } : {}),
+      } });
+      expect(created.ok()).toBeTruthy();
+      const { id } = (await created.json()).data;
+      expect((await fixture.request.delete(`${api}/${id}`, { headers: SAME_ORIGIN })).ok()).toBeTruthy();
+
+      await fixture.setViewportSize({ width: 768, height: 900 });
+      await gotoSettled(fixture, page);
+      const region = fixture.getByRole("region", { name: `${label}管理資料表` });
+      await fixture.getByRole("button", { name: "垃圾桶", exact: true }).click();
+      const slug = region.getByRole("textbox", { name: `${key} Slug` });
+      await slug.fill("social-strategy-01");
+      expect(await slug.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+      // 捲到底後陰影消失；不需要捲動的表格也沒有陰影
+      const shadow = () => region.locator("tbody tr").first().getByRole("cell").last().evaluate((el) => getComputedStyle(el, "::before").opacity);
+      const scrollable = await region.evaluate((el) => el.scrollWidth > el.clientWidth);
+      if (label === "分類") expect(scrollable).toBe(true);
+      for (const reducedMotion of ["reduce", "no-preference"] as const) {
+        await fixture.emulateMedia({ reducedMotion });
+        await expect.poll(shadow).toBe(scrollable ? "1" : "0");
+      }
+      await region.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+      await expect.poll(shadow).toBe("0");
+    } finally {
+      await fixture.close();
+    }
+  });
+}
 
 test("未來時間的已發佈文章列為已排程", async () => {
   const fixture = await adminContext.newPage();

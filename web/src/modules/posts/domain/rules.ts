@@ -52,6 +52,22 @@ export function isReadablePost(
 }
 
 /**
+ * 寫入時的發布時間：成為已發布卻沒有時間就用當下，否則前台會排到最後；已有時間與其他狀態不變。
+ * 只取到秒，與編輯頁欄位的精度相同，畫面帶回時才不會被當成修改。
+ */
+export function publishedAtOnSave<T extends Date | null | undefined>(status: PostStatus, publishedAt: T, now = new Date()): T | Date {
+  return publishedAt || status !== "PUBLISHED" ? publishedAt : new Date(Math.floor(now.getTime() / 1000) * 1000);
+}
+
+/**
+ * 寫入時沒有帶發布時間，要沿用的原時間。
+ * 改為排程時只沿用未來的時間：過去的時間會讓下次排程檢查立即公開。
+ */
+export function keptPublishedAt(status: PostStatus, current: Date | null, now = new Date()): Date | null {
+  return status === "SCHEDULED" && current && current <= now ? null : current;
+}
+
+/**
  * 後台顯示的文章狀態：已發佈但發布時間未到的文章前台看不到，視為已排程。
  * 只用於顯示，不改變儲存的狀態；篩選條件見 repository 的 `adminStatusWhere`。
  */

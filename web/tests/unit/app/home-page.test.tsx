@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
-import HomeView, { generateStaticParams } from "@/app/(frontend)/home/[view]/page";
+import HomeView, { generateStaticParams, metadata } from "@/app/(frontend)/home/[view]/page";
 import { getActiveLayout, getEditorialHome } from "@/lib/server/storefront";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
@@ -84,6 +84,10 @@ describe("Home Page", () => {
     (siteSettingsQueries.getOrCreateDefault as any).mockResolvedValue(mockSettings);
     (postsQueries.listPublishedPosts as any).mockResolvedValue(mockPosts);
     (postsQueries.listActiveCategories as any).mockResolvedValue(mockCategories);
+  });
+
+  it("標準網址固定為不含查詢參數的首頁", () => {
+    expect(metadata.alternates).toEqual({ canonical: "/" });
   });
 
   it("不在 build 預先產生首頁", async () => {

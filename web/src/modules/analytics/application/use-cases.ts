@@ -8,6 +8,7 @@ import {
   describeTrafficSource,
   detectDeviceType,
   isBotUserAgent,
+  listTaipeiDays,
   resolveTrafficSource,
   stripReferrer,
   OTHER_SOURCES,
@@ -22,6 +23,20 @@ const MAX_PAGE_SIZE = 100;
 const RECENT_FINGERPRINT_WINDOW_MS = 30 * 60 * 1000;
 /** 來源可由訪客的網址決定，種類沒有上限；清單只列前幾名。 */
 const TOP_SOURCES_LIMIT = 10;
+const MAX_TREND_DAYS = 90;
+
+export type PostViewEventsQuery = {
+  postId: string;
+  from?: Date;
+  to?: Date;
+  deviceType?: DeviceType;
+  /** 來源識別碼；`unrecorded` 為沒有記錄來源的舊事件。 */
+  source?: string;
+  ipMode?: "contains" | "equals";
+  ip?: string;
+  userAgent?: string;
+  referer?: string;
+};
 
 export function createAnalyticsUseCases(deps: {
   analytics: AnalyticsRepository;
@@ -91,37 +106,45 @@ export function createAnalyticsUseCases(deps: {
 
     getPostSummary: (postId: string) => deps.analytics.getPostSummary(postId),
 
-    listPostViewEvents: async (params: {
-      postId: string;
-      from?: Date;
-      to?: Date;
-      deviceType?: DeviceType;
-      ipMode?: "contains" | "equals";
-      ip?: string;
-      userAgent?: string;
-      referer?: string;
-      page?: number;
-      pageSize?: number;
-    }) => {
-      const pageSize = clampInt(params.pageSize ?? 50, 1, MAX_PAGE_SIZE);
-
-      const filter: ListPostViewEventsFilter = {
-        postId: params.postId,
-        since: params.from,
-        until: params.to,
-        deviceType: params.deviceType,
-        ip:
-          params.ip?.trim() && params.ipMode
-            ? { mode: params.ipMode, value: params.ip.trim() }
-            : undefined,
-        userAgentContains: params.userAgent?.trim() ? params.userAgent.trim() : undefined,
-        refererContains: params.referer?.trim() ? params.referer.trim() : undefined,
+    /** 與 `listPostViewEvents` 相同條件的摘要；每日趨勢補 0，最多列最後 90 天。 */
+    summarizePostViewEvents: async (params: PostViewEventsQuery & { from: Date }) => {
+      const summary = await deps.analytics.summarizePostViewEvents(toViewEventsFilter(params));
+      const today = now();
+      const { days, truncated } = listTaipeiDays(params.from, params.to && params.to < today ? params.to : today, MAX_TREND_DAYS);
+      const counts = new Map(summary.days.map(({ date, count }) => [date, count]));
+      return {
+        views: summary.views,
+        visitors: summary.visitors,
+        sources: aggregateTrafficSources(summary.sources),
+        devices: summary.devices.toSorted((a, b) => b.count - a.count),
+        days: days.map((date) => ({ date, count: counts.get(date) ?? 0 })),
+        daysTruncated: truncated,
       };
+    },
+
+    listPostViewEvents: async (params: PostViewEventsQuery & { page?: number; pageSize?: number }) => {
+      const pageSize = clampInt(params.pageSize ?? 50, 1, MAX_PAGE_SIZE);
+      const filter = toViewEventsFilter(params);
 
       return loadPage({ page: params.page, pageSize }, (page) =>
         deps.analytics.listPostViewEvents({ filter, page, pageSize })
       );
     },
+  };
+}
+
+/** 摘要與明細共用，兩者的條件才會一致。 */
+function toViewEventsFilter(params: PostViewEventsQuery): ListPostViewEventsFilter {
+  const ip = params.ip?.trim();
+  return {
+    postId: params.postId,
+    since: params.from,
+    until: params.to,
+    deviceType: params.deviceType,
+    source: params.source === UNRECORDED_SOURCE ? null : params.source,
+    ip: ip && params.ipMode ? { mode: params.ipMode, value: ip } : undefined,
+    userAgentContains: params.userAgent?.trim() || undefined,
+    refererContains: params.referer?.trim() || undefined,
   };
 }
 

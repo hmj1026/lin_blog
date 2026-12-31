@@ -1,0 +1,61 @@
+name: 建置測試站映像
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "web/**"
+      - ".github/workflows/staging-image.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: staging-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
+
+jobs:
+  staging-image:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: 設定唯一映像標籤
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:staging-${GITHUB_SHA}" >> "$GITHUB_ENV"
+
+      - name: 建置測試站映像
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./web
+          push: false
+          load: true
+          tags: ${{ env.IMAGE }}
+          platforms: linux/amd64
+          # Google 公開的 reCAPTCHA v2 測試網站金鑰，非機密。
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=https://staging.linstar.win
+            NEXT_PUBLIC_APP_ENV=staging
+            NEXT_PUBLIC_RECAPTCHA_SITE_KEY=6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI
+
+      - name: 掃描映像
+        run: bash scripts/scan-image.sh "$IMAGE"
+
+      - name: 登入 GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: 推送已通過掃描的映像
+        run: docker push "$IMAGE"

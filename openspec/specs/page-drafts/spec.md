@@ -7,7 +7,7 @@
 ## Requirements
 
 ### Requirement: Page Drafts Stay Private
-首頁設定與關於我 SHALL 各有一份草稿。草稿 SHALL NOT 出現在公開頁、公開 API 或共用快取，直到發布為止。
+首頁設定、關於我與合作邀約 SHALL 各有一份草稿。草稿 SHALL NOT 出現在公開頁、公開 API 或共用快取，直到發布為止。
 
 #### Scenario: 編輯草稿
 - **GIVEN** 首頁已有公開內容
@@ -27,6 +27,10 @@
 #### Scenario: 捨棄草稿
 - **WHEN** 編輯者確認捨棄草稿
 - **THEN** 編輯畫面回到目前公開的內容，且確認前已說明捨棄後無法復原
+
+#### Scenario: 修改合作邀約
+- **WHEN** 編輯者修改合作邀約頁面並儲存
+- **THEN** 訪客仍看到原本的頁面，表單照常可以送出，發布後才更新
 
 ### Requirement: Draft Autosave
 系統 SHALL 在停止編輯後自動儲存草稿，並顯示儲存狀態。自動儲存 SHALL NOT 產生版本。

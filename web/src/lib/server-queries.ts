@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache as reactCache } from "react";
-import { industriesUseCases, postsUseCases } from "@/modules/posts";
+import { industriesUseCases, postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -23,7 +23,7 @@ import {
   newsletterRecovery,
   newsletterUseCases,
 } from "@/modules/newsletter";
-import { auditUseCases } from "@/modules/audit";
+import { auditUseCases, type AuditQuery } from "@/modules/audit";
 import { inquiryHandling, inquiryNotification, inquirySettings, inquirySubmission, inquiryTypes } from "@/modules/inquiries";
 import { logger } from "@/lib/logger";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
@@ -166,6 +166,8 @@ export const postsQueries = {
   getPostBySlug,
   getPostById,
   getReadablePostBySlug: (input: { slug: string; allowDraft: boolean }) => getReadablePostBySlug(toCacheKey(input)),
+  /** 含未發布的變更；只能在 `canPreviewDraft()` 為真時呼叫。 */
+  getPreviewPost: cacheFn((slug: string) => postDraftUseCases.preview(slug)),
   listRelatedPublishedPosts: (input: { post: { slug: string; categories: { id: string }[]; tags: { id: string }[] } }) =>
     listRelatedPublishedPosts(toRelatedKey(input)),
   listActiveCategories,
@@ -209,6 +211,11 @@ export const siteAppearanceQueries = {
   getHomepage: cacheFn(() => siteAppearanceUseCases.getHomepage()),
 };
 
+/** 文章的未發布變更：只供後台使用，公開頁不可讀取。 */
+export const postDraftQueries = {
+  get: cacheFn((postId: string) => postDraftUseCases.get(postId)),
+};
+
 /** 頁面草稿：只供後台使用，公開頁不可讀取。 */
 export const pageDraftQueries = {
   get: cacheFn(pageDraftUseCases.get),
@@ -229,11 +236,16 @@ const listPostAnalyticsSummaryCached = cacheFn((key: string) => {
 const listPostAnalyticsSummary = (params: PostAnalyticsSummaryParams) => listPostAnalyticsSummaryCached(toCacheKey(params));
 
 type ListPostViewEventsParams = Parameters<typeof analyticsUseCases.listPostViewEvents>[0];
+type SummarizePostViewEventsParams = Parameters<typeof analyticsUseCases.summarizePostViewEvents>[0];
 
 /**
- * listPostViewEvents 的 from/to 是 Date 物件；cache key 以 JSON 序列化會轉成字串，
+ * 瀏覽明細的 from/to 是 Date 物件；cache key 以 JSON 序列化會轉成字串，
  * 因此在還原時必須把 from/to 重新轉回 Date，維持與底層 use case 相同的型別語意。
  */
+const summarizePostViewEventsCached = cacheFn((key: string) => {
+  const p = fromCacheKey<SummarizePostViewEventsParams>(key)!;
+  return analyticsUseCases.summarizePostViewEvents({ ...p, from: new Date(p.from), to: p.to ? new Date(p.to) : undefined });
+});
 const listPostViewEventsCached = cacheFn((key: string) => {
   const p = fromCacheKey<ListPostViewEventsParams>(key)!;
   return analyticsUseCases.listPostViewEvents({
@@ -250,6 +262,7 @@ export const analyticsQueries = {
   getPostSummary,
   listPostAnalyticsSummary,
   listPostViewEvents: (params: ListPostViewEventsParams) => listPostViewEventsCached(toCacheKey(params)),
+  summarizePostViewEvents: (params: SummarizePostViewEventsParams) => summarizePostViewEventsCached(toCacheKey(params)),
 };
 
 // --- Media read queries (per-request dedupe) ---
@@ -398,6 +411,7 @@ export const inquiryQueries = {
   list: cacheByObject((params: Parameters<typeof inquiryHandling.list>[0]) => inquiryHandling.list(params)),
   detail: cacheFn((id: string) => inquiryHandling.detail(id)),
   unreadSummary: cacheFn(() => inquiryHandling.unreadSummary()),
+  unreadCount: cacheFn(() => inquiryHandling.unreadCount()),
   lastPurgedAt: cacheFn(() => inquiryHandling.lastPurgedAt()),
   listTypes: cacheFn(() => inquiryTypes.list()),
   getSettings: cacheFn(() => inquirySettings.get()),
@@ -413,16 +427,19 @@ export const trafficReportQueries = {
 };
 
 // --- Audit read queries (per-request dedupe) ---
-type AuditListParams = { page?: number; pageSize?: number; since?: Date; until?: Date; actor?: string; resource?: string };
+type AuditListParams = Parameters<typeof auditUseCases.listAuditEvents>[0];
 // cache key 以 JSON 序列化，Date 會退化為字串，故取回時重建為 Date（與 listPostAnalyticsSummary 同一模式）。
-const listAuditEventsCached = cacheFn((key: string) => {
-  const params = fromCacheKey<AuditListParams>(key)!;
-  return auditUseCases.listAuditEvents({
+function auditParams<T extends AuditQuery>(key: string): T {
+  const params = fromCacheKey<T>(key)!;
+  return {
     ...params,
     since: params.since ? new Date(params.since) : undefined,
     until: params.until ? new Date(params.until) : undefined,
-  });
-});
+  };
+}
+const listAuditEventsCached = cacheFn((key: string) => auditUseCases.listAuditEvents(auditParams<AuditListParams>(key)));
+const countAuditEventsCached = cacheFn((key: string) => auditUseCases.countAuditEvents(auditParams<AuditQuery>(key)));
+const listActorSummaryCached = cacheFn((key: string) => auditUseCases.listActorSummary(auditParams<AuditQuery>(key)));
 const listAuditEvents = (params: AuditListParams) => listAuditEventsCached(toCacheKey(params));
 
 /**
@@ -430,4 +447,6 @@ const listAuditEvents = (params: AuditListParams) => listAuditEventsCached(toCac
  */
 export const auditQueries = {
   listAuditEvents,
+  countAuditEvents: (params: AuditQuery) => countAuditEventsCached(toCacheKey(params)),
+  listActorSummary: (period: Pick<AuditQuery, "since" | "until">) => listActorSummaryCached(toCacheKey(period)),
 };

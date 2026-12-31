@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiException, notFoundError } from "@/lib/errors";
+import { ApiException, PublicContentChanged, notFoundError } from "@/lib/errors";
 import { integer } from "@/lib/validations/fields";
 import type { DraftPage } from "../domain";
 import type { DraftContentRules, DraftRecord, PageDraftRepository } from "./ports";
@@ -8,13 +8,6 @@ import type { DraftContentRules, DraftRecord, PageDraftRepository } from "./port
 const staleDraft = () => new ApiException("草稿已被其他人修改、發布或捨棄", 412);
 const needsConfirmation = (message: string) => new ApiException(message, 428);
 const noDraft = () => notFoundError("沒有未發布的草稿");
-
-/** 草稿依據的公開版本已經過時；帶出目前版本號，確認時須原樣帶回。 */
-export class PublicContentChanged extends ApiException {
-  constructor(readonly publicRevision: number) {
-    super("草稿建立後公開內容已經更新，發布會取代較新的公開內容", 428);
-  }
-}
 
 const revisionNumber = integer.min(0);
 const saveSchema = z.object({ content: z.unknown(), revision: revisionNumber, publicRevision: revisionNumber.optional() });

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, Request } from "./helpers/same-origin-request";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { postsQueries } from "@/lib/server-queries";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { maintenanceOrchestrator } from "@/modules/maintenance";
 import { POST as createPost } from "@/app/api/posts/route";
@@ -48,6 +48,7 @@ vi.mock("@/modules/site-settings", () => ({
   },
 }));
 vi.mock("@/modules/posts", () => ({
+  postDraftUseCases: { withdraw: vi.fn(), restoreVersion: vi.fn() },
   postsUseCases: {
     createPost: vi.fn(),
     setPostFeatured: vi.fn(),
@@ -122,21 +123,21 @@ type Mutation = {
 const mutations: Mutation[] = [
   {
     name: "POST /api/posts（非草稿）",
-    succeed: () => resolves(postsUseCases.createPost, { id: "p", status: "PUBLISHED" }),
+    succeed: () => resolves(postsUseCases.createPost, { id: "p", changes: [] }),
     fail: () => rejects(postsUseCases.createPost),
     call: () => createPost(json({ ...postBody, status: "PUBLISHED" })),
   },
   {
     name: "PUT /api/posts/[id]（影響公開頁）",
     succeed: () =>
-      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: true }),
+      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: true, changes: [] }),
     fail: () => resolves(postsUseCases.updatePostWithVersion, { ok: false, reason: "conflict" }),
     call: () => updatePost(json(postBody, "PUT"), context),
   },
   {
     name: "PATCH /api/posts/[id] featured（非草稿）",
     succeed: () => {
-      resolves(postsUseCases.setPostFeatured, { id: "id-1", featured: true, affectsPublic: true });
+      resolves(postsUseCases.setPostFeatured, { id: "id-1", featured: true, affectsPublic: true, changes: [] });
     },
     fail: () => {
       rejects(postsUseCases.setPostFeatured);
@@ -162,8 +163,20 @@ const mutations: Mutation[] = [
     call: () => batchPosts(json({ action: "publish", postIds: ["a"] })),
   },
   {
+    name: "POST /api/posts/batch 設為草稿",
+    succeed: () => resolves(postDraftUseCases.withdraw, { count: 2, results: [] }),
+    fail: () => rejects(postDraftUseCases.withdraw),
+    call: () => batchPosts(json({ action: "draft", postIds: ["a", "b"] })),
+  },
+  {
+    name: "POST /api/posts/batch 刪除",
+    succeed: () => resolves(postsUseCases.batchPostAction, { count: 2, results: [] }),
+    fail: () => rejects(postsUseCases.batchPostAction),
+    call: () => batchPosts(json({ action: "delete", postIds: ["a", "b"] })),
+  },
+  {
     name: "POST /api/posts/import",
-    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 1, skipped: 0 }),
+    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 1, skipped: 0, publicationChanges: [] }),
     fail: () => rejects(postsUseCases.importPosts),
     call: () => importPosts(json({ posts: [postBody] })),
   },
@@ -256,13 +269,13 @@ const mutations: Mutation[] = [
 const unaffected: Array<Pick<Mutation, "name" | "succeed" | "call">> = [
   {
     name: "建立草稿",
-    succeed: () => resolves(postsUseCases.createPost, { id: "p", status: "DRAFT" }),
+    succeed: () => resolves(postsUseCases.createPost, { id: "p", changes: [] }),
     call: () => createPost(json(postBody)),
   },
   {
     name: "草稿對草稿的 PUT（自動儲存）",
     succeed: () =>
-      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: false }),
+      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: false, changes: [] }),
     call: () => updatePost(json(postBody, "PUT"), context),
   },
   {
@@ -279,7 +292,7 @@ const unaffected: Array<Pick<Mutation, "name" | "succeed" | "call">> = [
   },
   {
     name: "匯入全部略過",
-    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 0, skipped: 2 }),
+    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 0, skipped: 2, publicationChanges: [] }),
     call: () => importPosts(json({ posts: [postBody] })),
   },
   {

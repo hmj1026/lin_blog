@@ -9,11 +9,12 @@ import { gotoSettled } from "./helpers/streaming";
  *
  * 兩則測試共用同一個單例 site settings（showAbout），故用 serial 模式並各自
  * 在測試開頭把開關設為自己需要的狀態，確保測試獨立、不依賴執行順序。
- * 開關切換透過 /admin/appearance 的首頁草稿發布，發布後
- * admin sidebar 的「關於我」入口是伺服器元件（web/src/app/(admin)/layout.tsx）
- * 依當前設定渲染，因此改用整頁導覽（page.goto）而非 client 端 soft navigation
- * 觸發重新渲染，避免讀到切換前的 layout RSC 快取。
+ * 開關切換透過 /admin/appearance 的首頁草稿發布；後台的「固定頁面」依當前設定標示是否公開。
  */
+
+/** 「固定頁面」清單中關於我那一列。 */
+const aboutRow = (page: import("@playwright/test").Page) =>
+  page.getByRole("main").getByRole("listitem").filter({ has: page.getByRole("link", { name: "關於我" }) });
 
 async function setShowAbout(page: import("@playwright/test").Page, shouldShow: boolean) {
   await gotoSettled(page, "/admin/appearance");
@@ -40,10 +41,10 @@ test.describe("關於我頁面（about page）", () => {
 
     await setShowAbout(page, true);
 
-    // 整頁導覽到 /admin，確認 sidebar（伺服器渲染）反映開關已開啟
-    await gotoSettled(page, "/admin");
-    const aboutSidebarLink = page.locator("aside").getByRole("link", { name: "關於我" });
-    await expect(aboutSidebarLink).toBeVisible();
+    // 固定頁面清單反映開關已開啟
+    await gotoSettled(page, "/admin/pages");
+    await expect(aboutRow(page).getByText("前台已啟用")).toBeVisible();
+    await expect(aboutRow(page).getByRole("link", { name: "關於我" })).toHaveAttribute("href", "/admin/about");
 
     // 進入後台編輯頁
     await gotoSettled(page, "/admin/about");
@@ -92,8 +93,11 @@ test.describe("關於我頁面（about page）", () => {
 
     // 草稿儲存後預覽顯示新內容，發布後才公開
     await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+    // 原始 HTML 欄位另有自己的「預覽」
+    await page.getByTestId("post-form-action-bar").getByRole("button", { name: "預覽" }).click();
     await expect(page.frameLocator("iframe[title='草稿預覽']").getByRole("heading", { name: title, level: 1 }))
       .toBeVisible({ timeout: 15_000 });
+    await page.getByRole("dialog", { name: "預覽：關於我" }).getByRole("button", { name: "關閉" }).click();
     await page.getByRole("button", { name: "發布", exact: true }).click();
     await expect(page.getByText("已發布", { exact: true })).toBeVisible({ timeout: 15_000 });
 
@@ -123,8 +127,9 @@ test.describe("關於我頁面（about page）", () => {
     await setShowAbout(page, false);
 
     // 後台管理入口持續可見，並清楚標示前台目前未啟用。
-    await gotoSettled(page, "/admin");
-    await expect(page.locator("aside").getByRole("link", { name: /關於我.*前台未啟用/ })).toBeVisible();
+    await gotoSettled(page, "/admin/pages");
+    await expect(aboutRow(page).getByRole("link", { name: "關於我" })).toBeVisible();
+    await expect(aboutRow(page).getByText("前台未啟用")).toBeVisible();
 
     // 前台 /about 回 404
     const response = await page.goto("/about");

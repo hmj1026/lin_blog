@@ -185,7 +185,7 @@ describe("AdminPostForm", () => {
       });
       renderDraft();
 
-      await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+      await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
 
       expect(fetchMock).toHaveBeenCalledWith("/api/posts/123/versions");
       expect(await screen.findByText("Earlier title")).toBeInTheDocument();
@@ -194,7 +194,7 @@ describe("AdminPostForm", () => {
     it("沒有版本時說明目前沒有紀錄", async () => {
       fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) });
       renderDraft();
-      await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+      await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
       expect(await screen.findByText("目前沒有版本紀錄")).toBeInTheDocument();
     });
 
@@ -249,7 +249,7 @@ describe("AdminPostForm", () => {
       }
     });
 
-    it("版本歷史可檢視版本詳情並經確認後還原", async () => {
+    it("變更紀錄可檢視版本詳情並經確認後還原", async () => {
       fetchMock
         .mockResolvedValueOnce({
           ok: true,
@@ -267,7 +267,7 @@ describe("AdminPostForm", () => {
         })
         .mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: { message: "已還原到選定版本" } }) });
       renderDraft();
-      await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+      await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
       await screen.findByText("Earlier title");
 
       await userEvent.click(screen.getByRole("button", { name: "檢視" }));
@@ -293,7 +293,7 @@ describe("AdminPostForm", () => {
           .mockResolvedValueOnce(succeed([version]))
           .mockResolvedValueOnce(succeed({ ...version, excerpt: "", content: "<p>old</p>", allowRawHtml: false, showRawHtmlToc: false, snapshot }));
         renderDraft();
-        await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+        await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
         await userEvent.click(await screen.findByRole("button", { name: "檢視" }));
       }
 
@@ -320,7 +320,7 @@ describe("AdminPostForm", () => {
           .mockResolvedValueOnce(succeed([version]))
           .mockResolvedValueOnce(succeed({ skippedCategories: ["舊分類"], skippedTags: ["舊標籤"] }));
         renderDraft();
-        await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+        await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
         await userEvent.click(await screen.findByRole("button", { name: "還原" }));
         await userEvent.click(screen.getByRole("button", { name: "確認還原" }));
         const dialog = await screen.findByRole("dialog", { name: "已還原版本" });
@@ -347,7 +347,7 @@ describe("AdminPostForm", () => {
       window.dispatchEvent(guarded);
       expect(guarded.defaultPrevented).toBe(true);
 
-      await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+      await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
       await screen.findByText("Earlier title");
       await userEvent.click(screen.getByRole("button", { name: "還原" }));
       await userEvent.click(screen.getByRole("button", { name: "確認還原" }));

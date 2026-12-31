@@ -28,7 +28,7 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 - 完整 release／版本／tag 流程見根目錄 [release.md](../release.md)。
 
 > [!NOTE]
-> **沒有自動部署，也沒有 staging 環境。** 正式環境依下方「快速更新」人工執行
+> [測試環境](runbooks/staging-environment.md)依需要手動啟停。 正式環境依下方「快速更新」人工執行
 > `/var/www/products/deploy.sh`，並指定 immutable `BLOG_IMAGE_TAG`。
 
 > [!NOTE]
@@ -58,6 +58,7 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 | **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、PostgreSQL 整合測試、Build（Node.js 版本讀自 `web/.nvmrc`） |
 | **E2E** | `e2e.yml` | PR to `main`·`develop`／手動觸發（`workflow_dispatch`）（**無** `push:[main]`：release PR 已跑過 E2E，push→main 重跑屬冗餘） | Playwright 端對端測試（PR→develop 功能閘門、PR→main release 閘門） |
 | **Docker Build** | `docker-build.yml` | PR（依路徑驗證建置及啟動）／Push to `main`（paths 過濾：限 `web/**` 與相關 workflow 檔變更）／tag `v*.*.*`（tag push 不受 paths 過濾，release 必建置）／手動觸發（`workflow_dispatch`） | PR 僅驗證，其他事件須經 CI 通過才建置並推送映像 |
+| **測試站映像** | `staging-image.yml` | 推送到 `develop` 且變更 `web/**` 或該流程檔，或手動觸發 | 以測試網址建置，不帶追蹤編號。掃描通過後只推送 `staging-<完整提交 SHA>`，依[測試環境手冊](runbooks/staging-environment.md)手動啟動 |
 
 > [!NOTE]
 > PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-build.yml` 建置本機映像並驗證啟動與健康狀態，不推送映像。
@@ -448,6 +449,48 @@ BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 
 回滾只換應用程式版本，不回滾資料庫：新增的 table、欄位與權限保留。`AuditEvent` 是稽核證據，移除會永久刪除紀錄，需先備份、人工核准並另寫演練過的 migration；不得在正式環境手動 `DROP TABLE` 或刪除 Prisma migration history。
 
+### 退回 v1.16.0 或更早的映像
+
+1. 使用 `deploy.sh` 切換到舊版。腳本預設會先備份資料庫，請勿略過備份。
+2. 切換完成後立刻執行以下 SQL，將「不合作」改為「封存」，並確認查詢結果為 **0 筆**。
+
+```sql
+UPDATE "ContactInquiry" SET status='ARCHIVED' WHERE status='DECLINED';
+SELECT COUNT(*) FROM "ContactInquiry" WHERE status='DECLINED';
+```
+
+舊版不會寫入 `DECLINED`，先切換再轉換就不會漏掉新寫入的資料。兩步之間只有後台合作聯絡清單可能讀取失敗，公開網站不受影響。
+
+**這項轉換無法自動還原。** 重新升版後須依備份辨識原本標為「不合作」的資料。
+
+### 退版到沒有「未發布的變更」的版本
+
+`PostDraft` 表保留即可，舊版程式不讀取。舊版看不到未發布的變更，儲存公開中的文章會直接公開。**換版本之前**：
+
+1. 在文章與案例列表以「未發布的變更」篩選，逐篇發布或捨棄。垃圾桶中的文章也要處理：先復原，再發布或捨棄。未公開文章殘留的變更，在編輯頁按「捨棄殘留的變更」。
+2. 在專案目錄確認結果為 0 筆：
+
+   ```bash
+   docker-compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT \"postId\" FROM \"PostDraft\";"'
+   ```
+
+無法先處理完時，變更仍留在資料庫，但退版期間須遵守：
+
+- 不要刪除圖片：舊版不檢查變更引用的圖片，刪除後變更無法發布。
+- 不要合併或刪除分類與標籤：舊版不檢查變更選用的項目，升回後發布可能換成其他項目或略過。
+- 避免修改、下架有變更的文章。升回新版後，舊版改過的文章在發布變更時會要求確認，確認後以變更取代舊版期間的修改；已下架的文章會提示有殘留的變更。
+
+### 退版到沒有「關於我」摘要與人物圖片的版本
+
+新增的欄位保留即可。舊版不認得這些欄位，合作邀約也沒有草稿流程。
+
+**換版本之前**：在「關於我」編輯頁發布或捨棄草稿。否則舊版儲存草稿時，草稿中的摘要、人物圖片與替代文字會遺失。合作邀約的草稿也一併發布或捨棄。
+
+退版期間：
+
+- 不要刪除圖片：舊版不檢查「關於我」的人物圖片，刪除後升回新版會顯示不出來。
+- 合作邀約按「儲存」就立即公開，而且不會提醒有未發布的草稿。
+
 ### 退版到沒有「隱藏」分類用途的版本
 
 舊版程式讀到「隱藏」用途會發生錯誤，**換版本之前**要先處理：
@@ -468,6 +511,29 @@ BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 
 - **首頁草稿**：草稿含「精選案例」區塊時，舊版可能無法發布首頁。退版前先發布或捨棄首頁草稿；退版期間若無法發布，捨棄草稿後重新編輯。
 - **案例頁開關**：舊版不認得「顯示實戰案例頁」。已關閉的案例頁退版後，有已發布案例就會重新公開；不想公開時，退版前先把案例改回草稿。
+
+### 新增 `PostDraft` 的 migration 中斷
+
+`20261231105645_add_post_drafts` 只新增一張表，不改動既有資料。執行中斷後重跑若出現 `P3009`，代表資料庫留有未完成的紀錄，須先標記結果才能繼續。新版此時尚未啟動，表內沒有資料。
+
+1. 在專案目錄查看表與外鍵是否已建立：
+
+   ```bash
+   docker-compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT to_regclass('\''\"PostDraft\"'\'') AS table_name, (SELECT COUNT(*) FROM pg_constraint WHERE conname = '\''PostDraft_postId_fkey'\'') AS foreign_keys;"'
+   ```
+
+2. 依結果擇一執行（`BLOG_IMAGE_TAG` 須為要部署的新版）：
+
+   ```bash
+   # 沒有表：標記為已復原，下一步會重新執行
+   docker-compose run --rm --no-deps -T blog node node_modules/prisma/build/index.js migrate resolve --rolled-back 20261231105645_add_post_drafts
+
+   # 表存在且外鍵為 1：標記為已套用
+   docker-compose run --rm --no-deps -T blog node node_modules/prisma/build/index.js migrate resolve --applied 20261231105645_add_post_drafts
+   ```
+
+   表存在但外鍵為 0 時不要標記，先保留現況並查明原因。
+3. 重新部署同一版本。`P3009` 訊息指出的若是其他 migration，不適用這裡的步驟。
 
 ### 從 v1.15.0 以後退版到 v1.14.0 以前
 

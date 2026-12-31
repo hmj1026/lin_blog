@@ -93,6 +93,27 @@ describe("analyticsRepositoryPrisma", () => {
     });
   });
 
+  describe("summarizePostViewEvents", () => {
+    it("把一次查詢的各組小計拆成總數、來源、裝置與日期", async () => {
+      const row = { source: null, deviceType: null, day: null, visitors: 1 };
+      (prisma.$queryRaw as ReturnType<typeof vi.fn>).mockResolvedValue([
+        { ...row, dimension: "total", views: 3, visitors: 2 },
+        { ...row, dimension: "source", views: 1 },
+        { ...row, dimension: "source", source: "direct", views: 2 },
+        { ...row, dimension: "device", deviceType: "MOBILE", views: 3 },
+        { ...row, dimension: "day", day: "2026-07-18", views: 3 },
+      ]);
+
+      expect(await analyticsRepositoryPrisma.summarizePostViewEvents({ postId: "post-1" })).toEqual({
+        views: 3,
+        visitors: 2,
+        sources: [{ source: null, count: 1 }, { source: "direct", count: 2 }],
+        devices: [{ deviceType: "MOBILE", count: 3 }],
+        days: [{ date: "2026-07-18", count: 3 }],
+      });
+    });
+  });
+
   describe("createViewEvent", () => {
     it("creates event", async () => {
       (prisma.postViewEvent.create as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "evt-1" });

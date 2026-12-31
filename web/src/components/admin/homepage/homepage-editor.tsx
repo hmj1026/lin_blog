@@ -64,8 +64,8 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
     navItems,
     ...switches,
   };
-  // 側欄的啟用標記與 initial（目前公開的內容）由伺服器端產生
-  const state = useDraft({ page: "homepage", content, draft, publicRevision, onPublicChanged: () => router.refresh() });
+  // initial（目前公開的內容）由伺服器端產生
+  const state = useDraft({ url: "/api/page-drafts/homepage", content, draft, publicRevision, onPublicChanged: () => router.refresh() });
   const first = previewLayout && HOMEPAGE_LAYOUTS.includes(previewLayout) ? previewLayout : HOMEPAGE_LAYOUTS[0];
   const layouts = [first, ...HOMEPAGE_LAYOUTS.filter((key) => key !== first)]
     .map((key) => ({ key, label: SITE_LAYOUT_REGISTRY[key].label }));
@@ -110,7 +110,8 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
         publishWarning={describePageChanges(publicPageSwitches(initial), switches)} />
       <DraftWorkspace ref={workspace}
         preview={<DraftPreview page="homepage" version={state.version} layouts={layouts} onSelect={editFromPreview} />}>
-        <fieldset ref={form} disabled={!state.hydrated} className="min-w-0 space-y-4 text-sm [&_label]:block [&_input:not([type=checkbox]):not([type=file])]:block [&_input:not([type=checkbox])]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-control [&_input]:p-2 [&_textarea]:block [&_textarea]:w-full [&_textarea]:rounded-lg [&_textarea]:border [&_textarea]:border-control [&_textarea]:p-2">
+        {/* 欄位樣式排除對話框：圖片欄位的媒體選擇器與裁切視窗也在此 fieldset 之內 */}
+        <fieldset ref={form} disabled={!state.hydrated} className="min-w-0 space-y-4 text-sm [&_label:not(dialog_*)]:block [&_input:not([type=checkbox]):not([type=file]):not(dialog_*)]:block [&_input:not([type=checkbox]):not(dialog_*)]:w-full [&_input:not(dialog_*)]:rounded-lg [&_input:not(dialog_*)]:border [&_input:not(dialog_*)]:border-control [&_input:not(dialog_*)]:p-2 [&_textarea:not(dialog_*)]:block [&_textarea:not(dialog_*)]:w-full [&_textarea:not(dialog_*)]:rounded-lg [&_textarea:not(dialog_*)]:border [&_textarea:not(dialog_*)]:border-control [&_textarea:not(dialog_*)]:p-2">
           {sections.map((section, index) => {
             const name = HOME_SECTION_LABELS[section.key];
             /** 依固定識別碼更新，避免排序後寫入錯誤項目。 */

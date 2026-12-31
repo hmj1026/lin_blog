@@ -1,37 +1,48 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
+import {
+  hasControlCharacterInContact, LIST_START_PATTERN, VISUAL_ALIGNABLE_TAGS, VISUAL_ALIGNMENTS, VISUAL_ATTRIBUTES, VISUAL_LINK_SCHEMES,
+  VISUAL_SCHEMES, VISUAL_TAGS,
+} from "./visual-content-rules";
 
+/*
+ * 兩種模式共用的標籤處理，須維持屬性的原有順序：固定頁面發布時逐字比對草稿與重新清理的結果。
+ */
+
+/** 協定由 allowedSchemesByTag 限制。 */
+const transformLink: sanitizeHtml.Transformer = (tagName, attribs) => {
+  const next: sanitizeHtml.Attributes = { ...attribs, rel: "noopener noreferrer" };
+  if (next.href && hasControlCharacterInContact(next.href)) delete next.href;
+  return { tagName, attribs: next };
+};
+
+const transformOrderedList: sanitizeHtml.Transformer = (tagName, attribs) => {
+  const next = { ...attribs };
+  if (!LIST_START_PATTERN.test(next.start)) delete next.start;
+  return { tagName, attribs: next };
+};
+
+/** 為每個可對齊的標籤產生相同的設定。 */
+const forAlignableTags = <T>(value: T) => Object.fromEntries(VISUAL_ALIGNABLE_TAGS.map((tag) => [tag, value]));
+const ALIGNMENT_VALUE = new RegExp(`^(?:${VISUAL_ALIGNMENTS.join("|")})$`);
+
+/** 一般模式；樣式只留下段落與標題的對齊，其他宣告由 allowedStyles 移除。 */
 export function sanitizePostHtml(html: string) {
   return sanitizeHtml(html, {
-    allowedTags: [
-      "p",
-      "br",
-      "strong",
-      "em",
-      "u",
-      "s",
-      "h2",
-      "h3",
-      "ul",
-      "ol",
-      "li",
-      "blockquote",
-      "cite",
-      "a",
-      "img",
-      "code",
-      "pre",
-    ],
-    allowedAttributes: {
-      a: ["href", "title", "target", "rel"],
-      img: ["src", "alt", "title", "width", "height"],
-      "*": [],
-    },
-    allowedSchemes: ["http", "https", "data"],
+    allowedTags: VISUAL_TAGS,
+    allowedAttributes: VISUAL_ATTRIBUTES,
+    allowedStyles: forAlignableTags({ "text-align": [ALIGNMENT_VALUE] }),
+    allowedSchemes: VISUAL_SCHEMES,
+    allowedSchemesByTag: { a: VISUAL_LINK_SCHEMES },
     allowedSchemesAppliedToAttributes: ["href", "src"],
     allowProtocolRelative: true,
     transformTags: {
-      a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+      a: transformLink,
+      ol: transformOrderedList,
+      // allowedStyles 只比對值，會保留 !important；含驚嘆號的樣式整段捨棄
+      ...forAlignableTags((tagName: string, { style, ...attribs }: sanitizeHtml.Attributes) => ({
+        tagName, attribs: style && !style.includes("!") ? { ...attribs, style } : attribs,
+      })),
     },
   });
 }
@@ -96,6 +107,7 @@ export function sanitizeRawPostHtml(html: string): string {
       "*": ["class", "style", "id", "align", "title", "data-*"],
       a: ["href", "name", "target", "rel", "title", "class", "style", "id"],
       img: ["src", "alt", "title", "width", "height", "class", "style", "id"],
+      ol: ["start"],
       td: ["colspan", "rowspan", "align", "valign", "class", "style", "id"],
       th: ["colspan", "rowspan", "align", "valign", "scope", "class", "style", "id"],
       col: ["span", "class", "style"],
@@ -103,7 +115,7 @@ export function sanitizeRawPostHtml(html: string): string {
     },
     // data: 僅允許用於 img（避免 data: 被用於 a/其他標籤導向）
     allowedSchemes: ["http", "https", "mailto"],
-    allowedSchemesByTag: { img: ["http", "https", "data"] },
+    allowedSchemesByTag: { a: ["http", "https", "mailto", "tel"], img: ["http", "https", "data"] },
     allowedSchemesAppliedToAttributes: ["href", "src"],
     allowProtocolRelative: true,
     // 不允許的元素中，這些要連同整棵子樹丟棄：內容是原始文字或另一套解析規則。
@@ -114,7 +126,8 @@ export function sanitizeRawPostHtml(html: string): string {
     // 不重組 style 屬性：含註解時會被寫成無效宣告
     parseStyleAttributes: false,
     transformTags: {
-      a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+      a: transformLink,
+      ol: transformOrderedList,
       // 清理解析後的屬性值，跳脫交給函式庫
       "*": (tagName, attribs) => ({
         tagName,

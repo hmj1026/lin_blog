@@ -18,6 +18,7 @@ const ADMIN_PAGES = [
   "/admin/categories",
   "/admin/tags",
   "/admin/media",
+  "/admin/pages",
   "/admin/about",
   "/admin/collaboration",
   "/admin/inquiries",
@@ -81,39 +82,59 @@ for (const [type, list] of [["ARTICLE", "posts"], ["CASE", "cases"]] as const) {
   });
 }
 
-for (const [path, field] of [["/admin/appearance", "主視覺標題"], ["/admin/about", "標題"]] as const) {
-  test(`${path} 在 iPad 橫向並排預覽，較窄時以按鈕切換`, async ({ page }) => {
-    test.setTimeout(90_000);
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await gotoSettled(page, path);
-    const input = page.getByLabel(field, { exact: true });
-    const preview = page.getByRole("region", { name: "預覽", exact: true });
-    const switcher = page.getByRole("group", { name: "編輯或預覽" });
-    if (path === "/admin/appearance") {
-      const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
-      await waitForHydrated(edit);
-      await edit.click();
-    }
-    await expect(input).toBeEnabled();
-    await expect(switcher).toBeHidden();
-    const { left, right } = await readBoxes({ left: input, right: preview });
-    expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
-    // 與編輯區同一列，不排在整份表單下方
-    expect(right.y).toBeLessThanOrEqual(left.y);
+test("首頁在 iPad 橫向並排預覽，較窄時以按鈕切換", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await gotoSettled(page, "/admin/appearance");
+  const input = page.getByLabel("主視覺標題", { exact: true });
+  const preview = page.getByRole("region", { name: "預覽", exact: true });
+  const switcher = page.getByRole("group", { name: "編輯或預覽" });
+  const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
+  await waitForHydrated(edit);
+  await edit.click();
+  await expect(input).toBeEnabled();
+  await expect(switcher).toBeHidden();
+  const { left, right } = await readBoxes({ left: input, right: preview });
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width);
+  // 與編輯區同一列，不排在整份表單下方
+  expect(right.y).toBeLessThanOrEqual(left.y);
 
-    for (const width of [390, 768]) {
-      await page.setViewportSize({ width, height: 844 });
-      await expect(preview).toBeHidden();
-      await switcher.getByRole("button", { name: "預覽" }).click();
-      await expect(preview).toBeInViewport();
-      await expect(input).toBeHidden();
-      expect(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
-      await capture(page, `${path.slice(1).replaceAll("/", "-")}-preview-${width}`);
-      await switcher.getByRole("button", { name: "編輯" }).click();
-      await expect(input).toBeVisible();
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(preview).toBeHidden();
+    await switcher.getByRole("button", { name: "預覽" }).click();
+    await expect(preview).toBeInViewport();
+    await expect(input).toBeHidden();
+    expect(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
+    await capture(page, `admin-appearance-preview-${width}`);
+    await switcher.getByRole("button", { name: "編輯" }).click();
+    await expect(input).toBeVisible();
+  }
+});
+
+test("關於我在各種寬度按「預覽」開啟，可切換桌機與手機，畫面不超出", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoSettled(page, "/admin/about");
+  const open = page.getByTestId("post-form-action-bar").getByRole("button", { name: "預覽" });
+  await waitForHydrated(open);
+  for (const width of [390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "預覽：關於我" });
+    for (const [device, frameWidth] of [["手機", "390px"], ["桌機", "1280px"]] as const) {
+      await dialog.getByRole("button", { name: device }).click();
+      await expect(dialog.getByTitle("草稿預覽")).toHaveCSS("width", frameWidth);
     }
-  });
-}
+    // 1280px 的頁面縮小到對話框內，不需水平捲動
+    const { frame, box } = await readBoxes({ frame: dialog.getByTitle("草稿預覽"), box: dialog });
+    expect(frame.x + frame.width).toBeLessThanOrEqual(box.x + box.width);
+    expect(await overflow(page), `${width}px 超出畫面`).toBeLessThanOrEqual(0);
+    await capture(page, `admin-about-preview-${width}`);
+    await dialog.getByRole("button", { name: "關閉" }).click();
+    await expect(open).toBeFocused();
+  }
+});
 
 test.describe("使用者偏好深色", () => {
   test.use({ colorScheme: "dark" });
@@ -164,23 +185,25 @@ test("未儲存的分類在離開前提醒，留下時保留輸入", async ({ pa
   const name = page.getByLabel(/ 名稱$/).first();
   const original = await name.inputValue();
   await name.fill(`${original}暫改`);
-  await page.getByRole("navigation", { name: "分類與標籤" }).getByRole("link", { name: "標籤" }).click();
+  await page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "標籤" }).click();
   const dialog = page.getByRole("dialog", { name: "尚有未儲存變更" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(page.locator(`input[value="${original}暫改"]`)).toBeVisible();
 
-  await page.getByRole("navigation", { name: "分類與標籤" }).getByRole("link", { name: "標籤" }).click();
+  await page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "標籤" }).click();
   await dialog.getByRole("button", { name: "仍要離開" }).click();
   await expect(page).toHaveURL(/\/admin\/tags$/);
 });
 
-test("匯入匯出與流量分析由文章頁進入", async ({ page }) => {
+test("匯入匯出由頁籤、流量分析由文章頁進入", async ({ page }) => {
   await gotoSettled(page, "/admin/posts");
   const main = page.getByRole("main");
-  await main.getByRole("link", { name: "匯入／匯出" }).click();
+  await expect(main.getByRole("link", { name: /匯入|實戰案例/ })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "匯入匯出" }).click();
   await expect(page).toHaveURL(/\/admin\/import-export$/);
-  await expect(page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "文章" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "內容管理" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "匯入匯出" })).toHaveAttribute("aria-current", "page");
   await main.getByRole("link", { name: "返回文章" }).click();
   await main.getByRole("link", { name: "流量分析" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "流量分析" })).toBeVisible();
@@ -191,8 +214,8 @@ test("只開啟編輯頁而未修改時，離開不會詢問", async ({ page }) 
   for (const path of ["/admin/about", "/admin/collaboration", "/admin/appearance", "/admin/settings", "/admin/roles", "/admin/users", "/admin/subscribers"]) {
     await gotoSettled(page, path);
     await expect(page.getByRole("main").getByText("載入中")).toHaveCount(0);
-    await page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "活動紀錄" }).click();
-    await expect(page, path).toHaveURL(/\/admin\/audit$/);
+    await page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "儀表板" }).click();
+    await expect(page, path).toHaveURL(/\/admin$/);
   }
 });
 

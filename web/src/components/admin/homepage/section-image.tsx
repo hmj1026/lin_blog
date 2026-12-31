@@ -13,7 +13,7 @@ export function SectionImage({ name, value, onChange, onPick }: {
   return (
     <div className="space-y-3">
       {/* 草稿可能由他人填入站外網址，開啟編輯畫面不可因此對外請求 */}
-      <CoverUploader square coverImage={value} onCoverChange={onChange} onError={setError} showPreview={isSiteImage(value)}
+      <CoverUploader purpose="homepage" coverImage={value} onCoverChange={onChange} onError={setError} showPreview={isSiteImage(value)}
         pickerLabel={name + "圖片"} onPick={onPick} />
       <label>站內圖片網址<input aria-label={name + "圖片網址"} value={value} onChange={e => onChange(e.target.value)} /></label>
       {error && <p role="alert" className="text-danger">{error}</p>}

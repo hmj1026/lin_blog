@@ -31,8 +31,8 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/components/admin/about-editor-form", () => ({
-  AboutEditorForm: ({ canPublish }: { canPublish: boolean }) => (
+vi.mock("@/components/admin/content-editor/fixed-page-editor", () => ({
+  AboutEditor: ({ canPublish }: { canPublish: boolean }) => (
     <div data-testid="about-editor-form">{canPublish ? "可發布" : "僅草稿"}</div>
   ),
 }));

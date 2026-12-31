@@ -25,7 +25,7 @@ export default async function PostPage({ params }: PostPageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeURIComponent(rawSlug);
   const allowDraft = await canPreviewDraft();
-  const post = await postsQueries.getReadablePostBySlug({ slug, allowDraft });
+  const post = allowDraft ? await postsQueries.getPreviewPost(slug) : await postsQueries.getReadablePostBySlug({ slug, allowDraft });
   if (!post) return notFound();
   if (post.type === "CASE") {
     // 案例頁關閉時直接 404，不轉到同樣 404 的案例網址

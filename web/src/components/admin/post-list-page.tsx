@@ -35,6 +35,7 @@ export async function PostListPage({ kind, searchParams }: Props) {
     deletedAt: p.deletedAt?.toISOString() ?? null,
     categories: p.categories.map((c) => ({ name: c.name })),
     tags: p.tags.map((t) => ({ name: t.name })),
+    hasPendingChanges: p.hasPendingChanges,
     industry: p.caseData?.industry?.name ?? null,
     publishBlockedReason: p.status === "SCHEDULED" ? p.caseData?.publishBlockedReason ?? null : null,
   }));
@@ -43,7 +44,6 @@ export async function PostListPage({ kind, searchParams }: Props) {
     <PostListClient
       kind={kind}
       canViewAnalytics={permissions.includes("analytics:view")}
-      canManageIndustries={kind === "CASE" && permissions.includes("settings:manage")}
       posts={clientPosts}
       pagination={result.pagination}
       filters={filters}

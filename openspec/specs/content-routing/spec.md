@@ -59,3 +59,17 @@
 #### Scenario: 生活分類的其他網址
 - **WHEN** 訪客以 `/category/<分類>` 或 `/blog?category=<分類>` 開啟生活分類
 - **THEN** 系統以 301 轉到 `/life/<分類>`
+
+### Requirement: Canonical URL On Posts And Cases
+Every public post and case page SHALL declare a canonical URL built from its current slug and content type.
+
+#### Scenario: Opened with tracking parameters
+- **WHEN** a post is opened with query parameters such as `utm_source`
+- **THEN** the canonical URL SHALL exclude them
+
+### Requirement: Canonical URL On Fixed Pages
+首頁、`/about` 與 `/contact` SHALL 輸出不含查詢參數的標準網址。
+
+#### Scenario: 帶參數開啟
+- **WHEN** 訪客以 `/contact?type=project` 或帶追蹤參數的網址開啟
+- **THEN** 標準網址指向不含參數的同一頁

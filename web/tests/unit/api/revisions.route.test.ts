@@ -6,6 +6,7 @@ import { notFoundError } from "@/lib/errors";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { sanitizeAuditSummary } from "@/modules/audit/domain/audit-summary";
+import { DRAFT_PAGES } from "@/modules/page-drafts/client";
 import { revisionsUseCases } from "@/modules/revisions";
 import { REVISION_FIELDS } from "@/modules/revisions/fields";
 
@@ -105,12 +106,14 @@ describe("變更紀錄 API", () => {
     expect(revalidatePublicContent).not.toHaveBeenCalled();
   });
 
-  it.each(["homepage", "about"])("只有草稿權限的人可檢視與還原 %s，但不能還原其他項目", async (resource) => {
+  it.each(DRAFT_PAGES)("只有草稿權限的人可檢視與還原 %s，但不能還原其他項目", async (resource) => {
     signIn("pages:draft");
     for (const response of [await list(request(), params(resource)), await detail(request(), params(resource)), await restore(request(), params(resource))]) {
       expect(response.status).toBe(200);
     }
-    expect((await restore(request(), params("collaboration"))).status).toBe(403);
+    // 還原只放進草稿，公開頁快取不變
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
+    expect((await restore(request(), params("site-settings"))).status).toBe(403);
     expect((await restore(request("https://evil.example"), params(resource))).status).toBe(403);
   });
 
@@ -144,8 +147,8 @@ describe("變更紀錄 API", () => {
     await restore(request(), params("user"));
     expect(revalidatePublicContent).not.toHaveBeenCalled();
     const userSummary = { changedFields: ["roleId"], scope: "user", referenceIds: ["7"], fromRoleId: "editor", toRoleId: "admin" };
-    expect(recordAuditEventSafely).toHaveBeenLastCalledWith(expect.objectContaining({ summary: userSummary }));
-    expect(sanitizeAuditSummary(userSummary, "revision.restored")).toEqual(userSummary);
+    expect(recordAuditEventSafely).toHaveBeenLastCalledWith(expect.objectContaining({ action: "user.reverted", summary: userSummary }));
+    expect(sanitizeAuditSummary(userSummary, "user.reverted")).toEqual(userSummary);
   });
 
   it("一次還原大量欄位時，稽核列出全部欄位", () => {

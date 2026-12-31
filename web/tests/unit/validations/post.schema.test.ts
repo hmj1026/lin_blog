@@ -140,4 +140,8 @@ describe("parsePostApiInput", () => {
         const output = parsePostApiInput(input);
         expect(output.publishedAt).toBeNull();
     });
+
+    it("省略日期時維持省略，更新才不會清空原本的時間", () => {
+        expect(parsePostApiInput({ slug: "s", title: "t", excerpt: "e", content: "c" }).publishedAt).toBeUndefined();
+    });
 });

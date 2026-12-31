@@ -16,6 +16,15 @@ function fixtures(request: APIRequestContext) {
     async update(path: string, data: object) {
       expect((await request.put(path, { headers: SAME_ORIGIN, data })).ok()).toBeTruthy();
     },
+    /** 公開中的文章：存成未發布的變更後發布。 */
+    async publishEdit(id: string, content: ReturnType<typeof postData>) {
+      const { updatedAt } = (await (await request.get(`/api/posts/${id}`)).json()).data;
+      const url = `/api/posts/${id}/draft`;
+      const saved = await request.put(url, { headers: SAME_ORIGIN, data: { content, revision: 0, publicRevision: Date.parse(updatedAt) } });
+      expect(saved.ok()).toBeTruthy();
+      const { revision } = (await saved.json()).data;
+      expect((await request.post(`${url}/publish`, { headers: SAME_ORIGIN, data: { revision } })).ok()).toBeTruthy();
+    },
     async dispose() {
       for (const path of cleanup) await request.delete(path, { headers: SAME_ORIGIN });
     },
@@ -45,16 +54,16 @@ test("文章改代稱後舊網址立即 301，改回後正常顯示", async ({ p
   const url = (slug: string) => `/blog/${encodeURIComponent(slug)}`;
   try {
     const id = await data.create("/api/posts", postData(first, `轉址文章${key}`));
-    await data.update(`/api/posts/${id}`, postData(second, `轉址文章${key}`));
+    await data.publishEdit(id, postData(second, `轉址文章${key}`));
     expect(await open(page.request, url(first))).toEqual({ status: 301, cacheControl: "no-store", location: `/blog/${second}` });
 
-    await data.update(`/api/posts/${id}`, postData(third, `轉址文章${key}`));
+    await data.publishEdit(id, postData(third, `轉址文章${key}`));
     expect((await open(page.request, url(first))).location).toBe(`/blog/${third}`);
     await gotoSettled(page, `${url(second)}?from=old`);
     await expect(page).toHaveURL(new RegExp(`${url(third)}\\?from=old$`));
     await expect(page.getByRole("heading", { name: `轉址文章${key}` }).first()).toBeVisible();
 
-    await data.update(`/api/posts/${id}`, postData(first, `轉址文章${key}`));
+    await data.publishEdit(id, postData(first, `轉址文章${key}`));
     expect((await open(page.request, url(first))).status).toBe(200);
   } finally {
     await data.dispose();
@@ -67,10 +76,10 @@ test("目的內容改為草稿或刪除後，舊網址回應 404", async ({ page
   const [before, after] = [`gone-${key}`, `gone-new-${key}`];
   try {
     const id = await data.create("/api/posts", postData(before, `下架文章${key}`));
-    await data.update(`/api/posts/${id}`, postData(after, `下架文章${key}`));
+    await data.publishEdit(id, postData(after, `下架文章${key}`));
     expect((await open(page.request, `/blog/${before}`)).status).toBe(301);
 
-    await data.update(`/api/posts/${id}`, { ...postData(after, `下架文章${key}`), status: "DRAFT" });
+    expect((await page.request.post("/api/posts/batch", { headers: SAME_ORIGIN, data: { action: "draft", postIds: [id] } })).ok()).toBeTruthy();
     expect(await open(page.request, `/blog/${before}`)).toMatchObject({ status: 404, location: null });
 
     await data.update(`/api/posts/${id}`, postData(after, `下架文章${key}`));
@@ -137,5 +146,23 @@ test("後台改分類代稱前顯示新舊網址，確認後舊網址轉址", as
     expect(await open(page.request, `/category/${before}`)).toMatchObject({ status: 301, location: `/category/${after}` });
   } finally {
     await data.dispose();
+  }
+});
+
+test("合作聯絡與首頁帶查詢參數時，標準網址不含參數", async ({ page }) => {
+  const SETTINGS = "/api/admin/inquiries/settings";
+  const original = (await (await page.request.get("/api/site-settings")).json()).data;
+  const setContact = async (showContact: boolean) =>
+    expect((await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data: { showContact } })).ok()).toBeTruthy();
+  const canonical = page.locator('link[rel="canonical"]');
+  try {
+    await setContact(true);
+    await gotoSettled(page, "/contact?type=project");
+    await expect(canonical).toHaveAttribute("href", "http://localhost:3000/contact");
+
+    await gotoSettled(page, "/?utm_source=newsletter&utm_medium=email");
+    await expect(canonical).toHaveAttribute("href", /^http:\/\/localhost:3000\/?$/);
+  } finally {
+    await setContact(original.showContact);
   }
 });

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Prisma } from "@prisma/client";
-import { AboutEditorForm } from "@/components/admin/about-editor-form";
 import { ClassicCopyForm } from "@/components/admin/classic-copy-form";
+import { AboutEditor } from "@/components/admin/content-editor/fixed-page-editor";
 import { InquiryNotifyEmailForm } from "@/components/admin/inquiry-notify-email-form";
 import { InquirySettingsClient } from "@/components/admin/inquiry-settings-client";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
@@ -15,9 +15,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/components/admin/draft-preview", () => ({ DraftPreview: () => null }));
 vi.mock("@/components/admin/post-form/content-editor-field", () => ({ ContentEditorField: () => null }));
 vi.mock("@/components/admin/post-form/cover-uploader", () => ({
-  CoverUploader: ({ onCoverChange, imageLabel, pickerLabel }: {
-    onCoverChange: (url: string) => void; imageLabel?: string; pickerLabel?: string;
-  }) => <button type="button" onClick={() => onCoverChange("/api/files/x")}>圖片欄位 {pickerLabel ?? imageLabel}</button>,
+  CoverUploader: ({ onCoverChange, purpose }: {
+    onCoverChange: (url: string) => void; purpose: string;
+  }) => <button type="button" onClick={() => onCoverChange("/api/files/x")}>圖片欄位 {purpose}</button>,
 }));
 
 const fetchMock = vi.fn();
@@ -90,10 +90,11 @@ const forms: Array<[string, () => Promise<string[]>]> = [
     return sentKeys("儲存訂閱設定");
   }],
   ["關於我", async () => {
-    render(<AboutEditorForm publicRevision={0} draft={null} canPublish
+    render(<AboutEditor publicRevision={0} draft={null} canPublish
       initial={{
         aboutTitle: null, aboutContent: "", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
         aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
+        aboutExcerpt: null, aboutPortrait: null, aboutPortraitAlt: null,
       }} />);
     fireEvent.change(screen.getByRole("textbox", { name: "標題" }), { target: { value: "改過的標題" } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
@@ -131,6 +132,7 @@ const OWNERS: Record<string, string[]> = {
   ],
   關於我: [
     "aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc", "aboutSeoTitle", "aboutSeoDescription", "aboutHideTitle",
+    "aboutExcerpt", "aboutPortrait", "aboutPortraitAlt",
   ],
 };
 

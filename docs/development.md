@@ -82,7 +82,7 @@ Prisma schema 在 `web/prisma/schema.prisma`。
 
 | 腳本 | 用途 |
 |---|---|
-| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值**；EDITOR 預設含分類、標籤與頁面草稿（`pages:draft`），不含發布首頁與關於我 |
+| `init-admin.js` | 建立權限、角色、站點設定與預設分類。不建立使用者。**重跑會把 ADMIN／EDITOR 的權限重設為預設值**；EDITOR 預設含分類、標籤與頁面草稿（`pages:draft`），不含發布首頁、關於我與合作邀約 |
 | `create-user.js` | 建立使用者 |
 | `migrate-storage.js` | 把本機媒體搬到 R2／S3／GCS，見 [Storage 指南](storage.md#遷移既有檔案) |
 | `generate-secret.js` | 產生 `NEXTAUTH_SECRET` |
@@ -140,6 +140,6 @@ ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
 | 綠色文字與連結 | `#657b69` | `#566b5a` | 同上 |
 | 待處理標籤文字 | `#93683e` | `#7f5731` | 同上 |
 | 輸入框外框 | `#d9dfd9` | `#7f8880` | 對比至少 3:1 |
-| 側欄分組文字 | `#8e9b92` | `#9fb0a4` | 小字更清楚 |
-| 選單 | 一組 10 項 | 兩組，另含使用者、角色與活動紀錄 | 示意圖缺少現有功能 |
+| 側欄次要文字 | `#8e9b92` | `#9fb0a4` | 小字更清楚 |
+| 選單 | 一組 10 項 | 六項加頁籤，另含使用者、角色與活動紀錄 | 示意圖缺少現有功能 |
 | 側欄品牌圖 | 「靈」字方框 | 與分頁圖示相同的書本圖形 | 全站一致 |

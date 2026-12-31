@@ -32,6 +32,47 @@ export async function lockPosts(tx: Prisma.TransactionClient, ids: string[]) {
   await tx.$queryRaw`SELECT "id" FROM "Post" WHERE "id" = ANY(${ids}::text[]) ORDER BY "id" FOR UPDATE`;
 }
 
+/**
+ * 編輯頁與未發布的變更帶的是編輯當時的識別碼；已合併的項目依合併紀錄改用目標（可連續合併）並去除重複。
+ * 合併時不改寫未發布的變更，才不會漏掉尚未提交的儲存。再次儲存會寫回解析後的識別碼，
+ * 因此只有合併後沒再儲存過的變更，撤銷合併後仍指向原項目。
+ * 來源刪除後不能再更新，合併紀錄不會被保留上限清掉。
+ * `ids` 保留找不到有效目標的原識別碼；`active` 不含它們，並以 `skipped` 回報名稱。
+ * `targets` 一律換成最後的目標，即使已刪除；沒有合併過的項目維持原樣。
+ */
+export async function followMerges(client: Prisma.TransactionClient, resource: Resource, ids: string[]) {
+  const items = new Map<string, { name: string; deletedAt: Date | null }>();
+  const mergedInto = new Map<string, string>();
+  for (let pending = [...new Set(ids)]; pending.length > 0;) {
+    // 含已刪除：已合併的項目要換成目標，沒有目標的要回報名稱
+    const query = { where: { id: { in: pending } }, select: { id: true, name: true, deletedAt: true } };
+    const found = resource === "category" ? await client.category.findMany(query) : await client.tag.findMany(query);
+    for (const item of found) items.set(item.id, item);
+    const merges = await findUndoableMerges(client, resource, found);
+    for (const [id, { targetId }] of merges) mergedInto.set(id, targetId);
+    pending = [...new Set([...merges.values()].map(({ targetId }) => targetId))].filter((id) => !items.has(id));
+  }
+  const resolved = ids.map((id) => {
+    let current = id;
+    // 目標必定比來源晚刪除，不會繞回原項目
+    for (let next = mergedInto.get(current); next !== undefined; next = mergedInto.get(current)) current = next;
+    const item = items.get(current);
+    const active = item !== undefined && !item.deletedAt;
+    return { id: active ? current : id, target: current, active, name: items.get(id)?.name ?? id };
+  });
+  return {
+    ids: [...new Set(resolved.map(({ id }) => id))],
+    targets: [...new Set(resolved.map(({ target }) => target))],
+    active: [...new Set(resolved.filter(({ active }) => active).map(({ id }) => id))],
+    skipped: resolved.filter(({ active }) => !active).map(({ name }) => name),
+  };
+}
+
+/** 撤銷合併搬回文章時更新它的更新時間，讓撤銷前開啟的分頁與未發布的變更察覺，不會無提示蓋掉結果。 */
+export async function markPostsChanged(tx: Prisma.TransactionClient, ids: string[]) {
+  if (ids.length > 0) await tx.post.updateMany({ where: { id: { in: ids } }, data: { updatedAt: new Date() } });
+}
+
 /** 垃圾桶中仍可撤銷合併的項目，對應到合併目標的名稱。 */
 export async function listMergeTargets(resource: Resource, items: Source[]): Promise<Map<string, string>> {
   const deleted = items.filter((item) => item.deletedAt);

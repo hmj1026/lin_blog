@@ -14,6 +14,7 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { proxy } from "@/proxy";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { editPost } from "./helpers/edit-post";
 
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("404"); },
@@ -89,7 +90,7 @@ describe("案例頁開啟且有案例", () => {
 describe("案例頁關閉", () => {
   beforeEach(async () => {
     await seedCase();
-    await postsUseCases.updatePostWithVersion(caseId, {
+    await editPost(caseId, {
       slug: "renamed", title: "公開案例", excerpt: "案例摘要", content: "<p>內文</p>", type: "CASE", status: "PUBLISHED",
     });
     await setShowCases(false);

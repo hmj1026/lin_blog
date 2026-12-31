@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
@@ -34,10 +35,12 @@ function server(...responses: Array<Response | Promise<Response>>) {
 const bodyOf = (send: ReturnType<typeof server>, call: number) => JSON.parse(send.mock.calls[call][1].body);
 
 /** 以生活分類和未公開文章模擬既有選取項目。 */
-function setup({ initial = structuredClone(DEFAULT_HOMEPAGE), draft = null as null | Homepage, canPublish = true } = {}) {
-  render(<HomepageEditor initial={initial} canPublish={canPublish} publicRevision={3}
+function setup({ initial = structuredClone(DEFAULT_HOMEPAGE), draft = null as null | Homepage, canPublish = true, canUpload = false } = {}) {
+  render(<UploadPermissionProvider canUpload={canUpload}>
+    <HomepageEditor initial={initial} canPublish={canPublish} publicRevision={3}
     draft={draft && { content: draft, revision: 5, editorName: "阿明", updatedAt: new Date() }}
-    categories={categories} posts={[{ id: "draft", title: "草稿標題", readable: false }]} />);
+    categories={categories} posts={[{ id: "draft", title: "草稿標題", readable: false }]} />
+  </UploadPermissionProvider>);
   return userEvent.setup();
 }
 
@@ -105,7 +108,7 @@ describe("首頁草稿編輯", () => {
     server(saved(1), saved(2));
     setup();
     const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
-    const view = { scrollY: 240, scrollTo: vi.fn(), location: { reload: vi.fn() } };
+    const view = { scrollY: 240, scrollTo: vi.fn(), location: { href: frame.src, reload: vi.fn() } };
     Object.defineProperty(frame, "contentWindow", { configurable: true, value: view });
     type("一");
     await waitFor(() => expect(view.location.reload).toHaveBeenCalledTimes(1), AUTOSAVE);
@@ -117,10 +120,10 @@ describe("首頁草稿編輯", () => {
   });
 
   it("主視覺與關於的圖片欄位標示 1:1 建議尺寸", () => {
-    setup();
+    setup({ canUpload: true });
     for (const name of ["主視覺", "關於"]) {
       openSection(name);
-      expect(within(screen.getByRole("region", { name })).getByText(/建議尺寸 1040×1040（1:1）/)).toBeVisible();
+      expect(within(screen.getByRole("region", { name })).getByText(/建議尺寸 1080×1080（1:1）/)).toBeVisible();
     }
   });
 
@@ -228,11 +231,15 @@ describe("首頁草稿編輯", () => {
     expect(bodyOf(send, 2).content.sections[0].title).toBe("我的版本二");
   });
 
-  it("載入最新草稿會放棄自己的輸入並重新載入", async () => {
+  it("載入最新草稿須先確認，確認後放棄自己的輸入並重新載入", async () => {
     const send = server(fail(412, "草稿已被其他人修改"));
     const user = setup();
     type("我的版本");
     await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
+    const dialog = screen.getByRole("dialog", { name: "載入最新草稿" });
+    expect(dialog).toHaveTextContent(/遺失.*先複製/);
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    await user.click(within(dialog).getByRole("button", { name: "載入最新草稿" }));
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -245,7 +252,7 @@ describe("首頁草稿編輯", () => {
     const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
     expect(dialog).toHaveTextContent("發布會取代較新的公開內容");
     await user.click(screen.getByRole("button", { name: "仍要發布" }));
-    expect(await screen.findByText("已發布")).toBeVisible();
+    await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
     expect(bodyOf(send, 0)).toEqual({ revision: 5 });
     expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: 12 });
@@ -285,7 +292,7 @@ describe("首頁草稿編輯", () => {
 
       await user.click(publish());
       await user.click(screen.getByRole("button", { name: "確認發布" }));
-      expect(await screen.findByText("已發布")).toBeVisible();
+      await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
       expect(send).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("dialog", { name: "發布會改變頁面是否公開" })).toBeNull();
       // 側欄標記與公開值由伺服器端重新產生
@@ -319,7 +326,7 @@ describe("首頁草稿編輯", () => {
       const send = server(ok({ publicRevision: 4 }));
       const user = setup({ initial, draft });
       await user.click(publish());
-      expect(await screen.findByText("已發布")).toBeVisible();
+      await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
       expect(send).toHaveBeenCalledTimes(1);
     });
   });
@@ -422,7 +429,7 @@ describe("首頁草稿編輯", () => {
     const user = setup();
     const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
     expect(frame).toHaveAttribute("src", "/admin/preview/homepage?layout=EDITORIAL");
-    const view = { scrollY: 240, scrollTo: vi.fn(), location: { reload: vi.fn() } };
+    const view = { scrollY: 240, scrollTo: vi.fn(), location: { href: frame.src, reload: vi.fn() } };
     Object.defineProperty(frame, "contentWindow", { configurable: true, value: view });
     type("新標題");
     expect(view.location.reload).not.toHaveBeenCalled();

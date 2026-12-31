@@ -21,7 +21,7 @@ const CHANNEL_LABELS = new Map(Object.entries({
   "Mobile Push Notifications": "推播通知",
   Unassigned: "未分類",
 }));
-const DEVICE_LABELS = new Map(Object.entries({ mobile: "手機", desktop: "電腦", tablet: "平板", "smart tv": "電視" }));
+const DEVICE_LABELS = new Map(Object.entries({ mobile: "手機", desktop: "電腦", tablet: "平板", "smart tv": "電視", bot: "機器人" }));
 
 export const NO_DATA = "—";
 

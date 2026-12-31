@@ -1,8 +1,15 @@
+import type { DraftPage } from "@/modules/page-drafts/client";
 import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { lockMediaReferencesExclusive } from "@/lib/media-reference-lock";
 import type { MediaReference, MediaReferenceRepository } from "../../application/ports";
+
+const SETTING_IMAGES = [
+  ["authorAvatar", "作者頭像"], ["brandLogo", "品牌標誌"], ["heroImage", "站點 Hero 圖片"], ["aboutPortrait", "關於我人物圖片"],
+] as const;
+
+const DRAFT_PAGE_NAMES: Record<DraftPage, string> = { homepage: "首頁", about: "關於我", collaboration: "合作邀約" };
 
 /** Prisma 交易在可序列化隔離下遇到寫入衝突時回傳的錯誤碼。 */
 const SERIALIZATION_FAILURE = "P2034";
@@ -42,7 +49,7 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings, appearance, pages, drafts] = await Promise.all([
+  const [posts, settings, appearance, pages, drafts, postDrafts] = await Promise.all([
     // 含已刪除：垃圾桶文章復原後仍需要原媒體引用，不可誤刪仍在引用中的媒體
     client.post.findMany({
       where: {
@@ -51,8 +58,8 @@ async function collectReferences(
       select: { id: true, title: true, coverImage: true, ogImage: true, content: true, allowRawHtml: true },
     }),
     client.siteSetting.findMany({
-      where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutContent: { contains: uploadId } }] },
-      select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutContent: true },
+      where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutPortrait: src }, { aboutContent: { contains: uploadId } }] },
+      select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutPortrait: true, aboutContent: true },
     }),
     client.siteAppearance.findUnique({ where: { key: "default" }, select: { homeSections: true } }),
     client.sitePage.findMany({
@@ -60,6 +67,10 @@ async function collectReferences(
       select: { key: true, content: true },
     }),
     client.pageDraft.findMany({ select: { page: true, content: true } }),
+    client.postDraft.findMany({
+      where: { OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
+      select: { postId: true, coverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
+    }),
   ]);
 
   const references: MediaReference[] = [];
@@ -84,13 +95,10 @@ async function collectReferences(
     }
   }
   for (const setting of settings) {
-    for (const field of ["authorAvatar", "brandLogo"] as const) {
+    for (const [field, label] of SETTING_IMAGES) {
       if (setting[field] === src) {
-        references.push({ resourceType: "site-setting", resourceId: setting.key, field, certainty: "exact", label: field === "authorAvatar" ? "作者頭像" : "品牌標誌" });
+        references.push({ resourceType: "site-setting", resourceId: setting.key, field, certainty: "exact", label });
       }
-    }
-    if (setting.heroImage === src) {
-      references.push({ resourceType: "site-setting", resourceId: setting.key, field: "heroImage", certainty: "exact", label: "站點 Hero 圖片" });
     }
     if (setting.aboutContent?.includes(uploadId)) {
       const exact = setting.aboutContent.includes(src);
@@ -114,17 +122,26 @@ async function collectReferences(
     });
   }
   references.push(...homepageReferences(appearance?.homeSections, src));
-  // 草稿發布後就會公開，引用的媒體同樣要保護；草稿最多兩筆，直接檢查整份內容
+  // 草稿發布後就會公開，引用的媒體同樣要保護；每頁最多一筆，直接檢查整份內容
   for (const draft of drafts) {
     const content = JSON.stringify(draft.content);
     if (!content.includes(uploadId)) continue;
     const exact = content.includes(src);
-    const name = draft.page === "homepage" ? "首頁草稿" : "關於我草稿";
+    const name = `${DRAFT_PAGE_NAMES[draft.page as DraftPage]}草稿`;
     references.push({
       resourceType: "page-draft", resourceId: draft.page, field: "draftContent",
       certainty: exact ? "exact" : "manual-review",
       label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
     });
+  }
+  // 以公開中的標題指出文章，變更中的標題尚未公開
+  for (const { postId, coverImage, ogImage, content, post } of postDrafts) {
+    const reference = (field: "coverImage" | "ogImage" | "content", certainty: MediaReference["certainty"], label: string) =>
+      references.push({ resourceType: "post-draft", resourceId: postId, field, certainty, label });
+    if (coverImage === src) reference("coverImage", "exact", `未發布的變更封面：${post.title}`);
+    if (ogImage === src) reference("ogImage", "exact", `未發布的變更分享圖片：${post.title}`);
+    if (content.includes(src)) reference("content", "exact", `未發布的變更內文：${post.title}`);
+    else if (content.includes(uploadId)) reference("content", "manual-review", `未發布的變更內文可能引用：${post.title}（需人工檢查）`);
   }
   return references;
 }

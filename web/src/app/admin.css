@@ -91,6 +91,11 @@ body:has(> .admin-layout) {
   outline-offset: 2px;
 }
 
+/* 頁籤列會裁切超出的部分，焦點框畫在內側 */
+.admin-layout .admin-tabs a:focus-visible {
+  outline-offset: -2px;
+}
+
 .admin-rail :is(a, button):focus-visible {
   outline-color: var(--color-rail-focus);
 }
@@ -109,4 +114,31 @@ body:has(> .admin-layout) {
 /* 中文表頭不逐字折行；寬表格在自己的區域內捲動 */
 .admin-layout th {
   white-space: nowrap;
+}
+
+/*
+ * 右側還有內容時，固定的動作欄左緣有陰影，捲到底消失。
+ * 表格合併框線時儲存格的 box-shadow 不會畫出來，因此用偽元素。
+ * 不需捲動時時間軸無作用，不顯示；不支援捲動時間軸的瀏覽器也不顯示。
+ * 陰影只隨捲動位置改變透明度，因此減少動態效果時（globals.css 停用所有動畫）仍以 !important 保留。
+ */
+@media (min-width: 768px) {
+  .scroll-hint tr > :last-child:not([colspan])::before {
+    content: "";
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: 0.75rem;
+    background: linear-gradient(to left, rgb(41 45 42 / 0.18), transparent);
+    opacity: 0;
+    pointer-events: none;
+    animation: scroll-hint linear both !important;
+    animation-timeline: scroll(nearest inline) !important;
+  }
+}
+
+@keyframes scroll-hint {
+  from,
+  90% {
+    opacity: 1;
+  }
 }

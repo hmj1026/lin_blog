@@ -1,4 +1,3 @@
-import { TaxonomyTabs } from "@/components/admin/taxonomy-tabs";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { TagAdminClient } from "@/components/admin/tag-admin-client";
 import { getSession } from "@/lib/auth";
@@ -17,7 +16,6 @@ export default async function AdminTagsPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader title="標籤管理" />
-      <TaxonomyTabs current="/admin/tags" permissions={session.user.permissions ?? []} />
       <TagAdminClient
         initialTags={tags.map((t) => ({
           id: t.id,

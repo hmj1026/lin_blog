@@ -45,6 +45,7 @@ type Post = {
   industry?: string | null;
   /** 排程時間到了卻沒有發布的原因。 */
   publishBlockedReason?: string | null;
+  hasPendingChanges?: boolean;
 };
 
 const VIEWS = {
@@ -58,7 +59,6 @@ type PostListClientProps = {
   /** 列表只含一種類型；決定標題、入口與篩選項目。 */
   kind?: PostType;
   industries?: Array<{ id: string; name: string }>;
-  canManageIndustries?: boolean;
   canViewAnalytics?: boolean;
   posts: Post[];
   pagination?: { page: number; pageSize: number; total: number; totalPages: number };
@@ -84,6 +84,7 @@ function toQueryParams(filters: AdminPostListParams): Record<string, string> {
     category: filters.categoryId,
     tag: filters.tagId,
     featured: filters.featured === undefined ? undefined : String(filters.featured),
+    pending: filters.pending ? "true" : undefined,
     view: filters.deleted ? "trash" : undefined,
     sort: filters.sort,
     pageSize: String(filters.pageSize),
@@ -99,7 +100,6 @@ export function PostListClient({
   selectionKey = "default",
   kind = "ARTICLE",
   industries = [],
-  canManageIndustries = false,
 }: PostListClientProps) {
   const router = useRouter();
   const view = VIEWS[kind];
@@ -217,10 +217,7 @@ export function PostListClient({
     <div className="space-y-4">
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message} /> : null}
       <AdminPageHeader title={view.title} actions={<>
-          {kind === "ARTICLE" ? <Link href="/admin/cases" className={buttonStyles({ variant: "secondary" })}>實戰案例</Link> : null}
-          {canManageIndustries ? <Link href="/admin/cases/industries" className={buttonStyles({ variant: "secondary" })}>產業管理</Link> : null}
           {canViewAnalytics ? <Link href="/admin/analytics" className={buttonStyles({ variant: "secondary" })}>流量分析</Link> : null}
-          <Link href="/admin/import-export" className={buttonStyles({ variant: "secondary" })}>匯入／匯出</Link>
           <Link href={filters.deleted ? view.path : `${view.path}?view=trash`} className={buttonStyles({ variant: "secondary" })}>
             {filters.deleted ? view.back : "垃圾桶"}
           </Link>
@@ -238,6 +235,7 @@ export function PostListClient({
         <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option><option value={UNCATEGORIZED_CATEGORY}>未分類</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">未發布的變更<select name="pending" defaultValue={filters.pending ? "true" : ""} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="true">僅有變更的{view.noun}</option></select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 admin-input"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
         </div>
         <input type="hidden" name="view" value={filters.deleted ? "trash" : ""} />
@@ -255,12 +253,13 @@ export function PostListClient({
       <p className="text-sm text-base-300">共 {pagination.total} 篇</p>
       <AdminTable stickyActions ariaLabel={kind === "CASE" ? "實戰案例資料表" : "文章列表資料表"}
         className="admin-card [--actions-width:13rem]"
-        tableClassName="w-full table-fixed min-w-[59rem] [&_th]:px-2 [&_th]:py-3">
+        tableClassName="w-full table-fixed min-w-[59rem] md:max-lg:min-w-[54rem] [&_th]:px-2 [&_th]:py-3">
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
             <th className="w-9"><input type="checkbox" aria-label="選取本頁全部文章" checked={allSelected} onChange={toggleAll} /></th>
             <th className="w-[3.75rem] md:w-12">精選</th>
-            <th className="min-w-[16rem]">標題</th>
+            {/* md 到 lg 之間內容區只有 30rem，標題欄縮窄才不會被固定的動作欄蓋住 */}
+            <th className="min-w-[16rem] md:max-lg:w-[11.5rem]">標題</th>
             <th className="w-28">{kind === "CASE" ? "產業 / 標籤" : "分類 / 標籤"}</th>
             <th className="w-[5.25rem]">狀態</th>
             <th className="w-48">時間</th>
@@ -286,9 +285,10 @@ export function PostListClient({
                 </td>
                 <td className="min-w-[16rem] px-2 py-3 font-semibold text-primary">
                   {filters.deleted
-                    ? <span title={post.title} className="line-clamp-2 break-words">{post.title}</span>
-                    : <Link title={post.title} className="line-clamp-2 break-words hover:underline" href={`${view.path}/${post.id}`}>{post.title}</Link>}
+                    ? <span title={post.title} className="line-clamp-2 break-words md:max-lg:line-clamp-none">{post.title}</span>
+                    : <Link title={post.title} className="line-clamp-2 break-words hover:underline md:max-lg:line-clamp-none" href={`${view.path}/${post.id}`}>{post.title}</Link>}
                   <div className="flex flex-wrap gap-2">
+                    {post.hasPendingChanges ? <StatusBadge tone="warning">有未發布的變更</StatusBadge> : null}
                     {post.allowRawHtml ? <StatusBadge>Raw HTML</StatusBadge> : null}
                   </div>
                   {post.publishBlockedReason && !filters.deleted
@@ -304,7 +304,9 @@ export function PostListClient({
                 <td className="px-2 py-3"><StatusBadge tone={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "neutral"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</StatusBadge></td>
                 <td className="whitespace-nowrap px-2 py-3 text-xs text-base-300">
                   <div>發布 <span>{post.publishedAt ? formatTaipeiDateTime(new Date(post.publishedAt)) : "未發布"}</span></div>
-                  <div>更新 <span>{formatTaipeiDateTime(new Date(post.updatedAt))}</span></div>
+                  {filters.deleted && post.deletedAt
+                    ? <div>刪除 <span>{formatTaipeiDateTime(new Date(post.deletedAt))}</span></div>
+                    : <div>更新 <span>{formatTaipeiDateTime(new Date(post.updatedAt))}</span></div>}
                 </td>
                 <td className="px-2 py-3"><div className="flex items-center gap-2">{filters.deleted ? <Button variant="secondary" size="sm" onClick={() => patchPost(post, { restore: true }, `已復原「${post.title}」。`)}>復原</Button> : <><Button variant="outline" size="sm" onClick={() => window.open(`/api/preview?slug=${encodeURIComponent(post.slug)}`, "_blank", "noopener,noreferrer")}>預覽</Button><Link href={`${view.path}/${post.id}`} className={buttonStyles({ variant: "secondary", size: "sm" })}>編輯</Link><Button variant="danger" size="sm" onClick={() => setPendingSingleDelete(post)}>刪除</Button></>}</div></td>
               </tr>

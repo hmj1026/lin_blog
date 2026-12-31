@@ -51,7 +51,7 @@ describe("D1 失敗訊息以紅色 alert 呈現", () => {
     fetchMock.mockResolvedValue(Response.json({ success: false, message: "版本壞了" }, { status: 500 }));
     form({ mode: "edit", postId: "p1" });
 
-    await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+    await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
 
     expect(await screen.findByText("版本壞了")).toHaveAttribute("role", "alert");
   });
@@ -107,7 +107,7 @@ const chooseFile = async (container: HTMLElement) => {
 };
 
 describe("D3、D7 封面裁切視窗", () => {
-  const uploader = (onError = vi.fn()) => allowed(<CoverUploader coverImage="" onCoverChange={vi.fn()} onError={onError} />);
+  const uploader = (onError = vi.fn()) => allowed(<CoverUploader purpose="cover" coverImage="" onCoverChange={vi.fn()} onError={onError} />);
 
   it.each(["取消", "Esc"])("以 %s 關閉後焦點回上傳封面", async (how) => {
     const { container } = uploader();
@@ -147,17 +147,23 @@ describe("D3、D7 封面裁切視窗", () => {
 
 describe("正方形封面", () => {
   it("顯示建議尺寸，裁切預設 1:1", async () => {
-    const { container } = allowed(<CoverUploader square coverImage="" onCoverChange={vi.fn()} onError={vi.fn()} />);
-    expect(screen.getByText(/建議尺寸 1040×1040（1:1）/)).toBeVisible();
+    const { container } = allowed(<CoverUploader purpose="cover" coverImage="" onCoverChange={vi.fn()} onError={vi.fn()} />);
+    expect(screen.getByText(/建議尺寸 1080×1080（1:1）/)).toBeVisible();
 
     await chooseFile(container);
 
     expect(screen.getByRole("button", { name: "正方形（1:1）" })).toHaveClass("border-primary");
   });
 
-  it("其他圖片不顯示正方形建議，裁切預設維持橫式", async () => {
-    const { container } = allowed(<CoverUploader coverImage="" onCoverChange={vi.fn()} onError={vi.fn()} />);
-    expect(screen.queryByText(/建議尺寸 1040×1040/)).toBeNull();
+  it.each(["homepage", "authorAvatar", "brandLogo"] as const)("%s 開啟裁切時預選正方形", async (purpose) => {
+    const { container } = allowed(<CoverUploader purpose={purpose} coverImage="" onCoverChange={vi.fn()} onError={vi.fn()} />);
+    await chooseFile(container);
+    expect(screen.getByRole("button", { name: "正方形（1:1）" })).toHaveClass("border-primary");
+  });
+
+  it("經典版主視覺建議 1200×630，裁切預設維持橫式", async () => {
+    const { container } = allowed(<CoverUploader purpose="hero" coverImage="" onCoverChange={vi.fn()} onError={vi.fn()} />);
+    expect(screen.getByText(/建議尺寸 1200×630/)).toBeVisible();
 
     await chooseFile(container);
 
@@ -167,7 +173,7 @@ describe("正方形封面", () => {
 
 describe("D7 沒有 uploads:write", () => {
   it("封面只保留移除，不顯示上傳與裁切", () => {
-    const { container } = render(<CoverUploader coverImage="/api/files/a" onCoverChange={vi.fn()} onError={vi.fn()} />);
+    const { container } = render(<CoverUploader purpose="cover" coverImage="/api/files/a" onCoverChange={vi.fn()} onError={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: "上傳封面" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "重新裁切" })).not.toBeInTheDocument();

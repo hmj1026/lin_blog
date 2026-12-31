@@ -34,17 +34,49 @@
 | POST | `/api/posts` | 新增文章 | `posts:write` |
 | POST | `/api/posts/slug-suggestion` | 以 JSON `{ "title": "標題" }`（必填、不可空白）建議可用代稱，回傳 `data.slug`。無法產生時為空字串，儲存前不保留代稱 | `posts:write` |
 | GET | `/api/posts/[id]` | 取得單篇文章（已公開為 Public；未發布或未到發布時間需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
-| PUT | `/api/posts/[id]` | 更新文章（含版本快照） | `posts:write` |
-| PATCH | `/api/posts/[id]` | 局部更新文章（目前僅支援切換 `featured`） | `posts:write` |
+| PUT | `/api/posts/[id]` | 直接更新草稿或排程中的文章（含版本快照），回傳 `{id,updatedAt,publishedAt,isPublic}`。公開中的文章一律回 409，見「[未發布的變更](#未發布的變更)」 | `posts:write` |
+| PATCH | `/api/posts/[id]` | 局部更新文章（切換 `featured`，或以 `{restore:true}` 從垃圾桶復原）。立即生效，不改變 `updatedAt` 與未發布的變更 | `posts:write` |
 | DELETE | `/api/posts/[id]` | 刪除文章 | `posts:write` |
-| POST | `/api/posts/batch` | 批次操作 | `posts:write` |
+| POST | `/api/posts/batch` | 批次操作；body `{action,postIds}`，`action` 為 `publish`、`draft` 或 `delete`，最多 100 篇 | `posts:write` |
+| POST | `/api/posts/[id]/withdraw` | 單篇改回草稿，不需 body；未發布的變更併入文章，並寫入這一篇的活動紀錄。已不是公開狀態時視為成功；無法併入時維持公開並回報原因 | `posts:write` |
 | GET | `/api/posts/export` | 匯出文章（JSON/Markdown） | `posts:write` |
 | POST | `/api/posts/import` | 匯入文章；覆寫既有文章前先保留版本。需同源 | `posts:write` |
 | GET | `/api/posts/[id]/versions` | 取得版本歷史 | `posts:write` |
 | GET | `/api/posts/[id]/versions/[vId]` | 取得特定版本；`snapshot` 為封面、封面替代文字、閱讀時間、精選、SEO、分類與標籤；更早的版本沒有 `coverImageAlt` 或整個為 `null` | `posts:write` |
-| POST | `/api/posts/[id]/versions/[vId]` | 還原版本，網址與發布狀態不變；回傳因已刪除而略過的 `skippedCategories`、`skippedTags` 名稱 | `posts:write` |
+| POST | `/api/posts/[id]/versions/[vId]` | 還原版本，網址與發布狀態不變；回傳因已刪除而略過的 `skippedCategories`、`skippedTags` 名稱與 `warnings`。公開中的文章只放進未發布的變更，見下方說明 | `posts:write` |
 
 文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
+
+`publishedAt` 為 `null` 或沒有時間的內容成為 `PUBLISHED` 時，寫入當下時間（取到秒）；新增、更新、發布變更、批次 `publish` 與匯入相同。`DRAFT` 與 `SCHEDULED` 不填，已有時間的不變。更新時省略此欄位保留原值，`null` 才是清空；覆寫匯入沒有時間的檔案（含 `null`）也保留原值。兩者的狀態為 `SCHEDULED` 時，只保留未來的原值，過去的改存 `null`，避免下次排程檢查就公開。
+
+### 未發布的變更
+
+公開中的文章與案例，修改先存成未發布的變更，每篇最多一份；發布前不影響公開頁、公開 API、搜尋、RSS 與 sitemap。草稿與排程中的文章不使用這些端點。修改型方法需同源；回應一律 `Cache-Control: private, no-store`，且不回傳變更的內容。
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/posts/[id]/draft` | 變更的 `{revision,editorName,updatedAt}`；沒有變更時為 `null` | `posts:write` |
+| PUT | `/api/posts/[id]/draft` | 儲存變更；body `{content,revision,publicRevision?}`，`revision` 為目前看到的修訂號（沒有變更時 0），`publicRevision` 為編輯時的公開版本號（文章 `updatedAt` 的毫秒數），沒有變更時必填 | `posts:write` |
+| DELETE | `/api/posts/[id]/draft` | 捨棄變更（無法復原）；body `{revision}` | `posts:write` |
+| POST | `/api/posts/[id]/draft/publish` | 驗證並發布；body `{revision,confirm?}`，回傳 `{publicRevision,publishedAt,skippedCategories,skippedTags}`，`publishedAt` 是實際寫入的時間。成功時保存發布前的版本、保留舊網址轉址、刪除變更、清除公開快取並寫入活動紀錄 | `posts:write` |
+
+- `content` 的欄位與更新文章相同，省略的欄位沿用變更中的內容，還沒有變更時沿用公開內容。可以尚未填完，發布時才檢查；`status`、`featured` 與作者會忽略。發布時間在未來時回 400，排程只用於首次發布。
+- 400：格式不符、缺少 `publicRevision`，或發布時不符發布條件。
+- 404：文章不存在或在垃圾桶；沒有變更時捨棄或發布（`revision` 為 0）。
+- 409：代稱已被使用、引用的圖片已刪除，或文章目前未公開（`code: "POST_NOT_PUBLIC"`）。須先改正或重新載入，直接重送不會成功。
+- 412：變更已被其他人修改、發布或捨棄；同時發布時後者也回 412。重新讀取修訂號後再決定要保留哪一份。
+- 428：變更依據的公開內容已經過時（例如匯入覆寫、撤銷合併）。回應標頭 `X-Public-Revision` 是目前的公開版本號，確認後以 `confirm: <版本號>` 重送；期間公開內容又改變會再回 428。
+- 429：`PUT` 有獨立的每 5 分鐘 300 次額度。
+- 分類或標籤已合併時，讀取與發布改用合併後的項目，不改寫變更；已刪除的在發布時略過並回報名稱。變更中改選的產業已刪除時不能發布。
+
+其他端點遇到公開中或有變更的文章：
+
+- `PUT /api/posts/[id]`：公開中（含排程時間已到）一律回 409、`code: "POST_PUBLIC"`，回應標頭 `X-Published-At` 是目前的發布時間（沒有時省略）；`updatedAt` 不符回 409、`code: "VERSION_CONFLICT"`。
+- 還原版本：未公開的文章直接還原，並先保存還原前的內容。公開中的文章須帶 `{draftRevision}`（看到的修訂號，沒有變更時 0，不符回 412），內容取代未發布的變更，公開內容不變；版本沒有保存的欄位沿用公開內容。
+- 批次 `draft`：有變更時先保存公開內容的版本，再把變更併入文章並下架。標題、摘要或內容空白，代稱不合法或已被使用，或引用的圖片已刪除時，該篇回 `{ok:false,error:"blocked",reason}`，公開內容與變更都不變。已是草稿或不存在回 `not-applicable`，系統錯誤回 `failed`；各篇互不影響。
+- 批次 `delete` 與從垃圾桶復原：變更保留。
+- 匯入覆寫：直接更新公開內容並保留變更，之後發布該變更會回 428。會讓有變更的文章下架時略過該篇，並在 `errors` 說明須先發布或捨棄。
+- 匯出只含公開內容，不含未發布的變更。
 
 ### 實戰案例欄位
 
@@ -67,7 +99,7 @@
 - 匯入的代稱屬於某篇改名過的案例時，新建的內容以「目前全部不公開」處理，原案例不受影響。
 - 目前指標有無法讀取的項目時，版本還原與覆寫匯入不寫入 `metrics`，並回提醒。
 - 匯出、版本詳情與有 `posts:write` 權限的單篇讀取回應 `Cache-Control: private, no-store`。
-- 已發布且沒有產業的案例儲存時須選產業；產業問題的 400 回應帶 `code: "CASE_INDUSTRY_REQUIRED"`。只有原本就是已發布案例可沿用已刪除的產業。
+- 已發布且沒有產業的案例，發布變更時須選產業；產業問題的 400 回應帶 `code: "CASE_INDUSTRY_REQUIRED"`。只有原本就是已發布案例可沿用已刪除的產業。
 - 更新產業時省略 `enabled` 不改變啟用狀態。
 
 ### 案例產業 Industries
@@ -165,12 +197,12 @@
 |------|------|------|
 | GET | `/api/revisions/[resource]/[resourceId]` | 列出變更紀錄的時間、操作者與類型（`UPDATE`、`RESTORE`、`MERGE`），不含內容 |
 | GET | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 列出還原後會改變的欄位，以及該筆紀錄與目前的內容 |
-| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage` 與 `about` 只放進草稿：body `{draftRevision,replaceDraft?}`，`draftRevision` 是看到的草稿修訂號（沒有草稿時 0），不符回 412；已有草稿且未帶 `replaceDraft: true` 回 428 |
+| POST | `/api/revisions/[resource]/[resourceId]/[revisionId]` | 還原成該筆紀錄，還原前的內容另存一筆。需同源。`homepage`、`about` 與 `collaboration` 只放進草稿：body `{draftRevision,replaceDraft?}`，`draftRevision` 是看到的草稿修訂號（沒有草稿時 0），不符回 412；已有草稿且未帶 `replaceDraft: true` 回 428 |
 
 | `resource` | `resourceId` | 權限 |
 |------|------|------|
-| `homepage`、`about` | `default` | `settings:manage` 或 `pages:draft` |
-| `site-settings`、`collaboration` | `default` | `settings:manage` |
+| `homepage`、`about`、`collaboration` | `default` | `settings:manage` 或 `pages:draft` |
+| `site-settings` | `default` | `settings:manage` |
 | `category` | 分類 ID | `categories:manage` |
 | `tag` | 標籤 ID | `tags:manage` |
 | `industry` | 產業 ID | `settings:manage` |
@@ -180,7 +212,7 @@
 - 兩個 GET 的回應一律 `Cache-Control: private, no-store`。沒有 `posts:write` 的人，比較結果中不可公開文章的標題以「未公開的文章」取代。
 - 每個項目保留最近 50 筆。密碼與寄信設定不會保存，還原也不會改變它們。
 - 還原會重新執行欄位驗證、媒體引用檢查與最後一位管理員保護。
-- 稽核紀錄 `revision.restored` 記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
+- 稽核紀錄 `revision.restored`（使用者與角色為 `user.reverted`、`role.reverted`）記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
 - 還原會改變訂閱區塊的開關、標題、說明或確認信提示時，另需 `subscribers:configure`。
 - 項目已刪除、紀錄不存在或 `resource` 不支援時回 404；`MERGE` 紀錄須以 `undoMerge` 撤銷。
 
@@ -188,7 +220,7 @@
 
 ## 頁面草稿 Page Drafts
 
-`page` 為 `homepage` 或 `about`。回應一律 `Cache-Control: private, no-store`，且不回傳草稿內容。修改型方法需同源。
+`page` 為 `homepage`、`about` 或 `collaboration`，其他值回 404。回應一律 `Cache-Control: private, no-store`，且不回傳草稿內容。修改型方法需同源。
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
@@ -200,10 +232,12 @@
 - 412：草稿已被其他人修改、發布或捨棄；同時發布時後者也回 412。
 - 404：沒有草稿時捨棄或發布（`revision` 為 0）。
 - 428：草稿依據的公開版本已經過時。回應標頭 `X-Public-Revision` 是目前的公開版本號，確認後以 `confirm: <版本號>` 重送；期間公開內容又改變會再回 428。
-- 409：引用的媒體已被刪除。
-- 400：內容未通過發布驗證，或「關於我」草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
-- 429：`PUT` 兩個草稿端點各有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
+- 409：引用的媒體已被刪除（`code` 為 `MEDIA_DELETED`）。
+- 400：內容未通過發布驗證（例如「關於我」有人物圖片但沒有替代文字），或「關於我」、合作邀約的草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
+- 429：`PUT` 各草稿端點有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
+- 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
+- 合作邀約只能經由草稿發布，沒有直接讀寫公開內容的端點。
 - 首頁的 `content` 另有選填的 `showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter`，發布時寫入站點設定的同名欄位；未帶時保留目前公開的值。
 - 首頁的精選案例區塊（`key: "cases"`）以 `caseId` 指定一筆案例，空字串代表未指定；改選時只接受已公開且標題不含「【範例】」的案例，否則回 400。
 
@@ -213,12 +247,12 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription` | Public |
+| GET | `/api/site-settings` | 取得網站設定；不含 `aboutTitle`、`aboutContent`、`aboutSeoTitle`、`aboutSeoDescription`、`aboutExcerpt`、`aboutPortrait`、`aboutPortraitAlt` | Public |
 | PUT | `/api/site-settings` | 更新網站設定 | `settings:manage` |
 
 `PUT` 只更新 body 帶入的欄位。後台各表單各自只送出有變更的欄位：站點設定與經典版專用文案。`showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter` 只能讀取，帶入時回 400；它們隨首頁草稿發布。欄位名稱與公開回應不因編輯位置搬移而改變；`communityTitle`、`communityDesc` 與統計欄位仍可由 API 讀寫，但前台沒有使用，後台不提供編輯。經典版文案的空字串與未設定相同，前台顯示預設內容。
 
-`PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?}`。後三欄未帶時保留目前值；SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400，空字串視為未填。
+`PUT /api/site-settings/about` 的 body 為 `{aboutTitle,aboutContent,aboutAllowRawHtml,aboutShowRawHtmlToc,aboutSeoTitle?,aboutSeoDescription?,aboutHideTitle?,aboutExcerpt?,aboutPortrait?,aboutPortraitAlt?}`。選填欄位未帶時保留目前值，空字串視為未填。SEO 標題上限 100 字、說明 300 字，含控制字元（含換行）回 400。摘要上限 300 字，可換行。人物圖片只接受站內圖片，須與替代文字（上限 120 字）一起帶入；有圖片但替代文字空白時可存草稿，發布或直接儲存回 400。
 
 `showCases`（預設 `true`）控制實戰案例頁。關閉後 `/cases` 與案例內頁回應 404，`/portfolio` 不轉址，搜尋與網站地圖不含案例；開啟時 `/portfolio` 以不可快取的 301 轉到 `/cases` 並保留查詢參數。
 
@@ -237,7 +271,7 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/admin/audit/export` | JSON body `{from?,to?,actor?,resource?}`，條件與活動紀錄頁相同（日期為台北時間 `YYYY-MM-DD`，文字各 100 字內，空字串視為未指定）。串流 CSV：時間、Actor、Action、Resource 類型、Resource ID、安全摘要；只含 365 天內、匯出當下以前的紀錄。先寫入 `audit.exported`（日期條件、筆數，以及 `filterActor`、`filterResource` 是否使用的布林值；不記 Actor 與 Resource 的文字），失敗時回 500 且不輸出；不認得的欄位或值回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `audit:view` 與 `exports:download` |
+| POST | `/api/admin/audit/export` | JSON body `{from?,to?,actor?,resource?,type?,level?}`，條件與活動紀錄頁相同（日期為台北時間 `YYYY-MM-DD`，`actor` 與 `resource` 各 100 字內；`type` 為內容類型代號，完全相符；`level` 為 `high`、`medium` 或 `low`；空字串視為未指定）。串流 CSV：時間、Actor、Action、Resource 類型、Resource ID、安全摘要、風險等級、操作者姓名、描述；只含 365 天內、匯出當下以前的紀錄。先寫入 `audit.exported`（日期、`type`、`level` 條件、筆數，以及 `filterActor`、`filterResource` 是否使用的布林值；不記 Actor 與 Resource 的文字），失敗時回 500 且不輸出；不認得的欄位或值回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `audit:view` 與 `exports:download` |
 
 回應一律 `private, no-store`。沒有修改或刪除活動紀錄的端點。
 
@@ -292,12 +326,12 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | POST | `/api/contact` | body `{submissionId,name,email,typeId,message,consent,captchaToken}`；`submissionId` 由瀏覽器產生（16–64 字元英數與連字號），重送回成功且不新增。上限：稱呼 100、Email 254、內容 5000 字 | Public（限流 + CAPTCHA） |
-| GET | `/api/admin/inquiries` | query `status`、`type`、`deleted=1`、`page`；每頁 20 筆，只回傳遮蔽後的 Email，不含內容與備註 | `inquiries:manage` |
+| GET | `/api/admin/inquiries` | query `status`（舊值 `CLOSED` 視為 `ARCHIVED`）、`type`、`deleted=1`、`page`；每頁 20 筆，只回傳遮蔽後的 Email，不含內容與備註 | `inquiries:manage` |
 | GET | `/api/admin/inquiries/[id]` | 詳情，含完整 Email、內容與內部備註 | `inquiries:manage` |
-| PATCH | `/api/admin/inquiries/[id]` | `{status?,note?,updatedAt}`（只送有變動的欄位；狀態 `UNREAD`、`READ`、`REPLIED`、`CLOSED`、`ARCHIVED`）、`{markRead:true,updatedAt}`（限目前未讀），或 `{restore:true}`。`updatedAt` 取自詳情，版本不符回 409 | `inquiries:manage` |
+| PATCH | `/api/admin/inquiries/[id]` | `{status?,note?,updatedAt}`（只送有變動的欄位；狀態 `UNREAD`、`READ`、`REPLIED`、`DECLINED`、`ARCHIVED`）、`{markRead:true,updatedAt}`（限目前未讀，改為處理中），或 `{restore:true}`。`updatedAt` 取自詳情，版本不符回 409 | `inquiries:manage` |
 | DELETE | `/api/admin/inquiries/[id]` | 軟刪除；封存的資料回 409 | `inquiries:manage` |
 | POST | `/api/admin/inquiries/[id]/notify` | 重寄管理通知；通知未啟用回 400，60 秒內重複寄送回 429 | `inquiries:manage` |
-| GET | `/api/admin/inquiries/export` | query `status`、`type`；串流 CSV（台北時間）。先寫入稽核紀錄，失敗時回 500 且不輸出；`type` 格式不符回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `inquiries:manage` 與 `exports:download` |
+| GET | `/api/admin/inquiries/export` | query `status`（舊值 `CLOSED` 視為 `ARCHIVED`）、`type`；串流 CSV（台北時間）。先寫入稽核紀錄，失敗時回 500 且不輸出；`type` 格式不符回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `inquiries:manage` 與 `exports:download` |
 | PUT | `/api/admin/inquiries/settings` | partial：`showContact`、`contactTitle`、`contactDesc`、`showContactForm`、`contactSuccessMessage`、`inquiryNotifyEnabled`、`inquiryNotifyEmail` | `settings:manage` |
 | GET/POST/PUT | `/api/admin/inquiry-types` | 清單（含已刪除）、新增 `{name,slug,hint,enabled}`、以 `{ids}` 重新排序 | `settings:manage` |
 | PUT/DELETE/PATCH | `/api/admin/inquiry-types/[id]` | 更新、軟刪除、`{restore:true}` 還原；網址參數重複回 409 | `settings:manage` |
@@ -328,13 +362,15 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | 403 | 無權限 |
 | 404 | 資源不存在 |
 | 409 | 資源、準備條件或安全重試狀態已改變 |
+| 412 | 草稿或未發布的變更已被其他人修改、發布或捨棄 |
+| 428 | 公開內容已更新或會取代現有草稿，須確認後重送 |
 | 429 | 請求過多（Rate Limit） |
 | 500 | 伺服器錯誤 |
 
 限流以來源與路由樣式計算，每 5 分鐘：
 
 - 一般 API：100 次。
-- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`：各自獨立的 300 次。
+- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/page-drafts/collaboration`、`PUT /api/posts/[id]/draft`：各自獨立的 300 次；最後一項所有文章合計。
 - `GET`、`HEAD /api/files/[id]`：所有檔案合計 1000 次，與上列分開計算。
 
 ### Newsletter 管理者測試

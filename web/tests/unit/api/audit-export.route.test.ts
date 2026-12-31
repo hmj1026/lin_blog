@@ -5,10 +5,12 @@ import { requirePermission } from "@/lib/api-utils";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { Request } from "./helpers/same-origin-request";
 
-const repo = vi.hoisted(() => ({ count: vi.fn(), listAfter: vi.fn() }));
+const repo = vi.hoisted(() => ({ count: vi.fn(), listAfter: vi.fn(), listActors: vi.fn() }));
 vi.mock("@/modules/audit", async () => {
   const { createAuditUseCases } = await import("@/modules/audit/application/use-cases");
-  return { auditUseCases: createAuditUseCases({ repo: repo as never }) };
+  const actions = await import("@/modules/audit/domain/audit-actions");
+  const resources = await import("@/modules/audit/domain/audit-resources");
+  return { ...actions, ...resources, auditUseCases: createAuditUseCases({ repo: repo as never }) };
 });
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/api-utils", async (original) => ({
@@ -36,6 +38,7 @@ describe("POST /api/admin/audit/export", () => {
     vi.mocked(requirePermission).mockResolvedValue(null);
     vi.mocked(recordAuditEventSafely).mockResolvedValue(true);
     repo.count.mockResolvedValue(1);
+    repo.listActors.mockResolvedValue([{ id: "actor-1", name: "=小星", deleted: false }]);
     repo.listAfter.mockResolvedValueOnce([event("e1")]).mockResolvedValue([]);
   });
 
@@ -62,15 +65,15 @@ describe("POST /api/admin/audit/export", () => {
     expect(repo.count).not.toHaveBeenCalled();
   });
 
-  it("只匯出畫面上顯示的欄位，時間用台北時間且不可快取", async () => {
+  it("原有欄位的名稱與順序不變，新欄位加在後面；時間用台北時間且不可快取", async () => {
     const response = await exportWith();
 
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("content-disposition")).toContain("audit-");
     expect(await response.text()).toBe(
-      '"時間","Actor","Action","Resource 類型","Resource ID","安全摘要"\r\n'
-      + '"2026-12-25 00:30:00","actor-1","user.updated","user","u1","{""toRoleId"":""admin""}"\r\n',
+      '"時間","Actor","Action","Resource 類型","Resource ID","安全摘要","風險等級","操作者姓名","描述"\r\n'
+      + '"2026-12-25 00:30:00","actor-1","user.updated","user","u1","{""toRoleId"":""admin""}","高","\'=小星","修改使用者"\r\n',
     );
   });
 
@@ -111,6 +114,15 @@ describe("POST /api/admin/audit/export", () => {
       .toEqual({ affectedCount: 1, filterActor: false, filterResource: false });
   });
 
+  it("依風險等級與內容類型匯出，並記下條件", async () => {
+    // 逐列輸出，讀完回應才會查詢
+    await (await exportWith({ level: "high", type: "user" })).text();
+
+    expect(repo.count).toHaveBeenCalledWith(expect.objectContaining({ level: "high", type: "user" }));
+    expect(repo.listAfter).toHaveBeenCalledWith(expect.objectContaining({ level: "high", type: "user" }), undefined, 500);
+    expect(vi.mocked(recordAuditEventSafely).mock.calls[0][0].summary).toMatchObject({ filterLevel: "high", filterType: "user" });
+  });
+
   it("稽核寫入失敗時不輸出任何資料", async () => {
     vi.mocked(recordAuditEventSafely).mockResolvedValue(false);
 
@@ -122,7 +134,7 @@ describe("POST /api/admin/audit/export", () => {
 
   it.each([
     [{ from: "2026/12/01" }], [{ from: "2026-02-31" }], [{ to: "昨天" }], [{ actor: "a".repeat(101) }],
-    [{ resource: 5 }], [{ action: "user.updated" }],
+    [{ resource: 5 }], [{ action: "user.updated" }], [{ level: "最高" }], [{ type: "constructor" }],
   ])("不認得的篩選值 %j 回 400，不擴大匯出範圍", async (body) => {
     const response = await exportWith(body);
 

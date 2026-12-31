@@ -8,8 +8,15 @@ describe("posts use cases", () => {
     vi.clearAllMocks();
   });
 
-  it("已發布文章不可還原成清理後空白的版本", async () => {
-    posts.getById.mockResolvedValue({ slug: "post", status: "PUBLISHED", type: "ARTICLE" });
+  it("公開中的文章不直接還原，交由未發布的變更處理", async () => {
+    posts.getById.mockResolvedValue({ slug: "post", status: "PUBLISHED", type: "ARTICLE", publishedAt: null, deletedAt: null });
+    versions.getById.mockResolvedValue({ title: "舊版", excerpt: "摘要", content: "內文", allowRawHtml: false });
+    expect(await useCases.restorePostVersion("1", "2")).toEqual({ ok: false, error: "public" });
+    expect(posts.updateWithVersion).not.toHaveBeenCalled();
+  });
+
+  it("排程中的文章不可還原成清理後空白的版本", async () => {
+    posts.getById.mockResolvedValue({ slug: "post", status: "SCHEDULED", type: "ARTICLE" });
     versions.getById.mockResolvedValue({ title: "舊版", excerpt: "摘要", content: "<script>文字</script>", allowRawHtml: true });
     await expect(useCases.restorePostVersion("1", "2")).rejects.toMatchObject({ code: "PUBLISH_CONTENT" });
   });
@@ -68,7 +75,6 @@ describe("posts use cases", () => {
   it.each([
     ["DRAFT", "DRAFT", false],
     ["DRAFT", "PUBLISHED", true],
-    ["PUBLISHED", "DRAFT", true],
   ] as const)("updatePostWithVersion() 由 %s 改為 %s 時回報 affectsPublic=%s", async (before, after, expected) => {
     posts.getById.mockResolvedValue({
       id: "1", slug: "s", title: "old", excerpt: "e", content: "<p>old</p>",
@@ -83,6 +89,15 @@ describe("posts use cases", () => {
     );
 
     expect(result).toMatchObject({ ok: true, affectsPublic: expected });
+  });
+
+  it("updatePostWithVersion() 拒絕公開中的文章，不寫入", async () => {
+    posts.getById.mockResolvedValue({ id: "1", status: "PUBLISHED", publishedAt: null, updatedAt: new Date() });
+    posts.updateWithVersion.mockClear();
+
+    expect(await useCases.updatePostWithVersion("1", { slug: "s", title: "new", excerpt: "e", content: "c", status: "DRAFT" }, null))
+      .toEqual({ ok: false, reason: "public", publishedAt: null });
+    expect(posts.updateWithVersion).not.toHaveBeenCalled();
   });
 
   it("updatePostWithVersion() passes the loaded expectedUpdatedAt as the optimistic-lock token", async () => {

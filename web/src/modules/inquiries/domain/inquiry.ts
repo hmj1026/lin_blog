@@ -11,10 +11,10 @@ export const DEFAULT_SUCCESS_MESSAGE = "已收到你的訊息，我們會以 Ema
 export const INQUIRY_LIMITS = { name: 100, email: 254, message: 5000, note: 5000, successMessage: 500 } as const;
 export const TYPE_LIMITS = { name: 50, slug: 50, hint: 200 } as const;
 
-export const INQUIRY_STATUSES = ["UNREAD", "READ", "REPLIED", "CLOSED", "ARCHIVED"] as const;
+export const INQUIRY_STATUSES = ["UNREAD", "READ", "REPLIED", "DECLINED", "ARCHIVED"] as const;
 export type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
 export const INQUIRY_STATUS_LABELS: Record<InquiryStatus, string> = {
-  UNREAD: "未讀", READ: "已讀", REPLIED: "已回覆", CLOSED: "已結案", ARCHIVED: "封存",
+  UNREAD: "未讀", READ: "處理中", REPLIED: "已回覆", DECLINED: "不合作", ARCHIVED: "封存",
 };
 
 export type NotifyStatus = "DISABLED" | "SENT" | "FAILED";
@@ -29,7 +29,7 @@ export function inquiryExpiresAt(receivedAt: Date): Date {
   return new Date(receivedAt.getTime() + INQUIRY_RETENTION_DAYS * DAY_MS);
 }
 
-/** 14 天內到期且仍為未讀或已讀。 */
+/** 14 天內到期且仍為未讀或處理中。 */
 export function isExpiringSoon({ status, expiresAt }: { status: InquiryStatus; expiresAt: Date }, now: Date): boolean {
   if (status !== "UNREAD" && status !== "READ") return false;
   return expiresAt.getTime() - now.getTime() <= EXPIRY_WARNING_DAYS * DAY_MS;

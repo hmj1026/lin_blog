@@ -143,7 +143,7 @@ async function uploadCover(page: Page, file: TestImage, name: string, adjust?: (
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "上傳封面" }).click();
   await (await chooser).setFiles({ name, mimeType: "image/png", buffer: file.buffer });
-  if (Math.min(file.width, file.height) < 1040) {
+  if (Math.min(file.width, file.height) < 1080) {
     const continueCrop = page.getByRole("button", { name: "繼續裁切" });
     await expect(continueCrop).toBeVisible();
     await continueCrop.click();
@@ -268,7 +268,7 @@ test.describe("封面裁切比例與尺寸", () => {
       const image = await quadrantImage(fixture.width, fixture.height);
       const saved = await uploadCover(page, image, `cover-${fixture.label}.png`, async () => {
         const initialSize = await readOutputSize(page);
-        expect(initialSize).toEqual([Math.min(1040, fixture.width, fixture.height), Math.min(1040, fixture.width, fixture.height)]);
+        expect(initialSize).toEqual([Math.min(1080, fixture.width, fixture.height), Math.min(1080, fixture.width, fixture.height)]);
         await resizeFreeCrop(page);
       });
       await expectSavedPixels(saved);
@@ -293,10 +293,10 @@ test.describe("封面裁切比例與尺寸", () => {
     await expectSavedPixels(saved);
   });
 
-  test("大圖預設輸出 1040×1040", async ({ page }) => {
+  test("大圖預設輸出 1080×1080", async ({ page }) => {
     const image = await quadrantImage(1200, 1200);
     const saved = await uploadCover(page, image, "cover-large-square.png", async () => {
-      expect(await readOutputSize(page)).toEqual([1040, 1040]);
+      expect(await readOutputSize(page)).toEqual([1080, 1080]);
     });
     await expectSavedPixels(saved);
   });

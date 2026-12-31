@@ -92,31 +92,8 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
     }) => {
       await gotoSettled(page, "/admin/posts/new");
       await waitForHydrated(page.locator("#post-title"));
-      // 依序 Tab 並收集可聚焦元素的 accessible name / role，確認關鍵控制項皆可達
-      const reachableTestIds = new Set<string>();
-      const reachableLabels = new Set<string>();
-
-      for (let i = 0; i < 80; i += 1) {
-        await page.keyboard.press("Tab");
-        const info = await page.evaluate(() => {
-          const active = document.activeElement as HTMLElement | null;
-          if (!active) return null;
-          return {
-            sharing: active.matches("summary") && active.textContent?.includes("搜尋與分享"),
-            testId: active.getAttribute("data-testid"),
-            id: active.id,
-            ariaLabel: active.getAttribute("aria-label"),
-            name: (active as HTMLInputElement).name,
-          };
-        });
-        if (info?.sharing) await page.keyboard.press("Enter");
-        if (info?.testId) reachableTestIds.add(info.testId);
-        if (info?.id) reachableLabels.add(info.id);
-        if (info?.ariaLabel) reachableLabels.add(info.ariaLabel);
-      }
-
-      // 主要欄位的 id（見 post-form/authoring-panel.tsx、settings-panel.tsx）
-      const expectedFieldIds = [
+      // 主要欄位的 id 或 aria-label（見 post-form/authoring-panel.tsx、settings-panel.tsx）
+      const missing = new Set([
         "post-title",
         "post-slug",
         "post-excerpt",
@@ -125,13 +102,36 @@ test.describe("文章編輯頁資訊架構（sticky action bar / 響應式版面
         "seo-title",
         "seo-description",
         "從媒體庫選擇分享圖片",
-      ];
-      for (const fieldId of expectedFieldIds) {
-        expect(reachableLabels.has(fieldId)).toBeTruthy();
-      }
+      ]);
 
-      // 沒有任何內容因為單欄堆疊而不可視／不可聚焦（隱含在上面逐一 Tab 到達的事實中）
-      expect(reachableLabels.size).toBeGreaterThan(0);
+      // 依序 Tab 直到全部到達；次數隨分類與標籤數量改變，上限只避免無限迴圈
+      const MAX_TABS = 200;
+      let presses = 0;
+      for (; presses < MAX_TABS && missing.size > 0; presses += 1) {
+        await page.keyboard.press("Tab");
+        const { sharing, names } = await page.evaluate(() => {
+          const active = document.activeElement;
+          return {
+            sharing: Boolean(active?.matches("summary") && active.textContent?.includes("搜尋與分享")),
+            names: [active?.id, active?.getAttribute("aria-label")],
+          };
+        });
+        // 收合的「搜尋與分享」展開後，其中的欄位才能到達
+        if (sharing) await page.keyboard.press("Enter");
+        for (const name of names) if (name) missing.delete(name);
+      }
+      expect([...missing], `按 ${presses} 次 Tab 後仍未到達的欄位`).toEqual([]);
+    });
+
+    test("「跳到主要內容」一次略過選單與頁籤，下一個焦點是編輯頁的第一個控制項", async ({ page }) => {
+      await gotoSettled(page, "/admin/posts/new");
+      await waitForHydrated(page.locator("#post-title"));
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "跳到主要內容" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("main").getByRole("link", { name: "返回列表" })).toBeFocused();
     });
   });
 });

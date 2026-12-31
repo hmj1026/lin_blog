@@ -22,12 +22,12 @@
 - **THEN** 系統拒絕存取並導回 admin 首頁（或等價處理）
 
 ### Requirement: Link From Aggregation To Event Details
-系統 SHALL 在流量分析頁提供「進階稽核」動作，導向對應文章的事件明細頁。
+系統 SHALL 在流量分析頁提供「訪客瀏覽明細」動作，導向對應文章的明細頁。
 
 #### Scenario: Navigate from aggregation row to event list
 - **GIVEN** 管理者正在流量分析頁，且具備 `analytics:view_sensitive`
-- **WHEN** 點擊某篇文章的「進階稽核」
-- **THEN** 導向事件明細頁且可看到該文章事件列表
+- **WHEN** 點擊某篇文章的「訪客瀏覽明細」
+- **THEN** 導向該文章的瀏覽明細，並沿用目前選擇的期間
 
 ### Requirement: Article Performance And Raw Event Separation
 The system SHALL present aggregated article performance as the default single-post analytics experience and SHALL reserve raw event data for sessions with `analytics:view_sensitive`.
@@ -65,3 +65,23 @@ The event audit SHALL accept accessible date/time controls, preserve valid filte
 - **GIVEN** 一筆事件 IP 為 IPv4，如 `203.0.113.7`
 - **WHEN** 系統渲染遮罩後的 IP
 - **THEN** 系統 SHALL 保留高位八位元組並遮蔽尾段（例如 `203.0.113.xxx`），行為與修正前一致
+
+### Requirement: View Record Summary Comes First
+訪客瀏覽明細 SHALL 先顯示所選期間的摘要，再顯示逐筆資料；兩者 SHALL 使用相同的篩選條件。
+
+#### Scenario: 開啟明細
+- **WHEN** 授權的管理者開啟某篇文章的瀏覽明細
+- **THEN** 先看到瀏覽次數、不重複訪客、主要來源、裝置與每日趨勢
+- **AND** 說明資料由本站記錄，可能與 GA4 不同
+
+#### Scenario: 由摘要篩選
+- **WHEN** 管理者點選某個來源、裝置或日期
+- **THEN** 摘要與逐筆資料都只包含該條件，並可逐項取消
+
+#### Scenario: 沒有來源的舊資料
+- **WHEN** 期間內有來源欄位加入前的紀錄
+- **THEN** 歸為「未記錄來源」，不併入直接造訪
+
+#### Scenario: 技術資訊
+- **WHEN** 管理者檢視逐筆資料
+- **THEN** 預設顯示時間、來源與裝置，User-Agent 與遮蔽後的 IP 需展開才看得到

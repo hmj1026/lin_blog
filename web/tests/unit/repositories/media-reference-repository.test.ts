@@ -10,6 +10,7 @@ vi.mock("@/lib/db", () => {
     siteAppearance: { findUnique: vi.fn().mockResolvedValue(null) },
     sitePage: { findMany: vi.fn().mockResolvedValue([]) },
     pageDraft: { findMany: vi.fn().mockResolvedValue([]) },
+    postDraft: { findMany: vi.fn().mockResolvedValue([]) },
     upload: { updateMany: vi.fn() },
     $executeRaw: vi.fn(),
   };
@@ -75,7 +76,7 @@ describe("mediaReferenceRepositoryPrisma", () => {
     expect(result).toContainEqual(expect.objectContaining({ resourceType: "site-setting", field: "heroImage", certainty: "exact" }));
     expect(result).toContainEqual(expect.objectContaining({ resourceType: "site-setting", field: "aboutContent", certainty: "exact" }));
     expect(prisma.siteSetting.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { OR: [{ heroImage: "/api/files/up-1" }, { authorAvatar: "/api/files/up-1" }, { brandLogo: "/api/files/up-1" }, { aboutContent: { contains: "up-1" } }] },
+      where: { OR: [{ heroImage: "/api/files/up-1" }, { authorAvatar: "/api/files/up-1" }, { brandLogo: "/api/files/up-1" }, { aboutPortrait: "/api/files/up-1" }, { aboutContent: { contains: "up-1" } }] },
     }));
   });
 
@@ -157,6 +158,7 @@ describe("mediaReferenceRepositoryPrisma", () => {
 it.each([
   ["homepage", '{"image":"/api/files/up-1"}', "exact", "首頁草稿內容"],
   ["about", '{"aboutContent":"ref: up-1"}', "manual-review", "關於我草稿內容可能引用（需人工檢查）"],
+  ["collaboration", '{"content":"<img src=/api/files/up-1>"}', "exact", "合作邀約草稿內容"],
 ])("媒體庫保護 %s 草稿的引用", async (page, content, certainty, label) => {
   vi.mocked(prisma.post.findMany).mockResolvedValue([]);
   vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
@@ -166,7 +168,18 @@ it.each([
   );
 });
 
-it.each(["authorAvatar", "brandLogo"])("媒體庫保護 %s 引用", async (field) => {
+it("只含媒體識別碼的未發布變更標示為需人工檢查，並指出文章", async () => {
+  vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.postDraft.findMany).mockResolvedValueOnce([
+    { postId: "p1", coverImage: null, ogImage: null, content: '<x data-id="up-1">', post: { title: "文章" } } as never,
+  ]);
+  expect(await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1")).toEqual([
+    { resourceType: "post-draft", resourceId: "p1", field: "content", certainty: "manual-review", label: "未發布的變更內文可能引用：文章（需人工檢查）" },
+  ]);
+});
+
+it.each(["authorAvatar", "brandLogo", "aboutPortrait"])("媒體庫保護 %s 引用", async (field) => {
   vi.mocked(prisma.post.findMany).mockResolvedValue([]);
   vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([{ key: "default", [field]: "/api/files/up-1" } as never]);
   expect(await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1")).toContainEqual(

@@ -4,6 +4,7 @@ import { readJsonObject } from "@/lib/server/read-json";
 import { postApiSchema, parsePostApiInput } from "@/lib/validations/post.schema";
 import { postsQueries } from "@/lib/server-queries";
 import { isVisibleCategory, postsUseCases } from "@/modules/posts";
+import { recordPostChanges } from "@/lib/server/post-audit";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 export async function GET() {
@@ -24,10 +25,11 @@ export async function POST(request: Request) {
       return jsonError(parsed.error.issues[0]?.message ?? "輸入驗證失敗");
     }
     const input = parsePostApiInput(parsed.data);
-    const post = await postsUseCases.createPost(input);
-    // createPost 只回傳 id；未指定狀態時建立的是草稿
+    const { id, changes } = await postsUseCases.createPost(input);
+    // 未指定狀態時建立的是草稿
     if ((input.status ?? "DRAFT") !== "DRAFT") revalidatePublicContent("post.created");
-    return jsonOk(post, { status: 201 });
+    await recordPostChanges(id, changes);
+    return jsonOk({ id }, { status: 201 });
   });
 }
 

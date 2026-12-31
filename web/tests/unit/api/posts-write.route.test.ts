@@ -13,7 +13,8 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
   category: { findUnique: vi.fn(), update: vi.fn() },
   tag: { findUnique: vi.fn(), update: vi.fn() },
-  post: { count: vi.fn(), updateManyAndReturn: vi.fn() },
+  post: { count: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+  $queryRaw: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({ prisma: db }));
@@ -65,7 +66,8 @@ describe.each([
 it.each([
   ["DRAFT", 0], ["PUBLISHED", 1], ["SCHEDULED", 1],
 ] as const)("切換 %s 文章的精選時刷新公開快取 %i 次", async (status, times) => {
-  db.post.updateManyAndReturn.mockResolvedValue([{ status }]);
+  db.$transaction.mockImplementation(async (work: (tx: typeof db) => unknown) => work(db));
+  db.post.findFirst.mockResolvedValue({ status, publishedAt: null, deletedAt: null, updatedAt: new Date() });
   const response = await patchPost(request("PATCH", { featured: true }), context);
   expect(response.status).toBe(200);
   expect(revalidatePublicContent).toHaveBeenCalledTimes(times);

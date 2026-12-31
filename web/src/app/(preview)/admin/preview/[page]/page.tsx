@@ -6,8 +6,8 @@ import { PreviewFrame } from "@/components/preview-frame";
 import { SiteContentPage } from "@/components/site-content-page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
-import { pageDraftQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
-import { PAGE_DRAFT_PERMISSIONS, isDraftPage } from "@/modules/page-drafts/client";
+import { pageDraftQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { PAGE_DRAFT_PERMISSIONS, isDraftPage, type DraftPage } from "@/modules/page-drafts/client";
 import { HOMEPAGE_LAYOUTS, toRenderableHomepage, type Homepage, type SiteLayout } from "@/modules/site-appearance/client";
 
 // 草稿不可進任何快取：每次請求重新驗權與讀取
@@ -18,6 +18,7 @@ type Props = { params: Promise<{ page: string }>; searchParams: Promise<{ layout
 type AboutContent = {
   aboutTitle: string | null; aboutContent: string | null; aboutAllowRawHtml: boolean; aboutShowRawHtmlToc: boolean;
   aboutHideTitle?: boolean;
+  aboutExcerpt?: string | null; aboutPortrait?: string | null; aboutPortraitAlt?: string | null;
 };
 
 async function canPreview(): Promise<boolean> {
@@ -40,16 +41,21 @@ function render(layout: SiteLayout, homepage: Homepage | undefined, content: Rea
   );
 }
 
-/** 以實際的版型顯示草稿，沒有草稿時顯示公開內容。 */
-export default async function DraftPreviewPage({ params, searchParams }: Props) {
-  if (!(await canPreview())) return <AdminAccessDenied />;
-  const { page } = await params;
-  if (!isDraftPage(page)) notFound();
+type PreviewInput = { draft: object | undefined; active: SiteLayout; requested: string | undefined };
 
-  const [draft, active] = await Promise.all([pageDraftQueries.get(page), siteAppearanceQueries.getLayout()]);
-  if (page === "about") {
+const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNode>> = {
+  async homepage({ draft, active, requested }) {
+    const layout = HOMEPAGE_LAYOUTS.find((key) => key === requested)
+      ?? HOMEPAGE_LAYOUTS.find((key) => key === active)
+      ?? HOMEPAGE_LAYOUTS[0];
+    const homepage = toRenderableHomepage((draft ?? await siteAppearanceQueries.getHomepage()) as Homepage);
+    const { Home } = LAYOUT_COMPONENTS[layout];
+    return render(layout, homepage, <Home homepage={homepage} />);
+  },
+
+  async about({ draft, active }) {
     // 較早儲存的草稿沒有標題區欄位，與發布時一樣沿用目前公開的值
-    const about = { ...await siteSettingsQueries.getDefault(), ...draft?.content } as Partial<AboutContent>;
+    const about = { ...await siteSettingsQueries.getDefault(), ...draft } as Partial<AboutContent>;
     return render(active, undefined, (
       <SiteContentPage
         title={about.aboutTitle?.trim() || "關於我"}
@@ -57,17 +63,31 @@ export default async function DraftPreviewPage({ params, searchParams }: Props) 
         allowRawHtml={about.aboutAllowRawHtml ?? false}
         showRawHtmlToc={about.aboutShowRawHtmlToc ?? false}
         hideTitle={about.aboutHideTitle}
+        excerpt={about.aboutExcerpt}
+        portrait={about.aboutPortrait}
+        portraitAlt={about.aboutPortraitAlt}
         testId="about-page"
         previewing
       />
     ));
-  }
+  },
 
-  const requested = (await searchParams).layout;
-  const layout = HOMEPAGE_LAYOUTS.find((key) => key === requested)
-    ?? HOMEPAGE_LAYOUTS.find((key) => key === active)
-    ?? HOMEPAGE_LAYOUTS[0];
-  const homepage = toRenderableHomepage((draft?.content ?? await siteAppearanceQueries.getHomepage()) as Homepage);
-  const { Home } = LAYOUT_COMPONENTS[layout];
-  return render(layout, homepage, <Home homepage={homepage} />);
+  async collaboration({ draft, active }) {
+    const page = { ...await sitePagesQueries.getCollaboration(), ...draft };
+    return render(active, undefined, (
+      <SiteContentPage {...page} title={page.title?.trim() || "合作邀約"} testId="collaboration-page" previewing />
+    ));
+  },
+};
+
+/** 以實際的版型顯示草稿，沒有草稿時顯示公開內容。 */
+export default async function DraftPreviewPage({ params, searchParams }: Props) {
+  if (!(await canPreview())) return <AdminAccessDenied />;
+  const { page } = await params;
+  if (!isDraftPage(page)) notFound();
+
+  const [draft, active, { layout }] = await Promise.all([
+    pageDraftQueries.get(page), siteAppearanceQueries.getLayout(), searchParams,
+  ]);
+  return PREVIEWS[page]({ draft: draft?.content, active, requested: layout });
 }

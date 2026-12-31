@@ -278,7 +278,7 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
     if (showTrash) {
       const merged = row.mergedInto !== undefined;
       return (
-        <div className="grid w-52 justify-items-start gap-2">
+        <div className="grid w-52 justify-items-start gap-2 md:max-lg:w-30">
           {merged ? <>
             <p className="text-xs text-base-300">已合併至「{row.mergedInto}」</p>
             <Button variant="secondary" type="button" size="sm" disabled={saving} onClick={() => requestUndo(row)} aria-label={`撤銷合併 ${row.name}`}>撤銷合併</Button>
@@ -292,8 +292,8 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
 
     const original = saved(row);
     return (
-      <div className="grid w-52 gap-2">
-        <div className="flex gap-2">
+      <div className="grid w-52 gap-2 md:max-lg:w-30">
+        <div className="flex gap-2 md:max-lg:flex-wrap">
           <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={(event) => requestSave(row, event.currentTarget)}>儲存</Button>
           {savedRows.isChanged(row) ? (
             <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={`取消編輯 ${original.name}`}
@@ -301,8 +301,8 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
           ) : null}
           <Button type="button" size="sm" variant="danger" disabled={saving} onClick={(event) => requestDelete(row, event.currentTarget)}>刪除</Button>
         </div>
-        <div className="flex items-center gap-2">
-          <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} className="w-36 admin-input"
+        <div className="flex items-center gap-2 md:max-lg:flex-wrap">
+          <select aria-label={`${row.name} 合併目標`} value={mergeTargets[row.id] ?? ""} className="w-36 admin-input md:max-lg:w-full"
             onChange={(event) => setMergeTargets({ ...mergeTargets, [row.id]: event.target.value })}>
             <option value="">合併至…</option>
             {active.filter((target) => target.id !== row.id).map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
@@ -352,11 +352,12 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
         </Button>
       </div>
 
-      <AdminTable stickyActions className="[--actions-width:15rem]" ariaLabel={`${label}管理資料表`}>
+      {/* md 到 lg 之間動作改為直排，固定欄才不會蓋住左側的輸入框 */}
+      <AdminTable stickyActions className="scroll-hint [--actions-width:15rem] md:max-lg:[--actions-width:8.5rem]" ariaLabel={`${label}管理資料表`}>
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
             {columns.map((column) => column === "name"
-              ? <th key="name" className="min-w-[16rem] px-2 py-3">名稱／Slug</th>
+              ? <th key="name" className="min-w-[16rem] px-2 py-3 md:max-lg:min-w-41.5">名稱／Slug</th>
               : <th key={column.header} className="w-px whitespace-nowrap px-2 py-3">{column.header}</th>)}
             <th className="w-px whitespace-nowrap px-2 py-3">使用量</th>
             <th className="w-[var(--actions-width)] px-2 py-3">動作</th>
@@ -403,15 +404,16 @@ export function TaxonomyAdminClient<Draft extends Fields>({ initialRows, config 
 function NameCell({ row, change }: { row: Fields; change: (patch: Partial<Fields>) => void }) {
   const error = slugError(row.slug);
   return (
-    <td className="min-w-[16rem] space-y-2 px-2 py-3">
+    // 寬度設在儲存格：admin.css 讓 label.grid 內的輸入框一律填滿，寫在 input 上的寬度不會生效
+    <td className="min-w-[16rem] space-y-2 px-2 py-3 md:max-lg:min-w-41.5">
       <label className="grid gap-1 text-xs text-base-300">
         名稱
-        <input className="w-full admin-input" aria-label={`${row.name} 名稱`} value={row.name}
+        <input className="admin-input" aria-label={`${row.name} 名稱`} value={row.name}
           onChange={(event) => change({ name: event.target.value })} />
       </label>
       <label className="grid gap-1 text-xs text-base-300">
         Slug
-        <input className="w-full admin-input" aria-label={`${row.name} Slug`} value={row.slug}
+        <input className="admin-input" aria-label={`${row.name} Slug`} value={row.slug}
           onChange={(event) => change({ slug: event.target.value })} />
       </label>
       {error ? <span role="alert" className="text-sm text-danger">{error}</span> : null}

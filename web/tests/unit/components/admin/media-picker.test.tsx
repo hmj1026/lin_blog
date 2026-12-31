@@ -1,9 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { mediaLibraryFetch, libraryImage } from "./media-library-fetch";
+
+vi.mock("@/components/admin/post-form/utils", () => ({
+  getImageDimensions: async (file: File) => file.name === "unknown.gif" ? Promise.reject(new Error("讀取失敗")) : file.name === "small.gif"
+    ? { width: 480, height: 320 } : { width: 1200, height: 1200 },
+}));
 
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
@@ -33,7 +39,7 @@ function renderPicker(canUpload = true) {
   return render(
     <UploadPermissionProvider canUpload={canUpload}>
       <form onSubmit={(event) => { event.preventDefault(); outerSubmit(); }} onKeyDown={outerKeyDown}>
-        <MediaPicker label="封面" onSelect={onSelect} />
+        <MediaPicker purpose="cover" label="封面" onSelect={onSelect} />
       </form>
     </UploadPermissionProvider>,
   );
@@ -53,9 +59,80 @@ beforeEach(() => {
   fetchMock.mockImplementation(mediaLibraryFetch());
 });
 
+describe("直接上傳封面 GIF", () => {
+  const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+  const bytes = new Uint8Array([71, 73, 70, 0, 255]);
+  async function upload(name = "small.gif") {
+    const { container } = render(<UploadPermissionProvider canUpload>
+      <CoverUploader purpose="cover" coverImage="" onCoverChange={onSelect} onError={vi.fn()} />
+    </UploadPermissionProvider>);
+    await userEvent.upload(container.querySelector("input[type=file]")!, new File([bytes], name, { type: "image/gif" }));
+  }
+
+  it("小圖確認後才上傳，保留檔名與位元組", async () => {
+    await upload();
+    expect(posts()).toHaveLength(0);
+    expect(await screen.findByText(/目前尺寸 480×320.*建議尺寸 1080×1080/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "繼續上傳" }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith("/api/files/new", { sameImage: false }));
+    expect(posts()).toHaveLength(1);
+    const file = posts()[0][1].body.get("file") as File;
+    expect(file.name).toBe("small.gif");
+    const reader = new FileReader();
+    const result = new Promise((resolve) => { reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer)); });
+    reader.readAsArrayBuffer(file);
+    expect(await result).toEqual(bytes);
+  });
+
+  it("取消小圖上傳不送出請求", async () => {
+    await upload();
+    await userEvent.click(await screen.findByRole("button", { name: "取消" }));
+    expect(posts()).toHaveLength(0);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("讀不到尺寸仍可上傳", async () => {
+    await upload("unknown.gif");
+    await waitFor(() => expect(onSelect).toHaveBeenCalled());
+  });
+});
+
 describe("MediaPicker", () => {
+  it("內文小圖只顯示建議尺寸，不須確認", async () => {
+    render(<UploadPermissionProvider canUpload><MediaPicker purpose="content" onSelect={onSelect} /></UploadPermissionProvider>);
+    expect(screen.getByText(/建議尺寸 1080×1080/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /從媒體庫選擇/ }));
+    await userEvent.upload(screen.getByLabelText("上傳新圖片"), new File(["gif"], "small.gif", { type: "image/gif" }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalled());
+    expect(screen.queryByText(/目前尺寸/)).toBeNull();
+  });
+
+  it.each([["sharing", "landscape"], ["content", "original"]] as const)("依用途 %s 預選上傳比例", async (purpose, ratio) => {
+    render(<UploadPermissionProvider canUpload>
+      <MediaPicker purpose={purpose} onSelect={onSelect} />
+    </UploadPermissionProvider>);
+    await userEvent.click(screen.getByRole("button", { name: /從媒體庫選擇/ }));
+    await userEvent.upload(screen.getByLabelText("上傳新圖片"), new File(["x"], "new.png", { type: "image/png" }));
+    expect(await screen.findByRole("dialog", { name: "裁切圖片" })).toHaveAttribute("data-ratio", ratio);
+  });
+
+  it("分享圖片提示單邊不足的原圖尺寸，仍可選用", async () => {
+    render(<UploadPermissionProvider canUpload>
+      <MediaPicker purpose="sharing" label="分享圖片" onSelect={onSelect} />
+    </UploadPermissionProvider>);
+    expect(screen.getByText(/建議尺寸 1200×630/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "從媒體庫選擇分享圖片" }));
+    const button = await screen.findByRole("button", { name: "a.png" });
+    const img = button.querySelector("img")!;
+    Object.defineProperties(img, { naturalWidth: { value: 1200 }, naturalHeight: { value: 620 } });
+    fireEvent.load(img);
+    expect(screen.getByText(/目前尺寸 1200×620.*建議尺寸 1200×630/)).toBeVisible();
+    await userEvent.click(button);
+    await waitFor(() => expect(onSelect).toHaveBeenCalled());
+  });
+
   it("沒有上傳權限時不顯示，也不讀取清單", () => {
-    renderPicker(false);
+    expect(renderPicker(false).container.querySelector("form")).toBeEmptyDOMElement();
 
     expect(screen.queryByRole("button", { name: /從媒體庫選擇/ })).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -105,14 +182,22 @@ describe("MediaPicker", () => {
 
     const cropDialog = await screen.findByRole("dialog", { name: "裁切圖片" });
     expect(onSelect).not.toHaveBeenCalled();
-    expect(cropDialog).toHaveAttribute("data-ratio", "original");
-    expect(cropDialog).toHaveAttribute("data-frame", "auto");
+    expect(cropDialog).toHaveAttribute("data-ratio", "square");
+    expect(cropDialog).toHaveAttribute("data-frame", "square");
     await userEvent.click(within(cropDialog).getByRole("button", { name: "套用並上傳" }));
 
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/new", alt: "" }));
     const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST")!;
     expect(init.body.get("file")).toMatchObject({ name: "new.png", type: "image/webp" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("小張 GIF 可在尺寸提示後繼續上傳原檔", async () => {
+    const dialog = await open();
+    await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["gif"], "small.gif", { type: "image/gif" }));
+    expect(await screen.findByText(/目前尺寸 480×320.*建議尺寸 1080×1080/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "繼續上傳" }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/new", alt: "" }));
   });
 
   it("GIF 直接上傳原檔，保留動畫且不開裁切視窗", async () => {
@@ -151,6 +236,23 @@ describe("MediaPicker", () => {
     expect(await within(cropDialog).findByText("檔案過大")).toBeInTheDocument();
     await userEvent.click(within(cropDialog).getByRole("button", { name: "套用並上傳" }));
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/new", alt: "" }));
+  });
+
+  it("上傳裁切完成後，焦點回到開啟按鈕", async () => {
+    // jsdom 不實作模態的 inert：裁切視窗還在時，瀏覽器不讓視窗外的元素取得焦點
+    const focus = HTMLElement.prototype.focus;
+    const inert = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      const modal = document.querySelector('[role="dialog"][aria-label="裁切圖片"]');
+      if (!modal || modal.contains(this)) focus.call(this, options);
+    });
+    onTestFinished(() => inert.mockRestore());
+    const dialog = await open();
+    await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["x"], "new.png", { type: "image/png" }));
+
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "裁切圖片" })).getByRole("button", { name: "套用並上傳" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger()).toHaveFocus();
   });
 
   /** 讓下一個請求停住，回傳放行它的函式。 */

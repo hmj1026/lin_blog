@@ -144,7 +144,7 @@ describe("換封面時的替代文字", () => {
     const onError = vi.fn();
     render(
       <UploadPermissionProvider canUpload>
-        <CoverUploader coverImage="/api/files/old" onCoverChange={vi.fn()} onError={onError} />
+        <CoverUploader purpose="cover" coverImage="/api/files/old" onCoverChange={vi.fn()} onError={onError} />
       </UploadPermissionProvider>,
     );
 
@@ -158,7 +158,7 @@ describe("換封面時的替代文字", () => {
   it("站外圖片不可重新裁切，顯示說明並連到按鈕", () => {
     render(
       <UploadPermissionProvider canUpload>
-        <CoverUploader coverImage="https://example.com/a.png" onCoverChange={vi.fn()} onError={vi.fn()} />
+        <CoverUploader purpose="cover" coverImage="https://example.com/a.png" onCoverChange={vi.fn()} onError={vi.fn()} />
       </UploadPermissionProvider>,
     );
 

@@ -16,7 +16,7 @@ const save = async () => {
   const response = await PUT(new Request("http://localhost/api/posts/1", {
     method: "PUT", body: JSON.stringify({ slug: "p", title: "t", excerpt: "e", content: "c" }),
   }), { params: Promise.resolve({ id: "1" }) });
-  return { status: response.status, body: await response.json() };
+  return { status: response.status, publishedAt: response.headers.get("x-published-at"), body: await response.json() };
 };
 
 beforeEach(() => vi.clearAllMocks());
@@ -26,6 +26,12 @@ describe("PUT /api/posts/[id] 的 409 代碼", () => {
     vi.mocked(postsUseCases.updatePostWithVersion).mockResolvedValue({ ok: false, reason: "conflict" });
 
     expect(await save()).toMatchObject({ status: 409, body: { code: "VERSION_CONFLICT" } });
+  });
+
+  it.each([null, "2026-12-31T02:03:04.000Z"])("文章目前公開中，訊息說明要重新載入，並以標頭帶上公開的發布時間（%s）", async (publishedAt) => {
+    vi.mocked(postsUseCases.updatePostWithVersion).mockResolvedValue({ ok: false, reason: "public", publishedAt: publishedAt ? new Date(publishedAt) : null });
+
+    expect(await save()).toMatchObject({ status: 409, publishedAt, body: { code: "POST_PUBLIC", message: expect.stringMatching(/公開中.*重新載入/) } });
   });
 
   it("引用的圖片已刪除", async () => {

@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { roleHasPermission } from "@/lib/rbac";
-import { sitePagesQueries } from "@/lib/server-queries";
-import { SitePageEditor } from "@/components/admin/about-editor-form";
-import { InquiryTabs } from "@/components/admin/inquiry-tabs";
+import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
+import { pageDraftQueries, sitePagesQueries } from "@/lib/server-queries";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
+import { CollaborationEditor } from "@/components/admin/content-editor/fixed-page-editor";
+import { PAGE_DRAFT_PERMISSIONS, PAGE_PUBLISH_PERMISSION } from "@/modules/page-drafts/client";
+import type { SitePageRecord } from "@/modules/site-pages";
 
 export const dynamic = "force-dynamic";
 
@@ -15,14 +16,26 @@ export default async function AdminCollaborationPage() {
   }
   const roleId = session.user.roleId;
   if (!roleId) return <AdminAccessDenied />;
-  const canManage = await roleHasPermission(roleId, "settings:manage");
-  if (!canManage) return <AdminAccessDenied />;
+  if (!(await roleHasAnyPermission(roleId, PAGE_DRAFT_PERMISSIONS))) return <AdminAccessDenied />;
 
-  const page = await sitePagesQueries.getCollaboration();
+  // 先讀公開版本號再讀內容：中途有人發布時，基準只會偏舊而多一次確認
+  const publicRevision = await pageDraftQueries.publicRevision("collaboration");
+  const [canPublish, draft, page] = await Promise.all([
+    roleHasPermission(roleId, PAGE_PUBLISH_PERMISSION),
+    pageDraftQueries.get("collaboration"),
+    sitePagesQueries.getCollaboration(),
+  ]);
   return (
-    <div className="space-y-6">
-      <InquiryTabs current="/admin/collaboration" permissions={session.user.permissions ?? []} />
-      <SitePageEditor page="collaboration" initial={page} />
-    </div>
+    <CollaborationEditor
+      canPublish={canPublish}
+      publicRevision={publicRevision}
+      draft={draft && {
+        content: draft.content as SitePageRecord,
+        revision: draft.revision,
+        editorName: draft.editorName,
+        updatedAt: draft.updatedAt,
+      }}
+      initial={page}
+    />
   );
 }

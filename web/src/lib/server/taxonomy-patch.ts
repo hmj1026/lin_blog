@@ -9,7 +9,7 @@ type TaxonomyPatchConfig = {
   /** 該分類法所需的管理權限鍵（categories:manage / tags:manage）。 */
   permission: string;
   /** 稽核記錄與 action 前綴用的資源類型（category / tag）。 */
-  resourceType: string;
+  resourceType: "category" | "tag";
   /** 合併：把 source 併入 target，回傳含 movedPosts 的結果。 */
   merge: (id: string, targetId: string) => Promise<{ movedPosts: number }>;
   /** 撤銷合併：復原來源並搬回未再調整的文章。 */

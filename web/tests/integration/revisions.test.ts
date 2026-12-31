@@ -1,12 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { postsUseCases } from "@/modules/posts";
+import { pageDraftUseCases } from "@/modules/page-drafts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { REVISION_LIMIT, SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
-import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
+import { editPost, restoreVersion } from "./helpers/edit-post";
 
 const prisma = createTestPrismaClient();
 const by = { actorId: "actor" };
@@ -57,11 +58,13 @@ describe("變更紀錄（資料庫）", () => {
     expect((await snapshots("about"))[0].snapshot).toEqual({
       aboutTitle: null, aboutContent: null, aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
       aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
+      aboutExcerpt: null, aboutPortrait: null, aboutPortraitAlt: null,
     });
   });
 
   it("合作邀約、分類與標籤的編輯都保留舊內容", async () => {
-    await sitePagesUseCases.updateCollaboration({ title: "提案" }, by);
+    const { revision } = await pageDraftUseCases.save("collaboration", { content: { title: "提案" }, revision: 0 }, by.actorId);
+    await pageDraftUseCases.publish("collaboration", { revision }, by.actorId);
     expect((await snapshots("collaboration"))[0].snapshot).toMatchObject({ title: null, published: false });
     const category = await postsUseCases.createCategory({ slug: "a", name: "舊分類" });
     await postsUseCases.updateCategory(category.id, { slug: "a", name: "新分類" }, by);
@@ -190,6 +193,49 @@ describe.each([
     expect((await list()).find(({ id }) => id === ids.a)?.deletedAt).toBeNull();
   });
 
+  /** 以開啟編輯頁當時的內容直接儲存（草稿與排程文章）。 */
+  const field = relation === "categories" ? "categoryIds" : "tagIds";
+  const open = async (slug: string) => {
+    const { id, updatedAt } = await prisma.post.findUniqueOrThrow({ where: { slug } });
+    return (keys: Array<"a" | "b" | "c">) => postsUseCases.updatePostWithVersion(id, {
+      slug, title: slug, excerpt: "摘要", content: "內文", status: "DRAFT", [field]: keys.map((key) => ids[key]), expectedUpdatedAt: updatedAt,
+    });
+  };
+
+  it("合併前開啟的分頁直接儲存時改用目標，不掛回已合併的項目", async () => {
+    const [only, both] = [await open("only"), await open("both")];
+    await merge(ids.a, ids.b);
+    expect(await only(["a"])).toMatchObject({ ok: true });
+    expect(await both(["a", "b"])).toMatchObject({ ok: true });
+    expect(await relationsOf()).toEqual({ only: "b", both: "b", other: "bc" });
+  });
+
+  it("合併的目標已刪除時，直接儲存保留與目標的關聯，復原目標後接回", async () => {
+    const only = await open("only");
+    await merge(ids.a, ids.b);
+    await remove(ids.b);
+    expect(await only(["a"])).toMatchObject({ ok: true });
+    expect(await relationsOf()).toMatchObject({ only: "b" });
+  });
+
+  it("只是被刪除、沒有合併的項目，直接儲存時保留關聯", async () => {
+    const only = await open("only");
+    await remove(ids.a);
+    expect(await only(["a"])).toMatchObject({ ok: true });
+    expect(await relationsOf()).toMatchObject({ only: "a" });
+  });
+
+  it("撤銷會更新被搬回文章的更新時間，撤銷前開啟的分頁不能蓋掉結果；沒搬動的文章不變", async () => {
+    await merge(ids.a, ids.b);
+    await setRelations("other", ["b"]);
+    const [moved, kept] = [await open("only"), await open("other")];
+    await undo(ids.a);
+    expect(await moved(["b"])).toEqual({ ok: false, reason: "conflict" });
+    expect(await relationsOf()).toMatchObject({ only: "a" });
+    expect(await kept(["b"])).toMatchObject({ ok: true });
+    expect(await prisma.postVersion.count()).toBe(1);
+  });
+
   it("合併後人工調整過的文章保持現狀並回報篇數", async () => {
     await merge(ids.a, ids.b);
     await setRelations("only", ["b", "c"]);
@@ -281,10 +327,11 @@ describe("文章版本（資料庫）", () => {
 
   it("還原涵蓋新增欄位、略過已刪除的分類，且不改變網址與發布狀態", async () => {
     const { id, base, removed } = await createVersionedPost();
+    await postDraftUseCases.withdraw([id], null);
     await postsUseCases.updatePostWithVersion(id, { ...base, slug: "new-slug", title: "新標題", status: "DRAFT", categoryIds: [], tagIds: [] });
     await postsUseCases.removeCategory(removed.id);
     expect((await latest(id)).snapshot).toMatchObject({ slug: "post", featured: true, seoTitle: "舊 SEO" });
-    expect(await postsUseCases.restorePostVersion(id, (await latest(id)).id)).toEqual({ ok: true, skippedCategories: ["removed"], skippedTags: [], warnings: [] });
+    expect(await restoreVersion(id, (await latest(id)).id)).toEqual({ ok: true, skippedCategories: ["removed"], skippedTags: [], warnings: [] });
     const post = await postsUseCases.getPostById(id);
     expect(post).toMatchObject({
       title: "舊標題", coverImage: "/images/old.png", readingTime: "3 分鐘", featured: true, seoTitle: "舊 SEO",
@@ -293,10 +340,50 @@ describe("文章版本（資料庫）", () => {
     expect(await latest(id)).toMatchObject({ title: "新標題", snapshot: { slug: "new-slug", featured: false } });
   });
 
+  it("未公開文章還原版本：版本欄位整組取代，發布時間與狀態保留", async () => {
+    const publishedAt = new Date("2026-02-01T00:00:00Z");
+    const old = {
+      slug: "draft", title: "舊標題", excerpt: "舊摘要", content: "<p>舊內容</p>", status: "DRAFT" as const, publishedAt,
+      seoDescription: "舊描述", ogImage: "/images/old-og.png", allowRawHtml: true, showRawHtmlToc: true,
+    };
+    const { id } = await postsUseCases.createPost(old);
+    const next = {
+      ...old, title: "新標題", excerpt: "新摘要", content: "<p>新內容</p>",
+      seoDescription: "新描述", ogImage: "/images/new-og.png", allowRawHtml: false, showRawHtmlToc: false,
+    };
+    await editPost(id, next);
+
+    expect(await restoreVersion(id, (await latest(id)).id)).toMatchObject({ ok: true });
+
+    expect(await postsUseCases.getPostById(id)).toMatchObject(old);
+    expect((await postsUseCases.listPostVersions(id))!.versions).toHaveLength(2);
+    expect(await latest(id)).toMatchObject({
+      title: "新標題", excerpt: "新摘要", content: "<p>新內容</p>",
+      snapshot: { seoDescription: "新描述", ogImage: "/images/new-og.png" },
+    });
+  });
+
+  it("公開文章還原版本後公開讀取不變，發布後才改變並保存版本", async () => {
+    const { id, base } = await createVersionedPost();
+    await editPost(id, { ...base, title: "新標題", content: "<p>新內容</p>" });
+    const read = () => postsUseCases.getReadablePostBySlug({ slug: "post", allowDraft: false });
+    const before = (await read())!;
+    expect(before).toMatchObject({ title: "新標題" });
+
+    await postDraftUseCases.restoreVersion(id, (await latest(id)).id, { draftRevision: 0 }, null);
+    expect(await read()).toEqual(before);
+    await postDraftUseCases.publish(id, { revision: (await postDraftUseCases.get(id))!.revision }, null);
+
+    const after = (await read())!;
+    expect(after).toMatchObject({ title: "舊標題", content: "<p>舊內容</p>", status: "PUBLISHED", publishedAt: base.publishedAt });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    expect(await latest(id)).toMatchObject({ title: "新標題", content: "<p>新內容</p>" });
+  });
+
   it("沒有新增欄位的舊版本只還原原本的五個欄位", async () => {
     const { id } = await createVersionedPost();
     const version = await prisma.postVersion.create({ data: { postId: id, title: "更舊", excerpt: "摘要", content: "內容" } });
-    await postsUseCases.restorePostVersion(id, version.id);
+    await restoreVersion(id, version.id);
     expect(await postsUseCases.getPostById(id)).toMatchObject({ title: "更舊", coverImage: "/images/old.png", featured: true, tags: [{ slug: "tag" }] });
   });
 
@@ -306,7 +393,7 @@ describe("文章版本（資料庫）", () => {
     await postsUseCases.importPosts({ posts: [imported], mode: "skip" });
     expect((await postsUseCases.listPostVersions(id))!.versions).toHaveLength(0);
     expect(await postsUseCases.importPosts({ posts: [imported], mode: "overwrite" })).toMatchObject({ updated: 1, errors: [] });
-    await postsUseCases.restorePostVersion(id, (await latest(id)).id);
+    await restoreVersion(id, (await latest(id)).id);
     expect(await postsUseCases.getPostById(id)).toMatchObject({ title: "舊標題", coverImage: "/images/old.png", seoTitle: "舊 SEO" });
   });
 });

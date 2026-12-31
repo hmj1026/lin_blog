@@ -22,6 +22,7 @@ const AUTHED_SPECS = [
   "admin-cover-crop.spec.ts",
   "admin-editor-modes.spec.ts",
   "admin-management.spec.ts",
+  "admin-navigation.spec.ts",
   "page-drafts.spec.ts",
   "admin-posts.spec.ts",
   "admin-post-editor-layout.spec.ts",
@@ -30,11 +31,13 @@ const AUTHED_SPECS = [
   "admin-subscribers.spec.ts",
   "admin-visual.spec.ts",
   "contact-inquiries.spec.ts",
+  "content-editor.spec.ts",
   "content-routing.spec.ts",
   "media-picker.spec.ts",
   "newsletter-admin.spec.ts",
   "notebook-inner.spec.ts",
   "settings-locations.spec.ts",
+  "unpublished-changes.spec.ts",
   "upload-content.spec.ts",
 ];
 

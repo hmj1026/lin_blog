@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { SAME_ORIGIN } from "./helpers/auth";
+import { pressWhenHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
 import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -87,4 +89,44 @@ test("活動紀錄依目前篩選匯出 CSV", async ({ page }) => {
   ]);
 
   expect(download.suggestedFilename()).toMatch(/^audit-\d{4}-\d{2}-\d{2}\.csv$/);
+});
+
+test("活動紀錄在 375px 以白話呈現並可用鍵盤展開細節，由儀表板開啟時已套用高風險", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoSettled(page, "/admin");
+  await page.getByRole("link", { name: /筆高風險操作$/ }).click();
+  await expect(page).toHaveURL(/\/admin\/audit\?from=.+&to=.+&level=high$/);
+  await expect(page.getByRole("combobox", { name: "風險等級", exact: true })).toHaveValue("high");
+  // 其他測試同時會留下紀錄，筆數是否一致由整合測試驗證
+  await expect(page.getByText(/^共 \d+ 筆/)).toBeVisible();
+
+  // 登入本身會留下紀錄，清單一定有內容
+  await gotoSettled(page, "/admin/audit");
+  const item = page.getByRole("list", { name: "活動紀錄清單" }).getByRole("listitem").first();
+  const summary = item.getByText("技術細節", { exact: true });
+  await pressWhenHydrated(summary, "Enter");
+  await expect(item.getByText("內容識別碼", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // 套用篩選後多出「清除」，欄位高度不變並與按鈕底部對齊
+  const filters = page.getByRole("form", { name: "活動紀錄篩選" });
+  const since = filters.getByLabel("起日");
+  const level = filters.getByRole("combobox", { name: "風險等級", exact: true });
+  const apply = filters.getByRole("button", { name: "套用篩選", exact: true });
+  const clear = filters.getByRole("link", { name: "清除", exact: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const plain = await readBoxes({ level });
+  await gotoSettled(page, "/admin/audit?level=high");
+  const wide = await readBoxes({ since, level, apply, clear });
+  expect(wide.level.height).toBeCloseTo(plain.level.height, 0);
+  expect(wide.since.y).toBeCloseTo(wide.level.y, 0);
+  for (const box of [wide.since, wide.apply, wide.clear]) {
+    expect(box.y + box.height).toBeCloseTo(wide.level.y + wide.level.height, 0);
+  }
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await apply.click({ trial: true });
+  await clear.click();
+  await expect(page).toHaveURL(/\/admin\/audit$/);
 });

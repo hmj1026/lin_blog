@@ -9,8 +9,9 @@ import { getSession } from "@/lib/auth";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { recordPostChanges } from "@/lib/server/post-audit";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { VERSION_CONFLICT_CODE } from "@/lib/errors";
+import { POST_PUBLIC_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -51,13 +52,20 @@ export async function PUT(request: Request, context: Context) {
 
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);
     if (!result.ok) {
+      if (result.reason === "public") {
+        // 公開時可能由系統填入時間，編輯頁接續編輯時才不會把它清空
+        const headers = result.publishedAt ? { "X-Published-At": result.publishedAt.toISOString() } : undefined;
+        return jsonError("這篇內容目前公開中，修改須先存成未發布的變更。請重新載入後再編輯", 409, headers, POST_PUBLIC_CODE);
+      }
       if (result.reason === "conflict") {
         return jsonError("文章已被其他人更新，請重新整理後再試", 409, undefined, VERSION_CONFLICT_CODE);
       }
       return jsonError("文章不存在", 404);
     }
     if (result.affectsPublic) revalidatePublicContent("post.updated");
-    return jsonOk({ id: result.id, updatedAt: result.updatedAt.toISOString() });
+    await recordPostChanges(result.id, result.changes);
+    const { updatedAt, publishedAt, isPublic } = result;
+    return jsonOk({ id: result.id, updatedAt, publishedAt, isPublic });
   });
 }
 

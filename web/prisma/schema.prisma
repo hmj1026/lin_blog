@@ -92,7 +92,7 @@ model ContentRevision {
   @@index([resourceType, resourceId, id])
 }
 
-// 尚未發布的首頁設定與關於我；公開查詢只讀原本的資料表，不會讀到這裡
+// 尚未發布的首頁設定、關於我與合作邀約；公開查詢只讀原本的資料表，不會讀到這裡
 model PageDraft {
   page         String   @id
   content      Json
@@ -164,6 +164,8 @@ model Post {
   tags           Tag[]          @relation("PostTags")
   viewEvents     PostViewEvent[]
   versions       PostVersion[]
+  /// 未發布的變更；公開查詢不可讀取
+  pendingDraft   PostDraft?
   deletedAt      DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
@@ -172,6 +174,40 @@ model Post {
   @@index([authorId])
   @@index([deletedAt])
   @@index([industryId])
+}
+
+// 公開中的文章與案例尚未發布的變更，每篇最多一份（ADR-0012）。
+// 欄位與 Post 可編輯的欄位相同，由測試檢查；分類、標籤與產業只存識別碼
+model PostDraft {
+  post           Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId         String    @id
+  slug           String
+  title          String
+  excerpt        String
+  content        String
+  coverImage     String?
+  coverImageAlt  String?
+  readingTime    String?
+  allowRawHtml   Boolean
+  showRawHtmlToc Boolean
+  type           PostType
+  publishedAt    DateTime?
+  seoTitle       String?
+  seoDescription String?
+  ogImage        String?
+  categoryIds    String[]
+  tagIds         String[]
+  industryId     String?
+  metrics        Json
+  brandName      String?
+  brandPublic    Boolean
+  // 每次儲存都取序列的下一個值：捨棄後重建也不會與舊分頁持有的修訂號相同
+  revision            Int      @default(autoincrement())
+  // 內容依據的公開版本，即當時的 Post.updatedAt
+  basePublicUpdatedAt DateTime
+  editorId            String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }
 
 // 實戰案例的產業。軟刪除或停用後，既有案例仍保留關聯
@@ -328,6 +364,9 @@ model SiteSetting {
   aboutSeoTitle       String?
   aboutSeoDescription String?
   aboutHideTitle      Boolean  @default(false)
+  aboutExcerpt        String?
+  aboutPortrait       String?
+  aboutPortraitAlt    String?
   // 「建議檢查的文章」的判斷門檻；null 表示使用預設，格式見 traffic-reports/domain/advice.ts
   trafficAdviceRules  Json?
   createdAt         DateTime @default(now())
@@ -611,8 +650,10 @@ enum InquiryStatus {
   UNREAD
   READ
   REPLIED
+  // 保留 CLOSED 供前一版映像執行，新版讀取時視為封存。
   CLOSED
   ARCHIVED
+  DECLINED
 }
 
 enum InquiryNotifyStatus {

@@ -33,15 +33,15 @@ The system SHALL display a list of versions for each post and SHALL provide enou
 - **AND** the preview SHALL use that version's `allowRawHtml` and `showRawHtmlToc` values
 
 ### Requirement: Version Restore
-The system SHALL allow restoring a post to a previous version, including the raw HTML authoring mode and system TOC preference stored with that version. Restore SHALL NOT change the slug, publication status, or publication time.
+The system SHALL allow restoring a post to a previous version, including the raw HTML authoring mode and system TOC preference stored with that version. Restore SHALL NOT change the slug, publication status, or publication time. Restoring a published post SHALL place the version in its unpublished changes instead of changing the public content.
 
 #### Scenario: Restore to version
-- **WHEN** an admin selects restore on a version
+- **WHEN** an admin selects restore on a version of a post that is not published
 - **THEN** the post title, excerpt, content, `allowRawHtml`, and `showRawHtmlToc` SHALL be replaced with the version values
 - **AND** cover image, reading time, featured flag, SEO fields, categories, and tags SHALL be replaced when the version contains them
 
 #### Scenario: Restore creates new version
-- **WHEN** a post is restored
+- **WHEN** a post that is not published is restored
 - **THEN** every versioned field of the current post SHALL be saved as a new version before restore
 
 #### Scenario: Restore a version saved before the expanded fields existed
@@ -53,6 +53,15 @@ The system SHALL allow restoring a post to a previous version, including the raw
 #### Scenario: Version refers to deleted categories or tags
 - **WHEN** a version contains a category or tag that has since been deleted
 - **THEN** the restore SHALL skip that relation and report it, without restoring the category or tag
+
+#### Scenario: 還原已發布的文章
+- **WHEN** 編輯者還原已發布文章的歷史版本
+- **THEN** 選定內容成為未發布的變更，前台不變；發布時才把當時的公開內容存成版本
+- **AND** 已有未發布的變更時，確認取代後才還原
+
+#### Scenario: 已撤回公開的案例資料
+- **WHEN** 還原的版本含有目前已設為不公開的品牌名稱或成果數字
+- **THEN** 還原後仍維持不公開
 
 ### Requirement: Post List Multi-select
 The system SHALL support selecting multiple posts in the admin post list.
@@ -121,6 +130,38 @@ The system SHALL support scheduling posts for future publication.
 #### Scenario: View scheduled posts in admin
 - **WHEN** an admin views the post list
 - **THEN** scheduled posts SHALL be displayed with a visual indicator
+
+### Requirement: Default Publish Time
+Whenever a write leaves a post or case PUBLISHED without a publishedAt, the system SHALL store the current time (whole seconds) as publishedAt within the same write. Except for the cases below that clear it, an existing publishedAt SHALL NOT be replaced, and DRAFT or SCHEDULED content SHALL NOT be given a time.
+
+#### Scenario: Publish without a time
+- **WHEN** content without a publishedAt is published by creating, updating, publishing unpublished changes, batch publishing, or importing
+- **THEN** publishedAt SHALL be the time of that write
+- **AND** public lists, RSS, sitemap, and structured data SHALL use the same time
+
+#### Scenario: Keep an existing time
+- **WHEN** content that already has a publishedAt is returned to draft and published again, or overwritten by an import file without a time
+- **THEN** publishedAt SHALL remain unchanged
+- **AND** a future publishedAt SHALL still be treated as scheduled
+
+#### Scenario: Omit or clear the time in an update request
+- **WHEN** an update request omits publishedAt
+- **THEN** the existing publishedAt SHALL be kept
+- **AND** an explicit `null` SHALL clear it before the publish rule above applies
+
+#### Scenario: Schedule without a time
+- **WHEN** an update request omits publishedAt, or an overwriting import file has no time, and its status is SCHEDULED
+- **THEN** the existing publishedAt SHALL be kept only if it is in the future
+- **AND** otherwise publishedAt SHALL be stored as `null`, so the next scheduled check does not publish the content
+
+#### Scenario: Clear the time of public content
+- **WHEN** an admin clears publishedAt in the unpublished changes and publishes them
+- **THEN** publishedAt SHALL be the time of that publish
+
+#### Scenario: Editor shows the stored time
+- **WHEN** the system fills in publishedAt while the editor stays open
+- **THEN** the editor SHALL show the stored time without reporting unsaved changes
+- **AND** later saves SHALL keep that time
 
 ### Requirement: Post Status
 The PostStatus enum SHALL include the following values:
@@ -223,7 +264,8 @@ The system SHALL support batch operations on posts.
 
 #### Scenario: Batch publish
 - **WHEN** an admin selects posts and clicks "Publish"
-- **THEN** all selected DRAFT posts SHALL change to PUBLISHED
+- **THEN** the selected DRAFT posts that pass the publish readiness check SHALL change to PUBLISHED
+- **AND** the others SHALL remain drafts and be reported with their reasons
 
 #### Scenario: Batch delete
 - **WHEN** an admin selects posts and clicks "Delete"
@@ -238,7 +280,8 @@ The system SHALL support batch operations on multiple posts and SHALL distinguis
 
 #### Scenario: Batch publish
 - **WHEN** an admin selects posts and clicks batch publish
-- **THEN** all selected DRAFT posts SHALL change to PUBLISHED
+- **THEN** the selected DRAFT posts that pass the publish readiness check SHALL change to PUBLISHED
+- **AND** the others SHALL remain drafts and be reported with their reasons
 
 #### Scenario: Batch set to draft
 - **WHEN** an admin selects posts and clicks batch set to draft
@@ -342,3 +385,142 @@ The admin post workflow SHALL expose soft-deleted posts in a trash view and SHAL
 - **WHEN** 管理者還原文章版本，或匯出後再匯入
 - **THEN** 封面替代文字一併保留
 - **AND** 沒有此欄位的舊匯出檔仍可匯入
+
+### Requirement: Publish Readiness Check
+The system SHALL reject making a post or case public or scheduled when it is not ready, SHALL evaluate the rules on the server after sanitization, and SHALL apply the same rules to create, update, batch publish, import, and scheduled publishing. Drafts SHALL NOT be subject to the check.
+
+#### Scenario: Missing required content
+- **WHEN** a post with a blank title, an invalid slug, or a case without an industry is published
+- **THEN** the request SHALL be rejected with a reason naming each field
+
+#### Scenario: Nothing left to display
+- **WHEN** the sanitized content contains no text and no image
+- **THEN** publishing SHALL be rejected with an explanation
+
+#### Scenario: Placeholder remains
+- **WHEN** the title, excerpt, or visible content contains `【待補】`
+- **THEN** publishing SHALL be rejected with an explanation
+
+#### Scenario: Batch publish with mixed results
+- **WHEN** an admin batch publishes several posts and only some are ready
+- **THEN** the ready posts SHALL be published
+- **AND** the reason SHALL be reported for each post that was not
+
+#### Scenario: Imported post is not ready
+- **WHEN** an imported post is marked as published or scheduled and is not ready
+- **THEN** that post SHALL NOT be imported and SHALL be reported as an error with its reasons
+- **AND** the other posts SHALL still be imported
+
+#### Scenario: Scheduled post is not ready
+- **WHEN** the scheduled time arrives and the post is not ready
+- **THEN** it SHALL remain unpublished and the reason SHALL be shown in the admin
+
+### Requirement: Available Slug Suggestion
+The system SHALL derive a slug from the title of a new post and SHALL suggest one that is not used by any post, including removed posts, or by a former slug.
+
+#### Scenario: Title already used
+- **WHEN** the derived slug is already in use
+- **THEN** the suggestion SHALL append the lowest available numeric suffix starting at `-2`
+
+#### Scenario: Stylized characters
+- **WHEN** the title contains compatibility characters such as mathematical digits
+- **THEN** the slug SHALL use their normalized form
+
+#### Scenario: Manually edited or saved slug
+- **WHEN** the admin has edited the slug or the post has already been saved
+- **THEN** changing the title SHALL NOT change the slug
+
+#### Scenario: Manual slug cleared before the first save
+- **WHEN** the admin clears a manually entered slug on a post that has never been saved
+- **THEN** changing the title SHALL suggest a slug again
+
+#### Scenario: Saved before the suggestion arrives
+- **WHEN** the admin saves while a suggestion is pending
+- **THEN** the save SHALL wait for the suggestion and use it, so that a former slug of another post is not taken over
+
+#### Scenario: Slug taken before saving
+- **WHEN** another post takes the suggested slug before the save completes
+- **THEN** the save SHALL be rejected with the conflicting post identified
+- **AND** the slug SHALL NOT be changed automatically
+
+### Requirement: Slug Characters For New Slugs
+The system SHALL trim surrounding whitespace, SHALL reject remaining whitespace and `%` in a new or changed slug, and SHALL continue to accept an existing slug that has not been changed.
+
+#### Scenario: Existing slug unchanged
+- **WHEN** a post whose existing slug contains a newly disallowed character is saved without changing the slug
+- **THEN** the save SHALL succeed
+
+### Requirement: Unpublished Changes Stay Private
+已發布文章與案例的修改 SHALL 先存為未發布的變更，每篇最多一份。發布前 SHALL NOT 出現在公開頁、公開 API、搜尋、RSS、sitemap 或共用快取。
+
+#### Scenario: 修改已發布的文章
+- **WHEN** 編輯者修改已發布的文章並儲存
+- **THEN** 訪客仍看到原本的標題、摘要、內文、封面與網址
+- **AND** 後台標示有未發布的變更、最後編輯者與時間
+
+#### Scenario: 自動儲存
+- **WHEN** 編輯者修改已發布的文章後停止輸入
+- **THEN** 系統自動存成未發布的變更，前台不變
+
+#### Scenario: 編輯頁的精選設定
+- **WHEN** 編輯者開啟已發布文章的編輯頁
+- **THEN** 頁面不提供精選勾選，並說明可在列表切換且立即生效
+- **AND** 發布變更不改變目前的精選狀態
+
+#### Scenario: 尚未填完
+- **WHEN** 未發布的變更不符發布條件
+- **THEN** 系統可以儲存，但拒絕發布並指出需要處理的欄位
+
+#### Scenario: 兩人同時編輯
+- **GIVEN** 兩人開啟同一篇文章，且其中一人已儲存
+- **WHEN** 另一人儲存
+- **THEN** 系統不覆蓋對方內容，並保留該使用者的輸入
+
+#### Scenario: 預覽
+- **WHEN** 具有 `posts:write` 權限的人預覽
+- **THEN** 看到未發布的變更；沒有權限的人看到公開內容
+
+#### Scenario: 刪除引用的圖片
+- **WHEN** 管理者刪除只被未發布的變更使用的圖片
+- **THEN** 系統擋下並指出使用的文章
+
+### Requirement: Publish Or Discard Unpublished Changes
+編輯者 SHALL 能發布或捨棄未發布的變更。發布 SHALL 一次更新所有欄位，並保存發布前的內容作為版本。
+
+#### Scenario: 發布變更
+- **WHEN** 編輯者按「發布」且符合條件
+- **THEN** 前台更新為新內容，版本紀錄增加一筆，不再有未發布的變更
+- **AND** 改過網址時，舊網址轉到新網址
+
+#### Scenario: 公開內容已改變
+- **GIVEN** 建立變更後，公開內容已由其他方式更新
+- **WHEN** 編輯者發布
+- **THEN** 系統先說明會取代較新的內容，確認後才發布
+
+#### Scenario: 網址已被使用
+- **WHEN** 變更中的代稱在發布前被其他文章使用
+- **THEN** 系統不發布，公開內容與變更都保留
+
+#### Scenario: 捨棄變更
+- **WHEN** 編輯者確認捨棄
+- **THEN** 編輯畫面回到公開內容，確認前已說明無法復原
+
+#### Scenario: 改回草稿
+- **GIVEN** 已發布的文章有未發布的變更
+- **WHEN** 編輯者將文章改回草稿
+- **THEN** 前台不再顯示該文章，修改中的內容成為草稿內容，原公開內容可由版本紀錄找回
+
+#### Scenario: 變更無法併入
+- **GIVEN** 變更缺少標題、摘要或內容，或代稱已被使用、引用的圖片已刪除
+- **WHEN** 編輯者將文章改回草稿
+- **THEN** 系統不下架該篇並說明原因，公開內容與變更都不變
+- **AND** 批次操作時其他文章照常處理
+
+#### Scenario: 匯入會下架有變更的文章
+- **GIVEN** 已發布的文章有未發布的變更
+- **WHEN** 匯入檔將該文章設為草稿
+- **THEN** 系統略過該篇，公開內容與變更都不變，並說明須先發布或捨棄
+
+#### Scenario: 不能排程變更
+- **WHEN** 編輯者嘗試為已發布文章的變更設定排程
+- **THEN** 系統說明排程只用於首次發布

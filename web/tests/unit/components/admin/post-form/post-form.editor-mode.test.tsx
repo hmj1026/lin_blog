@@ -123,8 +123,8 @@ describe("AdminPostForm", () => {
     });
     await userEvent.click(saveButton);
 
-    const dialog = screen.getByRole("dialog", { name: "以一般模式儲存？" });
-    expect(dialog).toHaveTextContent("一般模式將不可逆地剝除區塊結構與 inline 樣式");
+    const dialog = screen.getByRole("dialog", { name: "移除格式並儲存？" });
+    expect(dialog).toHaveTextContent("會移除不支援的格式");
     expect(fetchMock.mock.calls.filter(([url]) => !(url === "/api/posts/slug-suggestion"))).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "取消" }));
