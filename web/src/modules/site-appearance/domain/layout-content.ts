@@ -162,6 +162,37 @@ export function blankMissingLayoutKeys<T extends object>(version: T, current: ob
   return result as T;
 }
 
+/** 不受鍵的順序影響的比較；資料庫回傳的 JSON 不保留順序。 */
+function isSame(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const [left, right] = [a, b] as Record<string, unknown>[];
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => Object.hasOwn(right, key) && isSame(left[key], right[key]));
+}
+
+/**
+ * 拿掉和公開值相同的版型欄位與鍵：改了又改回原值不算自己改過，之後發布才不會蓋掉他人的新內容。
+ * 公開沒有的鍵視為空值，因此清掉公開已有內容的空值會留下。
+ */
+export function omitUnchangedLayoutKeys<T extends object>(edits: T, published: object): T {
+  const result = { ...edits } as Record<string, unknown>;
+  const base = published as Record<string, unknown>;
+  if (result.layout === base.layout) delete result.layout;
+  for (const field of KEYED_LAYOUT_FIELDS) {
+    const own = result[field];
+    if (!isRecord(own)) continue;
+    const under = isRecord(base[field]) ? base[field] : {};
+    const changed = Object.entries(own).filter(([key, value]) => {
+      const blank = BLANK[field](key) as object;
+      return !isSame({ ...blank, ...value as object }, { ...blank, ...under[key] as object });
+    });
+    if (changed.length) result[field] = Object.fromEntries(changed);
+    else delete result[field];
+  }
+  return result as T;
+}
+
 /**
  * 併入公開值之後的版型欄位再驗證一次，只查草稿帶到、這次要改寫的欄位。
  * 草稿沒有帶的鍵出錯時，訊息註明問題在目前公開的內容。

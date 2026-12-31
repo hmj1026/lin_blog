@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
-import { PostDetail } from "@/components/post-detail";
+import { PostEssentials, postTemplateProps } from "@/components/post-page";
+import { getTemplate } from "@/components/templates";
+import { PostDetail } from "@/components/templates/post-detail";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { canPreviewDraft } from "@/lib/server/draft-preview";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
@@ -39,5 +41,10 @@ export default async function PostPage({ params }: PostPageProps) {
   const settings = await siteSettingsQueries.getDefault();
   const postView = toFrontendPost(post, settings);
   const related = relatedRaw.map((post) => toFrontendPost(post, settings));
-  return <PostDetail post={post} postView={postView} related={related} allowDraft={allowDraft} />;
+  const PostTemplate = await getTemplate("post", PostDetail);
+  return (
+    <PostEssentials post={post} postView={postView} allowDraft={allowDraft}>
+      <PostTemplate {...postTemplateProps(post, postView, related)} />
+    </PostEssentials>
+  );
 }

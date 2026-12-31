@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { Pagination } from "@/components/pagination";
-import { PostCard } from "@/components/post-card";
+import { getTemplate } from "@/components/templates";
+import { PostListTemplate } from "@/components/templates/post-list";
 import { toFrontendPost } from "@/lib/frontend/post";
+import { toTemplatePost } from "@/lib/frontend/template-post";
 import { readPublicSettings } from "@/lib/frontend/public-settings";
 import { postsQueries } from "@/lib/server-queries";
 import { lifePath } from "@/lib/utils/url";
@@ -46,51 +46,11 @@ export async function LifeListing({ searchParams, rawSlug }: { searchParams: Lif
     listPosts(await readPage(searchParams), category?.slug),
     readPublicSettings(),
   ]);
-  const posts = result.data.map((post) => toFrontendPost(post, settings));
+  const posts = result.data.map((post) => toTemplatePost(toFrontendPost(post, settings)));
   const { pagination } = result;
   // 目前分類沒有公開文章時仍列出並呈選取狀態
   const shown = category && !categories.some(({ slug }) => slug === category.slug) ? [...categories, category] : categories;
-  const filters = [{ slug: undefined, name: "全部" }, ...shown];
 
-  return (
-    <div className="space-y-12">
-      <section className="section-shell space-y-4 pt-10">
-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-600">Life</p>
-        <h1 className="font-display text-4xl text-primary">{category?.name ?? TITLE}</h1>
-        <nav aria-label="生活分類" className="flex flex-wrap gap-2">
-          {filters.map(({ slug, name }) => {
-            const active = slug === category?.slug;
-            return (
-              <Link
-                key={slug ?? ""}
-                href={lifePath(slug) as never}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${active ? "border-accent-600 bg-accent-600 text-white" : "border-line text-primary hover:border-primary/40"}`}
-              >
-                {name}
-              </Link>
-            );
-          })}
-        </nav>
-      </section>
-
-      <section className="section-shell space-y-6">
-        <div className="grid gap-6 md:grid-cols-2">
-          {posts.map((post) => (
-            <PostCard key={post.slug} post={post} />
-          ))}
-        </div>
-        {posts.length === 0 && (
-          <p className="rounded-2xl border border-line bg-white p-6 text-center text-base text-base-300 dark:bg-base-100 dark:text-base-600">
-            內容整理中，敬請期待。
-          </p>
-        )}
-        {pagination.totalPages > 1 && (
-          <div className="pt-6">
-            <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} baseUrl={lifePath(category?.slug)} />
-          </div>
-        )}
-      </section>
-    </div>
-  );
+  const PostList = await getTemplate("postList", PostListTemplate);
+  return <PostList kind="life" title={TITLE} category={category} categories={shown} posts={posts} pagination={pagination} />;
 }

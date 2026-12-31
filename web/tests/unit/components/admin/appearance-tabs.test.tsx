@@ -261,7 +261,8 @@ describe("版面圖片頁籤", () => {
     expect(picker).toHaveAccessibleDescription("焦點：水平 75，垂直 25");
 
     await user.click(life.getByRole("button", { name: "移除：生活靈感區塊" }));
-    await waitFor(() => expect(lastContent(send).placements.life).toMatchObject({ image: "", alt: "" }), AUTOSAVE);
+    // 這個位置公開沒有圖片，清空後等於沒改
+    await waitFor(() => expect(lastContent(send)).not.toHaveProperty("placements"), AUTOSAVE);
   });
 
   it("媒體庫已刪除的圖片要標示；發布時移到該欄位，移除後可發布", async () => {
@@ -425,6 +426,20 @@ describe("他人同時發布", () => {
     await user.click(screen.getByRole("tab", { name: "版型" }));
     expect(screen.getByRole("radio", { name: /^筆記風/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /^筆記風/ }).closest("label")).toHaveTextContent("使用中");
+  });
+
+  it("輸入再改回原值，草稿不帶該鍵；清掉公開圖片的空值照樣保留", async () => {
+    const { send } = conflicted();
+    render(element(publicBefore));
+    const user = userEvent.setup();
+
+    fireEvent.change(alt("合作區塊"), { target: { value: "改一下" } });
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    fireEvent.change(alt("合作區塊"), { target: { value: "原本" } });
+    await waitFor(() => expect(lastContent(send)).not.toHaveProperty("placements"), AUTOSAVE);
+
+    await user.click(within(screen.getByRole("group", { name: "生活靈感區塊" })).getByRole("button", { name: /移除/ }));
+    await waitFor(() => expect(lastContent(send).placements).toEqual({ life: { image: "", alt: "", focus: { x: 50, y: 50 } } }), AUTOSAVE);
   });
 
   it.each([

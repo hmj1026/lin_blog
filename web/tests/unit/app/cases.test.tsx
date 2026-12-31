@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
 }));
 
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("找不到"); } }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: {

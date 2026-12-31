@@ -200,6 +200,8 @@ describe("版型編排與版面圖片（資料庫）", () => {
     expect(content.placements.life).toEqual(placement(a.id));
     expect(content.placements.cta).toMatchObject({ image: "", alt: "" });
     expect(content.sectionExtras.cta).toMatchObject({ title: "" });
+    // 還原並發布後，公開內容與該版本沒有差異
+    expect((await revisionsUseCases.describeRevision("homepage", SINGLETON_ID, latest.id)).changes).toEqual([]);
   });
 
   it("公開值本身缺替代文字時，改別的圖片也要先處理，訊息指出是公開內容", async () => {

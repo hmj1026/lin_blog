@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
   defaultArrangement, fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_FIELDS, HOME_SECTION_LABELS, isBlankSection, isSiteLayout,
-  KEYED_LAYOUT_FIELDS, LAYOUT_DRAFT_KEYS, mergeLayoutContent,
+  KEYED_LAYOUT_FIELDS, LAYOUT_DRAFT_KEYS, mergeLayoutContent, omitUnchangedLayoutKeys,
   publicPageSwitches, requiresTitle, SITE_LAYOUT_REGISTRY,
   type Homepage, type HomeSection, type HomeSectionKey, type PageSwitches,
 } from "@/modules/site-appearance/client";
@@ -95,7 +95,7 @@ export function HomepageEditor({
   const [sections, setSections] = useState(() => fillAddedFields(draft?.content ?? initial).sections);
   const [navItems, setNavItems] = useState(() => fillAddedFields(draft?.content ?? initial).navItems);
   const [switches, setSwitches] = useState(() => publicPageSwitches(draft?.content ?? initial));
-  const [edits, setEdits] = useState<LayoutEdits>(() => pickLayoutEdits(draft?.content));
+  const [edits, setEdits] = useState<LayoutEdits>(() => omitUnchangedLayoutKeys(pickLayoutEdits(draft?.content), publicLayout));
   // 剛發布的內容在重新整理帶回新的公開值之前先疊在畫面上
   const [sent, setSent] = useState<{ over: PublicLayout; values: LayoutEdits }>();
   const published = sent?.over === publicLayout ? mergeLayoutContent(publicLayout, sent.values) : publicLayout;
@@ -168,11 +168,15 @@ export function HomepageEditor({
   const updateSection = (key: HomeSectionKey, patch: Partial<HomeSection>) => (
     setSections((previous) => previous.map((item) => item.key === key ? { ...item, ...patch } : item))
   );
+  /** 版型欄位的修改都經過這裡：改回公開值的鍵不留在草稿。 */
+  const editLayout = (change: (value: LayoutEdits) => LayoutEdits) => (
+    setEdits((value) => omitUnchangedLayoutKeys(change(value), published))
+  );
   const editArrangement = (next: typeof arrangement) => (
-    setEdits((value) => ({ ...value, arrangements: { ...value.arrangements, [arranged!]: next } }))
+    editLayout((value) => ({ ...value, arrangements: { ...value.arrangements, [arranged!]: next } }))
   );
   const editExtras = (patch: NonNullable<LayoutEdits["sectionExtras"]>) => (
-    setEdits((value) => ({ ...value, sectionExtras: { ...value.sectionExtras, ...patch } }))
+    editLayout((value) => ({ ...value, sectionExtras: { ...value.sectionExtras, ...patch } }))
   );
   const editCta = (patch: { title?: string; description?: string }) => (
     editExtras({ cta: { eyebrow: "", title: "", description: "", links: [], ...extras.cta, ...patch } })
@@ -304,18 +308,13 @@ export function HomepageEditor({
           {panel("images", fields(
             <PlacementFields placements={placements} services={services} unpublishedServices={unpublishedServices}
               missingImages={missingImages} supported={arranged !== null} onLocate={locate}
-              onChange={(key, placement) => setEdits((value) => ({
+              onChange={(key, placement) => editLayout((value) => ({
                 ...value, placements: { ...value.placements, [key]: placement },
               }))} />,
           ))}
           {panel("layout", fields(
             <LayoutFields selected={layout} published={publicLayoutKey} arrangement={arrangement} canPreviewSite={canPublish}
-              // 選回目前公開的版型等於沒改
-              onSelect={(next) => setEdits((value) => {
-                const chosen = { ...value, layout: next as LayoutEdits["layout"] };
-                if (next === published.layout) delete chosen.layout;
-                return chosen;
-              })}
+              onSelect={(next) => editLayout((value) => ({ ...value, layout: next as LayoutEdits["layout"] }))}
               onPalette={(palette) => editArrangement({ ...arrangement!, palette })} />,
           ))}
         </div>

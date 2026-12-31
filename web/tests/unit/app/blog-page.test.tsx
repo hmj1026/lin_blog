@@ -12,6 +12,8 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
+
 // Mock Link
 vi.mock("next/link", () => ({
   default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a>,

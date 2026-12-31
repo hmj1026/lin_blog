@@ -4,6 +4,7 @@ import AboutPage, { generateMetadata } from "@/app/(frontend)/about/page";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
 vi.mock("@/lib/server-queries", () => ({ siteSettingsQueries: { getDefault: vi.fn() } }));
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn(() => { throw new Error("not-found"); }) }));
 vi.mock("@/components/raw-html-post-frame", () => ({ RawHtmlPostFrame: () => <div data-testid="raw-frame" /> }));
 

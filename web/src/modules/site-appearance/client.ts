@@ -5,7 +5,9 @@ export {
   SECTION_EXTRA_LABELS, isPlacementKey, type ArrangedLayout, type LayoutBlockKey,
 } from "./domain/declarations";
 export { isSafeHref } from "./domain/copy-fields";
-export { blankMissingLayoutKeys, defaultArrangement, KEYED_LAYOUT_FIELDS, mergeLayoutContent } from "./domain/layout-content";
+export {
+  blankMissingLayoutKeys, defaultArrangement, KEYED_LAYOUT_FIELDS, mergeLayoutContent, omitUnchangedLayoutKeys,
+} from "./domain/layout-content";
 export type { LayoutArrangement, Placement, SectionExtras } from "./domain/layout-content";
 export {
   fillAddedFields, isBlankSection, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, requiresTitle, resolvePageSwitches, toRenderableHomepage,

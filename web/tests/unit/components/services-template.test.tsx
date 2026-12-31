@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ServicesTemplate } from "@/components/services-template";
+import { ServicesTemplate } from "@/components/templates/services-template";
 import type { FeaturedCaseView } from "@/lib/server/storefront";
 import { servicesPageSchema, toServicesView } from "@/modules/site-pages/client";
 

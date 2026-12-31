@@ -21,6 +21,9 @@ vi.mock("next/navigation", () => ({
   redirect: () => { throw new Error("REDIRECT"); },
 }));
 
+// 測試不在請求範圍內，沒有版型預覽可讀
+vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: async () => null }));
+
 // 只替換瀏覽器端元件：導覽項目照實輸出
 vi.mock("@/components/layouts/classic/navbar-client", () => ({
   NavbarClient: ({ navItems }: { navItems: Array<{ label: string; href: string }> }) =>

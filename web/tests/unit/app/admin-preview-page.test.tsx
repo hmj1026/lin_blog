@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import * as preview from "@/app/(preview)/admin/preview/[page]/page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
-import { pageDraftQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { pageDraftQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
@@ -26,7 +26,7 @@ vi.mock("@/lib/server-queries", () => ({
   },
   sitePagesQueries: {
     getCollaboration: vi.fn(async () => ({ title: " ", content: "<p>公開邀約</p>", allowRawHtml: false, showRawHtmlToc: false })),
-    getServices: vi.fn(async () => ({ published: false })),
+    getServices: vi.fn(async () => ({ title: "公開服務", published: false })),
   },
   siteSettingsQueries: { getDefault: vi.fn(async () => ({ aboutTitle: "公開標題", aboutContent: "<p>公開內容</p>" })) },
 }));
@@ -45,8 +45,23 @@ vi.mock("@/components/layouts", () => {
       <p>{name} 首頁 {homepage?.sections[0].title} 連結 {homepage?.sections[0].links.length}</p>
     ),
   });
-  return { LAYOUT_COMPONENTS: { CLASSIC: layout("經典"), EDITORIAL: layout("編輯風") } };
+  const list = (name: string) => function Custom({ children }: { children?: React.ReactNode }) {
+    return <p>{name} {children}</p>;
+  };
+  const templates = {
+    contentPage: ({ kind, content }: { kind: string; content: { html: string } }) => <p>自訂內頁 {kind} {content.html}</p>,
+    services: ({ page }: { page: { title: string } }) => <p>自訂服務頁 {page.title}</p>,
+    postList: list("自訂文章列表"), caseList: list("自訂案例列表"), contact: list("自訂聯絡頁"),
+  };
+  return { LAYOUT_COMPONENTS: { CLASSIC: layout("經典"), EDITORIAL: { ...layout("編輯風"), templates } } };
 });
+// 上面的頁面替身只輸出一段文字；共用範本原樣呈現，才看得出有沒有換成版型的範本
+vi.mock("@/components/templates/post-list", () => ({ PostListTemplate: ({ children }: { children?: React.ReactNode }) => <p>{children}</p> }));
+vi.mock("@/components/templates/case-list", () => ({ CaseListTemplate: ({ children }: { children?: React.ReactNode }) => <p>{children}</p> }));
+vi.mock("@/components/templates/contact", () => ({ ContactTemplate: ({ children }: { children?: React.ReactNode }) => <p>{children}</p> }));
+vi.mock("@/lib/server/storefront", () => ({
+  getServicesPageView: vi.fn(async (page: { title: string }) => ({ page, featuredCase: null, contactOpen: false })),
+}));
 
 const SECRET = "草稿機密標題";
 const draftHomepage = (): Homepage => {
@@ -118,7 +133,7 @@ describe("草稿預覽頁", () => {
     ["contact", "「合作聯絡」頁面目前未公開，訪客看不到。"],
   ])("可切到 %s 頁面，頁首依草稿", async (view, text) => {
     await show("homepage", "EDITORIAL", view);
-    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveTextContent(text);
     expect(screen.getByText(/編輯風 導覽/)).toBeInTheDocument();
     expect(screen.queryByText(/編輯風 首頁/)).toBeNull();
   });
@@ -195,6 +210,60 @@ describe("草稿預覽頁", () => {
     await show("collaboration");
     expect(screen.getByRole("heading", { level: 1, name: "合作邀約" })).toBeInTheDocument();
     expect(screen.getByText("公開邀約")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["about", { aboutTitle: "草稿", aboutContent: "<p>草稿段落</p><script>x()</script>" }, "自訂內頁 about <p>草稿段落</p>"],
+    ["collaboration", { title: "草稿邀約", content: "<p>草稿段落</p><script>x()</script>" }, "自訂內頁 collaboration <p>草稿段落</p>"],
+    ["services", { title: "草稿服務" }, "自訂服務頁 草稿服務"],
+  ])("版型有提供範本時，%s 預覽使用它，內文已消毒", async (page, content, expected) => {
+    vi.mocked(siteAppearanceQueries.getLayout).mockResolvedValue("EDITORIAL");
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record(content));
+    await show(page);
+    expect(screen.getByRole("main")).toHaveTextContent(expected, { normalizeWhitespace: false });
+    expect(screen.getByRole("main")).not.toHaveTextContent("x()");
+  });
+
+  /** 公開版型是經典，首頁草稿改選 `layout`；其他頁面的草稿是 `content`。 */
+  const draftLayout = (layout: string, content: object = {}) => vi.mocked(pageDraftQueries.get)
+    .mockImplementation(async (page) => record(page === "homepage" ? { ...draftHomepage(), layout } : content));
+
+  it.each([
+    ["about", { aboutContent: "<p>草稿段落</p>" }, "自訂內頁 about <p>草稿段落</p>"],
+    ["collaboration", { content: "<p>草稿段落</p>" }, "自訂內頁 collaboration <p>草稿段落</p>"],
+    ["services", { title: "草稿服務" }, "自訂服務頁 草稿服務"],
+  ])("%s 預覽用首頁草稿改選的版型與範本，不是公開中的版型", async (page, content, expected) => {
+    draftLayout("EDITORIAL", content);
+    await show(page);
+    expect(screen.getByRole("main")).toHaveTextContent(expected, { normalizeWhitespace: false });
+    expect(screen.getByText(/編輯風 導覽/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["blog", "自訂文章列表 文章總覽內容"],
+    ["cases", "自訂案例列表 案例內容"],
+    ["contact", "自訂聯絡頁 聯絡內容"],
+    ["services", "自訂服務頁 公開服務"],
+  ])("%s 頁面用草稿改選版型的範本", async (view, expected) => {
+    draftLayout("EDITORIAL");
+    vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ showContact: true } as never);
+    vi.mocked(sitePagesQueries.getServices).mockResolvedValueOnce({ title: "公開服務", published: true } as never);
+    await show("homepage", undefined, view);
+    expect(screen.getByRole("main")).toHaveTextContent(expected);
+  });
+
+  it("草稿改回經典時，內頁不沿用公開版型的範本", async () => {
+    vi.mocked(siteAppearanceQueries.getLayout).mockResolvedValue("EDITORIAL");
+    draftLayout("CLASSIC");
+    await show("homepage", undefined, "blog");
+    expect(screen.getByRole("main")).not.toHaveTextContent("自訂");
+    expect(screen.getByText(/經典 導覽/)).toBeInTheDocument();
+  });
+
+  it("草稿沒有改選版型時，內頁用公開中的版型", async () => {
+    await show("homepage", undefined, "blog");
+    expect(screen.getByText(/經典 導覽/)).toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toHaveTextContent("自訂");
   });
 
   it("不支援的頁面回 404", async () => {

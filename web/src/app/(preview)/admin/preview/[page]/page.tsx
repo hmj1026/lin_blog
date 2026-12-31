@@ -6,8 +6,14 @@ import ContactPage from "@/app/(frontend)/contact/page";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { PreviewFrame } from "@/components/preview-frame";
-import { ServicesTemplate } from "@/components/services-template";
-import { SiteContentPage } from "@/components/site-content-page";
+import { renderPageContent } from "@/components/page-content";
+import { resolveTemplate } from "@/components/templates";
+import { CaseListTemplate } from "@/components/templates/case-list";
+import { ContactTemplate } from "@/components/templates/contact";
+import { PostListTemplate } from "@/components/templates/post-list";
+import type { PageTemplates } from "@/components/templates/types";
+import { ServicesTemplate } from "@/components/templates/services-template";
+import { SiteContentPage } from "@/components/templates/site-content-page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { isPreviewView, type PreviewView } from "@/lib/preview-selection";
@@ -50,74 +56,101 @@ function render(layout: SiteLayout, homepage: Homepage | undefined, content: Rea
   );
 }
 
-type PreviewInput = { draft: object | undefined; active: SiteLayout; requested: string | undefined; view: PreviewView };
+type PreviewInput = {
+  draft: object | undefined; active: SiteLayout; requested: string | undefined; view: PreviewView;
+  /** 首頁草稿改選的版型；沒有改選時是 undefined。 */
+  selected: SiteLayout | undefined;
+};
 
 const closed = (name: string) => <p className="section-shell py-12">「{name}」頁面目前未公開，訪客看不到。</p>;
 
-/** 版面圖片所在的內頁；文字是目前公開的內容，頁首與頁尾依草稿。 */
-const VIEWS: Record<Exclude<PreviewView, "home">, (homepage: Homepage) => Promise<React.ReactNode>> = {
-  async blog() {
-    return <BlogPage searchParams={Promise.resolve({})} />;
+/**
+ * 公開頁依公開中的版型挑範本；這裡取它準備好的資料，改交給預覽版型的範本。
+ * 公開頁直接回傳範本元素，由 `page-templates.test.tsx` 固定。
+ */
+async function withTemplate<K extends keyof PageTemplates>(
+  layout: SiteLayout, key: K, shared: PageTemplates[K], page: Promise<React.ReactElement>,
+) {
+  const Template = resolveTemplate(layout, key, shared) as React.FunctionComponent<object>;
+  return <Template {...(await page).props as object} />;
+}
+
+/** 版面圖片所在的內頁；文字是目前公開的內容，頁首、頁尾與範本依草稿。 */
+const VIEWS: Record<Exclude<PreviewView, "home">, (layout: SiteLayout, homepage: Homepage) => Promise<React.ReactNode>> = {
+  async blog(layout) {
+    return withTemplate(layout, "postList", PostListTemplate, BlogPage({ searchParams: Promise.resolve({}) }));
   },
-  async services() {
+  async services(layout) {
     const page = await sitePagesQueries.getServices();
-    return page.published ? <ServicesTemplate {...await getServicesPageView(page)} /> : closed("服務項目");
+    if (!page.published) return closed("服務項目");
+    const Services = resolveTemplate(layout, "services", ServicesTemplate);
+    return <Services {...await getServicesPageView(page)} />;
   },
-  async cases(homepage) {
+  async cases(layout, homepage) {
     const settings = await siteSettingsQueries.getDefault();
     const open = settings?.showCases !== false && resolvePageSwitches(settings, homepage).showCases;
-    return open ? <CasesPage searchParams={Promise.resolve({})} /> : closed("實戰案例");
+    if (!open) return closed("實戰案例");
+    return withTemplate(layout, "caseList", CaseListTemplate, CasesPage({ searchParams: Promise.resolve({}) }));
   },
-  async contact() {
+  async contact(layout) {
     const settings = await siteSettingsQueries.getDefault();
-    return settings?.showContact ? <ContactPage searchParams={Promise.resolve({})} /> : closed("合作聯絡");
+    if (!settings?.showContact) return closed("合作聯絡");
+    return withTemplate(layout, "contact", ContactTemplate, ContactPage({ searchParams: Promise.resolve({}) }));
   },
 };
 
 const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNode>> = {
-  async homepage({ draft, active, requested, view }) {
+  async homepage({ draft, active, selected, requested, view }) {
     const [stored, publicLayout] = await Promise.all([
       draft ?? siteAppearanceQueries.getHomepage(), siteAppearanceQueries.getLayoutContent(),
     ]);
     // 草稿沒有的版型欄位與鍵沿用公開的值；先併入再濾掉清空的圖片，清空才不會退回公開圖
     const homepage = toRenderableHomepage(mergeLayoutContent(publicLayout, stored) as Homepage);
-    // 沒指定版型時跟著草稿的選擇；沒改選且公開版型不用共用首頁，改用有用到的版型
-    const fallback = SITE_LAYOUT_REGISTRY[active].usesHomepage ? active : HOMEPAGE_LAYOUTS[0];
-    const layout = [requested, (draft as Homepage | undefined)?.layout].find(isSiteLayout) ?? fallback;
-    if (view !== "home") return render(layout, homepage, await VIEWS[view](homepage));
+    // 沒指定版型時跟著草稿的選擇；沒改選且公開版型不用共用首頁，首頁改用有用到的版型
+    const fallback = view === "home" && !SITE_LAYOUT_REGISTRY[active].usesHomepage ? HOMEPAGE_LAYOUTS[0] : active;
+    const layout = [requested, selected].find(isSiteLayout) ?? fallback;
+    if (view !== "home") return render(layout, homepage, await VIEWS[view](layout, homepage));
     const { Home } = LAYOUT_COMPONENTS[layout];
     return render(layout, homepage, <Home homepage={homepage} />);
   },
 
-  async about({ draft, active }) {
+  async about({ draft, active, selected }) {
+    const layout = selected ?? active;
     // 較早儲存的草稿沒有標題區欄位，與發布時一樣沿用目前公開的值
     const about = { ...await siteSettingsQueries.getDefault(), ...draft } as Partial<AboutContent>;
-    return render(active, undefined, (
-      <SiteContentPage
+    const ContentPage = resolveTemplate(layout, "contentPage", SiteContentPage);
+    return render(layout, undefined, (
+      <ContentPage
+        kind="about"
         title={about.aboutTitle?.trim() || "關於我"}
-        content={about.aboutContent ?? null}
-        allowRawHtml={about.aboutAllowRawHtml ?? false}
+        content={renderPageContent({
+          content: about.aboutContent, allowRawHtml: about.aboutAllowRawHtml ?? false, portrait: about.aboutPortrait,
+        })}
         showRawHtmlToc={about.aboutShowRawHtmlToc ?? false}
         hideTitle={about.aboutHideTitle}
         excerpt={about.aboutExcerpt}
         portrait={about.aboutPortrait}
         portraitAlt={about.aboutPortraitAlt}
-        testId="about-page"
         previewing
       />
     ));
   },
 
-  async collaboration({ draft, active }) {
+  async collaboration({ draft, active, selected }) {
+    const layout = selected ?? active;
     const page = { ...await sitePagesQueries.getCollaboration(), ...draft };
-    return render(active, undefined, (
-      <SiteContentPage {...page} title={page.title?.trim() || "合作邀約"} testId="collaboration-page" previewing />
+    const ContentPage = resolveTemplate(layout, "contentPage", SiteContentPage);
+    return render(layout, undefined, (
+      <ContentPage kind="collaboration" title={page.title?.trim() || "合作邀約"} content={renderPageContent(page)}
+        showRawHtmlToc={page.showRawHtmlToc} previewing />
     ));
   },
 
-  async services({ draft, active }) {
+  async services({ draft, active, selected }) {
+    const layout = selected ?? active;
     const page = { ...await sitePagesQueries.getServices(), ...draft };
-    return render(active, undefined, <ServicesTemplate {...await getServicesPageView(page)} />);
+    const Services = resolveTemplate(layout, "services", ServicesTemplate);
+    return render(layout, undefined, <Services {...await getServicesPageView(page)} />);
   },
 };
 
@@ -127,8 +160,15 @@ export default async function DraftPreviewPage({ params, searchParams }: Props) 
   const { page } = await params;
   if (!isDraftPage(page)) notFound();
 
-  const [draft, active, { layout, view }] = await Promise.all([
-    pageDraftQueries.get(page), siteAppearanceQueries.getLayout(), searchParams,
+  const [draft, homepageDraft, active, { layout, view }] = await Promise.all([
+    pageDraftQueries.get(page),
+    // 版型選在首頁草稿裡，其他頁面的預覽也要跟著它
+    page === "homepage" ? null : pageDraftQueries.get("homepage"),
+    siteAppearanceQueries.getLayout(), searchParams,
   ]);
-  return PREVIEWS[page]({ draft: draft?.content, active, requested: layout, view: isPreviewView(view) ? view : "home" });
+  const chosen = ((page === "homepage" ? draft : homepageDraft)?.content as Homepage | undefined)?.layout;
+  return PREVIEWS[page]({
+    draft: draft?.content, active, selected: isSiteLayout(chosen) ? chosen : undefined,
+    requested: layout, view: isPreviewView(view) ? view : "home",
+  });
 }

@@ -6,6 +6,8 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
+
 vi.mock("@/components/discovery/search-result-card", () => ({
   SearchResultCard: () => null,
 }));

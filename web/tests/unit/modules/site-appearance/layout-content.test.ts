@@ -5,8 +5,8 @@ import {
   DEFAULT_HOMEPAGE, homepageDraftSchema, homepageSchema, parsePublishableHomepage, toRenderableHomepage, type Homepage,
 } from "@/modules/site-appearance/domain/homepage";
 import {
-  blankMissingLayoutKeys, defaultArrangement, layoutColumns, mergeLayoutContent, pickLayoutContent, readLayoutContent,
-  resolveSelectedLayout,
+  blankMissingLayoutKeys, defaultArrangement, layoutColumns, mergeLayoutContent, omitUnchangedLayoutKeys, pickLayoutContent,
+  readLayoutContent, resolveSelectedLayout,
 } from "@/modules/site-appearance/domain/layout-content";
 
 const withV9 = (value: unknown) => value === "V9" || SITE_LAYOUTS.includes(value as never);
@@ -39,6 +39,27 @@ describe("版型內容逐鍵併入", () => {
       },
     });
     expect(blankMissingLayoutKeys({ sections: [] }, current)).toEqual({ sections: [] });
+  });
+});
+
+describe("略過沒改的鍵", () => {
+  const cleared = { image: "", alt: "", focus: { x: 50, y: 50 } };
+  const published = {
+    layout: "EDITORIAL", placements: { life: image }, sectionExtras: { cta: { eyebrow: "", title: "聊聊", description: "", links: [] } },
+  };
+
+  it("與公開值相同、或公開沒有而值是空的鍵不留在草稿", () => {
+    expect(omitUnchangedLayoutKeys({
+      layout: "EDITORIAL",
+      placements: { life: { focus: image.focus, alt: image.alt, image: image.image }, cta: cleared },
+      sectionExtras: { cta: published.sectionExtras.cta, hero: { focus: { x: 50, y: 50 } } },
+      arrangements: { V9: defaultArrangement("V9") },
+    }, published)).toEqual({});
+  });
+
+  it("與公開值不同的鍵保留，包含清掉公開圖片的空值", () => {
+    const edits = { layout: "NOTEBOOK", placements: { life: cleared, cta: image } };
+    expect(omitUnchangedLayoutKeys(edits, published)).toEqual(edits);
   });
 });
 

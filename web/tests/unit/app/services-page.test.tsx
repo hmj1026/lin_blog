@@ -9,7 +9,7 @@ vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
   inquiryQueries: { getFormAvailability: form },
   postsQueries: { listPublishedPosts: vi.fn(), listPublishedPostsPaginated: vi.fn(async () => ({ pagination: { total: 1 } })) },
-  siteAppearanceQueries: {},
+  siteAppearanceQueries: { getLayout: async () => "CLASSIC" },
   sitePagesQueries: { getServices: vi.fn(), getCollaboration: vi.fn(async () => ({ published: false })) },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
