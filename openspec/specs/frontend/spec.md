@@ -514,3 +514,20 @@ MUST NOT 顯示。
 - **WHEN** 訪客開啟 `/contact`
 - **THEN** 頁面顯示表單，Email 與社群平台作為備用聯絡方式
 - **AND** 只用鍵盤也能完成填寫與送出，狀態與錯誤可被輔助科技讀取
+
+### Requirement: Theme Resolved Before First Paint
+公開頁 SHALL 在首次繪製前決定深色或淺色，SHALL NOT 先顯示另一種顏色。
+
+#### Scenario: 已選擇深色
+- **GIVEN** 訪客先前選擇深色，系統為淺色
+- **WHEN** 重新載入公開頁
+- **THEN** 第一次繪製就是深色
+
+#### Scenario: 停用 JavaScript
+- **WHEN** 訪客停用 JavaScript 並使用深色系統
+- **THEN** 公開頁以深色顯示
+
+#### Scenario: 已選擇淺色
+- **GIVEN** 訪客選擇淺色，系統為深色
+- **WHEN** 開啟公開頁
+- **THEN** 頁面維持淺色
