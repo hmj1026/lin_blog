@@ -9,7 +9,7 @@ const SETTING_IMAGES = [
   ["authorAvatar", "作者頭像"], ["brandLogo", "品牌標誌"], ["heroImage", "站點 Hero 圖片"], ["aboutPortrait", "關於我人物圖片"],
 ] as const;
 
-const DRAFT_PAGE_NAMES: Record<DraftPage, string> = { homepage: "首頁", about: "關於我", collaboration: "合作邀約" };
+const PAGE_NAMES: Record<DraftPage, string> = { homepage: "首頁", about: "關於我", collaboration: "合作邀約", services: "服務項目" };
 
 /** Prisma 交易在可序列化隔離下遇到寫入衝突時回傳的錯誤碼。 */
 const SERIALIZATION_FAILURE = "P2034";
@@ -49,13 +49,13 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings, appearance, pages, drafts, postDrafts] = await Promise.all([
+  const [posts, settings, appearance, pages, drafts, postDrafts, versions] = await Promise.all([
     // 含已刪除：垃圾桶文章復原後仍需要原媒體引用，不可誤刪仍在引用中的媒體
     client.post.findMany({
       where: {
-        OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
+        OR: [{ coverImage: src }, { caseCoverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
       },
-      select: { id: true, title: true, coverImage: true, ogImage: true, content: true, allowRawHtml: true },
+      select: { id: true, title: true, coverImage: true, caseCoverImage: true, ogImage: true, content: true, allowRawHtml: true },
     }),
     client.siteSetting.findMany({
       where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutPortrait: src }, { aboutContent: { contains: uploadId } }] },
@@ -63,13 +63,19 @@ async function collectReferences(
     }),
     client.siteAppearance.findUnique({ where: { key: "default" }, select: { homeSections: true } }),
     client.sitePage.findMany({
-      where: { content: { contains: uploadId } },
-      select: { key: true, content: true },
+      where: { OR: [{ ogImage: src }, { content: { contains: uploadId } }] },
+      select: { key: true, content: true, ogImage: true },
     }),
     client.pageDraft.findMany({ select: { page: true, content: true } }),
     client.postDraft.findMany({
-      where: { OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
-      select: { postId: true, coverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
+      where: { OR: [{ coverImage: src }, { caseCoverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
+      select: { postId: true, coverImage: true, caseCoverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
+    }),
+    // 還原版本會重新使用當時的案例封面
+    client.postVersion.findMany({
+      where: { snapshot: { path: ["caseCoverImage"], equals: src } },
+      distinct: ["postId"],
+      select: { postId: true, post: { select: { title: true } } },
     }),
   ]);
 
@@ -77,6 +83,9 @@ async function collectReferences(
   for (const post of posts) {
     if (post.coverImage === src) {
       references.push({ resourceType: "post", resourceId: post.id, field: "coverImage", certainty: "exact", label: `文章封面：${post.title}` });
+    }
+    if (post.caseCoverImage === src) {
+      references.push({ resourceType: "post", resourceId: post.id, field: "caseCoverImage", certainty: "exact", label: `案例封面：${post.title}` });
     }
     if (post.ogImage === src) {
       references.push({ resourceType: "post", resourceId: post.id, field: "ogImage", certainty: "exact", label: `文章分享圖片：${post.title}` });
@@ -112,13 +121,18 @@ async function collectReferences(
     }
   }
   for (const page of pages) {
-    const exact = page.content?.includes(src);
+    const name = PAGE_NAMES[page.key as DraftPage];
+    if (page.ogImage === src) {
+      references.push({ resourceType: "site-page", resourceId: page.key, field: "ogImage", certainty: "exact", label: `${name}分享圖片` });
+    }
+    if (!page.content?.includes(uploadId)) continue;
+    const exact = page.content.includes(src);
     references.push({
       resourceType: "site-page",
       resourceId: page.key,
       field: "content",
       certainty: exact ? "exact" : "manual-review",
-      label: exact ? "合作邀約內容" : "合作邀約內容可能引用（需人工檢查）",
+      label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
     });
   }
   references.push(...homepageReferences(appearance?.homeSections, src));
@@ -127,7 +141,7 @@ async function collectReferences(
     const content = JSON.stringify(draft.content);
     if (!content.includes(uploadId)) continue;
     const exact = content.includes(src);
-    const name = `${DRAFT_PAGE_NAMES[draft.page as DraftPage]}草稿`;
+    const name = `${PAGE_NAMES[draft.page as DraftPage]}草稿`;
     references.push({
       resourceType: "page-draft", resourceId: draft.page, field: "draftContent",
       certainty: exact ? "exact" : "manual-review",
@@ -135,13 +149,17 @@ async function collectReferences(
     });
   }
   // 以公開中的標題指出文章，變更中的標題尚未公開
-  for (const { postId, coverImage, ogImage, content, post } of postDrafts) {
-    const reference = (field: "coverImage" | "ogImage" | "content", certainty: MediaReference["certainty"], label: string) =>
+  for (const { postId, coverImage, caseCoverImage, ogImage, content, post } of postDrafts) {
+    const reference = (field: "coverImage" | "caseCoverImage" | "ogImage" | "content", certainty: MediaReference["certainty"], label: string) =>
       references.push({ resourceType: "post-draft", resourceId: postId, field, certainty, label });
     if (coverImage === src) reference("coverImage", "exact", `未發布的變更封面：${post.title}`);
+    if (caseCoverImage === src) reference("caseCoverImage", "exact", `未發布的變更案例封面：${post.title}`);
     if (ogImage === src) reference("ogImage", "exact", `未發布的變更分享圖片：${post.title}`);
     if (content.includes(src)) reference("content", "exact", `未發布的變更內文：${post.title}`);
     else if (content.includes(uploadId)) reference("content", "manual-review", `未發布的變更內文可能引用：${post.title}（需人工檢查）`);
+  }
+  for (const { postId, post } of versions) {
+    references.push({ resourceType: "post-version", resourceId: postId, field: "caseCoverImage", certainty: "exact", label: `變更紀錄的案例封面：${post.title}` });
   }
   return references;
 }

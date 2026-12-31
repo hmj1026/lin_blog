@@ -36,6 +36,9 @@ export interface ArchivePost {
   metrics?: unknown[];
   brandName?: string | null;
   brandPublic?: boolean;
+  casePeriod?: string | null;
+  caseCoverImage?: string | null;
+  caseCoverImageAlt?: string | null;
 }
 
 // Frontmatter keys, in stable output order. `content` is the Markdown body, not frontmatter.
@@ -61,16 +64,19 @@ const FRONTMATTER_KEYS: Array<keyof ArchivePost> = [
   "metrics",
   "brandName",
   "brandPublic",
+  "casePeriod",
+  "caseCoverImage",
+  "caseCoverImageAlt",
 ];
 
-const KEEP_NULL: ReadonlySet<keyof ArchivePost> = new Set(["industry", "brandName"]);
+const KEEP_NULL: ReadonlySet<keyof ArchivePost> = new Set(["industry", "brandName", "casePeriod", "caseCoverImage", "caseCoverImageAlt"]);
 
 const FENCE = "---";
 
 /**
  * Serialize one post to a Markdown document: `---\n<frontmatter>\n---\n\n<content>`.
  * Null/undefined fields are omitted. Every value is JSON-encoded for lossless parsing.
- * 例外：產業與品牌名稱的 null 代表「沒有」，照寫出（與 JSON 匯出一致）；省略才代表不變動。
+ * 例外：案例欄位的 null 代表「沒有」，照寫出（與 JSON 匯出一致）；省略才代表不變動。
  */
 export function serializePostToMarkdown(post: ArchivePost): string {
   const lines = FRONTMATTER_KEYS.reduce<string[]>((acc, key) => {
@@ -149,6 +155,9 @@ export function parseMarkdown(text: string): ArchivePost {
     metrics: frontmatter.metrics as unknown[] | undefined,
     brandName: frontmatter.brandName as string | null | undefined,
     brandPublic: frontmatter.brandPublic as boolean | undefined,
+    casePeriod: frontmatter.casePeriod as string | null | undefined,
+    caseCoverImage: frontmatter.caseCoverImage as string | null | undefined,
+    caseCoverImageAlt: frontmatter.caseCoverImageAlt as string | null | undefined,
   };
 }
 

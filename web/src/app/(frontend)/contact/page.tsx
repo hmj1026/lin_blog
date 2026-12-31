@@ -23,13 +23,13 @@ export async function generateMetadata() {
   return { title: contact.title, description: contact.description, alternates: { canonical: "/contact" } };
 }
 
-type Props = { searchParams: Promise<{ type?: string | string[] }> };
+type Props = { searchParams: Promise<{ type?: string | string[]; service?: string | string[] }> };
 
 export default async function ContactPage({ searchParams }: Props) {
   const contact = await getContact();
   if (!contact) return notFound();
   const { title, description, email, settings } = contact;
-  const [form, { type }] = await Promise.all([inquiryQueries.getFormAvailability(), searchParams]);
+  const [form, { type, service }] = await Promise.all([inquiryQueries.getFormAvailability(), searchParams]);
   const contacts = (
     <>
       {email && <a className="block break-all underline" href={`mailto:${email}`}>{email}</a>}
@@ -43,7 +43,8 @@ export default async function ContactPage({ searchParams }: Props) {
       {form.available ? (
         <>
           <div className="max-w-2xl">
-            <ContactForm types={form.types} typeParam={typeof type === "string" ? type : null} />
+            <ContactForm types={form.types} services={form.services} typeParam={typeof type === "string" ? type : null}
+              serviceParam={typeof service === "string" ? service : null} />
           </div>
           <section className="space-y-3" aria-labelledby="other-contacts">
             <h2 id="other-contacts" className="font-display text-xl text-primary dark:text-amber-100">其他聯絡方式</h2>

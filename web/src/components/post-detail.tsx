@@ -1,5 +1,5 @@
 import { buildArticleJsonLd } from "@/lib/utils/seo";
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import { AuthorChip } from "@/components/author-chip";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +35,8 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
   const isCase = post.type === "CASE";
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     postView.content,
-    postView.allowRawHtml
+    postView.allowRawHtml,
+    { lazyFirstImage: true }
   );
   const isRawHtmlPost = strategy === "iframe";
   const analyticsSource: "frontend" | "preview" = allowDraft || post.status !== "PUBLISHED" ? "preview" : "frontend";
@@ -59,7 +60,7 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
       <article className="[&>*+*]:mt-16">
         <PostViewTracker slug={post.slug} source={analyticsSource} />
         <header className="bg-white/70 dark:bg-[#2a2320]/60">
-          <div className="section-shell grid gap-8 py-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+          <div className={`section-shell grid gap-8 py-12 lg:items-center ${postView.showHero ? "lg:grid-cols-[1.1fr_0.9fr]" : ""}`}>
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3 text-xs text-base-300 dark:text-amber-200/60">
                 <Badge variant="accent">{isCase ? "實戰案例" : postView.category}</Badge>
@@ -71,17 +72,17 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
               <p className="text-lg text-base-300 dark:text-amber-200/60">{postView.excerpt}</p>
               <AuthorChip author={postView.author} />
             </div>
-            <div className="overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg">
-              <Image
+            {postView.showHero ? <div className={`overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg ${isCase ? "aspect-video" : ""}`}>
+              <ContentImage
                 src={postView.hero}
                 alt={postView.heroAlt}
                 width={900}
                 height={520}
-                className="h-auto w-full"
-                preload
-                unoptimized={postView.hero.startsWith("/api/files/")}
+                sizes="(min-width: 1024px) 480px, 100vw"
+                className={isCase ? "size-full object-contain" : "h-auto w-full"}
+                priority
               />
-            </div>
+            </div> : null}
           </div>
         </header>
 

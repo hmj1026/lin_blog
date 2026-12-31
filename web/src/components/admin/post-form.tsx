@@ -159,6 +159,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
                       {versionDetail.snapshot?.metrics ? (
                         <p>
                           產業：{versionDetail.snapshot.industry?.name ?? "無"} · 成果指標：{versionDetail.snapshot.metrics.map((metric) => `${metric.name} ${metric.value}（${metric.public ? "公開" : "不公開"}）`).join("、") || "無"}
+                          {" · "}統計期間：{versionDetail.snapshot.casePeriod || "無"} · 案例封面：{versionDetail.snapshot.caseCoverImage || "無"} · 案例封面替代文字：{versionDetail.snapshot.caseCoverImageAlt || "無"}
                           {" · "}品牌名稱：{versionDetail.snapshot.brandName ? `${versionDetail.snapshot.brandName}（${versionDetail.snapshot.brandPublic ? "公開" : "不公開"}）` : "無"}
                         </p>
                       ) : null}

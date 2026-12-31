@@ -25,6 +25,8 @@ export const postDraftUseCases = createPostDraftUseCases({
 export const industriesUseCases = createIndustryUseCases({ industries: industryRepositoryPrisma });
 
 export { DuplicateTaxonomySlug } from "./application/taxonomy.use-cases";
+export { readContentCovers } from "./infrastructure/prisma/content-covers";
+export { resolveCaseCover } from "./domain/case-cover";
 export { loadSlugRedirectSources } from "./infrastructure/prisma/slug-history";
 export { buildSlugRedirects, resolveSlugRedirect, toRedirectLookup } from "./domain/slug-redirects";
 export type { SlugRedirects } from "./domain/slug-redirects";

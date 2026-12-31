@@ -21,6 +21,8 @@ type CoverUploaderProps = {
   onError: (message: string) => void;
   /** 網址不可直接載入時設為 false：不顯示預覽圖，仍可移除。 */
   showPreview?: boolean;
+  /** 同一頁有多個封面欄位時用來區分的名稱。 */
+  label?: string;
   /** 媒體選擇器顯示的欄位名稱。 */
   pickerLabel?: string;
   /** 欄位另有替代文字時使用；未提供時只帶入網址。 */
@@ -28,10 +30,11 @@ type CoverUploaderProps = {
 };
 
 export function CoverUploader({
-  purpose, coverImage, onCoverChange, onError, showPreview = true, pickerLabel, onPick,
+  purpose, coverImage, onCoverChange, onError, showPreview = true, label, pickerLabel = label, onPick,
 }: CoverUploaderProps) {
   const canUpload = useCanUpload();
-  const imageLabel = imagePurposes[purpose].frame === "circle" ? imagePurposes[purpose].name : undefined;
+  const circle = imagePurposes[purpose].frame === "circle";
+  const imageLabel = label ?? (circle ? imagePurposes[purpose].name : undefined);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   // 開啟裁切流程的按鈕讀檔時會停用，流程結束後焦點要回到該按鈕
@@ -88,7 +91,7 @@ export function CoverUploader({
       const crop = needsCrop(file);
       if (!confirmed) {
         const warning = crop
-          ? (imageLabel ? "" : sizeWarning(purpose, await getImageDimensions(file)))
+          ? (circle ? "" : sizeWarning(purpose, await getImageDimensions(file)))
           : await gifSizeWarning(file, purpose);
         if (warning) {
           setSmallCover({ file, warning });
@@ -122,6 +125,7 @@ export function CoverUploader({
                 type="button"
                 variant="secondary"
                 disabled={!uploadId || busy}
+                aria-label={label && !loadingSource ? `重新裁切${label}` : undefined}
                 aria-describedby={showRecropNote ? recropNoteId : undefined}
                 onClick={(event) => uploadId && recrop(uploadId, event.currentTarget)}
               >
@@ -153,10 +157,10 @@ export function CoverUploader({
         {showRecropNote && (
           <p id={recropNoteId} className="mt-2 text-xs text-base-300">只有媒體庫的圖片可以重新裁切；要調整這張圖，請重新上傳原圖。</p>
         )}
-        {!imageLabel && showPreview && coverImage && (
+        {!circle && showPreview && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverImage} alt="封面預覽" className="h-48 w-full object-contain" />
+            <img src={coverImage} alt={`${label ?? "封面"}預覽`} className="h-48 w-full object-contain" />
           </div>
         )}
       </Field>

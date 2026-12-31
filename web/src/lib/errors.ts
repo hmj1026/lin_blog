@@ -7,6 +7,8 @@ export const POST_PUBLIC_CODE = "POST_PUBLIC";
 /** 儲存或發布變更時文章已不公開；須重新載入後直接儲存。 */
 export const POST_NOT_PUBLIC_CODE = "POST_NOT_PUBLIC";
 export const MEDIA_DELETED_CODE = "MEDIA_DELETED";
+/** 新指定的精選案例不是已公開的案例；畫面須移到案例欄位。 */
+export const FEATURED_CASE_CODE = "FEATURED_CASE_UNAVAILABLE";
 export const CASE_INDUSTRY_CODE = "CASE_INDUSTRY_REQUIRED";
 
 export const PUBLISH_PROBLEM_CODES: Record<PublishField, string> = {
@@ -15,6 +17,7 @@ export const PUBLISH_PROBLEM_CODES: Record<PublishField, string> = {
   excerpt: "PUBLISH_EXCERPT",
   content: "PUBLISH_CONTENT",
   industry: CASE_INDUSTRY_CODE,
+  casePeriod: "PUBLISH_CASE_PERIOD",
   metrics: "PUBLISH_METRICS",
 };
 

@@ -7,7 +7,7 @@ import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 const featuredCase = {
   href: "/cases/demo", title: "精選的案例", excerpt: "案例摘要", image: null as string | null, imageAlt: "",
-  info: { industry: { name: "醫療服務", slug: "medical" }, metrics: [{ name: "觸及", value: "+804", period: "2026", basis: "後台" }], brandName: "公開品牌" },
+  info: { industry: { name: "醫療服務", slug: "medical" }, metrics: [{ name: "觸及", value: "+804", period: "2026", basis: "後台" }], brandName: "公開品牌", cover: null },
 };
 const view = (image: string | null): HomeSectionView => ({
   ...DEFAULT_HOMEPAGE.sections.find(({ key }) => key === "cases")!,
@@ -33,5 +33,13 @@ describe.each([["編輯風", EditorialHome], ["筆記風", NotebookHome]])("%s�
     render(<Home siteName="網站" sections={[view("/api/files/a")]} />);
 
     expect(screen.getByRole("img", { name: "封面說明" })).toBeInTheDocument();
+  });
+
+  it("內文帶入的站外圖片直接載入原網址；沒有公開客戶名稱時標示匿名", () => {
+    const section = view("https://img.example/a.png");
+    render(<Home siteName="網站" sections={[{ ...section, featuredCase: { ...section.featuredCase!, info: { ...featuredCase.info, brandName: null } } }]} />);
+
+    expect(screen.getByRole("img", { name: "封面說明" })).toHaveAttribute("src", "https://img.example/a.png");
+    expect(screen.getByRole("link", { name: /精選的案例/ })).toHaveTextContent("客戶名稱已匿名");
   });
 });

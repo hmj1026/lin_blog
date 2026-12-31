@@ -64,7 +64,10 @@ test.beforeAll(async () => {
         aboutContent: settings?.aboutContent ?? null,
       },
     });
-    if (collaboration) await prisma.sitePage.update({ where: { key: "collaboration" }, data: collaboration });
+    if (collaboration) {
+      const { title, content, published } = collaboration;
+      await prisma.sitePage.update({ where: { key: "collaboration" }, data: { title, content, published } });
+    }
     else await prisma.sitePage.delete({ where: { key: "collaboration" } });
   };
 });

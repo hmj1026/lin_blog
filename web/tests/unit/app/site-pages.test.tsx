@@ -4,32 +4,35 @@ import Contact, { generateMetadata as contactMeta } from "@/app/(frontend)/conta
 import Collaboration, { generateMetadata as collaborationMeta } from "@/app/(frontend)/collaboration/page";
 import sitemap from "@/app/sitemap";
 
-const { settings, page, posts, error, form } = vi.hoisted(() => ({
-  settings: vi.fn(), page: vi.fn(), posts: vi.fn(), error: vi.fn(),
-  form: vi.fn(async () => ({ available: false, reasons: ["form-off"], types: [] as unknown[] })),
+const { settings, page, services, posts, error, form } = vi.hoisted(() => ({
+  settings: vi.fn(), services: vi.fn(async () => ({ published: false })), page: vi.fn(), posts: vi.fn(), error: vi.fn(),
+  form: vi.fn(async () => ({ available: false, reasons: ["form-off"], types: [] as unknown[], services: [] as unknown[] })),
 }));
 vi.mock("@/components/contact/contact-form", () => ({
-  ContactForm: ({ types, typeParam }: { types: unknown[]; typeParam: string | null }) => (
-    <form data-testid="contact-form" data-types={types.length} data-type-param={typeParam ?? ""} />
+  ContactForm: ({ types, services, typeParam, serviceParam }: { types: unknown[]; services: unknown[]; typeParam: string | null; serviceParam: string | null }) => (
+    <form data-testid="contact-form" data-types={types.length} data-type-param={typeParam ?? ""}
+      data-services={services.length} data-service-param={serviceParam ?? ""} />
   ),
 }));
 vi.mock("@/lib/server-queries", () => ({
   inquiryQueries: { getFormAvailability: form },
   siteSettingsQueries: { getDefault: settings },
-  sitePagesQueries: { getCollaboration: page },
+  sitePagesQueries: { getCollaboration: page, getServices: services },
   postsQueries: { listPublishedForSitemap: posts },
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error } }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("404"); } }));
 
-const contactPage = (type?: string | string[]) => Contact({ searchParams: Promise.resolve(type ? { type } : {}) });
+const contactPage = (type?: string | string[], service?: string | string[]) => Contact({ searchParams: Promise.resolve({ ...(type ? { type } : {}), ...(service ? { service } : {}) }) });
 
 it("表單可用時顯示表單並帶入網址參數，Email 與社群作為備用", async () => {
   settings.mockResolvedValue({ showContact: true, contactEmail: "a@example.org", showLine: true, lineUrl: "https://line.me/" });
-  form.mockResolvedValueOnce({ available: true, reasons: [], types: [{}, {}] });
-  render(await contactPage("lecture"));
+  form.mockResolvedValueOnce({ available: true, reasons: [], types: [{}, {}], services: [{}] });
+  render(await contactPage("lecture", "seo"));
   expect(screen.getByTestId("contact-form")).toHaveAttribute("data-types", "2");
   expect(screen.getByTestId("contact-form")).toHaveAttribute("data-type-param", "lecture");
+  expect(screen.getByTestId("contact-form")).toHaveAttribute("data-services", "1");
+  expect(screen.getByTestId("contact-form")).toHaveAttribute("data-service-param", "seo");
   expect(screen.getByRole("heading", { level: 2, name: "其他聯絡方式" })).toBeVisible();
   expect(screen.getByText("a@example.org")).toHaveAttribute("href", "mailto:a@example.org");
 });
@@ -96,6 +99,14 @@ it.each([0,1,2,3,4,5,6,7])("網站地圖依各頁發布狀態收錄，組合 %i"
   ["/about", "/contact", "/collaboration"].forEach((path, i) => {
     expect(paths.includes(path)).toBe(Boolean(mask & (1 << i)));
   });
+});
+
+it.each([true, false])("服務項目公開（%s）時才收錄在網站地圖", async (published) => {
+  settings.mockResolvedValue(null);
+  page.mockResolvedValue({ published: false });
+  posts.mockResolvedValue([]);
+  services.mockResolvedValueOnce({ published });
+  expect((await sitemap()).some(({ url }) => new URL(url).pathname === "/services")).toBe(published);
 });
 
 it("網站地圖各來源失敗不影響其他項目", async () => {

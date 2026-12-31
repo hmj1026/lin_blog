@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ContentImage } from "@/components/content-image";
 import { HomeCaseText } from "@/components/home-case-text";
 import type { PostTile } from "@/lib/frontend/post";
 import type { HomeSectionView } from "@/lib/server/storefront";
@@ -41,7 +41,7 @@ function Stickered({ text, children }: { text: string; children: ReactNode }) {
 function Cover({ post, sizes, className }: { post: PostTile & { image: string }; sizes: string; className: string }) {
   return (
     <div data-cover className={`relative aspect-square bg-base-100 overflow-hidden ${className}`}>
-      <Image src={post.image} alt={post.imageAlt ?? ""} fill sizes={sizes} className="object-contain" />
+      <ContentImage src={post.image} alt={post.imageAlt ?? ""} fill sizes={sizes} className="object-contain" />
     </div>
   );
 }
@@ -106,7 +106,7 @@ function Hero({ section }: { section: HomeSectionView }) {
           <div className="relative order-first mx-auto w-full max-w-sm px-3 pt-3 md:order-none">
             <div className="notebook-photo notebook-tape">
               <div className="relative aspect-square bg-base-100">
-                <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 400px, 90vw" className="object-contain" preload />
+                <ContentImage src={image} alt={imageAlt} fill sizes="(min-width: 768px) 400px, 90vw" className="object-contain" priority />
               </div>
             </div>
             <Sticker text={sticker} className="absolute -bottom-3 right-0 max-w-[80%]" />
@@ -199,7 +199,7 @@ function About({ section }: { section: HomeSectionView }) {
           <div className="mx-auto w-full max-w-sm px-2 pt-3">
             <div className="notebook-photo notebook-tape -rotate-3">
               <div className="relative aspect-square bg-base-100">
-                <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 340px, 90vw" className="object-contain" />
+                <ContentImage src={image} alt={imageAlt} fill sizes="(min-width: 768px) 340px, 90vw" className="object-contain" />
               </div>
             </div>
           </div>
@@ -253,8 +253,8 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
       <Stickered text={section.sticker}>
         <Link href={item.href as never} className={`${CARD} items-center gap-5 bg-[var(--notebook-mint)] p-5 ${item.image ? "grid md:grid-cols-2" : ""} ${section.sticker && !item.image ? "pt-14" : ""}`}>
           {item.image && (
-            <div data-cover className="relative mx-auto aspect-square bg-base-100 w-full max-w-md overflow-hidden">
-              <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 448px, 100vw" className="object-contain" />
+            <div data-cover className="relative mx-auto aspect-video bg-base-100 w-full max-w-md overflow-hidden">
+              <ContentImage src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 448px, 100vw" className="object-contain" />
             </div>
           )}
           <HomeCaseText item={item} titleClass="notebook-serif text-xl lg:text-2xl" />

@@ -91,9 +91,9 @@ export async function proxy(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     // 草稿自動儲存在每次停止輸入時送出，使用獨立且較高的額度
     const autosave = req.method === "PUT" && (pageDraftPaths.has(pathname) || /^\/api\/posts\/[\w-]+\/draft$/.test(pathname));
-    // 一個頁面就會讀多張圖：讀檔使用獨立額度，所有檔案合併計算。只認單一區段的識別碼字元，
-    // 編碼或多餘區段一律回到一般額度
-    const fileRead = (req.method === "GET" || req.method === "HEAD") && /^\/api\/files\/[\w-]+$/.test(pathname);
+    // 一個頁面就會讀多張圖：讀檔使用獨立額度，所有檔案合併計算。識別碼可用編碼寫成許多不同的網址，
+    // 因此不看識別碼的格式，否則每種寫法各有一份額度。`..%2F` 不會轉到其他 API，不會藉此取得較高的額度
+    const fileRead = (req.method === "GET" || req.method === "HEAD") && pathname.startsWith("/api/files/");
     const bucket = fileRead ? "files" : `${autosave ? "autosave:" : ""}${normalizeRoutePattern(pathname)}`;
     const max = fileRead ? fileRateLimitMax : autosave ? autosaveRateLimitMax : apiRateLimitMax;
     if (!rateLimitDisabled() && !rateLimit(`${getRateLimitSource(req.headers)}:${bucket}`, max)) {

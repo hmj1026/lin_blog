@@ -34,6 +34,10 @@ const nextConfig = {
       fallback: [],
     };
   },
+  // 每一頁都會先等這個檔案；短暫快取，避免換頁時重複確認
+  async headers() {
+    return [{ source: "/theme-init.js", headers: [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }] }];
+  },
   // 超過 300 秒的快取項目阻塞式重新產生，不再送舊內容
   expireTime: 300,
   // 優化 barrel imports，減少 bundle size 和加速 dev/build

@@ -7,6 +7,7 @@ export const POST_CHANGE_LABELS = {
   seoTitle: "SEO 標題", seoDescription: "SEO 說明", ogImage: "分享圖片",
   categoryIds: "分類", tagIds: "標籤",
   industryId: "產業", metrics: "成果指標", brandName: "品牌名稱", brandPublic: "公開品牌名稱",
+  casePeriod: "統計期間", caseCoverImage: "案例封面", caseCoverImageAlt: "案例封面替代文字",
 } as const;
 
 export type PostChangeField = keyof typeof POST_CHANGE_LABELS;

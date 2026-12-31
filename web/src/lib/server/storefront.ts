@@ -1,8 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import { coverAltText, toPostTile, type PostTile } from "@/lib/frontend/post";
+import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
-import { postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { casePath, categoryPath, lifePath, publicCategoryPath } from "@/lib/utils/url";
 import { isReadablePost } from "@/modules/posts";
@@ -11,6 +11,7 @@ import { describeFeaturedCaseIneligibility, isEligibleFeaturedCase } from "@/mod
 import {
   HOME_SECTION_LABELS, NAV_ITEM_PATHS, resolvePageSwitches, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
 } from "@/modules/site-appearance/client";
+import { toServicesView, type ServicesPage } from "@/modules/site-pages/client";
 
 /**
  * 這次請求要顯示的版型：管理者的預覽優先，其餘使用目前啟用的版型。
@@ -31,12 +32,16 @@ async function readPageSwitches(homepage?: Homepage): Promise<PageSwitches> {
 
 /** 頁面開關以外，決定頁面能否開啟的狀態。 */
 const readPageStates = cache(async () => {
-  const [settings, cases, collaboration] = await Promise.all([
+  const [settings, cases, collaboration, services] = await Promise.all([
     siteSettingsQueries.getDefault(),
     postsQueries.listPublishedPostsPaginated({ page: 1, pageSize: 1, type: "CASE" }),
     sitePagesQueries.getCollaboration(),
+    sitePagesQueries.getServices(),
   ]);
-  return { hasCases: cases.pagination.total > 0, collaboration: collaboration.published, contact: settings?.showContact ?? false };
+  return {
+    hasCases: cases.pagination.total > 0,
+    collaboration: collaboration.published, services: services.published, contact: settings?.showContact ?? false,
+  };
 });
 
 /**
@@ -44,13 +49,13 @@ const readPageStates = cache(async () => {
  * homepage 只由草稿預覽傳入。
  */
 export async function getPublishedPages(homepage?: Homepage): Promise<Record<NavItemKey, boolean>> {
-  const [{ hasCases, collaboration, contact }, switches] = await Promise.all([readPageStates(), readPageSwitches(homepage)]);
-  return { blog: switches.showBlogLink, about: switches.showAbout, cases: switches.showCases && hasCases, collaboration, contact };
+  const [{ hasCases, ...pages }, switches] = await Promise.all([readPageStates(), readPageSwitches(homepage)]);
+  return { blog: switches.showBlogLink, about: switches.showAbout, cases: switches.showCases && hasCases, ...pages };
 }
 
 /** 連結是否指向尚未發布、會回應 404 的內建頁面。 */
 export function isUnpublishedPage(href: string, pages: Record<NavItemKey, boolean>) {
-  return (["about", "cases", "collaboration", "contact"] as const).some((key) => NAV_ITEM_PATHS[key] === href && !pages[key]);
+  return Object.entries(NAV_ITEM_PATHS).some(([key, path]) => key !== "blog" && path === href && !pages[key as NavItemKey]);
 }
 
 /**
@@ -81,14 +86,24 @@ export type FeaturedCaseView = {
   info: PublicCaseInfo | null;
 };
 
-/** 首頁要顯示的精選案例；未指定、案例頁關閉、已下架或仍是範例時回傳 null，不改用其他案例。 */
+/** 首頁或服務項目頁要顯示的一則案例；未指定、案例頁關閉、已下架或仍是範例時回傳 null，不改用其他案例。 */
 async function readFeaturedCase(caseId: string, showCases: boolean): Promise<FeaturedCaseView | null> {
   if (!caseId || !showCases) return null;
   const [post] = await postsQueries.listPublishedPosts({ ids: [caseId], type: "CASE" });
   if (!post || !isEligibleFeaturedCase(post, isReadablePost)) return null;
   return {
     href: casePath(post.slug), title: post.title, excerpt: post.excerpt,
-    image: post.coverImage, imageAlt: coverAltText(post), info: post.caseInfo ?? null,
+    image: post.caseInfo?.cover?.image ?? null, imageAlt: post.caseInfo?.cover?.alt ?? "", info: post.caseInfo ?? null,
+  };
+}
+
+/** 服務項目頁範本需要的資料；草稿預覽與公開頁共用，不含下架的服務。 */
+export async function getServicesPageView(content: ServicesPage) {
+  const [pages, { showCases }] = await Promise.all([getPublishedPages(), readPageSwitches()]);
+  return {
+    page: toServicesView(content),
+    featuredCase: await readFeaturedCase(content.caseId, showCases),
+    contactOpen: pages.contact && (await inquiryQueries.getFormAvailability()).types.some((type) => type.fieldGroup === "PROJECT"),
   };
 }
 

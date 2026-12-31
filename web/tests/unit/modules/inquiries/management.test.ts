@@ -26,7 +26,19 @@ describe("邀約類型管理", () => {
     expect(rows.get("type-project")).toMatchObject({ name: "新名稱", hint: null, enabled: false });
   });
 
+  it("可選擇欄位組；沒有送出欄位組時新增為無、修改則維持原值", async () => {
+    const { management, rows } = setup();
+
+    expect(await management.create(fields)).toMatchObject({ fieldGroup: "NONE" });
+    expect(await management.create({ ...fields, slug: "talk", fieldGroup: "LECTURE" })).toMatchObject({ fieldGroup: "LECTURE" });
+    await management.update("type-project", { ...fields, slug: "project" });
+    expect(rows.get("type-project")!.fieldGroup).toBe("PROJECT");
+    await management.update("type-project", { ...fields, slug: "project", fieldGroup: "NONE" });
+    expect(rows.get("type-project")!.fieldGroup).toBe("NONE");
+  });
+
   it.each([
+    ["不存在的欄位組", { ...fields, fieldGroup: "CUSTOM" }, 400],
     ["重複的網址參數", { ...fields, slug: "lecture" }, 409],
     ["保留的舊參數", { ...fields, slug: "cooperation" }, 400],
     ["缺名稱", { ...fields, name: "" }, 400],
@@ -92,7 +104,7 @@ describe("合作聯絡通知", () => {
   const enabled = { inquiryNotifyEnabled: true, inquiryNotifyEmail: "owner@example.test" };
 
   function setup(settingsOverrides = enabled, sender: "ok" | "fail" | "throw" | "none" = "ok") {
-    const inquiries = memoryInquiries([inquiryRecord({ note: "內部備註" })]);
+    const inquiries = memoryInquiries([inquiryRecord({ note: "內部備註", details: { service: "seo", serviceName: "機密服務", schedule: "機密日期" } })]);
     const send = vi.fn(async (): Promise<{ status: "sent" | "failed" }> => {
       if (sender === "throw") throw new Error("visitor@example.test");
       return { status: sender === "fail" ? "failed" : "sent" };
@@ -118,7 +130,7 @@ describe("合作聯絡通知", () => {
     expect(message.text).toContain("接案合作");
     expect(message.text).toContain("2026-12-25");
     expect(message.text).toContain("https://blog.example.test/admin/inquiries/inquiry-1");
-    for (const secret of ["王小明", "visitor@example.test", "想談合作", "內部備註"]) {
+    for (const secret of ["王小明", "visitor@example.test", "想談合作", "內部備註", "機密服務", "機密日期"]) {
       expect(JSON.stringify(message)).not.toContain(secret);
     }
     expect(options.idempotencyKey).toBe("inquiry-notify-inquiry-1");

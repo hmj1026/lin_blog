@@ -47,6 +47,26 @@ describe("比較與還原變更紀錄", () => {
     expect(adapter.names).toHaveBeenCalledWith(["p1", "case", "p2"], false);
   });
 
+  it("服務項目依識別碼逐項比較，困擾、流程與案例以名稱說明", async () => {
+    const service = (id: string, name: string, enabled = true) => ({ id, name, summary: "說明", items: ["甲"], enabled });
+    const { adapter, describeRevision } = setup({
+      services: [service("a", "舊名"), service("b", "廣告")], concerns: [{ text: "沒方向", serviceId: "a" }], caseId: "case", steps: [],
+    }, {
+      services: [service("b", "廣告", false), service("a", "新名")], concerns: [{ text: "沒方向", serviceId: "b" }], caseId: "",
+      steps: [{ title: "了解需求", description: "說明目標" }],
+    });
+    adapter.names = vi.fn(async () => new Map([["case", "案例標題"]]));
+    expect((await describeRevision("services", "default", 7)).changes).toEqual([
+      { label: "你的困擾", revision: "沒方向（舊名）", current: "沒方向（廣告）" },
+      { label: "服務順序", revision: "新名、廣告", current: "廣告、新名" },
+      { label: "新名：名稱", revision: "舊名", current: "新名" },
+      { label: "廣告：上架", revision: "是", current: "否" },
+      { label: "案例", revision: "案例標題", current: "（空白）" },
+      { label: "合作流程", revision: "（空白）", current: "了解需求（說明目標）" },
+    ]);
+    expect(adapter.names).toHaveBeenCalledWith(["case"], false);
+  });
+
   it.each(NEWSLETTER_SECTION_FIELDS)("變更 %s 時預設拒絕，無權限也不寫入", async (field) => {
     const { restoreRevision, update } = setup({ [field]: "舊" }, { [field]: "新" });
     const denied = { missingPermission: "subscribers:configure" };

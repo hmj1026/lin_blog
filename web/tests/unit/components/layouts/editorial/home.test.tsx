@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { EditorialHome } from "@/components/layouts/editorial/home";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 
-vi.mock("next/image", () => ({
-  default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <span className={className} data-testid="image" data-src={src} aria-label={alt} />,
+vi.mock("@/components/content-image", () => ({
+  ContentImage: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <span className={className} data-testid="image" data-src={src} aria-label={alt} />,
 }));
 
 const tile = (n: number) => ({ href: `/blog/${n}`, title: `文章 ${n}`, category: n === 1 ? "策略" : null, image: n === 1 ? "/api/files/a" : null });
@@ -77,10 +77,16 @@ describe("編輯風首頁", () => {
 
   it.each([
     ["hero", { image: "/images/a.png", imageAlt: "圖" }], ["about", { image: "/images/a.png", imageAlt: "圖" }],
-    ["cases", { featuredCase: { href: "/cases/a", title: "案例", excerpt: "摘要", image: "/api/files/a", imageAlt: "案例封面", info: null } }],
   ] as const)("%s 的圖框是 1:1", (key, patch) => {
     render(<EditorialHome siteName="站名" sections={[view(key, patch)]} />);
     expect(screen.getByTestId("image")).toHaveClass("object-contain");
     expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-square");
+  });
+
+  it("精選案例的圖框與案例封面同為 16:9", () => {
+    const patch = { featuredCase: { href: "/cases/a", title: "案例", excerpt: "摘要", image: "/api/files/a", imageAlt: "案例封面", info: null } };
+    render(<EditorialHome siteName="站名" sections={[view("cases", patch)]} />);
+    expect(screen.getByTestId("image")).toHaveClass("object-contain");
+    expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-video");
   });
 });

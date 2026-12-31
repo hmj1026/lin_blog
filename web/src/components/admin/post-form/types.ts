@@ -36,6 +36,9 @@ export type PostFormData = {
   unreadableMetrics?: number;
   brandName?: string | null;
   brandPublic?: boolean;
+  casePeriod?: string | null;
+  caseCoverImage?: string | null;
+  caseCoverImageAlt?: string | null;
 };
 
 /** 目前公開中的文章；表單改存成未發布的變更，發布後訪客才看得到。 */
@@ -46,7 +49,7 @@ export type LivePost = {
   publicRevision: number;
   draft: DraftMeta | null;
   /** 公開版本的案例資料，還原版本前用來說明哪些項目會改為不公開。 */
-  disclosure: { metrics: CaseMetric[]; brandName: string | null; brandPublic: boolean };
+  disclosure: { metrics: CaseMetric[]; casePeriod: string | null; brandName: string | null; brandPublic: boolean };
 };
 
 export type ApiResponse<T> = { success: true; data: T } | { success: false; message?: string; code?: string; data?: null };

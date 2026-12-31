@@ -2,7 +2,7 @@ import { createMediaUseCases } from "./application/use-cases";
 import type { StoragePort, ImageProcessorPort } from "./application/ports";
 import { uploadRepositoryPrisma } from "./infrastructure/prisma/upload.repository.prisma";
 import { getStorageAdapter, StorageError } from "./infrastructure/storage";
-import { processImage } from "./infrastructure/image-processor";
+import { processImage, resizeImage } from "./infrastructure/image-processor";
 import { env } from "@/env";
 import { mediaReferenceRepositoryPrisma } from "./infrastructure/prisma/media-reference.repository.prisma";
 
@@ -45,6 +45,7 @@ const imageProcessorPort: ImageProcessorPort = {
       maxWidth: env.UPLOAD_IMAGE_MAX_WIDTH,
       quality: env.UPLOAD_IMAGE_QUALITY,
     }),
+  resize: (load, width) => resizeImage(load, width, env.UPLOAD_IMAGE_QUALITY),
 };
 
 export const mediaUseCases = createMediaUseCases({

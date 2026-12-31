@@ -11,6 +11,7 @@ const createMockRepo = (): UploadRepository => ({
   softDelete: vi.fn(),
   restore: vi.fn(),
   updateMetadata: vi.fn(),
+  saveDimensions: vi.fn(),
 });
 
 const createMockStorage = (): StoragePort => ({
@@ -20,6 +21,7 @@ const createMockStorage = (): StoragePort => ({
 
 const createMockImageProcessor = (): ImageProcessorPort => ({
   process: vi.fn().mockImplementation(async (buffer: Buffer, mimeType: string) => ({ buffer, mimeType })),
+  resize: vi.fn(),
 });
 
 const mockUpload: UploadRecord = {
@@ -33,6 +35,8 @@ const mockUpload: UploadRecord = {
   createdAt: new Date(),
   altText: null,
   caption: null,
+  width: null,
+  height: null,
   source: null,
 };
 

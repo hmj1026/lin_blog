@@ -87,6 +87,10 @@ export type PostCaseData = {
   unreadableMetrics?: number;
   brandName: string | null;
   brandPublic: boolean;
+  /** 空白時前台沿用指標各自的舊期間。 */
+  casePeriod: string | null;
+  caseCoverImage: string | null;
+  caseCoverImageAlt: string | null;
   publishBlockedReason: string | null;
 };
 
@@ -113,6 +117,9 @@ export type CaseWriteData = {
   metrics?: CaseMetric[];
   brandName?: string | null;
   brandPublic?: boolean;
+  casePeriod?: string | null;
+  caseCoverImage?: string | null;
+  caseCoverImageAlt?: string | null;
 };
 
 /** `warning` 是已發布但需要編輯者確認的事項，不阻擋。 */
@@ -321,6 +328,9 @@ export interface PostRepository {
       metrics: CaseMetric[];
       brandName: string | null;
       brandPublic: boolean;
+      casePeriod: string | null;
+      caseCoverImage: string | null;
+      caseCoverImageAlt: string | null;
       createdAt: Date;
       updatedAt: Date;
     }>
@@ -331,7 +341,7 @@ export interface PostRepository {
 export type PostDraftContent = Pick<PostRecord,
   "slug" | "title" | "excerpt" | "content" | "coverImage" | "coverImageAlt" | "readingTime" | "allowRawHtml" | "showRawHtmlToc"
   | "type" | "publishedAt" | "seoTitle" | "seoDescription" | "ogImage"
-> & Pick<PostCaseData, "industryId" | "brandName" | "brandPublic"> & {
+> & Pick<PostCaseData, "industryId" | "brandName" | "brandPublic" | "casePeriod" | "caseCoverImage" | "caseCoverImageAlt"> & {
   metrics?: CaseMetric[];
   categoryIds: string[];
   tagIds: string[];

@@ -1,19 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
 import {
-  describeFeaturedCaseProblem, findHomepageReferences, getActiveLayout, getEditorialHome, getPublishedPages, isUnpublishedPage,
+  describeFeaturedCaseProblem, findHomepageReferences, getActiveLayout, getEditorialHome, getPublishedPages, getServicesPageView, isUnpublishedPage,
 } from "@/lib/server/storefront";
-import { postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { servicesPageSchema } from "@/modules/site-pages/client";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
+  inquiryQueries: { getFormAvailability: vi.fn() },
   postsQueries: {
     listPublishedPosts: vi.fn(), listPublishedPostsByIds: vi.fn(), listActiveCategories: vi.fn(), listAllCategories: vi.fn(),
     listPublishedPostsPaginated: vi.fn(), getPostById: vi.fn(),
   },
   siteAppearanceQueries: { getLayout: vi.fn(), getHomepage: vi.fn() },
-  sitePagesQueries: { getCollaboration: vi.fn() },
+  sitePagesQueries: { getCollaboration: vi.fn(), getServices: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
 
@@ -41,22 +43,31 @@ describe("目前要顯示的版型", () => {
   });
 });
 
-/** 設定三個來源的發布狀態。 */
-function given(settings: object | null, cases: number, collaboration: boolean) {
+/** 設定各來源的發布狀態。 */
+function given(settings: object | null, cases: number, collaboration: boolean, services = false) {
+  vi.mocked(sitePagesQueries.getServices).mockResolvedValue({ published: services } as never);
   vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
   vi.mocked(postsQueries.listPublishedPostsPaginated).mockResolvedValue({ data: [], pagination: { total: cases } } as never);
   vi.mocked(sitePagesQueries.getCollaboration).mockResolvedValue({ published: collaboration } as never);
 }
 
 describe("已發布的獨立頁面", () => {
+  it.each([["LECTURE", false], ["PROJECT", true]] as const)("公開與預覽服務頁只有 %s 類型時的詢問連結", async (fieldGroup, expected) => {
+    given({ showContact: true }, 0, false, true);
+    vi.mocked(inquiryQueries.getFormAvailability).mockResolvedValue({
+      available: true, reasons: [], services: [], types: [{ id: "1", slug: "custom", name: "合作", hint: "", fieldGroup }],
+    });
+    expect((await getServicesPageView(servicesPageSchema.parse({}))).contactOpen).toBe(expected);
+  });
+
   it("尚未建立設定時只有文章總覽", async () => {
     given(null, 0, false);
-    expect(await getPublishedPages()).toEqual({ blog: true, about: false, cases: false, collaboration: false, contact: false });
+    expect(await getPublishedPages()).toEqual({ blog: true, about: false, cases: false, collaboration: false, contact: false, services: false });
   });
 
   it("依各頁的發布狀態回報", async () => {
-    given({ showBlogLink: false, showAbout: true, showContact: true }, 1, true);
-    expect(await getPublishedPages()).toEqual({ blog: false, about: true, cases: true, collaboration: true, contact: true });
+    given({ showBlogLink: false, showAbout: true, showContact: true }, 1, true, true);
+    expect(await getPublishedPages()).toEqual({ blog: false, about: true, cases: true, collaboration: true, contact: true, services: true });
   });
 
   it("草稿預覽以草稿的開關取代公開的值，沒有的欄位沿用公開值", async () => {
@@ -68,7 +79,7 @@ describe("已發布的獨立頁面", () => {
   it("只有內建頁面未發布時才算失效連結，文章總覽永遠可以開啟", async () => {
     given({ showBlogLink: false }, 0, false);
     const pages = await getPublishedPages();
-    expect(["/about", "/cases", "/collaboration", "/contact"].every((href) => isUnpublishedPage(href, pages))).toBe(true);
+    expect(["/about", "/cases", "/collaboration", "/contact", "/services"].every((href) => isUnpublishedPage(href, pages))).toBe(true);
     expect(["/blog", "/category/life", "https://example.com/about", "/cases/demo"].some((href) => isUnpublishedPage(href, pages))).toBe(false);
   });
 });

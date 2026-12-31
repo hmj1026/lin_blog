@@ -11,6 +11,7 @@ vi.mock("@/lib/db", () => {
     sitePage: { findMany: vi.fn().mockResolvedValue([]) },
     pageDraft: { findMany: vi.fn().mockResolvedValue([]) },
     postDraft: { findMany: vi.fn().mockResolvedValue([]) },
+    postVersion: { findMany: vi.fn().mockResolvedValue([]) },
     upload: { updateMany: vi.fn() },
     $executeRaw: vi.fn(),
   };

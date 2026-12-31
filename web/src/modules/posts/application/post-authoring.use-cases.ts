@@ -4,11 +4,11 @@ import { logger } from "@/lib/logger";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { changeAffectsPublicSite, isPostStatus, isReadablePost, keptPublishedAt, normalizeSlug, publicationChanges, type PostStatus, type PostType, type PublicationChange } from "../domain";
-import { brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
+import { anonymousCaseWarning, brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
 import { newSlugError, nextAvailableSlug, slugFromTitle } from "../domain/slug";
 import { publishProblems } from "../domain/publish-check";
 import { toPostVersion } from "../domain/post-version";
-import type { AdminPostListParams, AdminPostRecord, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
+import type { AdminPostListParams, AdminPostRecord, CaseWriteData, CategoryRepository, PostRepository, PostVersionRepository, TagRepository } from "./ports";
 
 /**
  * showRawHtmlToc 只在原始 HTML 模式下有意義；allowRawHtml 為 false 時強制歸零，
@@ -18,12 +18,19 @@ function normalizeShowRawHtmlToc(allowRawHtml: boolean, showRawHtmlToc: boolean)
   return allowRawHtml ? showRawHtmlToc : false;
 }
 
+type CaseCoverText = { caseCoverImage?: string | null; caseCoverImageAlt?: string | null };
 type CoverText = { coverImage: string | null; coverImageAlt?: string | null };
 
 /** 舊版本與舊匯出檔沒有封面替代文字：封面沒換才沿用目前的，避免描述到另一張圖。 */
 function restoredCoverAlt(saved: CoverText, current: CoverText) {
   if (saved.coverImageAlt !== undefined) return saved.coverImageAlt;
   return saved.coverImage === current.coverImage ? current.coverImageAlt : null;
+}
+
+/** 案例封面省略代表沿用目前的；只換圖片而沒有文字時不沿用原文字。 */
+function restoredCaseCoverAlt(saved: CaseCoverText, current: CaseCoverText | null) {
+  if (saved.caseCoverImageAlt !== undefined || saved.caseCoverImage === undefined) return saved.caseCoverImageAlt;
+  return saved.caseCoverImage === current?.caseCoverImage ? undefined : null;
 }
 
 /** 還原版本時略過已刪除的分類或標籤，並回報名稱。 */
@@ -50,14 +57,14 @@ function assertPublishable(
   throw new ApiException(problems.map(p => p.message).join("；"), 400, PUBLISH_PROBLEM_CODES[problems[0].field]);
 }
 
-/** 匯入或還原寫入後的案例內容是否帶有未公開的品牌名稱；省略的案例欄位沿用目前值。 */
-function writtenBrandWarning(
+/** 匯入或還原寫入後的案例，用來檢查品牌名稱的內容；省略的案例欄位沿用目前值。 */
+function writtenBrand(
   text: { title: string; excerpt: string; content: string; seoTitle?: string | null; seoDescription?: string | null; coverImageAlt?: string | null },
-  written: CaseDisclosure,
+  written: CaseDisclosure & CaseCoverText,
   current: AdminPostRecord | null,
 ) {
   const previous = current ? disclosureOf(current) : NOTHING_PUBLIC;
-  return brandMentionWarning(
+  return [
     {
       brandName: written.brandName === undefined ? previous.brandName : written.brandName,
       brandPublic: written.brandPublic ?? previous.brandPublic,
@@ -66,18 +73,21 @@ function writtenBrandWarning(
       title: text.title, excerpt: text.excerpt, content: text.content,
       seoTitle: text.seoTitle ?? "", seoDescription: text.seoDescription ?? "",
       coverImageAlt: text.coverImageAlt ?? "", metrics: written.metrics ?? previous.metrics,
+      casePeriod: written.casePeriod === undefined ? previous.casePeriod : written.casePeriod,
+      caseCoverImageAlt: (written.caseCoverImageAlt === undefined ? current?.caseData?.caseCoverImageAlt : written.caseCoverImageAlt) ?? "",
     },
-  );
+  ] as const;
 }
 
 /** 沒有任何公開項目的基準。 */
-const NOTHING_PUBLIC = { metrics: [] as CaseMetric[], brandName: null, brandPublic: false };
+const NOTHING_PUBLIC = { metrics: [] as CaseMetric[], casePeriod: null, brandName: null, brandPublic: false };
 const UNREADABLE_METRICS_NOTICE = "目前的指標有無法讀取的項目，指標未變更";
 
 /** 版本還原與匯入覆寫比對公開狀態用的目前值。 */
 function disclosureOf(post: AdminPostRecord) {
   return {
     metrics: post.caseData?.metrics ?? [],
+    casePeriod: post.caseData?.casePeriod ?? null,
     brandName: post.caseData?.brandName ?? null,
     brandPublic: post.caseData?.brandPublic ?? false,
   };
@@ -91,6 +101,7 @@ type CaseInput = {
   content: string;
   industryId?: string | null;
   metrics?: CaseMetric[];
+  casePeriod?: string | null;
 };
 
 /** 更新既有內容時的檢查：省略的欄位沿用目前值；只有原本就是已發布案例可沿用已刪除的產業。 */
@@ -106,6 +117,7 @@ export function assertPublishableUpdate(status: PostStatus, next: CaseInput, cur
     title: next.title, slug: next.slug, excerpt: next.excerpt, content: next.content,
     industryId: deleted ? null : industryId,
     metrics: next.metrics ?? current.caseData?.metrics ?? [],
+    casePeriod: next.casePeriod === undefined ? current.caseData?.casePeriod : next.casePeriod,
   }, current.slug, industryMessage);
 }
 
@@ -129,10 +141,13 @@ export function restoredContent(version: RestorableVersion, post: AdminPostRecor
   const tags = saved ? keepActive(saved.tags, active.tags) : null;
   // 目前指標有讀不出的項目時保留原資料，避免覆寫掉
   const unreadable = Boolean(post.caseData?.unreadableMetrics);
-  const savedCase = { metrics: unreadable ? undefined : saved?.metrics, brandName: saved?.brandName, brandPublic: saved?.brandPublic };
+  // 期間說明的是指標，兩者一起還原
+  const savedCase = { ...(unreadable ? {} : { metrics: saved?.metrics, casePeriod: saved?.casePeriod }), brandName: saved?.brandName, brandPublic: saved?.brandPublic };
   const restoredCase = {
     industryId: saved?.industry === undefined ? undefined : saved.industry?.id ?? null,
     ...savedCase,
+    caseCoverImage: saved?.caseCoverImage,
+    caseCoverImageAlt: saved?.caseCoverImageAlt,
     // 已撤回公開的品牌名稱與指標不因還原而重新公開
     ...keepPrivate(savedCase, disclosureOf(post)).changes,
   };
@@ -140,7 +155,7 @@ export function restoredContent(version: RestorableVersion, post: AdminPostRecor
   const warnings = [
     unreadable && saved?.metrics ? UNREADABLE_METRICS_NOTICE : null,
     post.type === "CASE"
-      ? writtenBrandWarning({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content }, restoredCase, post)
+      ? brandMentionWarning(...writtenBrand({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content }, restoredCase, post))
       : null,
   ].filter((warning): warning is string => Boolean(warning));
   return {
@@ -167,10 +182,8 @@ export function restoredContent(version: RestorableVersion, post: AdminPostRecor
 }
 
 /** 寫入端需要的案例欄位；省略者維持 undefined。 */
-function caseFields({ industryId, metrics, brandName, brandPublic }: {
-  industryId?: string | null; metrics?: CaseMetric[]; brandName?: string | null; brandPublic?: boolean;
-}) {
-  return { industryId, metrics, brandName, brandPublic };
+function caseFields({ industryId, metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt }: Omit<CaseWriteData, "industryRule">) {
+  return { industryId, metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt };
 }
 
 /** 儲存前後的公開狀態與網址改變；省略類型或發布時間時沿用目前值。 */
@@ -298,7 +311,7 @@ export function createPostAuthoringUseCases(deps: {
       const status = data.status ?? "DRAFT";
       const fields = authoredFields(data, status);
       assertPublishable(status, {
-        ...fields, type: data.type ?? "ARTICLE", industryId: data.industryId ?? null, metrics: data.metrics ?? [],
+        ...fields, type: data.type ?? "ARTICLE", industryId: data.industryId ?? null, metrics: data.metrics ?? [], casePeriod: data.casePeriod,
       });
       const created = await deps.posts.create({
         ...fields,
@@ -431,6 +444,9 @@ export function createPostAuthoringUseCases(deps: {
         metrics?: unknown;
         brandName?: string | null;
         brandPublic?: boolean;
+        casePeriod?: string | null;
+        caseCoverImage?: string | null;
+        caseCoverImageAlt?: string | null;
       }>;
       mode?: "skip" | "overwrite";
       editorId?: string | null;
@@ -484,16 +500,21 @@ export function createPostAuthoringUseCases(deps: {
           const formerCase = !current && await deps.posts.isFormerCaseSlug(slug);
           const baseline = current ? disclosureOf(current) : formerCase ? NOTHING_PUBLIC : null;
           const unreadable = Boolean(current?.caseData?.unreadableMetrics);
-          const incoming = unreadable ? { ...p, metrics: undefined } : p;
+          const incoming = {
+            ...p, ...(unreadable && { metrics: undefined, casePeriod: undefined }),
+            caseCoverImageAlt: restoredCaseCoverAlt(p, current?.caseData ?? null),
+          };
           const restricted = baseline ? keepPrivate(incoming, baseline) : null;
           const importedCase = { ...caseFields({ ...incoming, industryId }), ...restricted?.changes, industryRule: "existing" as const };
           /** 寫入成功後列出需要編輯者確認的事項。 */
           const report = () => {
             const hidden = restricted?.hidden.join("、");
+            const brand = (p.type ?? current?.type) === "CASE" ? writtenBrand(p, importedCase, current) : null;
             const notices = [
               hidden && (formerCase ? `此代稱屬於改名過的案例，公開設定未套用，${hidden}維持不公開` : `${hidden}需重新確認，已維持不公開`),
               unreadable && p.metrics ? UNREADABLE_METRICS_NOTICE : null,
-              (p.type ?? current?.type) === "CASE" ? writtenBrandWarning(p, importedCase, current) : null,
+              // 發布或排程的匿名案例一律提醒，與批次發布相同；草稿只在出現品牌名稱時提醒
+              brand && (status === "DRAFT" ? brandMentionWarning(...brand) : anonymousCaseWarning(...brand)?.description),
             ];
             results.notices.push(...notices.filter(Boolean).map((notice) => `${slug}：${notice}`));
           };
@@ -538,7 +559,7 @@ export function createPostAuthoringUseCases(deps: {
 
           assertPublishable(status, {
             type: p.type ?? "ARTICLE", title: p.title, slug, excerpt: p.excerpt, content,
-            industryId: industryId ?? null, metrics: importedCase.metrics ?? [],
+            industryId: industryId ?? null, metrics: importedCase.metrics ?? [], casePeriod: importedCase.casePeriod,
           });
           const created = await deps.posts.create({
             ...importedCase,

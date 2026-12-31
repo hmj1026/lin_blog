@@ -87,7 +87,7 @@ describe("案例編輯欄位", () => {
     show();
     expect(preview()).toHaveTextContent("醫療服務");
     expect(preview()).toHaveTextContent("觸及+804（不公開）");
-    expect(preview()).toHaveTextContent("客戶甲（不公開）");
+    expect(preview()).toHaveTextContent("客戶名稱已匿名");
 
     await userEvent.selectOptions(screen.getByLabelText("產業"), "i2");
     await userEvent.clear(screen.getByLabelText("摘要"));
@@ -97,7 +97,7 @@ describe("案例編輯欄位", () => {
     expect(preview()).toHaveTextContent("新摘要");
   });
 
-  it("新指標預設不公開，公開前提示確認授權並要求期間與口徑", async () => {
+  it("新指標預設不公開，公開前提示確認授權並要求名稱、數值與案例的統計期間", async () => {
     show({ metrics: [] });
     await userEvent.click(screen.getByRole("button", { name: "新增指標" }));
     const toggle = screen.getByRole("checkbox", { name: "公開第 1 筆指標" });
@@ -109,7 +109,17 @@ describe("案例編輯欄位", () => {
     await confirm("確認公開");
 
     expect(toggle).toBeChecked();
-    expect(screen.getByText("公開前請填寫名稱、數值、統計期間與口徑")).toBeVisible();
+    expect(screen.getByText("公開前請填寫名稱與數值")).toBeVisible();
+    expect(screen.getByLabelText("統計期間")).toHaveAccessibleDescription(expect.stringContaining("公開指標前請填寫統計期間"));
+
+    await userEvent.type(screen.getByLabelText("統計期間"), "上半年");
+    await userEvent.type(screen.getByLabelText("名稱"), "觸及");
+    await userEvent.type(screen.getByLabelText("數值"), "1");
+    expect(screen.queryByText(/公開(指標)?前請填寫/)).toBeNull();
+    expect(preview()).toHaveTextContent("觸及1");
+    expect(preview()).not.toHaveTextContent("（不公開）");
+    await save();
+    expect(sent()).toMatchObject({ casePeriod: "上半年", metrics: [{ period: "", basis: "", public: true }] });
   });
 
   it("指標最多六筆，可調整順序並移除", async () => {
@@ -207,13 +217,14 @@ describe("案例編輯欄位", () => {
     expect(sent()).toMatchObject(expected);
   });
 
-  it("發布時公開指標不完整，焦點移到第二筆缺少的統計期間", async () => {
+  it("發布時公開指標不完整，焦點移到案例的統計期間", async () => {
     show({ status: "PUBLISHED", metrics: [
-      { ...metric, public: true, period: "上半年", basis: "平台" },
-      { ...metric, public: true, basis: "平台" },
+      { ...metric, public: true, period: "上半年" },
+      { ...metric, public: true, period: "下半年" },
+      { ...metric, public: true },
     ] });
     await save();
-    expect(screen.getAllByLabelText("統計期間")[1]).toHaveFocus();
+    expect(screen.getByLabelText("統計期間")).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -224,6 +235,7 @@ describe("案例編輯欄位", () => {
     show({ status: "PUBLISHED", industryId: "i1", brandName: null });
 
     await save();
+    await confirm("仍要發布");
 
     await waitFor(() => expect(screen.getByLabelText("產業")).toHaveFocus());
     expect(screen.getByLabelText("產業")).toHaveAccessibleDescription(expect.stringContaining("請先選擇產業"));
@@ -282,6 +294,68 @@ describe("案例編輯欄位", () => {
     await confirm("確認捨棄");
     await save();
     expect(sent().metrics).toEqual([metric]);
+  });
+
+  it("各筆期間相同時自動帶入，不算尚未儲存；儲存後保留各筆原值", async () => {
+    show({ metrics: ["一", "二"].map((name) => ({ ...metric, name, period: "上半年", public: true })) });
+    expect(screen.getByLabelText("統計期間")).toHaveValue("上半年");
+    await userEvent.click(screen.getByRole("button", { name: "預覽" }));
+    expect(screen.queryByTestId("save-first-prompt")).toBeNull();
+
+    await save();
+    expect(sent()).toMatchObject({ casePeriod: "上半年", metrics: [{ period: "上半年" }, { period: "上半年" }] });
+  });
+
+  it("未公開指標的期間不帶入案例期間，儲存也不送出", async () => {
+    show({ metrics: [{ ...metric, period: "內部期間" }] });
+    expect(screen.getByLabelText("統計期間")).toHaveValue("");
+
+    await save();
+    expect(sent()).toMatchObject({ casePeriod: null, metrics: [{ period: "內部期間", public: false }] });
+  });
+
+  it("各筆期間不同時不合併，列出原值並提示統整", async () => {
+    show({ metrics: ["上半年", "下半年"].map((period) => ({ ...metric, period })) });
+    expect(screen.getByLabelText("統計期間")).toHaveValue("");
+    expect(screen.getByText(/第 1 筆：上半年、第 2 筆：下半年/)).toBeVisible();
+
+    await save();
+    expect(sent()).toMatchObject({ casePeriod: null, metrics: [{ period: "上半年" }, { period: "下半年" }] });
+    await userEvent.type(screen.getByLabelText("統計期間"), "全年");
+    expect(screen.queryByText(/第 1 筆：上半年/)).toBeNull();
+  });
+
+  it("匿名案例沒有找到客戶名稱時，發布前仍提醒檢查，取消則不送出", async () => {
+    show({ status: "PUBLISHED", brandName: null });
+
+    await save();
+    expect(screen.getByRole("dialog")).toHaveTextContent("標題、內文與圖片是否出現客戶名稱");
+    await confirm("取消");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("公開客戶名稱的案例與文章發布時不提醒", async () => {
+    show({ status: "PUBLISHED", brandPublic: true });
+    await save();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it("封面依案例封面、文章封面與內文第一張圖預覽；換圖時清空原本的替代文字", async () => {
+    show({ content: '<p>內文</p><img src="/images/inline.png">', caseCoverImage: "/images/case.png", caseCoverImageAlt: "原圖說明" });
+    const cover = () => within(preview()).getByRole("img", { name: "案例卡片封面" });
+    expect(cover()).toHaveAttribute("src", "/images/case.png");
+
+    await userEvent.click(screen.getByRole("button", { name: "Upload 案例封面" }));
+    expect(cover()).toHaveAttribute("src", "new-cover.jpg");
+    await save();
+    expect(sent()).toMatchObject({ caseCoverImage: "new-cover.jpg", caseCoverImageAlt: null });
+  });
+
+  it("沒有案例封面時，預覽與分享縮圖使用內文第一張圖", () => {
+    show({ coverImage: null, content: '<p>內文</p><img src="/images/inline.png">' });
+    expect(within(preview()).getByRole("img", { name: "案例卡片封面" })).toHaveAttribute("src", "/images/inline.png");
+    expect(within(screen.getByTestId("seo-preview")).getByAltText("分享圖片預覽")).toHaveAttribute("src", "/images/inline.png");
   });
 
   it("顯示排程沒有發布的原因", () => {

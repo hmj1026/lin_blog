@@ -9,8 +9,32 @@
 @import "tailwindcss" source("..");
 @import "./palette.css";
 
-/* 後台固定淺色：深色樣式不套用到 .admin-layout 內；:where 不改變前台樣式的優先順序 */
-@custom-variant dark (&:is(.dark *):where(:not(.admin-layout *)));
+/*
+ * 深色樣式在兩種情況套用：上層有 .dark，或指令碼尚未決定（<html> 沒有 .light）而系統為深色。
+ * 後台固定淺色，不套用到 .admin-layout 內；:where 讓兩條規則的優先順序相同，也不改變前台樣式的優先順序。
+ */
+@custom-variant dark {
+  &:is(.dark *):where(:not(.admin-layout *)) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:is(:where(html):not(.light) *):where(:not(.admin-layout *)) {
+      @slot;
+    }
+  }
+}
+
+/* 同樣的條件，用在定義配色變數的 <html> 或 .dark 元素本身 */
+@custom-variant dark-scope {
+  &:is(.dark) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:is(:where(html):not(.light)) {
+      @slot;
+    }
+  }
+}
 
 /*
  * 工具類別使用的名稱。值來自版型與後台的執行期變數，許多還同名，因此：
@@ -136,7 +160,11 @@
     @apply mt-2 block text-sm font-normal text-base-300;
   }
   .wysiwyg img {
-    @apply my-8 w-full rounded-2xl border border-line shadow-card;
+    @apply my-8 rounded-2xl border border-line shadow-card;
+  }
+  /* 編輯器縮放過的圖片依設定的寬度顯示，窄螢幕縮到內容寬度 */
+  .wysiwyg img:not([width]) {
+    @apply w-full;
   }
   /* Image resize styles */
   .wysiwyg img.ProseMirror-selectednode {
@@ -169,9 +197,11 @@
 }
 
 /* Dark mode 覆寫 */
-.dark .glass-card {
-  background: rgba(41, 37, 36, 0.95);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+.glass-card {
+  @variant dark {
+    background: rgba(41, 37, 36, 0.95);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+  }
 }
 
 .grid-overlay {
@@ -179,8 +209,10 @@
   background-size: 24px 24px;
 }
 
-.dark .grid-overlay {
-  background-image: radial-gradient(circle at 1px 1px, rgba(250, 248, 245, 0.04) 1px, transparent 0);
+.grid-overlay {
+  @variant dark {
+    background-image: radial-gradient(circle at 1px 1px, rgba(250, 248, 245, 0.04) 1px, transparent 0);
+  }
 }
 
 @utility section-shell {

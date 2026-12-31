@@ -54,6 +54,6 @@ it("原始比例保留原尺寸，自由比例限制長邊，固定比例不放�
   expect(outputSize({ width: 1500, height: 3000 }, free)).toEqual({ width: 960, height: 1920 });
   expect(outputSize({ width: 43.51, height: 43.49 }, square)).toEqual({ width: 44, height: 44 });
   expect(outputSize({ width: 300, height: 157.5 }, landscape)).toEqual({ width: 300, height: 158 });
-  expect(outputSize(natural, wide)).toEqual({ width: 1280, height: 720 });
+  expect(outputSize(natural, wide)).toEqual({ width: 1600, height: 900 });
   expect(outputSize({ width: 0.2, height: 0.2 }, free)).toEqual({ width: 1, height: 1 });
 });

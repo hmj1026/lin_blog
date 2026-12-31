@@ -92,7 +92,7 @@ model ContentRevision {
   @@index([resourceType, resourceId, id])
 }
 
-// 尚未發布的首頁設定、關於我與合作邀約；公開查詢只讀原本的資料表，不會讀到這裡
+// 尚未發布的首頁設定與固定頁面；公開查詢只讀原本的資料表，不會讀到這裡
 model PageDraft {
   page         String   @id
   content      Json
@@ -156,6 +156,11 @@ model Post {
   metrics        Json           @default("[]")
   brandName      String?
   brandPublic    Boolean        @default(false)
+  /// 所有指標共用的統計期間；空白時沿用指標各自的舊期間
+  casePeriod        String?
+  /// 空白時依序改用文章封面與內文第一張圖
+  caseCoverImage    String?
+  caseCoverImageAlt String?
   /// 排程時間到了卻不符發布條件的原因；儲存文章後清除
   publishBlockedReason String?
   author         User?          @relation(fields: [authorId], references: [id])
@@ -201,6 +206,9 @@ model PostDraft {
   metrics        Json
   brandName      String?
   brandPublic    Boolean
+  casePeriod        String?
+  caseCoverImage    String?
+  caseCoverImageAlt String?
   // 每次儲存都取序列的下一個值：捨棄後重建也不會與舊分頁持有的修訂號相同
   revision            Int      @default(autoincrement())
   // 內容依據的公開版本，即當時的 Post.updatedAt
@@ -394,6 +402,9 @@ model Upload {
   storageKey   String           @unique
   mimeType     String
   size         Int
+  /// 圖片轉正後的寬高；舊圖片在第一次請求縮圖時補上，非圖片為 NULL
+  width        Int?
+  height       Int?
   /// 裁切前的原圖，只供後台重新裁切；未裁切過的圖片為 NULL。同一張原圖可由多次裁切共用
   sourceStorageKey String?
   sourceMimeType   String?
@@ -623,11 +634,22 @@ model SitePage {
   content        String?
   allowRawHtml   Boolean  @default(false)
   showRawHtmlToc Boolean  @default(false)
+  // 結構化的頁面內容（服務項目）；使用 content 的頁面為空
+  data           Json?
   seoTitle       String?
   seoDescription String?
+  ogImage        String?
   published      Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// 合作表單依類型顯示的一組選填欄位；欄位與選項定義在 modules/inquiries/domain/inquiry-fields.ts
+enum InquiryFieldGroup {
+  NONE
+  PROJECT
+  LECTURE
+  EXPERIENCE
 }
 
 // 邀約類型。slug 是 /contact?type= 的參數，含已刪除的類型也不可重複
@@ -638,6 +660,7 @@ model InquiryType {
   hint      String?
   sortOrder Int              @default(0)
   enabled   Boolean          @default(true)
+  fieldGroup InquiryFieldGroup @default(NONE)
   deletedAt DateTime?
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
@@ -674,6 +697,8 @@ model ContactInquiry {
   name           String
   email          String
   message        String
+  // 依類型的選填欄位：選項代碼、文字與送出當時的服務名稱；沒有填寫時為 null
+  details        Json?
   note           String?
   status         InquiryStatus        @default(UNREAD)
   consentVersion String

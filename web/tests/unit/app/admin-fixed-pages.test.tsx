@@ -6,7 +6,7 @@ import { sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 const state = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock("@/lib/server-queries", () => ({
   siteSettingsQueries: { getDefault: vi.fn(async () => ({ showAbout: false })) },
-  sitePagesQueries: { getCollaboration: vi.fn(async () => ({ published: true })) },
+  sitePagesQueries: { getCollaboration: vi.fn(async () => ({ published: true })), getServices: vi.fn(async () => ({ published: false })) },
 }));
 vi.mock("@/lib/auth", () => ({
   getSession: async () => ({ user: { email: "a@example.test", roleId: "r1", permissions: state.permissions } }),
@@ -38,7 +38,7 @@ it("隱私權說明只能檢視：開新分頁到公開頁，並說明修改需�
 it("只有草稿權限時，關於我與合作邀約都可編輯", async () => {
   state.permissions = ["admin:access", "pages:draft"];
   render(await AdminFixedPagesPage());
-  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getAllByRole("listitem")).toHaveLength(4);
   expect(screen.getByRole("link", { name: "關於我" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "合作邀約" })).toHaveAttribute("href", "/admin/collaboration");
 });

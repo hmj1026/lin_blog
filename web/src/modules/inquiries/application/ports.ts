@@ -1,4 +1,5 @@
 import type { InquiryStatus, NotifyStatus } from "../domain/inquiry";
+import type { InquiryDetails, InquiryFieldGroup, InquiryService } from "../domain/inquiry-fields";
 
 export type InquiryRecord = {
   id: string;
@@ -8,6 +9,8 @@ export type InquiryRecord = {
   name: string;
   email: string;
   message: string;
+  /** 依類型的選填欄位；含個資，不寫入日誌、通知信或稽核。 */
+  details: InquiryDetails | null;
   note: string | null;
   status: InquiryStatus;
   consentVersion: string;
@@ -20,7 +23,7 @@ export type InquiryRecord = {
 };
 
 export type NewInquiry = Pick<InquiryRecord,
-  "submissionId" | "typeId" | "typeName" | "name" | "email" | "message" | "consentVersion" | "createdAt" | "expiresAt">;
+  "submissionId" | "typeId" | "typeName" | "name" | "email" | "message" | "details" | "consentVersion" | "createdAt" | "expiresAt">;
 
 /** `now` 決定到期界線：到期資料在任何查詢都看不到。 */
 export type InquiryFilter = { now: Date; status?: InquiryStatus; typeId?: string; deleted?: boolean };
@@ -66,10 +69,13 @@ export type InquiryTypeRecord = {
   hint: string | null;
   sortOrder: number;
   enabled: boolean;
+  fieldGroup: InquiryFieldGroup;
   deletedAt: Date | null;
 };
 
-export type InquiryTypeData = Pick<InquiryTypeRecord, "slug" | "name" | "hint" | "enabled" | "sortOrder">;
+export type InquiryTypeData = Pick<InquiryTypeRecord, "slug" | "name" | "hint" | "enabled" | "sortOrder">
+  /** 未提供時新增為 NONE，修改則維持原值。 */
+  & Partial<Pick<InquiryTypeRecord, "fieldGroup">>;
 
 export type SaveTypeResult =
   | { status: "saved"; record: InquiryTypeRecord }
@@ -84,6 +90,11 @@ export interface InquiryTypeRepository {
   /** 狀態已是目標值或找不到時回傳 false。 */
   setDeleted(id: string, deletedAt: Date | null): Promise<boolean>;
   reorder(ids: string[]): Promise<void>;
+}
+
+/** 訪客可詢問的服務，由組裝處接上提供者。 */
+export interface OpenServiceReader {
+  listOpen(): Promise<InquiryService[]>;
 }
 
 export type InquirySettings = {

@@ -94,7 +94,7 @@ describe("uploads/files integration (real LocalStorageAdapter)", () => {
       mimeType: "application/pdf",
     });
 
-    const getRes = await GET({} as any, { params: Promise.resolve({ id: "test-upload-id" }) });
+    const getRes = await GET(new Request("http://localhost/api/files/test-upload-id"), { params: Promise.resolve({ id: "test-upload-id" }) });
     expect(getRes.status).toBe(200);
     expect(getRes.headers.get("Content-Type")).toBe("application/pdf");
     const body = await getRes.text();
@@ -109,7 +109,7 @@ describe("uploads/files integration (real LocalStorageAdapter)", () => {
       mimeType: "text/plain",
     });
 
-    const getRes = await GET({} as any, { params: Promise.resolve({ id: "test-upload-id" }) });
+    const getRes = await GET(new Request("http://localhost/api/files/test-upload-id"), { params: Promise.resolve({ id: "test-upload-id" }) });
     expect(getRes.status).toBe(403);
   });
 });

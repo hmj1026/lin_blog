@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatTaipeiDateTime } from "@/lib/format";
 import { AdminFeedback } from "./admin-feedback";
@@ -21,7 +21,7 @@ const lines = (...texts: Array<string | undefined>) =>
   <span className="whitespace-pre-line break-words">{texts.filter(Boolean).join("\n")}</span>;
 
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
-export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開" }: {
+export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開", onRejected }: {
   draft: Draft; canPublish: boolean;
   /** 未發布內容的稱呼；文章另有「草稿」狀態，須用別的詞區分。 */
   noun?: string;
@@ -30,6 +30,8 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
   /** 發布會造成的影響，可分行；有內容時須確認才送出。 */
   publishWarning?: string;
   publishWarningTitle?: string;
+  /** 伺服器以特定代碼拒絕發布，且確認視窗已關閉後呼叫；由呼叫端移到要處理的欄位。 */
+  onRejected?: (code: string) => void;
 }) {
   const [warning, setWarning] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -45,6 +47,12 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
     const active = document.activeElement;
     if (settled && (active === document.body || active === publishButton)) status.current?.focus();
   }, [settled, publishButton]);
+
+  const rejected = warning || draft.overwrite !== null ? null : draft.actionErrorCode;
+  const reject = useEffectEvent((code: string) => onRejected?.(code));
+  useEffect(() => {
+    if (rejected) reject(rejected);
+  }, [rejected]);
 
   // 捨棄後整頁重新載入，焦點會回到頁面開頭；移到顯示目前狀態的文字
   useEffect(() => {

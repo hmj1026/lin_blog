@@ -29,7 +29,7 @@ export function NavigationFields({ navItems, onChange, ...state }: SwitchState &
     <>
       <div id="navigation-switches" tabIndex={-1} className="scroll-mt-20 space-y-1">
         <h2 className="text-xl font-semibold">導覽項目</h2>
-        <p>文章總覽、關於我、實戰案例與搜尋入口的開關適用所有版型，發布後生效。經典版的頁首不在草稿預覽中，也沒有實戰案例連結。</p>
+        <p>文章總覽、關於我、實戰案例與搜尋入口的開關適用所有版型，發布後生效。經典版的頁首不在草稿預覽中，其他項目只會列出服務項目。</p>
       </div>
       {navItems.map((item, index) => {
         const path = NAV_ITEM_PATHS[item.key];

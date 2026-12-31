@@ -9,8 +9,11 @@ import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 
-/** 名稱、代稱與其他文字欄位；第一個欄位是清單上顯示的名稱。 */
-export type ManagedField = { key: string; label: string; maxLength: number; multiline?: boolean };
+/** 文字欄位或固定選項；第一個欄位是清單上顯示的名稱，新增時選第一個選項。 */
+export type ManagedField = { key: string; label: string } & (
+  | { maxLength: number; multiline?: boolean; options?: undefined }
+  | { options: Array<{ value: string; label: string }> }
+);
 export type ManagedValues = { enabled: boolean; [key: string]: string | boolean };
 export type ManagedItem = { id: string; enabled: boolean; deletedAt: string | null; [key: string]: string | number | boolean | null };
 
@@ -36,7 +39,7 @@ type Feedback = { tone: "success" | "error"; message: string };
 export function ManagedListClient({ resourceName, apiPath, fields, items, validate, deleteDescription, itemActions }: Props) {
   const hydrated = useHydrated();
   const nameKey = fields[0].key;
-  const blank = (): ManagedValues => ({ ...Object.fromEntries(fields.map((field) => [field.key, ""])), enabled: true });
+  const blank = (): ManagedValues => ({ ...Object.fromEntries(fields.map((field) => [field.key, field.options?.[0].value ?? ""])), enabled: true });
   const values = (item: ManagedItem): ManagedValues =>
     ({ ...Object.fromEntries(fields.map((field) => [field.key, String(item[field.key] ?? "")])), enabled: item.enabled });
   const fingerprint = (item: ManagedItem) => JSON.stringify(values(item));
@@ -205,16 +208,18 @@ function ManagedInputs({ fields, values, errors, onChange }: {
         const props = {
           id: `${id}-${field.key}`,
           className: "w-full admin-input",
-          maxLength: field.maxLength,
           value: String(values[field.key] ?? ""),
           "aria-invalid": Boolean(errors?.[field.key]),
           "aria-describedby": errors?.[field.key] ? `${id}-${field.key}-error` : undefined,
           onChange: (event: { target: { value: string } }) => onChange({ ...values, [field.key]: event.target.value }),
         };
+        const multiline = !field.options && field.multiline;
         return (
-          <div key={field.key} className={`grid gap-1 ${field.multiline ? "md:col-span-2" : ""}`}>
+          <div key={field.key} className={`grid gap-1 ${multiline ? "md:col-span-2" : ""}`}>
             <label htmlFor={props.id} className="text-sm font-semibold text-primary">{field.label}</label>
-            {field.multiline ? <textarea rows={2} {...props} /> : <input {...props} />}
+            {field.options ? (
+              <select {...props}>{field.options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select>
+            ) : multiline ? <textarea rows={2} maxLength={field.maxLength} {...props} /> : <input maxLength={field.maxLength} {...props} />}
             {errors?.[field.key] ? <span id={`${id}-${field.key}-error`} role="alert" className="text-sm text-danger">{errors[field.key]}</span> : null}
           </div>
         );

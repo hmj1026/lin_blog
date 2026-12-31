@@ -188,6 +188,10 @@ export const industryQueries = {
 
 export const sitePagesQueries = {
   getCollaboration: cacheFn(() => sitePagesUseCases.getCollaboration()),
+  /** 含下架的服務與未公開的內容；公開頁先確認 `published`，再經 `getServicesPageView`。 */
+  getServices: cacheFn(() => sitePagesUseCases.getServices()),
+  /** 可在合作聯絡表單詢問的服務；頁面未公開時為空。 */
+  listOpenServices: cacheFn(() => sitePagesUseCases.listOpenServices()),
 };
 
 const getDefault = cacheFn(() => siteSettingsUseCases.getDefault());

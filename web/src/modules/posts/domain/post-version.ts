@@ -20,9 +20,12 @@ export type PostVersionSnapshot = {
   metrics?: CaseMetric[];
   brandName?: string | null;
   brandPublic?: boolean;
+  casePeriod?: string | null;
+  caseCoverImage?: string | null;
+  caseCoverImageAlt?: string | null;
 };
 
-type VersionedPost = Omit<PostVersionSnapshot, "industry" | "metrics" | "brandName" | "brandPublic"> & {
+type VersionedPost = Omit<PostVersionSnapshot, "industry" | "metrics" | "brandName" | "brandPublic" | "casePeriod" | "caseCoverImage" | "caseCoverImageAlt"> & {
   title: string;
   excerpt: string;
   content: string;
@@ -33,6 +36,9 @@ type VersionedPost = Omit<PostVersionSnapshot, "industry" | "metrics" | "brandNa
     metrics: CaseMetric[];
     brandName: string | null;
     brandPublic: boolean;
+    casePeriod: string | null;
+    caseCoverImage: string | null;
+    caseCoverImageAlt: string | null;
   };
 };
 
@@ -47,8 +53,10 @@ export function toPostVersion(post: VersionedPost) {
     categories: relations(post.categories), tags: relations(post.tags),
   };
   if (post.caseData) {
-    const { industry, metrics, brandName, brandPublic } = post.caseData;
-    Object.assign(snapshot, { industry: industry && relations([industry])[0], metrics, brandName, brandPublic });
+    const { industry, metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt } = post.caseData;
+    Object.assign(snapshot, {
+      industry: industry && relations([industry])[0], metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt,
+    });
   }
   return { title, excerpt, content, allowRawHtml, showRawHtmlToc, snapshot };
 }
