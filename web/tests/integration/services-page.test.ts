@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { FEATURED_CASE_CODE } from "@/lib/errors";
 import { mediaReferenceRepositoryPrisma as media } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { pageDraftUseCases } from "@/modules/page-drafts";
+import { postsUseCases } from "@/modules/posts";
 import { SINGLETON_ID, revisionsUseCases } from "@/modules/revisions";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { findServicesProblems, type ServicesPage } from "@/modules/site-pages/client";
@@ -74,6 +76,38 @@ describe("服務項目頁（資料庫）", () => {
     const empty = page({ concerns: [], services: [service("a", { enabled: false }), service("b", { enabled: false })] });
     await expect(publish(empty)).rejects.toMatchObject({ status: 400, message: expect.stringContaining("沒有上架中的服務") });
     expect(await current()).toMatchObject(page());
+  });
+
+  describe("指定的案例", () => {
+    const createCase = async (slug: string, patch: object = {}) => {
+      const industry = await prisma.industry.upsert({
+        where: { slug: "medical" }, update: {}, create: { id: "cindustry0001", slug: "medical", name: "醫療服務" },
+      });
+      return (await postsUseCases.createPost({
+        slug, title: "公開案例", excerpt: "摘要", content: "內文", type: "CASE", status: "PUBLISHED", industryId: industry.id, ...patch,
+      })).id;
+    };
+
+    it.each([
+      ["未公開的案例", { status: "DRAFT" }],
+      ["已刪除的案例", { deletedAt: new Date() }],
+      ["文章", { type: "ARTICLE" }],
+    ] as const)("不能改選%s，公開內容與草稿都保留", async (_name, data) => {
+      await publish(page());
+      const caseId = await createCase("demo");
+      await prisma.post.update({ where: { id: caseId }, data });
+      await expect(publish(page({ caseId, title: "新標題" }))).rejects.toMatchObject({ status: 400, code: FEATURED_CASE_CODE });
+      expect(await current()).toMatchObject({ caseId: "", title: "服務" });
+      expect(await draft()).toMatchObject({ caseId });
+    });
+
+    it("原本公開的案例之後下架，仍可發布其他內容", async () => {
+      const caseId = await createCase("demo");
+      await publish(page({ caseId }));
+      await prisma.post.update({ where: { id: caseId }, data: { status: "DRAFT" } });
+      await publish(page({ caseId, title: "新標題" }));
+      expect(await current()).toMatchObject({ caseId, title: "新標題" });
+    });
   });
 
   it("下架的服務保留資料、不提供詢問，可以重新上架", async () => {

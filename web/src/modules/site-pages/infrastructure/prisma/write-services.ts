@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { changedFields, toSnapshot } from "@/modules/revisions/fields";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
+import { assertNewFeaturedCase } from "@/modules/site-appearance/draft";
 import { keepPublishedServices, servicesPageSchema, type ServicesPage } from "../../domain/services-page";
 import { SERVICES_KEY, readServicesPage, toServicesRow } from "./services-page.record";
 
@@ -13,6 +14,7 @@ export async function writeServices(tx: Prisma.TransactionClient, content: Servi
     await lockMediaReferencesShared(tx);
     await assertReferencedMediaUsable(tx, [content.ogImage]);
     const before = await read();
+    await assertNewFeaturedCase(tx, content.caseId, before.caseId);
     // 補回服務後可能超過數量上限；寫入前再檢查一次，否則公開頁會讀不出來
     const next = servicesPageSchema.parse(keepPublishedServices(content, before));
     const row = toServicesRow(next);

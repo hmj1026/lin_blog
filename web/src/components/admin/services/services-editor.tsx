@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { FEATURED_CASE_CODE } from "@/lib/errors";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import {
   findServicesProblems, keepPublishedServices, SERVICES_LIMITS, type ServicesPage,
@@ -15,12 +16,15 @@ import { useDraft, type DraftState } from "../use-draft";
 import { ConcernRow, ListSection, ServiceRow, ServicesSettings, StepRow, TextField, type Concern, type Step } from "./services-fields";
 
 const NO_ERRORS: ReadonlyMap<string, string> = new Map();
+const CASE_REJECTED = "精選案例須是已公開的案例，請重新選擇";
+const CASE_FIELD = "services-case-choice";
 const focusField = (id: string) => document.getElementById(id)?.focus();
 // 平板觸控也會用到，按鈕至少 44px 高
 const TOUCH = "min-w-0 space-y-6 [&_.ui-button]:min-h-11 [&_.ui-button]:min-w-11";
 
-/** 發布會改變的公開狀態、上下架與搜尋文字，每項一行。 */
-function describePublish(before: ServicesPage, after: ServicesPage): string {
+/** 發布會改變的公開狀態、上下架與搜尋文字，每項一行。他人剛發布的服務會照伺服器的規則保留並下架，也列入。 */
+function describePublish(before: ServicesPage, content: ServicesPage): string {
+  const after = keepPublishedServices(content, before);
   const online = ({ services }: ServicesPage) => new Set(services.filter(({ enabled }) => enabled).map(({ id }) => id));
   const [was, is] = [online(before), online(after)];
   const names = (ids: Set<string>, others: Set<string>) =>
@@ -60,6 +64,8 @@ export function ServicesEditor({ initial, draft, publicRevision, canPublish, ...
   const [steps, setSteps] = useState<Step[]>(() => start.steps.map((item, index) => ({ ...item, key: `${index}` })));
   const added = useRef(0);
   const [attempted, setAttempted] = useState(false);
+  /** 發布時被拒的案例；改選後提示就消失。 */
+  const [rejectedCase, setRejectedCase] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   // key 只供畫面使用，不送出
   const content: ServicesPage = {
@@ -98,6 +104,12 @@ export function ServicesEditor({ initial, draft, publicRevision, canPublish, ...
     }
   }
 
+  function handleRejected(code: string) {
+    if (code !== FEATURED_CASE_CODE) return;
+    setRejectedCase(fields.caseId);
+    focusField(CASE_FIELD);
+  }
+
   function validate() {
     setAttempted(problems.length > 0);
     if (problems.length > 0) focusField(problems[0].field);
@@ -106,7 +118,7 @@ export function ServicesEditor({ initial, draft, publicRevision, canPublish, ...
 
   return (
     <FixedPageFrame page="services" heading="服務項目" draft={state} canPublish={canPublish} validate={validate}
-      publishWarning={describePublish(initial, content)}
+      publishWarning={describePublish(initial, content)} onRejected={handleRejected}
       main={
         <fieldset disabled={!state.hydrated} className={TOUCH}>
           <TextField id="services-title" label="標題" value={fields.title} maxLength={SERVICES_LIMITS.title} errors={errors}
@@ -143,7 +155,8 @@ export function ServicesEditor({ initial, draft, publicRevision, canPublish, ...
 
           <section aria-label="案例" className="space-y-3 admin-card p-5 text-sm">
             <h2 className="text-lg font-semibold text-primary">案例</h2>
-            <CaseChoice {...choices} caseId={fields.caseId} onChange={(caseId) => update({ caseId })} />
+            <CaseChoice {...choices} id={CASE_FIELD} error={rejectedCase === fields.caseId ? CASE_REJECTED : null}
+              caseId={fields.caseId} onChange={(caseId) => update({ caseId })} />
           </section>
 
           <ListSection title="合作流程" description="沒有內容時不顯示這個區塊。" add={

@@ -3,12 +3,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { Prisma } from "@prisma/client";
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { SITE_LAYOUTS } from "../../src/modules/site-appearance/domain";
-import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { discardPageDraft, publishPage } from "./helpers/page-drafts";
+import { readableHomepage } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
 // 服務項目與首頁導覽都是整站共用的單一資料，依序執行
@@ -30,12 +30,12 @@ let restore: () => Promise<void> = async () => undefined;
 
 async function setNavItem(page: Page, enabled: boolean) {
   const row = await prisma.siteAppearance.findUnique({ where: { key: "default" } });
-  const stored = (row?.navItems ?? DEFAULT_HOMEPAGE.navItems) as typeof DEFAULT_HOMEPAGE.navItems;
+  const { sections, navItems } = readableHomepage(row);
   const response = await page.request.put("/api/site-appearance/homepage", {
     headers: SAME_ORIGIN,
     data: {
-      sections: row?.homeSections ?? DEFAULT_HOMEPAGE.sections,
-      navItems: [...stored.filter(({ key }) => key !== "services"), { key: "services", label: "服務項目", enabled }],
+      sections,
+      navItems: navItems.map((item) => (item.key === "services" ? { key: "services", label: "服務項目", enabled } : item)),
     },
   });
   expect(response.ok(), `HTTP ${response.status()}`).toBeTruthy();
@@ -45,10 +45,19 @@ test.beforeAll(async () => {
   const page = await prisma.sitePage.findUnique({ where: { key: "services" } });
   const draft = await prisma.pageDraft.findUnique({ where: { page: "services" } });
   const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
+  const appearance = await prisma.siteAppearance.findUnique({ where: { key: "default" } });
   const showContact = settings?.showContact ?? false;
   await prisma.siteSetting.upsert({ where: { key: "default" }, create: { key: "default", showContact: true }, update: { showContact: true } });
   restore = async () => {
     await prisma.siteSetting.update({ where: { key: "default" }, data: { showContact } });
+    if (appearance) {
+      const { homeSections, navItems } = appearance;
+      await prisma.siteAppearance.update({
+        where: { key: "default" }, data: { homeSections: homeSections ?? Prisma.DbNull, navItems: navItems ?? Prisma.DbNull },
+      });
+    } else {
+      await prisma.siteAppearance.deleteMany({ where: { key: "default" } });
+    }
     await prisma.contentRevision.deleteMany({ where: { resourceType: "services" } });
     await prisma.pageDraft.deleteMany({ where: { page: "services" } });
     await prisma.sitePage.deleteMany({ where: { key: "services" } });

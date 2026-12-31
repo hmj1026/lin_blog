@@ -235,9 +235,9 @@
 - 409：引用的媒體已被刪除（`code` 為 `MEDIA_DELETED`）。
 - 400：內容未通過發布驗證（例如「關於我」有人物圖片但沒有替代文字），或「關於我」、合作邀約的草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 各草稿端點有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
-- 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
+- 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。`PUT /api/site-appearance/homepage` 的 `navItems` 必須包含全部導覽項目（含 `services`），缺少時回 400；較早儲存的首頁草稿在發布時自動補上。
 - 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
-- 服務項目的 `content` 為 `{title,intro,concerns,services,caseId,steps,seoTitle,seoDescription,ogImage,published}`，全部是純文字。`concerns` 為 `{text,serviceId}`，`services` 為 `{id,name,summary,items,enabled}`，`steps` 為 `{title,description}`；服務的 `id` 不可重複。發布時，困擾指向不存在或已下架的服務、上架的服務缺少名稱、說明或內容，或公開頁面卻沒有上架的服務，都回 400。發布過的服務不能刪除：`content` 少了它時，發布後保留並標為下架。
+- 服務項目的 `content` 為 `{title,intro,concerns,services,caseId,steps,seoTitle,seoDescription,ogImage,published}`，全部是純文字。`concerns` 為 `{text,serviceId}`，`services` 為 `{id,name,summary,items,enabled}`，`steps` 為 `{title,description}`；服務的 `id` 不可重複。發布時，困擾指向不存在或已下架的服務、上架的服務缺少名稱、說明或內容，或公開頁面卻沒有上架的服務，都回 400。改選的 `caseId` 不是已公開的案例時也回 400（`code` 為 `FEATURED_CASE_UNAVAILABLE`）；沿用目前公開的案例不檢查。發布過的服務不能刪除：`content` 少了它時，發布後保留並標為下架。
 - `POST /api/service-ids` 產生新服務的 `id`，回傳 `{id}`；需同源與 `settings:manage` 或 `pages:draft`，不寫入資料。
 - 服務項目與合作邀約只能經由草稿發布，沒有直接讀寫公開內容的端點。
 - 首頁的 `content` 另有選填的 `showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter`，發布時寫入站點設定的同名欄位；未帶時保留目前公開的值。

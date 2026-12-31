@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("服務項目公開頁", () => {
-  it("未公開時回 404，標題等資料不含草稿", async () => {
+  it("未公開時回 404，也不提供頁面標題與說明", async () => {
     given({ published: false, title: "機密" });
     await expect(ServicesPageRoute()).rejects.toThrow("404");
     expect(await generateMetadata()).toEqual({});
