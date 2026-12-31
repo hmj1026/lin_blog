@@ -196,3 +196,29 @@ The system SHALL send one GA4 event without parameters when a contact inquiry or
 #### Scenario: Excluded browser
 - **WHEN** GA4 is not configured or the browser is marked as staff
 - **THEN** no event SHALL be sent
+
+### Requirement: Descriptive Traffic Actions
+Actions on the traffic analysis page SHALL be named after their result: 「查看文章」 opens the public page, 「查看成效」 opens the article panel, 「訪客瀏覽明細」 opens the view records, 「複製 <平台> 連結」 copies a sharing link, and 「調整建議規則」 opens the advice thresholds. The site-recorded section SHALL be titled 「本站瀏覽紀錄（非 GA4）」.
+
+#### Scenario: Copy a sharing link
+- **WHEN** an admin views the sharing links of an article
+- **THEN** each button SHALL name both the copy action and the platform
+
+### Requirement: Reader Actions Available To Tag Manager
+The system SHALL push each reader action to the Google Tag Manager data layer as a named event containing no submitted content, and SHALL NOT send it to GA4 more than once.
+
+#### Scenario: Both GA4 and Tag Manager are configured
+- **WHEN** a contact inquiry or newsletter request succeeds
+- **THEN** GA4 SHALL receive one event from the site
+- **AND** the data layer SHALL receive one event with only its name
+
+### Requirement: Duplicate GA4 Detection
+The project SHALL provide a check that reports whether the configured Tag Manager container also loads the GA4 ID used by the site.
+
+#### Scenario: Duplicate found
+- **WHEN** the container contains the site's GA4 ID
+- **THEN** the check SHALL fail and explain that page views would be counted twice
+
+#### Scenario: Container cannot be read
+- **WHEN** the container cannot be downloaded
+- **THEN** the check SHALL report that it could not verify and SHALL NOT report success

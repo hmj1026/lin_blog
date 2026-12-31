@@ -124,3 +124,21 @@ The editor SHALL distinguish draft saving from publishing or scheduling and SHAL
 - **WHEN** an editor has an existing post and permission to read versions
 - **THEN** the editor SHALL expose a discoverable version-history entry using the existing post version capability
 
+### Requirement: Script Removal Warning
+The editor SHALL warn as soon as the content contains a `<script>` element, stating that it will be removed on save and that anything it renders will be blank.
+
+#### Scenario: Paste HTML with a script
+- **WHEN** an admin pastes HTML containing `<script>`
+- **THEN** the warning SHALL appear before saving
+
+### Requirement: Search And Sharing Card
+The editor SHALL present the search title, search description, and sharing image as one card that is collapsed by default and SHALL show the values that will actually be used.
+
+#### Scenario: No overrides
+- **WHEN** all three fields are empty
+- **THEN** the preview SHALL show the post title, excerpt, and cover image
+
+#### Scenario: Override present
+- **WHEN** a field has a custom value
+- **THEN** the preview SHALL use it
+- **AND** the collapsed card SHALL indicate that custom values exist
