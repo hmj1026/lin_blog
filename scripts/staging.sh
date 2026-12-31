@@ -85,7 +85,7 @@ target() {
 # 對應 Prisma 模型；訂閱表在資料庫沿用 Subscriber。歷史快照與草稿也可能包含聯絡設定。
 copied=(
   _prisma_migrations Role Permission RolePermission PermissionVersion SlugHistory Post Industry
-  Category SiteAppearance SiteSetting Tag Upload SitePage InquiryType
+  Category SiteAppearance SiteSetting Tag Upload SitePage InquiryType _PostCategories _PostTags
 )
 excluded=(
   User AuditEvent ContentRevision PageDraft PostVersion PostViewEvent Subscriber
