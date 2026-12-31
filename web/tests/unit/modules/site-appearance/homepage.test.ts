@@ -11,6 +11,7 @@ function setup(stored: { sections: unknown; navItems: unknown } | null = null) {
     setLayout: vi.fn(async () => undefined),
     getHomepage: vi.fn(async () => stored),
     saveHomepage: vi.fn<(homepage: Homepage) => Promise<void>>(async () => undefined),
+    getLayoutContent: vi.fn(async () => null),
   };
   const onInvalid = vi.fn();
   return { repo, onInvalid, useCases: createSiteAppearanceUseCases({ repo, onInvalid }) };

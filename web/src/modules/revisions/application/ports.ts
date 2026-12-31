@@ -1,3 +1,4 @@
+import type { RevisionChange } from "../domain/revision-labels";
 import type { RevisionKind, RevisionResource, Snapshot } from "../domain/revision";
 
 /** 誰、以什麼方式造成變更；由 API route 傳入。 */
@@ -27,6 +28,10 @@ export interface ResourceAdapter {
   update(id: string, payload: Snapshot, context: RevisionContext, options: RestoreOptions): Promise<unknown>;
   upgrade?(snapshot: Snapshot): object;
   names?(postIds: string[], canReadUnpublishedPosts: boolean): Promise<ReadonlyMap<string, string>>;
+  /** 一般方式無法呈現的欄位；其他欄位回傳 null。 */
+  describe?(field: string, revision: Snapshot, current: Snapshot, names: ReadonlyMap<string, string>): RevisionChange[] | null;
+  /** 舊版本沒有時，還原不帶目前值，讓發布沿用公開的值。 */
+  inheritsPublic?: readonly string[];
 }
 
 export interface RevisionDependencies {

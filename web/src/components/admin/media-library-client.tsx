@@ -175,7 +175,8 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       if (blocking.length > 0) {
         setFeedback({
           tone: "error",
-          homepage: blocking.some(item => item.resourceType === "site-appearance"),
+          homepage: blocking.some(item => item.resourceType === "site-appearance"
+            || (item.resourceType === "page-draft" && item.resourceId === "homepage")),
           blocking,
           message: `無法刪除，檔案仍被引用：${blocking.map((item) => item.label).join("、")}`,
         });

@@ -6,10 +6,11 @@ function setup(stored: string | null = null) {
   let layout = stored;
   const onInvalid = vi.fn();
   const repo = {
-    getLayout: vi.fn(async () => layout),
+    getLayout: vi.fn(async () => (layout === null ? null : { layoutKey: layout, selection: null })),
     setLayout: vi.fn(async (next: string) => { layout = next; }),
     getHomepage: vi.fn(async () => null),
     saveHomepage: vi.fn(async () => undefined),
+    getLayoutContent: vi.fn(async () => null),
   };
   return { repo, onInvalid, useCases: createSiteAppearanceUseCases({ repo, onInvalid }) };
 }

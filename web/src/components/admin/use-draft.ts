@@ -48,12 +48,14 @@ function fillPublishedAt(json: string, publishedAt?: string | null): string {
  *
  * content 為目前畫面要儲存的內容；第一次 render 的值視為已儲存。
  */
-export function useDraft({ url, noun = "草稿", content, draft, publicRevision, paused = null, onPublicChanged }: {
+export function useDraft({ url, noun = "草稿", content, carried, draft, publicRevision, paused = null, onPublicChanged }: {
   /** 草稿端點；發布為其下的 `/publish`。 */
   url: string;
   /** 錯誤訊息中的稱呼，與 `DraftToolbar` 相同。 */
   noun?: string;
   content: object;
+  /** 畫面沒有編輯、儲存時原樣帶回的草稿欄位；不參與是否修改的比較。 */
+  carried?: object;
   draft: DraftMeta | null;
   publicRevision: number;
   /** 內容會移除格式而暫停自動儲存時的說明；手動儲存不受影響。 */
@@ -100,7 +102,8 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   /** 回傳是否已儲存。 */
   async function write(revision: number): Promise<boolean> {
     setFailure(null);
-    const body = `{"content":${json},"revision":${revision},"publicRevision":${base}}`;
+    const sent = carried ? JSON.stringify({ ...carried, ...JSON.parse(json) }) : json;
+    const body = `{"content":${sent},"revision":${revision},"publicRevision":${base}}`;
     const result = await request<DraftMeta>(url, `${noun}儲存失敗`, "PUT", body);
     if ("data" in result) {
       setSaved({ json, ...result.data });

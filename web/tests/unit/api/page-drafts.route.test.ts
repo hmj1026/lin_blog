@@ -96,6 +96,18 @@ describe("頁面草稿 API", () => {
     expect(pageDraftUseCases.save).toHaveBeenCalledWith("homepage", { content: DEFAULT_HOMEPAGE, revision: 0 }, "u1");
   });
 
+  it("發布改了版型的草稿時另記一筆版型變更", async () => {
+    signIn("settings:manage");
+    vi.mocked(pageDraftUseCases.publish).mockResolvedValue({
+      changedFields: ["layout"], publicRevision: 2, layoutChange: { from: "CLASSIC", to: "EDITORIAL" },
+    });
+    await publish(request("POST", { revision: 1 }), params());
+    expect(recordAuditEventSafely).toHaveBeenCalledWith({
+      action: "appearance.layout_changed", resourceType: "site-appearance", resourceId: "default",
+      summary: { fromLayout: "CLASSIC", toLayout: "EDITORIAL" },
+    });
+  });
+
   it.each([
     ["homepage", "appearance.homepage_updated", "site-appearance", "default", "sections"],
     ["about", "settings.about_updated", "site-settings", "default", "aboutTitle"],

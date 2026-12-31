@@ -1,6 +1,11 @@
 /** 可在瀏覽器端使用的公開介面；不可匯入 Prisma 或模組組合根（index.ts）。 */
 export { HOMEPAGE_LAYOUTS, isSiteLayout, SITE_LAYOUT_REGISTRY, SITE_LAYOUTS, type SiteLayout } from "./domain";
 export {
+  ARRANGEMENT_DECLARATIONS, LAYOUT_BLOCK_LABELS, LAYOUT_DRAFT_KEYS, LAYOUT_OPTION_LABELS, PALETTE_LABELS, placementLabel, PLACEMENTS,
+  SECTION_EXTRA_LABELS, type ArrangedLayout, type LayoutBlockKey,
+} from "./domain/declarations";
+export type { LayoutArrangement, Placement, SectionExtras } from "./domain/layout-content";
+export {
   fillAddedFields, isBlankSection, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, requiresTitle, resolvePageSwitches, toRenderableHomepage,
 } from "./domain/homepage";
 export {

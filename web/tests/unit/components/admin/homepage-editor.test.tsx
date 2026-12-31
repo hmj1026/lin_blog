@@ -93,6 +93,37 @@ describe("首頁草稿編輯", () => {
     expect(screen.getByRole("checkbox", { name: "顯示/services" })).not.toBeChecked();
   });
 
+  const layoutContent = {
+    layout: "EDITORIAL" as const,
+    arrangements: {},
+    sectionExtras: { hero: { focus: { x: 10, y: 20 } } },
+    placements: { life: { image: "/api/files/a", alt: "海邊", focus: { x: 50, y: 50 } } },
+  };
+
+  it("儲存時帶回草稿裡的版型欄位，發布後不再帶", async () => {
+    const send = server(saved(6), ok({ publicRevision: 4 }), saved(7));
+    const user = setup({ draft: { ...structuredClone(DEFAULT_HOMEPAGE), ...layoutContent } });
+    openSection("主視覺");
+    type("改過的標題");
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    expect(bodyOf(send, 0).content).toMatchObject(layoutContent);
+
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    await screen.findByText("已發布");
+    type("再改一次");
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(3), AUTOSAVE);
+    for (const key of Object.keys(layoutContent)) expect(bodyOf(send, 2).content).not.toHaveProperty(key);
+  });
+
+  it("草稿沒有版型欄位時儲存不帶", async () => {
+    const send = server(saved(6));
+    setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    openSection("主視覺");
+    type("改過的標題");
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    for (const key of Object.keys(layoutContent)) expect(bodyOf(send, 0).content).not.toHaveProperty(key);
+  });
+
   it("區塊排序後以即時訊息告知位置", async () => {
     server(saved(1));
     const user = setup();

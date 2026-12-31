@@ -290,6 +290,11 @@ model SiteAppearance {
   // 編輯風首頁區塊與導覽；null 表示使用預設，格式見 site-appearance/domain/homepage.ts
   homeSections Json?
   navItems     Json?
+  // 版型選用、各版型編排、新區塊內容與版面圖片；格式見 site-appearance/domain/layout-content.ts
+  layoutSelection Json?
+  arrangements    Json?
+  sectionExtras   Json?
+  placements      Json?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 }
