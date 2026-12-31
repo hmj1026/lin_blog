@@ -26,7 +26,7 @@ export default async function CasePage({ params }: PostPageProps) {
   const { slug: rawSlug } = await params;
   const slug = decodeURIComponent(rawSlug);
   const allowDraft = await canPreviewDraft();
-  const post = await postsQueries.getReadablePostBySlug({ slug, allowDraft });
+  const post = allowDraft ? await postsQueries.getPreviewPost(slug) : await postsQueries.getReadablePostBySlug({ slug, allowDraft });
   if (!post) return notFound();
   if (post.type !== "CASE") return redirect(contentPath(post.slug, post.type));
 

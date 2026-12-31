@@ -12,6 +12,7 @@ vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: {} }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: {
     getReadablePostBySlug: vi.fn(),
+    getPreviewPost: vi.fn(),
     getPostBySlug: vi.fn(),
     listRelatedPublishedPosts: vi.fn(),
   },
@@ -224,10 +225,8 @@ describe("Post Page", () => {
     beforeEach(() => {
       (draftMode as any).mockResolvedValue({ isEnabled: true });
       vi.mocked(cookies).mockResolvedValue({ get: (name: string) => ({ name, value: "1" }) } as never);
-      (postsQueries.getReadablePostBySlug as any).mockImplementation(
-        async ({ allowDraft }: { allowDraft: boolean }) =>
-          allowDraft ? { ...mockPost, status: "DRAFT" } : null
-      );
+      vi.mocked(postsQueries.getPreviewPost).mockReset().mockResolvedValue({ ...mockPost, status: "DRAFT" } as never);
+      (postsQueries.getReadablePostBySlug as any).mockResolvedValue(null);
     });
 
     it("有 posts:write 時可閱讀草稿", async () => {
@@ -243,6 +242,7 @@ describe("Post Page", () => {
       vi.mocked(getSession).mockResolvedValue(session);
       await PostPage({ params: Promise.resolve({ slug: mockPost.slug }) });
       expect(notFound).toHaveBeenCalled();
+      expect(postsQueries.getPreviewPost).not.toHaveBeenCalled();
     });
 
     it("未登入仍可閱讀已發佈文章", async () => {

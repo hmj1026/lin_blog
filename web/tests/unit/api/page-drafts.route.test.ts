@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DELETE, GET, PUT } from "@/app/api/page-drafts/[page]/route";
 import { POST as publish } from "@/app/api/page-drafts/[page]/publish/route";
 import { getSession } from "@/lib/auth";
-import { ApiException } from "@/lib/errors";
+import { ApiException, PublicContentChanged } from "@/lib/errors";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { PublicContentChanged, pageDraftUseCases } from "@/modules/page-drafts";
+import { pageDraftUseCases } from "@/modules/page-drafts";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));

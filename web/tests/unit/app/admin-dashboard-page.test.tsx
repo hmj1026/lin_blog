@@ -24,8 +24,8 @@ async function show(...permissions: string[]) {
 describe("AdminDashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(postsQueries.listAdminPosts).mockImplementation(async ({ type, status }) => ({
-      data: [], pagination: { page: 1, pageSize: 1, total: type === "CASE" && status === "DRAFT" ? 2 : type === "ARTICLE" ? 5 : 0, totalPages: 1 },
+    vi.mocked(postsQueries.listAdminPosts).mockImplementation(async ({ type, status, pending }) => ({
+      data: [], pagination: { page: 1, pageSize: 1, total: pending ? (type === "CASE" ? 1 : 3) : type === "CASE" && status === "DRAFT" ? 2 : type === "ARTICLE" ? 5 : 0, totalPages: 1 },
     }));
   });
 
@@ -34,8 +34,11 @@ describe("AdminDashboardPage", () => {
     expect(screen.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["5 篇草稿", "/admin/posts?status=DRAFT"],
       ["5 篇排程", "/admin/posts?status=SCHEDULED"],
+      ["3 篇有未發布的變更", "/admin/posts?pending=true"],
       ["2 件案例草稿", "/admin/cases?status=DRAFT"],
+      ["1 件案例有未發布的變更", "/admin/cases?pending=true"],
     ]);
+    for (const [filters] of vi.mocked(postsQueries.listAdminPosts).mock.calls) expect(filters).toMatchObject({ deleted: false, pageSize: 1 });
   });
 
   it("僅有 admin:access 時不查詢也不顯示任何領域的資料", async () => {
@@ -89,7 +92,7 @@ describe("AdminDashboardPage", () => {
     const item = screen.getByRole("region", { name: "高風險操作" });
     expect(within(item).getByRole("alert")).toHaveTextContent("暫時無法讀取");
     expect(within(item).queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "草稿與排程" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "待發布內容" })).toBeVisible();
     expect(logger.error).toHaveBeenCalledExactlyOnceWith("admin.dashboard.high_risk_failed", { code: "QUERY_FAILED" });
   });
 });

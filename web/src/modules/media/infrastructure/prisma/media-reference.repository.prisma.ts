@@ -42,7 +42,7 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings, appearance, pages, drafts] = await Promise.all([
+  const [posts, settings, appearance, pages, drafts, postDrafts] = await Promise.all([
     // 含已刪除：垃圾桶文章復原後仍需要原媒體引用，不可誤刪仍在引用中的媒體
     client.post.findMany({
       where: {
@@ -60,6 +60,10 @@ async function collectReferences(
       select: { key: true, content: true },
     }),
     client.pageDraft.findMany({ select: { page: true, content: true } }),
+    client.postDraft.findMany({
+      where: { OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
+      select: { postId: true, coverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
+    }),
   ]);
 
   const references: MediaReference[] = [];
@@ -125,6 +129,15 @@ async function collectReferences(
       certainty: exact ? "exact" : "manual-review",
       label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
     });
+  }
+  // 以公開中的標題指出文章，變更中的標題尚未公開
+  for (const { postId, coverImage, ogImage, content, post } of postDrafts) {
+    const reference = (field: "coverImage" | "ogImage" | "content", certainty: MediaReference["certainty"], label: string) =>
+      references.push({ resourceType: "post-draft", resourceId: postId, field, certainty, label });
+    if (coverImage === src) reference("coverImage", "exact", `未發布的變更封面：${post.title}`);
+    if (ogImage === src) reference("ogImage", "exact", `未發布的變更分享圖片：${post.title}`);
+    if (content.includes(src)) reference("content", "exact", `未發布的變更內文：${post.title}`);
+    else if (content.includes(uploadId)) reference("content", "manual-review", `未發布的變更內文可能引用：${post.title}（需人工檢查）`);
   }
   return references;
 }

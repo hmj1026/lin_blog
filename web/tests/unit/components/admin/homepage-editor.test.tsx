@@ -231,11 +231,14 @@ describe("首頁草稿編輯", () => {
     expect(bodyOf(send, 2).content.sections[0].title).toBe("我的版本二");
   });
 
-  it("載入最新草稿會放棄自己的輸入並重新載入", async () => {
+  it("載入最新草稿須先確認，確認後放棄自己的輸入並重新載入", async () => {
     const send = server(fail(412, "草稿已被其他人修改"));
     const user = setup();
     type("我的版本");
     await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/遺失.*先複製/);
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    await user.click(screen.getByRole("button", { name: "重新載入" }));
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
   });
@@ -248,7 +251,7 @@ describe("首頁草稿編輯", () => {
     const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
     expect(dialog).toHaveTextContent("發布會取代較新的公開內容");
     await user.click(screen.getByRole("button", { name: "仍要發布" }));
-    expect(await screen.findByText("已發布")).toBeVisible();
+    await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
     expect(bodyOf(send, 0)).toEqual({ revision: 5 });
     expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: 12 });
@@ -288,7 +291,7 @@ describe("首頁草稿編輯", () => {
 
       await user.click(publish());
       await user.click(screen.getByRole("button", { name: "確認發布" }));
-      expect(await screen.findByText("已發布")).toBeVisible();
+      await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
       expect(send).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("dialog", { name: "發布會改變頁面是否公開" })).toBeNull();
       // 側欄標記與公開值由伺服器端重新產生
@@ -322,7 +325,7 @@ describe("首頁草稿編輯", () => {
       const send = server(ok({ publicRevision: 4 }));
       const user = setup({ initial, draft });
       await user.click(publish());
-      expect(await screen.findByText("已發布")).toBeVisible();
+      await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
       expect(send).toHaveBeenCalledTimes(1);
     });
   });

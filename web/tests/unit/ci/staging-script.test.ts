@@ -24,6 +24,12 @@ case "$call" in
     if [[ "$call" != *" -c "* ]]; then call=$(cat); fi
     case "$call" in
       *"JOIN "*"Role"*) echo 1 ;;
+      *to_regclass*) echo "$MISSING" ;;
+      *count*"$MISSING"*)
+        # 查詢不存在的表會失敗；遷移後才有新表
+        if [[ -z "$MISSING" ]]; then if [[ -n "$DIRTY" && "$call" == *"$DIRTY"* ]]; then echo 1; else echo 0; fi
+        elif [[ -z "$NOT_MIGRATED" ]] && grep -q "migrate deploy" "$HOME/calls"; then echo 0
+        else exit 1; fi ;;
       *count*) if [[ -n "$DIRTY" && "$call" == *"$DIRTY"* ]]; then echo 1; else echo 0; fi ;;
       *shobj_description*) echo "$READY" ;;
     esac ;;
@@ -79,6 +85,19 @@ describe("測試環境操作", { timeout: 20_000 }, () => {
     for (const disk of [home, "/var/lib/docker"]) {
       expect(refresh.log.split("df -Pk " + disk)).toHaveLength(4);
     }
+  });
+
+  it("正式站還沒有新表時可以重建，草稿內容不匯出", () => {
+    const result = run(`refresh ${tag}`, { MISSING: "PostDraft" });
+    expect(result.status, result.output).toBe(0);
+    expect(result.log).toContain('--exclude-table-data=public."PostDraft"');
+  });
+
+  it("遷移後仍缺少排除的表就中止", () => {
+    const result = run(`refresh ${tag}`, { MISSING: "PostDraft", NOT_MIGRATED: "1" });
+    expect(result.status).not.toBe(0);
+    expect(result.log).toContain("migrate deploy");
+    expect(result.log).not.toContain("up -d --no-deps app");
   });
 
   it("未分類的表會列名並阻止匯出與重建", () => {

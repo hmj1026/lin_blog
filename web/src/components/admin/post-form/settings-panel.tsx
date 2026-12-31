@@ -1,6 +1,7 @@
 "use client";
 
 import type { PostType } from "@/modules/posts";
+import { Button } from "@/components/ui/button";
 import { Field } from "./field";
 import { Picker } from "./picker";
 import { CoverUploader } from "./cover-uploader";
@@ -10,6 +11,9 @@ import { isFutureTime } from "./utils";
 import type { PostStatus, CategoryOption, TagOption } from "./types";
 
 type SettingsPanelProps = SearchSharingCardProps & {
+  /** 目前公開中：狀態與精選改在列表操作。 */
+  live?: boolean;
+  onWithdraw?: () => void;
   onTypeChange: (type: PostType) => void;
   status: PostStatus;
   onStatusChange: (status: PostStatus) => void;
@@ -40,6 +44,8 @@ type SettingsPanelProps = SearchSharingCardProps & {
  * 設定欄：發佈狀態/時間、封面、精選、閱讀時間、分類、標籤、搜尋與分享。
  */
 export function SettingsPanel({
+  live = false,
+  onWithdraw,
   type,
   onTypeChange,
   status,
@@ -89,7 +95,12 @@ export function SettingsPanel({
           </p>
         </Field>
         <Field label="狀態">
-          <div className="flex flex-wrap gap-3">
+          {live ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm text-primary">
+              <p>公開中</p>
+              <Button type="button" size="sm" variant="secondary" onClick={onWithdraw}>改回草稿</Button>
+            </div>
+          ) : <div className="flex flex-wrap gap-3">
             <label className="flex items-center gap-2 text-sm text-primary">
               <input
                 type="radio"
@@ -108,8 +119,12 @@ export function SettingsPanel({
               />
               已發佈
             </label>
-          </div>
-          {waiting ? <p className="text-xs text-base-300">發佈時間未到，儲存後列為「已排程」，時間到才會公開。</p> : null}
+          </div>}
+          {waiting ? (
+            <p className="text-xs text-base-300">
+              {live ? "排程只用於首次發布，請將發佈時間改為現在或更早。" : "發佈時間未到，儲存後列為「已排程」，時間到才會公開。"}
+            </p>
+          ) : null}
         </Field>
         <Field label="發佈時間（可空）" htmlFor="post-published-at" error={publishedAtError} errorId="post-published-at-error">
           <div className="space-y-2">
@@ -173,7 +188,7 @@ export function SettingsPanel({
           />
           <div className="text-xs text-base-300">預估閱讀時間：{estimatedReadingMinutes} 分鐘</div>
         </Field>
-        <label className="flex items-center gap-3 text-sm text-primary">
+        {live ? <p className="text-sm text-base-300">精選請到列表切換，切換後立即生效。</p> : <label className="flex items-center gap-3 text-sm text-primary">
           <input
             type="checkbox"
             className="h-4 w-4 accent-primary"
@@ -181,7 +196,7 @@ export function SettingsPanel({
             onChange={(e) => onFeaturedChange(e.target.checked)}
           />
           精選文章（首頁 Featured）
-        </label>
+        </label>}
       </div>
 
       <Picker

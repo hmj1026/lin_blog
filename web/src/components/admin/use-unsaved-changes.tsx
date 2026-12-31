@@ -51,6 +51,12 @@ export function useUnsavedChanges(dirty: boolean) {
     };
   }, [dirty, requestLeave]);
 
+  /** 使用者已同意放棄變更時整頁重新載入，不再由瀏覽器詢問一次。 */
+  function reloadDiscardingChanges() {
+    bypassRef.current = true;
+    window.location.reload();
+  }
+
   function runPending() {
     setPending(null);
     pending?.run();
@@ -62,10 +68,11 @@ export function useUnsavedChanges(dirty: boolean) {
     requestDiscard(run: () => void) {
       setPending({ label: "放棄變更", description: "將還原為上次儲存的內容，尚未儲存的輸入會遺失。", run });
     },
-    /** 使用者已同意放棄變更時整頁重新載入，不再由瀏覽器詢問一次。 */
-    reloadDiscardingChanges() {
-      bypassRef.current = true;
-      window.location.reload();
+    reloadDiscardingChanges,
+    /** 重新載入；有未儲存的輸入時先詢問。 */
+    requestReload() {
+      if (!dirty) return reloadDiscardingChanges();
+      setPending({ label: "重新載入", description: "重新載入會遺失尚未儲存的輸入，請先複製需要保留的內容。", run: reloadDiscardingChanges });
     },
     dialog: (
       <ConfirmationDialog

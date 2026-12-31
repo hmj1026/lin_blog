@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache as reactCache } from "react";
-import { industriesUseCases, postsUseCases } from "@/modules/posts";
+import { industriesUseCases, postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
@@ -166,6 +166,8 @@ export const postsQueries = {
   getPostBySlug,
   getPostById,
   getReadablePostBySlug: (input: { slug: string; allowDraft: boolean }) => getReadablePostBySlug(toCacheKey(input)),
+  /** 含未發布的變更；只能在 `canPreviewDraft()` 為真時呼叫。 */
+  getPreviewPost: cacheFn((slug: string) => postDraftUseCases.preview(slug)),
   listRelatedPublishedPosts: (input: { post: { slug: string; categories: { id: string }[]; tags: { id: string }[] } }) =>
     listRelatedPublishedPosts(toRelatedKey(input)),
   listActiveCategories,
@@ -207,6 +209,11 @@ export const siteSettingsQueries = {
 export const siteAppearanceQueries = {
   getLayout: cacheFn(() => siteAppearanceUseCases.getLayout()),
   getHomepage: cacheFn(() => siteAppearanceUseCases.getHomepage()),
+};
+
+/** 文章的未發布變更：只供後台使用，公開頁不可讀取。 */
+export const postDraftQueries = {
+  get: cacheFn((postId: string) => postDraftUseCases.get(postId)),
 };
 
 /** 頁面草稿：只供後台使用，公開頁不可讀取。 */

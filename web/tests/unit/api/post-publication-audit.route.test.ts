@@ -37,7 +37,7 @@ describe("發布類紀錄", () => {
     expect((await created.json()).data).toEqual({ id: "p1" });
 
     const renamed = { action: "post.slug_changed" as const, summary: { scope: "ARTICLE" } };
-    vi.mocked(postsUseCases.updatePostWithVersion).mockResolvedValue({ ok: true, id: "p1", updatedAt: new Date(), affectsPublic: true, changes: [renamed] });
+    vi.mocked(postsUseCases.updatePostWithVersion).mockResolvedValue({ ok: true, id: "p1", updatedAt: new Date(), affectsPublic: true, isPublic: true, changes: [renamed] });
     expect((await updatePost(send("PUT", post), { params: Promise.resolve({ id: "p1" }) })).status).toBe(200);
 
     expect(vi.mocked(recordAuditEventSafely).mock.calls).toEqual([

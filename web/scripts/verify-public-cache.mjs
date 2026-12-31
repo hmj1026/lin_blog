@@ -134,6 +134,38 @@ async function mutation(name, pages, act) {
   return output;
 }
 
+/** 不影響公開內容的操作：每個頁面執行後仍為 HIT，且與執行前是同一份內容。 */
+async function unchanged(name, pages, act) {
+  const before = [];
+  for (const page of pages) {
+    const primed = await prime(page.path);
+    expectContent(primed, page.content, `${name}（執行前）`);
+    before.push(primed);
+  }
+  const output = await act();
+  const seen = [];
+  for (const [index, page] of pages.entries()) {
+    const response = await get(page.path);
+    check(response.cache === "HIT", `${name}：${page.path} 執行後應仍為 HIT，實得 ${response.cache}`);
+    check(response.etag === before[index].etag && response.body === before[index].body, `${name}：${page.path} 的內容改變了`);
+    expectContent(response, page.content, `${name}（執行後）`);
+    seen.push(`${decodeURIComponent(page.path)} ${response.status} HIT`);
+  }
+  results.push({ mutation: name, pages: seen.join(", ") });
+  return output;
+}
+
+/** 公開中的文章：存成未發布的變更，回傳修訂號。 */
+async function saveChanges(id, content) {
+  const { updatedAt } = await api("GET", `/api/posts/${id}`);
+  const { revision } = await api("PUT", `/api/posts/${id}/draft`, { content, revision: 0, publicRevision: Date.parse(updatedAt) });
+  check(revision > 0, `儲存變更後沒有修訂號：${revision}`);
+  return revision;
+}
+
+/** 發布未發布的變更。 */
+const publishChanges = (id, revision) => api("POST", `/api/posts/${id}/draft/publish`, { revision });
+
 const now = () => new Date().toISOString();
 
 /** 文章的 API 本體。 */
@@ -243,7 +275,7 @@ async function main() {
 
   // ---- 舊代稱轉址：proxy 比對公開路徑後，公開頁仍由快取提供 ----
   const renamed = await api("POST", "/api/posts", postBody("vp-before", "VPRenamed"));
-  await api("PUT", `/api/posts/${renamed.id}`, postBody("vp-after", "VPRenamed"));
+  await publishChanges(renamed.id, await saveChanges(renamed.id, postBody("vp-after", "VPRenamed")));
   const moved = await fetch(`${BASE}${postPath("vp-before")}`, { redirect: "manual" });
   check(moved.status === 301, `舊代稱應為 301，實得 ${moved.status}`);
   check(moved.headers.get("location")?.endsWith(postPath("vp-after")), `轉址目的：${moved.headers.get("location")}`);
@@ -276,12 +308,12 @@ async function main() {
     () => api("POST", "/api/posts", postBody("vp-one", "VPOnePost", inBoth)),
   );
   await mutation(
-    "PUT /api/posts/[id]（改 slug）",
+    "POST /api/posts/[id]/draft/publish（改 slug）",
     [
       { path: postPath("vp-one"), before: { has: ["VPOnePost"] }, after: { movedTo: postPath("vp-改名") } },
       { path: postPath("vp-改名"), before: { status: 404 }, after: { has: ["VPOnePost"] } },
     ],
-    () => api("PUT", `/api/posts/${created.id}`, postBody("vp-改名", "VPOnePost", inBoth)),
+    async () => publishChanges(created.id, await saveChanges(created.id, postBody("vp-改名", "VPOnePost", inBoth))),
   );
   const RENAMED = postPath("vp-改名");
   await mutation(
@@ -327,15 +359,40 @@ async function main() {
     () => api("POST", "/api/posts/import", { posts: [postBody("vp-imported", "VPImported")] }),
   );
 
-  await api("PUT", `/api/posts/${created.id}`, postBody("vp-改名", "VPSecondTitle", inBoth));
+  // ---- 未發布的變更：儲存不失效，發布才失效 ----
+  const edited = await unchanged(
+    "PUT /api/posts/[id]/draft（不失效）",
+    [
+      ...[RENAMED, CAT, TAG].map((path) => ({ path, content: { has: ["VPOnePost"], lacks: ["VPSecondTitle"] } })),
+      { path: "/", content: { lacks: ["VPSecondTitle"] } },
+    ],
+    () => saveChanges(created.id, postBody("vp-改名", "VPSecondTitle", inBoth)),
+  );
+  await mutation(
+    "POST /api/posts/[id]/draft/publish",
+    [
+      ...[RENAMED, CAT, TAG].map((path) => ({
+        path, before: { has: ["VPOnePost"], lacks: ["VPSecondTitle"] }, after: { has: ["VPSecondTitle"], lacks: ["VPOnePost"] },
+      })),
+      { path: "/", before: { lacks: ["VPSecondTitle"] }, after: { has: ["VPSecondTitle"] } },
+    ],
+    () => publishChanges(created.id, edited),
+  );
+
   const versions = await api("GET", `/api/posts/${created.id}/versions`);
   const list = Array.isArray(versions) ? versions : versions.versions;
   const original = list.find((version) => version.title === "VPOnePost");
   check(original, "找不到可還原的版本");
+  await unchanged(
+    "POST /api/posts/[id]/versions/[versionId]（公開中，不失效）",
+    [{ path: RENAMED, content: { has: ["VPSecondTitle"], lacks: ["VPOnePost"] } }],
+    () => api("POST", `/api/posts/${created.id}/versions/${original.id}`, { draftRevision: 0 }),
+  );
+  const restored = await api("GET", `/api/posts/${created.id}/draft`);
   await mutation(
-    "POST /api/posts/[id]/versions/[versionId]",
+    "POST /api/posts/[id]/draft/publish（還原的版本）",
     [{ path: RENAMED, before: { has: ["VPSecondTitle"] }, after: { has: ["VPOnePost"], lacks: ["VPSecondTitle"] } }],
-    () => api("POST", `/api/posts/${created.id}/versions/${original.id}`),
+    () => publishChanges(created.id, restored.revision),
   );
 
   // ---- 分類 ----

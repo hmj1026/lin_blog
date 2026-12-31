@@ -1,3 +1,4 @@
+import { POST_CHANGE_LABELS } from "@/modules/posts/client";
 import { REVISION_FIELD_LABELS } from "@/modules/revisions/fields";
 import type { AuditSummary } from "./audit-summary";
 
@@ -66,6 +67,7 @@ export const AUDIT_ACTIONS = {
   "newsletter.subscriptions_exported": high("匯出訂閱者名單", true),
   "newsletter.test_requested": low("寄送測試信"),
   "page.collaboration_updated": medium("修改合作邀約頁面"),
+  "post.changes_published": low((summary) => `發布${post(summary)}的變更`),
   "post.deleted": medium("刪除文章或案例"),
   "post.published": medium((summary) => `發布${post(summary)}`),
   "post.restored": medium("還原文章或案例"),
@@ -109,7 +111,7 @@ export const actionsOfLevel = (level: "high" | "low"): string[] =>
 
 /** 變更紀錄以外的欄位名稱。 */
 const FIELD_LABELS: Record<string, string> = {
-  ...REVISION_FIELD_LABELS,
+  ...POST_CHANGE_LABELS, ...REVISION_FIELD_LABELS,
   password: "密碼", status: "狀態", permissions: "權限", visibility: "公開狀態", navigation: "導覽", metadata: "資料",
   note: "內部備註", hint: "提示文字", sortOrder: "排序", altText: "替代文字", caption: "圖片說明",
   showContactForm: "顯示聯絡表單", contactSuccessMessage: "送出成功訊息",
