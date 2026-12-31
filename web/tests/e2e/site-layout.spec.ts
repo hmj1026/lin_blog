@@ -50,7 +50,7 @@ for (const layout of SITE_LAYOUTS) {
       for (const path of ["/", "/blog", "/search", "/privacy"]) {
         await gotoSettled(preview, path);
         await expect(preview.getByRole("contentinfo")).toBeVisible();
-        for (const width of [375, 768, 1280]) {
+        for (const width of [375, 768, 1024, 1280]) {
           await preview.setViewportSize({ width, height: 900 });
           const overflow = () => preview.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           await expect.poll(overflow, `${path}（${width}px）`).toBe(0);

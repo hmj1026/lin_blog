@@ -2,19 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import { SITE_LAYOUTS } from "@/modules/site-appearance/domain";
 import { ARRANGEMENT_DECLARATIONS, PLACEMENTS } from "@/modules/site-appearance/domain/declarations";
 import {
-  DEFAULT_HOMEPAGE, homepageDraftSchema, homepageSchema, parsePublishableHomepage, toRenderableHomepage, type Homepage,
+  DEFAULT_HOMEPAGE, findBlankV9Titles, homepageDraftSchema, homepageSchema,parsePublishableHomepage, toRenderableHomepage, type Homepage,
 } from "@/modules/site-appearance/domain/homepage";
 import {
   defaultArrangement, layoutColumns, pickLayoutContent, readLayoutContent, resolveSelectedLayout,
 } from "@/modules/site-appearance/domain/layout-content";
 
-const withV9 = (value: unknown) => value === "V9" || SITE_LAYOUTS.includes(value as never);
 const draft = (patch: object) => ({ ...structuredClone(DEFAULT_HOMEPAGE), ...patch }) as Homepage;
 const image = { image: "/api/files/a", alt: "海邊", focus: { x: 20, y: 80 } };
 
 describe("版型宣告", () => {
-  it("V9 已宣告但尚未開放，不在可選用清單", () => {
-    expect(SITE_LAYOUTS).not.toContain("V9");
+  it("V9 可以選用，工具箱尚未開放", () => {
+    expect(SITE_LAYOUTS).toContain("V9");
     expect(ARRANGEMENT_DECLARATIONS.V9).toMatchObject({
       blocks: ["hero", "content", "services", "cases", "tools", "about", "life"],
       palettes: { forest: "森林" },
@@ -48,9 +47,9 @@ describe("選用版型的讀寫規則", () => {
   it("layoutKey 等於 legacy 才採用選用紀錄", () => {
     const report = vi.fn();
     const selection = { layout: "V9", legacy: "EDITORIAL" };
-    expect(resolveSelectedLayout({ layoutKey: "EDITORIAL", selection }, report, withV9)).toBe("V9");
+    expect(resolveSelectedLayout({ layoutKey: "EDITORIAL", selection }, report)).toBe("V9");
     // 舊版映像改了 layoutKey
-    expect(resolveSelectedLayout({ layoutKey: "NOTEBOOK", selection }, report, withV9)).toBe("NOTEBOOK");
+    expect(resolveSelectedLayout({ layoutKey: "NOTEBOOK", selection }, report)).toBe("NOTEBOOK");
     expect(report).not.toHaveBeenCalled();
   });
 
@@ -66,11 +65,11 @@ describe("選用版型的讀寫規則", () => {
     expect(report).toHaveBeenCalledWith({ part: "layout", reason: "invalid" });
   });
 
-  it("選用尚未開放的版型時用 layoutKey 並回報", () => {
+  it("選用不認得的版型時用 layoutKey 並回報", () => {
     const report = vi.fn();
-    const stored = { layoutKey: "EDITORIAL", selection: { layout: "V9", legacy: "EDITORIAL" } };
+    const stored = { layoutKey: "EDITORIAL", selection: { layout: "MAGAZINE", legacy: "EDITORIAL" } };
     expect(resolveSelectedLayout(stored, report)).toBe("EDITORIAL");
-    expect(report).toHaveBeenCalledWith({ part: "layout", key: "V9", reason: "unknown" });
+    expect(report).toHaveBeenCalledWith({ part: "layout", key: "MAGAZINE", reason: "unknown" });
   });
 });
 
@@ -162,8 +161,46 @@ describe("首頁草稿的版型欄位", () => {
       .toHaveProperty("life");
   });
 
-  it("發布時拒絕尚未開放的版型與不安全的連結", () => {
-    expect(() => parsePublishableHomepage(draft({ layout: "V9" }))).toThrow("請選擇內建的版型");
+  describe("以 V9 發布時，開啟的區塊必須有標題", () => {
+    const services = { eyebrow: "", title: " ", description: "", links: [], serviceIds: [] };
+    const arrangement = defaultArrangement("V9");
+    const without = (off: string) => ({ V9: { ...arrangement, blocks: arrangement.blocks.map((block) => (block.key === off ? { ...block, enabled: false } : block)) } });
+    const sections = DEFAULT_HOMEPAGE.sections.map((section) => (section.key === "featured" ? { ...section, title: "", enabled: false } : section));
+
+    it("指出空白的共用區塊與補充區塊；共用區塊在其他版型的開關不影響", () => {
+      const parse = () => parsePublishableHomepage(draft({ layout: "V9", sections, sectionExtras: { services } }));
+      expect(parse).toThrow("首頁區塊「編輯精選」標題：請填寫標題");
+      expect(parse).toThrow("區塊「專業服務」標題：請填寫標題");
+    });
+
+    it("草稿沒有帶服務內容時先不擋，併入公開值後的完整內容仍沒有標題才算問題", () => {
+      const cta = { eyebrow: "", title: "合作", description: "", links: [] };
+      expect(() => parsePublishableHomepage(draft({ layout: "V9", sectionExtras: { cta } }))).not.toThrow();
+      const merged = (extras: object) => draft({ layout: "V9", sectionExtras: extras });
+      const problem = ["區塊「專業服務」標題：請填寫標題"];
+      expect(findBlankV9Titles(merged({ cta }))).toEqual(problem);
+      expect(findBlankV9Titles(draft({ layout: "V9" }))).toEqual(problem);
+      expect(findBlankV9Titles(merged({ services: { ...services, title: "服務" } }))).toEqual([]);
+      expect(findBlankV9Titles(draft({ layout: "V9", arrangements: without("services") }))).toEqual([]);
+      expect(findBlankV9Titles(draft({ layout: "EDITORIAL" }))).toEqual([]);
+    });
+
+    it("關閉該區塊或改用其他版型時可以發布", () => {
+      expect(() => parsePublishableHomepage(draft({ layout: "V9", sections, arrangements: without("content") }))).not.toThrow();
+      expect(() => parsePublishableHomepage(draft({ layout: "V9", sectionExtras: { services }, arrangements: without("services") }))).not.toThrow();
+      expect(() => parsePublishableHomepage(draft({ layout: "EDITORIAL", sections, sectionExtras: { services } }))).not.toThrow();
+    });
+  });
+
+  it("草稿預覽略過區塊補充內容裡不安全或沒有文字的連結", () => {
+    const links = [{ label: "看", href: "javascript:1" }, { label: " ", href: "/a" }, { label: "好", href: "/contact" }];
+    const cta = { eyebrow: "", title: "合作", description: "", links };
+    const hero = { focus: { x: 1, y: 2 } };
+    expect(toRenderableHomepage(draft({ sectionExtras: { cta, hero } })).sectionExtras).toEqual({ cta: { ...cta, links: [links[2]] }, hero });
+  });
+
+  it("發布時拒絕不認得的版型與不安全的連結", () => {
+    expect(() => parsePublishableHomepage(draft({ layout: "MAGAZINE" }))).toThrow("請選擇內建的版型");
     const sectionExtras = { services: { title: "服務", links: [{ label: "看", href: "javascript:1" }] } };
     expect(() => parsePublishableHomepage(draft({ sectionExtras }))).toThrow("區塊「專業服務」連結 1網址");
   });

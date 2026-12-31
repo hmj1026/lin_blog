@@ -1,4 +1,5 @@
 import { SiteLayout as LegacyLayout, type Prisma } from "@prisma/client";
+import { cache } from "react";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
@@ -24,9 +25,15 @@ function layoutData(layout: string, currentLayoutKey: string | null | undefined)
   return { layoutKey, layout: layoutColumn, layoutSelection: selection };
 }
 
+/** 頁首、首頁與頁尾各自讀取外觀設定；同一次頁面算繪只查一次。 */
+const readRow = cache(() => prisma.siteAppearance.findUnique({
+  where: { key: KEY },
+  select: { layoutKey: true, layoutSelection: true, homeSections: true, navItems: true, ...LAYOUT_CONTENT_SELECT },
+}));
+
 export const siteAppearanceRepositoryPrisma: SiteAppearanceRepository = {
   async getLayout() {
-    const row = await prisma.siteAppearance.findUnique({ where: { key: KEY }, select: { layoutKey: true, layoutSelection: true } });
+    const row = await readRow();
     return row && { layoutKey: row.layoutKey, selection: row.layoutSelection };
   },
 
@@ -45,12 +52,10 @@ export const siteAppearanceRepositoryPrisma: SiteAppearanceRepository = {
     });
   },
 
-  getLayoutContent() {
-    return prisma.siteAppearance.findUnique({ where: { key: KEY }, select: LAYOUT_CONTENT_SELECT });
-  },
+  getLayoutContent: () => readRow(),
 
   async getHomepage() {
-    const row = await prisma.siteAppearance.findUnique({ where: { key: KEY }, select: { homeSections: true, navItems: true } });
+    const row = await readRow();
     return row && { sections: row.homeSections, navItems: row.navItems };
   },
 

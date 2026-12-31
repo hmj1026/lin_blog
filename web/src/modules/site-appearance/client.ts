@@ -4,9 +4,11 @@ export {
   ARRANGEMENT_DECLARATIONS, LAYOUT_BLOCK_LABELS, LAYOUT_DRAFT_KEYS, LAYOUT_OPTION_LABELS, PALETTE_LABELS, placementLabel, PLACEMENTS,
   SECTION_EXTRA_LABELS, type ArrangedLayout, type LayoutBlockKey,
 } from "./domain/declarations";
+export { defaultArrangement } from "./domain/layout-content";
 export type { LayoutArrangement, Placement, SectionExtras } from "./domain/layout-content";
+export { suggestV9Homepage } from "./domain/v9-initial";
 export {
-  fillAddedFields, isBlankSection, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, requiresTitle, resolvePageSwitches, toRenderableHomepage,
+  applyV9Switches, fillAddedFields, isBlankSection, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, requiresTitle, resolvePageSwitches, toRenderableHomepage,
 } from "./domain/homepage";
 export {
   HOME_SECTION_FIELDS, HOME_SECTION_LABELS, NAV_ITEM_PATHS,

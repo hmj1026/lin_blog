@@ -3,7 +3,7 @@ import { ContentImage } from "@/components/content-image";
 import { HomeCaseText } from "@/components/home-case-text";
 import { buttonStyles } from "@/components/ui/button-styles";
 import type { FeaturedCaseView } from "@/lib/server/storefront";
-import { serviceInquiryPath } from "@/lib/utils/url";
+import { serviceAnchor, serviceInquiryPath } from "@/lib/utils/url";
 import type { ServicesView } from "@/modules/site-pages/client";
 
 export type ServicesProps = {
@@ -16,8 +16,6 @@ export type ServicesProps = {
 
 const HEADING = "text-balance font-display text-2xl leading-tight text-primary dark:text-amber-100 sm:text-3xl";
 const CARD = "rounded-2xl border border-line bg-white shadow-card dark:bg-base-100";
-/** 服務卡片的錨點；困擾以固定識別碼連過去。 */
-const anchorOf = (serviceId: string) => `service-${serviceId}`;
 
 function Concerns({ concerns }: Pick<ServicesView, "concerns">) {
   if (concerns.length === 0) return null;
@@ -28,7 +26,7 @@ function Concerns({ concerns }: Pick<ServicesView, "concerns">) {
         {concerns.map(({ text, serviceId, serviceName }, index) => (
           <li key={index} className="min-w-0">
             {/* 頁內錨點，不需要 JavaScript */}
-            <a href={`#${anchorOf(serviceId)}`} className={`flex h-full flex-col gap-3 p-5 hover:border-primary ${CARD}`}>
+            <a href={`#${serviceAnchor(serviceId)}`} className={`flex h-full flex-col gap-3 p-5 hover:border-primary ${CARD}`}>
               <span className="break-words font-semibold text-primary">{text}</span>
               <span className="mt-auto break-words text-sm text-base-300 underline underline-offset-4">先看「{serviceName}」</span>
             </a>
@@ -47,8 +45,8 @@ function Services({ services, contactOpen }: Pick<ServicesView, "services"> & Pi
       <div className="grid gap-5 md:grid-cols-2">
         {services.map(({ id, name, summary, items }) => (
           // 頁首固定在上方，捲動到錨點時保留它的高度
-          <article key={id} id={anchorOf(id)} aria-labelledby={`${anchorOf(id)}-name`} className={`flex min-w-0 scroll-mt-28 flex-col gap-4 p-6 ${CARD}`}>
-            <h3 id={`${anchorOf(id)}-name`} className="break-words font-display text-xl text-primary dark:text-amber-100">{name}</h3>
+          <article key={id} id={serviceAnchor(id)} aria-labelledby={`${serviceAnchor(id)}-name`} className={`flex min-w-0 scroll-mt-28 flex-col gap-4 p-6 ${CARD}`}>
+            <h3 id={`${serviceAnchor(id)}-name`} className="break-words font-display text-xl text-primary dark:text-amber-100">{name}</h3>
             <p className="break-words">{summary}</p>
             <ul className="list-disc space-y-1 break-words pl-5">
               {items.map((item, index) => <li key={index}>{item}</li>)}

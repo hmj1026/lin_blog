@@ -6,6 +6,7 @@ import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/p
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { SINGLETON_ID, revisionsUseCases } from "@/modules/revisions";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { suggestV9Homepage } from "@/modules/site-appearance/client";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { defaultArrangement } from "@/modules/site-appearance/domain/layout-content";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
@@ -95,10 +96,18 @@ describe("版型編排與版面圖片（資料庫）", () => {
     expect(await history()).toHaveLength(1);
   });
 
-  it("尚未開放的 V9 與損壞內容用預設並記錄錯誤", async () => {
+  it("V9 初始內容可發布並啟用；layoutKey 維持舊版映像認得的版型", async () => {
+    await publish(homepage({ layout: "EDITORIAL" }));
+    const result = await publish(suggestV9Homepage(await siteAppearanceUseCases.getHomepage()));
+    expect(result.layoutChange).toEqual({ from: "EDITORIAL", to: "V9" });
+    expect(await siteAppearanceUseCases.getLayout()).toBe("V9");
+    expect(await row()).toMatchObject({ layoutKey: "EDITORIAL", layoutSelection: { layout: "V9", legacy: "EDITORIAL" } });
+  });
+
+  it("不認得的版型與損壞內容用預設並記錄錯誤", async () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     await prisma.siteAppearance.create({
-      data: { key: "default", layoutKey: "EDITORIAL", layoutSelection: { layout: "V9", legacy: "EDITORIAL" }, placements: "x" },
+      data: { key: "default", layoutKey: "EDITORIAL", layoutSelection: { layout: "MAGAZINE", legacy: "EDITORIAL" }, placements: "x" },
     });
     expect(await siteAppearanceUseCases.getLayoutContent()).toMatchObject({ layout: "EDITORIAL", placements: {} });
     expect(error).toHaveBeenCalledWith("appearance.stored_value_invalid", expect.objectContaining({ part: "layout" }));

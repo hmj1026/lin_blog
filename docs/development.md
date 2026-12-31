@@ -112,6 +112,7 @@ ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
 5. 執行 `npm run check`、`npm run test` 與 `npx playwright test site-layout`；切換、預覽、手機版與深色模式會依登錄清單逐一測試。
 
 - `data-site-layout` 的值是代號的小寫。
+- 版型專用的字型與大量樣式不放進 `globals.css`：另建 `"use client"` 元件匯入，再由載入檔以 `next/dynamic` 帶入頁首，其他版型的頁面才不會下載（見 `v9/styles-loader.tsx`）。
 - 版型只需要改內頁的形狀或寫死的顏色時，在自己的 `theme.css` 以 `[data-site-layout="…"] main` 限定範圍覆寫（見 `notebook/theme.css`）；改動共用範本的工具類別時一併檢查這些覆寫。
 - 結構不同時，在 `LAYOUT_COMPONENTS` 該版型的 `templates` 提供自己的元件；可用的鍵與資料見 `web/src/components/templates/types.ts`，沒提供的頁面用共用範本，不在路由或共用範本加版型分支。範本是只吃 props 的同步元件，資料讀取與能否公開由路由決定。
 - 範本不匯入讀取模組（含 `next/headers`）。內文在路由處理後傳入（已消毒的是 `html`；原始 HTML 文章是未消毒的 `rawHtml`，只交給 `RawHtmlPostFrame`），探索面板以 `discovery` slot 傳入；文章與案例的結構化資料與瀏覽計數由路由輸出，範本不用處理。
