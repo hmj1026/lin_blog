@@ -26,10 +26,21 @@ it("列出關於我與合作邀約，並標示各自是否公開", async () => {
   expect(within(row("合作邀約")).getByText("前台已啟用")).toBeInTheDocument();
 });
 
-it("只有草稿權限時只列出關於我，也不讀取合作邀約", async () => {
+it("隱私權說明只能檢視：開新分頁到公開頁，並說明修改需由工程師處理", async () => {
   state.permissions = ["admin:access", "pages:draft"];
   render(await AdminFixedPagesPage());
-  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  const link = screen.getByRole("link", { name: "隱私權說明（開新分頁）" });
+  expect(link).toHaveAttribute("href", "/privacy");
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(within(link.closest("li")!).getByText("修改需由工程師處理，後台不提供編輯")).toBeInTheDocument();
+});
+
+it("只有草稿權限時可編輯的只有關於我，也不讀取合作邀約", async () => {
+  state.permissions = ["admin:access", "pages:draft"];
+  render(await AdminFixedPagesPage());
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getByRole("link", { name: "關於我" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "合作邀約" })).not.toBeInTheDocument();
   expect(sitePagesQueries.getCollaboration).not.toHaveBeenCalled();
 });
 

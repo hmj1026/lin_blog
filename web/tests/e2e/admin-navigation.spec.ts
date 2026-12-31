@@ -68,12 +68,17 @@ test("原有網址都能直接開啟，並標示所屬的選單與頁籤", async
   await expect(page).toHaveURL(/\/admin\/analytics$/);
 });
 
-test("固定頁面可進入關於我與合作邀約", async ({ page }) => {
+test("固定頁面可進入關於我與合作邀約，隱私權說明只能檢視", async ({ page }) => {
   await gotoSettled(page, "/admin/posts");
   await tabs(page, "內容管理").getByRole("link", { name: "固定頁面" }).click();
   const items = page.getByRole("main").getByRole("listitem");
-  await expect(items).toHaveCount(2);
-  for (const item of await items.all()) await expect(item).toContainText(/前台(已|未)啟用/);
+  await expect(items).toHaveCount(3);
+  for (const name of ["關於我", "合作邀約"]) {
+    await expect(items.filter({ hasText: name })).toContainText(/前台(已|未)啟用/);
+  }
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("main").getByRole("link", { name: "隱私權說明（開新分頁）" }).click();
+  await expect((await popup).getByRole("heading", { level: 1, name: "隱私權說明" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "合作邀約" }).click();
   await expect(page).toHaveURL(/\/admin\/collaboration$/);
 });

@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = settings.aboutSeoDescription || settings.siteDescription?.trim();
   // 沒有說明時整個省略，沿用網站預設
   const summary = { title, ...(description ? { description } : {}) };
-  return { ...summary, openGraph: { ...summary, url: "/about", type: "website" } };
+  return { ...summary, openGraph: { ...summary, url: "/about", type: "website" }, alternates: { canonical: "/about" } };
 }
 
 export default async function AboutPage() {

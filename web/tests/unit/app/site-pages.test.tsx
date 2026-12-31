@@ -42,10 +42,14 @@ it("表單不可用時退回 Email 與社群連結", async () => {
   expect(screen.getByText("a@example.org")).toBeVisible();
 });
 
-for (const [name, component, metadata, query] of [
-  ["合作聯絡", contactPage, contactMeta, settings],
-  ["合作邀約", Collaboration, collaborationMeta, page],
+for (const [name, component, metadata, query, path] of [
+  ["合作聯絡", contactPage, contactMeta, settings, "/contact"],
+  ["合作邀約", Collaboration, collaborationMeta, page, "/collaboration"],
 ] as const) {
+  it(name + "的標準網址不含查詢參數", async () => {
+    query.mockResolvedValue({ showContact: true, published: true });
+    expect((await metadata()).alternates).toEqual({ canonical: path });
+  });
   it(name + "未發布時回 404 且不洩漏草稿", async () => {
     query.mockResolvedValue({ showContact: false, published: false, contactTitle: "草稿", title: "草稿", seoTitle: "草稿" });
     await expect(component()).rejects.toThrow("404");

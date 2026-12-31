@@ -250,12 +250,13 @@ export function PostListClient({
       <p className="text-sm text-base-300">共 {pagination.total} 篇</p>
       <AdminTable stickyActions ariaLabel={kind === "CASE" ? "實戰案例資料表" : "文章列表資料表"}
         className="admin-card [--actions-width:13rem]"
-        tableClassName="w-full table-fixed min-w-[59rem] [&_th]:px-2 [&_th]:py-3">
+        tableClassName="w-full table-fixed min-w-[59rem] md:max-lg:min-w-[54rem] [&_th]:px-2 [&_th]:py-3">
         <thead className="bg-base-100 text-left text-base-300">
           <tr>
             <th className="w-9"><input type="checkbox" aria-label="選取本頁全部文章" checked={allSelected} onChange={toggleAll} /></th>
             <th className="w-[3.75rem] md:w-12">精選</th>
-            <th className="min-w-[16rem]">標題</th>
+            {/* md 到 lg 之間內容區只有 30rem，標題欄縮窄才不會被固定的動作欄蓋住 */}
+            <th className="min-w-[16rem] md:max-lg:w-[11.5rem]">標題</th>
             <th className="w-28">{kind === "CASE" ? "產業 / 標籤" : "分類 / 標籤"}</th>
             <th className="w-[5.25rem]">狀態</th>
             <th className="w-48">時間</th>
@@ -281,8 +282,8 @@ export function PostListClient({
                 </td>
                 <td className="min-w-[16rem] px-2 py-3 font-semibold text-primary">
                   {filters.deleted
-                    ? <span title={post.title} className="line-clamp-2 break-words">{post.title}</span>
-                    : <Link title={post.title} className="line-clamp-2 break-words hover:underline" href={`${view.path}/${post.id}`}>{post.title}</Link>}
+                    ? <span title={post.title} className="line-clamp-2 break-words md:max-lg:line-clamp-none">{post.title}</span>
+                    : <Link title={post.title} className="line-clamp-2 break-words hover:underline md:max-lg:line-clamp-none" href={`${view.path}/${post.id}`}>{post.title}</Link>}
                   <div className="flex flex-wrap gap-2">
                     {post.allowRawHtml ? <StatusBadge>Raw HTML</StatusBadge> : null}
                   </div>

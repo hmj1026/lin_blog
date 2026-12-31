@@ -16,6 +16,7 @@ export async function generateMetadata() {
   return {
     title: page.seoTitle?.trim() || page.title,
     description: page.seoDescription?.trim() || undefined,
+    alternates: { canonical: "/collaboration" },
   };
 }
 

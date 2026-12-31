@@ -19,7 +19,8 @@ async function getContact() {
 
 export async function generateMetadata() {
   const contact = await getContact();
-  return contact ? { title: contact.title, description: contact.description } : {};
+  if (!contact) return {};
+  return { title: contact.title, description: contact.description, alternates: { canonical: "/contact" } };
 }
 
 type Props = { searchParams: Promise<{ type?: string | string[] }> };

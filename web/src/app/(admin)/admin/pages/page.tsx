@@ -28,6 +28,11 @@ export default async function AdminFixedPagesPage() {
             <StatusBadge tone={isPublic ? "success" : "neutral"}>{isPublic ? "前台已啟用" : "前台未啟用"}</StatusBadge>
           </li>
         ))}
+        {/* 內容與同意聲明版本綁定，只提供檢視 */}
+        <li className="flex min-h-14 flex-wrap items-center justify-between gap-3 py-2">
+          <a href="/privacy" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4">隱私權說明（開新分頁）</a>
+          <span className="text-sm text-base-300">修改需由工程師處理，後台不提供編輯</span>
+        </li>
       </ul>
     </div>
   );

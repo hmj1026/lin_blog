@@ -23,6 +23,7 @@ describe("/about", () => {
       title: "搜尋標題",
       description: "搜尋說明",
       openGraph: { title: "搜尋標題", description: "搜尋說明", url: "/about", type: "website" },
+      alternates: { canonical: "/about" },
     });
   });
 
