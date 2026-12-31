@@ -152,7 +152,7 @@ test("合作邀約：一般模式會剝除格式時不自動儲存，取消保�
   await expect(page.getByText("尚未儲存", { exact: true })).toBeVisible();
 
   const save = bar(page).getByRole("button", { name: "儲存" });
-  const confirm = page.getByRole("dialog", { name: "以一般模式儲存？" });
+  const confirm = page.getByRole("dialog", { name: "移除格式並儲存？" });
   await save.click();
   await confirm.getByRole("button", { name: "取消" }).click();
   await expect(save).toBeFocused();
@@ -160,9 +160,44 @@ test("合作邀約：一般模式會剝除格式時不自動儲存，取消保�
   expect(writes).toEqual([]);
 
   await save.click();
-  await confirm.getByRole("button", { name: "仍要儲存" }).click();
+  await confirm.getByRole("button", { name: "移除格式並儲存" }).click();
   await expect(page.getByText("草稿已儲存")).toBeVisible(SAVED);
   expect(writes).toHaveLength(1);
+});
+
+test("文章：分隔線與置中在自動儲存、重新整理與發布後都保留", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const slug = `${KEY}-format`;
+  const { id } = await data(await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+    slug, title: PUBLIC_TITLE, excerpt: "摘要", content: "<p>置中的段落</p>", status: "PUBLISHED", allowRawHtml: false, categoryIds: [], tagIds: [],
+  } })) as { id: string };
+  postIds.push(id);
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: "http://localhost:3000" });
+  try {
+    await gotoSettled(page, `/admin/posts/${id}`);
+    const editor = page.locator(".tiptap.ProseMirror");
+    await editor.getByText("置中的段落").click();
+    await page.getByRole("button", { name: "置中", exact: true }).click();
+    await page.getByRole("button", { name: "分隔線", exact: true }).click();
+    await expect(editor.locator("hr")).toHaveCount(1);
+    await expect(page.getByText("變更已儲存")).toBeVisible(SAVED);
+    await expect(page.getByText(/已暫停自動儲存/)).toHaveCount(0);
+
+    await gotoSettled(page, `/admin/posts/${id}`);
+    await expect(editor.getByText("置中的段落")).toHaveCSS("text-align", "center");
+    await expect(editor.locator("hr")).toHaveCount(1);
+
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    await expect(page.getByText("已發布", { exact: true })).toBeFocused(SAVED);
+    const publicPage = await visitor.newPage();
+    await gotoSettled(publicPage, `/blog/${slug}`);
+    const content = publicPage.locator(".wysiwyg");
+    await expect(content.getByText("置中的段落")).toHaveCSS("text-align", "center");
+    await expect(content.locator("hr")).toBeVisible();
+    expect(await content.locator("hr").evaluate((hr) => getComputedStyle(hr).borderTopWidth)).toBe("1px");
+  } finally {
+    await visitor.close();
+  }
 });
 
 test("預覽首次載入的內容早於儲存產生時，載入後更新為剛儲存的內容", async ({ page }) => {

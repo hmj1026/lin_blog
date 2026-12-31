@@ -1,21 +1,28 @@
+import { VISUAL_ALIGNABLE_TAGS, VISUAL_ALIGNMENTS, VISUAL_TAGS } from "./visual-content-rules";
+
 /** 標籤名稱與其後的屬性；引號內的屬性值可含 `>`。跳脫後的 `&lt;div&gt;` 是文字，不會符合。 */
 const TAG_PATTERN = /<([a-z][^\s/>]*)((?:=\s*"[^"]*"|=\s*'[^']*'|[^>])*)/gi;
-const QUOTED_VALUE_PATTERN = /=\s*(?:"[^"]*"|'[^']*')/g;
-/** 嚴格規則不保留任何標籤的這些屬性。 */
-const STRIPPED_ATTRIBUTE_PATTERN = /\s(?:style|id|class)\s*=/i;
-/** 嚴格規則會移除的區塊與樣式標籤；標題只保留 h2、h3。 */
-const STRIPPED_TAGS = new Set([
-  "div", "section", "article", "header", "footer", "aside", "main", "nav",
-  "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "figure", "figcaption", "dl", "dt", "dd",
-  "h1", "h4", "h5", "h6", "style",
-]);
+/** 屬性名稱與值（含引號）；只從名稱開頭比對，值裡的文字不會被當成屬性。 */
+const ATTRIBUTE_PATTERN = /(?<![^\s"'/])([^\s"'=/>]+)\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)/g;
+/** 整段樣式只有允許的對齊；其他寫法（含大寫、註解與 `!important`）清理時會移除。 */
+const ALIGNMENT_STYLE_PATTERN = new RegExp(`^(?:\\s*text-align\\s*:\\s*(?:${VISUAL_ALIGNMENTS.join("|")})\\s*(?:;|$))+\\s*$`);
 
-/** 內容是否含有以一般模式儲存時會被移除的區塊標籤、樣式或 id、class 屬性。只看真正的標籤，不看文字與屬性值。 */
+const allowedTags = new Set(VISUAL_TAGS);
+const alignableTags = new Set(VISUAL_ALIGNABLE_TAGS);
+
+function isStrippedAttribute(tag: string, name: string, value: string) {
+  if (name === "id" || name === "class") return true;
+  return name === "style" && !(alignableTags.has(tag) && ALIGNMENT_STYLE_PATTERN.test(value.replace(/^["']|["']$/g, "")));
+}
+
+/** 內容是否含有以一般模式儲存時會被移除的標籤、樣式或 id、class 屬性。只看真正的標籤，不看文字與屬性值。 */
 export function detectStrippedRichHtml(html: string): boolean {
-  for (const [, name, attributes] of html.matchAll(TAG_PATTERN)) {
-    if (STRIPPED_TAGS.has(name.toLowerCase())) return true;
-    // 屬性值換成空白，值裡的文字才不會被當成屬性
-    if (STRIPPED_ATTRIBUTE_PATTERN.test(attributes.replace(QUOTED_VALUE_PATTERN, "= "))) return true;
+  for (const [, rawTag, attributes] of html.matchAll(TAG_PATTERN)) {
+    const tag = rawTag.toLowerCase();
+    if (!allowedTags.has(tag)) return true;
+    for (const [, name, value] of attributes.matchAll(ATTRIBUTE_PATTERN)) {
+      if (isStrippedAttribute(tag, name.toLowerCase(), value)) return true;
+    }
   }
   return false;
 }

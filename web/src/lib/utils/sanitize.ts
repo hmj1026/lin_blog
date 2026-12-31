@@ -1,37 +1,31 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
+import { VISUAL_ALIGNABLE_TAGS, VISUAL_ALIGNMENTS, VISUAL_TAGS } from "./visual-content-rules";
 
+/** 為每個可對齊的標籤產生相同的設定。 */
+const forAlignableTags = <T>(value: T) => Object.fromEntries(VISUAL_ALIGNABLE_TAGS.map((tag) => [tag, value]));
+const ALIGNMENT_VALUE = new RegExp(`^(?:${VISUAL_ALIGNMENTS.join("|")})$`);
+
+/** 一般模式；樣式只留下段落與標題的對齊，其他宣告由 allowedStyles 移除。 */
 export function sanitizePostHtml(html: string) {
   return sanitizeHtml(html, {
-    allowedTags: [
-      "p",
-      "br",
-      "strong",
-      "em",
-      "u",
-      "s",
-      "h2",
-      "h3",
-      "ul",
-      "ol",
-      "li",
-      "blockquote",
-      "cite",
-      "a",
-      "img",
-      "code",
-      "pre",
-    ],
+    allowedTags: VISUAL_TAGS,
     allowedAttributes: {
       a: ["href", "title", "target", "rel"],
       img: ["src", "alt", "title", "width", "height"],
+      ...forAlignableTags(["style"]),
       "*": [],
     },
+    allowedStyles: forAlignableTags({ "text-align": [ALIGNMENT_VALUE] }),
     allowedSchemes: ["http", "https", "data"],
     allowedSchemesAppliedToAttributes: ["href", "src"],
     allowProtocolRelative: true,
     transformTags: {
       a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+      // allowedStyles 只比對值，會保留 !important；含驚嘆號的樣式整段捨棄
+      ...forAlignableTags((tagName: string, { style, ...attribs }: sanitizeHtml.Attributes) => ({
+        tagName, attribs: style && !style.includes("!") ? { ...attribs, style } : attribs,
+      })),
     },
   });
 }

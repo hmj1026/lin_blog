@@ -49,7 +49,8 @@
 ### Requirement: Server-side HTML Sanitization
 系統 SHALL 在寫入 DB 前對 HTML 做 sanitize，以降低 XSS 風險。當文章的 `allowRawHtml` 為 `true` 時，
 系統 SHALL 改用寬鬆消毒規則（允許 `class`/`style`/`<style>` 等），但仍必須移除 `<script>`、`on*` 事件
-屬性與危險 CSS 構造；當 `allowRawHtml` 為 `false`（預設）時，行為與現行嚴格消毒規則完全相同。
+屬性與危險 CSS 構造；當 `allowRawHtml` 為 `false`（預設）時，採嚴格消毒規則，
+只保留視覺編輯器提供的格式，包含分隔線與段落、標題的靠左、置中、靠右；其他 `style` 一律移除。
 
 #### Scenario: Dangerous HTML is sanitized on save
 - **GIVEN** 內容包含 `<script>` 或事件屬性

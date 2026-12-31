@@ -32,6 +32,7 @@ import {
   Code,
 } from "lucide-react";
 import { requestErrorMessage } from "@/lib/api-client";
+import { VISUAL_ALIGNMENTS } from "@/lib/utils/visual-content-rules";
 
 type Props = {
   value: string;
@@ -95,6 +96,8 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       }),
       TextAlign.configure({
         types: ["heading", "paragraph"],
+        // 不提供儲存時會移除的左右對齊（快捷鍵 Mod+Shift+J）
+        alignments: VISUAL_ALIGNMENTS,
       }),
     ],
     content: value,

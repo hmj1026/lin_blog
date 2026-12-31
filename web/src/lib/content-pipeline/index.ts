@@ -21,7 +21,7 @@ export function sanitizeContentByMode(content: string, allowRawHtml: boolean): s
 /**
  * 渲染前處理：回傳 { html, tocItems, strategy }，頁面僅依 strategy 決定渲染方式。
  * mode=false 時先以 sanitizePostHtml 嚴格重消毒——即使旗標與已存內容去同步
- * （內容曾以 raw 模式寬鬆消毒），inline 輸出仍不含 <style>/style=/事件屬性。
+ * （內容曾以 raw 模式寬鬆消毒），inline 輸出仍不含 <style>／事件屬性，style= 只留段落與標題的對齊。
  */
 export function prepareForRender(
   html: string,

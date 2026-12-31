@@ -105,7 +105,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
       setVersion((value) => value + 1);
     } else if (result.status === 412) setConflict(result.message);
     else if (result.code === POST_NOT_PUBLIC_CODE) setUnavailable(result.message);
-    else if (result.status === 429) setFailure({ json, message: "儲存次數過多，稍後會自動重試。", throttled: true });
+    else if (result.status === 429) setFailure({ json, message: paused ? "儲存次數過多，請稍後再試。" : "儲存次數過多，稍後會自動重試。", throttled: true });
     else setFailure({ json, message: result.message });
     return "data" in result;
   }
@@ -144,7 +144,8 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     hasDraft: saved.revision > 0,
     editorName: saved.editorName,
     updatedAt: saved.updatedAt,
-    failure: dirty ? failure?.message ?? paused : null,
+    // 較早內容的失敗訊息不蓋過目前的暫停說明
+    failure: !dirty ? null : failure?.json === json ? failure.message : paused ?? failure?.message ?? null,
     /** 目前內容會移除格式而暫停自動儲存；儲存失敗期間仍為 true。 */
     paused: paused !== null,
     unsaved,

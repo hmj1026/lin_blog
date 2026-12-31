@@ -28,9 +28,15 @@ content-pipeline SHALL 提供 `prepareForRender(html, mode)`，回傳 `{ html, t
 ### Requirement: Strict Re-Sanitization On Inline Render
 `prepareForRender` 在 `mode=false` 時 SHALL 以嚴格 allowlist sanitizer（`sanitizePostHtml`）重新消毒內容，取代先前的正則式移除。此防線 MUST 使旗標與已存內容去同步時（寬鬆消毒過的內容以 `mode=false` 渲染）輸出仍安全。
 
+嚴格 allowlist 的 `style` 屬性 MUST 只保留 `p`、`h2`、`h3` 的 `text-align`，值限 `left`、`center`、`right`；其他宣告、`!important` 與其他標籤的 `style` MUST 移除。允許的標籤與對齊 SHALL 由視覺編輯器、sanitizer 與儲存前的偵測共用同一份定義。
+
 #### Scenario: Desynced raw content renders safely inline
 - **WHEN** 內容曾以 raw 模式儲存（含 `<style>` 區塊、`style=`/`class` 屬性、`<div>` 結構），之後以 `mode=false` 呼叫 `prepareForRender`
-- **THEN** 輸出 html 不含 `<style>` 區塊、`style=` 屬性與任何事件屬性，且 `strategy === "inline"`
+- **THEN** 輸出 html 不含 `<style>` 區塊、允許的對齊以外的 `style=` 屬性與任何事件屬性，且 `strategy === "inline"`
+
+#### Scenario: Divider and alignment survive strict sanitization
+- **WHEN** 內容含 `<hr>` 與 `<p style="text-align: center">`，以一般模式儲存並渲染
+- **THEN** 分隔線與置中保留；`hr` 的屬性全部移除
 
 #### Scenario: Legitimate strict-mode content is unaffected
 - **WHEN** 內容僅含嚴格 allowlist 內的標籤與屬性（p、h2/h3、a[href]、img[src] 等），以 `mode=false` 呼叫 `prepareForRender`

@@ -38,8 +38,8 @@ const PAGES = [
 const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 const paste = (value = RICH) => fireEvent.change(screen.getByLabelText("內文"), { target: { value } });
 const waitPastAutosave = () => act(() => new Promise((resolve) => setTimeout(resolve, AUTOSAVE_PASSED)));
-const confirmation = () => screen.queryByRole("dialog", { name: "以一般模式儲存？" });
-const answer = (name: "取消" | "仍要儲存") => userEvent.click(within(confirmation()!).getByRole("button", { name }));
+const confirmation = () => screen.queryByRole("dialog", { name: "移除格式並儲存？" });
+const answer = (name: "取消" | "移除格式並儲存") => userEvent.click(within(confirmation()!).getByRole("button", { name }));
 
 beforeEach(() => {
   send.mockReset().mockImplementation(async (url: string) =>
@@ -57,6 +57,29 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     expect(screen.getByText("尚未儲存")).toBeVisible();
     expect(screen.getByRole("alert")).toHaveTextContent("已暫停自動儲存");
     expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
+  });
+
+  it("編輯器提供的對齊與分隔線照常自動儲存", async () => {
+    open();
+    paste('<h2 style="text-align: center;">標題</h2><hr><p style="text-align: right">內文</p>');
+    expect(await screen.findByText("草稿已儲存", {}, { timeout: 3000 })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("較早內容的失敗訊息不蓋過暫停說明；手動儲存被限流時不說會自動重試", async () => {
+    open();
+    const reject = (status: number, message: string) =>
+      send.mockImplementationOnce(async () => Response.json({ success: false, message }, { status }));
+    reject(500, "暫時無法寫入");
+    paste("<p>一般內容</p>");
+    expect(await screen.findByText("暫時無法寫入", {}, { timeout: 3000 })).toBeVisible();
+    paste();
+    expect(screen.getByRole("alert")).toHaveTextContent("已暫停自動儲存");
+
+    reject(429, "Too many requests");
+    await click("儲存");
+    await answer("移除格式並儲存");
+    expect(await screen.findByText("儲存次數過多，請稍後再試。")).toBeVisible();
   });
 
   it("以純文字貼入的標籤不會被移除，照常自動儲存", async () => {
@@ -78,7 +101,7 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     expect(screen.getByLabelText("內文")).toHaveValue(RICH);
 
     await click(button);
-    await answer("仍要儲存");
+    await answer("移除格式並儲存");
     expect(sent("PUT")).toHaveLength(1);
     expect(sent("PUT")[0][1].body).toContain("版型");
     if (button !== "預覽") return;
@@ -92,7 +115,7 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     paste();
     send.mockImplementationOnce(async () => Response.json({ success: false, message: "草稿已被其他人修改" }, { status: 412 }));
     await click("儲存");
-    await answer("仍要儲存");
+    await answer("移除格式並儲存");
     await screen.findByRole("button", { name: "以我的內容取代" });
     send.mockClear();
 
@@ -102,7 +125,7 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     expect(screen.getByLabelText("內文")).toHaveValue(RICH);
 
     await click("以我的內容取代");
-    await answer("仍要儲存");
+    await answer("移除格式並儲存");
     expect(await screen.findByText("草稿已儲存")).toBeVisible();
     expect(sent("PUT")).toHaveLength(1);
   });
@@ -111,7 +134,7 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     open();
     paste();
     await click("儲存");
-    await answer("仍要儲存");
+    await answer("移除格式並儲存");
     await screen.findByText("草稿已儲存");
 
     await click("發布");
@@ -120,7 +143,7 @@ describe.each(PAGES)("$name：一般模式的內容會被剝除格式", ({ open 
     expect(screen.getByLabelText("內文")).toHaveValue(RICH);
 
     await click("發布");
-    await answer("仍要儲存");
+    await answer("移除格式並儲存");
     expect(await screen.findByText("已發布")).toBeVisible();
     expect(sent("POST")).toHaveLength(1);
   });

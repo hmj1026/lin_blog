@@ -129,6 +129,9 @@
   .wysiwyg blockquote {
     @apply my-8 rounded-2xl border border-line bg-base-50 px-6 py-4 text-lg font-semibold text-primary;
   }
+  .wysiwyg hr {
+    @apply my-10 border-control;
+  }
   .wysiwyg cite {
     @apply mt-2 block text-sm font-normal text-base-300;
   }

@@ -386,6 +386,39 @@ for (const [label, path] of [["分類", "/admin/categories"], ["標籤", "/admin
   }
 }
 
+for (const [label, page, api] of [["分類", "/admin/categories", "/api/categories"], ["標籤", "/admin/tags", "/api/tags"]]) {
+  test(`768px ${label}垃圾桶的 Slug 完整顯示，表格右側還有內容時動作欄左緣有陰影`, async () => {
+    const fixture = await adminContext.newPage();
+    try {
+      const key = `social-${String(Date.now()).slice(-8)}`;
+      const created = await fixture.request.post(api, { headers: SAME_ORIGIN, data: {
+        name: key, slug: key, ...(label === "分類" ? { purpose: "LIFE", showInNav: false, navOrder: 0 } : {}),
+      } });
+      expect(created.ok()).toBeTruthy();
+      const { id } = (await created.json()).data;
+      expect((await fixture.request.delete(`${api}/${id}`, { headers: SAME_ORIGIN })).ok()).toBeTruthy();
+
+      await fixture.setViewportSize({ width: 768, height: 900 });
+      await gotoSettled(fixture, page);
+      const region = fixture.getByRole("region", { name: `${label}管理資料表` });
+      await fixture.getByRole("button", { name: "垃圾桶", exact: true }).click();
+      const slug = region.getByRole("textbox", { name: `${key} Slug` });
+      await slug.fill("social-strategy-01");
+      expect(await slug.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+      // 捲到底後陰影消失；不需要捲動的表格也沒有陰影
+      const shadow = () => region.locator("tbody tr").first().getByRole("cell").last().evaluate((el) => getComputedStyle(el, "::before").opacity);
+      const scrollable = await region.evaluate((el) => el.scrollWidth > el.clientWidth);
+      if (label === "分類") expect(scrollable).toBe(true);
+      await expect.poll(shadow).toBe(scrollable ? "1" : "0");
+      await region.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+      await expect.poll(shadow).toBe("0");
+    } finally {
+      await fixture.close();
+    }
+  });
+}
+
 test("未來時間的已發佈文章列為已排程", async () => {
   const fixture = await adminContext.newPage();
   const key = `future-${Date.now()}`;

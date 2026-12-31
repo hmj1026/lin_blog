@@ -72,7 +72,7 @@ describe("公開資料過濾", () => {
 describe("發布檢查", () => {
   const ready = { slug: "demo", excerpt: "", content: "內文", type: "CASE" as const, title: "正式案例", industryId: "c-industry", metrics: [metric()] };
 
-  it.each(["<style>p{}</style><script>文字</script><!--註解--><p>&nbsp;&#32;&#x200B;​</p>", '<img data-src="x" src=" ">'])("無可顯示內容不能發布：%s", (content) => {
+  it.each(["<style>p{}</style><script>文字</script><!--註解--><p>&nbsp;&#32;&#x200B;​</p>", '<img data-src="x" src=" ">', '<hr /><p style="text-align:center"></p>'])("無可顯示內容不能發布：%s", (content) => {
     expect(publishProblems({ ...ready, content })).toMatchObject([{ field: "content" }]);
   });
 
