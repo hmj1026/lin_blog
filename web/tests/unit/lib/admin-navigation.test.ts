@@ -95,7 +95,7 @@ describe("頁面內的切換", () => {
 
   it("固定頁面依各頁的編輯權限列出", () => {
     for (const permission of ["pages:draft", "settings:manage"]) {
-      expect(fixedPages([permission]).map((page) => page.href), permission).toEqual(["/admin/about", "/admin/collaboration"]);
+      expect(fixedPages([permission]).map((page) => page.href), permission).toEqual(["/admin/about", "/admin/services", "/admin/collaboration"]);
     }
     expect(fixedPages(["posts:write"])).toEqual([]);
   });

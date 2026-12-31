@@ -16,6 +16,7 @@ export function resourcePolicies(draftPermissions: string[]): Record<RevisionRes
     "site-settings": { ...settings, audit: "site-settings" },
     about: { ...draft, audit: "site-settings" },
     collaboration: { ...draft, audit: "site-page" },
+    services: { ...draft, audit: "site-page" },
     category: { permission: "categories:manage", audit: "category", affectsPublic: true },
     tag: { permission: "tags:manage", audit: "tag", affectsPublic: true },
     industry: { ...settings, audit: "industry" },

@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   getSettings: vi.fn(),
   listActiveCategories: vi.fn(),
+  getHomepage: vi.fn(),
+  getServices: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -20,6 +22,8 @@ vi.mock("@/lib/server-queries", () => ({
   siteSettingsQueries: {
     getDefault: mocks.getSettings,
   },
+  siteAppearanceQueries: { getHomepage: mocks.getHomepage },
+  sitePagesQueries: { getServices: mocks.getServices },
 }));
 
 vi.mock("@/components/layouts/classic/navbar-client", () => ({
@@ -33,6 +37,19 @@ describe("Navbar", () => {
     vi.clearAllMocks();
     mocks.getSettings.mockResolvedValue({ showBlogLink: false, showAbout: true });
     mocks.listActiveCategories.mockResolvedValue([]);
+    mocks.getHomepage.mockResolvedValue({ navItems: [{ key: "services", label: "我的服務", enabled: false }] });
+    mocks.getServices.mockResolvedValue({ published: true });
+  });
+
+  it.each([
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+  ])("服務項目的導覽開關為 %s、頁面公開為 %s 時，列出為 %s", async (enabled, published, listed) => {
+    mocks.getHomepage.mockResolvedValue({ navItems: [{ key: "services", label: "我的服務", enabled }] });
+    mocks.getServices.mockResolvedValue({ published });
+    render(await Navbar());
+    expect(screen.queryByText("我的服務") !== null).toBe(listed);
   });
 
   it("站名留空時仍可透過網域名稱返回首頁", async () => {

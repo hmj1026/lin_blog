@@ -1,8 +1,7 @@
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import { formatTaipeiDate } from "@/lib/format";
 import { coverAltText, DEFAULT_COVER } from "@/lib/frontend/post";
-import { skipsImageOptimizer } from "@/lib/frontend/site-identity";
 import { Badge } from "@/components/ui/badge";
 import type { DiscoveryPostSummary } from "./types";
 import { contentPath } from "@/lib/utils/url";
@@ -16,7 +15,7 @@ type SearchResultCardProps = {
  *
  * 只消費公開安全的 {@link DiscoveryPostSummary}（不含作者、標籤、內文等欄位），
  * 符合 public-post-discovery 規格「搜尋結果只包含公開展示需要的安全欄位」的要求。
- * 為純導覽 Link（伺服器元件），不做客戶端互動，封面在 1:1 圖框內完整顯示。
+ * 為純導覽 Link（伺服器元件），不做客戶端互動，案例使用橫式圖框，文章使用正方形圖框。
  */
 export function SearchResultCard({ post }: SearchResultCardProps) {
   // 案例沒有任何圖片時只顯示文字；文章沒有封面時顯示預設圖
@@ -27,14 +26,13 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
       href={contentPath(post.slug, post.type)}
       className="group flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
-      {hero ? <div className="relative aspect-square overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-        <Image
+      {hero ? <div className={`relative ${post.type === "CASE" ? "aspect-video" : "aspect-square"} overflow-hidden rounded-xl bg-base-50 dark:bg-base-200`}>
+        <ContentImage
           src={hero}
           alt={coverAltText(post) || post.title}
           fill
           className="object-contain transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 50vw"
-          unoptimized={skipsImageOptimizer(hero)}
         />
       </div> : null}
 

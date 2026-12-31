@@ -1,5 +1,5 @@
 import { buildArticleJsonLd } from "@/lib/utils/seo";
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import { AuthorChip } from "@/components/author-chip";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,6 @@ import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { PostViewTracker } from "@/components/post-view-tracker";
 import { getSiteUrl, contentPath, tagPath } from "@/lib/utils/url";
 
-import { skipsImageOptimizer } from "@/lib/frontend/site-identity";
 import type { FrontendPost } from "@/lib/frontend/post";
 import type { PostRecord } from "@/modules/posts/application/ports";
 
@@ -36,7 +35,8 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
   const isCase = post.type === "CASE";
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     postView.content,
-    postView.allowRawHtml
+    postView.allowRawHtml,
+    { lazyFirstImage: true }
   );
   const isRawHtmlPost = strategy === "iframe";
   const analyticsSource: "frontend" | "preview" = allowDraft || post.status !== "PUBLISHED" ? "preview" : "frontend";
@@ -72,15 +72,15 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
               <p className="text-lg text-base-300 dark:text-amber-200/60">{postView.excerpt}</p>
               <AuthorChip author={postView.author} />
             </div>
-            {postView.showHero ? <div className="overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg">
-              <Image
+            {postView.showHero ? <div className={`overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg ${isCase ? "aspect-video" : ""}`}>
+              <ContentImage
                 src={postView.hero}
                 alt={postView.heroAlt}
                 width={900}
                 height={520}
-                className="h-auto w-full"
-                preload
-                unoptimized={skipsImageOptimizer(postView.hero)}
+                sizes="(min-width: 1024px) 480px, 100vw"
+                className={isCase ? "size-full object-contain" : "h-auto w-full"}
+                priority
               />
             </div> : null}
           </div>

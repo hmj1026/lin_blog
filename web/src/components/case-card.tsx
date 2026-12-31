@@ -1,7 +1,6 @@
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import type { FrontendPost } from "@/lib/frontend/post";
-import { skipsImageOptimizer } from "@/lib/frontend/site-identity";
 import { casePath } from "@/lib/utils/url";
 import { ANONYMOUS_CASE_LABEL, type PublicCaseInfo } from "@/modules/posts/client";
 
@@ -13,15 +12,12 @@ export function CaseCard({ post, info }: { post: FrontendPost; info: PublicCaseI
       className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
       {post.showHero ? <div className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-        <Image src={post.hero} alt={post.heroAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw"
-          unoptimized={skipsImageOptimizer(post.hero)} />
+        <ContentImage src={post.hero} alt={post.heroAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw" />
       </div> : null}
-      {info ? (
-        <p className="flex flex-wrap gap-2 text-xs font-semibold text-accent-600">
-          {info.industry ? <span>{info.industry.name}</span> : null}
-          <span>{info.brandName ?? ANONYMOUS_CASE_LABEL}</span>
-        </p>
-      ) : null}
+      <p className="flex flex-wrap gap-2 text-xs font-semibold text-accent-600">
+        {info?.industry ? <span>{info.industry.name}</span> : null}
+        <span>{info?.brandName ?? ANONYMOUS_CASE_LABEL}</span>
+      </p>
       <h3 className="font-display text-xl leading-snug text-primary dark:text-white">{post.title}</h3>
       <p className="line-clamp-3 text-sm text-base-300">{post.excerpt}</p>
       {info?.metrics.length ? (

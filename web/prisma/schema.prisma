@@ -92,7 +92,7 @@ model ContentRevision {
   @@index([resourceType, resourceId, id])
 }
 
-// 尚未發布的首頁設定、關於我與合作邀約；公開查詢只讀原本的資料表，不會讀到這裡
+// 尚未發布的首頁設定與固定頁面；公開查詢只讀原本的資料表，不會讀到這裡
 model PageDraft {
   page         String   @id
   content      Json
@@ -402,6 +402,9 @@ model Upload {
   storageKey   String           @unique
   mimeType     String
   size         Int
+  /// 圖片轉正後的寬高；舊圖片在第一次請求縮圖時補上，非圖片為 NULL
+  width        Int?
+  height       Int?
   /// 裁切前的原圖，只供後台重新裁切；未裁切過的圖片為 NULL。同一張原圖可由多次裁切共用
   sourceStorageKey String?
   sourceMimeType   String?
@@ -631,8 +634,11 @@ model SitePage {
   content        String?
   allowRawHtml   Boolean  @default(false)
   showRawHtmlToc Boolean  @default(false)
+  // 結構化的頁面內容（服務項目）；使用 content 的頁面為空
+  data           Json?
   seoTitle       String?
   seoDescription String?
+  ogImage        String?
   published      Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

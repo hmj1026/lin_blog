@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { NotebookHome } from "@/components/layouts/notebook/home";
 import { DEFAULT_HOMEPAGE, type HomeSection, type HomeSectionKey } from "@/modules/site-appearance/domain/homepage";
 
-vi.mock("next/image", () => ({
-  default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <span className={className} data-testid="image" data-src={src} aria-label={alt} />,
+vi.mock("@/components/content-image", () => ({
+  ContentImage: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <span className={className} data-testid="image" data-src={src} aria-label={alt} />,
 }));
 
 const tile = (n: number, patch: object = {}) =>

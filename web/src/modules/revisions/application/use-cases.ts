@@ -1,7 +1,7 @@
 import { badRequest, notFoundError } from "@/lib/errors";
 import { changedFields, toSnapshot, type RevisionResource, type Snapshot } from "../domain/revision";
 import {
-  REVISION_FIELD_LABELS, describeKeyedItems, formatRevisionValue, isBlankChange, type KeyedItem, type RevisionChange,
+  REVISION_FIELD_LABELS, describeKeyedItems, describeServicesField, formatRevisionValue, isBlankChange, type KeyedItem, type RevisionChange,
 } from "../domain/revision-labels";
 import type { ResourceAdapter, RestoreOptions, RevisionContext, RevisionDependencies } from "./ports";
 import { resourcePolicies } from "./resource-policies";
@@ -15,10 +15,12 @@ function describeForAudit(resource: RevisionResource, from: Snapshot, to: Snapsh
   return {};
 }
 
-/** 舊版與目前首頁指定的文章和案例一起查詢。 */
+type PostReferences = { postIds?: string[]; caseId?: string };
+
+/** 舊版與目前內容（首頁區塊或整頁）指定的文章和案例一起查詢。 */
 function referencedPostIds(contents: Snapshot[]) {
-  const sections = contents.flatMap(({ sections }) => (sections ?? []) as Array<{ postIds?: string[]; caseId?: string }>);
-  return [...new Set(sections.flatMap(({ postIds = [], caseId }) => caseId ? [...postIds, caseId] : postIds))];
+  const holders = contents.flatMap((content) => [content, ...(content.sections ?? []) as PostReferences[]] as PostReferences[]);
+  return [...new Set(holders.flatMap(({ postIds = [], caseId }) => caseId ? [...postIds, caseId] : postIds))];
 }
 
 export function createRevisionsUseCases(deps: RevisionDependencies) {
@@ -44,7 +46,7 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
     resource: RevisionResource, { names }: ResourceAdapter, contents: Snapshot[], options: DescribeOptions,
   ) {
     if (!names) return new Map<string, string>();
-    const ids = resource === "homepage" ? referencedPostIds(contents) : [];
+    const ids = resource === "homepage" || resource === "services" ? referencedPostIds(contents) : [];
     return names(ids, options.canReadUnpublishedPosts === true);
   }
 
@@ -57,6 +59,8 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
         // 區塊與導覽有相同的識別鍵（about），名稱須分開查。
         return describeKeyedItems(label, snapshot[field] as KeyedItem[], current[field] as KeyedItem[], deps.itemLabels[field], names);
       }
+      const listed = resource === "services" && describeServicesField(field, snapshot, current);
+      if (listed) return listed;
       return [{ label, revision: formatRevisionValue(field, snapshot[field], names), current: formatRevisionValue(field, current[field], names) }];
     });
     // 只在顯示時略過兩邊都空白的差異，還原仍寫入原始值。

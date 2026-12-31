@@ -34,6 +34,7 @@ const ORIGINAL_URLS: Array<[url: string, section: string, tab?: string]> = [
   ["/admin/tags", "內容管理", "標籤"],
   ["/admin/import-export", "內容管理", "匯入匯出"],
   ["/admin/about", "內容管理", "固定頁面"],
+  ["/admin/services", "內容管理", "固定頁面"],
   ["/admin/collaboration", "內容管理", "固定頁面"],
   ["/admin/media", "媒體庫"],
   ["/admin/appearance", "外觀與首頁"],
@@ -68,12 +69,12 @@ test("原有網址都能直接開啟，並標示所屬的選單與頁籤", async
   await expect(page).toHaveURL(/\/admin\/analytics$/);
 });
 
-test("固定頁面可進入關於我與合作邀約，隱私權說明只能檢視", async ({ page }) => {
+test("固定頁面可進入關於我、服務項目與合作邀約，隱私權說明只能檢視", async ({ page }) => {
   await gotoSettled(page, "/admin/posts");
   await tabs(page, "內容管理").getByRole("link", { name: "固定頁面" }).click();
   const items = page.getByRole("main").getByRole("listitem");
-  await expect(items).toHaveCount(3);
-  for (const name of ["關於我", "合作邀約"]) {
+  await expect(items).toHaveCount(4);
+  for (const name of ["關於我", "服務項目", "合作邀約"]) {
     await expect(items.filter({ hasText: name })).toContainText(/前台(已|未)啟用/);
   }
   const popup = page.waitForEvent("popup");

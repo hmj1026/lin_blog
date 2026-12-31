@@ -31,7 +31,7 @@ const RESOURCES = {
   upload: { label: "媒體", permissions: ["uploads:write"], href: "/admin/media", lookup: true },
   "site-settings": { label: "站點設定", permissions: SETTINGS, href: "/admin/settings" },
   "site-appearance": { label: "外觀與首頁", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/appearance" },
-  "site-page": { label: "合作邀約頁面", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/collaboration" },
+  "site-page": { label: "固定頁面", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/pages" },
   "contact-inquiry": { label: "合作聯絡", permissions: ["inquiries:manage"], href: (id) => `/admin/inquiries/${id}`, lookup: true },
   "inquiry-type": { label: "邀約類型", permissions: SETTINGS, href: "/admin/inquiries/types", lookup: true },
   "newsletter-subscription": { label: "訂閱者" },
@@ -47,10 +47,18 @@ export type AuditResourceType = keyof typeof RESOURCES;
 export const isAuditResourceType = (value: string): value is AuditResourceType => Object.hasOwn(RESOURCES, value);
 export const AUDIT_RESOURCE_OPTIONS = Object.entries(RESOURCES).map(([value, { label }]) => ({ value, label }));
 
-/** 共用站點設定紀錄、但在其他頁面編輯的動作。 */
-const ABOUT: Resource = { label: "關於我", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/about" };
+/** 共用同一種資料類型的固定頁面；代號與還原紀錄的 scope 相同。 */
+const FIXED_PAGES: Partial<Record<string, Resource>> = {
+  about: { label: "關於我", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/about" },
+  collaboration: { label: "合作邀約頁面", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/collaboration" },
+  services: { label: "服務項目頁面", permissions: PAGE_DRAFT_PERMISSIONS, href: "/admin/services" },
+};
+
+/** 在其他頁面編輯的動作。 */
 const PAGE_OF_ACTION: Partial<Record<string, Resource>> = {
-  "settings.about_updated": ABOUT,
+  "settings.about_updated": FIXED_PAGES.about,
+  "page.collaboration_updated": FIXED_PAGES.collaboration,
+  "page.services_updated": FIXED_PAGES.services,
   "analytics.advice_rules_updated": { label: "流量建議規則", permissions: ["analytics:view"], href: "/admin/analytics" },
   "inquiry.settings_updated": { label: "聯絡表單設定", permissions: SETTINGS, href: "/admin/inquiries/settings" },
   "newsletter.settings_updated": { label: "電子報設定", permissions: ["subscribers:view"], href: "/admin/subscribers" },
@@ -59,8 +67,8 @@ const PAGE_OF_ACTION: Partial<Record<string, Resource>> = {
 type TargetEvent = { action: string; resourceType: string; resourceId: string; summary: AuditSummary };
 
 function resourceOf({ action, resourceType, summary }: TargetEvent): Resource | undefined {
-  if (action === "revision.restored" && summary.scope === "about") return ABOUT;
-  return PAGE_OF_ACTION[action] ?? (isAuditResourceType(resourceType) ? RESOURCES[resourceType] : undefined);
+  const restoredPage = action === "revision.restored" ? FIXED_PAGES[String(summary.scope)] : undefined;
+  return restoredPage ?? PAGE_OF_ACTION[action] ?? (isAuditResourceType(resourceType) ? RESOURCES[resourceType] : undefined);
 }
 
 const allowed = (resource: Resource, permissions: string[]) => resource.permissions?.some((key) => permissions.includes(key)) ?? false;

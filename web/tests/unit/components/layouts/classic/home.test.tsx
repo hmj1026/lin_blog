@@ -9,8 +9,8 @@ vi.mock("@/lib/server-queries", () => ({
   siteSettingsQueries: { getOrCreateDefault: getSettings },
 }));
 vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: () => null }));
-vi.mock("next/image", () => ({
-  default: ({ src, alt }: { src: string; alt: string }) => <span role="img" aria-label={alt} data-src={src} />,
+vi.mock("@/components/content-image", () => ({
+  ContentImage: ({ src, alt }: { src: string; alt: string }) => <span role="img" aria-label={alt} data-src={src} />,
 }));
 
 const KEYS = [

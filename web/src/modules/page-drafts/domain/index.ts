@@ -1,5 +1,5 @@
 /** 有草稿流程的頁面；代號同時是變更紀錄的項目類型。 */
-export const DRAFT_PAGES = ["homepage", "about", "collaboration"] as const;
+export const DRAFT_PAGES = ["homepage", "about", "collaboration", "services"] as const;
 export type DraftPage = (typeof DRAFT_PAGES)[number];
 
 export function isDraftPage(value: string): value is DraftPage {

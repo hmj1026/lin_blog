@@ -95,12 +95,14 @@ export function ThemeProvider({
       : "light"
     : theme;
 
-  // 更新 <html> class（純副作用，無 setState）
+  // 更新 <html> class（純副作用，無 setState）。首次的值由 /theme-init.js 在繪製前寫入；
+  // hydration 期間 resolvedTheme 仍是伺服器的預設值，因此直接讀取目前的設定，避免先變回淺色
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove("light", "dark");
-    root.classList.add(resolvedTheme);
-  }, [resolvedTheme]);
+    const current = getTheme();
+    const dark = current === "system" ? getPrefersDark() : current === "dark";
+    document.documentElement.classList.toggle("dark", dark);
+    document.documentElement.classList.toggle("light", !dark);
+  }, [resolvedTheme, getTheme]);
 
   const setTheme = (newTheme: Theme) => {
     localStorage.setItem(storageKey, newTheme);
@@ -114,7 +116,7 @@ export function ThemeProvider({
   // detach/reattach 重載，E2E 對 iframe 的互動若跨越該時窗會以
   // "Unable to adopt element handle from a different document" 間歇性失敗。
   // Provider 本身不輸出任何 DOM，SSR 渲染它不會造成 hydration mismatch；
-  // 主題解析仍在 hydration 完成後才寫入 <html> class。
+  // <html> class 由 /theme-init.js 與上方 effect 寫入，不經過 React 渲染。
   return (
     <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>
       {children}

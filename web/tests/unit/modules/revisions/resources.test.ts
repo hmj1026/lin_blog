@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { conflict } from "@/lib/errors";
+import { pageDraftUseCases } from "@/modules/page-drafts";
 import { DuplicateTaxonomySlug, postsUseCases } from "@/modules/posts";
 import { DuplicateRoleKey } from "@/modules/security-admin";
 import { revisionResources } from "@/modules/revisions/infrastructure/resources";
 import { securityAdminUseCases } from "@/modules/security-admin";
+import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { uniqueConflict } from "../../helpers/unique-conflict";
 
@@ -22,6 +25,17 @@ describe("變更紀錄的資源介接", () => {
     const ids = ["1", "2", "3"];
     expect(await names!(ids, false)).toEqual(new Map([["1", "公開"], ["2", "未公開的文章"], ["3", "未公開的文章"]]));
     expect(await names!(ids, true)).toEqual(new Map([["1", "公開"], ["2", "草稿"], ["3", "排程"]]));
+  });
+
+  it("較早儲存的首頁草稿補齊後來加入的區塊與導覽再比較，不列出假的差異", async () => {
+    vi.spyOn(siteSettingsUseCases, "getDefault").mockResolvedValue(null);
+    vi.spyOn(siteAppearanceUseCases, "getHomepage").mockResolvedValue(DEFAULT_HOMEPAGE);
+    const content = {
+      sections: DEFAULT_HOMEPAGE.sections.filter(({ key }) => key !== "cases"),
+      navItems: DEFAULT_HOMEPAGE.navItems.filter(({ key }) => key !== "services"),
+    };
+    vi.spyOn(pageDraftUseCases, "get").mockResolvedValue({ content, revision: 1, editorName: null, updatedAt: new Date() } as never);
+    expect(await revisionResources.getResource("homepage").current("default")).toMatchObject(DEFAULT_HOMEPAGE);
   });
 
   it("讀取設定時若首次建立遇到唯一鍵衝突，也不傳出資料庫錯誤", async () => {

@@ -347,7 +347,8 @@ test("關於我：留空時前台不變；選圖缺替代文字不能發布，�
     await expect(about.getByText("第一行摘要")).toBeVisible();
     const portrait = about.getByRole("img", { name: "站長的照片" });
     await expect(portrait).toBeVisible();
-    await expect.poll(() => portrait.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(600);
+    // 圖片依顯示寬度選擇檔案，瀏覽器回報的原寬即為版面指定的 320
+    await expect.poll(() => portrait.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(320);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
   await discardPageDraft(page, "about");

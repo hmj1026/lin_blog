@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { EditorialHome } from "@/components/layouts/editorial/home";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 
-vi.mock("next/image", () => ({
-  default: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <span className={className} data-testid="image" data-src={src} aria-label={alt} />,
+vi.mock("@/components/content-image", () => ({
+  ContentImage: ({ src, alt, className }: { src: string; alt: string; className?: string }) => <span className={className} data-testid="image" data-src={src} aria-label={alt} />,
 }));
 
 const tile = (n: number) => ({ href: `/blog/${n}`, title: `文章 ${n}`, category: n === 1 ? "策略" : null, image: n === 1 ? "/api/files/a" : null });

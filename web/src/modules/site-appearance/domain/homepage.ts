@@ -27,10 +27,10 @@ export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
   life: { description: true, links: 1, count: true, categories: true },
 };
 
-export const NAV_ITEM_KEYS = ["blog", "about", "cases", "collaboration", "contact"] as const;
+export const NAV_ITEM_KEYS = ["blog", "about", "cases", "collaboration", "contact", "services"] as const;
 export type NavItemKey = (typeof NAV_ITEM_KEYS)[number];
 export const NAV_ITEM_PATHS: Record<NavItemKey, string> = {
-  blog: "/blog", about: "/about", cases: "/cases", collaboration: "/collaboration", contact: "/contact",
+  blog: "/blog", about: "/about", cases: "/cases", collaboration: "/collaboration", contact: "/contact", services: "/services",
 };
 
 /** 隨首頁草稿發布的頁面開關；公開值存在站點設定的同名欄位，適用所有版型。 */
@@ -214,10 +214,12 @@ function addedFields() {
   return { sticker: "", coverOverrides: [], excludeFeatured: true, caseId: "" };
 }
 
-/** 草稿原樣保存，舊草稿可能沒有較晚加入的欄位或區塊；顯示、編輯或發布前先補齊。 */
-export function fillAddedFields({ sections, ...rest }: Homepage): Homepage {
+/** 草稿原樣保存，舊草稿可能沒有較晚加入的欄位、區塊或導覽項目；顯示、編輯或發布前先補齊。 */
+export function fillAddedFields({ sections, navItems, ...rest }: Homepage): Homepage {
   const filled = sections.map((item) => ({ ...addedFields(), ...item }));
-  return { sections: insertMissing(filled, DEFAULT_HOMEPAGE.sections), ...rest };
+  return {
+    sections: insertMissing(filled, DEFAULT_HOMEPAGE.sections), navItems: insertMissing(navItems, DEFAULT_HOMEPAGE.navItems), ...rest,
+  };
 }
 
 /** 以空白欄位建立區塊，只列出不同之處。 */
@@ -241,6 +243,7 @@ export const DEFAULT_HOMEPAGE: Homepage = {
   ],
   navItems: [
     { key: "blog", label: "文章總覽", enabled: true },
+    { key: "services", label: "服務項目", enabled: false },
     { key: "about", label: "關於我", enabled: true },
     { key: "cases", label: "實戰案例", enabled: true },
     { key: "contact", label: "合作聯絡", enabled: true },

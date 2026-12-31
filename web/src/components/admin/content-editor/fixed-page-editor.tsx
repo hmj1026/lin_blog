@@ -2,28 +2,20 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import type { DraftPage } from "@/modules/page-drafts/client";
 import type { SitePageRecord } from "@/modules/site-pages";
 import { ABOUT_INTRO_LIMITS, ABOUT_SEO_LIMITS } from "@/modules/site-settings/client";
-import { AdminDialog } from "../admin-dialog";
-import { AdminFeedback } from "../admin-feedback";
-import { DraftPreview } from "../draft-preview";
-import { DraftToolbar } from "../draft-toolbar";
 import { ContentEditorField } from "../post-form/content-editor-field";
 import { Field } from "../post-form/field";
-import { RevisionHistory } from "../revision-history";
 import { useAuthoringContent } from "../use-authoring-content";
 import { useDraft, type DraftState } from "../use-draft";
 import { STRIPPED_WARNING, useStripSaveConfirmation } from "../use-strip-save-confirmation";
-import { ContentEditorFrame } from "./content-editor-frame";
 import { CONTENT_FIELDS, type FixedPage } from "./fields";
+import { describeSearchChanges, FixedPageFrame } from "./fixed-page-frame";
 import { PageSearchFields } from "./page-search-fields";
 import { PortraitFields } from "./portrait-fields";
-
-const LIST_PATH = "/admin/pages";
 
 /** 畫面上的輸入；頁面沒有的欄位固定為空白或 false，不顯示也不儲存。 */
 type PageValues = {
@@ -129,17 +121,10 @@ const COLLABORATION: PageConfig<SitePageRecord> = {
   }),
 };
 
-const SEARCH_FIELDS = [["seoTitle", "SEO 標題"], ["seoDescription", "SEO 說明"]] as const;
-const quoted = (value: string) => (value ? `「${value}」` : "（留空）");
-
 /** 發布會改變的前台啟用狀態與搜尋文字，每項一行；都沒變時為空字串。 */
 function describePublish(before: PageValues, after: PageValues, effects: PageConfig<unknown>["visibilityEffects"]) {
   const visibility = effects && before.published !== after.published ? [after.published ? effects.opened : effects.closed] : [];
-  const search = SEARCH_FIELDS.flatMap(([key, label]) => {
-    const [from, to] = [before[key].trim(), after[key].trim()];
-    return from === to ? [] : [`${label}：${quoted(from)}改為${quoted(to)}`];
-  });
-  return [...visibility, ...search].join("\n");
+  return [...visibility, ...describeSearchChanges(before, after)].join("\n");
 }
 
 function usePageForm(initial: PageValues) {
@@ -246,7 +231,6 @@ function FixedPageEditor<Stored extends object>({ config, initial, draft, public
     // initial 由伺服器端產生，發布後重新讀取才能比對下一次的變更
     onPublicChanged: () => router.refresh(),
   });
-  const [previewing, setPreviewing] = useState(false);
   const [publishAttempted, setPublishAttempted] = useState(false);
   const altMissing = Boolean(values.portrait) && !values.portraitAlt.trim();
   const strip = useStripSaveConfirmation();
@@ -254,12 +238,6 @@ function FixedPageEditor<Stored extends object>({ config, initial, draft, public
   async function confirmed<T>(send: () => Promise<T>): Promise<T | undefined> {
     return form.stripped && !(await strip.ask()) ? undefined : send();
   }
-  const guarded = {
-    ...state,
-    save: () => confirmed(state.save),
-    replaceWithMine: () => confirmed(state.replaceWithMine),
-    publish: (confirm?: number) => confirmed(() => state.publish(confirm)),
-  };
 
   function validate() {
     setPublishAttempted(altMissing);
@@ -268,47 +246,13 @@ function FixedPageEditor<Stored extends object>({ config, initial, draft, public
   }
 
   return (
-    <ContentEditorFrame
-      testId={`${page}-editor-form`}
-      bar={{
-        title: heading,
-        listPath: LIST_PATH,
-        showPreviewButton: true,
-        // 儲存完成後預覽會自行更新
-        onPreviewClick() {
-          if (!state.dirty) return setPreviewing(true);
-          void confirmed(() => {
-            setPreviewing(true);
-            return state.save();
-          });
-        },
-        extra: <RevisionHistory resource={page} name={heading} size="sm" unsaved={state.dirty} draft={{ revision: state.revision }}
-          onReload={state.unsaved.reloadDiscardingChanges} />,
-        message: null,
-        saving: state.busy !== null,
-        onSubmit: () => { if (state.dirty) void guarded.save(); },
-      }}
-      status={
-        <>
-          <p className="text-sm text-base-300">編輯會自動儲存為草稿，按「發布」後訪客才看得到。</p>
-          <DraftToolbar draft={guarded} canPublish={canPublish} validate={validate} publishWarningTitle="確認發布的變更"
-            publishWarning={describePublish(config.read(initial), values, config.visibilityEffects)} />
-        </>
-      }
+    <FixedPageFrame page={page} heading={heading} draft={state} confirmed={confirmed} canPublish={canPublish} validate={validate}
+      publishWarning={describePublish(config.read(initial), values, config.visibilityEffects)}
       main={<PageMain config={config} form={form} />}
       settings={<PageSettings config={config} form={form} altMissing={publishAttempted && altMissing} />}
     >
-      <AdminDialog open={previewing} size="large" title={`預覽：${heading}`} onClose={() => setPreviewing(false)}
-        actions={<Button type="button" size="sm" variant="ghost" onClick={() => setPreviewing(false)}>關閉</Button>}>
-        <div className="space-y-3 overflow-y-auto p-4">
-          {(state.failure && !state.busy) || state.conflict
-            ? <AdminFeedback tone="error" message="最近的修改尚未儲存，預覽顯示上次儲存的內容。關閉預覽可查看原因。" />
-            : null}
-          <DraftPreview page={page} version={state.version} />
-        </div>
-      </AdminDialog>
       {strip.dialog}
-    </ContentEditorFrame>
+    </FixedPageFrame>
   );
 }
 

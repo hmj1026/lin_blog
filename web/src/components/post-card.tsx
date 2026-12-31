@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { ContentImage } from "./content-image";
 import { Badge } from "./ui/badge";
 import { AuthorChip } from "./author-chip";
 import { FrontendPost } from "@/lib/frontend/post";
@@ -15,8 +15,6 @@ type PostCardProps = {
 
 export function PostCard({ post, layout = "vertical" }: PostCardProps) {
   const isHorizontal = layout === "horizontal";
-  const unoptimized = post.hero.startsWith("/api/files/");
-  
   const [aspectRatio, setAspectRatio] = useState<string>();
 
   return (
@@ -32,16 +30,14 @@ export function PostCard({ post, layout = "vertical" }: PostCardProps) {
         className={`relative overflow-hidden rounded-xl bg-base-50 dark:bg-base-200 ${aspectRatio ? "" : "aspect-square animate-pulse"}`}
         style={{ aspectRatio }}
       >
-        <Image
+        <ContentImage
           src={post.hero}
           alt={post.heroAlt}
           fill
           className="object-contain transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 50vw"
-          preload={post.featured}
-          unoptimized={unoptimized}
-          onLoad={(e) => {
-            const img = e.currentTarget;
+          priority={post.featured}
+          onLoad={(img) => {
             if (img.naturalWidth && img.naturalHeight) {
               setAspectRatio(`${img.naturalWidth} / ${img.naturalHeight}`);
             }
