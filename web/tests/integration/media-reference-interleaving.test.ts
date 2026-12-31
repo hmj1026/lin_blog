@@ -9,6 +9,7 @@ const prisma = createTestPrismaClient();
 const writers: Array<[string, (tx: Prisma.TransactionClient, src: string) => Promise<unknown>]> = [
   ["草稿", (tx, src) => tx.pageDraft.create({ data: { page: "about", baseRevision: 0, content: { aboutContent: `<img src="${src}">` } } })],
   ["文章", (tx, src) => tx.post.create({ data: { slug: "p", title: "文章", excerpt: "摘要", content: `<img src="${src}">` } })],
+  ["垃圾桶文章", (tx, src) => tx.post.create({ data: { slug: "p", title: "文章", excerpt: "摘要", content: `<img src="${src}">`, deletedAt: new Date() } })],
 ];
 
 describe("媒體刪除與引用寫入交錯（資料庫）", () => {

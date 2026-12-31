@@ -219,6 +219,30 @@ describe("匯入", () => {
     expect(await stored("demo")).toMatchObject({ brandName: SECRET_BRAND, brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
   });
 
+  // 目前行為：匯入覆寫直接改公開內容。之後有未發布變更時，匯入檔要下架的篇目會改為略過。
+  it.each([
+    ["匯入檔為已發布時，公開內容立刻更新", "PUBLISHED" as const],
+    ["匯入檔為草稿時，文章下架", "DRAFT" as const],
+  ])("覆寫公開文章並保存版本：%s", async (_name, status) => {
+    const publishedAt = "2026-01-01T00:00:00.000Z";
+    const article = { slug: "demo", title: "原標題", excerpt: "摘要", content: "<p>原內容</p>" };
+    const { id } = await postsUseCases.createPost({ ...article, status: "PUBLISHED", publishedAt: new Date(publishedAt) });
+    const before = await stored("demo");
+
+    const result = await postsUseCases.importPosts({
+      posts: [{ ...article, title: "匯入標題", content: "<p>匯入內容</p>", status, publishedAt }], mode: "overwrite",
+    });
+
+    expect(result).toMatchObject({ updated: 1, errors: [] });
+    const after = await stored("demo");
+    expect(after).toMatchObject({ title: "匯入標題", content: "<p>匯入內容</p>", status });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    const read = await postsUseCases.getReadablePostBySlug({ slug: "demo", allowDraft: false });
+    if (status === "PUBLISHED") expect(read).toMatchObject({ title: "匯入標題", content: "<p>匯入內容</p>" });
+    else expect(read).toBeNull();
+    expect(await db.postVersion.findMany({ where: { postId: id } })).toMatchObject([{ title: "原標題", content: "<p>原內容</p>" }]);
+  });
+
   it("新建案例照匯出檔保留公開狀態", async () => {
     const result = await postsUseCases.importPosts({ posts: [file({ brandPublic: true, status: "DRAFT" })] });
 

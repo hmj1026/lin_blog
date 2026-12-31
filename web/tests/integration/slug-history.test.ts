@@ -86,6 +86,21 @@ describe("文章代稱變更", () => {
     expect(await open("丙")).toBeNull();
   });
 
+  it("公開文章改成另一篇占用的代稱時整筆不寫入", async () => {
+    const { id } = await createPost("a");
+    await createPost("b", { title: "占用者" });
+    const before = await db.post.findUniqueOrThrow({ where: { id } });
+
+    await expect(renamePost(id, "b", { title: "新標題", content: "<p>新內文</p>" }))
+      .rejects.toMatchObject({ status: 409, message: expect.stringContaining("占用者") });
+
+    expect(await db.post.findUniqueOrThrow({ where: { id } })).toEqual(before);
+    expect(await db.postVersion.count({ where: { postId: id } })).toBe(0);
+    expect(await history()).toEqual([]);
+    expect(await postsUseCases.getReadablePostBySlug({ slug: "a", allowDraft: false }))
+      .toMatchObject({ title: "標題", content: "<p>內文</p>" });
+  });
+
   it("改回原代稱後不轉址", async () => {
     const { id } = await createPost("a");
     await renamePost(id, "b");

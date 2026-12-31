@@ -5,7 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { AdminPostForm } from "@/components/admin/post-form";
 import { fetchMock, mockCategories, mockInitial, mockTags } from "./fixtures";
 
-vi.mock("next/navigation", async () => (await import("./mocks")).navigationMock);
+const push = vi.hoisted(() => vi.fn());
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock("@/components/admin/tiptap-editor", async () => (await import("./mocks")).tiptapEditorMock);
 vi.mock("@/components/admin/post-form/cover-uploader", async () => (await import("./mocks")).coverUploaderMock);
 vi.mock("@/components/admin/post-form/preview-modal", async () => (await import("./mocks")).previewModalMock);
@@ -158,6 +160,34 @@ describe("AdminPostForm", () => {
       method: "PUT",
       body: expect.stringContaining("New Title"),
     }));
+  });
+
+  // 目前行為：已發布文章直接 PUT 公開內容。之後改送未發布變更的端點。
+  it("已發布文章儲存以 PUT 送出載入時的版本時間，成功後回列表", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    });
+    const updatedAt = "2026-01-01T00:00:00.000Z";
+
+    render(
+      <AdminPostForm
+        mode="edit"
+        postId="123"
+        initial={{ ...mockInitial, title: "標題", slug: "old", content: "<p>內文</p>", excerpt: "摘要", status: "PUBLISHED", updatedAt }}
+        categories={mockCategories}
+        tags={mockTags}
+      />
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/posts"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/posts/123");
+    expect(options.method).toBe("PUT");
+    expect(JSON.parse(options.body)).toMatchObject({ status: "PUBLISHED", updatedAt });
   });
 
   it("reflects a loaded showRawHtmlToc=true value in the edit submit payload", async () => {

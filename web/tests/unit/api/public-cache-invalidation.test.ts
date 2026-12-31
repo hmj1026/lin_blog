@@ -162,11 +162,24 @@ const mutations: Mutation[] = [
     call: () => batchPosts(json({ action: "publish", postIds: ["a"] })),
   },
   {
+    name: "POST /api/posts/batch 設為草稿",
+    succeed: () => resolves(postsUseCases.batchPostAction, { count: 2, results: [] }),
+    fail: () => rejects(postsUseCases.batchPostAction),
+    call: () => batchPosts(json({ action: "draft", postIds: ["a", "b"] })),
+  },
+  {
+    name: "POST /api/posts/batch 刪除",
+    succeed: () => resolves(postsUseCases.batchPostAction, { count: 2, results: [] }),
+    fail: () => rejects(postsUseCases.batchPostAction),
+    call: () => batchPosts(json({ action: "delete", postIds: ["a", "b"] })),
+  },
+  {
     name: "POST /api/posts/import",
     succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 1, skipped: 0, publicationChanges: [] }),
     fail: () => rejects(postsUseCases.importPosts),
     call: () => importPosts(json({ posts: [postBody] })),
   },
+  // 目前行為：還原一律失效。之後公開文章的還原只寫入未發布的變更，不再失效。
   {
     name: "POST /api/posts/[id]/versions/[versionId]",
     succeed: () => resolves(postsUseCases.restorePostVersion, { ok: true }),

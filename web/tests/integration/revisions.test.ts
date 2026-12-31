@@ -293,6 +293,45 @@ describe("文章版本（資料庫）", () => {
     expect(await latest(id)).toMatchObject({ title: "新標題", snapshot: { slug: "new-slug", featured: false } });
   });
 
+  it("未公開文章還原版本：版本欄位整組取代，發布時間與狀態保留", async () => {
+    const publishedAt = new Date("2026-02-01T00:00:00Z");
+    const old = {
+      slug: "draft", title: "舊標題", excerpt: "舊摘要", content: "<p>舊內容</p>", status: "DRAFT" as const, publishedAt,
+      seoDescription: "舊描述", ogImage: "/images/old-og.png", allowRawHtml: true, showRawHtmlToc: true,
+    };
+    const { id } = await postsUseCases.createPost(old);
+    const next = {
+      ...old, title: "新標題", excerpt: "新摘要", content: "<p>新內容</p>",
+      seoDescription: "新描述", ogImage: "/images/new-og.png", allowRawHtml: false, showRawHtmlToc: false,
+    };
+    await postsUseCases.updatePostWithVersion(id, next);
+
+    expect(await postsUseCases.restorePostVersion(id, (await latest(id)).id)).toMatchObject({ ok: true });
+
+    expect(await postsUseCases.getPostById(id)).toMatchObject(old);
+    expect((await postsUseCases.listPostVersions(id))!.versions).toHaveLength(2);
+    expect(await latest(id)).toMatchObject({
+      title: "新標題", excerpt: "新摘要", content: "<p>新內容</p>",
+      snapshot: { seoDescription: "新描述", ogImage: "/images/new-og.png" },
+    });
+  });
+
+  // 目前行為：還原直接改公開內容。之後改為寫入未發布的變更，公開讀取維持原內容。
+  it("公開文章還原版本後公開讀取立刻改變", async () => {
+    const { id, base } = await createVersionedPost();
+    await postsUseCases.updatePostWithVersion(id, { ...base, title: "新標題", content: "<p>新內容</p>" });
+    const read = () => postsUseCases.getReadablePostBySlug({ slug: "post", allowDraft: false });
+    const before = (await read())!;
+    expect(before).toMatchObject({ title: "新標題" });
+
+    await postsUseCases.restorePostVersion(id, (await latest(id)).id);
+
+    const after = (await read())!;
+    expect(after).toMatchObject({ title: "舊標題", content: "<p>舊內容</p>", status: "PUBLISHED", publishedAt: base.publishedAt });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    expect(await latest(id)).toMatchObject({ title: "新標題", content: "<p>新內容</p>" });
+  });
+
   it("沒有新增欄位的舊版本只還原原本的五個欄位", async () => {
     const { id } = await createVersionedPost();
     const version = await prisma.postVersion.create({ data: { postId: id, title: "更舊", excerpt: "摘要", content: "內容" } });
