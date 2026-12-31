@@ -57,6 +57,26 @@ describe("detectStrippedRichHtml", () => {
     ).toBe(false);
   });
 
+  it.each([
+    ["以純文字貼入的標籤", "<p>&lt;div style=\"color:red\"&gt;測試&lt;/div&gt;</p>"],
+    ["以純文字貼入的 id 與 class", "<p>&lt;p id=\"a\" class='b'&gt;</p>"],
+    ["內文提到屬性寫法", "<p>寫成 style=\"color:red\" 或 class=\"lead\"</p>"],
+    ["屬性值提到標籤與屬性", "<p><img src=\"/a.png\" alt=\"<div> 的 style='x' > 範例\"></p>"],
+  ])("不會被移除的文字不警告：%s", (_name, html) => {
+    expect(detectStrippedRichHtml(html)).toBe(false);
+  });
+
+  it.each([
+    ["跳脫文字之後的真正標籤", "<p>&lt;div&gt;</p><div>版型</div>"],
+    ["屬性值含大於符號", "<p title=\"a > b\" style=\"color:red\">x</p>"],
+    ["屬性換行且大寫", "<P\n  STYLE = 'color:red'>x</P>"],
+    ["屬性值沒有引號", "<p class=lead>x</p>"],
+    ["前一個屬性後沒有空白", "<img alt=\"圖\"style=\"width:1px\">"],
+    ["自我結尾的標籤", "<div/>"],
+  ])("會被移除的格式照樣警告：%s", (_name, html) => {
+    expect(detectStrippedRichHtml(html)).toBe(true);
+  });
+
   it("returns false for empty string", () => {
     expect(detectStrippedRichHtml("")).toBe(false);
   });

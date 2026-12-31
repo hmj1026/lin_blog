@@ -12,7 +12,7 @@ import { ConfirmationDialog } from "./confirmation-dialog";
  */
 export function useUnsavedChanges(dirty: boolean) {
   const router = useRouter();
-  const [pending, setPending] = useState<{ label: string; description: string; run: () => void } | null>(null);
+  const [pending, setPending] = useState<{ title?: string; label: string; description: string; run: () => void } | null>(null);
   const bypassRef = useRef(false);
 
   /** 要求離開到指定位置，先詢問。 */
@@ -57,9 +57,9 @@ export function useUnsavedChanges(dirty: boolean) {
     window.location.reload();
   }
 
-  function requestReload(description: string) {
+  function requestReload(label: string, description: string, title?: string) {
     if (!dirty) return reloadDiscardingChanges();
-    setPending({ label: "重新載入", description, run: reloadDiscardingChanges });
+    setPending({ title, label, description, run: reloadDiscardingChanges });
   }
 
   function runPending() {
@@ -75,13 +75,14 @@ export function useUnsavedChanges(dirty: boolean) {
     },
     reloadDiscardingChanges,
     /** 重新載入；有未儲存的輸入時先詢問。 */
-    requestReload: () => requestReload("重新載入會遺失尚未儲存的輸入，請先複製需要保留的內容。"),
-    /** 內容已被其他人更新時重新載入，說明會換成對方的版本。 */
-    requestReloadLatest: () => requestReload("會載入對方更新後的版本，你尚未儲存的輸入會遺失，請先複製需要保留的內容。"),
+    requestReload: () => requestReload("重新載入", "重新載入會遺失尚未儲存的輸入，請先複製需要保留的內容。"),
+    /** 內容已被其他人更新時載入對方的版本；action 是觸發按鈕的文字，確認框的標題與按鈕沿用。 */
+    requestReloadLatest: (action: string) =>
+      requestReload(action, "會載入對方更新後的版本，你尚未儲存的輸入會遺失，請先複製需要保留的內容。", action),
     dialog: (
       <ConfirmationDialog
         open={pending !== null}
-        title="尚有未儲存變更"
+        title={pending?.title ?? "尚有未儲存變更"}
         description={pending?.description ?? ""}
         confirmLabel={pending?.label}
         onConfirm={runPending}

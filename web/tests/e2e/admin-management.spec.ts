@@ -346,30 +346,44 @@ test("1280 寬度下長標題與中文網址不會擠出編輯和刪除按鈕", 
 });
 
 for (const [label, path] of [["分類", "/admin/categories"], ["標籤", "/admin/tags"]]) {
-  test(`768px ${label}管理不捲動即可看到完整的名稱與 Slug 輸入框`, async () => {
-    const fixture = await adminContext.newPage();
-    try {
-      await fixture.setViewportSize({ width: 768, height: 900 });
-      await gotoSettled(fixture, path);
-      const region = fixture.getByRole("region", { name: `${label}管理資料表` });
-      const row = region.locator("tbody tr").first();
-      const actions = row.getByRole("cell").last();
-      await expect(actions).toHaveCSS("position", "sticky");
-      const boxes = await readBoxes({
-        region,
-        name: row.getByRole("textbox", { name: / 名稱$/ }),
-        slug: row.getByRole("textbox", { name: / Slug$/ }),
-        actions,
-      });
-      for (const input of [boxes.name, boxes.slug]) {
-        expect(input.x).toBeGreaterThanOrEqual(boxes.region.x);
-        expect(input.x + input.width).toBeLessThanOrEqual(boxes.actions.x + 1);
+  for (const width of [768, 1023]) {
+    test(`${width}px ${label}管理不捲動即可看到完整的輸入框與文字，固定的動作欄不蓋住輸入框`, async () => {
+      const fixture = await adminContext.newPage();
+      try {
+        await fixture.setViewportSize({ width, height: 900 });
+        await gotoSettled(fixture, path);
+        const region = fixture.getByRole("region", { name: `${label}管理資料表` });
+        const row = region.locator("tbody tr").first();
+        const actions = row.getByRole("cell").last();
+        await expect(actions).toHaveCSS("position", "sticky");
+
+        // 只改畫面上的值，不儲存；欄寬不可依賴資料剛好很短
+        const name = row.getByRole("textbox", { name: / 名稱$/ });
+        const slug = row.getByRole("textbox", { name: / Slug$/ });
+        await name.fill("生活靈感");
+        await slug.fill("social-strategy");
+        const inputs = [name, slug, ...(label === "分類" ? [row.getByRole("spinbutton", { name: / 導覽排序$/ })] : [])];
+        await expect(name).toHaveValue("生活靈感");
+        await region.evaluate((el) => { el.scrollLeft = 0; });
+        for (const input of inputs) {
+          const boxes = await readBoxes({ region, input, actions });
+          expect(boxes.input.x).toBeGreaterThanOrEqual(boxes.region.x);
+          expect(boxes.input.x + boxes.input.width).toBeLessThanOrEqual(boxes.actions.x);
+          expect(await input.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+        }
+
+        // 其餘欄位可在表格內捲動取得，頁面本身不水平捲動
+        if (label === "分類") {
+          await region.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+          const boxes = await readBoxes({ purpose: row.getByRole("combobox", { name: / 首頁用途$/ }), actions });
+          expect(boxes.purpose.x + boxes.purpose.width).toBeLessThanOrEqual(boxes.actions.x);
+        }
+        expect(await fixture.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      } finally {
+        await fixture.close();
       }
-      expect(await region.evaluate((el) => el.scrollLeft)).toBe(0);
-    } finally {
-      await fixture.close();
-    }
-  });
+    });
+  }
 }
 
 test("未來時間的已發佈文章列為已排程", async () => {

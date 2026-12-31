@@ -65,7 +65,7 @@ const config: TaxonomyConfig<Draft> = {
     {
       header: "排序",
       render: (row, change) => (
-        <input type="number" aria-label={`${row.name} 導覽排序`} className="w-20 admin-input"
+        <input type="number" aria-label={`${row.name} 導覽排序`} className="w-20 admin-input md:max-lg:w-18"
           value={row.navOrder} onChange={(event) => {
             const value = Number(event.target.value);
             change({ navOrder: Number.isFinite(value) ? value : 0 });

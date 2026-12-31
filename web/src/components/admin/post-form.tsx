@@ -127,7 +127,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       {session.conflict ? (
         <div role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">
           <p>偵測到版本衝突；自動儲存已停止，請重新載入最新版本後比較本機內容。</p>
-          <Button type="button" size="sm" className="mt-2" onClick={unsaved.requestReloadLatest}>重新載入最新版本</Button>
+          <Button type="button" size="sm" className="mt-2" onClick={() => unsaved.requestReloadLatest("重新載入最新版本")}>重新載入最新版本</Button>
         </div>
       ) : null}
       {versions ? (

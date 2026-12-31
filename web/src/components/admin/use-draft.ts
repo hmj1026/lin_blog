@@ -50,7 +50,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   content: object;
   draft: DraftMeta | null;
   publicRevision: number;
-  /** 暫停自動儲存的原因；手動儲存不受影響。 */
+  /** 內容會移除格式而暫停自動儲存時的說明；手動儲存不受影響。 */
   paused?: string | null;
   /** 自己發布成功（`published`），或發布時得知公開內容已被其他人更新。 */
   onPublicChanged?: (published: boolean) => void;
@@ -145,6 +145,8 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     editorName: saved.editorName,
     updatedAt: saved.updatedAt,
     failure: dirty ? failure?.message ?? paused : null,
+    /** 目前內容會移除格式而暫停自動儲存；儲存失敗期間仍為 true。 */
+    paused: paused !== null,
     unsaved,
     save,
     dismissOverwrite: () => setOverwrite(null),

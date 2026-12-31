@@ -75,9 +75,7 @@ export function ContentEditorField({
             className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning"
           >
             <p>
-              切換為「視覺編輯器」將不可逆地剝除區塊結構與 inline 樣式（<code>&lt;div&gt;</code>
-              、<code>style=</code>、<code>&lt;style&gt;</code>），且會在後續視覺編輯與儲存時持續套用嚴格
-              sanitize。此動作無法還原，請確認是否繼續切換。
+              切換為「視覺編輯器」後，編輯與儲存都會移除不支援的格式（例如 <code>&lt;div&gt;</code>、<code>style</code> 樣式），移除後無法復原。確定要切換嗎？
             </p>
             <div className="mt-2 flex gap-2">
               <Button type="button" size="sm" onClick={onConfirmPendingSwitch}>
@@ -138,7 +136,7 @@ export function ContentEditorField({
           </div>
         </>
       ) : (
-        <p className="text-xs text-base-300">內容會以 HTML 字串儲存，儲存時 server 會做 sanitize。</p>
+        <p className="text-xs text-base-300">貼上或儲存時會移除不支援的格式。</p>
       )}
       {containsScriptTag(content) && (
         <div role="status" className="rounded-lg border border-warning-line bg-warning-soft p-2 text-xs text-warning">
@@ -151,8 +149,7 @@ export function ContentEditorField({
           className="rounded-lg border border-warning-line bg-warning-soft p-2 text-xs text-warning"
         >
           <p>
-            偵測到內容含有區塊結構或自訂樣式（例如 &lt;div&gt;、style=、&lt;style&gt;）；
-            一般模式會不可逆地剝除區塊結構與 inline 樣式。
+            內容含有不支援的格式（例如 &lt;div&gt;、style 樣式），儲存時會移除，移除後無法復原。
           </p>
           <PlainButton
             type="button"

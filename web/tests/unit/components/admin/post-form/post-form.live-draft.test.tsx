@@ -74,7 +74,16 @@ describe("公開中文章的編輯頁", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("會被剝除的格式暫停自動儲存，確認後才以手動儲存送出", async () => {
+  it("以純文字貼入的標籤不會被移除，照常自動儲存", async () => {
+    setup();
+    const content = '<p>&lt;div style="color:red"&gt;測試&lt;/div&gt;</p>';
+    fireEvent.change(screen.getByTestId("tiptap-editor"), { target: { value: content } });
+    await waitFor(() => expect(calls("PUT")).toHaveLength(1), AUTOSAVE);
+    expect(bodyOf(calls("PUT")[0]!)).toMatchObject({ content: { content } });
+    expect(screen.queryByText(/已暫停自動儲存/)).toBeNull();
+  });
+
+  it("會移除格式的內容暫停自動儲存，確認後才以手動儲存送出", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = setup();
     fireEvent.change(screen.getByTestId("tiptap-editor"), { target: { value: '<section style="color:red"><p>樣式</p></section>' } });
@@ -138,7 +147,7 @@ describe("公開中文章的編輯頁", () => {
     fetchMock.mockImplementation(async () => reject(412, "未發布的變更已被其他人修改"));
     edit("標題", "我的標題");
     await user.click(await screen.findByRole("button", { name: "載入最新變更" }, AUTOSAVE));
-    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/載入對方.*版本.*輸入會遺失.*先複製/);
+    expect(screen.getByRole("dialog", { name: "載入最新變更" })).toHaveTextContent(/載入對方.*版本.*輸入會遺失.*先複製/);
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(screen.getByLabelText("標題")).toHaveValue("我的標題");
   });
@@ -368,7 +377,7 @@ describe("尚未公開的文章", () => {
     edit("標題", "我的修改");
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await user.click(await screen.findByRole("button", { name: "重新載入最新版本" }));
-    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/載入對方.*版本.*輸入會遺失.*先複製/);
+    expect(screen.getByRole("dialog", { name: "重新載入最新版本" })).toHaveTextContent(/載入對方.*版本.*輸入會遺失.*先複製/);
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(screen.getByLabelText("標題")).toHaveValue("我的修改");
   });
@@ -422,7 +431,7 @@ describe("尚未公開的文章", () => {
     edit("標題", "我的修改");
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await user.click(await screen.findByRole("button", { name: "重新載入最新版本" }));
-    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "重新載入最新版本" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(screen.queryByText(/編輯會自動存成未發布的變更/)).toBeNull();
     expect(screen.getByLabelText("標題")).toHaveValue("我的修改");

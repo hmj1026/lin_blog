@@ -104,8 +104,9 @@ const COLLABORATION: PageConfig<SitePageRecord> = {
   heading: "合作邀約",
   visibilityEffects: {
     opened: "前台啟用狀態：合作邀約（/collaboration）會公開。",
-    closed: "前台啟用狀態：合作邀約（/collaboration）會下架，訪客看不到內容。合作聯絡頁開啟時轉到 /contact，否則回應 404。",
+    closed: "前台啟用狀態：合作邀約（/collaboration）會下架，訪客看不到內容。合作聯絡頁已發布時，這個網址會轉到 /contact；未發布時回應 404。",
   },
+  seoDescriptionPlaceholder: "留空時不提供說明，由搜尋引擎自行擷取內容",
   read: (stored) => ({
     ...stored,
     title: stored.title ?? "",
