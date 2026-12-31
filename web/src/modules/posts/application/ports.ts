@@ -353,6 +353,10 @@ export interface PostDraftSession {
 export interface PostDraftRepository {
   /** 只回傳公開中文章的變更。 */
   get(postId: string): Promise<PostDraftRecord | null>;
+  /** 以公開代稱讀取套用未發布變更後的內容，格式同公開紀錄；呼叫端須先確認有預覽權限。 */
+  getPreview(slug: string): Promise<PostRecord | null>;
+  /** 其中有未發布變更的公開中文章。 */
+  listPending(postIds: string[]): Promise<string[]>;
   /** 文章不存在或已刪除時丟出 404。 */
   locked<T>(postId: string, work: (session: PostDraftSession) => Promise<T>): Promise<T>;
 }

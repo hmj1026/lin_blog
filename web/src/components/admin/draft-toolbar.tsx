@@ -8,20 +8,23 @@ import { ConfirmationDialog } from "./confirmation-dialog";
 import { StatusBadge } from "./status-badge";
 import type { Draft } from "./use-draft";
 
-function statusText(draft: Draft) {
+function statusText(draft: Draft, noun: string) {
   if (draft.busy === "save") return "儲存中…";
   if (draft.dirty) return "尚未儲存";
   if (draft.published) return "已發布";
-  return draft.hasDraft ? "草稿已儲存" : "沒有未發布的變更";
+  return draft.hasDraft ? `${noun}已儲存` : "沒有未發布的變更";
 }
 
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
-export function DraftToolbar({ draft, canPublish, validate = () => true, publishWarning }: {
+export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開" }: {
   draft: Draft; canPublish: boolean;
+  /** 未發布內容的稱呼；文章另有「草稿」狀態，須用別的詞區分。 */
+  noun?: string;
   /** 發布前檢查畫面上的欄位；回傳 false 時不送出，由呼叫端指出要補的欄位。 */
   validate?: () => boolean;
   /** 發布會造成的影響；有內容時須確認才送出。 */
   publishWarning?: string;
+  publishWarningTitle?: string;
 }) {
   const [warning, setWarning] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -34,7 +37,7 @@ export function DraftToolbar({ draft, canPublish, validate = () => true, publish
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 admin-card p-4">
         <div className="mr-auto space-y-1 text-sm">
           {/* 不用 role="status"：同頁另有操作結果訊息，狀態列只需朗讀變化 */}
-          <p aria-live="polite" className="font-semibold text-primary">{statusText(draft)}</p>
+          <p aria-live="polite" className="font-semibold text-primary">{statusText(draft, noun)}</p>
           {draft.hasDraft && (
             <p className="flex flex-wrap items-center gap-2 text-base-300">
               <StatusBadge tone="warning">有未發布的變更</StatusBadge>
@@ -48,7 +51,7 @@ export function DraftToolbar({ draft, canPublish, validate = () => true, publish
         </div>
         {draft.hasDraft && (
           <Button type="button" variant="ghost" disabled={draft.busy !== null} onClick={() => setDiscarding(true)}>
-            捨棄草稿
+            捨棄{noun}
           </Button>
         )}
         {canPublish && (
@@ -66,12 +69,15 @@ export function DraftToolbar({ draft, canPublish, validate = () => true, publish
 
       {draft.failure && <AdminFeedback tone="error" message={draft.failure} onRetry={() => void draft.save()} />}
       {draft.actionError && <AdminFeedback tone="error" message={draft.actionError} />}
+      {draft.skipped.length > 0 && (
+        <AdminFeedback tone="info" message={`以下分類或標籤已刪除，發布時略過：${draft.skipped.join("、")}。如需使用，請先從垃圾桶復原。`} />
+      )}
       {draft.conflict && (
         <div className="space-y-2">
           <AdminFeedback tone="error" message={`${draft.conflict}。你的輸入還在畫面上，尚未覆蓋任何人的內容。`} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.reloadDiscardingChanges}>
-              載入最新草稿
+              載入最新{noun}
             </Button>
             <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.replaceWithMine()}>
               以我的內容取代
@@ -82,8 +88,8 @@ export function DraftToolbar({ draft, canPublish, validate = () => true, publish
 
       <ConfirmationDialog
         open={discarding}
-        title="捨棄草稿"
-        description="捨棄後編輯畫面回到目前公開的內容，草稿無法復原。"
+        title={`捨棄${noun}`}
+        description={`捨棄後編輯畫面回到目前公開的內容，${noun}無法復原。`}
         confirmLabel="確認捨棄"
         // 儲存進行中時捨棄會被略過，須等它完成
         pending={draft.busy !== null}
@@ -95,7 +101,7 @@ export function DraftToolbar({ draft, canPublish, validate = () => true, publish
       />
       <ConfirmationDialog
         open={warning}
-        title="發布會改變頁面是否公開"
+        title={publishWarningTitle}
         returnFocus={publishButton}
         description={publishWarning}
         confirmLabel="確認發布"

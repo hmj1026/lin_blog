@@ -291,6 +291,9 @@ describe("postRepositoryPrisma", () => {
 
   describe("create", () => {
     it("creates post with relations", async () => {
+      // 寫入前先查分類與標籤是否已合併
+      vi.mocked(prisma.category.findMany).mockResolvedValueOnce([{ id: "c1", name: "分類", deletedAt: null }] as never);
+      vi.mocked(prisma.tag.findMany).mockResolvedValueOnce([{ id: "t1", name: "標籤", deletedAt: null }] as never);
       (prisma.post.create as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "p1" });
       await postRepositoryPrisma.create({
         slug: "s",

@@ -18,7 +18,7 @@ const writes = vi.hoisted(() => ({
 const session = vi.hoisted(() => ({ getSession: vi.fn() }));
 
 vi.mock("@/lib/auth", () => session);
-vi.mock("@/modules/posts", () => ({ postsUseCases: writes.posts, isReadablePost: vi.fn(), isVisibleCategory: vi.fn() }));
+vi.mock("@/modules/posts", () => ({ postsUseCases: writes.posts, postDraftUseCases: { listPending: async () => [] }, isReadablePost: vi.fn(), isVisibleCategory: vi.fn() }));
 vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: writes.admin }));
 vi.mock("@/modules/security-admin/presentation/dto", () => ({ toRoleDto: (role: unknown) => role, toPermissionDto: vi.fn(), toUserAdminRowDto: (user: unknown) => user }));
 vi.mock("@/modules/site-pages", () => ({ sitePagesUseCases: writes.sitePages }));

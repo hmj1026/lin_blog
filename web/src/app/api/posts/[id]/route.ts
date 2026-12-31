@@ -52,6 +52,9 @@ export async function PUT(request: Request, context: Context) {
 
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);
     if (!result.ok) {
+      if (result.reason === "public") {
+        return jsonError("這篇內容目前公開中，修改須先存成未發布的變更。請重新載入後再編輯", 409, undefined, VERSION_CONFLICT_CODE);
+      }
       if (result.reason === "conflict") {
         return jsonError("文章已被其他人更新，請重新整理後再試", 409, undefined, VERSION_CONFLICT_CODE);
       }

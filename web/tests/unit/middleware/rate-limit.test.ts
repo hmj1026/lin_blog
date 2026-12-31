@@ -99,9 +99,11 @@ describe("API 限流", () => {
     expect(await send("/api/comments/1", headers)).toBe(200);
   });
 
-  it.each(["homepage", "about"])("%s 草稿自動儲存有獨立的 300 次額度", async (page) => {
-    const headers = { "x-real-ip": `203.0.113.${page === "homepage" ? 8 : 9}` };
-    const path = `/api/page-drafts/${page}`;
+  it.each([
+    ["/api/page-drafts/homepage", "203.0.113.8"], ["/api/page-drafts/about", "203.0.113.9"],
+    ["/api/posts/clv0abcd1234abcd5678efgh9/draft", "203.0.113.10"],
+  ])("%s 的自動儲存有獨立的 300 次額度", async (path, ip) => {
+    const headers = { "x-real-ip": ip };
     // 其他方法先用完一般額度，不影響自動儲存；反之亦然
     await exhaust(() => send(path, headers));
     expect(await send(path, headers)).toBe(429);
@@ -112,7 +114,7 @@ describe("API 限流", () => {
     expect(await send("/api/posts", headers, "PUT")).toBe(200);
   });
 
-  it.each(["/api/page-drafts/homepage/publish", "/api/page-drafts/collaboration", "/api/posts/1"])("%s 的 PUT 仍是一般額度", async (path) => {
+  it.each(["/api/page-drafts/homepage/publish", "/api/page-drafts/collaboration", "/api/posts/1", "/api/posts/1/draft/publish"])("%s 的 PUT 仍是一般額度", async (path) => {
     const headers = { "x-real-ip": `198.51.100.${path.length}` };
     await exhaust(() => send(path, headers, "PUT"));
     expect(await send(path, headers, "PUT")).toBe(429);

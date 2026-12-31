@@ -56,6 +56,9 @@ export function createPostDraftUseCases({ drafts }: { drafts: PostDraftRepositor
   return {
     /** 文章不在公開中時視為沒有變更。 */
     get: (postId: string) => drafts.get(postId),
+    /** 預覽用的內容；沒有變更時就是文章目前的內容。只能在確認有預覽權限後呼叫。 */
+    preview: (slug: string) => drafts.getPreview(slug),
+    listPending: (postIds: string[]) => drafts.listPending(postIds),
 
     /** 省略的欄位沿用變更中的內容，還沒有變更時沿用公開內容。尚未填完也可儲存，發布時才檢查。 */
     async save(postId: string, payload: unknown, editorId: string | null) {

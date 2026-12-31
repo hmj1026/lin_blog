@@ -7,6 +7,7 @@ import { formatTaipeiDateTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import { contentPath } from "@/lib/utils/url";
 import { AdminDialog } from "@/components/admin/admin-dialog";
 import { ConfirmationDialog } from "@/components/admin/confirmation-dialog";
+import { DraftToolbar } from "@/components/admin/draft-toolbar";
 import { SlugChangeNotice } from "@/components/admin/taxonomy-change";
 import { ActionBar } from "./post-form/action-bar";
 import { AuthoringPanel } from "./post-form/authoring-panel";
@@ -14,7 +15,7 @@ import { CaseFields, type IndustryOption } from "./post-form/case-fields";
 import { fieldElementId } from "./post-form/field-error";
 import { PreviewModal } from "./post-form/preview-modal";
 import { SettingsPanel } from "./post-form/settings-panel";
-import type { CategoryOption, TagOption, PostFormData } from "./post-form/types";
+import type { CategoryOption, TagOption, LivePost, PostFormData } from "./post-form/types";
 import { usePostAuthoringSession } from "./post-form/use-post-authoring-session";
 import { formatPreviewTime } from "./post-form/utils";
 
@@ -33,11 +34,13 @@ type Props = {
   industries?: IndustryOption[];
   /** 排程時間到了卻沒有發布的原因。 */
   publishBlockedReason?: string | null;
+  /** 目前公開中的文章才有。 */
+  live?: LivePost;
 };
 
-export function AdminPostForm({ mode, postId, initial, categories, tags, industries = [], publishBlockedReason }: Props) {
+export function AdminPostForm({ mode, postId, initial, categories, tags, industries = [], publishBlockedReason, live }: Props) {
   const router = useRouter();
-  const session = usePostAuthoringSession({ mode, postId, initial });
+  const session = usePostAuthoringSession({ mode, postId, initial, live });
   const { authoring, settings, typeChange, publicUrl, dirty, saving, unsaved, validationSummary } = session;
   const { title, slug, excerpt, content, fieldError, allowRawHtml } = authoring;
   const { type, status, publishedAt } = settings;
@@ -67,7 +70,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
 
   async function submit() {
     const success = await session.save();
-    if (success) {
+    // 未發布的變更儲存後留在原頁，才能接著發布
+    if (success && !live) {
       router.push(listPath as never);
       router.refresh();
     }
@@ -107,6 +111,13 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         onSubmit={submit}
         onBackClick={dirty ? () => unsaved.requestLeave(listPath) : undefined}
       />
+
+      {session.draftToolbar && (
+        <>
+          <p className="text-sm text-base-300">這篇{noun}目前公開中。編輯會自動存成未發布的變更，按「發布」後訪客才看得到。</p>
+          <DraftToolbar {...session.draftToolbar} canPublish />
+        </>
+      )}
 
       {publishBlockedReason
         ? <p className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning">排程未發布：{publishBlockedReason}</p>
@@ -203,6 +214,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         </div>
         <SettingsPanel
           {...settings}
+          live={Boolean(live)}
           onStatusChange={(next) => {
             const invalid = settings.onStatusChange(next);
             if (invalid === "slug" || invalid === "title" || invalid === "excerpt") {
@@ -222,16 +234,17 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       </div>
 
       {/* 預覽 Modal */}
-      {previewOpen && <PreviewModal slug={slug} onClose={() => setPreviewOpen(false)} />}
+      {previewOpen && <PreviewModal slug={live && publicUrl ? publicUrl.slug : slug} onClose={() => setPreviewOpen(false)} />}
       {session.stripDialog}
       {session.brandDialog}
       <ConfirmationDialog open={pendingType !== null} title="轉換內容類型？" confirmLabel="確認轉換"
         description={pendingType
-          ? `儲存後公開網址由 ${contentPath(publicUrl?.slug ?? initial.slug, type)} 改為 ${contentPath(slug.trim() || initial.slug, pendingType)}，顯示位置改到${pendingType === "CASE" ? "實戰案例頁，不再出現在文章列表、分類、標籤與 RSS" : "文章列表、分類、標籤與 RSS"}。已填的資料會保留。`
+          ? `${live ? "發布" : "儲存"}後公開網址由 ${contentPath(publicUrl?.slug ?? initial.slug, type)} 改為 ${contentPath(slug.trim() || initial.slug, pendingType)}，顯示位置改到${pendingType === "CASE" ? "實戰案例頁，不再出現在文章列表、分類、標籤與 RSS" : "文章列表、分類、標籤與 RSS"}。已填的資料會保留。`
           : ""}
         onConfirm={typeChange.confirm}
         onCancel={typeChange.cancel} />
-      {unsaved.dialog}
+      {/* 公開中的文章由 DraftToolbar 顯示 */}
+      {live ? null : unsaved.dialog}
       <AdminDialog open={restoreNotes !== null} title="已還原版本" onClose={unsaved.reloadDiscardingChanges}
         actions={<div className="mt-6 flex justify-end"><Button type="button" onClick={unsaved.reloadDiscardingChanges}>重新載入文章</Button></div>}>
         {restoreNotes?.skipped.length

@@ -24,7 +24,7 @@ export { loadSlugRedirectSources } from "./infrastructure/prisma/slug-history";
 export { buildSlugRedirects, resolveSlugRedirect, toRedirectLookup } from "./domain/slug-redirects";
 export type { SlugRedirects } from "./domain/slug-redirects";
 export { normalizeAdminPostListQuery } from "./application/admin-post-list-query";
-export type { AdminPostListParams, AdminPostSort } from "./application/ports";
+export type { AdminPostListParams, AdminPostSort, PostDraftRecord } from "./application/ports";
 export type { PostVersionSnapshot } from "./domain/post-version";
 export type { CategoryPurpose, PostType, PublicationChange } from "./domain";
 export { displayedPostStatus, isReadablePost, isVisibleCategory } from "./domain";

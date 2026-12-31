@@ -256,13 +256,15 @@ export function createPostAuthoringUseCases(deps: {
       return { affectsPublic: changeAffectsPublicSite(status, status) };
     },
     /**
-     * 更新文章並建立新版本
+     * 更新文章並建立新版本。只用於尚未公開的文章；公開中的內容須先存成未發布的變更（ADR-0012）
      */
     updatePostWithVersion: async (id: string, payload: z.infer<typeof postSchema>, editorId?: string | null) => {
       const data = postSchema.parse(payload);
 
       const current = await deps.posts.getById(id);
       if (!current) return { ok: false as const, reason: "not-found" as const };
+      // 讀取後才公開的文章，更新時間不同，由下方的樂觀鎖擋下
+      if (isReadablePost(current, { allowDraft: false })) return { ok: false as const, reason: "public" as const };
 
       // 樂觀鎖 token：優先採用前端載入時的 updatedAt（偵測「你看到後他人已改」），
       // 未提供時退回目前資料庫值（僅保證原子性）。

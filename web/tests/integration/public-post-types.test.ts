@@ -4,6 +4,7 @@ import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { postRepositoryPrisma as posts } from "@/modules/posts/infrastructure/prisma/post.repository.prisma";
 import { discoveryPostsRepositoryPrisma as discovery } from "@/modules/discovery/infrastructure/prisma/discovery-posts.repository.prisma";
 import { discoveryAnalyticsRepositoryPrisma as analytics } from "@/modules/discovery/infrastructure/prisma/discovery-analytics.repository.prisma";
+import { editPost } from "./helpers/edit-post";
 
 const db = createTestPrismaClient();
 afterAll(() => db.$disconnect());
@@ -55,13 +56,13 @@ it("改為案例後，還原舊版本、未指定類型的更新和舊封存覆�
   const input = { slug: "example", title: "原標題", excerpt: "摘要", content: "原內容" };
   const { id } = await postsUseCases.createPost(input);
   expect((await posts.getById(id))?.type).toBe("ARTICLE");
-  const changed = await postsUseCases.updatePostWithVersion(id, { ...input, type: "CASE", title: "新標題" }, null);
+  const changed = await editPost(id, { ...input, type: "CASE", title: "新標題" });
   expect(changed.ok).toBe(true);
   const history = await postsUseCases.listPostVersions(id);
   const restored = await postsUseCases.restorePostVersion(id, history!.versions[0].id);
   expect(restored.ok).toBe(true);
   expect(await posts.getById(id)).toMatchObject({ type: "CASE", title: "原標題" });
-  expect((await postsUseCases.updatePostWithVersion(id, input, null)).ok).toBe(true);
+  expect((await editPost(id, input)).ok).toBe(true);
   expect((await posts.getById(id))?.type).toBe("CASE");
   const result = await postsUseCases.importPosts({ posts: [input], mode: "overwrite" });
   expect(result.updated).toBe(1);

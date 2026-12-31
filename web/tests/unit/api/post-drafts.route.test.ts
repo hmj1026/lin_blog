@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DELETE, PUT } from "@/app/api/posts/[id]/draft/route";
+import { DELETE, GET, PUT } from "@/app/api/posts/[id]/draft/route";
 import { POST as publish } from "@/app/api/posts/[id]/draft/publish/route";
 import { getSession } from "@/lib/auth";
 import { ApiException, PublicContentChanged } from "@/lib/errors";
@@ -23,6 +23,7 @@ const request = (method: string, body: unknown, source = origin) =>
 const save = (source?: string) => PUT(request("PUT", { content: { title: SECRET }, revision: 0 }, source), params);
 const discard = (source?: string) => DELETE(request("DELETE", { revision: 3 }, source), params);
 const send = (source?: string) => publish(request("POST", { revision: 3 }, source), params);
+const read = () => GET(new Request(`${origin}/api/posts/p1/draft`), params);
 const all = async (source?: string) => [await save(source), await discard(source), await send(source)];
 
 describe("文章未發布變更 API", () => {
@@ -32,6 +33,7 @@ describe("文章未發布變更 API", () => {
     vi.spyOn(postDraftUseCases, "save").mockResolvedValue(
       { content: { title: SECRET }, revision: 3, editorName: "小編", updatedAt, basePublicUpdatedAt: updatedAt } as never,
     );
+    vi.spyOn(postDraftUseCases, "get").mockResolvedValue({ content: { title: SECRET }, revision: 3, editorName: "小編", updatedAt } as never);
     vi.spyOn(postDraftUseCases, "discard").mockResolvedValue(undefined);
     vi.spyOn(postDraftUseCases, "publish").mockResolvedValue({
       publicRevision: 9, scope: "CASE", changedFields: ["slug", "metrics"], skippedCategories: ["舊分類"], skippedTags: [],
@@ -46,7 +48,7 @@ describe("文章未發布變更 API", () => {
     ["具 posts:write", ["posts:write"], 200],
   ])("%s", async (_role, permissions, status) => {
     signIn(...permissions);
-    for (const response of await all()) {
+    for (const response of [...await all(), await read()]) {
       expect(response.status).toBe(status);
       expect(response.headers.get("cache-control")).toBe("private, no-store");
     }
@@ -67,6 +69,13 @@ describe("文章未發布變更 API", () => {
     expect(postDraftUseCases.discard).toHaveBeenCalledWith("p1", { revision: 3 });
     expect(revalidatePublicContent).not.toHaveBeenCalled();
     expect(recordAuditEventSafely).not.toHaveBeenCalled();
+  });
+
+  it("讀取只回傳修訂號與最後編輯者，供取代他人版本使用；沒有變更時為 null", async () => {
+    signIn("posts:write");
+    expect(await (await read()).json()).toEqual({ success: true, data: { revision: 3, editorName: "小編", updatedAt: updatedAt.toISOString() } });
+    vi.mocked(postDraftUseCases.get).mockResolvedValue(null);
+    expect(await (await read()).json()).toEqual({ success: true, data: null });
   });
 
   it("發布後清除公開快取，活動紀錄只有欄位名稱，並回報略過的項目", async () => {

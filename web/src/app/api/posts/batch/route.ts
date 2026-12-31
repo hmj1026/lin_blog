@@ -2,7 +2,7 @@ import { guardedRoute } from "@/lib/server/guarded-route";
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
@@ -42,9 +42,15 @@ export async function POST(request: NextRequest) {
         result = await postsUseCases.batchPostAction({ action, postIds });
         break;
 
-      case "draft":
-        result = await postsUseCases.batchPostAction({ action, postIds });
+      case "draft": {
+        // 下架後看不到未發布的變更，須先處理
+        const pending = new Set(await postDraftUseCases.listPending(postIds));
+        result = await postsUseCases.batchPostAction({ action, postIds: postIds.filter((id) => !pending.has(id)) });
+        result.results.push(...[...pending].map((id) => (
+          { id, ok: false, error: "blocked" as const, reason: "有未發布的變更，請先到編輯頁發布或捨棄，再設為草稿" }
+        )));
         break;
+      }
 
       case "delete":
         result = await postsUseCases.batchPostAction({ action, postIds });

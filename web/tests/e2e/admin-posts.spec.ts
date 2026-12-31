@@ -171,9 +171,9 @@ test("拒絕路徑代稱，修正舊文章後可直接開啟 sitemap 與 RSS 連
       await gotoSettled(page, `/admin/posts/${post.id}`);
       await expect(page.getByText(/網址代稱.*斜線/)).toBeVisible();
       await page.locator("#post-slug").fill(slug);
-      const saved = page.waitForResponse((res) => res.url().endsWith(`/api/posts/${post.id}`) && res.request().method() === "PUT");
-      await page.getByRole("button", { name: "儲存", exact: true }).click();
-      expect((await saved).status()).toBe(200);
+      await expect(page.getByText("變更已儲存")).toBeVisible();
+      await page.getByRole("button", { name: "發布", exact: true }).click();
+      await expect(page.getByText("已發布", { exact: true })).toBeVisible();
 
       for (const path of ["/sitemap.xml", "/feed.xml"]) {
         const xml = await (await page.request.get(path)).text();
@@ -189,5 +189,41 @@ test("拒絕路徑代稱，修正舊文章後可直接開啟 sitemap 與 RSS 連
     }
   } finally {
     await db.$disconnect();
+  }
+});
+
+test("公開中的文章：變更自動儲存後只有預覽看得到，發布後訪客才看到", async ({ page, browser }) => {
+  const key = `live-draft-${Date.now()}`;
+  const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+    slug: key, title: `原標題 ${key}`, excerpt: "摘要", content: "<p>內文</p>", status: "PUBLISHED", allowRawHtml: false, categoryIds: [], tagIds: [],
+  } });
+  expect(created.ok()).toBeTruthy();
+  const { id } = (await created.json()).data;
+  const visitor = await browser.newContext({ storageState: undefined });
+  const read = async () => (await visitor.request.get(`/blog/${key}`)).text();
+  try {
+    const writes: string[] = [];
+    page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/posts")) writes.push(request.url()); });
+    await gotoSettled(page, `/admin/posts/${id}`);
+    await expect(page.locator(".tiptap.ProseMirror").first()).toBeVisible();
+    await expect(page.getByText("沒有未發布的變更")).toBeVisible();
+    await page.locator("#post-title").fill(`新標題 ${key}`);
+    await expect(page.getByText("變更已儲存")).toBeVisible();
+    // 開啟頁面本身不產生變更，只有輸入後的這一次
+    expect(writes.map((url) => new URL(url).pathname)).toEqual([`/api/posts/${id}/draft`]);
+    expect(await read()).not.toContain(`新標題 ${key}`);
+
+    const preview = await page.context().newPage();
+    await gotoSettled(preview, `/api/preview?slug=${key}`);
+    await expect(preview.getByRole("heading", { level: 1 })).toContainText(`新標題 ${key}`);
+    await preview.close();
+    expect(await read()).not.toContain(`新標題 ${key}`);
+
+    await page.getByRole("button", { name: "發布", exact: true }).click();
+    await expect(page.getByText("已發布", { exact: true })).toBeVisible();
+    expect(await read()).toContain(`新標題 ${key}`);
+  } finally {
+    await visitor.close();
+    await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
   }
 });

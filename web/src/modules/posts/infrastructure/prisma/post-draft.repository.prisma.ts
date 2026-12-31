@@ -6,7 +6,7 @@ import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
 import type { PostDraftRecord, PostDraftRepository } from "../../application/ports";
 import { countUnreadableMetrics, parseStoredMetrics } from "../../domain/case-study";
-import { readAdminPost, slugConflict, writePostWithVersion } from "./post.repository.prisma";
+import { mapPostRecord, postListItemSelect, readAdminPost, slugConflict, writePostWithVersion } from "./post.repository.prisma";
 import { followMerges, lockPosts } from "./taxonomy-merge";
 
 type Tx = Prisma.TransactionClient;
@@ -40,6 +40,29 @@ async function rawMetrics(tx: Tx, postId: string) {
 
 export const postDraftRepositoryPrisma: PostDraftRepository = {
   get: (postId) => read(prisma, { postId, post: publicPostWhere(new Date(), "ALL") }),
+
+  async getPreview(slug) {
+    const post = await prisma.post.findFirst({ where: { slug, deletedAt: null }, select: { ...postListItemSelect, content: true } });
+    if (!post) return null;
+    const draft = await postDraftRepositoryPrisma.get(post.id);
+    if (!draft) return mapPostRecord(post);
+    const { categoryIds, tagIds, metrics, ...content } = draft.content;
+    const [categories, tags, industry] = await Promise.all([
+      prisma.category.findMany({ where: { id: { in: categoryIds }, deletedAt: null }, select: postListItemSelect.categories.select }),
+      prisma.tag.findMany({ where: { id: { in: tagIds }, deletedAt: null }, select: postListItemSelect.tags.select }),
+      // 含已刪除：案例可沿用已刪除的產業，與公開內容相同
+      content.industryId ? prisma.industry.findUnique({ where: { id: content.industryId }, select: postListItemSelect.industry.select }) : null,
+    ]);
+    // 網址維持公開代稱：變更中的代稱發布前打不開
+    return mapPostRecord({ ...post, ...content, type: content.type, slug: post.slug, metrics: metrics ?? post.metrics, categories, tags, industry });
+  },
+
+  async listPending(postIds) {
+    const rows = await prisma.postDraft.findMany({
+      where: { postId: { in: postIds }, post: publicPostWhere(new Date(), "ALL") }, select: { postId: true },
+    });
+    return rows.map(({ postId }) => postId);
+  },
 
   async locked(postId, work) {
     let publishedSlug: string | undefined;

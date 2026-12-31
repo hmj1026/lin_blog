@@ -172,7 +172,7 @@ async function replaceTaxonomy(
   });
 }
 
-const postListItemSelect = {
+export const postListItemSelect = {
   id: true,
   slug: true,
   title: true,
@@ -210,7 +210,7 @@ const postListItemSelect = {
 } as const;
 
 /** 公開紀錄：原始案例欄位一律移除，只留過濾後的 `caseInfo`。 */
-function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(post: T) {
+export function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(post: T) {
   const { industry, metrics, brandName, brandPublic, ...rest } = post;
   const type = mapPostTypeFromPrisma(post.type);
   // 只供後台的欄位
@@ -511,6 +511,9 @@ export const postRepositoryPrisma: PostRepository = {
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
       await assertIndustry(tx, data, null);
+      // 新增頁可能在合併前開啟，仍送出來源
+      const categories = (await followMerges(tx, "category", data.categoryIds ?? [])).targets;
+      const tags = (await followMerges(tx, "tag", data.tagIds ?? [])).targets;
       const created = await tx.post.create({
         data: {
           ...caseColumns(data),
@@ -531,8 +534,8 @@ export const postRepositoryPrisma: PostRepository = {
           seoDescription: data.seoDescription ?? null,
           ogImage: data.ogImage ?? null,
           authorId: data.authorId ?? undefined,
-          categories: { connect: data.categoryIds?.map((id) => ({ id })) ?? [] },
-          tags: { connect: data.tagIds?.map((id) => ({ id })) ?? [] },
+          categories: { connect: categories.map((id) => ({ id })) },
+          tags: { connect: tags.map((id) => ({ id })) },
         },
         select: { id: true },
       });

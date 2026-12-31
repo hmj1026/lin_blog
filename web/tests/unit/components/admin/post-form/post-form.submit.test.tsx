@@ -162,8 +162,8 @@ describe("AdminPostForm", () => {
     }));
   });
 
-  // 目前行為：已發布文章直接 PUT 公開內容。之後改送未發布變更的端點。
-  it("已發布文章儲存以 PUT 送出載入時的版本時間，成功後回列表", async () => {
+  // 公開中的文章改存成未發布的變更，見 post-form.live-draft.test.tsx
+  it("時間未到的已發布文章儲存以 PUT 送出載入時的版本時間，成功後回列表", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ success: true }),
@@ -174,7 +174,7 @@ describe("AdminPostForm", () => {
       <AdminPostForm
         mode="edit"
         postId="123"
-        initial={{ ...mockInitial, title: "標題", slug: "old", content: "<p>內文</p>", excerpt: "摘要", status: "PUBLISHED", updatedAt }}
+        initial={{ ...mockInitial, title: "標題", slug: "old", content: "<p>內文</p>", excerpt: "摘要", status: "PUBLISHED", publishedAt: "2099-01-01T00:00", updatedAt }}
         categories={mockCategories}
         tags={mockTags}
       />

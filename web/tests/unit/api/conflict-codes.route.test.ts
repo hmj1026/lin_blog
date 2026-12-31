@@ -28,6 +28,12 @@ describe("PUT /api/posts/[id] 的 409 代碼", () => {
     expect(await save()).toMatchObject({ status: 409, body: { code: "VERSION_CONFLICT" } });
   });
 
+  it("文章目前公開中，訊息說明要重新載入", async () => {
+    vi.mocked(postsUseCases.updatePostWithVersion).mockResolvedValue({ ok: false, reason: "public" });
+
+    expect(await save()).toMatchObject({ status: 409, body: { code: "VERSION_CONFLICT", message: expect.stringMatching(/公開中.*重新載入/) } });
+  });
+
   it("引用的圖片已刪除", async () => {
     vi.mocked(postsUseCases.updatePostWithVersion).mockRejectedValue(new DeletedMediaReferenceError(["u1"]));
 

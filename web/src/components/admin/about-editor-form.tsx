@@ -50,7 +50,7 @@ export function AboutEditorForm({ initial, draft, publicRevision, canPublish }: 
   const [showRawHtmlToc, setShowRawHtmlToc] = useState(start.aboutShowRawHtmlToc);
   const editor = useAuthoringContent(start.aboutContent ?? "", start.aboutAllowRawHtml);
   const state = useDraft({
-    page: "about",
+    url: "/api/page-drafts/about",
     content: {
       aboutTitle: title.trim() || null,
       aboutContent: editor.content,

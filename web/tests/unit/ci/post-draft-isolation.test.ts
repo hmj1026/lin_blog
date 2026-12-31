@@ -3,16 +3,21 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { SRC } from "./api-routes";
 
-/** 可以接觸未發布變更資料表的檔案；公開讀取的檔案不可加入。 */
+/** 可以讀寫未發布變更的檔案。公開讀取的檔案不可加入；兩個內頁只在確認可預覽後讀取。 */
 const ALLOWED = [
+  "app/(frontend)/blog/[slug]/page.tsx",
+  "app/(frontend)/cases/[slug]/page.tsx",
   "app/api/posts/[id]/draft/publish/route.ts",
   "app/api/posts/[id]/draft/route.ts",
+  "app/api/posts/batch/route.ts",
+  "components/admin/post-editor-page.tsx",
+  "lib/server-queries.ts",
   "modules/media/infrastructure/prisma/media-reference.repository.prisma.ts",
   "modules/posts/index.ts",
   "modules/posts/infrastructure/prisma/post-draft.repository.prisma.ts",
 ];
 /** Prisma 的模型與關聯名稱、raw SQL 的資料表名稱，以及讀寫草稿的 use case、repository 與查詢；驗證規則不讀資料，不算。 */
-const TOUCHES_DRAFT = /\b(?:postDraft(?:UseCases|Repository\w*|Quer\w*)?|pendingDraft)\b|"PostDraft"/;
+const TOUCHES_DRAFT = /\b(?:postDraft(?:UseCases|Repository\w*|Quer\w*)?|pendingDraft|getPreviewPost)\b|"PostDraft"/;
 
 describe("未發布的變更不進入公開讀取", () => {
   it("只有列出的檔案讀寫未發布的變更", () => {
@@ -31,6 +36,12 @@ describe("未發布的變更不進入公開讀取", () => {
     'import { postDraftRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/post-draft.repository.prisma";',
     "const draft = await postDraftQueries.get(post.id);",
   ])("擋下 %s", (code) => expect(TOUCHES_DRAFT.test(code)).toBe(true));
+
+  it.each(["blog", "cases"])("%s 內頁只在確認可預覽後讀取未發布的變更", (section) => {
+    const page = readFileSync(path.join(SRC, `app/(frontend)/${section}/[slug]/page.tsx`), "utf8");
+    expect(page.match(/getPreviewPost/g)).toHaveLength(1);
+    expect(page).toMatch(/allowDraft\s*\?\s*await postsQueries\.getPreviewPost\(/);
+  });
 
   it("驗證規則不算讀取", () => expect(TOUCHES_DRAFT.test("postDraftContentSchema.parse(input)")).toBe(false));
 });

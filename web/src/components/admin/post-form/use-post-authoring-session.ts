@@ -10,11 +10,12 @@ import { slugError } from "@/lib/validations/slug.schema";
 import type { PostType, PostVersionSnapshot } from "@/modules/posts";
 import { newSlugError, normalizeSlug, slugFromTitle, findBrandNameMentions, keepPrivate, publishProblems, type PublishField } from "@/modules/posts/client";
 import { useAuthoringContent } from "../use-authoring-content";
-import { useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
+import { brandMentionWarning, useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
+import { useDraft } from "../use-draft";
 import { useStripSaveConfirmation } from "../use-strip-save-confirmation";
 import { useUnsavedChanges } from "../use-unsaved-changes";
 import type { FieldError, PostField } from "./field-error";
-import type { PostFormData, PostStatus } from "./types";
+import type { LivePost, PostFormData, PostStatus } from "./types";
 import { parseJson } from "./utils";
 
 const AUTOSAVE_DELAY_MS = 1000;
@@ -24,6 +25,7 @@ type SessionOptions = {
   mode: "create" | "edit";
   postId?: string;
   initial: PostFormData;
+  live?: LivePost;
 };
 
 /** 只收錄可編輯的欄位。內文與模式由編輯器一起管理，版本時間則跟著儲存結果更新。 */
@@ -67,6 +69,13 @@ function validateBeforeSubmit({ title, excerpt, content, publishedAt }: Values, 
   return null;
 }
 
+/** 無法解析的時間（例如年份輸入到一半超過四位數）照原樣送出，由伺服器回報錯誤。 */
+function publishedAtPayload(value: string): string | null {
+  if (!value) return null;
+  const date = parseTaipeiDateTimeInput(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+
 function savePayload(values: Values, updatedAt: string | null) {
   const { unreadableMetrics, metrics, ...fields } = values;
   return {
@@ -77,7 +86,7 @@ function savePayload(values: Values, updatedAt: string | null) {
     coverImage: fields.coverImage.trim() || null,
     coverImageAlt: fields.coverImageAlt.trim() || null,
     readingTime: fields.readingTime.trim() || null,
-    publishedAt: fields.publishedAt ? parseTaipeiDateTimeInput(fields.publishedAt).toISOString() : null,
+    publishedAt: publishedAtPayload(fields.publishedAt),
     seoTitle: fields.seoTitle.trim() || null,
     seoDescription: fields.seoDescription.trim() || null,
     ogImage: fields.ogImage.trim() || null,
@@ -89,19 +98,33 @@ function savePayload(values: Values, updatedAt: string | null) {
   };
 }
 
+/** 未發布的變更不含狀態、精選與樂觀鎖；`undefined` 送出時會略去。 */
+function draftContent(values: Values) {
+  return { ...savePayload(values, null), status: undefined, featured: undefined, updatedAt: undefined };
+}
+
+const NO_CONTENT = {};
+const DRAFT_NOUN = "變更";
+const STRIPPED_WARNING = "偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。";
+
 function toggle(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
 }
 
-/** 管理一次文章或案例編輯，手動儲存成功後由畫面決定導頁或預覽。 */
-export function usePostAuthoringSession({ mode, postId, initial }: SessionOptions) {
+/**
+ * 管理一次文章或案例編輯，手動儲存成功後由畫面決定導頁或預覽。
+ * 公開中的文章（`live`）改存成未發布的變更，由 `useDraft` 負責儲存、衝突與發布；其他文章直接儲存。
+ */
+export function usePostAuthoringSession({ mode, postId, initial, live }: SessionOptions) {
   const [fields, setFields] = useState(() => initialFields(initial));
   const editor = useAuthoringContent(initial.content, initial.allowRawHtml);
   const { content, allowRawHtml } = editor;
   const values = { ...fields, content, allowRawHtml };
   const { title, slug, excerpt, type, status, brandName, brandPublic } = fields;
   const [pendingType, setPendingType] = useState<PostType | null>(null);
-  const [publicUrl, setPublicUrl] = useState(initial.status === "PUBLISHED" ? { slug: initial.slug, type: initial.type } : null);
+  const [publicUrl, setPublicUrl] = useState(
+    live ? { slug: live.slug, type: live.type } : initial.status === "PUBLISHED" ? { slug: initial.slug, type: initial.type } : null,
+  );
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [validationSummary, setValidationSummary] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -115,11 +138,26 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
   // 只更新已儲存的快照。回應抵達時，自然會與包含請求期間新編輯的最新內容比較。
   const snapshot = JSON.stringify(values);
   const [saved, setSaved] = useState(() => ({ snapshot, status }));
-  const dirty = snapshot !== saved.snapshot;
-  const unsaved = useUnsavedChanges(dirty);
+  const draft = useDraft({
+    url: `/api/posts/${postId}/draft`,
+    noun: DRAFT_NOUN,
+    content: live ? draftContent(values) : NO_CONTENT,
+    draft: live?.draft ?? null,
+    publicRevision: live?.publicRevision ?? 0,
+    paused: showRichHtmlWarning ? STRIPPED_WARNING : null,
+    onPublicChanged(published) {
+      if (!published) return;
+      setPublicUrl({ slug: normalizeSlug(slug), type });
+      setSavedSlug(slug);
+      persistedCaseRef.current = { metrics: fields.metrics, brandName: brandName.trim() || null, brandPublic };
+    },
+  });
+  const dirty = live ? draft.dirty : snapshot !== saved.snapshot;
+  const directUnsaved = useUnsavedChanges(!live && dirty);
+  const unsaved = live ? draft.unsaved : directUnsaved;
   // 等待發布確認時背景儲存可能已完成，送出前才讀取最新版本時間。
   const expectedUpdatedAtRef = useRef(initial.updatedAt ?? null);
-  const persistedCaseRef = useRef({
+  const persistedCaseRef = useRef(live?.disclosure ?? {
     metrics: fields.metrics, brandName: initial.brandName ?? null, brandPublic,
   });
   const [autoSave, setAutoSave] = useState<{ candidate: string | null; failures: number }>({ candidate: null, failures: 0 });
@@ -134,7 +172,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     setFieldError((current) => (current?.field === field ? null : current));
   }
 
-  const [savedSlug, setSavedSlug] = useState(mode === "edit" ? initial.slug : null);
+  const [savedSlug, setSavedSlug] = useState(live?.slug ?? (mode === "edit" ? initial.slug : null));
   const validateSlug = (value: string) => savedSlug !== null && normalizeSlug(value) === normalizeSlug(savedSlug)
     ? slugError(value) : newSlugError(value);
   const slugValidationError = validateSlug(slug);
@@ -281,7 +319,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
       // 背景儲存不能彈出確認框，也不能默默剝除格式。
       if (kind === "auto") {
         setAutoSave({ ...autoSave, candidate: snapshot });
-        showError("偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。");
+        showError(STRIPPED_WARNING);
         return false;
       }
       if (!(await stripConfirmation.ask())) return false;
@@ -357,7 +395,7 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
   }
 
   const runAutoSave = useEffectEvent(() => performSave("auto"));
-  const waiting = mode === "edit" && !!postId && dirty && !saving && !conflict && saved.status === "DRAFT"
+  const waiting = !live && mode === "edit" && !!postId && dirty && !saving && !conflict && saved.status === "DRAFT"
     && snapshot !== autoSave.candidate && !validateBeforeSubmit(values, slugValidationError);
   // 即使請求在同一次更新內結束，失敗次數變動也會重新排程。
   useEffect(() => {
@@ -365,6 +403,14 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
     const timer = window.setTimeout(() => void runAutoSave(), AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [waiting, snapshot, autoSave.failures]);
+
+  /** 會剝除格式時先確認；沒有修改就不建立變更。 */
+  async function saveDraft(): Promise<boolean> {
+    if (!draft.dirty) return true;
+    if (showRichHtmlWarning && !(await stripConfirmation.ask())) return false;
+    return (await draft.save()) === true;
+  }
+  const brandPlaces = live && type === "CASE" && !brandPublic ? findBrandNameMentions(brandName, values) : [];
 
   const history = useVersionHistory({
     postId, type, showError, clearError: () => setErrorMessage(null),
@@ -374,8 +420,22 @@ export function usePostAuthoringSession({ mode, postId, initial }: SessionOption
   });
 
   return {
-    dirty, saving, message, errorMessage, validationSummary, conflict, unsaved, publicUrl,
-    save: () => performSave("manual"),
+    dirty, saving: live ? draft.busy !== null : saving, message, errorMessage, validationSummary, conflict, unsaved, publicUrl,
+    save: () => (live ? saveDraft() : performSave("manual")),
+    /** 公開中文章的工具列；其他文章為 null。 */
+    draftToolbar: live ? {
+      noun: DRAFT_NOUN,
+      draft: {
+        ...draft,
+        save: saveDraft,
+        async replaceWithMine() {
+          if (!showRichHtmlWarning || await stripConfirmation.ask()) await draft.replaceWithMine();
+        },
+      },
+      validate: () => !validatePublication(),
+      publishWarning: brandPlaces.length ? brandMentionWarning.description(brandPlaces) : undefined,
+      publishWarningTitle: brandMentionWarning.title,
+    } : null,
     stripDialog: stripConfirmation.dialog,
     brandDialog: brandWarning.dialog,
     history,

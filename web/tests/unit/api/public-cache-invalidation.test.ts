@@ -48,6 +48,7 @@ vi.mock("@/modules/site-settings", () => ({
   },
 }));
 vi.mock("@/modules/posts", () => ({
+  postDraftUseCases: { listPending: async () => [] },
   postsUseCases: {
     createPost: vi.fn(),
     setPostFeatured: vi.fn(),

@@ -68,7 +68,6 @@ describe("posts use cases", () => {
   it.each([
     ["DRAFT", "DRAFT", false],
     ["DRAFT", "PUBLISHED", true],
-    ["PUBLISHED", "DRAFT", true],
   ] as const)("updatePostWithVersion() 由 %s 改為 %s 時回報 affectsPublic=%s", async (before, after, expected) => {
     posts.getById.mockResolvedValue({
       id: "1", slug: "s", title: "old", excerpt: "e", content: "<p>old</p>",
@@ -83,6 +82,15 @@ describe("posts use cases", () => {
     );
 
     expect(result).toMatchObject({ ok: true, affectsPublic: expected });
+  });
+
+  it("updatePostWithVersion() 拒絕公開中的文章，不寫入", async () => {
+    posts.getById.mockResolvedValue({ id: "1", status: "PUBLISHED", publishedAt: null, updatedAt: new Date() });
+    posts.updateWithVersion.mockClear();
+
+    expect(await useCases.updatePostWithVersion("1", { slug: "s", title: "new", excerpt: "e", content: "c", status: "DRAFT" }, null))
+      .toEqual({ ok: false, reason: "public" });
+    expect(posts.updateWithVersion).not.toHaveBeenCalled();
   });
 
   it("updatePostWithVersion() passes the loaded expectedUpdatedAt as the optimistic-lock token", async () => {

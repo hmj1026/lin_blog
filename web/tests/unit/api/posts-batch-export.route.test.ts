@@ -23,6 +23,7 @@ vi.mock("@/modules/posts", () => ({
   postsUseCases: {
     batchPostAction: vi.fn(),
   },
+  postDraftUseCases: { listPending: async () => [] },
 }));
 
 describe("Posts Batch/Export API", () => {

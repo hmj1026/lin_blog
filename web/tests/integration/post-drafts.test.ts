@@ -24,6 +24,10 @@ async function save(id: string, content: object = {}, revision = 0, publicRevisi
   return postDraftUseCases.save(id, { content: { ...changed, ...content }, revision, publicRevision: publicRevision ?? loaded }, "actor");
 }
 const publish = (id: string, revision: number, confirm?: number) => postDraftUseCases.publish(id, { revision, confirm }, null);
+/** 匯入覆寫仍直接更新公開內容。 */
+const overwriteByImport = (title: string) => postsUseCases.importPosts({
+  posts: [{ ...original, title, status: "PUBLISHED", publishedAt: past.toISOString() }], mode: "overwrite",
+});
 const stored = (id: string) =>
   db.post.findUniqueOrThrow({ where: { id }, include: { categories: { orderBy: { slug: "asc" } }, tags: { orderBy: { slug: "asc" } } } });
 const versions = (id: string) => db.postVersion.findMany({ where: { postId: id } });
@@ -215,7 +219,7 @@ describe("發布", () => {
     const id = await publishPost();
     const { revision } = await save(id);
     const update = async (title: string) => {
-      await postsUseCases.updatePostWithVersion(id, { ...original, title, status: "PUBLISHED", publishedAt: past });
+      await overwriteByImport(title);
       return (await stored(id)).updatedAt.getTime();
     };
     const seen = await update("別人先改");
@@ -317,15 +321,14 @@ describe("發布", () => {
     expect(await versions(id)).toHaveLength(1);
   });
 
-  it("直接更新與發布同時進行時，後者看到已更新的公開內容而要求確認或回報衝突", async () => {
+  it("匯入覆寫與發布同時進行時，後者看到已更新的公開內容而要求確認或回報衝突", async () => {
     const id = await publishPost();
     const { revision } = await save(id);
-    const { updatedAt } = await stored(id);
     const results = await overlap<unknown>([id],
       () => publish(id, revision),
       async () => {
-        const result = await postsUseCases.updatePostWithVersion(id, { ...original, title: "直接更新", status: "PUBLISHED", publishedAt: past, expectedUpdatedAt: updatedAt });
-        if (!result.ok) throw { status: result.reason };
+        const { errors } = await overwriteByImport("匯入覆寫");
+        if (errors.length) throw { status: "conflict" };
       });
     const rejected = results.filter((result) => result.status === "rejected").map(({ reason }) => reason.status);
     expect(rejected).toHaveLength(1);
@@ -358,6 +361,76 @@ describe("代稱競爭", () => {
     expect(results.find(({ status }) => status === "rejected")).toMatchObject({ reason: { status: 409 } });
     expect(await db.post.count({ where: { slug: "wanted" } })).toBe(1);
     expect(await db.postDraft.count()).toBe(1);
+  });
+});
+
+describe("直接更新公開中的文章", () => {
+  const direct = (id: string, extra: object = {}) =>
+    postsUseCases.updatePostWithVersion(id, { ...original, title: "直接更新", status: "PUBLISHED", publishedAt: past, ...extra });
+
+  it.each([["更新內容", {}], ["改回草稿", { status: "DRAFT" }]])("%s一律拒絕，公開內容與未發布的變更都不變", async (_name, extra) => {
+    const id = await publishPost();
+    const { revision } = await save(id);
+    const before = await stored(id);
+    expect(await direct(id, extra)).toEqual({ ok: false, reason: "public" });
+    expect(await stored(id)).toEqual(before);
+    expect(await postDraftUseCases.get(id)).toMatchObject({ revision });
+  });
+
+  it("排程時間到之後，先前開啟的編輯頁不能再直接儲存", async () => {
+    const id = await publishPost({ publishedAt: new Date(Date.now() + 86_400_000) });
+    const { updatedAt } = await stored(id);
+    expect(await direct(id, { publishedAt: new Date(Date.now() + 86_400_000), expectedUpdatedAt: updatedAt })).toMatchObject({ ok: true });
+    await db.post.update({ where: { id }, data: { publishedAt: past } });
+    expect(await direct(id)).toEqual({ ok: false, reason: "public" });
+  });
+
+  it("精選切換、批次設為草稿與匯入覆寫不受影響", async () => {
+    const id = await publishPost();
+    expect(await postsUseCases.setPostFeatured(id, true)).toEqual({ affectsPublic: true });
+    expect(await overwriteByImport("匯入")).toMatchObject({ updated: 1, errors: [] });
+    expect(await postsUseCases.batchPostAction({ action: "draft", postIds: [id] })).toMatchObject({ count: 1 });
+    expect(await direct(id, { status: "DRAFT" })).toMatchObject({ ok: true });
+  });
+});
+
+describe("預覽", () => {
+  const preview = (slug = "post") => postDraftUseCases.preview(slug);
+
+  it("以變更的內容、分類、標籤與案例資料組成，網址維持公開代稱，不公開的資料仍不顯示", async () => {
+    const industry = await db.industry.create({ data: { slug: "medical", name: "醫療" } });
+    const [live, removed, tagId] = [await category("live"), await category("removed"), await tag("a")];
+    const id = await publishPost();
+    await save(id, {
+      slug: "renamed", type: "CASE", industryId: industry.id, brandName: "秘密品牌", brandPublic: false,
+      metrics: [metric, { ...metric, name: "內部數字", public: false }], categoryIds: [live, removed], tagIds: [tagId],
+    });
+    await postsUseCases.removeCategory(removed);
+
+    const post = (await preview())!;
+    expect(post).toMatchObject({
+      id, slug: "post", type: "CASE", title: "新標題", content: "<p>新內文</p>", status: "PUBLISHED",
+      categories: [{ slug: "live" }], tags: [{ slug: "a" }], caseInfo: { industry: { name: "醫療" }, metrics: [{ name: "觸及" }] },
+    });
+    expect(JSON.stringify(post)).not.toMatch(/秘密品牌|內部數字/);
+    expect(await stored(id)).toMatchObject(original);
+  });
+
+  it("沒有變更的公開文章與草稿文章顯示原本內容；不存在或已刪除為 null", async () => {
+    await publishPost();
+    expect(await preview()).toMatchObject(original);
+    const draft = await publishPost({ slug: "draft", status: "DRAFT" });
+    expect(await preview("draft")).toMatchObject({ slug: "draft", title: "公開標題" });
+    await postsUseCases.removePost(draft);
+    expect(await preview("draft")).toBeNull();
+    expect(await preview("missing")).toBeNull();
+  });
+
+  it("文章已下架時，殘留的變更不進入預覽", async () => {
+    const id = await publishPost();
+    await save(id);
+    await db.post.update({ where: { id }, data: { status: "DRAFT" } });
+    expect(await preview()).toMatchObject(original);
   });
 });
 
@@ -461,6 +534,12 @@ describe.each([
     const stale = await save(id, { [field]: [source] }, revision, loaded);
     expect(stale.content[field]).toEqual([target]);
     expect(await publish(id, stale.revision)).toMatchObject({ [skipped]: [] });
+    expect(await slugsOf(id)).toEqual(["target"]);
+  });
+
+  it("合併前開啟的新增頁送出來源時，文章直接屬於目標", async () => {
+    await merge(source, target);
+    const id = await publishPost({ [field]: [source, target] });
     expect(await slugsOf(id)).toEqual(["target"]);
   });
 

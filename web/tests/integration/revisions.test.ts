@@ -7,6 +7,7 @@ import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
+import { editPost } from "./helpers/edit-post";
 
 const prisma = createTestPrismaClient();
 const by = { actorId: "actor" };
@@ -324,6 +325,7 @@ describe("文章版本（資料庫）", () => {
 
   it("還原涵蓋新增欄位、略過已刪除的分類，且不改變網址與發布狀態", async () => {
     const { id, base, removed } = await createVersionedPost();
+    await postsUseCases.batchPostAction({ action: "draft", postIds: [id] });
     await postsUseCases.updatePostWithVersion(id, { ...base, slug: "new-slug", title: "新標題", status: "DRAFT", categoryIds: [], tagIds: [] });
     await postsUseCases.removeCategory(removed.id);
     expect((await latest(id)).snapshot).toMatchObject({ slug: "post", featured: true, seoTitle: "舊 SEO" });
@@ -347,7 +349,7 @@ describe("文章版本（資料庫）", () => {
       ...old, title: "新標題", excerpt: "新摘要", content: "<p>新內容</p>",
       seoDescription: "新描述", ogImage: "/images/new-og.png", allowRawHtml: false, showRawHtmlToc: false,
     };
-    await postsUseCases.updatePostWithVersion(id, next);
+    await editPost(id, next);
 
     expect(await postsUseCases.restorePostVersion(id, (await latest(id)).id)).toMatchObject({ ok: true });
 
@@ -362,7 +364,7 @@ describe("文章版本（資料庫）", () => {
   // 目前行為：還原直接改公開內容。之後改為寫入未發布的變更，公開讀取維持原內容。
   it("公開文章還原版本後公開讀取立刻改變", async () => {
     const { id, base } = await createVersionedPost();
-    await postsUseCases.updatePostWithVersion(id, { ...base, title: "新標題", content: "<p>新內容</p>" });
+    await editPost(id, { ...base, title: "新標題", content: "<p>新內容</p>" });
     const read = () => postsUseCases.getReadablePostBySlug({ slug: "post", allowDraft: false });
     const before = (await read())!;
     expect(before).toMatchObject({ title: "新標題" });
