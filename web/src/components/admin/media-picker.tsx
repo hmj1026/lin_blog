@@ -28,6 +28,16 @@ type Props = {
 export function MediaPicker({ purpose, label = imagePurposes[purpose].name, onSelect, disabled }: Props) {
   const canUpload = useCanUpload();
   const [open, setOpen] = useState(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (open || !returnFocusRef.current) return;
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
+    // 上傳完成時選擇器與裁切視窗一起卸載，選擇器還原焦點時裁切視窗仍擋住頁面；等兩者都關閉後再返回
+    if (document.activeElement === document.body) target.focus();
+  }, [open]);
+
   if (!canUpload) return null;
 
   return (
@@ -37,6 +47,7 @@ export function MediaPicker({ purpose, label = imagePurposes[purpose].name, onSe
         onClick={(event) => {
           // Safari 點擊按鈕不會取得焦點，關閉後才有地方可以返回
           event.currentTarget.focus();
+          returnFocusRef.current = event.currentTarget;
           setOpen(true);
         }}>
         從媒體庫選擇
