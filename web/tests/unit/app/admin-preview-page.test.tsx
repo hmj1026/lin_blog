@@ -18,7 +18,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/server-queries", () => ({
   pageDraftQueries: { get: vi.fn() },
   siteAppearanceQueries: { getLayout: vi.fn(), getHomepage: vi.fn() },
-  sitePagesQueries: { getCollaboration: vi.fn(async () => ({ title: " ", content: "<p>公開邀約</p>", allowRawHtml: false, showRawHtmlToc: false })) },
+  sitePagesQueries: {
+    getCollaboration: vi.fn(async () => ({ title: " ", content: "<p>公開邀約</p>", allowRawHtml: false, showRawHtmlToc: false })),
+    getServices: vi.fn(async () => ({ title: "公開服務" })),
+  },
   siteSettingsQueries: { getDefault: vi.fn(async () => ({ aboutTitle: "公開標題", aboutContent: "<p>公開內容</p>" })) },
 }));
 vi.mock("@/components/raw-html-post-frame", () => ({
@@ -36,8 +39,15 @@ vi.mock("@/components/layouts", () => {
       <p>{name} 首頁 {homepage?.sections[0].title} 連結 {homepage?.sections[0].links.length}</p>
     ),
   });
-  return { LAYOUT_COMPONENTS: { CLASSIC: layout("經典"), EDITORIAL: layout("編輯風") } };
+  const templates = {
+    contentPage: ({ kind, content }: { kind: string; content: { html: string } }) => <p>自訂內頁 {kind} {content.html}</p>,
+    services: ({ page }: { page: { title: string } }) => <p>自訂服務頁 {page.title}</p>,
+  };
+  return { LAYOUT_COMPONENTS: { CLASSIC: layout("經典"), EDITORIAL: { ...layout("編輯風"), templates } } };
 });
+vi.mock("@/lib/server/storefront", () => ({
+  getServicesPageView: vi.fn(async (page: { title: string }) => ({ page, featuredCase: null, contactOpen: false })),
+}));
 
 const SECRET = "草稿機密標題";
 const draftHomepage = (): Homepage => {
@@ -167,6 +177,18 @@ describe("草稿預覽頁", () => {
     await show("collaboration");
     expect(screen.getByRole("heading", { level: 1, name: "合作邀約" })).toBeInTheDocument();
     expect(screen.getByText("公開邀約")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["about", { aboutTitle: "草稿", aboutContent: "<p>草稿段落</p><script>x()</script>" }, "自訂內頁 about <p>草稿段落</p>"],
+    ["collaboration", { title: "草稿邀約", content: "<p>草稿段落</p><script>x()</script>" }, "自訂內頁 collaboration <p>草稿段落</p>"],
+    ["services", { title: "草稿服務" }, "自訂服務頁 草稿服務"],
+  ])("版型有提供範本時，%s 預覽使用它，內文已消毒", async (page, content, expected) => {
+    vi.mocked(siteAppearanceQueries.getLayout).mockResolvedValue("EDITORIAL");
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record(content));
+    await show(page);
+    expect(screen.getByRole("main")).toHaveTextContent(expected, { normalizeWhitespace: false });
+    expect(screen.getByRole("main")).not.toHaveTextContent("x()");
   });
 
   it("不支援的頁面回 404", async () => {

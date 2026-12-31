@@ -1,11 +1,11 @@
 import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
-import type { FrontendPost } from "@/lib/frontend/post";
+import type { TemplatePost } from "@/lib/frontend/template-post";
 import { casePath } from "@/lib/utils/url";
 import { ANONYMOUS_CASE_LABEL, type PublicCaseInfo } from "@/modules/posts/client";
 
 /** 案例列表卡片：只接受過濾後的案例資料；指標只顯示名稱與數值。 */
-export function CaseCard({ post, info }: { post: FrontendPost; info: PublicCaseInfo | null }) {
+export function CaseCard({ post, info }: { post: TemplatePost; info: PublicCaseInfo | null }) {
   return (
     <Link
       href={casePath(post.slug)}

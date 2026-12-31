@@ -8,6 +8,7 @@ vi.mock("@/lib/server-queries", () => ({
   postsQueries: { listActiveCategories: vi.fn(), getCategoryBySlug: vi.fn(), listPublishedPostsPaginated: vi.fn() },
 }));
 vi.mock("@/lib/frontend/public-settings", () => ({ readPublicSettings: vi.fn(async () => null) }));
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
 vi.mock("next/link", () => ({
   default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a>,
 }));

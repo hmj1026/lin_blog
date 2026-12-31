@@ -3,8 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { PreviewFrame } from "@/components/preview-frame";
-import { ServicesTemplate } from "@/components/services-template";
-import { SiteContentPage } from "@/components/site-content-page";
+import { renderPageContent } from "@/components/page-content";
+import { resolveTemplate } from "@/components/templates";
+import { ServicesTemplate } from "@/components/templates/services-template";
+import { SiteContentPage } from "@/components/templates/site-content-page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { getServicesPageView } from "@/lib/server/storefront";
@@ -58,17 +60,19 @@ const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNo
   async about({ draft, active }) {
     // 較早儲存的草稿沒有標題區欄位，與發布時一樣沿用目前公開的值
     const about = { ...await siteSettingsQueries.getDefault(), ...draft } as Partial<AboutContent>;
+    const ContentPage = resolveTemplate(active, "contentPage", SiteContentPage);
     return render(active, undefined, (
-      <SiteContentPage
+      <ContentPage
+        kind="about"
         title={about.aboutTitle?.trim() || "關於我"}
-        content={about.aboutContent ?? null}
-        allowRawHtml={about.aboutAllowRawHtml ?? false}
+        content={renderPageContent({
+          content: about.aboutContent, allowRawHtml: about.aboutAllowRawHtml ?? false, portrait: about.aboutPortrait,
+        })}
         showRawHtmlToc={about.aboutShowRawHtmlToc ?? false}
         hideTitle={about.aboutHideTitle}
         excerpt={about.aboutExcerpt}
         portrait={about.aboutPortrait}
         portraitAlt={about.aboutPortraitAlt}
-        testId="about-page"
         previewing
       />
     ));
@@ -76,14 +80,17 @@ const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNo
 
   async collaboration({ draft, active }) {
     const page = { ...await sitePagesQueries.getCollaboration(), ...draft };
+    const ContentPage = resolveTemplate(active, "contentPage", SiteContentPage);
     return render(active, undefined, (
-      <SiteContentPage {...page} title={page.title?.trim() || "合作邀約"} testId="collaboration-page" previewing />
+      <ContentPage kind="collaboration" title={page.title?.trim() || "合作邀約"} content={renderPageContent(page)}
+        showRawHtmlToc={page.showRawHtmlToc} previewing />
     ));
   },
 
   async services({ draft, active }) {
     const page = { ...await sitePagesQueries.getServices(), ...draft };
-    return render(active, undefined, <ServicesTemplate {...await getServicesPageView(page)} />);
+    const Services = resolveTemplate(active, "services", ServicesTemplate);
+    return render(active, undefined, <Services {...await getServicesPageView(page)} />);
   },
 };
 

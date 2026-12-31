@@ -1,4 +1,3 @@
-import { buildArticleJsonLd } from "@/lib/utils/seo";
 import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import { AuthorChip } from "@/components/author-chip";
@@ -6,16 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { PostCard } from "@/components/post-card";
 import { CaseSummary } from "@/components/case-summary";
 import { InlineToc } from "@/components/inline-toc";
-import { StreamedPostDiscoveryPanel } from "@/components/discovery/streamed-post-discovery-panel";
 import { ReadingProgress } from "@/components/reading-progress";
 import { ShareButtons } from "@/components/share-buttons";
-import { prepareForRender } from "@/lib/content-pipeline";
 import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
-import { PostViewTracker } from "@/components/post-view-tracker";
-import { getSiteUrl, contentPath, tagPath } from "@/lib/utils/url";
-
-import type { FrontendPost } from "@/lib/frontend/post";
-import type { PostRecord } from "@/modules/posts/application/ports";
+import type { CaseTemplateProps, PostTemplateProps } from "@/components/templates/types";
+import { tagPath } from "@/lib/utils/url";
 
 /** 標籤頁只列文章，案例的標籤只顯示文字，避免連到沒有內容的頁面。 */
 function TagChip({ tag, linked }: { tag: string; linked: boolean }) {
@@ -24,58 +18,34 @@ function TagChip({ tag, linked }: { tag: string; linked: boolean }) {
   return <Link href={tagPath(tag)} className={`${className} transition hover:border-primary/40`}>#{tag}</Link>;
 }
 
-export function PostDetail({ post, postView, related = [], allowDraft, contactHref = null }: {
-  post: PostRecord;
-  postView: FrontendPost;
-  related?: FrontendPost[];
-  allowDraft: boolean;
-  /** 案例內頁的合作聯絡連結；沒有已發布的聯絡頁時為 null。 */
-  contactHref?: string | null;
-}) {
-  const isCase = post.type === "CASE";
-  const { html: contentHtml, tocItems, strategy } = prepareForRender(
-    postView.content,
-    postView.allowRawHtml,
-    { lazyFirstImage: true }
-  );
-  const isRawHtmlPost = strategy === "iframe";
-  const analyticsSource: "frontend" | "preview" = allowDraft || post.status !== "PUBLISHED" ? "preview" : "frontend";
-  const siteUrl = getSiteUrl();
-  const postUrl = `${siteUrl}${contentPath(post.slug, post.type)}`;
+/** 文章與案例共用；案例多傳 caseStudy。 */
+export function PostDetail({ post, content, related, discovery, shareUrl, caseStudy }: PostTemplateProps & Partial<Pick<CaseTemplateProps, "caseStudy">>) {
+  const isCase = caseStudy !== undefined;
+  const { tocItems } = content;
+  const isRawHtmlPost = content.strategy === "iframe";
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{
-        __html: JSON.stringify(buildArticleJsonLd({
-          url: postUrl,
-          title: postView.title,
-          description: postView.excerpt,
-          datePublished: post.publishedAt?.toISOString(),
-          authorName: postView.author.name || undefined,
-          image: postView.seo.ogImage ?? undefined,
-        })).replace(/</g, "\\u003c"),
-      }} />
       <ReadingProgress />
       {/* 最後一個區塊在桌面隱藏；間距加在後一個區塊上方，隱藏時才不會留下空白 */}
       <article className="[&>*+*]:mt-16">
-        <PostViewTracker slug={post.slug} source={analyticsSource} />
         <header className="bg-white/70 dark:bg-[#2a2320]/60">
-          <div className={`section-shell grid gap-8 py-12 lg:items-center ${postView.showHero ? "lg:grid-cols-[1.1fr_0.9fr]" : ""}`}>
+          <div className={`section-shell grid gap-8 py-12 lg:items-center ${post.showHero ? "lg:grid-cols-[1.1fr_0.9fr]" : ""}`}>
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3 text-xs text-base-300 dark:text-amber-200/60">
-                <Badge variant="accent">{isCase ? "實戰案例" : postView.category}</Badge>
-                <span>{postView.date}</span>
+                <Badge variant="accent">{isCase ? "實戰案例" : post.category}</Badge>
+                <span>{post.date}</span>
                 <span aria-hidden>•</span>
-                <span>{postView.readingTime}</span>
+                <span>{post.readingTime}</span>
               </div>
-              <h1 className="font-display text-4xl leading-tight text-primary dark:text-amber-100">{postView.title}</h1>
-              <p className="text-lg text-base-300 dark:text-amber-200/60">{postView.excerpt}</p>
-              <AuthorChip author={postView.author} />
+              <h1 className="font-display text-4xl leading-tight text-primary dark:text-amber-100">{post.title}</h1>
+              <p className="text-lg text-base-300 dark:text-amber-200/60">{post.excerpt}</p>
+              <AuthorChip author={post.author} />
             </div>
-            {postView.showHero ? <div className={`overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg ${isCase ? "aspect-video" : ""}`}>
+            {post.showHero ? <div className={`overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg ${isCase ? "aspect-video" : ""}`}>
               <ContentImage
-                src={postView.hero}
-                alt={postView.heroAlt}
+                src={post.hero}
+                alt={post.heroAlt}
                 width={900}
                 height={520}
                 sizes="(min-width: 1024px) 480px, 100vw"
@@ -86,17 +56,17 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
           </div>
         </header>
 
-        {isCase && post.caseInfo ? <CaseSummary info={post.caseInfo} contactHref={contactHref} /> : null}
+        {caseStudy?.info ? <CaseSummary info={caseStudy.info} contactHref={caseStudy.contactHref} /> : null}
 
-        {isRawHtmlPost ? (
+        {content.strategy === "iframe" ? (
           <>
             {/* 原始 HTML 文章：內容階段採 viewport gutter 寬版外框，不建立固定側欄，
                 讓 iframe 取得接近 layout viewport 的可用寬度（見 RawHtmlPostFrame 內部的
                 系統目錄 section-shell + 寬版 iframe 分層）。 */}
             <RawHtmlPostFrame
-              html={contentHtml}
+              html={String(content.rawHtml)}
               tocItems={tocItems}
-              showRawHtmlToc={postView.showRawHtmlToc}
+              showRawHtmlToc={post.showRawHtmlToc}
             />
 
             {/* 站台附屬模組（分享、標籤）移到 iframe 後方，改用標準 section-shell，
@@ -104,20 +74,20 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
             <section className="section-shell space-y-6">
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="mb-3 font-semibold text-primary">分享此文</h3>
-                <ShareButtons url={postUrl} title={postView.title} />
+                <ShareButtons url={shareUrl} title={post.title} />
               </div>
 
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="font-semibold text-primary">標籤</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {postView.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
+                  {post.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
                 </div>
               </div>
             </section>
 
             {/* 探索模組（搜尋／訂閱／熱門／最新）：寬版 iframe 之後以站台控制的
                 responsive grid 呈現，不進入雙欄容器、不限縮 iframe 寬度（design.md D1）。 */}
-            <StreamedPostDiscoveryPanel variant="grid" />
+            {discovery.grid}
           </>
         ) : (
           <section className="section-shell grid gap-12 lg:grid-cols-[1fr_280px]">
@@ -125,25 +95,25 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
               {/* 內嵌目錄索引區塊（唯一 ToC：導覽 + active section 高亮） */}
               <InlineToc items={tocItems} />
               {/* 文章內容 */}
-              <div dangerouslySetInnerHTML={{ __html: contentHtml }} />
+              <div dangerouslySetInnerHTML={{ __html: content.html }} />
             </div>
             <aside className="space-y-6">
               {/* 探索模組（搜尋／訂閱／熱門／最新）：桌面版右側欄主要內容，
                   sticky 避開站台 header（design.md D1）；窄螢幕改由下方的
                   stacked 版面顯示，此處只在 lg 以上斷點呈現。 */}
-              <StreamedPostDiscoveryPanel variant="sidebar" />
+              {discovery.sidebar}
 
               {/* 分享按鈕 */}
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="mb-3 font-semibold text-primary">分享此文</h3>
-                <ShareButtons url={postUrl} title={postView.title} />
+                <ShareButtons url={shareUrl} title={post.title} />
               </div>
 
               {/* 標籤 */}
               <div className="rounded-2xl border border-line bg-white p-6 shadow-card dark:bg-base-100">
                 <h3 className="font-semibold text-primary">標籤</h3>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {postView.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
+                  {post.tags.map((tag) => <TagChip key={tag} tag={tag} linked={!isCase} />)}
                 </div>
               </div>
             </aside>
@@ -152,7 +122,7 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
 
         {!isRawHtmlPost && (
           // 窄螢幕（lg 以下）：探索模組移至文章內容後方、延伸閱讀之前，只在 lg 以下顯示。
-          <StreamedPostDiscoveryPanel variant="stacked" />
+          discovery.stacked
         )}
 
         {related.length > 0 && (

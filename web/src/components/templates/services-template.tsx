@@ -6,7 +6,7 @@ import type { FeaturedCaseView } from "@/lib/server/storefront";
 import { serviceInquiryPath } from "@/lib/utils/url";
 import type { ServicesView } from "@/modules/site-pages/client";
 
-type Props = {
+export type ServicesProps = {
   page: ServicesView;
   /** 沒有可公開的案例時為 null，整個區塊不輸出。 */
   featuredCase: FeaturedCaseView | null;
@@ -39,7 +39,7 @@ function Concerns({ concerns }: Pick<ServicesView, "concerns">) {
   );
 }
 
-function Services({ services, contactOpen }: Pick<ServicesView, "services"> & Pick<Props, "contactOpen">) {
+function Services({ services, contactOpen }: Pick<ServicesView, "services"> & Pick<ServicesProps, "contactOpen">) {
   if (services.length === 0) return null;
   return (
     <section aria-labelledby="services-list" className="section-shell space-y-5">
@@ -103,7 +103,7 @@ function Steps({ steps }: Pick<ServicesView, "steps">) {
 }
 
 /** 服務項目頁；只呈現傳入的資料，由路由決定能否公開。 */
-export function ServicesTemplate({ page, featuredCase, contactOpen }: Props) {
+export function ServicesTemplate({ page, featuredCase, contactOpen }: ServicesProps) {
   return (
     <article className="space-y-14" data-testid="services-page">
       <header className="bg-white/70 dark:bg-[#2a2320]/60">

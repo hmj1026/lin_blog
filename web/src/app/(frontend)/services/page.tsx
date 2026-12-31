@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ServicesTemplate } from "@/components/services-template";
+import { getTemplate } from "@/components/templates";
+import { ServicesTemplate } from "@/components/templates/services-template";
 import { getServicesPageView } from "@/lib/server/storefront";
 import { sitePagesQueries } from "@/lib/server-queries";
 import { toServicesView } from "@/modules/site-pages/client";
@@ -31,5 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ServicesPage() {
   const page = await getPublishedPage();
   if (!page) return notFound();
-  return <ServicesTemplate {...await getServicesPageView(page)} />;
+  const view = await getServicesPageView(page);
+  const Services = await getTemplate("services", ServicesTemplate);
+  return <Services {...view} />;
 }

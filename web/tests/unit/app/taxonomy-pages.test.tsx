@@ -22,6 +22,8 @@ vi.mock("@/lib/server-queries", () => ({
   siteSettingsQueries: { getDefault: mocks.getSettings },
 }));
 
+vi.mock("@/lib/server/storefront", () => ({ getActiveLayout: async () => ({ layout: "CLASSIC" }) }));
+
 describe("分類與標籤頁的 ISR 契約", () => {
   // 區塊寫法：回傳 mock 會被 Vitest 當成清理函式呼叫
   beforeEach(() => {
