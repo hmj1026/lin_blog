@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SiteContentPage } from "@/components/site-content-page";
+import { renderPageContent } from "@/components/page-content";
+import { getTemplate } from "@/components/templates";
+import { SiteContentPage } from "@/components/templates/site-content-page";
 import { logger } from "@/lib/logger";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
@@ -34,17 +36,19 @@ export default async function AboutPage() {
   const about = await getAbout();
   if (!about) return notFound();
   const { settings, title } = about;
+  const ContentPage = await getTemplate("contentPage", SiteContentPage);
   return (
-    <SiteContentPage
+    <ContentPage
+      kind="about"
       title={title}
       hideTitle={settings.aboutHideTitle}
       excerpt={settings.aboutExcerpt}
       portrait={settings.aboutPortrait}
       portraitAlt={settings.aboutPortraitAlt}
-      content={settings.aboutContent}
-      allowRawHtml={settings.aboutAllowRawHtml}
+      content={renderPageContent({
+        content: settings.aboutContent, allowRawHtml: settings.aboutAllowRawHtml, portrait: settings.aboutPortrait,
+      })}
       showRawHtmlToc={settings.aboutShowRawHtmlToc}
-      testId="about-page"
     />
   );
 }

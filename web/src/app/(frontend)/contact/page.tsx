@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { ContactForm } from "@/components/contact/contact-form";
-import { SocialLinks } from "@/components/social-links";
+import { getTemplate } from "@/components/templates";
+import { ContactTemplate } from "@/components/templates/contact";
 import { inquiryQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
@@ -30,28 +30,12 @@ export default async function ContactPage({ searchParams }: Props) {
   if (!contact) return notFound();
   const { title, description, email, settings } = contact;
   const [form, { type, service }] = await Promise.all([inquiryQueries.getFormAvailability(), searchParams]);
-  const contacts = (
-    <>
-      {email && <a className="block break-all underline" href={`mailto:${email}`}>{email}</a>}
-      <SocialLinks settings={settings} />
-    </>
-  );
+  const Contact = await getTemplate("contact", ContactTemplate);
+  // 只交出社群連結需要的欄位：整份設定含其他頁面未消毒的內文
+  const { showFacebook, facebookUrl, showInstagram, instagramUrl, showThreads, threadsUrl, showLine, lineUrl } = settings;
+  const social = { showFacebook, facebookUrl, showInstagram, instagramUrl, showThreads, threadsUrl, showLine, lineUrl };
   return (
-    <article className="section-shell space-y-6 py-12">
-      <h1 className="font-display text-4xl text-primary dark:text-amber-100">{title}</h1>
-      {description && <p className="whitespace-pre-line">{description}</p>}
-      {form.available ? (
-        <>
-          <div className="max-w-2xl">
-            <ContactForm types={form.types} services={form.services} typeParam={typeof type === "string" ? type : null}
-              serviceParam={typeof service === "string" ? service : null} />
-          </div>
-          <section className="space-y-3" aria-labelledby="other-contacts">
-            <h2 id="other-contacts" className="font-display text-xl text-primary dark:text-amber-100">其他聯絡方式</h2>
-            {contacts}
-          </section>
-        </>
-      ) : contacts}
-    </article>
+    <Contact title={title} description={description} email={email} settings={social} form={form}
+      typeParam={typeof type === "string" ? type : null} serviceParam={typeof service === "string" ? service : null} />
   );
 }

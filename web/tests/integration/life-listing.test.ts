@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import BlogPage from "@/app/(frontend)/blog/page";
 import CategoryPage from "@/app/(frontend)/category/[category]/page";
 import { GET as getFeed } from "@/app/feed.xml/route";
@@ -10,6 +10,9 @@ import { postsUseCases } from "@/modules/posts";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
 const db = createTestPrismaClient();
+
+// 測試不在請求範圍內，沒有版型預覽可讀
+vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: async () => null }));
 
 async function redirectOf(path: string): Promise<string | null> {
   const location = (await proxy(new NextRequest(`http://localhost${path}`))).headers.get("location");

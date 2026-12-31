@@ -16,7 +16,7 @@ import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { editPost } from "./helpers/edit-post";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("404"); }, redirect: (path: string) => { throw new Error(path); } }));
-vi.mock("@/lib/server/draft-preview", () => ({ canPreviewDraft: async () => false }));
+vi.mock("@/lib/server/draft-preview", () => ({ canPreviewDraft: async () => false, getPreviewLayout: async () => null }));
 vi.mock("@/lib/auth", () => ({ getSession: async () => null }));
 const allowed = vi.hoisted(() => ({ value: false }));
 vi.mock("@/lib/api-utils", async (importOriginal) => {

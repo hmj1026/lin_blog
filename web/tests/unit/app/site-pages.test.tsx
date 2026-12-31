@@ -20,6 +20,9 @@ vi.mock("@/lib/server-queries", () => ({
   sitePagesQueries: { getCollaboration: page, getServices: services },
   postsQueries: { listPublishedForSitemap: posts },
 }));
+vi.mock("@/lib/server/storefront", async (importOriginal) => ({
+  ...await importOriginal<object>(), getActiveLayout: async () => ({ layout: "CLASSIC" }),
+}));
 vi.mock("@/lib/logger", () => ({ logger: { error } }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("404"); } }));
 

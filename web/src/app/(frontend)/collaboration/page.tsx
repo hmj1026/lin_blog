@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
-import { SiteContentPage } from "@/components/site-content-page";
+import { renderPageContent } from "@/components/page-content";
+import { getTemplate } from "@/components/templates";
+import { SiteContentPage } from "@/components/templates/site-content-page";
 import { sitePagesQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
@@ -23,5 +25,6 @@ export async function generateMetadata() {
 export default async function CollaborationPage() {
   const page = await getPublishedPage();
   if (!page) return notFound();
-  return <SiteContentPage {...page} testId="collaboration-page" />;
+  const ContentPage = await getTemplate("contentPage", SiteContentPage);
+  return <ContentPage kind="collaboration" title={page.title} content={renderPageContent(page)} showRawHtmlToc={page.showRawHtmlToc} />;
 }

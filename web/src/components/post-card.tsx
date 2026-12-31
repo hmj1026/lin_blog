@@ -5,11 +5,11 @@ import Link from "next/link";
 import { ContentImage } from "./content-image";
 import { Badge } from "./ui/badge";
 import { AuthorChip } from "./author-chip";
-import { FrontendPost } from "@/lib/frontend/post";
+import type { TemplatePost } from "@/lib/frontend/template-post";
 import { contentPath } from "@/lib/utils/url";
 
 type PostCardProps = {
-  post: FrontendPost;
+  post: TemplatePost;
   layout?: "vertical" | "horizontal";
 };
 
