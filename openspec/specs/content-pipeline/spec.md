@@ -28,14 +28,14 @@ content-pipeline SHALL 提供 `prepareForRender(html, mode)`，回傳 `{ html, t
 ### Requirement: Strict Re-Sanitization On Inline Render
 `prepareForRender` 在 `mode=false` 時 SHALL 以嚴格 allowlist sanitizer（`sanitizePostHtml`）重新消毒內容，取代先前的正則式移除。此防線 MUST 使旗標與已存內容去同步時（寬鬆消毒過的內容以 `mode=false` 渲染）輸出仍安全。
 
-嚴格 allowlist 的 `style` 屬性 MUST 只保留 `p`、`h2`、`h3` 的 `text-align`，值限 `left`、`center`、`right`；其他宣告、`!important` 與其他標籤的 `style` MUST 移除。`ol` 的 `start` 只保留整數。連結除既有協定外允許 `mailto:` 與 `tel:`（含控制字元時移除網址），圖片不適用；原始 HTML 模式的連結同樣允許這兩種協定。允許的標籤、屬性、協定與對齊 SHALL 由視覺編輯器、sanitizer 與儲存前的偵測共用同一份定義。
+嚴格 allowlist 的 `style` 屬性 MUST 只保留 `p`、`h2`、`h3` 的 `text-align`，值限 `left`、`center`、`right`；其他宣告、`!important` 與其他標籤的 `style` MUST 移除。兩種模式的 `ol` 都只保留整數的 `start`。清理規則更新時，已存內容再清理一次 MUST 維持屬性順序與格式，除非內容含新規則要移除的項目。連結除既有協定外允許 `mailto:` 與 `tel:`（含控制字元時移除網址），圖片不適用；原始 HTML 模式的連結同樣允許這兩種協定。允許的標籤、屬性、協定與對齊 SHALL 由視覺編輯器、sanitizer 與儲存前的偵測共用同一份定義。
 
 #### Scenario: Email and phone links survive in both modes
 - **WHEN** 內容含 `mailto:` 或 `tel:` 連結，以一般模式或原始 HTML 模式儲存並渲染
 - **THEN** 連結保留且可開啟；`javascript:`、`vbscript:` 等其他協定的網址移除
 
-#### Scenario: Ordered list start number survives strict sanitization
-- **WHEN** 一般模式內容含 `<ol start="3">`
+#### Scenario: Ordered list start number survives in both modes
+- **WHEN** 一般模式或原始 HTML 模式的內容含 `<ol start="3">`
 - **THEN** 前台清單由 3 開始編號；非整數的 `start` 移除
 
 #### Scenario: Desynced raw content renders safely inline

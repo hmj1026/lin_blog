@@ -5,11 +5,22 @@ import {
   VISUAL_SCHEMES, VISUAL_TAGS,
 } from "./visual-content-rules";
 
-/** 兩種模式共用的連結處理；協定由 allowedSchemesByTag 限制。 */
-const transformLink: sanitizeHtml.Transformer = (tagName, { href, ...attribs }) => ({
-  tagName,
-  attribs: { ...(href === undefined || hasControlCharacterInContact(href) ? {} : { href }), ...attribs, rel: "noopener noreferrer" },
-});
+/*
+ * 兩種模式共用的標籤處理，須維持屬性的原有順序：固定頁面發布時逐字比對草稿與重新清理的結果。
+ */
+
+/** 協定由 allowedSchemesByTag 限制。 */
+const transformLink: sanitizeHtml.Transformer = (tagName, attribs) => {
+  const next: sanitizeHtml.Attributes = { ...attribs, rel: "noopener noreferrer" };
+  if (next.href && hasControlCharacterInContact(next.href)) delete next.href;
+  return { tagName, attribs: next };
+};
+
+const transformOrderedList: sanitizeHtml.Transformer = (tagName, attribs) => {
+  const next = { ...attribs };
+  if (!LIST_START_PATTERN.test(next.start)) delete next.start;
+  return { tagName, attribs: next };
+};
 
 /** 為每個可對齊的標籤產生相同的設定。 */
 const forAlignableTags = <T>(value: T) => Object.fromEntries(VISUAL_ALIGNABLE_TAGS.map((tag) => [tag, value]));
@@ -27,7 +38,7 @@ export function sanitizePostHtml(html: string) {
     allowProtocolRelative: true,
     transformTags: {
       a: transformLink,
-      ol: (tagName, { start }) => ({ tagName, attribs: LIST_START_PATTERN.test(start) ? { start } : {} as sanitizeHtml.Attributes }),
+      ol: transformOrderedList,
       // allowedStyles 只比對值，會保留 !important；含驚嘆號的樣式整段捨棄
       ...forAlignableTags((tagName: string, { style, ...attribs }: sanitizeHtml.Attributes) => ({
         tagName, attribs: style && !style.includes("!") ? { ...attribs, style } : attribs,
@@ -96,6 +107,7 @@ export function sanitizeRawPostHtml(html: string): string {
       "*": ["class", "style", "id", "align", "title", "data-*"],
       a: ["href", "name", "target", "rel", "title", "class", "style", "id"],
       img: ["src", "alt", "title", "width", "height", "class", "style", "id"],
+      ol: ["start"],
       td: ["colspan", "rowspan", "align", "valign", "class", "style", "id"],
       th: ["colspan", "rowspan", "align", "valign", "scope", "class", "style", "id"],
       col: ["span", "class", "style"],
@@ -115,6 +127,7 @@ export function sanitizeRawPostHtml(html: string): string {
     parseStyleAttributes: false,
     transformTags: {
       a: transformLink,
+      ol: transformOrderedList,
       // 清理解析後的屬性值，跳脫交給函式庫
       "*": (tagName, attribs) => ({
         tagName,

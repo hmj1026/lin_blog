@@ -114,6 +114,7 @@ describe("一般模式移除其他樣式", () => {
     const html = `<ol start="${start}"><li>x</li></ol>`;
     const saved = kept === null ? "<ol><li>x</li></ol>" : html;
     expect(clean(html)).toBe(saved);
+    expect(sanitizeContentByMode(html, true)).toBe(saved);
     expect(detectStrippedRichHtml(html)).toBe(kept === null);
     expect(detectStrippedRichHtml(saved)).toBe(false);
   });
@@ -122,6 +123,11 @@ describe("一般模式移除其他樣式", () => {
     const html = `<ol type="${type}" reversed><li>x</li></ol>`;
     expect(clean(html)).toBe("<ol><li>x</li></ol>");
     expect(detectStrippedRichHtml(html)).toBe(true);
+  });
+
+  it("原始 HTML 模式的有序清單同時保留起始編號與其他屬性", () => {
+    const html = '<ol class="steps" start="3" style="color:red"><li>x</li></ol>';
+    expect(sanitizeContentByMode(html, true)).toBe(html);
   });
 
   it("原始 HTML 模式照舊保留樣式", () => {
