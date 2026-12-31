@@ -60,8 +60,8 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
       await row.getByRole("link", { name: `查看 ${name} 的聯絡` }).click();
       await expect(page.getByText(email)).toBeVisible();
       await expect(page.getByRole("link", { name: "寄送 Email" })).toHaveAttribute("href", `mailto:${email}`);
-      await page.getByRole("button", { name: "標記已讀" }).click();
-      await expect(page.getByText("已標記為已讀")).toBeVisible();
+      await page.getByRole("button", { name: "標記處理中" }).click();
+      await expect(page.getByText("已標記為處理中")).toBeVisible();
     });
 
     const detailUrl = page.url();
@@ -83,8 +83,11 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
     });
 
     await test.step("解除封存後匯出", async () => {
-      await save("CLOSED");
       await gotoSettled(page, "/admin/inquiries?status=CLOSED");
+      await expect(page.getByRole("row").filter({ hasText: name })).toContainText("封存");
+      await gotoSettled(page, detailUrl);
+      await save("DECLINED");
+      await gotoSettled(page, "/admin/inquiries?status=DECLINED");
       await page.getByRole("button", { name: "匯出 CSV" }).click();
       const download = page.waitForEvent("download");
       await page.getByRole("button", { name: "確認匯出" }).click();
@@ -102,7 +105,7 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
       await gotoSettled(page, "/admin/inquiries?deleted=1");
       await page.getByRole("button", { name: `還原 ${name} 的聯絡` }).click();
       await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
-      await gotoSettled(page, "/admin/inquiries?status=CLOSED");
+      await gotoSettled(page, "/admin/inquiries?status=DECLINED");
       await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(1);
     });
 

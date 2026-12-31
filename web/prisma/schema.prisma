@@ -611,8 +611,10 @@ enum InquiryStatus {
   UNREAD
   READ
   REPLIED
+  // 保留 CLOSED 供前一版映像執行，新版讀取時視為封存。
   CLOSED
   ARCHIVED
+  DECLINED
 }
 
 enum InquiryNotifyStatus {

@@ -6,6 +6,7 @@ import { isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-c
 import type { TocItem } from "@/lib/utils/toc";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { cropSettings } from "@/lib/media/image-purposes";
 import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker } from "@/components/admin/media-picker";
@@ -125,7 +126,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
             />
           </>
         )}
-        <MediaPicker label="內文圖片" disabled={uploading}
+        <MediaPicker purpose="content" disabled={uploading}
           onSelect={({ src, alt: picked }) => {
             setResult({ src });
             setAlt(picked);
@@ -187,8 +188,7 @@ export function RawHtmlField({ value, onChange, showRawHtmlToc = false, invalid,
 
       <ImageCropperModal
         file={cropFile}
-        defaultRatio="original"
-        frame="auto"
+        {...cropSettings("content")}
         error={uploadError}
         onCancel={() => {
           setCropFile(null);

@@ -107,6 +107,14 @@ describe("聯絡資料 API 權限", () => {
 });
 
 describe("聯絡資料 API", () => {
+  it("拒絕寫入舊結案狀態，允許改為不合作", async () => {
+    const patch = (status: string) => patchRoute(request("/x", "PATCH", { status, ...version }), context());
+    expect((await patch("CLOSED")).status).toBe(400);
+    expect(rows.get("inquiry-1")!.status).toBe("UNREAD");
+    expect((await patch("DECLINED")).status).toBe(200);
+    expect(rows.get("inquiry-1")!.status).toBe("DECLINED");
+  });
+
   it("清單只含遮蔽後的 Email，且不可快取", async () => {
     const response = await listRoute(request("/api/admin/inquiries?status=UNREAD"));
     const text = await response.text();
@@ -174,10 +182,29 @@ describe("聯絡資料匯出 API", () => {
     expect(response.headers.get("content-type")).not.toContain("csv");
   });
 
+  it("CSV 匯出包含處理中與不合作的狀態名稱", async () => {
+    setup([
+      inquiryRecord({ status: "READ" }),
+      inquiryRecord({ id: "b", submissionId: "b", status: "DECLINED" }),
+    ]);
+    const csv = await (await exportCsv()).text();
+    expect(csv).toContain("處理中");
+    expect(csv).toContain("不合作");
+  });
+
+  it("匯出舊結案網址只列出封存資料", async () => {
+    setup([inquiryRecord({ name: "未讀者" }), inquiryRecord({ id: "a", submissionId: "a", status: "ARCHIVED", name: "封存者" })]);
+    const response = await exportCsv("?status=CLOSED");
+    const csv = await response.text();
+    expect(response.status).toBe(200);
+    expect(csv).toContain("封存者");
+    expect(csv).not.toContain("未讀者");
+  });
+
   it("串流輸出符合篩選、未到期且未刪除的資料，含備註、不可快取", async () => {
     setup([
       inquiryRecord({ note: "內部備註" }),
-      inquiryRecord({ id: "closed", submissionId: "c", status: "CLOSED", name: "結案者" }),
+      inquiryRecord({ id: "declined", submissionId: "c", status: "DECLINED", name: "不合作者" }),
       inquiryRecord({ id: "deleted", submissionId: "d", deletedAt: NOW, name: "刪除者" }),
       inquiryRecord({ id: "expired", submissionId: "e", expiresAt: new Date(NOW.getTime() - DAY), name: "到期者" }),
     ]);
@@ -193,7 +220,7 @@ describe("聯絡資料匯出 API", () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(text).toContain("visitor@example.test");
     expect(text).toContain("內部備註");
-    for (const excluded of ["結案者", "刪除者", "到期者"]) expect(text).not.toContain(excluded);
+    for (const excluded of ["不合作者", "刪除者", "到期者"]) expect(text).not.toContain(excluded);
   });
 
   it("可能被當成公式的內容前置單引號", async () => {

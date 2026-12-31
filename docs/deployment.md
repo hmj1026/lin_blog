@@ -448,6 +448,20 @@ BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 
 回滾只換應用程式版本，不回滾資料庫：新增的 table、欄位與權限保留。`AuditEvent` 是稽核證據，移除會永久刪除紀錄，需先備份、人工核准並另寫演練過的 migration；不得在正式環境手動 `DROP TABLE` 或刪除 Prisma migration history。
 
+### 退回 v1.16.0 或更早的映像
+
+1. 使用 `deploy.sh` 切換到舊版。腳本預設會先備份資料庫，請勿略過備份。
+2. 切換完成後立刻執行以下 SQL，將「不合作」改為「封存」，並確認查詢結果為 **0 筆**。
+
+```sql
+UPDATE "ContactInquiry" SET status='ARCHIVED' WHERE status='DECLINED';
+SELECT COUNT(*) FROM "ContactInquiry" WHERE status='DECLINED';
+```
+
+舊版不會寫入 `DECLINED`，先切換再轉換就不會漏掉新寫入的資料。兩步之間只有後台合作聯絡清單可能讀取失敗，公開網站不受影響。
+
+**這項轉換無法自動還原。** 重新升版後須依備份辨識原本標為「不合作」的資料。
+
 ### 退版到沒有「隱藏」分類用途的版本
 
 舊版程式讀到「隱藏」用途會發生錯誤，**換版本之前**要先處理：

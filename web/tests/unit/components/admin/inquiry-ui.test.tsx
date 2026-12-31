@@ -80,16 +80,16 @@ describe("聯絡詳情", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("標記已讀送出版本，成功後重新讀取", async () => {
+  it("標記處理中送出版本，成功後重新讀取", async () => {
     const user = userEvent.setup();
     render(<InquiryDetailClient inquiry={detail} notificationActive />);
 
-    await user.click(screen.getByRole("button", { name: "標記已讀" }));
+    await user.click(screen.getByRole("button", { name: "標記處理中" }));
 
     expect(sent()).toEqual(["/api/admin/inquiries/i1", "PATCH", { markRead: true, updatedAt: "v1" }]);
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(screen.getByLabelText("處理狀態")).toHaveValue("READ");
-    expect(screen.queryByRole("button", { name: "標記已讀" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "標記處理中" })).toBeNull();
   });
 
   it("儲存狀態與備註；失敗時保留輸入", async () => {
@@ -113,11 +113,11 @@ describe("聯絡詳情", () => {
     render(<InquiryDetailClient inquiry={detail} notificationActive />);
     await user.type(screen.getByLabelText("內部備註"), "甲");
     await user.click(screen.getByRole("button", { name: "儲存" }));
-    await user.selectOptions(screen.getByLabelText("處理狀態"), "CLOSED");
+    await user.selectOptions(screen.getByLabelText("處理狀態"), "DECLINED");
     await user.click(screen.getByRole("button", { name: "儲存" }));
 
     expect(sent(0)[2]).toEqual({ note: "甲", updatedAt: "v1" });
-    expect(sent(1)[2]).toEqual({ status: "CLOSED", updatedAt: "v2" });
+    expect(sent(1)[2]).toEqual({ status: "DECLINED", updatedAt: "v2" });
   });
 
   it("版本衝突時保留輸入並提示重新載入", async () => {
@@ -204,9 +204,9 @@ describe("聯絡詳情", () => {
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
 
     // router.refresh 帶回的新資料：刪除期間另一人改過狀態、備註與通知結果
-    rerender(<InquiryDetailClient inquiry={{ ...detail, status: "CLOSED", note: "別人的備註", notifyStatus: "SENT", updatedAt: "v3" }} notificationActive />);
+    rerender(<InquiryDetailClient inquiry={{ ...detail, status: "DECLINED", note: "別人的備註", notifyStatus: "SENT", updatedAt: "v3" }} notificationActive />);
 
-    expect(screen.getByLabelText("處理狀態")).toHaveValue("CLOSED");
+    expect(screen.getByLabelText("處理狀態")).toHaveValue("DECLINED");
     expect(screen.getByLabelText("內部備註")).toHaveValue("別人的備註");
     expect(screen.getByText("通知已寄出")).toBeVisible();
     await user.type(screen.getByLabelText("內部備註"), "！");

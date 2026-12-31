@@ -1,10 +1,12 @@
 export const cropRatios = [
+  { id: "square", label: "正方形（1:1）", aspect: 1, width: 1080, height: 1080 },
+  { id: "banner", label: "頁首橫幅（1600×920）", aspect: 1600 / 920, width: 1600, height: 920 },
+  { id: "standard", label: "4:3", aspect: 4 / 3, width: 1200, height: 900 },
+  { id: "wide", label: "16:9", aspect: 16 / 9, width: 1280, height: 720 },
+  { id: "landscape", label: "橫式（1200×630）", aspect: 1200 / 630, width: 1200, height: 630 },
+  { id: "portrait", label: "4:5", aspect: 4 / 5, width: 1080, height: 1350 },
   { id: "original", label: "原始比例", aspect: undefined, width: 1920, height: 1920 },
   { id: "free", label: "自由", aspect: undefined, width: 1920, height: 1920 },
-  { id: "square", label: "正方形（1:1）", aspect: 1, width: 1040, height: 1040 },
-  { id: "landscape", label: "橫式（1200×630）", aspect: 1200 / 630, width: 1200, height: 630 },
-  { id: "wide", label: "16:9", aspect: 16 / 9, width: 1280, height: 720 },
-  { id: "portrait", label: "4:5", aspect: 4 / 5, width: 1080, height: 1350 },
 ] as const;
 
 export type CropRatio = typeof cropRatios[number];

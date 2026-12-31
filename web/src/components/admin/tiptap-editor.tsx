@@ -7,6 +7,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
+import { cropSettings } from "@/lib/media/image-purposes";
 import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker, type PickedImage } from "@/components/admin/media-picker";
@@ -315,7 +316,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
             />
           </>
         )}
-        <MediaPicker label="內文圖片" disabled={mode === "html"} onSelect={setPicked} />
+        <MediaPicker purpose="content" disabled={mode === "html"} onSelect={setPicked} />
       </div>
 
       {picked && (
@@ -329,8 +330,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       {/* 圖片裁切模態框 */}
       <ImageCropperModal
         file={cropFile}
-        defaultRatio="original"
-        frame="auto"
+        {...cropSettings("content")}
         error={uploadError}
         onCancel={() => {
           setCropFile(null);

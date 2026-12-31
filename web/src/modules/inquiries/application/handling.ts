@@ -35,8 +35,9 @@ const stale = () => conflict("這筆聯絡已被更新，請重新載入後再�
 
 /** 網址或查詢參數轉成篩選條件；不認得的值視為未篩選。 */
 export function toInquiryFilter(input: { status?: string | null; typeId?: string | null }): InquiryListFilter {
+  const status = input.status === "CLOSED" ? "ARCHIVED" : input.status;
   return {
-    status: isInquiryStatus(input.status) ? input.status : undefined,
+    status: isInquiryStatus(status) ? status : undefined,
     typeId: input.typeId?.slice(0, 64) || undefined,
   };
 }

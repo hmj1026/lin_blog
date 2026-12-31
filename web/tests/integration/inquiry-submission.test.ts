@@ -82,6 +82,29 @@ describe("合作聯絡收件與保存（資料庫）", () => {
     expect(await inquiryHandling.lastPurgedAt()).toEqual(now);
   });
 
+  it("退版寫入的已結案資料在詳情、篩選與匯出均視為封存，且禁止刪除", async () => {
+    const base = { typeId, typeName: "接案合作", name: "小明", email: "a@b.test", message: "合作", consentVersion: "v", expiresAt: new Date(Date.now() + DAY) };
+    await prisma.contactInquiry.createMany({
+      data: [
+        { ...base, submissionId: "legacy", status: "CLOSED" },
+        { ...base, submissionId: "archive", status: "ARCHIVED" },
+        { ...base, submissionId: "declined", status: "DECLINED" },
+      ],
+    });
+    const filter = { status: "ARCHIVED" } as const;
+    const { total, items } = await inquiryHandling.list(filter);
+    expect(total).toBe(2);
+    expect(items.map((item) => item.status)).toEqual(["ARCHIVED", "ARCHIVED"]);
+    expect(await inquiryHandling.exportCount(filter)).toBe(2);
+    const exported = [];
+    for await (const row of inquiryHandling.exportRows(filter)) exported.push(row.status);
+    expect(exported).toEqual(["ARCHIVED", "ARCHIVED"]);
+    const { id } = await prisma.contactInquiry.findUniqueOrThrow({ where: { submissionId: "legacy" } });
+    expect((await inquiryHandling.detail(id)).status).toBe("ARCHIVED");
+    await expect(inquiryHandling.remove(id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("解除封存") });
+    expect((await inquiryHandling.detail(id)).deletedAt).toBeNull();
+  });
+
   it("封存的資料不能刪除；匯出分批讀取不遺漏", async () => {
     const base = { typeId, typeName: "接案合作", name: "n", email: "a@b.test", message: "m", consentVersion: "v", expiresAt: new Date(Date.now() + DAY) };
     const createdAt = new Date();

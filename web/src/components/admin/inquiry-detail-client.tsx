@@ -92,7 +92,7 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
   }
 
   async function markRead() {
-    if (!(await call("PATCH", { markRead: true, updatedAt }, "已標記為已讀"))) return;
+    if (!(await call("PATCH", { markRead: true, updatedAt }, "已標記為處理中"))) return;
     setStatus("READ");
     setSaved((previous) => ({ ...previous, status: "READ" }));
   }
@@ -155,7 +155,7 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
           </label>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={busy} onClick={() => save()}>儲存</Button>
-            {saved.status === "UNREAD" ? <Button type="button" variant="secondary" disabled={busy} onClick={() => markRead()}>標記已讀</Button> : null}
+            {saved.status === "UNREAD" ? <Button type="button" variant="secondary" disabled={busy} onClick={() => markRead()}>標記處理中</Button> : null}
             <Button type="button" variant="danger" disabled={busy} onClick={() => setConfirming("delete")}>刪除</Button>
           </div>
           {saved.status === "ARCHIVED" ? <p className="text-sm text-base-300">封存的資料須先改為其他狀態並儲存，才能刪除。</p> : null}

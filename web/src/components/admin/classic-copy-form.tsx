@@ -79,7 +79,7 @@ export function ClassicCopyForm({ initialSettings, active }: { initialSettings: 
         <legend className="sr-only">經典版主視覺與區塊文案</legend>
         <h3 className="font-semibold text-primary">Hero 區塊</h3>
         {HERO.map(field)}
-        <CoverUploader coverImage={form.settings.heroImage || ""} pickerLabel="Hero 圖片"
+        <CoverUploader purpose="hero" coverImage={form.settings.heroImage || ""}
           onCoverChange={(url) => form.updateSetting("heroImage", url)} onError={form.setError} />
         {SECTIONS.map(([heading, fields]) => (
           <div key={heading} className="space-y-4 border-t border-line pt-4">

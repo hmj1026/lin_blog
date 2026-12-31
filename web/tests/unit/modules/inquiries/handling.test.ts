@@ -26,12 +26,12 @@ describe("合作聯絡處理", () => {
   it("依狀態與類型篩選並分頁", async () => {
     const seed = Array.from({ length: 25 }, (_, index) => inquiryRecord({
       id: `inquiry-${String(index).padStart(2, "0")}`, submissionId: `s-${index}`,
-      status: index < 22 ? "UNREAD" : "CLOSED", typeId: index === 0 ? "type-other" : "type-project",
+      status: index < 22 ? "UNREAD" : "DECLINED", typeId: index === 0 ? "type-other" : "type-project",
     }));
     const { handling } = setup(seed);
 
     expect(await handling.list({ status: "UNREAD", page: 2 })).toMatchObject({ total: 22, page: 2, totalPages: 2, items: [{}, {}] });
-    expect((await handling.list({ status: "CLOSED" })).total).toBe(3);
+    expect((await handling.list({ status: "DECLINED" })).total).toBe(3);
     expect((await handling.list({ typeId: "type-other" })).total).toBe(1);
     expect((await handling.list({ page: 99 })).page).toBe(2);
   });
@@ -90,7 +90,7 @@ describe("合作聯絡處理", () => {
     expect(rows.get("inquiry-1")!.note).toBe("甲");
   });
 
-  it("標記已讀只適用目前未讀的資料", async () => {
+  it("標記處理中只適用目前未讀的資料", async () => {
     const unread = setup();
     expect(await unread.handling.update("inquiry-1", { markRead: true, updatedAt: NOW.toISOString() }))
       .toMatchObject({ fromStatus: "UNREAD", toStatus: "READ" });
@@ -101,7 +101,7 @@ describe("合作聯絡處理", () => {
   });
 
   it.each([
-    { status: "OTHER" }, { note: "字".repeat(5001) }, {}, { name: "改名" }, { markRead: true, status: "CLOSED" },
+    { status: "CLOSED" }, { status: "OTHER" }, { note: "字".repeat(5001) }, {}, { name: "改名" }, { markRead: true, status: "DECLINED" },
   ])("不接受 %j", async (change) => {
     const { handling } = setup();
 
@@ -117,11 +117,11 @@ describe("合作聯絡處理", () => {
     const { handling } = setup();
     const { updatedAt } = await handling.detail("inquiry-1");
 
-    await handling.update("inquiry-1", { status: "CLOSED", updatedAt: updatedAt.toISOString() });
+    await handling.update("inquiry-1", { status: "DECLINED", updatedAt: updatedAt.toISOString() });
     await handling.remove("inquiry-1");
     await handling.restore("inquiry-1");
 
-    expect((await handling.list({ status: "CLOSED" })).total).toBe(1);
+    expect((await handling.list({ status: "DECLINED" })).total).toBe(1);
     expect(await handling.exportCount({})).toBe(1);
   });
 
@@ -169,7 +169,7 @@ describe("合作聯絡處理", () => {
       id: `inquiry-${String(index).padStart(3, "0")}`, submissionId: `s-${index}`,
     }));
     seed.push(inquiryRecord({ id: "deleted", submissionId: "d", deletedAt: NOW }));
-    seed.push(inquiryRecord({ id: "closed", submissionId: "c", status: "CLOSED" }));
+    seed.push(inquiryRecord({ id: "declined", submissionId: "c", status: "DECLINED" }));
     const { handling } = setup(seed);
 
     const ids: string[] = [];

@@ -37,7 +37,8 @@ it("沒有檔案時關閉，換檔與重開時只使用有效網址", async () =
 });
 
 it.each([
-  ["原始比例", 1600, 1200], ["自由", 1600, 840], ["正方形（1:1）", 1040, 1040],
+  ["原始比例", 1600, 1200], ["自由", 1600, 840], ["正方形（1:1）", 1080, 1080],
+  ["頁首橫幅（1600×920）", 1600, 920], ["4:3", 1200, 900],
   ["橫式（1200×630）", 1200, 630], ["16:9", 1280, 720], ["4:5", 960, 1200],
 ] as const)("「%s」輸出符合裁切框與預覽", async (label, width, height) => {
   render(<ImageCropperModal {...props} />);
@@ -170,4 +171,12 @@ it("滾輪、鍵盤及自由比例共用同一份裁切狀態", async () => {
   await screen.findByText("輸出尺寸 1596×1200");
   await userEvent.click(screen.getByText("自由"));
   expect(screen.getByTestId("crop-output-size")).toHaveTextContent("1596×1200");
+});
+
+it("分享圖片改選正方形時提示輸出寬度不足，仍可上傳", async () => {
+  render(<ImageCropperModal {...props} purpose="sharing" />);
+  await loadCrop();
+  await userEvent.click(screen.getByText("正方形（1:1）"));
+  expect(screen.getByText(/目前尺寸 1080×1080.*建議尺寸 1200×630/)).toBeVisible();
+  expect(screen.getByText("套用並上傳")).toBeEnabled();
 });
