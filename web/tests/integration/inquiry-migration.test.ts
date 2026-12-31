@@ -18,6 +18,22 @@ describe("合作聯絡資料遷移（資料庫）", () => {
   beforeEach(() => truncateAll(prisma));
   afterAll(() => prisma.$disconnect());
 
+  it("已結案資料只改為封存，保留到期日、備註、更新與刪除時間", async () => {
+    await seedTypes();
+    const type = await prisma.inquiryType.findUniqueOrThrow({ where: { slug: "project" } });
+    const before = await prisma.contactInquiry.create({
+      data: {
+        typeId: type.id, typeName: type.name, submissionId: "legacy", name: "小明", email: "a@example.test",
+        message: "合作", consentVersion: "v", status: "CLOSED", note: "保留備註",
+        expiresAt: new Date("2027-06-01T00:00:00Z"), updatedAt: new Date("2026-12-15T00:00:00Z"), deletedAt: new Date(),
+      },
+    });
+
+    await runMigration("20261231090100_archive_closed_inquiries");
+
+    expect(await prisma.contactInquiry.findUniqueOrThrow({ where: { id: before.id } })).toEqual({ ...before, status: "ARCHIVED" });
+  });
+
   it("預設三個類型、網址參數與填寫提示", async () => {
     await seedTypes();
 

@@ -56,6 +56,7 @@ test("選用既有圖片帶入替代文字並可改寫，之後修改媒體庫�
   // Esc 取消：欄位維持原值，焦點回到開啟按鈕
   let dialog = await openCoverPicker(page, name);
   await expect(dialog.getByRole("button", { name })).toBeVisible();
+  await expect(dialog.getByRole("button", { name })).toHaveAccessibleDescription(/目前尺寸 1×1.*建議尺寸 1080×1080/);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "從媒體庫選擇封面" })).toBeFocused();

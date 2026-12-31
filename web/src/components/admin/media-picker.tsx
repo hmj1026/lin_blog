@@ -7,8 +7,10 @@ import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import type { UploadListItemDto } from "@/modules/media/presentation/dto";
+import { ConfirmationDialog } from "./confirmation-dialog";
+import { gifSizeWarning } from "./gif-size-warning";
 import { AdminDialog } from "./admin-dialog";
-import type { CropFrame } from "./crop-preview";
+import { cropSettings, imagePurposes, recommendedSize, sizeWarning, type ImagePurpose } from "@/lib/media/image-purposes";
 import { ImageCropperModal } from "./image-cropper-modal";
 import { useCanUpload } from "./upload-permission";
 
@@ -16,15 +18,14 @@ export type PickedImage = { src: string; alt: string };
 
 type Props = {
   /** 欄位名稱，用於按鈕與對話框標題。 */
-  label: string;
+  label?: string;
+  purpose: ImagePurpose;
   onSelect: (image: PickedImage) => void;
   disabled?: boolean;
-  /** 裁切預覽使用的前台圖框。 */
-  cropFrame?: CropFrame;
 };
 
 /** 所有後台圖片欄位共用的媒體選擇器；沒有 uploads:write 時不顯示。 */
-export function MediaPicker({ label, onSelect, disabled, cropFrame = "auto" }: Props) {
+export function MediaPicker({ purpose, label = imagePurposes[purpose].name, onSelect, disabled }: Props) {
   const canUpload = useCanUpload();
   const [open, setOpen] = useState(false);
   if (!canUpload) return null;
@@ -40,8 +41,13 @@ export function MediaPicker({ label, onSelect, disabled, cropFrame = "auto" }: P
         }}>
         從媒體庫選擇
       </Button>
+      <span className="text-xs text-base-300">
+        {recommendedSize(purpose)}
+        {imagePurposes[purpose].frame === "square" && "（1:1），其他比例會完整顯示，並以底色補滿空白處。"}
+        {purpose === "content" && "（不限比例）"}
+      </span>
       {open && (
-        <PickerDialog title={`選擇${label}`} cropFrame={cropFrame} onClose={() => setOpen(false)}
+        <PickerDialog title={`選擇${label}`} purpose={purpose} onClose={() => setOpen(false)}
           onSelect={(image) => {
             onSelect(image);
             setOpen(false);
@@ -65,18 +71,20 @@ async function requestData<T>(url: string, fallback: string, signal: AbortSignal
 }
 
 /** 每次開啟都重新掛載，搜尋條件與清單不沿用上一次。 */
-function PickerDialog({ title, cropFrame, onClose, onSelect }: {
+function PickerDialog({ title, purpose, onClose, onSelect }: {
   title: string;
-  cropFrame: CropFrame;
+  purpose: ImagePurpose;
   onClose: () => void;
   onSelect: (image: PickedImage) => void;
 }) {
+  const [warnings, setWarnings] = useState<Record<string, string>>({});
   const [query, setQuery] = useState("");
   const [request, setRequest] = useState({ query: "", page: 1 });
   const [library, setLibrary] = useState<Library>();
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [smallGif, setSmallGif] = useState<{ file: File; warning: string }>();
   const [cropFile, setCropFile] = useState<File | null>(null);
   // 對話框關閉後，仍在路上的回應不可寫入欄位
   const closed = useRef(new AbortController());
@@ -125,11 +133,21 @@ function PickerDialog({ title, cropFrame, onClose, onSelect }: {
     load({ ...request });
   }
 
-  function chooseFile(file: File) {
+  async function chooseFile(file: File) {
     if (!file.type.startsWith("image/")) return setError("請選擇圖片檔案");
     setError("");
-    if (needsCrop(file)) setCropFile(file);
-    else void upload(() => uploadImageBlob(file, file.name));
+    if (needsCrop(file)) return setCropFile(file);
+    // GIF 略過裁切，讀不到尺寸時仍可直接上傳原檔。
+    const { signal } = closed.current;
+    setBusy(true);
+    const warning = await gifSizeWarning(file, purpose);
+    if (signal.aborted) return;
+    if (warning) {
+      setBusy(false);
+      setSmallGif({ file, warning });
+      return;
+    }
+    await upload(() => uploadImageBlob(file, file.name));
   }
 
   async function upload(send: () => Promise<{ src: string }>) {
@@ -173,7 +191,7 @@ function PickerDialog({ title, cropFrame, onClose, onSelect }: {
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) chooseFile(file);
+                if (file) void chooseFile(file);
               }} />
           </label>
         </div>
@@ -193,11 +211,17 @@ function PickerDialog({ title, cropFrame, onClose, onSelect }: {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {library.items.map((item) => (
                 <button type="button" key={item.id} disabled={busy}
+                  aria-label={item.originalName} aria-describedby={warnings[item.id] ? `size-${item.id}` : undefined}
                   className="overflow-hidden rounded-lg border border-line p-2 text-left" onClick={() => choose(item)}>
                   {isSiteImage(item.src) && (
-                    <Image unoptimized src={item.src} alt="" width={160} height={90} className="aspect-video w-full object-cover" />
+                    <Image unoptimized src={item.src} alt="" width={160} height={90} className="aspect-video w-full object-cover"
+                      onLoad={({ currentTarget }) => {
+                        const warning = sizeWarning(purpose, { width: currentTarget.naturalWidth, height: currentTarget.naturalHeight });
+                        if (warning) setWarnings(previous => ({ ...previous, [item.id]: warning }));
+                      }} />
                   )}
                   <span className="block truncate">{item.originalName}</span>
+                  {warnings[item.id] && <span id={`size-${item.id}`} className="block text-xs">{warnings[item.id]}</span>}
                 </button>
               ))}
             </div>
@@ -213,7 +237,14 @@ function PickerDialog({ title, cropFrame, onClose, onSelect }: {
         )}
       </div>
     </AdminDialog>
-    <ImageCropperModal file={cropFile} defaultRatio="original" frame={cropFrame} error={error}
+    {smallGif && <ConfirmationDialog open title="仍要上傳這張圖片嗎？" description={smallGif.warning}
+      confirmLabel="繼續上傳" onCancel={() => setSmallGif(undefined)}
+      onConfirm={() => {
+        const { file } = smallGif;
+        setSmallGif(undefined);
+        void upload(() => uploadImageBlob(file, file.name));
+      }} />}
+    <ImageCropperModal file={cropFile} {...cropSettings(purpose)} error={error}
       onCancel={() => {
         setCropFile(null);
         setError("");

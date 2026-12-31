@@ -15,9 +15,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/components/admin/draft-preview", () => ({ DraftPreview: () => null }));
 vi.mock("@/components/admin/post-form/content-editor-field", () => ({ ContentEditorField: () => null }));
 vi.mock("@/components/admin/post-form/cover-uploader", () => ({
-  CoverUploader: ({ onCoverChange, imageLabel, pickerLabel }: {
-    onCoverChange: (url: string) => void; imageLabel?: string; pickerLabel?: string;
-  }) => <button type="button" onClick={() => onCoverChange("/api/files/x")}>圖片欄位 {pickerLabel ?? imageLabel}</button>,
+  CoverUploader: ({ onCoverChange, purpose }: {
+    onCoverChange: (url: string) => void; purpose: string;
+  }) => <button type="button" onClick={() => onCoverChange("/api/files/x")}>圖片欄位 {purpose}</button>,
 }));
 
 const fetchMock = vi.fn();

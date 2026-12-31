@@ -127,3 +127,14 @@ The system SHALL support switching the upload storage backend via environment co
 #### Scenario: 沒有上傳權限
 - **WHEN** 使用者沒有上傳權限
 - **THEN** 系統不提供選擇器，也拒絕讀取媒體清單
+
+### Requirement: Image Size Guidance
+裁切工具 SHALL 提供 1:1、1600×920、4:3、16:9、1200×630、4:5、原始比例與自由比例，且圖片欄位 SHALL 標示該用途的建議尺寸。
+
+#### Scenario: 為固定用途選圖
+- **WHEN** 管理者在有建議尺寸的欄位上傳或裁切圖片
+- **THEN** 畫面顯示建議尺寸，裁切預選對應比例，仍可改選其他比例
+
+#### Scenario: 圖片小於建議尺寸
+- **WHEN** 選用的圖片小於建議尺寸
+- **THEN** 系統說明目前尺寸與建議尺寸，由管理者決定是否使用

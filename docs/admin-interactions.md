@@ -163,7 +163,7 @@
 | 分頁（收件、表單設定、邀約類型、合作邀約頁面） | 切換頁面，只列出有權限者 | `inquiries:manage`、`settings:manage` | — | 單元 |
 | 狀態與類型篩選、分頁、已刪除 | 更新清單，條件保留在網址 | `inquiries:manage` | 說明沒有符合的聯絡 | 單元、E2E |
 | 查看、寄送 Email | 開啟詳情；以 `mailto:` 開啟寄信程式，不改狀態 | `inquiries:manage` | — | 單元、E2E |
-| 標記已讀、儲存狀態與備註 | 儲存並重新讀取清單與未讀數；失敗時保留輸入，離開前提醒 | `inquiries:manage` | — | 單元、E2E |
+| 標記處理中、儲存狀態與備註 | 儲存並重新讀取清單與未讀數；失敗時保留輸入，離開前提醒 | `inquiries:manage` | — | 單元、E2E |
 | 刪除、還原 | 確認視窗顯示最後可還原日期與永久清除；封存資料由伺服器拒絕 | `inquiries:manage` | 說明沒有符合的聯絡 | 單元、E2E |
 | 重寄通知 | 確認後寄送並顯示結果；通知未啟用時不提供 | `inquiries:manage` | — | 單元 |
 | 匯出 CSV | 確認個資提醒後下載；稽核寫入失敗時不下載 | `inquiries:manage` 與 `exports:download` | 只有標題列 | 單元、E2E |

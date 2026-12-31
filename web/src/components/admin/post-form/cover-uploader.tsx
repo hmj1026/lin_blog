@@ -4,20 +4,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmationDialog } from "../confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
+import { gifSizeWarning } from "../gif-size-warning";
 import { Field } from "./field";
 import { getImageDimensions } from "./utils";
 import { MediaPicker, type PickedImage } from "../media-picker";
 import { requestErrorMessage } from "@/lib/api-client";
 import { loadCropTarget, needsCrop, uploadCroppedImage, uploadIdFromSrc, uploadImageBlob, type CropTarget } from "@/lib/media/upload-image";
 import { useCanUpload } from "../upload-permission";
-
-/** 文章封面的建議邊長；前台以 1:1 圖框顯示。 */
-const COVER_SIZE = 1040;
+import { cropSettings, imagePurposes, sizeWarning, type ImagePurpose } from "@/lib/media/image-purposes";
 
 type CoverUploaderProps = {
-  /** 文章封面與首頁圖片為 1:1：顯示建議尺寸，裁切預設正方形。 */
-  square?: boolean;
-  imageLabel?: string;
+  purpose: ImagePurpose;
   coverImage: string;
   /** sameImage 只有重新裁切目前顯示的圖時為 true；呼叫端據此保留替代文字。 */
   onCoverChange: (url: string, change?: { sameImage: boolean }) => void;
@@ -31,10 +28,10 @@ type CoverUploaderProps = {
 };
 
 export function CoverUploader({
-  square = false, imageLabel, coverImage, onCoverChange, onError, showPreview = true, pickerLabel = imageLabel ?? "封面", onPick,
+  purpose, coverImage, onCoverChange, onError, showPreview = true, pickerLabel, onPick,
 }: CoverUploaderProps) {
   const canUpload = useCanUpload();
-  const [minWidth, minHeight] = square ? [COVER_SIZE, COVER_SIZE] : [1200, 630];
+  const imageLabel = imagePurposes[purpose].frame === "circle" ? imagePurposes[purpose].name : undefined;
   const coverInputRef = useRef<HTMLInputElement | null>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
   // 開啟裁切流程的按鈕讀檔時會停用，流程結束後焦點要回到該按鈕
@@ -48,9 +45,9 @@ export function CoverUploader({
   const uploadId = uploadIdFromSrc(coverImage);
   const recropNoteId = useId();
   const showRecropNote = canUpload && !!coverImage && !uploadId;
-  const cropFrame = square ? "square" : imageLabel ? "circle" : "auto";
 
-  const [smallCover, setSmallCover] = useState<{ file: File; width: number; height: number } | null>(null);
+  const [smallCover, setSmallCover] = useState<{ file: File; warning: string } | null>(null);
+  const confirmCrop = smallCover && needsCrop(smallCover.file);
 
   useEffect(() => {
     if (!returnFocusRef.current || busy || cropTarget || smallCover) return;
@@ -77,28 +74,33 @@ export function CoverUploader({
     }
   }
 
-  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
     returnFocusRef.current = actionsRef.current?.querySelector("button") ?? null;
+    void processFile(file);
+  }
+
+  async function processFile(file: File, confirmed = false) {
     setUploadingCover(true);
     try {
-      if (!needsCrop(file)) {
-        onCoverChange((await uploadImageBlob(file, file.name)).src, { sameImage: false });
-        return;
+      const crop = needsCrop(file);
+      if (!confirmed) {
+        const warning = crop
+          ? (imageLabel ? "" : sizeWarning(purpose, await getImageDimensions(file)))
+          : await gifSizeWarning(file, purpose);
+        if (warning) {
+          setSmallCover({ file, warning });
+          return;
+        }
       }
-      const { width, height } = await getImageDimensions(file);
-      const tooSmall = width < minWidth || height < minHeight;
-      if (!imageLabel && tooSmall) {
-        setSmallCover({ file, width, height });
-        return;
-      }
-      startCrop({ file });
+      if (crop) startCrop({ file });
+      else onCoverChange((await uploadImageBlob(file, file.name)).src, { sameImage: false });
     } catch (error: unknown) {
       onError(requestErrorMessage(error, "封面上傳失敗"));
     } finally {
       setUploadingCover(false);
-      e.target.value = "";
     }
   }
 
@@ -135,7 +137,7 @@ export function CoverUploader({
           >
             移除{imageLabel ?? "封面"}
           </Button>
-          <MediaPicker label={pickerLabel} cropFrame={cropFrame} disabled={busy}
+          <MediaPicker label={pickerLabel} purpose={purpose} disabled={busy}
             onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
           {canUpload && (
             <input
@@ -151,7 +153,6 @@ export function CoverUploader({
         {showRecropNote && (
           <p id={recropNoteId} className="mt-2 text-xs text-base-300">只有媒體庫的圖片可以重新裁切；要調整這張圖，請重新上傳原圖。</p>
         )}
-        {square && <p className="mt-2 text-xs text-base-300">建議尺寸 {COVER_SIZE}×{COVER_SIZE}（1:1），其他比例會完整顯示，並以底色補滿空白處。</p>}
         {!imageLabel && showPreview && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -162,19 +163,19 @@ export function CoverUploader({
 
       <ConfirmationDialog
         open={!!smallCover}
-        title="仍要繼續裁切嗎？"
-        description={`封面建議尺寸至少 ${minWidth}×${minHeight}。你選的圖片：${smallCover?.width}×${smallCover?.height}`}
-        confirmLabel="繼續裁切"
+        title={confirmCrop ? "仍要繼續裁切嗎？" : "仍要上傳這張圖片嗎？"}
+        description={smallCover?.warning ?? ""}
+        confirmLabel={confirmCrop ? "繼續裁切" : "繼續上傳"}
         onCancel={() => setSmallCover(null)}
         onConfirm={() => {
-          if (smallCover) startCrop({ file: smallCover.file });
+          if (!smallCover) return;
+          void processFile(smallCover.file, true);
           setSmallCover(null);
         }}
       />
       <ImageCropperModal
         file={cropTarget?.file ?? null}
-        defaultRatio={square || imageLabel ? "square" : "landscape"}
-        frame={cropFrame}
+        {...cropSettings(purpose)}
         error={cropError}
         onCancel={() => { setCropTarget(null); setCropError(null); }}
         onConfirm={async (image) => {

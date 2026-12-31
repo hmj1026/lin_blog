@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskEmail, preselectTypeId, isExpiringSoon, typeInputErrors } from "@/modules/inquiries/client";
+import { INQUIRY_STATUSES, INQUIRY_STATUS_LABELS, maskEmail, preselectTypeId, isExpiringSoon, typeInputErrors } from "@/modules/inquiries/client";
 import { DAY, NOW } from "./memory-ports";
 
 const types = [
@@ -28,12 +28,20 @@ describe("網址參數預選", () => {
   });
 });
 
+it("依處理順序提供五種合作聯絡狀態", () => {
+  expect(INQUIRY_STATUSES).toEqual(["UNREAD", "READ", "REPLIED", "DECLINED", "ARCHIVED"]);
+  expect(INQUIRY_STATUSES.map((status) => INQUIRY_STATUS_LABELS[status])).toEqual(["未讀", "處理中", "已回覆", "不合作", "封存"]);
+});
+
 describe("到期提醒", () => {
   it.each([
     ["UNREAD", 14, true],
     ["READ", 1, true],
+    ["READ", 0, true],
+    ["UNREAD", 0, true],
     ["UNREAD", 15, false],
     ["REPLIED", 1, false],
+    ["DECLINED", 1, false],
     ["ARCHIVED", 1, false],
   ] as const)("%s 剩 %s 天時標示為 %s", (status, days, expected) => {
     expect(isExpiringSoon({ status, expiresAt: new Date(NOW.getTime() + days * DAY) }, NOW)).toBe(expected);

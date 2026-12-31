@@ -83,7 +83,7 @@ export function SearchSharingCard(props: SearchSharingCardProps) {
             <img src={ogImage} alt="分享圖片縮圖" className="h-16 w-24 rounded-lg object-cover" />
           )}
           <div className="flex flex-wrap gap-2">
-            <MediaPicker label="分享圖片" onSelect={({ src }) => onOgImageChange(src)} />
+            <MediaPicker purpose="sharing" onSelect={({ src }) => onOgImageChange(src)} />
             {ogImage.trim() && (
               <Button type="button" variant="secondary" onClick={() => onOgImageChange("")}>
                 移除，改用封面

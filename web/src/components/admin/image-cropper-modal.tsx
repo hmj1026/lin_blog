@@ -8,9 +8,11 @@ import { exportCrop } from "@/lib/media/crop-output";
 import { outputSize, sourceRect, type CropRatioId } from "@/lib/media/crop-geometry";
 import { CropControls, CropStage, useCropStage } from "./crop-stage";
 import { CropPreview, type CropFrame } from "./crop-preview";
+import { recommendedSize, sizeWarning, type ImagePurpose } from "@/lib/media/image-purposes";
 
 type Props = {
   file: File | null;
+  purpose?: ImagePurpose;
   defaultRatio: CropRatioId;
   frame: CropFrame;
   error?: string | null;
@@ -98,6 +100,9 @@ function CropDialog(props: DialogProps) {
         {!unreadable && <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div inert={busy}><CropStage stage={stage} image={image} url={url} onError={onError} /></div>
           <div className="min-w-0 space-y-3">
+            {props.purpose && <p aria-live="polite">
+              {(result && sizeWarning(props.purpose, result.size)) || recommendedSize(props.purpose)}
+            </p>}
             {result && <CropPreview {...result} url={url} frame={frame} />}
             <div inert={busy} className="space-y-3"><CropControls stage={stage} source={result?.source} /></div>
             <p>拖曳框內移動裁切框，拖曳框外移動圖片；放大後可拖曳圖片。</p>

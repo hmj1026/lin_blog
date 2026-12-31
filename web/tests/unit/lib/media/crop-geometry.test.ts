@@ -46,7 +46,10 @@ it("固定比例時，改一邊另一邊跟著變", () => {
 });
 
 it("原始比例保留原尺寸，自由比例限制長邊，固定比例不放大小圖", () => {
-  const [original, free, square, landscape, wide] = cropRatios;
+  expect(cropRatios.map(item => item.label)).toEqual([
+    "正方形（1:1）", "頁首橫幅（1600×920）", "4:3", "16:9", "橫式（1200×630）", "4:5", "原始比例", "自由",
+  ]);
+  const [square, , , wide, landscape, , original, free] = cropRatios;
   expect(outputSize(natural, original)).toEqual(natural);
   expect(outputSize({ width: 1500, height: 3000 }, free)).toEqual({ width: 960, height: 1920 });
   expect(outputSize({ width: 43.51, height: 43.49 }, square)).toEqual({ width: 44, height: 44 });

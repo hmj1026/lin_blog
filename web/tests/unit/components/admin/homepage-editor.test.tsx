@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
@@ -34,10 +35,12 @@ function server(...responses: Array<Response | Promise<Response>>) {
 const bodyOf = (send: ReturnType<typeof server>, call: number) => JSON.parse(send.mock.calls[call][1].body);
 
 /** 以生活分類和未公開文章模擬既有選取項目。 */
-function setup({ initial = structuredClone(DEFAULT_HOMEPAGE), draft = null as null | Homepage, canPublish = true } = {}) {
-  render(<HomepageEditor initial={initial} canPublish={canPublish} publicRevision={3}
+function setup({ initial = structuredClone(DEFAULT_HOMEPAGE), draft = null as null | Homepage, canPublish = true, canUpload = false } = {}) {
+  render(<UploadPermissionProvider canUpload={canUpload}>
+    <HomepageEditor initial={initial} canPublish={canPublish} publicRevision={3}
     draft={draft && { content: draft, revision: 5, editorName: "阿明", updatedAt: new Date() }}
-    categories={categories} posts={[{ id: "draft", title: "草稿標題", readable: false }]} />);
+    categories={categories} posts={[{ id: "draft", title: "草稿標題", readable: false }]} />
+  </UploadPermissionProvider>);
   return userEvent.setup();
 }
 
@@ -117,10 +120,10 @@ describe("首頁草稿編輯", () => {
   });
 
   it("主視覺與關於的圖片欄位標示 1:1 建議尺寸", () => {
-    setup();
+    setup({ canUpload: true });
     for (const name of ["主視覺", "關於"]) {
       openSection(name);
-      expect(within(screen.getByRole("region", { name })).getByText(/建議尺寸 1040×1040（1:1）/)).toBeVisible();
+      expect(within(screen.getByRole("region", { name })).getByText(/建議尺寸 1080×1080（1:1）/)).toBeVisible();
     }
   });
 

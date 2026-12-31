@@ -78,7 +78,7 @@ export function SiteSettingsForm({ initialSettings, canUpload = false }: Props) 
               {!canUpload && <p className="text-sm text-primary">沒有圖片上傳權限，仍可修改文字或移除現有圖片。</p>}
               {([["authorAvatar", "作者頭像"], ["brandLogo", "品牌標誌"]] as const).map(([key, label]) =>
                 canUpload ? (
-                  <CoverUploader key={key} imageLabel={label} coverImage={settings[key] ?? ""}
+                  <CoverUploader key={key} purpose={key} coverImage={settings[key] ?? ""}
                     onCoverChange={(url) => updateSetting(key, url || null)} onError={setError} />
                 ) : settings[key] && (
                   <Button key={key} variant="secondary" onClick={() => updateSetting(key, null)}>移除{label}</Button>

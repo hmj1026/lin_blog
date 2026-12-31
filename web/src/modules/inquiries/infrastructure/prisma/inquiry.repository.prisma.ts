@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type InquiryStatus as PrismaInquiryStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { InquiryFilter, InquiryRecord, InquiryRepository } from "../../application/ports";
 
@@ -7,12 +7,21 @@ const select = {
   status: true, consentVersion: true, notifyStatus: true, createdAt: true, updatedAt: true, expiresAt: true, deletedAt: true,
 } satisfies Prisma.ContactInquirySelect;
 
+const archivedStatuses: PrismaInquiryStatus[] = ["ARCHIVED", "CLOSED"];
+
+function toInquiryRecord(row: Prisma.ContactInquiryGetPayload<{ select: typeof select }>): InquiryRecord {
+  return { ...row, status: row.status === "CLOSED" ? "ARCHIVED" : row.status };
+}
+
 const newestFirst: Prisma.ContactInquiryOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
 const RETENTION_STATE_ID = "default";
 
 /** 到期資料一律排除，不論是否已刪除或封存。 */
 function toWhere({ now, status, typeId, deleted }: InquiryFilter): Prisma.ContactInquiryWhereInput {
-  return { expiresAt: { gt: now }, deletedAt: deleted ? { not: null } : null, status, typeId };
+  return {
+    expiresAt: { gt: now }, deletedAt: deleted ? { not: null } : null, typeId,
+    status: status === "ARCHIVED" ? { in: archivedStatuses } : status,
+  };
 }
 
 export const inquiryRepositoryPrisma: InquiryRepository = {
@@ -37,12 +46,13 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
       prisma.contactInquiry.findMany({ where, select, orderBy: newestFirst, ...page }),
       prisma.contactInquiry.count({ where }),
     ]);
-    return { items, total };
+    return { items: items.map(toInquiryRecord), total };
   },
 
-  findById(id, now) {
+  async findById(id, now) {
     // 含已刪除：後台單筆詳情支援檢視與復原已刪除聯絡
-    return prisma.contactInquiry.findFirst({ where: { id, expiresAt: { gt: now } }, select });
+    const row = await prisma.contactInquiry.findFirst({ where: { id, expiresAt: { gt: now } }, select });
+    return row ? toInquiryRecord(row) : null;
   },
 
   async update(id, now, data, expected) {
@@ -58,7 +68,7 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
   async softDelete(id, now) {
     // 狀態條件與更新同一句，避免刪除與封存同時發生
     const { count } = await prisma.contactInquiry.updateMany({
-      where: { id, deletedAt: null, status: { not: "ARCHIVED" }, expiresAt: { gt: now } },
+      where: { id, deletedAt: null, status: { notIn: archivedStatuses }, expiresAt: { gt: now } },
       data: { deletedAt: now },
     });
     return count > 0;
@@ -78,14 +88,15 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
       prisma.contactInquiry.findMany({ where, select, orderBy: newestFirst, take }),
       prisma.contactInquiry.count({ where }),
     ]);
-    return { items, total };
+    return { items: items.map(toInquiryRecord), total };
   },
 
-  listBatch(filter, after: InquiryRecord | null, take) {
+  async listBatch(filter, after: InquiryRecord | null, take) {
     const cursor: Prisma.ContactInquiryWhereInput = after
       ? { OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }] }
       : {};
-    return prisma.contactInquiry.findMany({ where: { ...toWhere(filter), ...cursor }, select, orderBy: newestFirst, take });
+    const rows = await prisma.contactInquiry.findMany({ where: { ...toWhere(filter), ...cursor }, select, orderBy: newestFirst, take });
+    return rows.map(toInquiryRecord);
   },
 
   count(filter) {
