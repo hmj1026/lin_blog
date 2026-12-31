@@ -1,6 +1,9 @@
 import { expect, type APIResponse, type Page } from "@playwright/test";
 import type { DraftPage } from "../../../src/modules/page-drafts/domain";
+import { createPrismaClient } from "../../../src/lib/prisma-client";
+import { sitePageSchema } from "../../../src/modules/site-pages/schema";
 import { SAME_ORIGIN } from "./auth";
+import { loadDatabaseUrl } from "./db";
 
 const REVISIONS = "/api/revisions/homepage/default";
 const draftUrl = (name: DraftPage) => `/api/page-drafts/${name}`;
@@ -37,6 +40,13 @@ export async function publishPage(page: Page, name: DraftPage, content: object):
   await discardPageDraft(page, name);
   await savePageDraft(page, name, content);
   await publishDraft(page, name);
+}
+
+/** 目前公開的合作邀約；測試開始前記下，供結束時還原。 */
+export async function readCollaboration() {
+  const prisma = createPrismaClient(loadDatabaseUrl());
+  const row = await prisma.sitePage.findUnique({ where: { key: "collaboration" } }).finally(() => prisma.$disconnect());
+  return sitePageSchema.parse(row ?? {});
 }
 
 /** 捨棄首頁草稿。 */

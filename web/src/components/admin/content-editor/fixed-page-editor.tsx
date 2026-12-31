@@ -17,6 +17,7 @@ import { Field } from "../post-form/field";
 import { RevisionHistory } from "../revision-history";
 import { useAuthoringContent } from "../use-authoring-content";
 import { useDraft, type DraftState } from "../use-draft";
+import { STRIPPED_WARNING, useStripSaveConfirmation } from "../use-strip-save-confirmation";
 import { ContentEditorFrame } from "./content-editor-frame";
 import { CONTENT_FIELDS, type FixedPage } from "./fields";
 import { PageSearchFields } from "./page-search-fields";
@@ -240,13 +241,24 @@ function FixedPageEditor<Stored extends object>({ config, initial, draft, public
   const { values } = form;
   const state = useDraft({
     url: `/api/page-drafts/${page}`, content: config.write(values), draft, publicRevision,
+    paused: form.stripped ? STRIPPED_WARNING : null,
     // initial 由伺服器端產生，發布後重新讀取才能比對下一次的變更
     onPublicChanged: () => router.refresh(),
   });
   const [previewing, setPreviewing] = useState(false);
   const [publishAttempted, setPublishAttempted] = useState(false);
   const altMissing = Boolean(values.portrait) && !values.portraitAlt.trim();
-  const save = () => { if (state.dirty) void state.save(); };
+  const strip = useStripSaveConfirmation();
+  /** 會剝除格式時先確認；取消時不執行，輸入保留。 */
+  async function confirmed<T>(send: () => Promise<T>): Promise<T | undefined> {
+    return form.stripped && !(await strip.ask()) ? undefined : send();
+  }
+  const guarded = {
+    ...state,
+    save: () => confirmed(state.save),
+    replaceWithMine: () => confirmed(state.replaceWithMine),
+    publish: (confirm?: number) => confirmed(() => state.publish(confirm)),
+  };
 
   function validate() {
     setPublishAttempted(altMissing);
@@ -263,19 +275,22 @@ function FixedPageEditor<Stored extends object>({ config, initial, draft, public
         showPreviewButton: true,
         // 儲存完成後預覽會自行更新
         onPreviewClick() {
-          save();
-          setPreviewing(true);
+          if (!state.dirty) return setPreviewing(true);
+          void confirmed(() => {
+            setPreviewing(true);
+            return state.save();
+          });
         },
         extra: <RevisionHistory resource={page} name={heading} size="sm" unsaved={state.dirty} draft={{ revision: state.revision }}
           onReload={state.unsaved.reloadDiscardingChanges} />,
         message: null,
         saving: state.busy !== null,
-        onSubmit: save,
+        onSubmit: () => { if (state.dirty) void guarded.save(); },
       }}
       status={
         <>
           <p className="text-sm text-base-300">編輯會自動儲存為草稿，按「發布」後訪客才看得到。</p>
-          <DraftToolbar draft={state} canPublish={canPublish} validate={validate} publishWarningTitle="確認發布的變更"
+          <DraftToolbar draft={guarded} canPublish={canPublish} validate={validate} publishWarningTitle="確認發布的變更"
             publishWarning={describePublish(config.read(initial), values, config.visibilityEffects)} />
         </>
       }
@@ -285,12 +300,13 @@ function FixedPageEditor<Stored extends object>({ config, initial, draft, public
       <AdminDialog open={previewing} size="large" title={`預覽：${heading}`} onClose={() => setPreviewing(false)}
         actions={<Button type="button" size="sm" variant="ghost" onClick={() => setPreviewing(false)}>關閉</Button>}>
         <div className="space-y-3 overflow-y-auto p-4">
-          {state.failure || state.conflict
+          {(state.failure && !state.busy) || state.conflict
             ? <AdminFeedback tone="error" message="最近的修改尚未儲存，預覽顯示上次儲存的內容。關閉預覽可查看原因。" />
             : null}
           <DraftPreview page={page} version={state.version} />
         </div>
       </AdminDialog>
+      {strip.dialog}
     </ContentEditorFrame>
   );
 }

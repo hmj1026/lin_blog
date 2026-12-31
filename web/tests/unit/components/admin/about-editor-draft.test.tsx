@@ -201,7 +201,12 @@ describe("關於我的摘要與人物圖片", () => {
     });
   });
 
-  it("移除圖片時一併清掉替代文字", async () => {
+  it("沒有媒體庫權限且尚無圖片時說明原因", () => {
+    setup();
+    expect(screen.getByText("選擇圖片需要媒體庫權限。")).toBeVisible();
+  });
+
+  it("移除圖片時一併清掉替代文字",async () => {
     const { send, user } = setup({ initial: { ...published, ...noSeo, ...intro } });
     await user.click(screen.getByRole("button", { name: "移除人物圖片" }));
     expect(screen.queryByRole("img", { name: "人物圖片預覽" })).toBeNull();

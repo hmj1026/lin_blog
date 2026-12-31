@@ -12,7 +12,7 @@ import { newSlugError, normalizeSlug, slugFromTitle, findBrandNameMentions, keep
 import { useAuthoringContent } from "../use-authoring-content";
 import { brandMentionWarning, useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
 import { useDraft } from "../use-draft";
-import { useStripSaveConfirmation } from "../use-strip-save-confirmation";
+import { STRIPPED_WARNING, useStripSaveConfirmation } from "../use-strip-save-confirmation";
 import { leaveReloadNotice, takeReloadNotice } from "../reload-notice";
 import { useUnsavedChanges } from "../use-unsaved-changes";
 import type { FieldError, PostField } from "./field-error";
@@ -108,7 +108,6 @@ function draftContent(values: Values) {
 
 const NO_CONTENT = {};
 const DRAFT_NOUN = "變更";
-const STRIPPED_WARNING = "偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。";
 
 function toggle(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];

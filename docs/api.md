@@ -235,7 +235,7 @@
 - 429：`PUT` 各草稿端點有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
 - 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
-- 合作邀約只能經由草稿發布；`GET /api/site-pages/collaboration`（`settings:manage`）讀取目前公開的內容。
+- 合作邀約只能經由草稿發布，沒有直接讀寫公開內容的端點。
 - 首頁的 `content` 另有選填的 `showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter`，發布時寫入站點設定的同名欄位；未帶時保留目前公開的值。
 - 首頁的精選案例區塊（`key: "cases"`）以 `caseId` 指定一筆案例，空字串代表未指定；改選時只接受已公開且標題不含「【範例】」的案例，否則回 400。
 

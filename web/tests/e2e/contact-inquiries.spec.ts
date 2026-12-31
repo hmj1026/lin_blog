@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Browser } from "@playwright/test";
-import { publishPage, savePageDraft } from "./helpers/page-drafts";
+import { publishPage, readCollaboration, savePageDraft } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 const SETTINGS = "/api/admin/inquiries/settings";
@@ -133,9 +133,8 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
 
 test("儲存合作邀約草稿後，公開頁不變，合作聯絡表單照常可送出；發布後公開頁才更新", async ({ page, browser }) => {
   test.setTimeout(90_000);
-  const collaboration = "/api/site-pages/collaboration";
   const stamp = Date.now();
-  const originalPage = (await (await page.request.get(collaboration)).json()).data;
+  const originalPage = await readCollaboration();
   const originalSettings = (await (await page.request.get("/api/site-settings")).json()).data;
   const saveSettings = async (data: object) =>
     expect((await page.request.put(SETTINGS, { headers: SAME_ORIGIN, data })).ok()).toBeTruthy();
@@ -174,8 +173,7 @@ test("儲存合作邀約草稿後，公開頁不變，合作聯絡表單照常�
 });
 
 test("合作邀約未發布時以不可快取的 301 轉到合作聯絡", async ({ page }) => {
-  const collaboration = "/api/site-pages/collaboration";
-  const originalPage = (await (await page.request.get(collaboration)).json()).data;
+  const originalPage = await readCollaboration();
   const originalSettings = (await (await page.request.get("/api/site-settings")).json()).data;
   const setPublished = (published: boolean) => publishPage(page, "collaboration", { ...originalPage, published });
   const setContact = async (showContact: boolean) =>

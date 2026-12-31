@@ -1,20 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
-import { publishPage } from "./helpers/page-drafts";
+import { publishPage, readCollaboration } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 test("後台發布合作邀約與聯絡我，取消發布後公開頁回應 404", async ({ page }) => {
   test.setTimeout(90_000);
   await loginAsAdmin(page);
-  const collaboration = "/api/site-pages/collaboration";
   const settings = "/api/site-settings";
-  const read = async (url: string) => {
-    const response = await page.request.get(url);
-    expect(response.ok()).toBeTruthy();
-    return (await response.json()).data;
-  };
-  const original = await read(collaboration);
-  const { showContact, contactTitle } = await read(settings);
+  const original = await readCollaboration();
+  const current = await page.request.get(settings);
+  expect(current.ok()).toBeTruthy();
+  const { showContact, contactTitle } = (await current.json()).data;
   const title = `測試頁 ${Date.now()}`;
 
   try {

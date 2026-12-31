@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmationDialog } from "./confirmation-dialog";
 
+/** 內容會被剝除格式而暫停自動儲存時的說明。 */
+export const STRIPPED_WARNING = "偵測到會被剝除的區塊結構或 inline 樣式，已暫停自動儲存；請手動儲存或改用原始 HTML 模式。";
+
 /** 一般模式儲存會剝除格式時，先取得使用者同意。 */
 export function useStripSaveConfirmation() {
   const [open, setOpen] = useState(false);

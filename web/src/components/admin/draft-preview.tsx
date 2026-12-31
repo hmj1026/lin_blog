@@ -10,6 +10,7 @@ const VIEWPORT_HEIGHT = 640;
 
 /**
  * 嵌入草稿預覽頁。version 改變時重新載入：瀏覽器在新內容到達前保留目前畫面，載入後回到原捲動位置。
+ * 首次載入或切換版型完成前呼叫 reload() 無效，會停在儲存前的內容，因此等載入完成再更新。
  */
 export function DraftPreview({ page, version, layouts = [], onSelect }: {
   page: DraftPage;
@@ -29,16 +30,19 @@ export function DraftPreview({ page, version, layouts = [], onSelect }: {
   const { width } = DEVICES[device];
   const scale = available ? Math.min(1, available / width) : 1;
 
-  useEffect(() => {
-    if (loaded.current === version) return;
+  function reload(view: Window) {
     loaded.current = version;
-    const view = frame.current?.contentWindow;
-    if (!view) return;
-    // 上一次重新載入還沒完成時，目前的捲動位置不是使用者停留的位置
-    if (!reloading.current) scroll.current = view.scrollY;
     reloading.current = true;
     view.location.reload();
-  }, [version]);
+  }
+  const refresh = useEffectEvent(() => {
+    const view = frame.current?.contentWindow;
+    if (loaded.current === version || !view || view.location.href !== frame.current?.src) return;
+    // 上一次重新載入還沒完成時，目前的捲動位置不是使用者停留的位置
+    if (!reloading.current) scroll.current = view.scrollY;
+    reload(view);
+  });
+  useEffect(() => refresh(), [version]);
 
   const receive = useEffectEvent((event: MessageEvent) => {
     const target = readPreviewSelection(event, frame.current?.contentWindow);
@@ -86,8 +90,11 @@ export function DraftPreview({ page, version, layouts = [], onSelect }: {
           className="mx-auto block origin-top-left bg-surface"
           style={{ width, height: VIEWPORT_HEIGHT / scale, transform: `scale(${scale})` }}
           onLoad={() => {
+            const view = frame.current?.contentWindow;
+            if (!view) return;
+            if (loaded.current !== version) return reload(view);
             reloading.current = false;
-            frame.current?.contentWindow?.scrollTo(0, scroll.current);
+            view.scrollTo(0, scroll.current);
           }}
         />
       </div>

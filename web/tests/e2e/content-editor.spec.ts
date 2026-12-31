@@ -7,7 +7,7 @@ import { SITE_LAYOUTS } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { waitForHydrated } from "./helpers/hydration";
-import { discardPageDraft, publishPage } from "./helpers/page-drafts";
+import { discardPageDraft, publishPage, readCollaboration } from "./helpers/page-drafts";
 import { setPageSwitches } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -74,16 +74,13 @@ const KINDS = [
 const titleField = (page: Page) => page.getByRole("textbox", { name: "標題", exact: true });
 const bar = (page: Page) => page.getByTestId("post-form-action-bar");
 
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(async () => {
   const prisma = createPrismaClient(loadDatabaseUrl());
   const { showAbout, showCases, ...about } = await prisma.siteSetting.upsert({
     where: { key: "default" }, create: { key: "default" }, update: {}, select: { ...ABOUT_SELECT, showAbout: true, showCases: true },
   });
   await prisma.$disconnect();
-  const page = await browser.newPage();
-  const collaboration = await data(await page.request.get("http://localhost:3000/api/site-pages/collaboration")) as object;
-  original = { about, switches: { showAbout, showCases }, collaboration };
-  await page.close();
+  original = { about, switches: { showAbout, showCases }, collaboration: await readCollaboration() };
 });
 
 test.beforeEach(async ({ page }) => {
@@ -141,6 +138,54 @@ for (const kind of KINDS) {
     }
   });
 }
+
+test("合作邀約：一般模式會剝除格式時不自動儲存，取消保留輸入，確認後才存進草稿", async ({ page }) => {
+  await publishPage(page, "collaboration", COLLABORATION);
+  await gotoSettled(page, "/admin/collaboration");
+  const writes: string[] = [];
+  page.on("request", (request) => { if (request.method() === "PUT") writes.push(request.url()); });
+  await page.getByRole("button", { name: "視覺內容原始碼" }).click();
+  const source = page.getByRole("textbox", { name: "文章內容 HTML 原始碼" });
+  const rich = '<div style="color:red">版型內容</div>';
+  await source.fill(rich);
+  await expect(page.getByRole("alert").filter({ hasText: "已暫停自動儲存" })).toBeVisible();
+  await expect(page.getByText("尚未儲存", { exact: true })).toBeVisible();
+
+  const save = bar(page).getByRole("button", { name: "儲存" });
+  const confirm = page.getByRole("dialog", { name: "以一般模式儲存？" });
+  await save.click();
+  await confirm.getByRole("button", { name: "取消" }).click();
+  await expect(save).toBeFocused();
+  await expect(source).toHaveValue(rich);
+  expect(writes).toEqual([]);
+
+  await save.click();
+  await confirm.getByRole("button", { name: "仍要儲存" }).click();
+  await expect(page.getByText("草稿已儲存")).toBeVisible(SAVED);
+  expect(writes).toHaveLength(1);
+});
+
+test("預覽首次載入的內容早於儲存產生時，載入後更新為剛儲存的內容", async ({ page }) => {
+  const title = `預覽的標題 ${KEY}`;
+  await publishPage(page, "collaboration", COLLABORATION);
+  let rendered = () => {};
+  const firstRendered = new Promise<void>((resolve) => { rendered = resolve; });
+  await page.route("**/admin/preview/collaboration", async (route) => {
+    const response = await route.fetch();
+    rendered();
+    // 畫面已知道儲存完成，首次載入才送達
+    await expect(page.getByText("草稿已儲存")).toBeVisible(SAVED);
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/page-drafts/collaboration", async (route) => {
+    if (route.request().method() === "PUT") await firstRendered;
+    await route.continue();
+  });
+  await gotoSettled(page, "/admin/collaboration");
+  await titleField(page).fill(title);
+  await bar(page).getByRole("button", { name: "預覽" }).click();
+  await expect(page.frameLocator("iframe[title='草稿預覽']").getByRole("heading", { level: 1, name: title })).toBeVisible(SAVED);
+});
 
 test("改回草稿後告知結果並移動焦點，活動紀錄記在這篇文章", async ({ page }) => {
   test.setTimeout(90_000);
