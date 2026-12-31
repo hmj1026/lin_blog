@@ -55,7 +55,7 @@ function initialFields(initial: PostFormData) {
     unreadableMetrics: initial.unreadableMetrics ?? 0,
     brandName: initial.brandName ?? "",
     brandPublic: initial.brandPublic ?? false,
-    // 升級前的案例各筆期間相同時直接帶入；不同時留空，由編輯者統整
+    // 升級前的案例，公開指標的期間相同時直接帶入；不同時留空，由編輯者統整
     casePeriod: initial.casePeriod ?? sharedPeriod(initial.metrics ?? []),
     caseCoverImage: initial.caseCoverImage ?? "",
     caseCoverImageAlt: initial.caseCoverImageAlt ?? "",

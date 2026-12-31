@@ -68,9 +68,9 @@ export const missingMetricField = (metric: CaseMetric) => REQUIRED.find((key) =>
 /** 前台顯示的期間：案例有填時優先，否則沿用該筆的舊期間。 */
 export const displayedPeriod = (metric: CaseMetric, casePeriod?: string | null) => casePeriod?.trim() || metric.period.trim();
 
-/** 各筆舊期間相同時可帶入為案例期間；沒有或彼此不同時為空字串。 */
+/** 公開指標的舊期間相同時可帶入為案例期間；沒有或彼此不同時為空字串。未公開指標的期間不帶入，以免隨案例期間公開。 */
 export function sharedPeriod(metrics: CaseMetric[]) {
-  const periods = new Set(metrics.map(({ period }) => period.trim()).filter(Boolean));
+  const periods = new Set(metrics.filter((metric) => metric.public).map(({ period }) => period.trim()).filter(Boolean));
   return periods.size === 1 ? [...periods][0]! : "";
 }
 
@@ -177,7 +177,7 @@ export function anonymousCaseWarning(brand: { brandName?: string | null; brandPu
   };
 }
 
-/** 批次發布與匯入用的提醒；不含名稱本身。沒有未公開的名稱出現時回傳 null。 */
+/** 版本還原與匯入草稿用的提醒；不含名稱本身。沒有未公開的名稱出現時回傳 null。 */
 export function brandMentionWarning(brand: { brandName?: string | null; brandPublic?: boolean }, fields: Parameters<typeof findBrandNameMentions>[1]): string | null {
   if (brand.brandPublic) return null;
   const places = findBrandNameMentions(brand.brandName ?? "", fields);

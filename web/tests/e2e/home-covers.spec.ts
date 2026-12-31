@@ -15,7 +15,7 @@ const readCovers = (page: Page) => page.locator("[data-flush-bottom] img").evalu
     const { offsetWidth: width, offsetHeight: height } = image.parentElement!;
     return {
       // 案例封面為 16:9，其餘 1:1
-      width, height: image.closest("a[href^='/cases/']") ? height * 16 / 9 : height, objectFit: getComputedStyle(image).objectFit,
+      width, height, expectedRatio: image.closest("a[href^='/cases/']") ? 16 / 9 : 1, objectFit: getComputedStyle(image).objectFit,
       ratio: image.naturalWidth / image.naturalHeight,
       loaded: Number(new URL(image.currentSrc || image.src).searchParams.get("w")),
     };
@@ -63,7 +63,8 @@ async function checkLayouts(page: Page, testInfo: TestInfo) {
       expect(covers.some(({ ratio }) => ratio > 1)).toBe(true);
       for (const cover of covers) {
         expect(cover.objectFit).toBe("contain");
-        expect(Math.abs(cover.width - cover.height), `${label} ${width}px ${JSON.stringify(cover)}`).toBeLessThanOrEqual(1);
+        // 圖框的寬高是取整數的像素，各容許約 1px 誤差
+        expect(Math.abs(cover.width / cover.height - cover.expectedRatio), `${label} ${width}px ${JSON.stringify(cover)}`).toBeLessThanOrEqual(2 / cover.height);
         expect(cover.loaded, `${label} ${width}px 載入寬度`).toBeGreaterThanOrEqual(Math.floor(cover.width));
       }
       expect(await preview.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${label} ${width}px`).toBe(0);

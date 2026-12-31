@@ -33,6 +33,13 @@ describe("公開指標的統計期間", () => {
     expect(sharedPeriod([metric({ period: "上半年" }), metric({ period: "下半年" })])).toBe("");
     expect(sharedPeriod([])).toBe("");
   });
+
+  it("未公開指標的期間不帶入，也不影響公開指標", () => {
+    const hidden = metric({ period: "內部期間", public: false });
+    expect(sharedPeriod([hidden])).toBe("");
+    expect(sharedPeriod([metric(), hidden])).toBe("");
+    expect(sharedPeriod([metric({ period: "上半年" }), hidden])).toBe("上半年");
+  });
 });
 
 describe("發布檢查", () => {
@@ -101,6 +108,19 @@ describe("封面順序", () => {
     expect(firstContentImage(`<img src="${src}">`)).toBeNull();
     expect(firstContentImage(`<img src="${src}"><img src="https://img.example/a.png?a=1&amp;b=2">`))
       .toEqual({ image: "https://img.example/a.png?a=1&b=2", alt: "" });
+  });
+
+  it.each([
+    ["hidden 屬性", '<img hidden src="/a">'],
+    ["hidden 的外層", '<div hidden><p>文字<br></p><span><img src="/a"></span></div>'],
+    ["display:none", '<img style="color:red; Display : none !important" src="/a">'],
+    ["display:none 的外層", '<div style="display:none"><p>文字<img src="/a"></p></div>'],
+    ["追蹤像素", '<img src="/a" width="1" height="1">'],
+    ["寬為 0", '<img src="/a" width="0">'],
+    ["樣式高為 1px", '<img src="/a" style="width:100px;height:1px">'],
+  ])("略過看不見的圖：%s", (_name, html) => {
+    expect(firstContentImage(html)).toBeNull();
+    expect(firstContentImage(`${html}<img src="/b" width="800" style="width:100%;height:auto">`)).toEqual({ image: "/b", alt: "" });
   });
 
   it("不讀取註解、樣式與程式中的圖片", () => {

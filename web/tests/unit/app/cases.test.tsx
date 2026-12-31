@@ -127,6 +127,18 @@ it("搜尋卡片標示案例並連到案例頁", () => {
   expect(screen.getByText("實戰案例").closest("a")).toHaveAttribute("href", "/cases/demo");
 });
 
+it("搜尋卡片的案例沒有圖片時不顯示圖框與預設圖；文章照常顯示預設圖", () => {
+  const post = { slug: "demo", title: "範例", excerpt: "摘要", category: null, coverImage: null, publishedAt: null };
+  const { rerender, container } = render(<SearchResultCard post={{ ...post, type: "CASE" }} />);
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(container.querySelector(".aspect-square")).toBeNull();
+
+  rerender(<SearchResultCard post={{ ...post, type: "CASE", coverImage: "/images/case.png" }} />);
+  expect(screen.getByRole("img", { name: "範例" })).toBeInTheDocument();
+  rerender(<SearchResultCard post={{ ...post, type: "ARTICLE" }} />);
+  expect(screen.getByRole("img", { name: "範例" })).toBeInTheDocument();
+});
+
 it("列表卡片只顯示指標名稱與數值；沒有公開客戶名稱時標示匿名，沒有圖片時不留圖框", async () => {
   await show();
 

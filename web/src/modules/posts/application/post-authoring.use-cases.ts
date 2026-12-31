@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
 import { changeAffectsPublicSite, isPostStatus, isReadablePost, keptPublishedAt, normalizeSlug, publicationChanges, type PostStatus, type PostType, type PublicationChange } from "../domain";
-import { brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
+import { anonymousCaseWarning, brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
 import { newSlugError, nextAvailableSlug, slugFromTitle } from "../domain/slug";
 import { publishProblems } from "../domain/publish-check";
 import { toPostVersion } from "../domain/post-version";
@@ -57,14 +57,14 @@ function assertPublishable(
   throw new ApiException(problems.map(p => p.message).join("；"), 400, PUBLISH_PROBLEM_CODES[problems[0].field]);
 }
 
-/** 匯入或還原寫入後的案例內容是否帶有未公開的品牌名稱；省略的案例欄位沿用目前值。 */
-function writtenBrandWarning(
+/** 匯入或還原寫入後的案例，用來檢查品牌名稱的內容；省略的案例欄位沿用目前值。 */
+function writtenBrand(
   text: { title: string; excerpt: string; content: string; seoTitle?: string | null; seoDescription?: string | null; coverImageAlt?: string | null },
   written: CaseDisclosure & CaseCoverText,
   current: AdminPostRecord | null,
 ) {
   const previous = current ? disclosureOf(current) : NOTHING_PUBLIC;
-  return brandMentionWarning(
+  return [
     {
       brandName: written.brandName === undefined ? previous.brandName : written.brandName,
       brandPublic: written.brandPublic ?? previous.brandPublic,
@@ -76,7 +76,7 @@ function writtenBrandWarning(
       casePeriod: written.casePeriod === undefined ? previous.casePeriod : written.casePeriod,
       caseCoverImageAlt: (written.caseCoverImageAlt === undefined ? current?.caseData?.caseCoverImageAlt : written.caseCoverImageAlt) ?? "",
     },
-  );
+  ] as const;
 }
 
 /** 沒有任何公開項目的基準。 */
@@ -155,7 +155,7 @@ export function restoredContent(version: RestorableVersion, post: AdminPostRecor
   const warnings = [
     unreadable && saved?.metrics ? UNREADABLE_METRICS_NOTICE : null,
     post.type === "CASE"
-      ? writtenBrandWarning({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content }, restoredCase, post)
+      ? brandMentionWarning(...writtenBrand({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content }, restoredCase, post))
       : null,
   ].filter((warning): warning is string => Boolean(warning));
   return {
@@ -509,10 +509,12 @@ export function createPostAuthoringUseCases(deps: {
           /** 寫入成功後列出需要編輯者確認的事項。 */
           const report = () => {
             const hidden = restricted?.hidden.join("、");
+            const brand = (p.type ?? current?.type) === "CASE" ? writtenBrand(p, importedCase, current) : null;
             const notices = [
               hidden && (formerCase ? `此代稱屬於改名過的案例，公開設定未套用，${hidden}維持不公開` : `${hidden}需重新確認，已維持不公開`),
               unreadable && p.metrics ? UNREADABLE_METRICS_NOTICE : null,
-              (p.type ?? current?.type) === "CASE" ? writtenBrandWarning(p, importedCase, current) : null,
+              // 發布或排程的匿名案例一律提醒，與批次發布相同；草稿只在出現品牌名稱時提醒
+              brand && (status === "DRAFT" ? brandMentionWarning(...brand) : anonymousCaseWarning(...brand)?.description),
             ];
             results.notices.push(...notices.filter(Boolean).map((notice) => `${slug}：${notice}`));
           };

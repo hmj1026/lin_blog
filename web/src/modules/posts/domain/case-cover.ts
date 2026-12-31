@@ -13,18 +13,29 @@ function isReadableImage(url: string) {
 
 const NOT_DISPLAYED = new Set(["style", "script", "template", "noscript"]);
 
-/** 內文第一張可安全讀取的圖；讀不到時為 null。 */
+/** `hidden` 屬性或 `display:none`：元素與其內容都不顯示。 */
+const isHidden = (name: string, { hidden, style = "" }: Record<string, string>) =>
+  NOT_DISPLAYED.has(name) || hidden !== undefined || /(?:^|;)\s*display\s*:\s*none\b/i.test(style);
+
+/** 寬或高在 1 以下，例如追蹤像素。 */
+const isTiny = ({ width = "", height = "", style = "" }: Record<string, string>) =>
+  [width, height].some((size) => Number.parseFloat(size) <= 1)
+  || [...style.matchAll(/(?:^|;)\s*(?:width|height)\s*:\s*([\d.]+)(?:px)?\s*(?=;|!|$)/gi)].some(([, size]) => Number(size) <= 1);
+
+/** 內文第一張看得見且可安全讀取的圖；讀不到時為 null。 */
 export function firstContentImage(html: string): CaseCover | null {
   let found: CaseCover | null = null;
-  let hidden = 0;
+  /** 開啟中的元素是否隱藏；內層沿用外層。 */
+  const hidden: boolean[] = [];
   const parser = new Parser({
-    onopentag(name, { src = "", alt = "" }) {
-      if (NOT_DISPLAYED.has(name)) hidden += 1;
-      const image = src.trim();
-      if (!found && !hidden && name === "img" && isReadableImage(image)) found = { image, alt: alt.trim() };
+    onopentag(name, attributes) {
+      hidden.push(Boolean(hidden.at(-1)) || isHidden(name, attributes));
+      if (found || name !== "img" || hidden.at(-1) || isTiny(attributes)) return;
+      const image = (attributes.src ?? "").trim();
+      if (isReadableImage(image)) found = { image, alt: (attributes.alt ?? "").trim() };
     },
-    onclosetag(name) {
-      if (NOT_DISPLAYED.has(name)) hidden -= 1;
+    onclosetag() {
+      hidden.pop();
     },
   });
   parser.end(html);

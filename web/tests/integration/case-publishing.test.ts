@@ -301,11 +301,30 @@ describe("匯入", () => {
     expect((await stored("demo")).metrics).toEqual(raw);
   });
 
+  it("匯入已發布的匿名案例時列出與批次發布相同的提醒；草稿、文章與公開品牌名稱者不列", async () => {
+    const reminder = "請檢查標題、內文與圖片是否出現客戶名稱";
+    const posts = [
+      file({ slug: "anonymous" }), file({ slug: "unnamed", brandName: null }),
+      file({ slug: "scheduled", status: "SCHEDULED", publishedAt: new Date(Date.now() + 86_400_000).toISOString() }),
+      file({ slug: "draft", status: "DRAFT" }), file({ slug: "article", type: "ARTICLE" }), file({ slug: "open", brandPublic: true }),
+    ];
+    const batch = await draft("batch", { industryId });
+    const { results } = await postsUseCases.batchPostAction({ action: "publish", postIds: [batch.id] });
+
+    const result = await postsUseCases.importPosts({ posts });
+
+    expect(result).toMatchObject({ created: 6, errors: [] });
+    expect(results[0].warning).toContain(reminder);
+    expect(result.notices).toEqual(["anonymous", "unnamed", "scheduled"].map((slug) => `${slug}：${results[0].warning}`));
+    const again = await postsUseCases.importPosts({ posts: [posts[0]], mode: "overwrite" });
+    expect(again.notices).toEqual([`anonymous：${results[0].warning}`]);
+  });
+
   it("列出內容含未公開品牌名稱的篇目，仍然匯入", async () => {
     const result = await postsUseCases.importPosts({ posts: [file({ excerpt: `與${SECRET_BRAND}合作` })] });
 
     expect(result.created).toBe(1);
-    expect(result.notices).toEqual([expect.stringMatching(/imported.*未公開的品牌名稱.*摘要/)]);
+    expect(result.notices).toEqual([expect.stringMatching(/imported.*出現品牌名稱：摘要/)]);
     expect(result.notices.join()).not.toContain(SECRET_BRAND);
   });
 });

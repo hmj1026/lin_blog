@@ -297,13 +297,21 @@ describe("案例編輯欄位", () => {
   });
 
   it("各筆期間相同時自動帶入，不算尚未儲存；儲存後保留各筆原值", async () => {
-    show({ metrics: ["一", "二"].map((name) => ({ ...metric, name, period: "上半年" })) });
+    show({ metrics: ["一", "二"].map((name) => ({ ...metric, name, period: "上半年", public: true })) });
     expect(screen.getByLabelText("統計期間")).toHaveValue("上半年");
     await userEvent.click(screen.getByRole("button", { name: "預覽" }));
     expect(screen.queryByTestId("save-first-prompt")).toBeNull();
 
     await save();
     expect(sent()).toMatchObject({ casePeriod: "上半年", metrics: [{ period: "上半年" }, { period: "上半年" }] });
+  });
+
+  it("未公開指標的期間不帶入案例期間，儲存也不送出", async () => {
+    show({ metrics: [{ ...metric, period: "內部期間" }] });
+    expect(screen.getByLabelText("統計期間")).toHaveValue("");
+
+    await save();
+    expect(sent()).toMatchObject({ casePeriod: null, metrics: [{ period: "內部期間", public: false }] });
   });
 
   it("各筆期間不同時不合併，列出原值並提示統整", async () => {
