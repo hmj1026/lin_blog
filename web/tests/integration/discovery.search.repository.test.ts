@@ -83,6 +83,26 @@ describe("discoveryPostsRepositoryPrisma.searchPublished", () => {
     });
   }
 
+  it("指定比對分類與標籤時，只比對公開且未刪除的名稱", async () => {
+    const post = (slug: string, data: object) => prisma.post.create({ data: {
+      slug, title: slug, excerpt: "摘要", content: "內文", status: "PUBLISHED", publishedAt: new Date("2026-01-10"), ...data,
+    } });
+    const deletedAt = new Date();
+    const category = (slug: string, data: object = {}) => ({ categories: { create: { slug, name: `主題 ${slug}`, ...data } } });
+    const tag = (slug: string, data: object = {}) => ({ tags: { create: { slug, name: `主題 ${slug}`, ...data } } });
+    await post("by-category", category("shown"));
+    await post("by-tag", tag("kept"));
+    await post("hidden-category", category("hidden", { purpose: "HIDDEN" }));
+    await post("deleted-category", category("gone", { deletedAt }));
+    await post("deleted-tag", tag("removed", { deletedAt }));
+    const search = async (includeTaxonomy?: boolean) => (await discoveryPostsRepositoryPrisma.searchPublished({
+      query: "主題", page: 1, pageSize: 10, includeTaxonomy,
+    })).items.map(({ slug }) => slug).sort();
+
+    expect(await search(true)).toEqual(["by-category", "by-tag"]);
+    expect(await search()).toEqual([]);
+  });
+
   it("matches only published, non-deleted posts by title or excerpt", async () => {
     await seedPosts();
 

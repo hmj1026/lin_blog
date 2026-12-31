@@ -4,6 +4,7 @@ import { getTemplate } from "@/components/templates";
 import { PostListTemplate } from "@/components/templates/post-list";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { toTemplatePost } from "@/lib/frontend/template-post";
+import { getPageImage } from "@/lib/server/page-image";
 import { postsQueries } from "@/lib/server-queries";
 
 // 讀取 searchParams（category/tag/page）→ Next 強制 per-request 動態渲染，ISR 無法快取（見 fix-perf-caching）
@@ -89,6 +90,7 @@ export default async function BlogPage({ searchParams }: BlogPageProps) {
       unknownCategory={unknownCategory}
       activeTag={activeTag}
       paginationQueryParams={paginationQueryParams}
+      headerImage={await getPageImage("blog-header")}
     />
   );
 }

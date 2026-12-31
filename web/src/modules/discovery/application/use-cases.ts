@@ -44,7 +44,7 @@ export function createDiscoveryUseCases(deps: { posts: DiscoveryPostsPort; analy
      * 結果，避免探索模組意外列出全部文章。頁碼與每頁筆數有界（page >= 1，
      * 1 <= pageSize <= 20，預設 10）。
      */
-    searchPublicPosts: async (params: { query: string; page?: number; pageSize?: number }) => {
+    searchPublicPosts: async (params: { query: string; page?: number; pageSize?: number; includeTaxonomy?: boolean }) => {
       const trimmed = params.query.trim();
       if (trimmed === "") {
         return { kind: "empty-query" as const, query: trimmed };
@@ -53,7 +53,7 @@ export function createDiscoveryUseCases(deps: { posts: DiscoveryPostsPort; analy
       const page = clampInt(params.page ?? SEARCH_MIN_PAGE, SEARCH_MIN_PAGE, SEARCH_MAX_PAGE);
       const pageSize = clampInt(params.pageSize ?? SEARCH_DEFAULT_PAGE_SIZE, 1, SEARCH_MAX_PAGE_SIZE);
 
-      const result = await deps.posts.searchPublished({ query: trimmed, page, pageSize });
+      const result = await deps.posts.searchPublished({ query: trimmed, page, pageSize, includeTaxonomy: params.includeTaxonomy });
 
       return {
         kind: "results" as const,

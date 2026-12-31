@@ -3,8 +3,10 @@ import { badRequest } from "@/lib/errors";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
 import { copy, draftLinkSchema, isSafeHref, linkSchema } from "./copy-fields";
-import { placementLabel, SECTION_EXTRA_LABELS } from "./declarations";
-import { draftLayoutFields, findMergedProblems, isSame, omitUnchangedLayoutKeys, publishLayoutFields } from "./layout-content";
+import { placementLabel, SECTION_EXTRA_LABELS, type LayoutBlockKey } from "./declarations";
+import {
+  defaultArrangement, draftLayoutFields, findMergedProblems, isSame, omitUnchangedLayoutKeys, publishLayoutFields, type SectionExtras,
+} from "./layout-content";
 import { insertMissing } from "./stored-items";
 
 /** 共用首頁設定的區塊；預設順序即顯示順序。 */
@@ -21,7 +23,7 @@ export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
   sticker?: true; description?: true; image?: true; links?: number; count?: true; categories?: true; posts?: true;
   excludeFeatured?: true; featuredCase?: true;
 }> = {
-  hero: { sticker: true, description: true, image: true, links: 1 },
+  hero: { sticker: true, description: true, image: true, links: 2 },
   featured: { sticker: true, description: true, links: 1, posts: true },
   topics: { categories: true },
   latest: { sticker: true, links: 1, count: true, categories: true, excludeFeatured: true },
@@ -177,6 +179,8 @@ export function assertPublishableMerge(draft: Homepage, merged: Homepage) {
   const problems = findMergedProblems(draft, merged).map(({ path, message, fromPublic }) => (
     describeIssue(merged, path, message) + (fromPublic ? PUBLIC_PROBLEM_HINT : "")
   ));
+  // 版型、編排與服務標題都可能沿用公開值，併入後才知道 V9 實際會顯示什麼
+  problems.push(...findBlankV9Titles(merged));
   if (problems.length) throw badRequest(problems.join("\n"));
 }
 
@@ -190,6 +194,32 @@ export function requiresTitle(section: HomeSection) {
   return section.enabled && !isBlankSection(section);
 }
 
+/** V9 區塊使用的共用首頁區塊；專業服務與工具箱的內容不在共用首頁。 */
+const sectionKeyOf = (block: LayoutBlockKey) => (block === "content" ? "featured" : block);
+
+/** 換算成 V9 實際的開關：依編排決定，共用區塊自己的開關只影響其他版型；V9 沒有的區塊視為關閉。 */
+export function applyV9Switches(sections: HomeSection[], arrangement = defaultArrangement("V9")): HomeSection[] {
+  const shown = new Set<string>(arrangement.blocks.filter(({ enabled }) => enabled).map(({ key }) => sectionKeyOf(key)));
+  return sections.map((section) => ({ ...section, enabled: shown.has(section.key) }));
+}
+
+const SERVICES_TITLE_PROBLEM = `區塊「${SECTION_EXTRA_LABELS.services}」標題：請填寫標題`;
+
+/**
+ * V9 開啟的區塊必須有標題；主視覺與關於全部留空時不顯示，照舊可以發布。
+ * 傳入併入公開值之後的完整內容：缺少的部分視為沒有內容。
+ */
+export function findBlankV9Titles({ layout, arrangements, sectionExtras, sections }: Homepage): string[] {
+  if (layout !== "V9") return [];
+  const { blocks } = arrangements?.V9 ?? defaultArrangement("V9");
+  return blocks.flatMap(({ key, enabled }) => {
+    if (!enabled) return [];
+    if (key === "services") return sectionExtras?.services?.title.trim() ? [] : [SERVICES_TITLE_PROBLEM];
+    const section = sections.find((item) => item.key === sectionKeyOf(key));
+    return !section || section.title.trim() || isBlankSection(section) ? [] : [`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`];
+  });
+}
+
 /** 發布前的完整驗證；失敗時逐項指出需要補上的欄位。 */
 export function parsePublishableHomepage(draft: Homepage): Homepage {
   const content = fillAddedFields(draft);
@@ -198,12 +228,17 @@ export function parsePublishableHomepage(draft: Homepage): Homepage {
   for (const section of content.sections) {
     if (requiresTitle(section) && !section.title.trim()) problems.push(`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`);
   }
+  // 草稿沒有帶專業服務時會沿用公開的值，這裡無從判斷，由併入後的檢查負責
+  problems.push(...findBlankV9Titles(content).filter((problem) => !problems.includes(problem)
+    && (problem !== SERVICES_TITLE_PROBLEM || content.sectionExtras?.services)));
   for (const item of content.navItems) {
     if (!item.label.trim()) problems.push(`導覽項目 ${NAV_ITEM_PATHS[item.key]}：請填寫名稱`);
   }
   if (!parsed.success || problems.length) throw badRequest(problems.join("\n"));
   return parsed.data;
 }
+
+const usableLinks = (links: HomeSection["links"]) => links.filter((link) => link.label.trim() && isSafeHref(link.href));
 
 const PAGE_SWITCH_LABELS: Record<(typeof PAGE_SWITCH_KEYS)[number], string> = {
   showBlogLink: "文章總覽開關", showAbout: "關於我開關", showCases: "實戰案例開關", showSearchEntry: "搜尋入口開關",
@@ -261,9 +296,14 @@ export function describeDraftChanges(
 /** 草稿預覽用：略過尚未填完或不安全的值，呈現發布後會看到的畫面。 */
 export function toRenderableHomepage(content: Homepage): Homepage {
   const { sections, navItems, ...switches } = fillAddedFields(content);
-  const { placements } = switches;
+  const { placements, sectionExtras } = switches;
   return {
     ...switches,
+    ...(sectionExtras && {
+      sectionExtras: Object.fromEntries(Object.entries(sectionExtras).map(
+        ([key, extra]) => [key, "links" in extra ? { ...extra, links: usableLinks(extra.links) } : extra],
+      )) as SectionExtras,
+    }),
     ...(placements && {
       placements: Object.fromEntries(Object.entries(placements).filter(([, { image }]) => image && isSiteImage(image))),
     }),
@@ -271,7 +311,7 @@ export function toRenderableHomepage(content: Homepage): Homepage {
       ...section,
       image: isSiteImage(section.image) ? section.image : "",
       coverOverrides: section.coverOverrides.filter((cover) => cover.image && isSiteImage(cover.image)),
-      links: section.links.filter((link) => link.label.trim() && isSafeHref(link.href)),
+      links: usableLinks(section.links),
       count: Math.min(12, Math.max(1, section.count)),
     })),
     navItems: navItems.map((item) => (item.label.trim() ? item : DEFAULT_HOMEPAGE.navItems.find(({ key }) => key === item.key)!)),

@@ -3,6 +3,7 @@ import { ContactForm } from "@/components/contact/contact-form";
 import { SocialLinks } from "@/components/social-links";
 
 export type ContactProps = {
+  headerImage?: import("@/modules/site-appearance/client").Placement;
   title: string;
   description: string | undefined;
   email: string | undefined;

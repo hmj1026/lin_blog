@@ -106,7 +106,8 @@ export function DraftPreview({ page, version, stale = false, layouts = [], viewL
         inner.location.reload();
         return;
       }
-      inner.scrollTo(0, scroll.current);
+      // 首次載入時本來就在頂端；預覽在 load 前就能捲到指定位置，不可蓋掉
+      if (reloading.current || navigating.current) inner.scrollTo(0, scroll.current);
       reloading.current = false;
       navigating.current = false;
       onReady?.();

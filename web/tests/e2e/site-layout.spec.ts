@@ -55,7 +55,7 @@ for (const layout of SITE_LAYOUTS) {
       for (const path of ["/", "/blog", "/search", "/privacy"]) {
         await gotoSettled(preview, path);
         await expect(preview.getByRole("contentinfo")).toBeVisible();
-        for (const width of [375, 768, 1280]) {
+        for (const width of [375, 768, 1024, 1280]) {
           await preview.setViewportSize({ width, height: 900 });
           const overflow = () => preview.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           await expect.poll(overflow, `${path}（${width}px）`).toBe(0);
@@ -90,6 +90,8 @@ test("依序改選每種版型並發布再切回，發布後對訪客生效",asy
   const visitor = await browser.newContext();
   const visitorPage = await visitor.newPage();
   try {
+    // V9 顯示專業服務區塊時必須有標題才能發布
+    await publishHomepage(page, { sectionExtras: { services: { eyebrow: "", title: "專業服務", description: "", links: [], serviceIds: [] } } });
     for (const layout of SITE_LAYOUTS.filter((item) => item !== DEFAULT_SITE_LAYOUT)) {
       await activate(page, layout);
       await gotoSettled(visitorPage, "/");

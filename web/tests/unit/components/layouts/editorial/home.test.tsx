@@ -30,6 +30,18 @@ describe("編輯風首頁", () => {
     expect(screen.getByRole("heading", { level: 1, name: "行銷靈感誌" })).toBeInTheDocument();
   });
 
+  it("主視覺有兩個連結時並排並留間距；只有一個時不多包一層", () => {
+    const [first, second] = [{ label: "看文章", href: "/blog" }, { label: "看服務", href: "/services" }];
+    const { unmount } = render(<EditorialHome siteName="站名" sections={[view("hero", { title: "標題", links: [first, second] })]} />);
+    const group = screen.getByRole("link", { name: "看文章" }).parentElement!;
+    expect(group).toContainElement(screen.getByRole("link", { name: "看服務" }));
+    expect(group).toHaveClass("flex", "flex-wrap", "gap-3");
+    expect(group).not.toContainElement(screen.getByRole("heading", { level: 1 }));
+    unmount();
+    render(<EditorialHome siteName="站名" sections={[view("hero", { title: "標題", links: [first] })]} />);
+    expect(screen.getByRole("link", { name: "看文章" }).parentElement).toContainElement(screen.getByRole("heading", { level: 1 }));
+  });
+
   it("留空的文案不顯示，也不改用程式內的文案", () => {
     render(<EditorialHome siteName="站名" sections={[view("latest", { title: "", posts: [tile(2)] })]} />);
     const region = screen.getByRole("region", { name: "最新文章" });

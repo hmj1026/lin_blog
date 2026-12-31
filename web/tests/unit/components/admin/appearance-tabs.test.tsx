@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
+import { PlacementFields } from "@/components/admin/homepage/placement-fields";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
@@ -418,10 +419,16 @@ describe("測試站驗收的修正", () => {
   const cleared = { image: "", alt: "", focus: { x: 50, y: 50 } };
   const picture = { image: "/api/files/a", alt: "海邊", focus: { x: 50, y: 50 } };
 
-  it("版面圖片頁籤說明目前版型顯不顯示；沒有版型支援時講明", () => {
+  it("版型不顯示版面圖片時，列出支援的版型", () => {
     server();
     setup({ initialTab: "images", publicLayout: { layout: "CLASSIC" } });
-    expect(within(panel("版面圖片")).getByText(/目前沒有任何版型會顯示版面圖片/)).toBeInTheDocument();
+    expect(within(panel("版面圖片")).getByText("目前版型「經典」不顯示這些圖片；支援的版型：V9。已放的圖片仍會保留。")).toBeInTheDocument();
+  });
+
+  it("沒有任何版型支援版面圖片時講明", () => {
+    render(<PlacementFields placements={{}} services={[]} unpublishedServices={[]} missingImages={[]} layoutName="經典"
+      supported={false} supportedNames={[]} onChange={vi.fn()} onLocate={vi.fn()} />);
+    expect(screen.getByText(/目前沒有任何版型會顯示版面圖片/)).toBeInTheDocument();
   });
 
   it("草稿選用支援的版型時說明會顯示", () => {

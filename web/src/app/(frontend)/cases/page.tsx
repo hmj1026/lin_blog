@@ -4,6 +4,7 @@ import { getTemplate } from "@/components/templates";
 import { CaseListTemplate } from "@/components/templates/case-list";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { toTemplatePost } from "@/lib/frontend/template-post";
+import { getPageImage } from "@/lib/server/page-image";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 
 // 讀取 searchParams → 每次請求動態渲染
@@ -45,5 +46,6 @@ export default async function CasesPage({ searchParams }: CasesPageProps) {
 
   const cases = data.map((post) => ({ post: toTemplatePost(toFrontendPost(post, settings)), info: post.caseInfo ?? null }));
   const CaseList = await getTemplate("caseList", CaseListTemplate);
-  return <CaseList cases={cases} industries={industries} activeSlug={active?.slug} pagination={pagination} />;
+  return <CaseList cases={cases} industries={industries} activeSlug={active?.slug} pagination={pagination}
+    headerImage={await getPageImage("cases-header")} />;
 }

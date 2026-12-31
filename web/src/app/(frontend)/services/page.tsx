@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTemplate } from "@/components/templates";
 import { ServicesTemplate } from "@/components/templates/services-template";
+import { getPagePlacements } from "@/lib/server/page-image";
 import { getServicesPageView } from "@/lib/server/storefront";
 import { sitePagesQueries } from "@/lib/server-queries";
 import { toServicesView } from "@/modules/site-pages/client";
@@ -34,5 +35,5 @@ export default async function ServicesPage() {
   if (!page) return notFound();
   const view = await getServicesPageView(page);
   const Services = await getTemplate("services", ServicesTemplate);
-  return <Services {...view} />;
+  return <Services {...view} placements={await getPagePlacements()} />;
 }

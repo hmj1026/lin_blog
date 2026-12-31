@@ -57,6 +57,10 @@ export function contentPath(slug: string, type: PostType) {
   return type === "CASE" ? casePath(slug) : postPath(slug);
 }
 
+/** 服務項目頁上單項服務的錨點；識別碼只含不需編碼的字元。 */
+export const serviceAnchor = (serviceId: string) => `service-${serviceId}` as const;
+export const servicePath = (serviceId: string) => `/services#${serviceAnchor(serviceId)}` as const;
+
 /** 帶著想詢問的服務前往合作聯絡。 */
 export const serviceInquiryPath = (serviceId: string) => `/contact?service=${encodeURIComponent(serviceId)}` as const;
 

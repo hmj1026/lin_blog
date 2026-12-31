@@ -5,6 +5,7 @@ import { getEditorialHome, getHeaderNavigation } from "@/lib/server/storefront";
 import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { SINGLETON_ID, revisionsUseCases } from "@/modules/revisions";
+import { suggestV9Homepage } from "@/modules/site-appearance/client";
 import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { defaultArrangement } from "@/modules/site-appearance/domain/layout-content";
@@ -95,10 +96,35 @@ describe("版型編排與版面圖片（資料庫）", () => {
     expect(await history()).toHaveLength(1);
   });
 
-  it("尚未開放的 V9 與損壞內容用預設並記錄錯誤", async () => {
+  it("V9 初始內容可發布並啟用；layoutKey 維持舊版映像認得的版型", async () => {
+    await publish(homepage({ layout: "EDITORIAL" }));
+    const result = await publish(suggestV9Homepage(await siteAppearanceUseCases.getHomepage()));
+    expect(result.layoutChange).toEqual({ from: "EDITORIAL", to: "V9" });
+    expect(await siteAppearanceUseCases.getLayout()).toBe("V9");
+    expect(await row()).toMatchObject({ layoutKey: "EDITORIAL", layoutSelection: { layout: "V9", legacy: "EDITORIAL" } });
+  });
+
+  it("併入公開值後，V9 顯示服務區塊但沒有標題時不能發布", async () => {
+    const suggested = suggestV9Homepage(await siteAppearanceUseCases.getHomepage());
+    const untitled = { services: { ...suggested.sectionExtras!.services!, title: "" } };
+    // 版型還不是 V9 時，空白的服務標題不影響發布
+    await publish(homepage({ sectionExtras: untitled }));
+
+    // 草稿只改版型，沒有標題是併入公開值之後才看得出來
+    await expect(publish(homepage({ layout: "V9" }))).rejects.toMatchObject({
+      status: 400, message: expect.stringContaining("標題：請填寫標題"),
+    });
+    expect(await siteAppearanceUseCases.getLayout()).toBe("CLASSIC");
+
+    await publish({ ...suggested, sectionExtras: suggested.sectionExtras });
+    // 版型已是 V9 時，沒帶版型的草稿也要擋
+    await expect(publish(homepage({ sectionExtras: untitled }))).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("不認得的版型與損壞內容用預設並記錄錯誤", async () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     await prisma.siteAppearance.create({
-      data: { key: "default", layoutKey: "EDITORIAL", layoutSelection: { layout: "V9", legacy: "EDITORIAL" }, placements: "x" },
+      data: { key: "default", layoutKey: "EDITORIAL", layoutSelection: { layout: "MAGAZINE", legacy: "EDITORIAL" }, placements: "x" },
     });
     expect(await siteAppearanceUseCases.getLayoutContent()).toMatchObject({ layout: "EDITORIAL", placements: {} });
     expect(error).toHaveBeenCalledWith("appearance.stored_value_invalid", expect.objectContaining({ part: "layout" }));

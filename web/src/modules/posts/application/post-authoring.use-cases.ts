@@ -295,6 +295,10 @@ export function createPostAuthoringUseCases(deps: {
       if (!isReadablePost({ status: post.status, deletedAt: post.deletedAt, publishedAt: post.publishedAt }, { allowDraft: input.allowDraft })) return null;
       return post;
     },
+    listSameCategoryPosts: async ({ post, take }: { post: { slug: string; categories: { id: string }[] }; take: number }) => {
+      if (!post.categories.length) return [];
+      return deps.posts.listSameCategory({ excludeSlug: post.slug, categoryIds: post.categories.map(c => c.id), take });
+    },
     listRelatedPublishedPosts: async (input: { post: { slug: string; categories: { id: string }[]; tags: { id: string }[] } }) =>
       deps.posts.listRelated({
         excludeSlug: input.post.slug,

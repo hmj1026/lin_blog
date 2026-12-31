@@ -169,22 +169,40 @@ test("版面圖片換圖只改草稿，發布後才公開", async ({ page }) => 
 });
 
 test("看位置讓預覽換到對應頁面並捲到該處，找不到時說明", async ({ page }) => {
-  await gotoSettled(page, "/admin/appearance?tab=images");
-  const card = (name: string) => page.getByRole("group", { name, exact: true }).getByRole("button", { name: "看位置" });
-  await waitForHydrated(card("生活靈感區塊"));
-  await expect(preview(page).getByRole("contentinfo")).toBeVisible(SAVED);
-  // 可放版面圖片的版型尚未開放選用，以替身放一個位置
-  await preview(page).locator("[data-site-layout]").evaluate((root) => {
-    const marker = document.createElement("div");
-    marker.dataset.placement = "life";
-    marker.style.height = "200px";
-    root.append(document.createElement("div"), marker);
-    (marker.previousSibling as HTMLElement).style.height = "2000px";
-    root.append(Object.assign(document.createElement("div"), { style: "height: 2000px" }));
+  const picture = { image: "/images/system.svg", alt: "示意圖", focus: { x: 50, y: 50 } };
+  await savePageDraft(page, "homepage", {
+    ...DEFAULT_HOMEPAGE, layout: "V9",
+    sections: DEFAULT_HOMEPAGE.sections.map((section) => (
+      section.key === "hero" ? { ...section, title: "主視覺", image: "/images/rituals.svg", imageAlt: "主視覺圖" } : section)),
+    // 合作區塊有標題才顯示
+    sectionExtras: { cta: { eyebrow: "", title: "一起聊聊", description: "", links: [] } },
+    placements: { cta: picture, "blog-header": { ...picture, image: "", alt: "" } },
   });
-  await card("生活靈感區塊").click();
-  await expect.poll(() => preview(page).locator("[data-placement='life']").evaluate((element) => element.getBoundingClientRect().top))
-    .toBeLessThan(100);
+  // 扣住首屏圖片，讓預覽的 load 晚於畫面可操作：捲動不可在 load 時被蓋回頂端
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/*rituals*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  // 預覽的 load 被扣住時，後台頁的 load 也不會發生
+  await page.goto("/admin/appearance?tab=images", { waitUntil: "domcontentloaded" });
+  const card = (name: string) => page.getByRole("button", { name: `看位置：${name}`, exact: true });
+  await waitForHydrated(card("合作區塊"));
+  await page.getByRole("button", { name: "手機", exact: true }).click();
+  await expect(preview(page).locator("[data-site-layout='v9']")).not.toHaveAttribute("inert", { timeout: 15_000 });
+
+  /** 預覽捲到圖片上緣（或已到頁底）。 */
+  const located = () => preview(page).locator("[data-placement='cta']").evaluate((element) => {
+    const bottom = document.documentElement.scrollHeight - window.innerHeight;
+    const wanted = Math.min(bottom, element.getBoundingClientRect().top + window.scrollY - 16);
+    return window.scrollY > 0 && Math.abs(window.scrollY - wanted) < 2;
+  });
+  await card("合作區塊").click();
+  await expect.poll(located).toBe(true);
+  release();
+  await expect.poll(() => preview(page).locator("body").evaluate(() => document.readyState)).toBe("complete");
+  expect(await located()).toBe(true);
 
   await card("文章總覽頁首").click();
   await expect(page.locator("iframe[title='草稿預覽']")).toHaveAttribute("src", /view=blog/);

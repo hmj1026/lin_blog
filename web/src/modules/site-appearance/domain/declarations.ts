@@ -25,7 +25,7 @@ export const LAYOUT_OPTION_LABELS = { showLatest: "顯示最新文章" } as cons
 
 /**
  * 有自己編排的版型。`closed` 開頭的項目在功能完成前尚未開放（工具箱）。
- * 版型要能被選用，須在 SITE_LAYOUT_REGISTRY 與版型元件對照表註冊畫面；V9 尚未註冊。
+ * 版型要能被選用，須在 SITE_LAYOUT_REGISTRY 與版型元件對照表註冊畫面。
  */
 export const ARRANGEMENT_DECLARATIONS = {
   V9: {

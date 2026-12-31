@@ -54,6 +54,8 @@ export type ContentPageProps = {
   excerpt?: string | null;
   portrait?: string | null;
   portraitAlt?: string | null;
+  /** 關於我下方的精選案例；共用範本不使用。 */
+  featuredCase?: import("@/lib/server/storefront").FeaturedCaseView | null;
 };
 
 /** 文章列表類頁面；以 kind 區分頁面，各自帶該頁需要的資料。 */

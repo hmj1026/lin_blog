@@ -4,6 +4,7 @@ import { getEditorialHome, getHomepageHealth } from "@/lib/server/storefront";
 import { normalizeAdminPostListQuery, postsUseCases } from "@/modules/posts";
 import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE, type Homepage, type HomeSection } from "@/modules/site-appearance/domain/homepage";
+import { defaultArrangement } from "@/modules/site-appearance/domain/layout-content";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
@@ -127,6 +128,23 @@ describe("首頁提醒與前台公開規則（資料庫）", () => {
     await siteAppearanceUseCases.updateHomepage({ ...await siteAppearanceUseCases.getHomepage(), showCases: false });
     expect(await notices()).toMatchObject({ case: 0 });
     expect((await front()).cases).toBe(false);
+  });
+
+  it("啟用 V9 時依 V9 編排判斷區塊開關；精選下架時說明由最新文章補位，未選滿不提醒", async () => {
+    const pro = await category("pro");
+    const [shown, draft] = [await publish(within(pro)), await publish({ status: "DRAFT", ...within(pro) })];
+    // 共用區塊的開關與 V9 相反：只看編排
+    await save({ featured: { enabled: false, postIds: [shown.id, shown.id] }, life: { enabled: false }, cases: { enabled: true } });
+    const arrangement = defaultArrangement("V9");
+    await db.siteAppearance.update({ where: { key: "default" }, data: {
+      layoutKey: "CLASSIC", layoutSelection: { layout: "V9", legacy: "CLASSIC" },
+      arrangements: { V9: { ...arrangement, blocks: arrangement.blocks.map((block) => (block.key === "cases" ? { ...block, enabled: false } : block)) } },
+    } });
+    expect(await notices()).toEqual({ life: 0 });
+
+    await save({ featured: { enabled: false, postIds: [shown.id, draft.id] } });
+    const { notices: list } = (await getHomepageHealth(EVERY))!;
+    expect(list.find(({ key }) => key === "featured")).toMatchObject({ count: 1, message: "編輯精選有 1 篇原文章已下架，目前以最新文章補位" });
   });
 
   it("關閉的首頁區塊不提醒；啟用經典版標示為準備項目", async () => {

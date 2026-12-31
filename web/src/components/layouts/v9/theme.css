@@ -1,0 +1,106 @@
+/* V9 配色（森林）；定案的色碼見 docs/v9-redesign.md。結構樣式在 v9.css，只有 V9 會載入 */
+:root:has([data-site-layout="v9"]) {
+  --color-primary: #26241f;
+  --color-text-muted: #6a665d;
+  --color-brand-bg: #4f5945;
+  --color-accent: #eec85f;
+  --color-accent-rgb: 238 200 95;
+  --color-accent-hover: #e2b94a;
+  --color-purple: #4f5945;
+  --color-purple-rgb: 79 89 69;
+  --color-neutral-50: #fbfaf6;
+  --color-neutral-75: #fbfaf6;
+  --color-neutral-100: #f1ece3;
+  --color-neutral-150: #ffffff;
+  --color-neutral-200: #e2dcd0;
+  --color-neutral-500: #6a665d;
+  --color-neutral-600: #403b33;
+  --color-line: #e2dcd0;
+  --color-control: #7f8877;
+  --color-bg: #fbfaf6;
+  --color-card: #ffffff;
+  --v9-on-brand: #ffffff;
+  --v9-brand-hover: #2b3329;
+  --v9-mist: #e9ece4;
+  --v9-cream: #f1ece3;
+  --v9-deep: #2b3329;
+  --v9-shadow: rgb(43 51 41 / 0.25);
+  /* 疊在照片上的漸層與文字：以全白與全黑的照片驗證，見 tests/unit/ci/v9-contrast.test.ts */
+  --v9-hero-veil: 239 231 219;
+  --v9-hero-text: #26241f;
+  --v9-cta-veil: 238 200 95;
+  --v9-cta-text: #2a2415;
+  --v9-cta-button: #2a2415;
+  --v9-cta-on-button: #ffffff;
+}
+
+:where(html):has([data-site-layout="v9"]),
+[data-site-layout="v9"] :where(.dark) {
+  @variant dark-scope {
+    --color-primary: #ece9e0;
+    --color-text-muted: #b5b3a8;
+    --color-brand-bg: #b9c6aa;
+    --color-accent: #eec85f;
+    --color-purple: #b9c6aa;
+    --color-purple-rgb: 185 198 170;
+    --color-amber-400-rgb: 203 214 190;
+    --color-amber-500-rgb: 185 198 170;
+    --color-neutral-50: #1a1d18;
+    --color-neutral-75: #1a1d18;
+    --color-neutral-100: #2a2620;
+    --color-neutral-150: #242822;
+    --color-neutral-200: #343a30;
+    --color-neutral-500: #b5b3a8;
+    --color-neutral-600: #d0cdc2;
+    --color-line: #3b4137;
+    --color-control: #7f8877;
+    --color-bg: #1a1d18;
+    --color-card: #242822;
+    --v9-on-brand: #1a1d18;
+    --v9-brand-hover: #cbd6be;
+    --v9-mist: #252c23;
+    --v9-cream: #2a2620;
+    --v9-deep: #12150f;
+    --v9-shadow: rgb(0 0 0 / 0.5);
+    --v9-hero-veil: 26 29 24;
+    --v9-hero-text: #ece9e0;
+    --v9-cta-veil: 43 51 41;
+    --v9-cta-text: #ece9e0;
+    --v9-cta-button: #ffffff;
+    --v9-cta-on-button: #26241f;
+  }
+}
+
+/* 深色模式的主色很淺：以它為底的按鈕與標籤改用深色字 */
+[data-site-layout="v9"] :is(.bg-brand, .bg-accent-600).text-white,
+[data-site-layout="v9"] :is(.hover\:bg-accent-600, .hover\:bg-brand).hover\:text-white:hover {
+  @variant dark {
+    color: var(--v9-on-brand);
+  }
+}
+
+[data-site-layout="v9"] main .bg-primary.text-white {
+  @variant dark {
+    background-color: var(--color-primary);
+    color: var(--color-bg);
+  }
+}
+
+/* 共用元件的深色卡片底是次底色（偏咖啡）：改用卡片色；滑過時保留元件自己的底色 */
+[data-site-layout="v9"] .dark\:bg-base-100:not(:hover) {
+  @variant dark {
+    background-color: var(--color-card);
+  }
+}
+
+/* 共用範本寫死的黃色系深色文字改用版型色 */
+[data-site-layout="v9"] :is(.dark\:text-amber-50, .dark\:text-amber-100, .dark\:text-amber-200) {
+  @variant dark {
+    color: var(--color-primary);
+  }
+}
+
+[data-site-layout="v9"] :focus-visible:not([class*="focus-visible:outline-hidden"], [class*="focus:outline-hidden"]) {
+  outline: 2px solid var(--color-purple);
+  outline-offset: 2px;
+}

@@ -4,6 +4,7 @@ import { getTemplate } from "@/components/templates";
 import { PostDetail } from "@/components/templates/post-detail";
 import { toFrontendPost } from "@/lib/frontend/post";
 import { canPreviewDraft } from "@/lib/server/draft-preview";
+import { getActiveLayout } from "@/lib/server/storefront";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { contentPath } from "@/lib/utils/url";
 
@@ -35,7 +36,10 @@ export default async function PostPage({ params }: PostPageProps) {
     return redirect(contentPath(post.slug, post.type));
   }
 
-  const relatedRaw = await postsQueries.listRelatedPublishedPosts({ post });
+  // V9 文末是「接著看」同分類文章；其他版型維持延伸閱讀的挑選方式
+  const relatedRaw = (await getActiveLayout()).layout === "V9"
+    ? await postsQueries.listSameCategoryPosts({ post, take: 3 })
+    : await postsQueries.listRelatedPublishedPosts({ post });
 
   // 讀取失敗一律拋錯，回退內容不可進快取（ADR-0008）
   const settings = await siteSettingsQueries.getDefault();

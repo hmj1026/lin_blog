@@ -8,7 +8,7 @@ export default function NotFound() {
       <p className="mt-2 text-base-300">你要找的內容不存在，或已被移除。</p>
       <Link
         href="/"
-        className="mt-8 rounded-full bg-primary px-6 py-2 text-sm font-semibold text-white shadow-card transition hover:opacity-90"
+        className="mt-8 rounded-full bg-primary px-6 py-2 text-sm font-semibold text-base-50 shadow-card transition hover:opacity-90"
       >
         返回首頁
       </Link>

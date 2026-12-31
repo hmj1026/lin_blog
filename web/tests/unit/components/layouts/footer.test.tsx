@@ -7,8 +7,17 @@ import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 const navigation = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
+vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => <button>切換主題</button> }));
 vi.mock("@/components/newsletter-acquisition", () => ({ NewsletterAcquisition: ({ placement }: { placement?: string }) => <form aria-label="訂閱" data-placement={placement} /> }));
-vi.mock("@/lib/server-queries", () => ({ postsQueries: {}, siteSettingsQueries: { getDefault: vi.fn() } }));
+vi.mock("@/lib/server-queries", async () => ({
+  postsQueries: { listPublishedPostsPaginated: async () => ({ pagination: { total: 0 } }) },
+  sitePagesQueries: { getCollaboration: async () => ({ published: false }), getServices: async () => ({ published: false }) },
+  siteAppearanceQueries: {
+    getHomepage: async () => (await import("@/modules/site-appearance/domain/homepage")).DEFAULT_HOMEPAGE,
+    getLayoutContent: async () => ({ arrangements: {}, sectionExtras: {}, placements: {} }),
+  },
+  siteSettingsQueries: { getDefault: vi.fn() },
+}));
 
 describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
   /** 以指定設定與路徑顯示頁尾。 */

@@ -4,6 +4,7 @@ import { PostCard } from "@/components/post-card";
 import type { TemplatePost } from "@/lib/frontend/template-post";
 
 export type BlogListProps = {
+  headerImage?: import("@/modules/site-appearance/client").Placement;
   posts: TemplatePost[];
   pagination: { page: number; total: number; totalPages: number };
   /** 有公開文章的專業分類數。 */

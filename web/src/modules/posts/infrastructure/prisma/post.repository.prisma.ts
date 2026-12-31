@@ -526,6 +526,19 @@ export const postRepositoryPrisma: PostRepository = {
     });
   },
   getById: (id) => readAdminPost(prisma, id),
+  async listSameCategory({ excludeSlug, categoryIds, take }) {
+    const posts = await prisma.post.findMany({
+      where: {
+        ...publicPostWhere(new Date()),
+        slug: { not: excludeSlug },
+        categories: { some: { id: { in: categoryIds }, deletedAt: null, purpose: { not: "HIDDEN" } } },
+      },
+      select: postListItemSelect,
+      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+      take,
+    });
+    return posts.map(mapPostRecord);
+  },
   async listRelated(params) {
     const categoryIds = params.categoryIds.filter(Boolean);
     const tagIds = params.tagIds.filter(Boolean);

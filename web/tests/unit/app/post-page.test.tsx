@@ -6,6 +6,7 @@ import { postsQueries, discoveryQueries, siteSettingsQueries } from "@/lib/serve
 import { getSession } from "@/lib/auth";
 import { cookies, draftMode } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { getActiveLayout } from "@/lib/server/storefront";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: {} }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/server-queries", () => ({
     getPreviewPost: vi.fn(),
     getPostBySlug: vi.fn(),
     listRelatedPublishedPosts: vi.fn(),
+    listSameCategoryPosts: vi.fn(async () => []),
   },
   siteSettingsQueries: {
     getDefault: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock("@/lib/server-queries", () => ({
 }));
 
 vi.mock("@/lib/server/storefront", () => ({
-  getActiveLayout: async () => ({ layout: "CLASSIC" }),
+  getActiveLayout: vi.fn(async () => ({ layout: "CLASSIC" })),
   getPublishedPages: async () => ({ blog: true, about: false, cases: true, collaboration: false, contact: false }),
 }));
 
@@ -175,6 +177,14 @@ describe("Post Page", () => {
     await page({ params: Promise.resolve({ slug: mockPost.slug }) });
     expect(notFound).toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it.each([["CLASSIC", false], ["V9", true]] as const)("%s 版型的文末文章只查一種來源", async (layout, sameCategory) => {
+    vi.mocked(getActiveLayout).mockResolvedValue({ layout } as never);
+    await PostPage({ params: Promise.resolve({ slug: mockPost.slug }) });
+    expect(vi.mocked(postsQueries.listSameCategoryPosts).mock.calls).toEqual(sameCategory ? [[{ post: mockPost, take: 3 }]] : []);
+    expect(postsQueries.listRelatedPublishedPosts).toHaveBeenCalledTimes(sameCategory ? 0 : 1);
+    vi.mocked(getActiveLayout).mockResolvedValue({ layout: "CLASSIC" } as never);
   });
 
   it("不在 build 預先產生任何文章網址", async () => {
