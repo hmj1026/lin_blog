@@ -223,7 +223,8 @@ The system SHALL support batch operations on posts.
 
 #### Scenario: Batch publish
 - **WHEN** an admin selects posts and clicks "Publish"
-- **THEN** all selected DRAFT posts SHALL change to PUBLISHED
+- **THEN** the selected DRAFT posts that pass the publish readiness check SHALL change to PUBLISHED
+- **AND** the others SHALL remain drafts and be reported with their reasons
 
 #### Scenario: Batch delete
 - **WHEN** an admin selects posts and clicks "Delete"
@@ -238,7 +239,8 @@ The system SHALL support batch operations on multiple posts and SHALL distinguis
 
 #### Scenario: Batch publish
 - **WHEN** an admin selects posts and clicks batch publish
-- **THEN** all selected DRAFT posts SHALL change to PUBLISHED
+- **THEN** the selected DRAFT posts that pass the publish readiness check SHALL change to PUBLISHED
+- **AND** the others SHALL remain drafts and be reported with their reasons
 
 #### Scenario: Batch set to draft
 - **WHEN** an admin selects posts and clicks batch set to draft
@@ -342,3 +344,67 @@ The admin post workflow SHALL expose soft-deleted posts in a trash view and SHAL
 - **WHEN** 管理者還原文章版本，或匯出後再匯入
 - **THEN** 封面替代文字一併保留
 - **AND** 沒有此欄位的舊匯出檔仍可匯入
+
+### Requirement: Publish Readiness Check
+The system SHALL reject making a post or case public or scheduled when it is not ready, SHALL evaluate the rules on the server after sanitization, and SHALL apply the same rules to create, update, batch publish, import, and scheduled publishing. Drafts SHALL NOT be subject to the check.
+
+#### Scenario: Missing required content
+- **WHEN** a post with a blank title, an invalid slug, or a case without an industry is published
+- **THEN** the request SHALL be rejected with a reason naming each field
+
+#### Scenario: Nothing left to display
+- **WHEN** the sanitized content contains no text and no image
+- **THEN** publishing SHALL be rejected with an explanation
+
+#### Scenario: Placeholder remains
+- **WHEN** the title, excerpt, or visible content contains `【待補】`
+- **THEN** publishing SHALL be rejected with an explanation
+
+#### Scenario: Batch publish with mixed results
+- **WHEN** an admin batch publishes several posts and only some are ready
+- **THEN** the ready posts SHALL be published
+- **AND** the reason SHALL be reported for each post that was not
+
+#### Scenario: Imported post is not ready
+- **WHEN** an imported post is marked as published or scheduled and is not ready
+- **THEN** that post SHALL NOT be imported and SHALL be reported as an error with its reasons
+- **AND** the other posts SHALL still be imported
+
+#### Scenario: Scheduled post is not ready
+- **WHEN** the scheduled time arrives and the post is not ready
+- **THEN** it SHALL remain unpublished and the reason SHALL be shown in the admin
+
+### Requirement: Available Slug Suggestion
+The system SHALL derive a slug from the title of a new post and SHALL suggest one that is not used by any post, including removed posts, or by a former slug.
+
+#### Scenario: Title already used
+- **WHEN** the derived slug is already in use
+- **THEN** the suggestion SHALL append the lowest available numeric suffix starting at `-2`
+
+#### Scenario: Stylized characters
+- **WHEN** the title contains compatibility characters such as mathematical digits
+- **THEN** the slug SHALL use their normalized form
+
+#### Scenario: Manually edited or saved slug
+- **WHEN** the admin has edited the slug or the post has already been saved
+- **THEN** changing the title SHALL NOT change the slug
+
+#### Scenario: Manual slug cleared before the first save
+- **WHEN** the admin clears a manually entered slug on a post that has never been saved
+- **THEN** changing the title SHALL suggest a slug again
+
+#### Scenario: Saved before the suggestion arrives
+- **WHEN** the admin saves while a suggestion is pending
+- **THEN** the save SHALL wait for the suggestion and use it, so that a former slug of another post is not taken over
+
+#### Scenario: Slug taken before saving
+- **WHEN** another post takes the suggested slug before the save completes
+- **THEN** the save SHALL be rejected with the conflicting post identified
+- **AND** the slug SHALL NOT be changed automatically
+
+### Requirement: Slug Characters For New Slugs
+The system SHALL trim surrounding whitespace, SHALL reject remaining whitespace and `%` in a new or changed slug, and SHALL continue to accept an existing slug that has not been changed.
+
+#### Scenario: Existing slug unchanged
+- **WHEN** a post whose existing slug contains a newly disallowed character is saved without changing the slug
+- **THEN** the save SHALL succeed

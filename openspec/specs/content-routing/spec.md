@@ -59,3 +59,10 @@
 #### Scenario: 生活分類的其他網址
 - **WHEN** 訪客以 `/category/<分類>` 或 `/blog?category=<分類>` 開啟生活分類
 - **THEN** 系統以 301 轉到 `/life/<分類>`
+
+### Requirement: Canonical URL On Posts And Cases
+Every public post and case page SHALL declare a canonical URL built from its current slug and content type.
+
+#### Scenario: Opened with tracking parameters
+- **WHEN** a post is opened with query parameters such as `utm_source`
+- **THEN** the canonical URL SHALL exclude them
