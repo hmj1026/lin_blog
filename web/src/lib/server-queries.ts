@@ -411,6 +411,7 @@ export const inquiryQueries = {
   list: cacheByObject((params: Parameters<typeof inquiryHandling.list>[0]) => inquiryHandling.list(params)),
   detail: cacheFn((id: string) => inquiryHandling.detail(id)),
   unreadSummary: cacheFn(() => inquiryHandling.unreadSummary()),
+  unreadCount: cacheFn(() => inquiryHandling.unreadCount()),
   lastPurgedAt: cacheFn(() => inquiryHandling.lastPurgedAt()),
   listTypes: cacheFn(() => inquiryTypes.list()),
   getSettings: cacheFn(() => inquirySettings.get()),

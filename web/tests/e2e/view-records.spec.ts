@@ -6,6 +6,7 @@ import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 const SLUG = "e2e-view-records";
+const USER_AGENT = "E2E-Agent Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
 const prisma = createPrismaClient(loadDatabaseUrl());
 let postId: string;
 
@@ -19,7 +20,7 @@ test.use({ storageState: AUTH_FILE, viewport: { width: 375, height: 812 } });
 test.beforeAll(async () => {
   await removeFixtures();
   ({ id: postId } = await prisma.post.create({ data: { slug: SLUG, title: "瀏覽明細測試", excerpt: "", content: "<p>內文</p>", status: "DRAFT" } }));
-  const event = { postId, slug: SLUG, ip: "203.0.113.7", userAgent: "E2E-Agent", deviceType: "MOBILE" as const };
+  const event = { postId, slug: SLUG, ip: "203.0.113.7", userAgent: USER_AGENT, deviceType: "MOBILE" as const };
   await prisma.postViewEvent.createMany({
     data: [
       { ...event, source: "facebook", fingerprint: "a" },
@@ -75,6 +76,12 @@ test("375px 下可用鍵盤由摘要篩選、逐項取消並展開技術資訊",
     await pressWhenHydrated(records.locator("summary").first(), "Enter");
     await expect(records.getByText("E2E-Agent").first()).toBeVisible();
     await expect(records.getByText("203.0.113.xxx").first()).toBeVisible();
+    // 不必在表格內橫向捲動就能讀完
+    expect(await records.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const userAgent = records.getByText(USER_AGENT).first();
+    await userAgent.scrollIntoViewIfNeeded();
+    await expect(userAgent).toBeInViewport({ ratio: 0.99 });
+    if (process.env.ADMIN_SCREENSHOT_DIR) await page.screenshot({ path: `${process.env.ADMIN_SCREENSHOT_DIR}/view-records-375.png` });
   });
 
   const layout = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: window.innerWidth }));

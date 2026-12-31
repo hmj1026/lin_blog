@@ -18,6 +18,7 @@ const ADMIN_PAGES = [
   "/admin/categories",
   "/admin/tags",
   "/admin/media",
+  "/admin/pages",
   "/admin/about",
   "/admin/collaboration",
   "/admin/inquiries",
@@ -164,23 +165,25 @@ test("未儲存的分類在離開前提醒，留下時保留輸入", async ({ pa
   const name = page.getByLabel(/ 名稱$/).first();
   const original = await name.inputValue();
   await name.fill(`${original}暫改`);
-  await page.getByRole("navigation", { name: "分類與標籤" }).getByRole("link", { name: "標籤" }).click();
+  await page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "標籤" }).click();
   const dialog = page.getByRole("dialog", { name: "尚有未儲存變更" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(page.locator(`input[value="${original}暫改"]`)).toBeVisible();
 
-  await page.getByRole("navigation", { name: "分類與標籤" }).getByRole("link", { name: "標籤" }).click();
+  await page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "標籤" }).click();
   await dialog.getByRole("button", { name: "仍要離開" }).click();
   await expect(page).toHaveURL(/\/admin\/tags$/);
 });
 
-test("匯入匯出與流量分析由文章頁進入", async ({ page }) => {
+test("匯入匯出由頁籤、流量分析由文章頁進入", async ({ page }) => {
   await gotoSettled(page, "/admin/posts");
   const main = page.getByRole("main");
-  await main.getByRole("link", { name: "匯入／匯出" }).click();
+  await expect(main.getByRole("link", { name: /匯入|實戰案例/ })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "匯入匯出" }).click();
   await expect(page).toHaveURL(/\/admin\/import-export$/);
-  await expect(page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "文章" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "內容管理" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("navigation", { name: "內容管理" }).getByRole("link", { name: "匯入匯出" })).toHaveAttribute("aria-current", "page");
   await main.getByRole("link", { name: "返回文章" }).click();
   await main.getByRole("link", { name: "流量分析" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "流量分析" })).toBeVisible();
@@ -191,8 +194,8 @@ test("只開啟編輯頁而未修改時，離開不會詢問", async ({ page }) 
   for (const path of ["/admin/about", "/admin/collaboration", "/admin/appearance", "/admin/settings", "/admin/roles", "/admin/users", "/admin/subscribers"]) {
     await gotoSettled(page, path);
     await expect(page.getByRole("main").getByText("載入中")).toHaveCount(0);
-    await page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "活動紀錄" }).click();
-    await expect(page, path).toHaveURL(/\/admin\/audit$/);
+    await page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "儀表板" }).click();
+    await expect(page, path).toHaveURL(/\/admin$/);
   }
 });
 

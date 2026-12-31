@@ -91,6 +91,11 @@ body:has(> .admin-layout) {
   outline-offset: 2px;
 }
 
+/* 頁籤列會裁切超出的部分，焦點框畫在內側 */
+.admin-layout .admin-tabs a:focus-visible {
+  outline-offset: -2px;
+}
+
 .admin-rail :is(a, button):focus-visible {
   outline-color: var(--color-rail-focus);
 }

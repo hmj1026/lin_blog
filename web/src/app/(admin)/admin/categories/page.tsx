@@ -1,4 +1,3 @@
-import { TaxonomyTabs } from "@/components/admin/taxonomy-tabs";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { CategoryAdminClient } from "@/components/admin/category-admin-client";
 import { getSession } from "@/lib/auth";
@@ -17,7 +16,6 @@ export default async function AdminCategoriesPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader title="分類管理" />
-      <TaxonomyTabs current="/admin/categories" permissions={session.user.permissions ?? []} />
       <CategoryAdminClient
         initialCategories={categories.map((c) => ({
           id: c.id,
