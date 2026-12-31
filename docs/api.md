@@ -180,7 +180,7 @@
 - 兩個 GET 的回應一律 `Cache-Control: private, no-store`。沒有 `posts:write` 的人，比較結果中不可公開文章的標題以「未公開的文章」取代。
 - 每個項目保留最近 50 筆。密碼與寄信設定不會保存，還原也不會改變它們。
 - 還原會重新執行欄位驗證、媒體引用檢查與最後一位管理員保護。
-- 稽核紀錄 `revision.restored` 記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
+- 稽核紀錄 `revision.restored`（使用者與角色為 `user.reverted`、`role.reverted`）記錄紀錄編號與改變的欄位；使用者另記前後角色，角色另記權限數量。
 - 還原會改變訂閱區塊的開關、標題、說明或確認信提示時，另需 `subscribers:configure`。
 - 項目已刪除、紀錄不存在或 `resource` 不支援時回 404；`MERGE` 紀錄須以 `undoMerge` 撤銷。
 
@@ -237,7 +237,7 @@
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/admin/audit/export` | JSON body `{from?,to?,actor?,resource?}`，條件與活動紀錄頁相同（日期為台北時間 `YYYY-MM-DD`，文字各 100 字內，空字串視為未指定）。串流 CSV：時間、Actor、Action、Resource 類型、Resource ID、安全摘要；只含 365 天內、匯出當下以前的紀錄。先寫入 `audit.exported`（日期條件、筆數，以及 `filterActor`、`filterResource` 是否使用的布林值；不記 Actor 與 Resource 的文字），失敗時回 500 且不輸出；不認得的欄位或值回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `audit:view` 與 `exports:download` |
+| POST | `/api/admin/audit/export` | JSON body `{from?,to?,actor?,resource?,type?,level?}`，條件與活動紀錄頁相同（日期為台北時間 `YYYY-MM-DD`，`actor` 與 `resource` 各 100 字內；`type` 為內容類型代號，完全相符；`level` 為 `high`、`medium` 或 `low`；空字串視為未指定）。串流 CSV：時間、Actor、Action、Resource 類型、Resource ID、安全摘要、風險等級、操作者姓名、描述；只含 365 天內、匯出當下以前的紀錄。先寫入 `audit.exported`（日期、`type`、`level` 條件、筆數，以及 `filterActor`、`filterResource` 是否使用的布林值；不記 Actor 與 Resource 的文字），失敗時回 500 且不輸出；不認得的欄位或值回 400，非同源或 `Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `audit:view` 與 `exports:download` |
 
 回應一律 `private, no-store`。沒有修改或刪除活動紀錄的端點。
 

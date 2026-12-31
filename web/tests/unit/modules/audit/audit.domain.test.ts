@@ -36,11 +36,11 @@ describe("sanitizeAuditSummary", () => {
     expect(sanitizeAuditSummary({
       scope: "x".repeat(500),
       affectedCount: 12,
-      referenceIds: Array.from({ length: 30 }, (_, index) => `id-${index}`),
+      referenceIds: Array.from({ length: 130 }, (_, index) => `id-${index}`),
     })).toEqual({
       scope: "x".repeat(200),
       affectedCount: 12,
-      referenceIds: Array.from({ length: 20 }, (_, index) => `id-${index}`),
+      referenceIds: Array.from({ length: 100 }, (_, index) => `id-${index}`),
     });
   });
 });

@@ -28,6 +28,7 @@ export function createPostsFixture() {
     isFormerCaseSlug: vi.fn(),
     countPublishedUncategorized: vi.fn(),
   };
+  posts.create.mockResolvedValue({ id: "new" });
   const versions = {
     listByPostId: vi.fn(),
     getById: vi.fn(),

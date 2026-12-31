@@ -13,7 +13,10 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+vi.mock("@/lib/server/login-audit", () => ({ loginAudit: { succeeded: vi.fn(), failed: vi.fn() } }));
+
 import { authOptions } from "@/lib/auth";
+import { loginAudit } from "@/lib/server/login-audit";
 
 const jwt = authOptions.callbacks.jwt as any;
 import { prisma } from "@/lib/db";
@@ -139,6 +142,23 @@ describe("以密碼登入", () => {
 
   it("密碼錯誤時拒絕", async () => {
     await expect(login("既有密碼 old-2b")).resolves.toBeNull();
+  });
+
+  it("成功與失敗只把帳號識別碼交給登入紀錄", async () => {
+    await login("既有密碼 old-2a");
+    expect(vi.mocked(loginAudit.succeeded).mock.calls).toEqual([["u1"]]);
+    expect(loginAudit.failed).not.toHaveBeenCalled();
+    await login("既有密碼 old-2b");
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    await expect(login("任意")).resolves.toBeNull();
+    expect(vi.mocked(loginAudit.failed).mock.calls).toEqual([["u1"], [null]]);
+  });
+
+  it("已停用的帳號密碼正確仍拒絕，並計入失敗", async () => {
+    const user = await prisma.user.findUnique({ where: { id: "u1" } });
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ ...user, deletedAt: new Date() } as any);
+    await expect(login("既有密碼 old-2a")).resolves.toBeNull();
+    expect(vi.mocked(loginAudit.failed).mock.calls).toEqual([["u1"]]);
   });
 });
 

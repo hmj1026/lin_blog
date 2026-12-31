@@ -6,7 +6,7 @@ describe("posts use cases", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    posts.getById.mockResolvedValue({ id: "1", status: "DRAFT", updatedAt: new Date(), categories: [], tags: [] });
+    posts.getById.mockResolvedValue({ id: "1", slug: "test", status: "DRAFT", updatedAt: new Date(), categories: [], tags: [] });
     posts.updateWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: new Date() });
   });
 
