@@ -160,7 +160,7 @@ describe("API: /api/posts/[id]", () => {
     it("updates post with version", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (getSession as any).mockResolvedValue({ user: { id: "user-1" } });
-      (postsUseCases.updatePostWithVersion as any).mockResolvedValue({ ok: true, id: "post-1", updatedAt: new Date() });
+      (postsUseCases.updatePostWithVersion as any).mockResolvedValue({ ok: true, id: "post-1", updatedAt: new Date(), changes: [] });
 
       const payload = { 
         slug: "slug", title: "Title", content: "Content", excerpt: "Excerpt", status: "PUBLISHED",
@@ -180,7 +180,7 @@ describe("API: /api/posts/[id]", () => {
     it("passes showRawHtmlToc through to updatePostWithVersion", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (getSession as any).mockResolvedValue({ user: { id: "user-1" } });
-      (postsUseCases.updatePostWithVersion as any).mockResolvedValue({ ok: true, id: "post-1", updatedAt: new Date() });
+      (postsUseCases.updatePostWithVersion as any).mockResolvedValue({ ok: true, id: "post-1", updatedAt: new Date(), changes: [] });
 
       const payload = {
         slug: "slug", title: "Title", content: "Content", excerpt: "Excerpt", status: "PUBLISHED",

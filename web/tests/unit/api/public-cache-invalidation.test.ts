@@ -122,21 +122,21 @@ type Mutation = {
 const mutations: Mutation[] = [
   {
     name: "POST /api/posts（非草稿）",
-    succeed: () => resolves(postsUseCases.createPost, { id: "p", status: "PUBLISHED" }),
+    succeed: () => resolves(postsUseCases.createPost, { id: "p", changes: [] }),
     fail: () => rejects(postsUseCases.createPost),
     call: () => createPost(json({ ...postBody, status: "PUBLISHED" })),
   },
   {
     name: "PUT /api/posts/[id]（影響公開頁）",
     succeed: () =>
-      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: true }),
+      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: true, changes: [] }),
     fail: () => resolves(postsUseCases.updatePostWithVersion, { ok: false, reason: "conflict" }),
     call: () => updatePost(json(postBody, "PUT"), context),
   },
   {
     name: "PATCH /api/posts/[id] featured（非草稿）",
     succeed: () => {
-      resolves(postsUseCases.setPostFeatured, { id: "id-1", featured: true, affectsPublic: true });
+      resolves(postsUseCases.setPostFeatured, { id: "id-1", featured: true, affectsPublic: true, changes: [] });
     },
     fail: () => {
       rejects(postsUseCases.setPostFeatured);
@@ -163,7 +163,7 @@ const mutations: Mutation[] = [
   },
   {
     name: "POST /api/posts/import",
-    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 1, skipped: 0 }),
+    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 1, skipped: 0, publicationChanges: [] }),
     fail: () => rejects(postsUseCases.importPosts),
     call: () => importPosts(json({ posts: [postBody] })),
   },
@@ -256,13 +256,13 @@ const mutations: Mutation[] = [
 const unaffected: Array<Pick<Mutation, "name" | "succeed" | "call">> = [
   {
     name: "建立草稿",
-    succeed: () => resolves(postsUseCases.createPost, { id: "p", status: "DRAFT" }),
+    succeed: () => resolves(postsUseCases.createPost, { id: "p", changes: [] }),
     call: () => createPost(json(postBody)),
   },
   {
     name: "草稿對草稿的 PUT（自動儲存）",
     succeed: () =>
-      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: false }),
+      resolves(postsUseCases.updatePostWithVersion, { ok: true, id: "id-1", updatedAt: new Date(), affectsPublic: false, changes: [] }),
     call: () => updatePost(json(postBody, "PUT"), context),
   },
   {
@@ -279,7 +279,7 @@ const unaffected: Array<Pick<Mutation, "name" | "succeed" | "call">> = [
   },
   {
     name: "匯入全部略過",
-    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 0, skipped: 2 }),
+    succeed: () => resolves(postsUseCases.importPosts, { created: 0, updated: 0, skipped: 2, publicationChanges: [] }),
     call: () => importPosts(json({ posts: [postBody] })),
   },
   {

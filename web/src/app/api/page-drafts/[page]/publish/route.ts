@@ -5,6 +5,7 @@ import { privateNoStore } from "@/lib/server/private-no-store";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
+import type { AuditAction } from "@/modules/audit";
 import {
   PAGE_PUBLISH_PERMISSION, PublicContentChanged, isDraftPage, pageDraftUseCases, type DraftPage,
 } from "@/modules/page-drafts";
@@ -14,7 +15,7 @@ type Context = { params: Promise<{ page: string }> };
 export const dynamic = "force-dynamic";
 
 /** 稽核沿用各頁直接更新時的名稱。 */
-const PAGES: Record<DraftPage, { action: string; resourceType: string }> = {
+const PAGES: Record<DraftPage, { action: AuditAction; resourceType: string }> = {
   homepage: { action: "appearance.homepage_updated", resourceType: "site-appearance" },
   about: { action: "settings.about_updated", resourceType: "site-settings" },
 };

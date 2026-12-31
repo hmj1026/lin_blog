@@ -46,7 +46,9 @@ export async function POST(request: Request, context: Context) {
     if ("missingPermission" in restored) return newsletterDenied ?? jsonError("禁止存取", 403);
     if (target.policy.affectsPublic) revalidatePublicContent("revision.restored");
     await recordAuditEventSafely({
-      action: "revision.restored", resourceType: target.policy.audit, resourceId: target.resourceId,
+      // 帳號與角色變更屬高風險，用不同動作區分
+      action: target.resource === "user" ? "user.reverted" : target.resource === "role" ? "role.reverted" : "revision.restored",
+      resourceType: target.policy.audit, resourceId: target.resourceId,
       summary: { changedFields: restored.fields, scope: target.resource, referenceIds: [String(target.revisionId)], ...restored.audit },
     });
     return jsonOk({ restored: true });

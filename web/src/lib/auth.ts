@@ -6,6 +6,7 @@ import Credentials from "next-auth/providers/credentials";
 import { prisma } from "./db";
 import bcrypt from "bcryptjs";
 import { authEnv } from "@/env.auth";
+import { loginAudit } from "@/lib/server/login-audit";
 import { securityAdminUseCases } from "@/modules/security-admin";
 
 /**
@@ -30,11 +31,12 @@ export const authOptions = {
           where: { email: credentials.email },
           include: { role: { include: { perms: true } } },
         });
-        if (!user || !user.password) return null;
-        if (user.deletedAt) return null;
-        if (user.role.deletedAt) return null;
-        const match = await bcrypt.compare(credentials.password, user.password);
-        if (!match) return null;
+        const usable = user && user.password && !user.deletedAt && !user.role.deletedAt;
+        if (!usable || !(await bcrypt.compare(credentials.password, user.password))) {
+          await loginAudit.failed(user?.id ?? null);
+          return null;
+        }
+        await loginAudit.succeeded(user.id);
         return {
           id: user.id,
           email: user.email,

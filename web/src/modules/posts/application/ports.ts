@@ -282,7 +282,7 @@ export interface PostRepository {
     count: number;
     results: BatchResult[];
   }>;
-  publishDueScheduled(now: Date): Promise<{ count: number; published: Array<{ id: string; slug: string; publishedAt: Date | null }> }>;
+  publishDueScheduled(now: Date): Promise<{ count: number; published: Array<{ id: string; slug: string; publishedAt: Date | null; type: PostType }> }>;
   listForExport(params: { ids?: string[]; orderBy?: "createdAtDesc" }): Promise<
     Array<{
       slug: string;

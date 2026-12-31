@@ -593,12 +593,12 @@ export const postRepositoryPrisma: PostRepository = {
       where: { status: PostStatus.SCHEDULED, publishedAt: { lte: now }, deletedAt: null },
       select: publishCheckSelect,
     });
-    const scheduledPosts: Array<{ id: string; slug: string; publishedAt: Date | null }> = [];
+    const scheduledPosts: Array<{ id: string; slug: string; publishedAt: Date | null; type: PostType }> = [];
     const versions: Date[] = [];
     for (const post of duePosts) {
       const reason = publishProblems(post).join("；");
       if (!reason) {
-        scheduledPosts.push({ id: post.id, slug: post.slug, publishedAt: post.publishedAt });
+        scheduledPosts.push({ id: post.id, slug: post.slug, publishedAt: post.publishedAt, type: mapPostTypeFromPrisma(post.type) });
         if (post.updatedAt) versions.push(post.updatedAt);
         continue;
       }
