@@ -27,6 +27,8 @@ type Props = {
 /** 收在「更多篩選條件」裡的參數；網址帶有其中一項時展開。 */
 const ADVANCED_FILTERS = ["from", "to", "ip", "ua", "ref"];
 const PERIOD_PARAMS = ["days", "from", "to", "date", "page"];
+/** 手機上各列固定欄寬，展開技術資訊時該格換到下一行並佔滿整列，不必橫向捲動。 */
+const RECORD_ROW = "max-md:grid max-md:grid-cols-[6rem_minmax(0,1fr)_3rem_4.5rem]";
 
 export default async function AdminPostEventBrowserPage({ params, searchParams }: Props) {
   const session = await getSession();
@@ -197,9 +199,9 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
 
       <section id="records" aria-labelledby="records-title" className="scroll-mt-20 space-y-3">
         <h2 id="records-title" className="text-lg font-semibold text-primary">逐筆資料（共 {total} 筆）</h2>
-      <AdminTable ariaLabel="訪客瀏覽明細資料表" className="admin-card">
+      <AdminTable ariaLabel="訪客瀏覽明細資料表" className="admin-card" tableClassName="min-w-full max-md:[&_td]:px-2 max-md:[&_th]:px-2">
           <thead className="bg-base-100 text-left text-base-300">
-            <tr>
+            <tr className={RECORD_ROW}>
               <th className="px-4 py-3">時間</th>
               <th className="px-4 py-3">來源</th>
               <th className="px-4 py-3">裝置</th>
@@ -208,11 +210,11 @@ export default async function AdminPostEventBrowserPage({ params, searchParams }
           </thead>
           <tbody>
             {events.map((e) => (
-              <tr key={e.id} className="border-t border-line align-top">
+              <tr key={e.id} className={`border-t border-line align-top ${RECORD_ROW}`}>
                 <td className="px-4 py-3 text-base-300">{formatTaipeiDateTime(e.viewedAt)}</td>
                 <td className="px-4 py-3 font-semibold text-primary">{sourceName(e.source)}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-primary">{deviceLabel(e.deviceType.toLowerCase())}</td>
-                <td className="px-4 py-1">
+                <td className="px-4 py-1 max-md:has-[details[open]]:col-span-full">
                   <details>
                     <summary className="cursor-pointer whitespace-nowrap py-3 text-base-300 md:py-2">展開<span className="sr-only"> {formatTaipeiDateTime(e.viewedAt)} 的技術資訊</span></summary>
                     <dl className="grid min-w-52 gap-2 pb-2 text-xs">

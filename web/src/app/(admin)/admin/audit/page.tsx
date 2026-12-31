@@ -51,7 +51,7 @@ export default async function AdminAuditPage({ searchParams }: Props) {
   const listedActor = !actor || actors.some(({ actorId }) => actorId === actor);
 
   return <div className="space-y-6">
-    <AdminPageHeader title="活動紀錄" section="系統管理" description="誰在什麼時候做了什麼；風險等級由系統判定，紀錄不含密碼與完整內容。" />
+    <AdminPageHeader title="活動紀錄" description="誰在什麼時候做了什麼；風險等級由系統判定，紀錄不含密碼與完整內容。" />
     <IrreversibleNotice>{IRREVERSIBLE_NOTICES.auditRetention(AUDIT_RETENTION_DAYS)}</IrreversibleNotice>
     {/* key：切換篩選連結後讓欄位回到網址上的值 */}
     <form key={JSON.stringify(queryParams)} method="get" action="/admin/audit" aria-label="活動紀錄篩選" className="grid gap-3 admin-card p-4 sm:grid-cols-2 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">

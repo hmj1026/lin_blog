@@ -13,31 +13,38 @@
 
 ## 1. 頁面與權限
 
-每個頁面除表列權限外，也需要 `admin:access`。導覽定義在 `web/src/lib/admin-navigation.ts`。
+每個頁面除表列權限外，也需要 `admin:access`。選單與頁籤定義在 `web/src/lib/admin-navigation.ts`；新增頁面時在這裡登錄。單元測試只檢查每個頁面都已登錄或列為由其他頁面進入；後者的入口連結是否真的存在，需自行確認。
 
-| 分組 | 選單 | 路徑 | 權限 |
+側欄有六個選單，頁籤切換同一選單底下的功能。選單連到第一個有權限的頁籤，整組沒有權限就不顯示；只剩一頁時不顯示頁籤列。
+
+| 選單 | 頁籤 | 路徑 | 權限 |
 |---|---|---|---|
-| 工作台 | 儀表板 | `/admin` | `admin:access` |
-| 工作台 | 流量分析 | `/admin/analytics` | `analytics:view` |
-| 工作台 | 文章 | `/admin/posts` | `posts:write` |
-| 工作台 | 實戰案例 | `/admin/cases` | `posts:write` |
-| 工作台 | 分類與標籤 | `/admin/categories`、`/admin/tags` | `categories:manage`、`tags:manage` |
-| 工作台 | 媒體庫 | `/admin/media` | `uploads:write` |
-| 工作台 | 關於我 | `/admin/about` | `settings:manage` 或 `pages:draft` |
-| 工作台 | 合作聯絡 | `/admin/inquiries`、`/admin/collaboration` | `inquiries:manage` 或 `settings:manage`；入口連到有權限的部分 |
-| 工作台 | 電子報 | `/admin/subscribers` | `subscribers:view` |
-| 工作台 | 外觀與首頁 | `/admin/appearance` | `settings:manage` 或 `pages:draft`；切換版型需 `settings:manage` |
-| 工作台 | 站點設定 | `/admin/settings` | `settings:manage` |
-| 系統管理 | 使用者 | `/admin/users` | `users:manage` |
-| 系統管理 | 角色權限 | `/admin/roles` | `roles:manage` |
-| 系統管理 | 活動紀錄 | `/admin/audit` | `audit:view`；匯出另需 `exports:download` |
+| 儀表板 | 總覽 | `/admin` | `admin:access` |
+| 儀表板 | 流量分析 | `/admin/analytics` | `analytics:view` |
+| 儀表板 | 活動紀錄 | `/admin/audit` | `audit:view`；匯出另需 `exports:download` |
+| 內容管理 | 文章 | `/admin/posts` | `posts:write` |
+| 內容管理 | 實戰案例 | `/admin/cases` | `posts:write` |
+| 內容管理 | 固定頁面 | `/admin/pages` | `settings:manage` 或 `pages:draft`；只列出有權編輯的頁面 |
+| 內容管理 | 分類 | `/admin/categories` | `categories:manage` |
+| 內容管理 | 標籤 | `/admin/tags` | `tags:manage` |
+| 內容管理 | 產業 | `/admin/cases/industries` | `settings:manage` |
+| 內容管理 | 匯入匯出 | `/admin/import-export` | `posts:write` |
+| 媒體庫 | — | `/admin/media` | `uploads:write` |
+| 外觀與首頁 | — | `/admin/appearance` | `settings:manage` 或 `pages:draft`；切換版型需 `settings:manage` |
+| 聯絡與名單 | 合作聯絡 | `/admin/inquiries` | `inquiries:manage` 或 `settings:manage`；連到有權限的部分 |
+| 聯絡與名單 | 電子報 | `/admin/subscribers` | `subscribers:view` |
+| 站點設定 | 品牌與 SEO | `/admin/settings` | `settings:manage` |
+| 站點設定 | 使用者 | `/admin/users` | `users:manage` |
+| 站點設定 | 角色權限 | `/admin/roles` | `roles:manage` |
 
-不在選單、由其他頁面進入：
+有 `inquiries:manage` 的人在「聯絡與名單」看到未讀筆數，條件與合作聯絡的「未讀」篩選相同。數字在開啟或重新整理後台、進入合作聯絡清單、以及處理聯絡後更新；在其他頁面之間切換時不更新。沒有未讀或讀取失敗時不顯示。
+
+不在選單與頁籤、由其他頁面進入：
 
 | 頁面 | 路徑 | 入口 | 權限 |
 |---|---|---|---|
-| 匯入／匯出 | `/admin/import-export` | 文章頁與實戰案例頁右上角 | `posts:write` |
-| 案例產業 | `/admin/cases/industries` | 實戰案例頁右上角的「產業管理」 | `settings:manage` |
+| 關於我 | `/admin/about` | 固定頁面 | `settings:manage` 或 `pages:draft` |
+| 合作邀約 | `/admin/collaboration` | 固定頁面 | `settings:manage` |
 | 訪客瀏覽明細 | `/admin/analytics/posts/<文章編號>` | 流量分析的文章側欄與「本站瀏覽紀錄（非 GA4）」 | `analytics:view_sensitive` |
 
 後台固定以淺色顯示，不受前台深色模式影響。每個操作項目的結果與驗收依據見 [後台互動項目驗收表](admin-interactions.md)。
@@ -214,7 +221,7 @@
 
 ### 合作聯絡
 
-分頁依權限顯示：「收件」需 `inquiries:manage`；「表單設定」、「邀約類型」、「合作邀約頁面」需 `settings:manage`。
+分頁依權限顯示：「收件」需 `inquiries:manage`；「表單設定」、「邀約類型」需 `settings:manage`。合作邀約頁面在「內容管理」的「固定頁面」編輯。
 
 **收件**
 
@@ -266,6 +273,8 @@
 - 刪除角色前須先重新指派其使用者。角色頁可複製既有範本，並阻擋缺少相依權限的組合。
 
 ### 外觀與首頁、站點設定、關於我、合作邀約
+
+「固定頁面」列出關於我與合作邀約，並標示「前台已啟用／未啟用」。
 
 每個設定欄位只有一個編輯位置。站點設定只保留全站共用資訊，並提供其他模組的入口：
 

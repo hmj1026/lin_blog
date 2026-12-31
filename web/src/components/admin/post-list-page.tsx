@@ -43,7 +43,6 @@ export async function PostListPage({ kind, searchParams }: Props) {
     <PostListClient
       kind={kind}
       canViewAnalytics={permissions.includes("analytics:view")}
-      canManageIndustries={kind === "CASE" && permissions.includes("settings:manage")}
       posts={clientPosts}
       pagination={result.pagination}
       filters={filters}

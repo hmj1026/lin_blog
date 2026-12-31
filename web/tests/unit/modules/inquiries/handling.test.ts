@@ -50,6 +50,7 @@ describe("合作聯絡處理", () => {
     await expect(handling.restore("b")).rejects.toMatchObject({ status: 404 });
     await expect(handling.update("c", { status: "READ", updatedAt: NOW.toISOString() })).rejects.toMatchObject({ status: 404 });
     expect(await handling.unreadSummary()).toEqual({ total: 0, latest: [] });
+    expect(await handling.unreadCount()).toBe(0);
     expect(await handling.exportCount({})).toBe(0);
   });
 
@@ -160,6 +161,7 @@ describe("合作聯絡處理", () => {
     const summary = await handling.unreadSummary();
 
     expect(summary.total).toBe(7);
+    expect(await handling.unreadCount()).toBe(7);
     expect(summary.latest).toHaveLength(5);
     expect(summary.latest[0]).toEqual({ id: "inquiry-0", typeName: "接案合作", createdAt: NOW });
   });

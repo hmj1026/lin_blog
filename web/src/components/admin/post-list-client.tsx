@@ -58,7 +58,6 @@ type PostListClientProps = {
   /** 列表只含一種類型；決定標題、入口與篩選項目。 */
   kind?: PostType;
   industries?: Array<{ id: string; name: string }>;
-  canManageIndustries?: boolean;
   canViewAnalytics?: boolean;
   posts: Post[];
   pagination?: { page: number; pageSize: number; total: number; totalPages: number };
@@ -99,7 +98,6 @@ export function PostListClient({
   selectionKey = "default",
   kind = "ARTICLE",
   industries = [],
-  canManageIndustries = false,
 }: PostListClientProps) {
   const router = useRouter();
   const view = VIEWS[kind];
@@ -217,10 +215,7 @@ export function PostListClient({
     <div className="space-y-4">
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message} /> : null}
       <AdminPageHeader title={view.title} actions={<>
-          {kind === "ARTICLE" ? <Link href="/admin/cases" className={buttonStyles({ variant: "secondary" })}>實戰案例</Link> : null}
-          {canManageIndustries ? <Link href="/admin/cases/industries" className={buttonStyles({ variant: "secondary" })}>產業管理</Link> : null}
           {canViewAnalytics ? <Link href="/admin/analytics" className={buttonStyles({ variant: "secondary" })}>流量分析</Link> : null}
-          <Link href="/admin/import-export" className={buttonStyles({ variant: "secondary" })}>匯入／匯出</Link>
           <Link href={filters.deleted ? view.path : `${view.path}?view=trash`} className={buttonStyles({ variant: "secondary" })}>
             {filters.deleted ? view.back : "垃圾桶"}
           </Link>

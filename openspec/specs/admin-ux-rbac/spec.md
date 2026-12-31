@@ -32,7 +32,7 @@
 - **THEN** 目前撰寫模式與草稿 SHALL 維持不變
 
 ### Requirement: Admin Sidebar Simplified
-後台側欄 SHALL 分為「工作台」與「系統管理」，只顯示已完成且目前使用者有權存取的項目。所有已啟用的後台功能 SHALL 能從側欄或相關頁面到達。
+後台側欄 SHALL 只有儀表板、內容管理、媒體庫、外觀與首頁、聯絡與名單、站點設定，且只顯示使用者有權存取的項目。所有已啟用的後台功能 SHALL 能從側欄的頁籤或相關頁面到達。
 
 #### Scenario: Sidebar has frontend link
 - **WHEN** 管理者檢視側欄
@@ -40,21 +40,25 @@
 
 #### Scenario: Authorized feature is discoverable
 - **WHEN** 管理者有權匯入文章或檢視流量分析
-- **THEN** 文章頁提供匯入／匯出入口，側欄、儀表板與文章頁提供流量分析入口
+- **THEN** 內容管理提供匯入／匯出頁籤，儀表板提供流量分析頁籤
 
 #### Scenario: 只有統計權限
 - **GIVEN** 使用者可檢視統計，但沒有文章權限
 - **WHEN** 開啟儀表板
-- **THEN** 仍可進入流量分析
+- **THEN** 仍可進入流量分析，且不顯示內容管理
 
 #### Scenario: Taxonomy tabs
-- **WHEN** 管理者開啟「分類與標籤」
+- **WHEN** 管理者開啟內容管理
 - **THEN** 可用頁籤切換有權限的頁面，原有網址仍可直接開啟
 
 #### Scenario: Unauthorized feature is hidden
 - **WHEN** 使用者缺少某個後台頁面所需的權限
 - **THEN** 側欄、頁籤與相關頁面都不顯示該入口
 - **AND** 直接開啟網址仍由伺服器拒絕
+
+#### Scenario: 尚未推出的功能
+- **WHEN** 行銷工具箱尚未完成
+- **THEN** 側欄不顯示行銷工具箱
 
 ### Requirement: Configurable Role Permissions
 系統 SHALL 提供可配置的角色權限矩陣，並用於控管 API 與後台頁面存取。
@@ -225,11 +229,11 @@ The system SHALL explain denied admin access without silently returning the user
 - **THEN** 開啟已篩選的文章或案例列表，筆數與儀表板一致
 
 ### Requirement: About Entry Shows Publication State
-具有編輯權限的使用者 SHALL 能在側欄看到「關於我」，並得知頁面目前是否公開。
+具有編輯權限的使用者 SHALL 能從內容管理的固定頁面進入「關於我」，並得知頁面目前是否公開。
 
 #### Scenario: 頁面未公開
 - **GIVEN** `showAbout` 為 `false`
-- **WHEN** 有權限的管理者檢視側欄
+- **WHEN** 有權限的管理者檢視固定頁面
 - **THEN** 顯示「關於我」並標示前台未啟用
 
 ### Requirement: Navigation Switches In Appearance
@@ -284,12 +288,16 @@ The system SHALL explain denied admin access without silently returning the user
 - **THEN** 儀表板不顯示未讀數、類型或入口
 
 ### Requirement: Contact Workspace Entry
-後台側欄 SHALL 以「合作聯絡」作為單一入口，並由該處進入合作邀約頁面的編輯。
+後台側欄 SHALL 以「聯絡與名單」作為合作聯絡與電子報名單的單一入口，並顯示未讀合作聯絡筆數。
 
 #### Scenario: 編輯合作邀約頁面
-- **WHEN** 具有頁面編輯權限的管理者開啟「合作聯絡」
-- **THEN** 可進入合作邀約頁面的編輯，原有網址仍有效
+- **WHEN** 具有頁面編輯權限的管理者要修改合作邀約頁面
+- **THEN** 可從固定頁面進入，原有網址仍有效
 
 #### Scenario: 只有部分權限
-- **WHEN** 使用者只能編輯頁面，或只能處理聯絡資料
+- **WHEN** 使用者只能處理合作聯絡，或只能檢視電子報名單
 - **THEN** 入口連到有權限的部分，不顯示其他部分
+
+#### Scenario: 未讀筆數
+- **WHEN** 具有 `inquiries:manage` 權限的人檢視側欄
+- **THEN** 顯示未讀筆數，與合作聯絡清單一致；沒有權限時不顯示

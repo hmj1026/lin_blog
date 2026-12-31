@@ -34,10 +34,11 @@ describe("頁面讀取設定失敗時沿用回退內容並留下記錄", () => {
     expect(logger.error).toHaveBeenCalledWith("about.settings_load_failed", { code: "QUERY_FAILED" });
   });
 
-  it("後台版面仍可使用，只隱藏「關於」入口", async () => {
+  it("後台版面仍可使用，只有站名改用預設文字", async () => {
     render(await AdminLayout({ children: <p>後台內容</p> }));
 
     expect(screen.getByText("後台內容")).toBeInTheDocument();
+    expect(screen.getByText("後台")).toBeInTheDocument();
     expect(logger.error).toHaveBeenCalledWith("admin.layout.settings_load_failed", { code: "QUERY_FAILED" });
   });
 

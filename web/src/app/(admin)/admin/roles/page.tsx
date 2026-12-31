@@ -19,7 +19,7 @@ export default async function AdminRolesPage() {
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader title="角色權限" section="系統管理" />
+      <AdminPageHeader title="角色權限" />
       <RoleAdminClient
         permissions={permissions.map((p) => ({ key: p.key, name: p.name }))}
         initialRoles={roles}
