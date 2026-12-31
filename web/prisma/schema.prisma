@@ -636,7 +636,6 @@ model SitePage {
   updatedAt      DateTime @updatedAt
 }
 
-// 邀約類型。slug 是 /contact?type= 的參數，含已刪除的類型也不可重複
 // 合作表單依類型顯示的一組選填欄位；欄位與選項定義在 modules/inquiries/domain/inquiry-fields.ts
 enum InquiryFieldGroup {
   NONE
@@ -645,6 +644,7 @@ enum InquiryFieldGroup {
   EXPERIENCE
 }
 
+// 邀約類型。slug 是 /contact?type= 的參數，含已刪除的類型也不可重複
 model InquiryType {
   id        String           @id @default(cuid())
   slug      String           @unique

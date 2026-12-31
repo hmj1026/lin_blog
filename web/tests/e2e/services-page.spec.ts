@@ -6,6 +6,7 @@ import { SITE_LAYOUTS } from "../../src/modules/site-appearance/domain";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
+import { prepareInquiryTypes } from "./helpers/inquiry-types";
 import { readBoxes } from "./helpers/layout";
 import { discardPageDraft, publishPage } from "./helpers/page-drafts";
 import { readableHomepage } from "./helpers/page-switches";
@@ -47,8 +48,9 @@ test.beforeAll(async () => {
   const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
   const appearance = await prisma.siteAppearance.findUnique({ where: { key: "default" } });
   const showContact = settings?.showContact ?? false;
-  await prisma.siteSetting.upsert({ where: { key: "default" }, create: { key: "default", showContact: true }, update: { showContact: true } });
+  const restoreTypes = await prepareInquiryTypes(prisma, ["project"]);
   restore = async () => {
+    await restoreTypes();
     await prisma.siteSetting.update({ where: { key: "default" }, data: { showContact } });
     if (appearance) {
       const { homeSections, navItems } = appearance;
@@ -64,17 +66,21 @@ test.beforeAll(async () => {
     if (page) await prisma.sitePage.create({ data: { ...page, data: page.data ?? Prisma.DbNull } });
     if (draft) await prisma.pageDraft.create({ data: { ...draft, content: draft.content as Prisma.InputJsonValue } });
   };
+  await prisma.siteSetting.upsert({ where: { key: "default" }, create: { key: "default", showContact: true }, update: { showContact: true } });
 });
 
 test.afterAll(async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL: baseURL ?? "http://localhost:3000" });
-  const page = await context.newPage();
-  // 先經 API 下架，讓公開頁快取一併更新
-  await publishPage(page, "services", { ...CONTENT, published: false });
-  await setNavItem(page, false);
-  await context.close();
-  await restore();
-  await prisma.$disconnect();
+  try {
+    const context = await browser.newContext({ baseURL: baseURL ?? "http://localhost:3000" });
+    const page = await context.newPage();
+    // 先經 API 下架，讓公開頁快取一併更新
+    await publishPage(page, "services", { ...CONTENT, published: false });
+    await setNavItem(page, false);
+    await context.close();
+  } finally {
+    await restore();
+    await prisma.$disconnect();
+  }
 });
 
 test("未公開時回應 404，網站地圖與導覽都不列出", async ({ page }) => {

@@ -7,6 +7,7 @@ export const INQUIRY_RETENTION_DAYS = 180;
 export const EXPIRY_WARNING_DAYS = 14;
 /** 送出時同意的聲明版本；收集欄位、用途、處理者或保存期限有實質擴張時更新。 */
 export const CONTACT_CONSENT_VERSION = "2026-12-31-v2";
+export const LEGACY_CONTACT_CONSENT_VERSION = "2026-12-25-v1";
 export const DEFAULT_SUCCESS_MESSAGE = "已收到你的訊息，我們會以 Email 回覆。";
 
 export const INQUIRY_LIMITS = { name: 100, email: 254, message: 5000, note: 5000, successMessage: 500 } as const;

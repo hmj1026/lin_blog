@@ -107,6 +107,7 @@ describe("POST /api/contact", () => {
     ["超過頻率限制", { limited: true }, body, 429],
     ["欄位有誤", {}, { ...body, email: "bad" }, 400],
     ["類型已停用", {}, { ...body, typeId: "gone" }, 409, "typeId"],
+    ["填寫期間表單欄位已改", {}, { ...body, details: { topic: "social" } }, 409, "typeId"],
     ["服務已下架", {}, { ...body, details: { service: "gone" } }, 409, "service"],
     ["選項無效", {}, { ...body, details: { budget: "bad" } }, 400, "budget"],
   ])("%s 時不保存", async (_label, options, payload, status, code?: string) => {
@@ -153,6 +154,7 @@ describe("POST /api/contact", () => {
 
     expect((await post({ ...body, details: undefined })).status).toBe(201);
     expect([...rows.values()][0].details).toBeNull();
+    expect([...rows.values()][0].consentVersion).toBe("2026-12-25-v1");
   });
 
   it("限流回應附 Retry-After", async () => {

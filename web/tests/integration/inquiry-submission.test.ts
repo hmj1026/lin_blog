@@ -54,7 +54,7 @@ describe("合作聯絡收件與保存（資料庫）", () => {
     expect(after).toHaveLength(1);
     const saved = await prisma.contactInquiry.findFirstOrThrow();
     expect(saved.expiresAt.getTime() - saved.createdAt.getTime()).toBe(180 * DAY);
-    expect(saved.consentVersion).toBeTruthy();
+    expect(saved.consentVersion).toBe("2026-12-25-v1");
   });
 
   it("服務選項只含已公開頁面中上架的服務；保存送出當時的名稱，改名、排序或下架都不影響既有紀錄", async () => {
@@ -64,7 +64,7 @@ describe("合作聯絡收件與保存（資料庫）", () => {
     await saveServices([service("a", "策略"), service("b", "廣告"), service("off", "停售", false)]);
     expect((await inquirySubmission.availability()).services).toEqual([{ id: "a", name: "策略" }, { id: "b", name: "廣告" }]);
 
-    const response = await post({ ...body("submission-detail-00001"), details: { service: "a", budget: "30k-100k", topic: "social" } });
+    const response = await post({ ...body("submission-detail-00001"), details: { service: "a", budget: "30k-100k", other: "x" } });
     expect(response.status).toBe(201);
     await saveServices([service("b", "廣告"), service("a", "改名後", false)]);
 
@@ -73,6 +73,17 @@ describe("合作聯絡收件與保存（資料庫）", () => {
     const closed = await post({ ...body("submission-detail-00002"), details: { service: "a" } });
     expect([closed.status, (await closed.json()).code]).toEqual([409, "service"]);
     expect(await prisma.contactInquiry.count()).toBe(1);
+  });
+
+  it("填寫期間接案改成講課時要求重新確認，不保存也不通知", async () => {
+    const type = { name: "合作", slug: "project", hint: "", enabled: true };
+    await inquiryTypes.update(typeId, { ...type, fieldGroup: "PROJECT" });
+    const payload = { ...body("submission-detail-00004"), details: { budget: "over-100k" } };
+    await inquiryTypes.update(typeId, { ...type, fieldGroup: "LECTURE" });
+    const response = await post(payload);
+    expect([response.status, (await response.json()).code]).toEqual([409, "typeId"]);
+    expect(await prisma.contactInquiry.count()).toBe(0);
+    expect(after).toHaveLength(0);
   });
 
   it("沒有填寫選填欄位時資料庫存為空值，不是 JSON 的 null", async () => {

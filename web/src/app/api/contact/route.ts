@@ -62,6 +62,8 @@ async function submit(request: Request, requestId: string) {
       return jsonError(Object.values(result.errors).join("；"), 400, undefined, Object.keys(result.errors)[0]);
     case "type-unavailable":
       return jsonError("所選邀約類型已停用，請重新選擇", 409, undefined, "typeId");
+    case "fields-changed":
+      return jsonError("邀約類型的表單欄位已更新，請重新整理頁面並確認填寫內容", 409, undefined, "typeId");
     case "service-unavailable":
       return jsonError("所選服務目前未提供，請重新選擇", 409, undefined, "service");
     case "captcha-failed":

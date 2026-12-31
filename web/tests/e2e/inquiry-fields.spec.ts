@@ -6,6 +6,7 @@ import { createPrismaClient } from "../../src/lib/prisma-client";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { waitForHydrated } from "./helpers/hydration";
+import { prepareInquiryTypes } from "./helpers/inquiry-types";
 import { readBoxes } from "./helpers/layout";
 import { publishPage } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
@@ -21,24 +22,13 @@ const servicesPage = (services: ReturnType<typeof service>[], published = true) 
 });
 const OPEN = servicesPage([service("e2e-seo", "搜尋行銷"), service("e2e-ads", "數位廣告"), service("e2e-old", "停售服務", false)]);
 
-const TYPES = [
-  { slug: "project", name: "接案合作", sortOrder: 10, fieldGroup: "PROJECT" },
-  { slug: "lecture", name: "講課邀約", sortOrder: 20, fieldGroup: "LECTURE" },
-  { slug: "experience", name: "日常體驗合作", sortOrder: 30, fieldGroup: "EXPERIENCE" },
-] as const;
-
 let restore: () => Promise<void> = async () => undefined;
 
 test.beforeAll(async ({ browser, baseURL }) => {
   const page = await prisma.sitePage.findUnique({ where: { key: "services" } });
   const draft = await prisma.pageDraft.findUnique({ where: { page: "services" } });
   const settings = await prisma.siteSetting.findUnique({ where: { key: "default" } });
-  // 測試資料庫可能留有其他測試改過的類型
-  const types = await prisma.inquiryType.findMany({ where: { slug: { in: TYPES.map(({ slug }) => slug) } } });
-  for (const type of TYPES) {
-    const data = { ...type, enabled: true, deletedAt: null };
-    await prisma.inquiryType.upsert({ where: { slug: type.slug }, create: data, update: data });
-  }
+  const restoreTypes = await prepareInquiryTypes(prisma, ["project", "lecture", "experience"]);
   restore = async () => {
     await prisma.siteSetting.updateMany({
       where: { key: "default" }, data: { showContact: settings?.showContact ?? false, showContactForm: settings?.showContactForm ?? false },
@@ -49,11 +39,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
     if (page) await prisma.sitePage.create({ data: { ...page, data: page.data ?? Prisma.DbNull } });
     if (draft) await prisma.pageDraft.create({ data: { ...draft, content: draft.content as Prisma.InputJsonValue } });
     await prisma.contactInquiry.deleteMany({ where: { email: { startsWith: "e2e-fields-" } } });
-    for (const { slug } of TYPES) {
-      const original = types.find((type) => type.slug === slug);
-      if (original) await prisma.inquiryType.update({ where: { slug }, data: original });
-      else await prisma.inquiryType.delete({ where: { slug } });
-    }
+    await restoreTypes();
   };
   const context = await browser.newContext({ baseURL: baseURL ?? "http://localhost:3000" });
   const admin = await context.newPage();
@@ -135,6 +121,32 @@ test("三種類型各送出一筆，後台詳情與匯出都看得到中文欄�
   await page.getByRole("button", { name: "確認匯出" }).click();
   const csv = await readFile(await (await download).path(), "utf8");
   for (const { csv: expected } of cases) expect(csv).toContain(expected);
+});
+
+test("改掉最後一組接案欄位後服務頁隱藏詢問連結，恢復後重新顯示", async ({ page, browser }) => {
+  const projects = await prisma.inquiryType.findMany({ where: { enabled: true, deletedAt: null, fieldGroup: "PROJECT" } });
+  const visitor = await visit(browser, "/services");
+  const link = visitor.page.getByRole("link", { name: "詢問這項服務：數位廣告" });
+  async function changeGroup(fieldGroup: "NONE" | "PROJECT") {
+    for (const { id, name, slug, hint } of projects) {
+      const response = await page.request.put(`/api/admin/inquiry-types/${id}`, {
+        headers: SAME_ORIGIN, data: { name, slug, hint: hint ?? "", enabled: true, fieldGroup },
+      });
+      expect(response.ok()).toBeTruthy();
+    }
+  }
+  try {
+    await expect(link).toBeVisible();
+    await changeGroup("NONE");
+    await gotoSettled(visitor.page, "/services");
+    await expect(visitor.page.getByTestId("services-page")).toBeVisible();
+    await expect(link).toHaveCount(0);
+  } finally {
+    await changeGroup("PROJECT");
+    await gotoSettled(visitor.page, "/services");
+    await expect(link).toBeVisible();
+    await visitor.context.close();
+  }
 });
 
 test("從服務項目頁詢問：調整順序後仍選到同一項服務；已下架的舊連結改為還不確定", async ({ page, browser }) => {

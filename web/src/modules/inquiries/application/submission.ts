@@ -3,13 +3,14 @@ import type { RateLimiter } from "@/lib/rate-limit/types";
 import {
   CONTACT_CONSENT_VERSION,
   DEFAULT_SUCCESS_MESSAGE,
+  LEGACY_CONTACT_CONSENT_VERSION,
   inquiryExpiresAt,
   validateContactInput,
   type ContactFieldErrors,
   type ContactInput,
   type PublicInquiryType,
 } from "../domain/inquiry";
-import { checkInquiryDetails, type InquiryDetailInput, type InquiryService } from "../domain/inquiry-fields";
+import { checkInquiryDetails, INQUIRY_DETAIL_FIELDS, type InquiryDetailInput, type InquiryService } from "../domain/inquiry-fields";
 import type { InquiryRepository, InquirySettingsRepository, InquiryTypeRepository, OpenServiceReader } from "./ports";
 
 export type FormUnavailableReason = "contact-page-off" | "form-off" | "no-enabled-type" | "captcha-not-configured";
@@ -31,6 +32,7 @@ export type SubmissionResult =
   | { status: "rate-limited"; retryAfterSeconds: number }
   | { status: "invalid"; errors: ContactFieldErrors }
   | { status: "type-unavailable" }
+  | { status: "fields-changed" }
   | { status: "service-unavailable" }
   | { status: "captcha-failed"; reason: CaptchaFailureReason };
 
@@ -57,6 +59,10 @@ function checkSelection(
   const type = types.find((candidate) => candidate.id === typeId);
   if (!type) return rejected({ status: "type-unavailable" });
   const { details, errors, serviceClosed } = checkInquiryDetails(type.fieldGroup, input, services);
+  // 只比對表單已知欄位，避免欄位組變更後遺失訪客已填的內容。
+  if (INQUIRY_DETAIL_FIELDS.some(({ key }) => input[key]?.trim() && !details?.[key])) {
+    return rejected({ status: "fields-changed" });
+  }
   if (Object.keys(errors).length > 0) return rejected({ status: "invalid", errors });
   if (serviceClosed) return rejected({ status: "service-unavailable" });
   return { ok: true as const, type, details };
@@ -129,7 +135,7 @@ export function createInquirySubmission(deps: Dependencies) {
         email: value.email,
         message: value.message,
         details: selection.details,
-        consentVersion: CONTACT_CONSENT_VERSION,
+        consentVersion: request.details === undefined ? LEGACY_CONTACT_CONSENT_VERSION : CONTACT_CONSENT_VERSION,
         createdAt,
         expiresAt: inquiryExpiresAt(createdAt),
       });

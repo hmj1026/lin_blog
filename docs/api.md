@@ -338,9 +338,9 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 | GET/POST/PUT | `/api/admin/inquiry-types` | 清單（含已刪除）、新增 `{name,slug,hint,enabled,fieldGroup?}`、以 `{ids}` 重新排序 | `settings:manage` |
 | PUT/DELETE/PATCH | `/api/admin/inquiry-types/[id]` | 更新（未送出 `fieldGroup` 時維持原值）、軟刪除、`{restore:true}` 還原；網址參數重複回 409 | `settings:manage` |
 
-`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用或所選服務目前未提供、`413` 內容超過 64KB、`415` 不是 `application/json`、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。`400` 與 `409` 的 `code` 是第一個有誤的欄位，例如 `typeId`、`service`、`budget`。
+`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用、表單欄位已變更或所選服務目前未提供、`413` 內容超過 64KB、`415` 不是 `application/json`、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。`400` 與 `409` 的 `code` 是第一個有誤的欄位，例如 `typeId`、`service`、`budget`。
 
-依類型的選填欄位（`details`）是「欄位代碼：字串」的物件，全部選填。只保存該類型欄位組的欄位，其他忽略；選項不在清單時回 400。欄位與選項定義在 `web/src/modules/inquiries/domain/inquiry-fields.ts`。
+依類型的選填欄位（`details`）是「欄位代碼：字串」的物件，全部選填。新版表單即使未填也送出 `{}`，省略 `details` 時記錄舊版同意聲明。若其他欄位組的已知欄位去除前後空白後仍有值，回 409（`code` 為 `typeId`），請訪客重新確認，不收件。未知欄位忽略，選項不在清單時回 400。欄位與選項定義在 `web/src/modules/inquiries/domain/inquiry-fields.ts`。
 
 | `fieldGroup` | 欄位 |
 |---|---|

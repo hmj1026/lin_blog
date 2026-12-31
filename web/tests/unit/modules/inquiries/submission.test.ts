@@ -41,7 +41,7 @@ describe("合作聯絡送出", () => {
   it("成功送出：保存內容、收件時間、同意版本、類型名稱與 180 天後的清除時間", async () => {
     const { submission, rows } = setup();
 
-    const result = await submission.submit(input);
+    const result = await submission.submit({ ...input, details: {} });
 
     expect(result).toEqual({ status: "created", id: "inquiry-1", message: DEFAULT_SUCCESS_MESSAGE });
     expect([...rows.values()][0]).toMatchObject({
@@ -221,10 +221,10 @@ describe("合作聯絡送出", () => {
 describe("依類型的選填欄位", () => {
   const saved = (rows: ReturnType<typeof setup>["rows"]) => [...rows.values()][0]?.details;
 
-  it("保存該類型的欄位與送出當時的服務名稱，其他類型的欄位不保存", async () => {
+  it("保存當時的服務名稱，忽略未知欄位與其他類型的空白欄位", async () => {
     const { submission, rows, services } = setup();
 
-    await submission.submit({ ...input, details: { service: "seo", budget: "over-100k", topic: "social", other: "x" } });
+    await submission.submit({ ...input, details: { service: "seo", budget: "over-100k", topic: " ", other: "x" } });
     services[0].name = "改名後";
 
     expect(saved(rows)).toEqual({ service: "seo", serviceName: "搜尋行銷", budget: "over-100k" });
@@ -233,12 +233,20 @@ describe("依類型的選填欄位", () => {
   it.each([
     ["舊頁面沒有送出明細", typeRecord(), undefined],
     ["全部留空", typeRecord(), { service: "", budget: "" }],
-    ["類型沒有欄位組", typeRecord({ fieldGroup: "NONE" }), { service: "gone", budget: "bad" }],
+    ["類型沒有欄位組", typeRecord({ fieldGroup: "NONE" }), {}],
   ])("%s 時照常收件，明細為空", async (_label, type, details) => {
     const { submission, rows } = setup({ types: [type] });
 
     expect(await submission.submit({ ...input, details })).toMatchObject({ status: "created" });
     expect(saved(rows)).toBeNull();
+    expect([...rows.values()][0].consentVersion).toBe(details === undefined ? "2026-12-25-v1" : CONTACT_CONSENT_VERSION);
+  });
+
+  it("欄位組改為無時，已填的服務不可直接丟棄", async () => {
+    const { submission, rows, verify } = setup({ types: [typeRecord({ fieldGroup: "NONE" })] });
+    expect(await submission.submit({ ...input, details: { service: "seo" } })).toEqual({ status: "fields-changed" });
+    expect(rows.size).toBe(0);
+    expect(verify).not.toHaveBeenCalled();
   });
 
   it("選項不在清單時指出欄位，不驗證也不保存", async () => {
