@@ -104,6 +104,23 @@ describe("版型編排與版面圖片（資料庫）", () => {
     expect(await row()).toMatchObject({ layoutKey: "EDITORIAL", layoutSelection: { layout: "V9", legacy: "EDITORIAL" } });
   });
 
+  it("併入公開值後，V9 顯示服務區塊但沒有標題時不能發布", async () => {
+    const suggested = suggestV9Homepage(await siteAppearanceUseCases.getHomepage());
+    const untitled = { services: { ...suggested.sectionExtras!.services!, title: "" } };
+    // 版型還不是 V9 時，空白的服務標題不影響發布
+    await publish(homepage({ sectionExtras: untitled }));
+
+    // 草稿只改版型，沒有標題是併入公開值之後才看得出來
+    await expect(publish(homepage({ layout: "V9" }))).rejects.toMatchObject({
+      status: 400, message: expect.stringContaining("標題：請填寫標題"),
+    });
+    expect(await siteAppearanceUseCases.getLayout()).toBe("CLASSIC");
+
+    await publish({ ...suggested, sectionExtras: suggested.sectionExtras });
+    // 版型已是 V9 時，沒帶版型的草稿也要擋
+    await expect(publish(homepage({ sectionExtras: untitled }))).rejects.toMatchObject({ status: 400 });
+  });
+
   it("不認得的版型與損壞內容用預設並記錄錯誤", async () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     await prisma.siteAppearance.create({

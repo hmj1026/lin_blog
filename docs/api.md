@@ -93,7 +93,7 @@
 - 發布與排程的案例須有產業、標題不含「【範例】」，公開指標須填寫名稱、數值，並有 `casePeriod` 或自己的 `period`；`basis` 與 `sourceNote` 選填。不符回 400。匯入與版本還原套用同一規則。
 - `POST /api/posts/batch` 的 `publish` 逐篇檢查，不符者在 `results` 回 `{ok:false,error:"blocked",reason}`。
 - 排程時間到了仍不符者維持排程中，原因記在文章上，不影響其他文章。
-- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，已公開的 `brandName`，以及 `cover`），文章為 `null`。`period` 是實際顯示的期間。`cover` 為 `{image,alt}`，依序取案例封面、文章封面、內文第一張看得見的站內或 http(s) 圖片（略過隱藏與 1px 以下的圖），都沒有時為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
+- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，已公開的 `brandName`、`cover`、`ownCover`、`period`），文章為 `null`。指標的 `period` 是實際顯示的期間；`caseInfo.period` 是案例的資料期間，沒有公開指標時為 `null`。`ownCover` 表示 `cover` 是專用的案例封面。`cover` 為 `{image,alt}`，依序取案例封面、文章封面、內文第一張看得見的站內或 http(s) 圖片（略過隱藏與 1px 以下的圖），都沒有時為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
 - 匯出入以 `industry`（產業代稱）、`metrics`、`casePeriod`、`caseCoverImage`、`caseCoverImageAlt`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入時產業代稱等於該篇目前的產業（含已刪除）就沿用；其他情況產業不存在或已刪除時該篇回報錯誤，不自動建立。
 - 覆寫匯入不會把目前不公開的品牌名稱或指標改為公開：該項維持不公開，列在回應的 `notices`。新建案例照匯出檔保留公開狀態。`notices` 另列出沒有公開品牌名稱的已發布或排程案例，文字與批次發布的 `warning` 相同；草稿只在內容含未公開品牌名稱時列出（不阻擋）。
 - `POST /api/posts/batch` 發布沒有公開品牌名稱的案例時，該筆結果帶 `warning`，提醒檢查並列出名稱出現的位置。

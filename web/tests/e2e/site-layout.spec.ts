@@ -90,6 +90,8 @@ test("依序改選每種版型並發布再切回，發布後對訪客生效",asy
   const visitor = await browser.newContext();
   const visitorPage = await visitor.newPage();
   try {
+    // V9 顯示專業服務區塊時必須有標題才能發布
+    await publishHomepage(page, { sectionExtras: { services: { eyebrow: "", title: "專業服務", description: "", links: [], serviceIds: [] } } });
     for (const layout of SITE_LAYOUTS.filter((item) => item !== DEFAULT_SITE_LAYOUT)) {
       await activate(page, layout);
       await gotoSettled(visitorPage, "/");

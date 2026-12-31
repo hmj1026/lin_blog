@@ -28,6 +28,17 @@ describe("公開指標的統計期間", () => {
     expect(JSON.stringify(info({ metrics: [metric({ public: false })], casePeriod: "機密期間" }))).not.toMatch(/機密期間|內部備註|觸及/);
   });
 
+  it("有公開指標時才輸出案例的資料期間", () => {
+    expect(info({ casePeriod: " 全年 " })?.period).toBe("全年");
+    expect(info({ casePeriod: " " })?.period).toBeNull();
+    expect(info({ metrics: [metric({ public: false })], casePeriod: "全年" })?.period).toBeNull();
+  });
+
+  it("標示封面是不是專用的案例封面", () => {
+    expect(info({ caseCoverImage: "/api/files/a" })?.ownCover).toBe(true);
+    expect(info({ coverImage: "/api/files/a", caseCoverImage: " " })?.ownCover).toBe(false);
+  });
+
   it("各筆期間相同才能帶入案例期間，未填的不計", () => {
     expect(sharedPeriod([metric({ period: "上半年" }), metric({ period: "上半年" }), metric()])).toBe("上半年");
     expect(sharedPeriod([metric({ period: "上半年" }), metric({ period: "下半年" })])).toBe("");

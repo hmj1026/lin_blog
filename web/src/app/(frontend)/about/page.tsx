@@ -4,6 +4,7 @@ import { renderPageContent } from "@/components/page-content";
 import { getTemplate } from "@/components/templates";
 import { SiteContentPage } from "@/components/templates/site-content-page";
 import { logger } from "@/lib/logger";
+import { getActiveLayout, getHomeFeaturedCase } from "@/lib/server/storefront";
 import { siteSettingsQueries } from "@/lib/server-queries";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +38,11 @@ export default async function AboutPage() {
   if (!about) return notFound();
   const { settings, title } = about;
   const ContentPage = await getTemplate("contentPage", SiteContentPage);
+  // 只有 V9 在關於我下方放精選案例
+  const featuredCase = (await getActiveLayout()).layout === "V9" ? await getHomeFeaturedCase() : null;
   return (
     <ContentPage
+      featuredCase={featuredCase}
       kind="about"
       title={title}
       hideTitle={settings.aboutHideTitle}

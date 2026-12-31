@@ -12,6 +12,8 @@ export type ServicesProps = {
   featuredCase: FeaturedCaseView | null;
   /** 合作聯絡頁公開且有啟用中的接案類型時才顯示詢問連結。 */
   contactOpen: boolean;
+  /** 版面圖片；共用範本不使用。 */
+  placements?: Partial<Record<string, import("@/modules/site-appearance/client").Placement>>;
 };
 
 const HEADING = "text-balance font-display text-2xl leading-tight text-primary dark:text-amber-100 sm:text-3xl";

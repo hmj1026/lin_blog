@@ -97,6 +97,12 @@ export async function readFeaturedCase(caseId: string, showCases: boolean): Prom
   };
 }
 
+/** 首頁指定的精選案例；不論首頁區塊是否開啟。homepage 只由草稿預覽傳入。 */
+export async function getHomeFeaturedCase(homepage?: Homepage) {
+  const [{ sections }, { showCases }] = await Promise.all([homepage ?? siteAppearanceQueries.getHomepage(), readPageSwitches(homepage)]);
+  return readFeaturedCase(sections.find(({ key }) => key === "cases")?.caseId ?? "", showCases);
+}
+
 /** 服務項目頁範本需要的資料；草稿預覽與公開頁共用，不含下架的服務。 */
 export async function getServicesPageView(content: ServicesPage) {
   const [pages, { showCases }] = await Promise.all([getPublishedPages(), readPageSwitches()]);

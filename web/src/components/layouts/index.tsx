@@ -12,6 +12,10 @@ import { NotebookHome } from "@/components/layouts/notebook/home";
 import { V9Footer } from "@/components/layouts/v9/footer";
 import { V9Header } from "@/components/layouts/v9/header";
 import { V9Home } from "@/components/layouts/v9/home";
+import { V9Case } from "./v9/templates/case";
+import { V9Post } from "./v9/templates/post";
+import { V9ContentPage } from "./v9/templates/content-page";
+import { V9Services } from "./v9/templates/services";
 import { V9CaseList } from "./v9/templates/case-list";
 import { V9Contact } from "./v9/templates/contact";
 import { V9PostList } from "./v9/templates/post-list";
@@ -46,7 +50,10 @@ export const LAYOUT_COMPONENTS: Record<SiteLayout, LayoutComponents> = {
   },
   V9: {
     Header: V9Header,
-    templates: { postList: V9PostList, caseList: V9CaseList, contact: V9Contact },
+    templates: {
+      postList: V9PostList, post: V9Post, caseList: V9CaseList, case: V9Case, services: V9Services,
+      contentPage: V9ContentPage, contact: V9Contact,
+    },
     Footer: V9Footer,
     Home: async ({ homepage }) => <V9Home {...await getV9Home(homepage)} />,
   },

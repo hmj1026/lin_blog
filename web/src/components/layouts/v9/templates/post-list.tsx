@@ -77,7 +77,7 @@ export function V9PostList(props: PostListProps) {
       <div className="v9-section v9-list">
         <div className="v9-tools">
           <form action="/search" method="get" role="search">
-            <label htmlFor="search-page-q">搜尋關鍵字</label>
+            <label htmlFor="search-page-q" className="sr-only">搜尋關鍵字</label>
             <input id="search-page-q" key={query} type="search" name="q" defaultValue={query} placeholder="搜尋標題或主題" />
             <input type="submit" className="v9-btn is-main" value="搜尋" />
           </form>

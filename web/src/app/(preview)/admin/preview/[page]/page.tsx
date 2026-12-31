@@ -17,7 +17,7 @@ import { SiteContentPage } from "@/components/templates/site-content-page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { isPreviewView, type PreviewView } from "@/lib/preview-selection";
-import { getServicesPageView } from "@/lib/server/storefront";
+import { getHomeFeaturedCase, getServicesPageView } from "@/lib/server/storefront";
 import { pageDraftQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { PAGE_DRAFT_PERMISSIONS, isDraftPage, type DraftPage } from "@/modules/page-drafts/client";
 import {
@@ -57,8 +57,19 @@ function render(layout: SiteLayout, homepage: Homepage | undefined, content: Rea
   );
 }
 
+/** 首頁草稿併入公開內容；沒有草稿時就是公開內容。 */
+async function readDraftHomepage(draft: object | undefined): Promise<Homepage> {
+  const [stored, publicLayout] = await Promise.all([
+    draft ?? siteAppearanceQueries.getHomepage(), siteAppearanceQueries.getLayoutContent(),
+  ]);
+  // 草稿沒有的版型欄位與鍵沿用公開的值；先併入再濾掉清空的圖片，清空才不會退回公開圖
+  return toRenderableHomepage(mergeLayoutContent(publicLayout, stored) as Homepage);
+}
+
 type PreviewInput = {
-  draft: object | undefined; active: SiteLayout; requested: string | undefined; view: PreviewView;
+  draft: object | undefined; active: SiteLayout;
+  /** 其他頁面的版面圖片與首頁指定案例跟著首頁草稿。 */
+  homepageDraft: object | undefined; requested: string | undefined; view: PreviewView;
   /** 首頁草稿改選的版型；沒有改選時是 undefined。 */
   selected: SiteLayout | undefined;
 };
@@ -82,11 +93,11 @@ const VIEWS: Record<Exclude<PreviewView, "home">, (layout: SiteLayout, homepage:
     return withTemplate(layout, "postList", PostListTemplate, BlogPage({ searchParams: Promise.resolve({}) }),
       homepage.placements?.["blog-header"]);
   },
-  async services(layout) {
+  async services(layout, homepage) {
     const page = await sitePagesQueries.getServices();
     if (!page.published) return closed("服務項目");
     const Services = resolveTemplate(layout, "services", ServicesTemplate);
-    return <Services {...await getServicesPageView(page)} />;
+    return <Services {...await getServicesPageView(page)} placements={homepage.placements ?? {}} />;
   },
   async cases(layout, homepage) {
     const settings = await siteSettingsQueries.getDefault();
@@ -105,11 +116,7 @@ const VIEWS: Record<Exclude<PreviewView, "home">, (layout: SiteLayout, homepage:
 
 const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNode>> = {
   async homepage({ draft, active, selected, requested, view }) {
-    const [stored, publicLayout] = await Promise.all([
-      draft ?? siteAppearanceQueries.getHomepage(), siteAppearanceQueries.getLayoutContent(),
-    ]);
-    // 草稿沒有的版型欄位與鍵沿用公開的值；先併入再濾掉清空的圖片，清空才不會退回公開圖
-    const homepage = toRenderableHomepage(mergeLayoutContent(publicLayout, stored) as Homepage);
+    const homepage = await readDraftHomepage(draft);
     // 沒指定版型時跟著草稿的選擇；沒改選且公開版型不用共用首頁，首頁改用有用到的版型
     const fallback = view === "home" && !SITE_LAYOUT_REGISTRY[active].usesHomepage ? HOMEPAGE_LAYOUTS[0] : active;
     const layout = [requested, selected].find(isSiteLayout) ?? fallback;
@@ -118,13 +125,15 @@ const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNo
     return render(layout, homepage, <Home homepage={homepage} />);
   },
 
-  async about({ draft, active, selected }) {
+  async about({ draft, homepageDraft, active, selected }) {
     const layout = selected ?? active;
     // 較早儲存的草稿沒有標題區欄位，與發布時一樣沿用目前公開的值
     const about = { ...await siteSettingsQueries.getDefault(), ...draft } as Partial<AboutContent>;
     const ContentPage = resolveTemplate(layout, "contentPage", SiteContentPage);
+    const featuredCase = layout === "V9" ? await getHomeFeaturedCase(await readDraftHomepage(homepageDraft)) : null;
     return render(layout, undefined, (
       <ContentPage
+        featuredCase={featuredCase}
         kind="about"
         title={about.aboutTitle?.trim() || "關於我"}
         content={renderPageContent({
@@ -150,11 +159,13 @@ const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNo
     ));
   },
 
-  async services({ draft, active, selected }) {
+  async services({ draft, homepageDraft, active, selected }) {
     const layout = selected ?? active;
     const page = { ...await sitePagesQueries.getServices(), ...draft };
     const Services = resolveTemplate(layout, "services", ServicesTemplate);
-    return render(layout, undefined, <Services {...await getServicesPageView(page)} />);
+    // 版面圖片屬於首頁草稿；精選案例由服務頁自己的草稿指定
+    const { placements } = await readDraftHomepage(homepageDraft);
+    return render(layout, undefined, <Services {...await getServicesPageView(page)} placements={placements} />);
   },
 };
 
@@ -172,7 +183,7 @@ export default async function DraftPreviewPage({ params, searchParams }: Props) 
   ]);
   const chosen = ((page === "homepage" ? draft : homepageDraft)?.content as Homepage | undefined)?.layout;
   return PREVIEWS[page]({
-    draft: draft?.content, active, selected: isSiteLayout(chosen) ? chosen : undefined,
+    draft: draft?.content, homepageDraft: homepageDraft?.content, active, selected: isSiteLayout(chosen) ? chosen : undefined,
     requested: layout, view: isPreviewView(view) ? view : "home",
   });
 }

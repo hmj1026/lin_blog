@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import * as preview from "@/app/(preview)/admin/preview/[page]/page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
+import { getHomeFeaturedCase } from "@/lib/server/storefront";
 import { pageDraftQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
@@ -50,16 +51,19 @@ vi.mock("@/components/layouts", () => {
   };
   const templates = {
     contentPage: ({ kind, content }: { kind: string; content: { html: string } }) => <p>自訂內頁 {kind} {content.html}</p>,
-    services: ({ page }: { page: { title: string } }) => <p>自訂服務頁 {page.title}</p>,
+    services: ({ page, placements }: { page: { title: string }; placements?: object }) => (
+      <p>自訂服務頁 {page.title} {placements && `圖片位置 ${Object.keys(placements).join()}`}</p>
+    ),
     postList: list("自訂文章列表"), caseList: list("自訂案例列表"), contact: list("自訂聯絡頁"),
   };
-  return { LAYOUT_COMPONENTS: { CLASSIC: layout("經典"), EDITORIAL: { ...layout("編輯風"), templates } } };
+  return { LAYOUT_COMPONENTS: { CLASSIC: layout("經典"), V9: layout("九版"),EDITORIAL: { ...layout("編輯風"), templates } } };
 });
 // 上面的頁面替身只輸出一段文字；共用範本原樣呈現，才看得出有沒有換成版型的範本
 vi.mock("@/components/templates/post-list", () => ({ PostListTemplate: ({ children }: { children?: React.ReactNode }) => <p>{children}</p> }));
 vi.mock("@/components/templates/case-list", () => ({ CaseListTemplate: ({ children }: { children?: React.ReactNode }) => <p>{children}</p> }));
 vi.mock("@/components/templates/contact", () => ({ ContactTemplate: ({ children }: { children?: React.ReactNode }) => <p>{children}</p> }));
 vi.mock("@/lib/server/storefront", () => ({
+  getHomeFeaturedCase: vi.fn(async () => null),
   getServicesPageView: vi.fn(async (page: { title: string }) => ({ page, featuredCase: null, contactOpen: false })),
 }));
 
@@ -156,6 +160,35 @@ describe("草稿預覽頁", () => {
     expect(screen.queryByText("不含合作區塊") !== null).toBe(view === "contact");
   });
 
+  it("服務頁的版面圖片依首頁草稿", async () => {
+    vi.mocked(sitePagesQueries.getServices).mockResolvedValueOnce({ title: "服務", published: true } as never);
+    vi.mocked(pageDraftQueries.get).mockResolvedValue(record({
+      ...draftHomepage(), placements: { "services-header": { image: "/api/files/photo", alt: "草稿照片", focus: { x: 50, y: 50 } } },
+    }));
+    await show("homepage", "EDITORIAL", "services");
+    expect(screen.getByRole("main")).toHaveTextContent(/圖片位置 .*services-header/);
+  });
+
+  const headerPhoto = { "services-header": { image: "/api/files/photo", alt: "草稿照片", focus: { x: 50, y: 50 } } };
+
+  it("服務頁草稿預覽的版面圖片併入首頁草稿", async () => {
+    vi.mocked(pageDraftQueries.get).mockImplementation(async (page) => record(page === "homepage"
+      ? { ...draftHomepage(), layout: "EDITORIAL", placements: headerPhoto } : { title: "草稿服務" }));
+    await show("services");
+    expect(screen.getByRole("main")).toHaveTextContent(/草稿服務 圖片位置 .*services-header/);
+  });
+
+  it("關於我預覽的案例依首頁草稿指定", async () => {
+    const homepage = draftHomepage();
+    homepage.sections.find(({ key }) => key === "cases")!.caseId = "ckdraftcase000000000000001";
+    vi.mocked(pageDraftQueries.get).mockImplementation(async (page) => record(page === "homepage"
+      ? { ...homepage, layout: "V9" } : { aboutTitle: "草稿" }));
+    await show("about");
+    expect(getHomeFeaturedCase).toHaveBeenCalledWith(expect.objectContaining({
+      sections: expect.arrayContaining([expect.objectContaining({ key: "cases", caseId: "ckdraftcase000000000000001" })]),
+    }));
+  });
+
   it("沒有草稿時顯示公開內容", async () => {
     vi.mocked(pageDraftQueries.get).mockResolvedValue(null);
     await show("homepage");
@@ -236,7 +269,8 @@ describe("草稿預覽頁", () => {
     ["services", { title: "草稿服務" }, "自訂服務頁 草稿服務"],
   ])("版型有提供範本時，%s 預覽使用它，內文已消毒", async (page, content, expected) => {
     vi.mocked(siteAppearanceQueries.getLayout).mockResolvedValue("EDITORIAL");
-    vi.mocked(pageDraftQueries.get).mockResolvedValue(record(content));
+    vi.mocked(pageDraftQueries.get).mockImplementation(async (name) => name === "homepage" ? null : record(content));
+    vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue(DEFAULT_HOMEPAGE);
     await show(page);
     expect(screen.getByRole("main")).toHaveTextContent(expected, { normalizeWhitespace: false });
     expect(screen.getByRole("main")).not.toHaveTextContent("x()");

@@ -86,6 +86,13 @@
   }
 }
 
+/* 共用元件的深色卡片底是次底色（偏咖啡）：改用卡片色；滑過時保留元件自己的底色 */
+[data-site-layout="v9"] .dark\:bg-base-100:not(:hover) {
+  @variant dark {
+    background-color: var(--color-card);
+  }
+}
+
 /* 共用範本寫死的黃色系深色文字改用版型色 */
 [data-site-layout="v9"] :is(.dark\:text-amber-50, .dark\:text-amber-100, .dark\:text-amber-200) {
   @variant dark {

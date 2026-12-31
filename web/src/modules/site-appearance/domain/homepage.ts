@@ -177,6 +177,8 @@ export function assertPublishableMerge(draft: Homepage, merged: Homepage) {
   const problems = findMergedProblems(draft, merged).map(({ path, message, fromPublic }) => (
     describeIssue(merged, path, message) + (fromPublic ? PUBLIC_PROBLEM_HINT : "")
   ));
+  // 版型、編排與服務標題都可能沿用公開值，併入後才知道 V9 實際會顯示什麼
+  problems.push(...findBlankV9Titles(merged));
   if (problems.length) throw badRequest(problems.join("\n"));
 }
 

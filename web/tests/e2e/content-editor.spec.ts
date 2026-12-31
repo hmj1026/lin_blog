@@ -304,7 +304,7 @@ test("關於我：留空時前台不變；選圖缺替代文字不能發布，�
   await data(await page.request.post("/api/uploads", { headers: SAME_ORIGIN, multipart: { file: { name: image, mimeType: "image/png", buffer } } }));
   await publishPage(page, "about", ABOUT);
   const about = page.getByTestId("about-page");
-  const forEachLayout = async (check: () => Promise<void>) => {
+  const forEachLayout = async (check: (layout: string) => Promise<void>) => {
     for (const layout of SITE_LAYOUTS) {
       const response = await page.request.post("/api/preview/layout", { form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0 });
       expect(response.status()).toBe(303);
@@ -312,7 +312,7 @@ test("關於我：留空時前台不變；選圖缺替代文字不能發布，�
         await page.setViewportSize({ width, height: 900 });
         await gotoSettled(page, "/about");
         await expect(page.locator(`[data-site-layout="${layout.toLowerCase()}"]`)).toBeVisible();
-        await check();
+        await check(layout);
       }
     }
   };
@@ -343,12 +343,19 @@ test("關於我：留空時前台不變；選圖缺替代文字不能發布，�
   await page.getByRole("button", { name: "發布", exact: true }).click();
   await expect(page.getByText("已發布", { exact: true })).toBeVisible(SAVED);
 
-  await forEachLayout(async () => {
+  await forEachLayout(async (layout) => {
     await expect(about.getByText("第一行摘要")).toBeVisible();
     const portrait = about.getByRole("img", { name: "站長的照片" });
     await expect(portrait).toBeVisible();
-    // 圖片依顯示寬度選擇檔案，瀏覽器回報的原寬即為版面指定的 320
-    await expect.poll(() => portrait.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(320);
+    if (layout === "V9") {
+      // V9 的人物圖片隨欄寬放大，要求的檔案寬度不可小於顯示寬度；原圖較小時不放大，故不比對原寬
+      await expect.poll(() => portrait.evaluate((element: HTMLImageElement) => (
+        Number(new URL(element.currentSrc).searchParams.get("w")) - element.clientWidth
+      ))).toBeGreaterThanOrEqual(0);
+    } else {
+      // 圖片依顯示寬度選擇檔案，瀏覽器回報的原寬即為版面指定的 320
+      await expect.poll(() => portrait.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(320);
+    }
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
   await discardPageDraft(page, "about");

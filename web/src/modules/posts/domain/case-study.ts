@@ -47,6 +47,10 @@ export type PublicCaseInfo = {
   brandName: string | null;
   /** 列表、內頁與分享縮圖共用的封面；沒有任何圖片時為 null。 */
   cover: CaseCover | null;
+  /** `cover` 是否為專用的案例封面，而不是退回的文章封面或內文圖片。 */
+  ownCover?: boolean;
+  /** 案例的資料期間；沒有公開指標時不輸出。 */
+  period?: string | null;
 };
 
 /** 資料庫中的 JSON；格式不符的項目略過，讀取不因此失敗。 */
@@ -84,15 +88,18 @@ export function toPublicCaseInfo(post: {
 } & Parameters<typeof resolveCaseCover>[0]): PublicCaseInfo | null {
   if (post.type !== "CASE") return null;
   const industry = post.industry && !post.industry.deletedAt ? { name: post.industry.name, slug: post.industry.slug } : null;
+  // 逐欄挑選：新增內部欄位時不會跟著公開
+  const metrics = parseStoredMetrics(post.metrics)
+    .map((metric) => ({ ...metric, period: displayedPeriod(metric, post.casePeriod) }))
+    .filter((metric) => metric.public && !missingMetricField(metric) && metric.period)
+    .map(({ name, value, period, basis }) => ({ name, value, period, basis }));
   return {
     industry,
-    // 逐欄挑選：新增內部欄位時不會跟著公開
-    metrics: parseStoredMetrics(post.metrics)
-      .map((metric) => ({ ...metric, period: displayedPeriod(metric, post.casePeriod) }))
-      .filter((metric) => metric.public && !missingMetricField(metric) && metric.period)
-      .map(({ name, value, period, basis }) => ({ name, value, period, basis })),
+    metrics,
     brandName: post.brandPublic ? post.brandName?.trim() || null : null,
     cover: resolveCaseCover(post),
+    ownCover: Boolean(post.caseCoverImage?.trim()),
+    period: metrics.length ? post.casePeriod?.trim() || null : null,
   };
 }
 
