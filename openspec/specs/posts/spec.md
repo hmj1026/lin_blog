@@ -132,7 +132,7 @@ The system SHALL support scheduling posts for future publication.
 - **THEN** scheduled posts SHALL be displayed with a visual indicator
 
 ### Requirement: Default Publish Time
-Whenever a write leaves a post or case PUBLISHED without a publishedAt, the system SHALL store the current time (whole seconds) as publishedAt within the same write. An existing publishedAt SHALL NOT be replaced, and DRAFT or SCHEDULED content SHALL NOT be given a time.
+Whenever a write leaves a post or case PUBLISHED without a publishedAt, the system SHALL store the current time (whole seconds) as publishedAt within the same write. Except for the cases below that clear it, an existing publishedAt SHALL NOT be replaced, and DRAFT or SCHEDULED content SHALL NOT be given a time.
 
 #### Scenario: Publish without a time
 - **WHEN** content without a publishedAt is published by creating, updating, publishing unpublished changes, batch publishing, or importing
@@ -143,6 +143,16 @@ Whenever a write leaves a post or case PUBLISHED without a publishedAt, the syst
 - **WHEN** content that already has a publishedAt is returned to draft and published again, or overwritten by an import file without a time
 - **THEN** publishedAt SHALL remain unchanged
 - **AND** a future publishedAt SHALL still be treated as scheduled
+
+#### Scenario: Omit or clear the time in an update request
+- **WHEN** an update request omits publishedAt
+- **THEN** the existing publishedAt SHALL be kept
+- **AND** an explicit `null` SHALL clear it before the publish rule above applies
+
+#### Scenario: Schedule without a time
+- **WHEN** an update request omits publishedAt, or an overwriting import file has no time, and its status is SCHEDULED
+- **THEN** the existing publishedAt SHALL be kept only if it is in the future
+- **AND** otherwise publishedAt SHALL be stored as `null`, so the next scheduled check does not publish the content
 
 #### Scenario: Clear the time of public content
 - **WHEN** an admin clears publishedAt in the unpublished changes and publishes them

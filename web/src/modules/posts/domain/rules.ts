@@ -60,6 +60,14 @@ export function publishedAtOnSave<T extends Date | null | undefined>(status: Pos
 }
 
 /**
+ * 寫入時沒有帶發布時間，要沿用的原時間。
+ * 改為排程時只沿用未來的時間：過去的時間會讓下次排程檢查立即公開。
+ */
+export function keptPublishedAt(status: PostStatus, current: Date | null, now = new Date()): Date | null {
+  return status === "SCHEDULED" && current && current <= now ? null : current;
+}
+
+/**
  * 後台顯示的文章狀態：已發佈但發布時間未到的文章前台看不到，視為已排程。
  * 只用於顯示，不改變儲存的狀態；篩選條件見 repository 的 `adminStatusWhere`。
  */

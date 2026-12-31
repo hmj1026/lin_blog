@@ -3,7 +3,7 @@ import { ApiException, badRequest, PUBLISH_PROBLEM_CODES, conflict } from "@/lib
 import { logger } from "@/lib/logger";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
-import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, publicationChanges, type PostStatus, type PostType, type PublicationChange } from "../domain";
+import { changeAffectsPublicSite, isPostStatus, isReadablePost, keptPublishedAt, normalizeSlug, publicationChanges, type PostStatus, type PostType, type PublicationChange } from "../domain";
 import { brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
 import { newSlugError, nextAvailableSlug, slugFromTitle } from "../domain/slug";
 import { publishProblems } from "../domain/publish-check";
@@ -467,8 +467,7 @@ export function createPostAuthoringUseCases(deps: {
 
           const current = overwriting ? await deps.posts.getById(existing.id) : null;
           if (overwriting && !current) throw conflict("文章在匯入期間被更新，請重新匯入");
-          // 檔案沒有時間時保留原時間；排程除外，沿用過去的時間會讓它在下次排程檢查時意外公開
-          const publishedAt = p.publishedAt ? new Date(p.publishedAt) : (status !== "SCHEDULED" && current?.publishedAt) || null;
+          const publishedAt = p.publishedAt ? new Date(p.publishedAt) : keptPublishedAt(status, current?.publishedAt ?? null);
 
           let industryId: string | null | undefined;
           if (p.industry) {

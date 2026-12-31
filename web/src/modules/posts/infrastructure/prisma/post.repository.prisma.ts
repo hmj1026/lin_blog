@@ -1,4 +1,4 @@
-import { UNCATEGORIZED_CATEGORY, isReadablePost, publishedAtOnSave, type CategoryPurpose, type PostType } from "../../domain";
+import { UNCATEGORIZED_CATEGORY, isReadablePost, keptPublishedAt, publishedAtOnSave, type CategoryPurpose, type PostType } from "../../domain";
 import { PostStatus, Prisma } from "@prisma/client";
 import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository, SavedPostTimes, VersionedPostUpdate } from "../../application/ports";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
@@ -295,7 +295,8 @@ export async function writePostWithVersion(
   });
 
   // 2) 樂觀鎖更新純量欄位：僅當 updatedAt 未變更時才寫入；count === 0 表示他人已更新
-  const publishedAt = publishedAtOnSave(update.status, update.publishedAt === undefined ? existing.publishedAt : update.publishedAt);
+  const requestedTime = update.publishedAt === undefined ? keptPublishedAt(update.status, existing.publishedAt) : update.publishedAt;
+  const publishedAt = publishedAtOnSave(update.status, requestedTime);
   const result = await tx.post.updateMany({
     where: { id, updatedAt: expectedUpdatedAt, deletedAt: null },
     data: toScalarUpdateData({ ...update, publishedAt }),

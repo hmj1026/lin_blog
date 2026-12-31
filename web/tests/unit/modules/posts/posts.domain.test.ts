@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { displayedPostStatus, isReadablePost, normalizeSlug, parseSlug, publishedAtOnSave } from "@/modules/posts/domain";
+import { displayedPostStatus, isReadablePost, keptPublishedAt, normalizeSlug, parseSlug, publishedAtOnSave } from "@/modules/posts/domain";
 
 describe("posts domain", () => {
   it("displayedPostStatus() 只把時間未到的已發佈文章視為已排程", () => {
@@ -21,6 +21,14 @@ describe("posts domain", () => {
     expect(publishedAtOnSave("PUBLISHED", future, now)).toBe(future);
     expect(publishedAtOnSave("DRAFT", null, now)).toBeNull();
     expect(publishedAtOnSave("SCHEDULED", null, now)).toBeNull();
+  });
+
+  it("keptPublishedAt() 改為排程時只沿用未來的時間，其他狀態照舊", () => {
+    const now = new Date("2026-07-11T00:00:00Z");
+    const [past, future] = [new Date("2026-07-10T00:00:00Z"), new Date("2026-07-12T00:00:00Z")];
+    expect([past, now, future, null].map((time) => keptPublishedAt("SCHEDULED", time, now))).toEqual([null, null, future, null]);
+    expect(keptPublishedAt("PUBLISHED", past, now)).toBe(past);
+    expect(keptPublishedAt("DRAFT", past, now)).toBe(past);
   });
 
   it("normalizeSlug() trims and lowercases", () => {

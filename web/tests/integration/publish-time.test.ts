@@ -143,6 +143,26 @@ describe("已有時間的一律不變", () => {
   });
 });
 
+describe("沒有帶時間而改為排程時，只沿用未來的原時間", () => {
+  const paths = [
+    ["更新", (id: string) => update(id, { status: "SCHEDULED" })],
+    ["覆寫匯入", () => importPost({ status: "SCHEDULED" })],
+  ] as const;
+
+  it.each(paths)("%s：過去的時間清空，下次排程檢查不會公開", async (_name, schedule) => {
+    const { id } = await seed({ publishedAt: past });
+    await schedule(id);
+    expect(await postsUseCases.publishScheduledPosts()).toMatchObject({ count: 0 });
+    expect(await stored(id)).toMatchObject({ status: "SCHEDULED", publishedAt: null });
+  });
+
+  it.each(paths)("%s：未來的時間保留", async (_name, schedule) => {
+    const { id } = await seed({ publishedAt: future });
+    await schedule(id);
+    expect(await stored(id)).toMatchObject({ status: "SCHEDULED", publishedAt: future });
+  });
+});
+
 describe("尚未公開時不填", () => {
   it.each(["DRAFT", "SCHEDULED"] as const)("以 %s 新增、更新與匯入", async (status) => {
     const { id } = await postsUseCases.createPost({ ...content, status, publishedAt: null });
