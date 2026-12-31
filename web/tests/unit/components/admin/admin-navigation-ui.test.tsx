@@ -1,23 +1,22 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AdminSectionTabs } from "@/components/admin/admin-section-tabs";
 import { AdminSidebar } from "@/components/admin/sidebar";
-import { TaxonomyTabs } from "@/components/admin/taxonomy-tabs";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { buildAdminNavigation } from "@/lib/admin-navigation";
 
 let pathname = "/admin";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
-const permissions = ["admin:access", "posts:write", "categories:manage", "tags:manage", "analytics:view"];
+const sections = buildAdminNavigation([
+  "admin:access", "posts:write", "categories:manage", "tags:manage", "analytics:view", "uploads:write",
+]);
+/** 有標示目前位置的連結，以及標示的值。 */
+const markedLinks = () =>
+  screen.getAllByRole("link").filter((link) => link.hasAttribute("aria-current")).map((link) => [link.textContent, link.getAttribute("aria-current")]);
 
 function renderSidebar() {
-  render(
-    <AdminSidebar
-      navigationGroups={buildAdminNavigation({ permissions, showAbout: false })}
-      account={{ email: "a@example.com", roleName: "編輯者" }}
-      siteName="行銷靈感誌"
-    />
-  );
+  render(<AdminSidebar sections={sections} account={{ email: "a@example.com", roleName: "編輯者" }} siteName="行銷靈感誌" />);
 }
 
 beforeEach(() => { pathname = "/admin"; });
@@ -30,28 +29,41 @@ describe("側欄", () => {
   });
 
   it.each([
-    ["/admin", "儀表板"],
-    ["/admin/posts/new", "文章"],
-    ["/admin/import-export", "文章"],
-    ["/admin/analytics/posts/1", "流量分析"],
-    ["/admin/tags", "分類與標籤"],
-  ])("位於 %s 時只標示「%s」為目前項目", (path, label) => {
+    ["/admin", "儀表板", "page"],
+    ["/admin/posts", "內容管理", "page"],
+    ["/admin/posts/new", "內容管理", "true"],
+    ["/admin/import-export", "內容管理", "true"],
+    ["/admin/analytics/posts/1", "儀表板", "true"],
+    ["/admin/tags", "內容管理", "true"],
+    ["/admin/media", "媒體庫", "page"],
+  ])("位於 %s 時只標示「%s」，aria-current 為 %s", (path, label, value) => {
     pathname = path;
     renderSidebar();
-    const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
-    expect(current.map((link) => link.textContent)).toEqual([label]);
+    expect(markedLinks()).toEqual([[label, value]]);
   });
 });
 
-describe("分類與標籤頁籤", () => {
-  it("標示目前頁面並可切換", () => {
-    render(<TaxonomyTabs current="/admin/tags" permissions={permissions} />);
-    expect(screen.getByRole("link", { name: "標籤" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "分類" })).toHaveAttribute("href", "/admin/categories");
+describe("頁籤", () => {
+  it("以所屬選單命名，標示目前頁面並可切換", () => {
+    pathname = "/admin/tags";
+    render(<AdminSectionTabs sections={sections} />);
+    const tabs = within(screen.getByRole("navigation", { name: "內容管理" }));
+    expect(markedLinks()).toEqual([["標籤", "page"]]);
+    expect(tabs.getByRole("link", { name: "分類" })).toHaveAttribute("href", "/admin/categories");
   });
 
-  it("只有一個頁面的權限時不顯示頁籤", () => {
-    const { container } = render(<TaxonomyTabs current="/admin/tags" permissions={["tags:manage"]} />);
+  it.each([
+    ["/admin/posts", "page"],
+    ["/admin/posts/new", "true"],
+  ])("位於 %s 時「文章」頁籤的 aria-current 為 %s", (path, value) => {
+    pathname = path;
+    render(<AdminSectionTabs sections={sections} />);
+    expect(markedLinks()).toEqual([["文章", value]]);
+  });
+
+  it.each(["/admin/media", "/admin/unknown"])("%s 沒有可切換的頁面時不顯示頁籤", (path) => {
+    pathname = path;
+    const { container } = render(<AdminSectionTabs sections={sections} />);
     expect(container).toBeEmptyDOMElement();
   });
 });

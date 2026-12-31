@@ -81,11 +81,11 @@ describe("實戰案例列表", () => {
     expect(await screen.findByText(/案例一：內容含未公開的品牌名稱（摘要）/)).toBeInTheDocument();
   });
 
-  it("文章列表沒有類型與產業篩選，並提供案例入口", () => {
+  it("文章列表沒有類型與產業篩選，標題列不重複頁籤已有的入口", () => {
     render(<PostListClient posts={[]} />);
 
     expect(screen.queryByRole("combobox", { name: "類型" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "產業" })).toBeNull();
-    expect(screen.getByRole("link", { name: "實戰案例" })).toHaveAttribute("href", "/admin/cases");
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["垃圾桶", "新增文章", "清除"]);
   });
 });

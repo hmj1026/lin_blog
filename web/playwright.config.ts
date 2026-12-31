@@ -22,6 +22,7 @@ const AUTHED_SPECS = [
   "admin-cover-crop.spec.ts",
   "admin-editor-modes.spec.ts",
   "admin-management.spec.ts",
+  "admin-navigation.spec.ts",
   "page-drafts.spec.ts",
   "admin-posts.spec.ts",
   "admin-post-editor-layout.spec.ts",

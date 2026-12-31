@@ -117,6 +117,11 @@ export function createInquiryHandling(deps: { inquiries: InquiryRepository; now:
       return { total, latest: items.map(({ id, typeName, createdAt }) => ({ id, typeName, createdAt })) };
     },
 
+    /** 後台選單用：只計數，條件與未讀清單相同。 */
+    unreadCount() {
+      return deps.inquiries.count({ status: "UNREAD", deleted: false, now: deps.now() });
+    },
+
     exportCount(filter: InquiryListFilter) {
       return deps.inquiries.count({ status: filter.status, typeId: filter.typeId, deleted: false, now: deps.now() });
     },

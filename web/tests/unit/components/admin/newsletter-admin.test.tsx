@@ -37,8 +37,8 @@ const json = (body: object, status = 200) => new Response(JSON.stringify(body), 
 
 describe("電子報選單與區塊設定", () => {
   it("選單名稱是電子報", () => {
-    const items = buildAdminNavigation({ permissions: ["subscribers:view"], showAbout: false })[0].items;
-    expect(items).toEqual([{ href: "/admin/subscribers", label: "電子報" }]);
+    const [{ tabs }] = buildAdminNavigation(["subscribers:view"]);
+    expect(tabs).toMatchObject([{ href: "/admin/subscribers", label: "電子報" }]);
   });
 
   it("只送出這張表單變更的文案欄位", async () => {

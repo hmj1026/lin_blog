@@ -18,7 +18,7 @@ export default async function AdminUsersPage() {
   ]);
   return (
     <div className="space-y-6">
-      <AdminPageHeader title="使用者管理" section="系統管理" />
+      <AdminPageHeader title="使用者管理" />
       <UserAdminClient
         roles={roles.map((r) => ({ id: r.id, key: r.key, name: r.name }))}
         initialUsers={users.map((u) => ({

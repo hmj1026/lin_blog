@@ -4,10 +4,12 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { InquiryExportButton } from "@/components/admin/inquiry-export-button";
 import { InquiryList } from "@/components/admin/inquiry-list";
 import { InquiryTabs } from "@/components/admin/inquiry-tabs";
+import { SyncUnreadInquiries } from "@/components/admin/unread-inquiries";
 import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { requireAdminPage } from "@/lib/server/require-admin-page";
 import { inquiryQueries } from "@/lib/server-queries";
+import { loadUnreadInquiries } from "@/lib/server/unread-inquiries";
 import { toInquiryFilter } from "@/modules/inquiries";
 import { INQUIRY_STATUS_LABELS, INQUIRY_STATUSES } from "@/modules/inquiries/client";
 
@@ -24,10 +26,11 @@ export default async function AdminInquiriesPage({ searchParams }: Props) {
   const query = (await searchParams) ?? {};
   const filter = toInquiryFilter({ status: first(query.status), typeId: first(query.type) });
   const deleted = first(query.deleted) === "1";
-  const [result, types, lastPurgedAt] = await Promise.all([
+  const [result, types, lastPurgedAt, unread] = await Promise.all([
     inquiryQueries.list({ ...filter, deleted, page: Number(first(query.page) ?? 1) }),
     inquiryQueries.listTypes(),
     inquiryQueries.lastPurgedAt(),
+    loadUnreadInquiries(),
   ]);
 
   const filterParams = new URLSearchParams();
@@ -42,6 +45,7 @@ export default async function AdminInquiriesPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
+      <SyncUnreadInquiries count={unread} />
       <AdminPageHeader title="合作聯絡" actions={!deleted && permissions.includes("exports:download")
         ? <InquiryExportButton query={filterParams.toString()} />
         : null} />

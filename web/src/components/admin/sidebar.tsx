@@ -1,30 +1,37 @@
 "use client";
 
 import { PlainButton } from "@/components/ui/button";
+import { FileText, Images, Inbox, LayoutDashboard, Palette, Settings, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import brandMark from "@/app/icon.svg";
-import type { AdminNavigationGroup, AdminNavigationItem } from "@/lib/admin-navigation";
+import { findCurrentTab, type AdminNavigationIcon, type AdminNavigationSection } from "@/lib/admin-navigation";
+
+const ICONS: Record<AdminNavigationIcon, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  content: FileText,
+  media: Images,
+  appearance: Palette,
+  contacts: Inbox,
+  settings: Settings,
+};
 
 function SidebarNav({
   pathname,
   onNavigate,
-  navigationGroups,
+  sections,
   account,
   siteName,
 }: {
   pathname: string;
   onNavigate?: () => void;
-  navigationGroups: AdminNavigationGroup[];
+  sections: AdminNavigationSection[];
   account: { email: string; roleName: string };
   siteName: string;
 }) {
-  function isActive({ href, activePaths = [href] }: AdminNavigationItem) {
-    if (href === "/admin") return pathname === "/admin";
-    return activePaths.some((path) => pathname === path || pathname.startsWith(path + "/"));
-  }
+  const current = findCurrentTab(sections, pathname)?.section;
   return (
     <>
       <div className="flex items-center gap-3 pr-8 md:pr-0">
@@ -44,35 +51,33 @@ function SidebarNav({
           前台
         </Link>
       </div>
-      <nav className="mt-6 space-y-5 text-sm" aria-label="後台功能">
-        {navigationGroups.map((group) => (
-          <div key={group.label}>
-            <div className="px-3 text-xs text-rail-muted">
-              {group.label}
-            </div>
-            <div className="mt-2 space-y-1">
-              {group.items.map((link) => {
-                const active = isActive(link);
-                return (
-                  <Link
-                    key={link.href}
-                    href={link.href as never}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 transition-colors md:min-h-0 ${
-                      active ? "bg-rail-active font-semibold text-white" : "text-rail-text hover:bg-rail-active hover:text-white"
-                    }`}
-                  >
-                    <span>{link.label}</span>
-                    {link.statusLabel ? (
-                      <span className="shrink-0 text-xs font-normal text-rail-muted">{link.statusLabel}</span>
-                    ) : null}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      <nav className="mt-6 text-sm" aria-label="後台功能">
+        <ul className="space-y-1">
+          {sections.map((section) => {
+            const Icon = ICONS[section.icon];
+            const active = section === current;
+            return (
+              <li key={section.label}>
+                <Link
+                  href={section.href as never}
+                  onClick={onNavigate}
+                  aria-current={active ? (pathname === section.href ? "page" : "true") : undefined}
+                  className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 transition-colors ${
+                    active ? "bg-rail-active font-semibold text-white" : "text-rail-text hover:bg-rail-active hover:text-white"
+                  }`}
+                >
+                  <Icon className="size-5 shrink-0" aria-hidden="true" />
+                  <span>{section.label}</span>
+                  {section.unread ? (
+                    <span className="ml-auto rounded-full bg-rail-mark px-2 py-0.5 text-xs font-semibold tabular-nums text-rail">
+                      {section.unread}<span className="sr-only"> 筆未讀</span>
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
       <div className="mt-auto border-t border-rail-line pt-4">
         <div className="truncate px-3 text-sm font-semibold text-white">{account.roleName}</div>
@@ -90,11 +95,11 @@ function SidebarNav({
 }
 
 export function AdminSidebar({
-  navigationGroups,
+  sections,
   account,
   siteName = "後台",
 }: {
-  navigationGroups: AdminNavigationGroup[];
+  sections: AdminNavigationSection[];
   account: { email: string; roleName: string };
   siteName?: string;
 }) {
@@ -165,7 +170,7 @@ export function AdminSidebar({
 
       {/* 桌面版固定側邊欄 */}
       <aside className="admin-rail sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto bg-rail px-3 py-5 md:flex">
-        <SidebarNav pathname={pathname} navigationGroups={navigationGroups} account={account} siteName={siteName} />
+        <SidebarNav pathname={pathname} sections={sections} account={account} siteName={siteName} />
       </aside>
 
       {/* 手機版抽屜 */}
@@ -198,7 +203,7 @@ export function AdminSidebar({
             <SidebarNav
               pathname={pathname}
               onNavigate={() => setOpen(false)}
-              navigationGroups={navigationGroups}
+              sections={sections}
               account={account}
               siteName={siteName}
             />

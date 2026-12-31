@@ -310,6 +310,7 @@ test.describe("admin-subscribers", () => {
 
       await expect(page.getByRole("heading", { name: "流量分析", level: 1 })).toBeVisible();
       await expect(page.getByRole("link", { name: "訪客瀏覽明細" })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: "站點設定" })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "使用者", exact: true })).toHaveCount(0);
       await expect(page.getByRole("link", { name: "角色權限" })).toHaveCount(0);
       await expect(page.getByText("編輯", { exact: true })).toBeVisible();
