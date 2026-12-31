@@ -9,8 +9,12 @@ import { EditorialHome } from "@/components/layouts/editorial/home";
 import { NotebookFooter } from "@/components/layouts/notebook/footer";
 import { NotebookHeader } from "@/components/layouts/notebook/header";
 import { NotebookHome } from "@/components/layouts/notebook/home";
+import { V9Footer } from "@/components/layouts/v9/footer";
+import { V9Header } from "@/components/layouts/v9/header";
+import { V9Home } from "@/components/layouts/v9/home";
 import type { PageTemplates } from "@/components/templates/types";
 import { getEditorialHome } from "@/lib/server/storefront";
+import { getV9Home } from "@/lib/server/storefront-v9";
 import type { Homepage, SiteLayout } from "@/modules/site-appearance/client";
 
 /** homepage 只由草稿預覽傳入；使用共用首頁設定的版型須以它取代公開內容。 */
@@ -36,5 +40,10 @@ export const LAYOUT_COMPONENTS: Record<SiteLayout, LayoutComponents> = {
     Header: NotebookHeader,
     Footer: NotebookFooter,
     Home: async ({ homepage }) => <NotebookHome {...await getEditorialHome(homepage)} />,
+  },
+  V9: {
+    Header: V9Header,
+    Footer: V9Footer,
+    Home: async ({ homepage }) => <V9Home {...await getV9Home(homepage)} />,
   },
 };

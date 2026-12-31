@@ -9,7 +9,7 @@ import { isReadablePost } from "@/modules/posts";
 import { UNCATEGORIZED_CATEGORY, type PublicCaseInfo } from "@/modules/posts/client";
 import { describeFeaturedCaseIneligibility, isEligibleFeaturedCase } from "@/modules/site-appearance";
 import {
-  HOME_SECTION_LABELS, NAV_ITEM_PATHS, resolvePageSwitches, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
+  applyV9Switches, HOME_SECTION_LABELS, NAV_ITEM_PATHS, resolvePageSwitches, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
 } from "@/modules/site-appearance/client";
 import { toServicesView, type ServicesPage } from "@/modules/site-pages/client";
 
@@ -26,7 +26,7 @@ export const getActiveLayout = cache(async () => {
 });
 
 /** 目前要套用的頁面開關；草稿預覽以草稿的值取代公開的值。 */
-async function readPageSwitches(homepage?: Homepage): Promise<PageSwitches> {
+export async function readPageSwitches(homepage?: Homepage): Promise<PageSwitches> {
   return resolvePageSwitches(await siteSettingsQueries.getDefault(), homepage);
 }
 
@@ -87,7 +87,7 @@ export type FeaturedCaseView = {
 };
 
 /** 首頁或服務項目頁要顯示的一則案例；未指定、案例頁關閉、已下架或仍是範例時回傳 null，不改用其他案例。 */
-async function readFeaturedCase(caseId: string, showCases: boolean): Promise<FeaturedCaseView | null> {
+export async function readFeaturedCase(caseId: string, showCases: boolean): Promise<FeaturedCaseView | null> {
   if (!caseId || !showCases) return null;
   const [post] = await postsQueries.listPublishedPosts({ ids: [caseId], type: "CASE" });
   if (!post || !isEligibleFeaturedCase(post, isReadablePost)) return null;
@@ -120,16 +120,16 @@ export type HomeSectionView = HomeSection & {
   featuredCase?: FeaturedCaseView | null;
 };
 
-type Article = Awaited<ReturnType<typeof postsQueries.listPublishedPostsByIds>>[number];
+export type Article = Awaited<ReturnType<typeof postsQueries.listPublishedPostsByIds>>[number];
 
 /** 精選改用首頁專用封面；只影響首頁卡片，文章本身不變。 */
-function withCover(post: Article, covers: HomeSection["coverOverrides"]): Article {
+export function withCover(post: Article, covers: HomeSection["coverOverrides"]): Article {
   const cover = covers.find((item) => item.postId === post.id);
   return cover ? { ...post, coverImage: cover.image, coverImageAlt: cover.imageAlt } : post;
 }
 
 /** 最新文章與生活靈感區塊實際列出的文章。首頁提醒也以此判斷，兩邊條件一致。 */
-function listSectionPosts(section: HomeSection, featured: Article[] = []) {
+export function listSectionPosts(section: HomeSection, featured: Article[] = []) {
   const { key, categoryIds } = section;
   const excludeIds = key === "latest" && section.excludeFeatured && featured.length
     ? featured.map((post) => post.id) : undefined;
@@ -219,9 +219,18 @@ type Can = { appearance: boolean; posts: boolean };
 /** 關閉的區塊是刻意不顯示，不算缺少內容。 */
 const shown = (sections: HomeSection[], key: HomeSection["key"]) => sections.find((section) => section.key === key && section.enabled);
 
-async function checkFeatured(sections: HomeSection[], can: Can): Promise<HomepageNotice | null> {
+/** V9 以最新文章補滿三篇，只在選定的文章下架時提醒；其他版型不補位，少於三篇就提醒。 */
+async function checkFeatured(sections: HomeSection[], can: Can, fillsGaps: boolean): Promise<HomepageNotice | null> {
   const section = shown(sections, "featured");
   if (!can.appearance || !section) return null;
+  if (fillsGaps) {
+    const postIds = [...new Set(section.postIds)];
+    const count = (await loadFeatured([{ ...section, postIds }])).length;
+    return count === postIds.length ? null : {
+      key: "featured", count, href: "/admin/appearance", action: "挑選精選文章",
+      message: `編輯精選有 ${postIds.length - count} 篇原文章已下架，目前以最新文章補位`,
+    };
+  }
   const count = (await loadFeatured([section])).length;
   return count >= FEATURED_TARGET ? null : {
     key: "featured", count, href: "/admin/appearance", action: "挑選精選文章",
@@ -270,13 +279,17 @@ export async function getHomepageHealth(permissions: string[]): Promise<Homepage
   };
   if (!can.appearance && !can.posts) return null;
 
-  const [layout, { sections }, { showCases }] = await Promise.all([
+  const [layout, homepage, { showCases }] = await Promise.all([
     siteAppearanceQueries.getLayout(),
     siteAppearanceQueries.getHomepage(),
     readPageSwitches(),
   ]);
+  const isV9 = layout === "V9";
+  const sections = isV9
+    ? applyV9Switches(homepage.sections, (await siteAppearanceQueries.getLayoutContent()).arrangements.V9)
+    : homepage.sections;
   const notices = await Promise.all([
-    checkFeatured(sections, can),
+    checkFeatured(sections, can, isV9),
     checkLife(sections, can),
     checkUncategorized(can),
     checkCase(sections, showCases, can),

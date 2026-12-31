@@ -5,6 +5,7 @@
 @import "../components/layouts/classic/theme.css";
 @import "../components/layouts/editorial/theme.css";
 @import "../components/layouts/notebook/theme.css";
+@import "../components/layouts/v9/theme.css";
 
 @import "tailwindcss" source("..");
 @import "./palette.css";

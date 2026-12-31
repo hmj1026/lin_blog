@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
+import { SITE_LAYOUTS } from "@/modules/site-appearance/domain";
 import { compiledRules } from "../helpers/compile-css";
 
 const SCRIPT = readFileSync("public/theme-init.js", "utf8");
@@ -56,8 +57,8 @@ describe("沒有執行指令碼時跟隨系統", () => {
     expect(bySystem.filter(({ selector }) => !selector.includes(":not(.light)"))).toEqual([]);
   });
 
-  it("三種版型的深色變數都有系統深色版本", async () => {
+  it("每種版型的深色變數都有系統深色版本", async () => {
     const variables = (await compiledRules()).filter(({ system, declarations }) => system && declarations.includes("--color-primary:"));
-    expect(variables).toHaveLength(3);
+    expect(variables).toHaveLength(SITE_LAYOUTS.length);
   });
 });

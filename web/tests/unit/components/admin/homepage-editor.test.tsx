@@ -757,8 +757,8 @@ describe("首頁草稿編輯", () => {
     server(saved(1), saved(2));
     const user = setup();
     openSection("關於");
-    // 依序為主視覺、編輯精選、最新文章、精選案例各一列，之後是「關於」兩列
-    const label = screen.getAllByLabelText("文字")[5];
+    // 依序為主視覺兩列，編輯精選、最新文章、精選案例各一列，之後是「關於」兩列
+    const label = screen.getAllByLabelText("文字")[6];
     await user.clear(label);
     expect(label).toBeRequired();
     expect(label).toBeInvalid();

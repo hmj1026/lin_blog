@@ -218,6 +218,7 @@ export const siteSettingsQueries = {
 export const siteAppearanceQueries = {
   getLayout: cacheFn(() => siteAppearanceUseCases.getLayout()),
   getHomepage: cacheFn(() => siteAppearanceUseCases.getHomepage()),
+  getLayoutContent: cacheFn(() => siteAppearanceUseCases.getLayoutContent()),
 };
 
 /** 文章的未發布變更：只供後台使用，公開頁不可讀取。 */
