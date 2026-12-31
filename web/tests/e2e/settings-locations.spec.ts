@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { pressWhenHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
 import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -106,4 +107,26 @@ test("活動紀錄在 375px 以白話呈現並可用鍵盤展開細節，由儀�
   await pressWhenHydrated(summary, "Enter");
   await expect(item.getByText("內容識別碼", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // 套用篩選後多出「清除」，欄位高度不變並與按鈕底部對齊
+  const filters = page.getByRole("form", { name: "活動紀錄篩選" });
+  const since = filters.getByLabel("起日");
+  const level = filters.getByRole("combobox", { name: "風險等級", exact: true });
+  const apply = filters.getByRole("button", { name: "套用篩選", exact: true });
+  const clear = filters.getByRole("link", { name: "清除", exact: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const plain = await readBoxes({ level });
+  await gotoSettled(page, "/admin/audit?level=high");
+  const wide = await readBoxes({ since, level, apply, clear });
+  expect(wide.level.height).toBeCloseTo(plain.level.height, 0);
+  expect(wide.since.y).toBeCloseTo(wide.level.y, 0);
+  for (const box of [wide.since, wide.apply, wide.clear]) {
+    expect(box.y + box.height).toBeCloseTo(wide.level.y + wide.level.height, 0);
+  }
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await apply.click({ trial: true });
+  await clear.click();
+  await expect(page).toHaveURL(/\/admin\/audit$/);
 });

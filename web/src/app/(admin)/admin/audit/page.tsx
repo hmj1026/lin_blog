@@ -54,7 +54,7 @@ export default async function AdminAuditPage({ searchParams }: Props) {
     <AdminPageHeader title="活動紀錄" section="系統管理" description="誰在什麼時候做了什麼；風險等級由系統判定，紀錄不含密碼與完整內容。" />
     <IrreversibleNotice>{IRREVERSIBLE_NOTICES.auditRetention(AUDIT_RETENTION_DAYS)}</IrreversibleNotice>
     {/* key：切換篩選連結後讓欄位回到網址上的值 */}
-    <form key={JSON.stringify(queryParams)} method="get" action="/admin/audit" aria-label="活動紀錄篩選" className="grid gap-3 admin-card p-4 sm:grid-cols-2 xl:grid-cols-6">
+    <form key={JSON.stringify(queryParams)} method="get" action="/admin/audit" aria-label="活動紀錄篩選" className="grid gap-3 admin-card p-4 sm:grid-cols-2 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
       <label className={FIELD}>起日<input type="date" name="from" defaultValue={from ?? ""} className={INPUT} /></label>
       <label className={FIELD}>迄日<input type="date" name="to" defaultValue={to ?? ""} className={INPUT} /></label>
       <label className={FIELD}>操作者
@@ -76,7 +76,7 @@ export default async function AdminAuditPage({ searchParams }: Props) {
           {AUDIT_LEVELS.map((value) => <option key={value} value={value}>{AUDIT_LEVEL_LABELS[value]}</option>)}
         </select>
       </label>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2 self-end">
         <button type="submit" className={buttonStyles({ variant: "primary" })}>套用篩選</button>
         {filtered ? <Link href={"/admin/audit" as never} className={buttonStyles({ variant: "ghost" })}>清除</Link> : null}
       </div>

@@ -25,27 +25,43 @@ const toWhere = (filter: AuditFilter): Prisma.AuditEventWhereInput => ({
 
 const toRecord = (row: AuditEvent) => ({ ...row, summary: row.summary as AuditSummary });
 
-/** 依內容類型讀取仍存在的對象名稱；合作聯絡只確認存在，不讀訪客資料。 */
+/** 依內容類型讀取對象名稱（含垃圾桶中的資料）；合作聯絡只確認存在，不讀訪客資料。 */
 async function readTargets(db: Prisma.TransactionClient, type: string, ids: string[]): Promise<Array<FoundTarget & { id: string }>> {
-  const where = { id: { in: ids }, deletedAt: null };
-  const select = { id: true, name: true };
+  const where = { id: { in: ids } };
+  const select = { id: true, name: true, deletedAt: true };
+  const flag = <T extends { deletedAt: Date | null }>(rows: T[]) =>
+    rows.map(({ deletedAt, ...row }) => ({ ...row, deleted: deletedAt !== null }));
   switch (type) {
     case "post":
-      return (await db.post.findMany({ where, select: { id: true, title: true, type: true } }))
-        .map(({ id, title, type: kind }) => ({ id, name: title, kind }));
+      // 含已刪除：垃圾桶中的文章與案例仍要看得出是哪一篇
+      return flag(await db.post.findMany({ where, select: { id: true, title: true, type: true, deletedAt: true } }))
+        .map(({ id, title, type: kind, deleted }) => ({ id, name: title, kind, deleted }));
     case "upload":
-      return (await db.upload.findMany({ where, select: { id: true, originalName: true } }))
-        .map(({ id, originalName }) => ({ id, name: originalName }));
-    case "contact-inquiry": return db.contactInquiry.findMany({ where, select: { id: true } });
-    case "category": return db.category.findMany({ where, select });
-    case "tag": return db.tag.findMany({ where, select });
-    case "industry": return db.industry.findMany({ where, select });
-    case "inquiry-type": return db.inquiryType.findMany({ where, select });
-    case "role": return db.role.findMany({ where, select });
+      // 含已刪除：已刪除的媒體仍要看得出是哪個檔案
+      return flag(await db.upload.findMany({ where, select: { id: true, originalName: true, deletedAt: true } }))
+        .map(({ id, originalName, deleted }) => ({ id, name: originalName, deleted }));
+    case "contact-inquiry":
+      // 含已刪除：只讀刪除狀態，用來標示已刪除的合作聯絡
+      return flag(await db.contactInquiry.findMany({ where, select: { id: true, deletedAt: true } }));
+    case "category":
+      // 含已刪除：已刪除的分類仍要顯示名稱
+      return flag(await db.category.findMany({ where, select }));
+    case "tag":
+      // 含已刪除：已刪除的標籤仍要顯示名稱
+      return flag(await db.tag.findMany({ where, select }));
+    case "industry":
+      // 含已刪除：已刪除的產業仍要顯示名稱
+      return flag(await db.industry.findMany({ where, select }));
+    case "inquiry-type":
+      // 含已刪除：已刪除的邀約類型仍要顯示名稱
+      return flag(await db.inquiryType.findMany({ where, select }));
+    case "role":
+      // 含已刪除：已刪除的角色仍要顯示名稱
+      return flag(await db.role.findMany({ where, select }));
     case "user":
       // 含已刪除：停用與登入失敗的紀錄仍要看得出是哪個帳號
-      return (await db.user.findMany({ where: { id: { in: ids } }, select: { ...select, deletedAt: true } }))
-        .map(({ id, name, deletedAt }) => ({ id, name: name ?? undefined, deleted: deletedAt !== null }));
+      return flag(await db.user.findMany({ where, select }))
+        .map(({ id, name, deleted }) => ({ id, name: name ?? undefined, deleted }));
     default: return [];
   }
 }

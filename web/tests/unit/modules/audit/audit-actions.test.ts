@@ -110,7 +110,11 @@ describe("對象", () => {
   it.each([
     ["文章", event("post"), { name: "標題", kind: "ARTICLE" }, { label: "文章「標題」", href: "/admin/posts/id-1" }],
     ["案例", event("post"), { name: "標題", kind: "CASE" }, { label: "案例「標題」", href: "/admin/cases/id-1" }],
-    ["已刪除的文章", event("post"), undefined, { label: "文章與案例" }],
+    ["永久刪除或查不到的文章", event("post"), undefined, { label: "文章與案例" }],
+    ["垃圾桶中的文章", event("post"), { name: "標題", kind: "ARTICLE", deleted: true }, { label: "文章「標題（已刪除）」" }],
+    ["垃圾桶中的案例", event("post"), { name: "標題", kind: "CASE", deleted: true }, { label: "案例「標題（已刪除）」" }],
+    ["已刪除的分類", event("category"), { name: "行銷", deleted: true }, { label: "分類「行銷（已刪除）」" }],
+    ["已刪除的合作聯絡", event("contact-inquiry"), { deleted: true }, { label: "合作聯絡（已刪除）" }],
     ["已停用的帳號", event("user"), { name: "小星", deleted: true }, { label: "使用者「小星（已停用）」" }],
     ["不顯示訪客稱呼的合作聯絡", event("contact-inquiry"), {}, { label: "合作聯絡", href: "/admin/inquiries/id-1" }],
     ["站點設定", event("site-settings", "default"), undefined, { label: "站點設定", href: "/admin/settings" }],
@@ -119,7 +123,7 @@ describe("對象", () => {
     ["不明帳號", event("user", "unknown-account"), undefined, { label: "不明帳號" }],
     ["不認得的類型", event("legacy-thing"), undefined, { label: "其他內容" }],
   ])("%s", (_name, input, found, expected) => {
-    const permissions = ["posts:write", "users:manage", "inquiries:manage", "settings:manage"];
+    const permissions = ["posts:write", "categories:manage", "users:manage", "inquiries:manage", "settings:manage"];
     expect(auditTargetOf(input, found, permissions)).toEqual(expected);
   });
 
