@@ -190,6 +190,49 @@ describe.each([
     expect((await list()).find(({ id }) => id === ids.a)?.deletedAt).toBeNull();
   });
 
+  /** 以開啟編輯頁當時的內容直接儲存（草稿與排程文章）。 */
+  const field = relation === "categories" ? "categoryIds" : "tagIds";
+  const open = async (slug: string) => {
+    const { id, updatedAt } = await prisma.post.findUniqueOrThrow({ where: { slug } });
+    return (keys: Array<"a" | "b" | "c">) => postsUseCases.updatePostWithVersion(id, {
+      slug, title: slug, excerpt: "摘要", content: "內文", status: "DRAFT", [field]: keys.map((key) => ids[key]), expectedUpdatedAt: updatedAt,
+    });
+  };
+
+  it("合併前開啟的分頁直接儲存時改用目標，不掛回已合併的項目", async () => {
+    const [only, both] = [await open("only"), await open("both")];
+    await merge(ids.a, ids.b);
+    expect(await only(["a"])).toMatchObject({ ok: true });
+    expect(await both(["a", "b"])).toMatchObject({ ok: true });
+    expect(await relationsOf()).toEqual({ only: "b", both: "b", other: "bc" });
+  });
+
+  it("合併的目標已刪除時，直接儲存保留與目標的關聯，復原目標後接回", async () => {
+    const only = await open("only");
+    await merge(ids.a, ids.b);
+    await remove(ids.b);
+    expect(await only(["a"])).toMatchObject({ ok: true });
+    expect(await relationsOf()).toMatchObject({ only: "b" });
+  });
+
+  it("只是被刪除、沒有合併的項目，直接儲存時保留關聯", async () => {
+    const only = await open("only");
+    await remove(ids.a);
+    expect(await only(["a"])).toMatchObject({ ok: true });
+    expect(await relationsOf()).toMatchObject({ only: "a" });
+  });
+
+  it("撤銷會更新被搬回文章的更新時間，撤銷前開啟的分頁不能蓋掉結果；沒搬動的文章不變", async () => {
+    await merge(ids.a, ids.b);
+    await setRelations("other", ["b"]);
+    const [moved, kept] = [await open("only"), await open("other")];
+    await undo(ids.a);
+    expect(await moved(["b"])).toEqual({ ok: false, reason: "conflict" });
+    expect(await relationsOf()).toMatchObject({ only: "a" });
+    expect(await kept(["b"])).toMatchObject({ ok: true });
+    expect(await prisma.postVersion.count()).toBe(1);
+  });
+
   it("合併後人工調整過的文章保持現狀並回報篇數", async () => {
     await merge(ids.a, ids.b);
     await setRelations("only", ["b", "c"]);

@@ -37,6 +37,13 @@ export function conflict(message: string) {
   return new ApiException(message, 409);
 }
 
+/** 草稿依據的公開版本已經過時；帶出目前版本號，確認時須原樣帶回。 */
+export class PublicContentChanged extends ApiException {
+  constructor(readonly publicRevision: number) {
+    super("草稿建立後公開內容已經更新，發布會取代較新的公開內容", 428);
+  }
+}
+
 export function internalError(message = "Internal error") {
   return new ApiException(message, 500);
 }

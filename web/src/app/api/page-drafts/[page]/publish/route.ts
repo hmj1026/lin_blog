@@ -2,12 +2,13 @@ import { guardedRoute } from "@/lib/server/guarded-route";
 import { jsonError, jsonOk } from "@/lib/api-utils";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { privateNoStore } from "@/lib/server/private-no-store";
+import { publicContentChangedErrors } from "@/lib/server/public-content-changed";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
 import type { AuditAction } from "@/modules/audit";
 import {
-  PAGE_PUBLISH_PERMISSION, PublicContentChanged, isDraftPage, pageDraftUseCases, type DraftPage,
+  PAGE_PUBLISH_PERMISSION, isDraftPage, pageDraftUseCases, type DraftPage,
 } from "@/modules/page-drafts";
 
 type Context = { params: Promise<{ page: string }> };
@@ -18,15 +19,6 @@ export const dynamic = "force-dynamic";
 const PAGES: Record<DraftPage, { action: AuditAction; resourceType: string }> = {
   homepage: { action: "appearance.homepage_updated", resourceType: "site-appearance" },
   about: { action: "settings.about_updated", resourceType: "site-settings" },
-};
-
-/** 再次確認發布時須帶回目前的公開版本號。 */
-const errors = {
-  map(error: unknown) {
-    if (error instanceof PublicContentChanged) {
-      return jsonError(error.message, error.status, { "X-Public-Revision": String(error.publicRevision) });
-    }
-  },
 };
 
 /** 發布草稿；只有管理者可以。 */
@@ -41,5 +33,5 @@ export async function POST(request: Request, context: Context) {
     revalidatePublicContent(action);
     await recordAuditEventSafely({ action, resourceType, resourceId: "default", summary: { changedFields } });
     return jsonOk({ publicRevision });
-  }, errors);
+  }, publicContentChangedErrors);
 }

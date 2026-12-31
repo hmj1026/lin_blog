@@ -94,7 +94,7 @@ type CaseInput = {
 };
 
 /** 更新既有內容時的檢查：省略的欄位沿用目前值；只有原本就是已發布案例可沿用已刪除的產業。 */
-function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: AdminPostRecord) {
+export function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: AdminPostRecord) {
   const industryId = next.industryId === undefined ? current.caseData?.industryId ?? null : next.industryId;
   const publishedCase = current.status === "PUBLISHED" && current.type === "CASE";
   const deleted = !publishedCase && Boolean(industryId) && industryId === current.caseData?.industryId
@@ -117,7 +117,7 @@ function caseFields({ industryId, metrics, brandName, brandPublic }: {
 }
 
 /** 儲存前後的公開狀態與網址改變；省略類型或發布時間時沿用目前值。 */
-function changesOf(
+export function changesOf(
   current: Pick<AdminPostRecord, "status" | "publishedAt" | "slug" | "type"> | null,
   saved: { status: PostStatus; publishedAt?: Date | null; slug: string; type?: PostType },
 ) {
@@ -130,7 +130,7 @@ function changesOf(
 }
 
 /** 新增與編輯共用的欄位。省略分類與標籤時，新增用空清單，編輯則保留原關聯。 */
-function authoredFields(data: z.infer<typeof postSchema>, status: PostStatus) {
+export function authoredFields(data: z.infer<typeof postSchema>, status: PostStatus) {
   const allowRawHtml = data.allowRawHtml ?? false;
   return {
     ...caseFields(data),

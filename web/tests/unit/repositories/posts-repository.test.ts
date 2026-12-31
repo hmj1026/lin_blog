@@ -741,7 +741,7 @@ describe("categoryRepositoryPrisma", () => {
       await categoryRepositoryPrisma.softDelete("c1");
       expect(prisma.category.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "c1" },
+          where: { id: "c1", deletedAt: null },
           data: expect.objectContaining({ deletedAt: expect.any(Date) }),
         })
       );
@@ -791,7 +791,7 @@ describe("tagRepositoryPrisma", () => {
       await tagRepositoryPrisma.softDelete("t1");
       expect(prisma.tag.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: "t1" },
+          where: { id: "t1", deletedAt: null },
           data: expect.objectContaining({ deletedAt: expect.any(Date) }),
         })
       );

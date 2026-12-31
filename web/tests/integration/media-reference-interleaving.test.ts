@@ -8,6 +8,14 @@ const prisma = createTestPrismaClient();
 
 const writers: Array<[string, (tx: Prisma.TransactionClient, src: string) => Promise<unknown>]> = [
   ["草稿", (tx, src) => tx.pageDraft.create({ data: { page: "about", baseRevision: 0, content: { aboutContent: `<img src="${src}">` } } })],
+  ["未發布的文章變更", async (tx, src) => {
+    const post = { slug: "p", title: "文章", excerpt: "摘要", content: "內文" };
+    const { id } = await tx.post.create({ data: { ...post, status: "PUBLISHED" } });
+    return tx.postDraft.create({ data: {
+      ...post, postId: id, coverImage: src, allowRawHtml: false, showRawHtmlToc: false, type: "ARTICLE",
+      metrics: [], brandPublic: false, basePublicUpdatedAt: new Date(),
+    } });
+  }],
   ["文章", (tx, src) => tx.post.create({ data: { slug: "p", title: "文章", excerpt: "摘要", content: `<img src="${src}">` } })],
   ["垃圾桶文章", (tx, src) => tx.post.create({ data: { slug: "p", title: "文章", excerpt: "摘要", content: `<img src="${src}">`, deletedAt: new Date() } })],
 ];

@@ -175,6 +175,8 @@ export type PublishedPostFilter = {
 /** 篇數不含垃圾桶中的文章；分類另回傳復原後是否顯示於導覽。 */
 export type MergeUndoResult = { id: string; movedPosts: number; skippedPosts: number; showInNav?: boolean };
 
+export type VersionedPostUpdate = Parameters<PostRepository["updateWithVersion"]>[0];
+
 export interface PostRepository {
   listPublished(params?: PublishedPostFilter): Promise<PostListItemRecord[]>;
   listPublishedPaginated(params: {
@@ -312,6 +314,47 @@ export interface PostRepository {
       updatedAt: Date;
     }>
   >;
+}
+
+/** 未發布的變更保存的完整可編輯內容；`metrics` 省略代表含無法讀取的項目，寫入時不變動原資料。 */
+export type PostDraftContent = Pick<PostRecord,
+  "slug" | "title" | "excerpt" | "content" | "coverImage" | "coverImageAlt" | "readingTime" | "allowRawHtml" | "showRawHtmlToc"
+  | "type" | "publishedAt" | "seoTitle" | "seoDescription" | "ogImage"
+> & Pick<PostCaseData, "industryId" | "brandName" | "brandPublic"> & {
+  metrics?: CaseMetric[];
+  categoryIds: string[];
+  tagIds: string[];
+};
+
+export type PostDraftRecord = {
+  content: PostDraftContent;
+  revision: number;
+  /** 內容依據的公開版本，即當時文章的 `updatedAt`。 */
+  basePublicUpdatedAt: Date;
+  editorName: string | null;
+  updatedAt: Date;
+};
+
+/** 發布時可使用的識別碼，以及因已刪除而略過的項目名稱。 */
+export type UsableTaxonomy = { active: string[]; skipped: string[] };
+
+/** 持有文章鎖的交易；文章與未發布的變更在此期間不會被其他寫入改變。 */
+export interface PostDraftSession {
+  post: AdminPostRecord;
+  get(): Promise<PostDraftRecord | null>;
+  put(data: Pick<PostDraftRecord, "content" | "basePublicUpdatedAt"> & { editorId: string | null }): Promise<PostDraftRecord>;
+  delete(): Promise<void>;
+  /** 已合併的項目改用目前有效的目標；已刪除且沒有目標的略過。 */
+  taxonomy(ids: Pick<PostDraftContent, "categoryIds" | "tagIds">): Promise<{ categories: UsableTaxonomy; tags: UsableTaxonomy }>;
+  /** 保存版本並更新文章，回傳新的更新時間；代稱被占用時整筆交易回滾並指出占用者。 */
+  publish(data: Pick<VersionedPostUpdate, "version" | "update">): Promise<Date>;
+}
+
+export interface PostDraftRepository {
+  /** 只回傳公開中文章的變更。 */
+  get(postId: string): Promise<PostDraftRecord | null>;
+  /** 文章不存在或已刪除時丟出 404。 */
+  locked<T>(postId: string, work: (session: PostDraftSession) => Promise<T>): Promise<T>;
 }
 
 export interface PostVersionRepository {

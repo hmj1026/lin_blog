@@ -1,7 +1,9 @@
 import { createPostsUseCases } from "./application/use-cases";
 import { createIndustryUseCases } from "./application/industries";
+import { createPostDraftUseCases } from "./application/post-draft.use-cases";
 import { industryRepositoryPrisma } from "./infrastructure/prisma/industry.repository.prisma";
 import { postRepositoryPrisma } from "./infrastructure/prisma/post.repository.prisma";
+import { postDraftRepositoryPrisma } from "./infrastructure/prisma/post-draft.repository.prisma";
 import { categoryRepositoryPrisma } from "./infrastructure/prisma/category.repository.prisma";
 import { tagRepositoryPrisma } from "./infrastructure/prisma/tag.repository.prisma";
 import { postVersionRepositoryPrisma } from "./infrastructure/prisma/post-version.repository.prisma";
@@ -12,6 +14,8 @@ export const postsUseCases = createPostsUseCases({
   categories: categoryRepositoryPrisma,
   tags: tagRepositoryPrisma,
 });
+
+export const postDraftUseCases = createPostDraftUseCases({ drafts: postDraftRepositoryPrisma });
 
 export const industriesUseCases = createIndustryUseCases({ industries: industryRepositoryPrisma });
 
