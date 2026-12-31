@@ -22,7 +22,7 @@
 3. `/` 以 `beforeFiles` rewrite 指到 `(frontend)/home/[view]`，build 時不預先產生；proxy 讓直接請求
    `/home/*` 回 404。
 4. 公開內容異動後，route handler 呼叫 `revalidatePublicContent()`（`revalidatePath("/", "layout")`），
-   整站公開頁一起失效。草稿改草稿不失效。失效失敗只記錄，不改變 API 回應。
+   整站公開頁一起失效。草稿改草稿、儲存未發布的變更不失效。失效失敗只記錄，不改變 API 回應。
 5. 快取路由讀取失敗一律拋錯，不回退成預設內容。探索清單與訂閱表單維持原有的失敗隔離。
 6. `/about`、`/contact`、`/privacy`、`/newsletter/*`、`/blog`、`/life`、`/search`、`/sitemap.xml` 維持動態。
 7. 文章頁僅在草稿預覽模式下讀取 session 並逐次確認 `posts:write`，未登入或撤權時依一般訪客規則顯示。
