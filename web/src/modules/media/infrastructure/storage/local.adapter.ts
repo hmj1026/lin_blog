@@ -5,7 +5,8 @@
  */
 
 import { createReadStream, existsSync } from "fs";
-import { mkdir, writeFile, unlink, stat } from "fs/promises";
+import { mkdir, writeFile, rename, unlink, stat } from "fs/promises";
+import { randomUUID } from "crypto";
 import path from "path";
 import type { Readable } from "stream";
 import type {
@@ -73,7 +74,10 @@ export class LocalStorageAdapter implements ObjectStorageAdapter {
         buffer = Buffer.concat(chunks);
       }
 
-      await writeFile(filePath, buffer);
+      // 先寫暫存檔再改名：同時讀取或中途停止時，不會得到只寫了一半的檔案
+      const partial = `${filePath}.${randomUUID()}.tmp`;
+      await writeFile(partial, buffer);
+      await rename(partial, filePath);
       return { size: buffer.length };
     } catch (error) {
       throw new StorageError(

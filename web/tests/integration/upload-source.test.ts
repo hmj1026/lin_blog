@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { mediaUseCases } from "@/modules/media";
@@ -35,6 +36,23 @@ describe("裁切原圖（資料庫）", () => {
     expect(await read(first.id)).toBeNull();
     expect(await read(second.id)).toBe("original");
     expect(await prisma.upload.findUnique({ where: { id: second.id } })).toMatchObject({ altText: "山景", originalName: "a.bmp" });
+  });
+
+  it("升級前的圖片在第一次請求縮圖時補上寬高，已刪除的不更新", async () => {
+    const png = await sharp({ create: { width: 1200, height: 600, channels: 3, background: "red" } }).png().toBuffer();
+    const uploaded = await mediaUseCases.uploadFile({ buffer: png, mimeType: "image/png", originalName: "a.png" });
+    if (!uploaded.ok) throw new Error("上傳失敗");
+    const where = { id: uploaded.id };
+    expect(await prisma.upload.findUnique({ where })).toMatchObject({ width: 1200, height: 600 });
+
+    await prisma.upload.update({ where, data: { width: null, height: null } });
+    const old = (await mediaUseCases.getUploadById(uploaded.id))!;
+    expect(await mediaUseCases.openImage(old, 480)).toMatchObject({ ok: true, contentType: "image/webp" });
+    expect(await prisma.upload.findUnique({ where })).toMatchObject({ width: 1200, height: 600 });
+
+    await prisma.upload.update({ where, data: { width: null, height: null, deletedAt: new Date() } });
+    await mediaUseCases.openImage(old, 960);
+    expect(await prisma.upload.findUnique({ where })).toMatchObject({ width: null, height: null });
   });
 
   it("升級前的圖片以本身作為原圖", async () => {

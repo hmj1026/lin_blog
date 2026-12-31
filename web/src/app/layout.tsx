@@ -55,6 +55,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-Hant" suppressHydrationWarning>
+      <head>
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- 必須在第一次繪製前決定深淺色 */}
+        <script src="/theme-init.js" />
+      </head>
       <body className={`${sans.variable} ${display.variable} bg-base-50 antialiased`}>
         <ThemeProvider defaultTheme="system" storageKey="lin-blog-theme">
           <AnalyticsLoader>{children}</AnalyticsLoader>

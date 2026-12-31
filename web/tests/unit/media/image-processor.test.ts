@@ -6,7 +6,7 @@ vi.mock("sharp", () => {
     autoOrient: vi.fn().mockReturnThis(),
     resize: vi.fn().mockReturnThis(),
     webp: vi.fn().mockReturnThis(),
-    toBuffer: vi.fn().mockResolvedValue(Buffer.from("compressed-image")),
+    toBuffer: vi.fn().mockResolvedValue({ data: Buffer.from("compressed-image"), info: { width: 10, height: 5 } }),
   }));
   return { default: mockSharp };
 });

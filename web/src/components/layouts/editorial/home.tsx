@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ContentImage } from "@/components/content-image";
 import { HomeCaseText } from "@/components/home-case-text";
 import type { PostTile } from "@/lib/frontend/post";
 import type { HomeSectionView } from "@/lib/server/storefront";
@@ -42,7 +42,7 @@ function Tile({ post, index, variant, category = post.category }: {
     <Link href={post.href as never} className={`group ${style.link}`}>
       <div className={`relative aspect-square overflow-hidden ${style.cover} ${TINTS[index % TINTS.length]} ${post.image ? "" : "dark:opacity-30"}`}>
         {post.image && (
-          <Image
+          <ContentImage
             src={post.image}
             alt={post.imageAlt ?? ""}
             fill
@@ -120,7 +120,7 @@ function Hero({ section }: { section: HomeSectionView }) {
         </div>
         {image && (
           <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden bg-[#d9ded5]">
-            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 480px, 100vw" className="object-contain" preload />
+            <ContentImage src={image} alt={imageAlt} fill sizes="(min-width: 768px) 480px, 100vw" className="object-contain" priority />
           </div>
         )}
       </div>
@@ -185,7 +185,7 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
       <Link href={item.href as never} className={`group grid items-center gap-6 border border-line bg-surface p-5 ${item.image ? "md:grid-cols-2 lg:gap-10" : ""}`}>
         {item.image && (
           <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden bg-base-100">
-            <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-contain" />
+            <ContentImage src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-contain" />
           </div>
         )}
         <HomeCaseText item={item} titleClass="text-xl font-semibold lg:text-2xl" />
@@ -201,7 +201,7 @@ function About({ section }: { section: HomeSectionView }) {
       <div className={`grid items-center gap-8 ${image ? "md:grid-cols-[2fr_3fr] md:gap-12" : ""}`}>
         {image && (
           <div className="relative mx-auto aspect-square w-full max-w-sm overflow-hidden bg-[#c7b7a7]">
-            <Image src={image} alt={imageAlt} fill sizes="(min-width: 768px) 430px, 100vw" className="object-contain" />
+            <ContentImage src={image} alt={imageAlt} fill sizes="(min-width: 768px) 430px, 100vw" className="object-contain" />
           </div>
         )}
         <div className="space-y-4">

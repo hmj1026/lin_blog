@@ -1,8 +1,11 @@
 import { randomUUID } from "crypto";
 import path from "path";
-import { isRecroppable } from "@/lib/media/file-type";
+import { buffer as readAll } from "stream/consumers";
+import { isResizable, isRecroppable } from "@/lib/media/file-type";
+import { IMAGE_WIDTHS, type ImageWidth } from "@/lib/media/image-widths";
+import { logger } from "@/lib/logger";
 import { loadPage } from "@/lib/pagination-utils";
-import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository, StoredFile, UploadMetadata } from "./ports";
+import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository, StorageStreamResult, StoredFile, UploadMetadata, UploadRecord } from "./ports";
 import type { UploadVisibility } from "../domain";
 
 const MAX_LIST_TAKE = 200;
@@ -25,6 +28,15 @@ function createStorageKey(mimeType: string, originalName: string) {
   return `uploads/${randomUUID()}${ext.length <= 10 ? ext : ".bin"}`;
 }
 
+/** 各種寬度與原圖存放在同一處，以原檔名加上寬度命名。 */
+const variantKey = (storageKey: string, width: ImageWidth) => `${storageKey}.w${width}.webp`;
+
+/** 縮圖已備妥、不需要縮小，或失敗而暫時改用原圖。 */
+type VariantOutcome = "ready" | "original" | "failed";
+
+/** `degraded` 表示暫時以原圖代替，不應長期快取。 */
+export type OpenedImage = (Extract<StorageStreamResult, { ok: true }> & { degraded: boolean }) | { ok: false; reason: "not-found" };
+
 /**
  * 裁切結果的原圖：第一次裁切時附上原始檔，重新裁切時指定既有圖片。
  */
@@ -46,6 +58,35 @@ export function createMediaUseCases(deps: {
   imageProcessor: ImageProcessorPort;
   references: MediaReferenceRepository;
 }) {
+  /** 進行中的縮圖；相同圖片與寬度的同時請求共用一次工作。 */
+  const resizing = new Map<string, Promise<VariantOutcome>>();
+
+  async function createVariant(upload: UploadRecord, width: ImageWidth, key: string): Promise<VariantOutcome> {
+    try {
+      const { resized, ...dimensions } = await deps.imageProcessor.resize(async () => {
+        const source = await deps.storage.getObjectStream({ key: upload.storageKey });
+        if (!source.ok) throw new Error("原檔不存在");
+        return readAll(source.stream as NodeJS.ReadableStream);
+      }, width);
+      if (upload.width === null) await deps.uploads.saveDimensions(upload.id, dimensions);
+      if (!resized) return "original";
+      const put = await deps.storage.putObject({ key, contentType: "image/webp", body: resized });
+      if (!put.ok) throw new Error(put.message);
+      return "ready";
+    } catch (error) {
+      logger.error("media.resize_failed", { uploadId: upload.id, width, error: String(error) });
+      return "failed";
+    }
+  }
+
+  function ensureVariant(upload: UploadRecord, width: ImageWidth, key: string) {
+    const running = resizing.get(key);
+    if (running) return running;
+    const job = createVariant(upload, width, key).finally(() => resizing.delete(key));
+    resizing.set(key, job);
+    return job;
+  }
+
   return {
     /**
      * 查詢上傳檔案列表（支援檔名搜尋、類型篩選）
@@ -137,6 +178,8 @@ export function createMediaUseCases(deps: {
         storageKey,
         mimeType,
         size: buffer.length,
+        width: processed.width,
+        height: processed.height,
         visibility: "PUBLIC",
         ...(source ? { source } : {}),
         ...(recropped ? { altText: recropped.altText, caption: recropped.caption } : {}),
@@ -150,6 +193,41 @@ export function createMediaUseCases(deps: {
      * 儲存回報 NOT_FOUND 時回傳 { ok: false, reason: "not-found" }。
      */
     openFileStream: (storageKey: string) => deps.storage.getObjectStream({ key: storageKey }),
+
+    /**
+     * 開啟指定寬度的圖片：第一次請求時縮小並保存，原圖較窄或不適合縮小時提供原圖。
+     * 存在、軟刪除與可見性由呼叫端先檢查，與原圖相同。
+     */
+    openImage: async (upload: UploadRecord, width: ImageWidth): Promise<OpenedImage> => {
+      const openOriginal = async (degraded: boolean): Promise<OpenedImage> => {
+        const stored = await deps.storage.getObjectStream({ key: upload.storageKey });
+        return stored.ok ? { ...stored, contentType: stored.contentType ?? upload.mimeType, degraded } : stored;
+      };
+      if (!isResizable(upload.mimeType) || (upload.width !== null && upload.width <= width)) return openOriginal(false);
+
+      const key = variantKey(upload.storageKey, width);
+      const openVariant = () => deps.storage.getObjectStream({ key });
+      let stored = await openVariant();
+      if (!stored.ok) {
+        const outcome = await ensureVariant(upload, width, key);
+        if (outcome !== "ready") return openOriginal(outcome === "failed");
+        stored = await openVariant();
+      }
+      return stored.ok ? { ...stored, contentType: "image/webp", degraded: false } : openOriginal(true);
+    },
+
+    /**
+     * 永久刪除儲存的圖片與它的所有尺寸。後台目前只有軟刪除；日後新增永久刪除時一律使用這裡，
+     * 並先確認沒有其他裁切圖以它為原圖（`sourceStorageKey`）。
+     */
+    deleteStoredImage: async (storageKey: string) => {
+      for (const width of IMAGE_WIDTHS) {
+        const key = variantKey(storageKey, width);
+        await resizing.get(key);
+        await deps.storage.deleteObject({ key });
+      }
+      await deps.storage.deleteObject({ key: storageKey });
+    },
 
     /** 開啟重新裁切用的原圖；未裁切過的圖片即為原圖。 */
     openCropSource: async (id: string) => {

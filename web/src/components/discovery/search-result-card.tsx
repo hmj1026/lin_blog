@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import { formatTaipeiDate } from "@/lib/format";
 import { coverAltText, DEFAULT_COVER } from "@/lib/frontend/post";
@@ -19,7 +19,6 @@ type SearchResultCardProps = {
  */
 export function SearchResultCard({ post }: SearchResultCardProps) {
   const hero = post.coverImage ?? DEFAULT_COVER;
-  const unoptimized = hero.startsWith("/api/files/");
 
   return (
     <Link
@@ -27,13 +26,12 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
       className="group flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-        <Image
+        <ContentImage
           src={hero}
           alt={coverAltText(post) || post.title}
           fill
           className="object-contain transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 50vw"
-          unoptimized={unoptimized}
         />
       </div>
 

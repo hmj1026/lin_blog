@@ -130,7 +130,7 @@ describe("API 限流", () => {
       await exhaust(() => send("/api/posts", headers));
 
       for (let index = 0; index < FILE_LIMIT; index++) {
-        expect(await send(`/api/files/${ids[index % ids.length]}`, headers, index % 2 ? "HEAD" : "GET")).toBe(200);
+        expect(await send(`/api/files/${ids[index % ids.length]}${index % 3 ? "?w=480" : ""}`, headers, index % 2 ? "HEAD" : "GET")).toBe(200);
       }
 
       expect(await send("/api/files/another", headers)).toBe(429);

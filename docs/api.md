@@ -163,7 +163,7 @@
 | PUT | `/api/uploads/[id]` | 更新 `altText`（120 字內）、`caption`（500 字內），只改有帶的欄位，空字串清空；已刪除回 404。需同源，留稽核 | `uploads:write` |
 | PATCH | `/api/uploads/[id]` | 復原已刪除的檔案，原網址恢復；原檔遺失時回 409。需同源 | `uploads:write` |
 | DELETE | `/api/uploads/[id]` | 刪除檔案（原檔保留，可復原）。需同源 | `uploads:write` |
-| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403）。常見圖片、影片、MP3 與 PDF 可直接開啟，其他類型以附件下載；PDF 以外的回應帶沙箱 CSP | Public |
+| GET | `/api/files/[id]` | 取得檔案內容（僅限 `visibility=PUBLIC` 的檔案，否則 403）。常見圖片、影片、MP3 與 PDF 可直接開啟，其他類型以附件下載；PDF 以外的回應帶沙箱 CSP。JPEG、PNG、WebP 與 AVIF 可加 `?w=480`、`960` 或 `1600` 取得較小的 WebP，其他值回 400；原圖較窄、動畫或像素過多時回原圖 | Public |
 
 ---
 
@@ -371,7 +371,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 
 - 一般 API：100 次。
 - `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/page-drafts/collaboration`、`PUT /api/posts/[id]/draft`：各自獨立的 300 次；最後一項所有文章合計。
-- `GET`、`HEAD /api/files/[id]`：所有檔案合計 1000 次，與上列分開計算。
+- `GET`、`HEAD /api/files/[id]`：所有檔案與寬度合計 1000 次，與上列分開計算。
 
 ### Newsletter 管理者測試
 

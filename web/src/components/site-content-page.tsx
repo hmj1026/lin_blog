@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import { InlineToc } from "@/components/inline-toc";
 import { RawHtmlPostFrame } from "@/components/raw-html-post-frame";
 import { prepareForRender } from "@/lib/content-pipeline";
@@ -24,7 +24,8 @@ export function SiteContentPage({
 }: Props) {
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     content ?? "",
-    allowRawHtml
+    allowRawHtml,
+    { lazyFirstImage: Boolean(portrait), sizes: "(min-width: 1152px) 1008px, calc(100vw - 48px)" }
   );
   const isRawHtml = strategy === "iframe";
 
@@ -44,8 +45,8 @@ export function SiteContentPage({
         <section className={`section-shell flex flex-col gap-8 sm:flex-row sm:items-center ${hideTitle ? "pb-12" : ""}`}>
           {/* 不限比例：寬高只是載入前的預留空間，載入後依原圖完整顯示 */}
           {portrait && (
-            <Image src={portrait} alt={portraitAlt ?? ""} width={320} height={320} className="h-auto w-full max-w-80 rounded-3xl"
-              unoptimized={portrait.startsWith("/api/files/")} />
+            <ContentImage src={portrait} alt={portraitAlt ?? ""} width={320} height={320} sizes="320px" priority
+              className="h-auto w-full max-w-80 rounded-3xl" />
           )}
           {excerpt && (
             <p className="min-w-0 whitespace-pre-line text-lg leading-relaxed text-base-300 dark:text-base-600">{excerpt}</p>

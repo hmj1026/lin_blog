@@ -14,6 +14,7 @@ vi.mock("fs", () => ({
 vi.mock("fs/promises", () => ({
   mkdir: vi.fn(),
   writeFile: vi.fn(),
+  rename: vi.fn(),
   unlink: vi.fn(),
   stat: vi.fn(),
 }));
@@ -33,17 +34,18 @@ describe("LocalStorageAdapter", () => {
       await adapter.putObject({ key: "test.txt", body: buffer, contentType: "text/plain" });
 
       expect(fsp.mkdir).toHaveBeenCalledWith(rootDir, { recursive: true });
-      expect(fsp.writeFile).toHaveBeenCalledWith(path.join(rootDir, "test.txt"), buffer);
+      const [partial, written] = vi.mocked(fsp.writeFile).mock.calls[0];
+      expect(partial).not.toBe(path.join(rootDir, "test.txt"));
+      expect(written).toBe(buffer);
+      expect(fsp.rename).toHaveBeenCalledWith(partial, path.join(rootDir, "test.txt"));
     });
 
     it("writes stream to file", async () => {
       const stream = Readable.from(["test"]);
       await adapter.putObject({ key: "stream.txt", body: stream, contentType: "text/plain" });
 
-      expect(fsp.writeFile).toHaveBeenCalledWith(
-        path.join(rootDir, "stream.txt"),
-        expect.any(Buffer)
-      );
+      expect(fsp.writeFile).toHaveBeenCalledWith(expect.any(String), expect.any(Buffer));
+      expect(fsp.rename).toHaveBeenCalledWith(expect.any(String), path.join(rootDir, "stream.txt"));
     });
 
     it("prevents path traversal", async () => {

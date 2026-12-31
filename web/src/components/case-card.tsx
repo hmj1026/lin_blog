@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import type { FrontendPost } from "@/lib/frontend/post";
 import { casePath } from "@/lib/utils/url";
@@ -12,8 +12,7 @@ export function CaseCard({ post, info }: { post: FrontendPost; info: PublicCaseI
       className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-        <Image src={post.hero} alt={post.heroAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw"
-          unoptimized={post.hero.startsWith("/api/files/")} />
+        <ContentImage src={post.hero} alt={post.heroAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw" />
       </div>
       {info?.industry || info?.brandName ? (
         <p className="flex flex-wrap gap-2 text-xs font-semibold text-accent-600">
