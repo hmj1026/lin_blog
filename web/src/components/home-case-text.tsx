@@ -1,14 +1,15 @@
 import type { FeaturedCaseView } from "@/lib/server/storefront";
+import { ANONYMOUS_CASE_LABEL } from "@/modules/posts/client";
 
 /** 首頁精選案例的文字部分，編輯風與筆記風共用；只呈現過濾後的公開資料。 */
 export function HomeCaseText({ item, titleClass }: { item: FeaturedCaseView; titleClass: string }) {
   const { info } = item;
   return (
     <div className="min-w-0 space-y-3">
-      {info?.industry || info?.brandName ? (
+      {info ? (
         <p className="flex flex-wrap gap-x-3 text-sm text-base-300">
           {info.industry ? <span>{info.industry.name}</span> : null}
-          {info.brandName ? <span>{info.brandName}</span> : null}
+          <span>{info.brandName ?? ANONYMOUS_CASE_LABEL}</span>
         </p>
       ) : null}
       <h3 className={`text-balance break-words leading-snug text-primary underline-offset-4 group-hover:underline ${titleClass}`}>{item.title}</h3>

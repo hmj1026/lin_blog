@@ -23,7 +23,7 @@ const collaboration = sitePageSchema.parse({ title: "標題", content: "<p>內�
 const post = (type: "ARTICLE" | "CASE") => (
   <AdminPostForm mode="edit" postId="p1" categories={[]} tags={[]}
     initial={{ ...mockInitial, type, title: "標題", slug: "slug", excerpt: "摘要", content: "<p>內文</p>", status: "PUBLISHED" }}
-    live={{ slug: "slug", type, publicRevision: 1, draft, disclosure: { metrics: [], brandName: null, brandPublic: false } }} />
+    live={{ slug: "slug", type, publicRevision: 1, draft, disclosure: { metrics: [], casePeriod: null, brandName: null, brandPublic: false } }} />
 );
 const EDITORS = {
   文章: post("ARTICLE"),

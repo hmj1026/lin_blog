@@ -1,4 +1,4 @@
-import { isVisibleCategory, type CategoryPurpose, type PostType } from "@/modules/posts";
+import { isVisibleCategory, readContentCovers, resolveCaseCover, type CategoryPurpose, type PostType } from "@/modules/posts";
 import type { PostSourceRecord } from "../../application/ports";
 
 /**
@@ -12,6 +12,8 @@ export type PrismaPostSourceRow = {
   excerpt: string;
   coverImage: string | null;
   coverImageAlt: string | null;
+  caseCoverImage?: string | null;
+  caseCoverImageAlt?: string | null;
   publishedAt: Date | null;
   categories: { name: string; deletedAt: Date | null; purpose?: CategoryPurpose }[];
 };
@@ -26,17 +28,29 @@ export type PrismaPostSourceRow = {
 export function toPostSourceRecord(row: PrismaPostSourceRow): PostSourceRecord {
   const category = row.categories.find((c) => c.deletedAt === null && isVisibleCategory(c))?.name ?? null;
 
+  const cover = row.type === "CASE" ? resolveCaseCover(row) : null;
+
   return {
     id: row.id,
     type: row.type,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
-    coverImage: row.coverImage,
-    coverImageAlt: row.coverImageAlt,
+    coverImage: cover?.image ?? row.coverImage,
+    coverImageAlt: cover ? cover.alt || null : row.coverImageAlt,
     publishedAt: row.publishedAt,
     category,
   };
+}
+
+/** 沒有封面的案例另外讀內文第一張圖，與案例列表相同。 */
+export async function toPostSourceRecords(rows: PrismaPostSourceRow[]): Promise<PostSourceRecord[]> {
+  const records = rows.map(toPostSourceRecord);
+  const covers = await readContentCovers(records.filter(({ type, coverImage }) => type === "CASE" && !coverImage).map(({ id }) => id));
+  return records.map((record) => {
+    const cover = covers.get(record.id);
+    return cover ? { ...record, coverImage: cover.image, coverImageAlt: cover.alt || null } : record;
+  });
 }
 
 /**
@@ -51,6 +65,8 @@ export const postSourceSelect = {
   excerpt: true,
   coverImage: true,
   coverImageAlt: true,
+  caseCoverImage: true,
+  caseCoverImageAlt: true,
   publishedAt: true,
   categories: {
     select: { name: true, deletedAt: true, purpose: true },

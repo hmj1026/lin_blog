@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { readShowCases } from "@/lib/prisma/case-visibility";
 import type { DiscoveryPostsPort } from "../../application/ports";
-import { postSourceSelect, toPostSourceRecord } from "./mappers";
+import { postSourceSelect, toPostSourceRecord, toPostSourceRecords } from "./mappers";
 
 /**
  * `DiscoveryPostsPort` 的 Prisma 實作。
@@ -43,7 +43,7 @@ export const discoveryPostsRepositoryPrisma: DiscoveryPostsPort = {
     ]);
 
     return {
-      items: rows.map(toPostSourceRecord),
+      items: await toPostSourceRecords(rows),
       total,
     };
   },

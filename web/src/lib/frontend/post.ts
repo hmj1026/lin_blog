@@ -1,4 +1,5 @@
 import { resolveSearchSharing } from "./search-sharing";
+import type { PublicCaseInfo } from "@/modules/posts/domain/case-study";
 import { publicAuthor } from "./site-identity";
 import { contentPath } from "@/lib/utils/url";
 import { formatTaipeiDate } from "@/lib/format";
@@ -25,6 +26,7 @@ export type PostWithRelations = {
   categories: Array<{ name: string; purpose?: CategoryPurpose }>;
   tags: Array<{ name: string }>;
   author: { name: string | null } | null;
+  caseInfo?: PublicCaseInfo | null;
 };
 
 export type FrontendPost = {
@@ -39,6 +41,8 @@ export type FrontendPost = {
   author: { name: string; avatar?: string | null; title?: string | null; initials?: string | null; tone?: "amber" | "teal" | "blue" | "rose" | null };
   hero: string;
   heroAlt: string;
+  /** 案例沒有任何圖片時為 false，畫面不留圖框；文章沒有封面時顯示預設圖。 */
+  showHero: boolean;
   featured?: boolean;
   allowRawHtml: boolean;
   showRawHtmlToc: boolean;
@@ -61,7 +65,9 @@ export function coverAltText(post: { coverImage: string | null; coverImageAlt?: 
 export function toFrontendPost(post: PostWithRelations, settings?: Parameters<typeof publicAuthor>[0]): FrontendPost {
   const tags = Array.from(new Set(post.tags.map((tag) => tag.name)));
   const category = post.categories.find(isVisibleCategory)?.name ?? "未分類";
-  const hero = post.coverImage ?? DEFAULT_COVER;
+  // 案例封面的順序在讀取時決定，見 `resolveCaseCover`
+  const cover = post.type === "CASE" && post.caseInfo ? post.caseInfo.cover
+    : post.coverImage ? { image: post.coverImage, alt: coverAltText(post) } : null;
 
   return {
     type: post.type,
@@ -73,13 +79,14 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
     date: formatTaipeiDate(post.publishedAt ?? post.createdAt),
     readingTime: post.readingTime ?? "",
     author: publicAuthor(settings),
-    hero,
-    heroAlt: coverAltText(post) || post.title,
+    hero: cover?.image ?? DEFAULT_COVER,
+    heroAlt: cover?.alt || post.title,
+    showHero: post.type !== "CASE" || cover !== null,
     featured: post.featured,
     allowRawHtml: post.allowRawHtml ?? false,
     showRawHtmlToc: post.showRawHtmlToc ?? false,
     content: post.content ?? "",
-    seo: resolveSearchSharing(post),
+    seo: resolveSearchSharing({ ...post, coverImage: cover?.image ?? null }),
   };
 }
 

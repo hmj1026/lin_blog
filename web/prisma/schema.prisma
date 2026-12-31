@@ -156,6 +156,11 @@ model Post {
   metrics        Json           @default("[]")
   brandName      String?
   brandPublic    Boolean        @default(false)
+  /// 所有指標共用的統計期間；空白時沿用指標各自的舊期間
+  casePeriod        String?
+  /// 空白時依序改用文章封面與內文第一張圖
+  caseCoverImage    String?
+  caseCoverImageAlt String?
   /// 排程時間到了卻不符發布條件的原因；儲存文章後清除
   publishBlockedReason String?
   author         User?          @relation(fields: [authorId], references: [id])
@@ -201,6 +206,9 @@ model PostDraft {
   metrics        Json
   brandName      String?
   brandPublic    Boolean
+  casePeriod        String?
+  caseCoverImage    String?
+  caseCoverImageAlt String?
   // 每次儲存都取序列的下一個值：捨棄後重建也不會與舊分頁持有的修訂號相同
   revision            Int      @default(autoincrement())
   // 內容依據的公開版本，即當時的 Post.updatedAt

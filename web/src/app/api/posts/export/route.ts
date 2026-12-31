@@ -42,6 +42,9 @@ async function exportArchive(request: NextRequest): Promise<Response> {
     metrics: p.metrics,
     brandName: p.brandName,
     brandPublic: p.brandPublic,
+    casePeriod: p.casePeriod,
+    caseCoverImage: p.caseCoverImage,
+    caseCoverImageAlt: p.caseCoverImageAlt,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
   }));
@@ -79,6 +82,9 @@ async function exportArchive(request: NextRequest): Promise<Response> {
     metrics: p.metrics,
     brandName: p.brandName,
     brandPublic: p.brandPublic,
+    casePeriod: p.casePeriod,
+    caseCoverImage: p.caseCoverImage,
+    caseCoverImageAlt: p.caseCoverImageAlt,
   }));
 
   const zip = await packZip(archivePosts);

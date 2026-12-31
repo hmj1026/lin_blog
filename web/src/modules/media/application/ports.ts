@@ -42,9 +42,9 @@ export interface UploadRepository {
 }
 
 export type MediaReference = {
-  resourceType: "post" | "site-setting" | "site-page" | "site-appearance" | "page-draft" | "post-draft";
+  resourceType: "post" | "site-setting" | "site-page" | "site-appearance" | "page-draft" | "post-draft" | "post-version";
   resourceId: string;
-  field: "coverImage" | "ogImage" | "heroImage" | "authorAvatar" | "brandLogo" | "content" | "aboutContent" | "aboutPortrait" |"homeSections" | "draftContent";
+  field: "coverImage" | "caseCoverImage" | "ogImage" | "heroImage" | "authorAvatar" | "brandLogo" | "content" | "aboutContent" | "aboutPortrait" |"homeSections" | "draftContent";
   certainty: "exact" | "manual-review";
   label: string;
 };

@@ -14,7 +14,8 @@ const readCovers = (page: Page) => page.locator("[data-flush-bottom] img").evalu
   (images as HTMLImageElement[]).map((image) => {
     const { offsetWidth: width, offsetHeight: height } = image.parentElement!;
     return {
-      width, height, objectFit: getComputedStyle(image).objectFit,
+      // 案例封面為 16:9，其餘 1:1
+      width, height: image.closest("a[href^='/cases/']") ? height * 16 / 9 : height, objectFit: getComputedStyle(image).objectFit,
       ratio: image.naturalWidth / image.naturalHeight,
       loaded: Number(new URL(image.currentSrc || image.src).searchParams.get("w")),
     };
@@ -73,7 +74,7 @@ async function checkLayouts(page: Page, testInfo: TestInfo) {
   }
 }
 
-test("首頁所有圖片在各種寬度都完整顯示於 1:1 圖框，不超出畫面，圖片夠清晰", async ({ page }, testInfo) => {
+test("首頁所有圖片在各種寬度都完整顯示於圖框，不超出畫面，圖片夠清晰", async ({ page }, testInfo) => {
   test.setTimeout(240_000);
   await loginAsAdmin(page);
   const key = Date.now();

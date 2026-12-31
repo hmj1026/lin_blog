@@ -1,5 +1,5 @@
 import { POST_TYPES } from "@/modules/posts/domain/post-type";
-import { caseBrandNameSchema, caseMetricsSchema } from "@/modules/posts/domain/case-study";
+import { caseBrandNameSchema, caseMetricsSchema, casePeriodSchema } from "@/modules/posts/domain/case-study";
 import { cuid, error, flag, requiredText, text } from "@/lib/validations/fields";
 import { slugSchema } from "./slug.schema";
 import { altTextSchema } from "./alt-text";
@@ -12,7 +12,8 @@ const timestamp = text.refine(value =>
   isoTimestamp.safeParse(value.replace(/(T\d{2}:\d{2})Z$/, "$1:00Z")).success, "Invalid datetime");
 
 /** 空字串存為 null，前台改用標題。 */
-const coverImageAlt = altTextSchema("封面替代文字").transform((value) => value || null).nullable().optional();
+const altText = (label: string) => altTextSchema(label).transform((value) => value || null).nullable().optional();
+const coverImageAlt = altText("封面替代文字");
 
 /**
  * 案例欄位。省略代表不變動，舊用戶端與舊匯出檔不會清掉既有資料。
@@ -22,6 +23,9 @@ const caseFields = {
   metrics: caseMetricsSchema.optional(),
   brandName: caseBrandNameSchema.nullable().optional(),
   brandPublic: flag.optional(),
+  casePeriod: casePeriodSchema.nullable().optional(),
+  caseCoverImage: text.trim().transform((value) => value || null).nullable().optional(),
+  caseCoverImageAlt: altText("案例封面替代文字"),
 };
 const industryId = text.max(40, "產業識別碼過長").nullable().optional();
 

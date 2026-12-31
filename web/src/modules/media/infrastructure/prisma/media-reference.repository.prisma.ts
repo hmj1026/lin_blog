@@ -49,13 +49,13 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings, appearance, pages, drafts, postDrafts] = await Promise.all([
+  const [posts, settings, appearance, pages, drafts, postDrafts, versions] = await Promise.all([
     // 含已刪除：垃圾桶文章復原後仍需要原媒體引用，不可誤刪仍在引用中的媒體
     client.post.findMany({
       where: {
-        OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
+        OR: [{ coverImage: src }, { caseCoverImage: src }, { ogImage: src }, { content: { contains: uploadId } }],
       },
-      select: { id: true, title: true, coverImage: true, ogImage: true, content: true, allowRawHtml: true },
+      select: { id: true, title: true, coverImage: true, caseCoverImage: true, ogImage: true, content: true, allowRawHtml: true },
     }),
     client.siteSetting.findMany({
       where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutPortrait: src }, { aboutContent: { contains: uploadId } }] },
@@ -68,8 +68,14 @@ async function collectReferences(
     }),
     client.pageDraft.findMany({ select: { page: true, content: true } }),
     client.postDraft.findMany({
-      where: { OR: [{ coverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
-      select: { postId: true, coverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
+      where: { OR: [{ coverImage: src }, { caseCoverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
+      select: { postId: true, coverImage: true, caseCoverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
+    }),
+    // 還原版本會重新使用當時的案例封面
+    client.postVersion.findMany({
+      where: { snapshot: { path: ["caseCoverImage"], equals: src } },
+      distinct: ["postId"],
+      select: { postId: true, post: { select: { title: true } } },
     }),
   ]);
 
@@ -77,6 +83,9 @@ async function collectReferences(
   for (const post of posts) {
     if (post.coverImage === src) {
       references.push({ resourceType: "post", resourceId: post.id, field: "coverImage", certainty: "exact", label: `文章封面：${post.title}` });
+    }
+    if (post.caseCoverImage === src) {
+      references.push({ resourceType: "post", resourceId: post.id, field: "caseCoverImage", certainty: "exact", label: `案例封面：${post.title}` });
     }
     if (post.ogImage === src) {
       references.push({ resourceType: "post", resourceId: post.id, field: "ogImage", certainty: "exact", label: `文章分享圖片：${post.title}` });
@@ -135,13 +144,17 @@ async function collectReferences(
     });
   }
   // 以公開中的標題指出文章，變更中的標題尚未公開
-  for (const { postId, coverImage, ogImage, content, post } of postDrafts) {
-    const reference = (field: "coverImage" | "ogImage" | "content", certainty: MediaReference["certainty"], label: string) =>
+  for (const { postId, coverImage, caseCoverImage, ogImage, content, post } of postDrafts) {
+    const reference = (field: "coverImage" | "caseCoverImage" | "ogImage" | "content", certainty: MediaReference["certainty"], label: string) =>
       references.push({ resourceType: "post-draft", resourceId: postId, field, certainty, label });
     if (coverImage === src) reference("coverImage", "exact", `未發布的變更封面：${post.title}`);
+    if (caseCoverImage === src) reference("caseCoverImage", "exact", `未發布的變更案例封面：${post.title}`);
     if (ogImage === src) reference("ogImage", "exact", `未發布的變更分享圖片：${post.title}`);
     if (content.includes(src)) reference("content", "exact", `未發布的變更內文：${post.title}`);
     else if (content.includes(uploadId)) reference("content", "manual-review", `未發布的變更內文可能引用：${post.title}（需人工檢查）`);
+  }
+  for (const { postId, post } of versions) {
+    references.push({ resourceType: "post-version", resourceId: postId, field: "caseCoverImage", certainty: "exact", label: `變更紀錄的案例封面：${post.title}` });
   }
   return references;
 }

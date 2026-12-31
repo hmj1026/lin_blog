@@ -23,7 +23,7 @@ const reject = (status: number, message: string, headers = {}, code?: string) =>
 function setup({ initial = {}, draft = null as typeof meta | null, type = "ARTICLE" as "ARTICLE" | "CASE" } = {}) {
   const values = { ...base, type, ...initial };
   render(<AdminPostForm mode="edit" postId="p1" initial={values} categories={mockCategories} tags={mockTags}
-    live={{ slug: "public-slug", type, publicRevision: 100, draft, disclosure: { metrics: [], brandName: null, brandPublic: false } }} />);
+    live={{ slug: "public-slug", type, publicRevision: 100, draft, disclosure: { metrics: [], casePeriod: null, brandName: null, brandPublic: false } }} />);
   return userEvent.setup();
 }
 const calls = (method: string) => fetchMock.mock.calls.filter(([, options]) => options.method === method);
@@ -246,7 +246,7 @@ describe("公開中文章的編輯頁", () => {
   });
 
   it.each([
-    ["直接發布", {}, null],
+    ["直接發布", { brandName: "公開品牌", brandPublic: true }, null],
     ["經確認視窗發布", { excerpt: "與秘密品牌合作", brandName: "秘密品牌", brandPublic: false, industryId: "i1" }, "確認發布"],
   ])("%s成功後，焦點移到狀態文字", async (_name, initial, confirm) => {
     const user = setup({ type: "CASE", draft: meta, initial: { industryId: "i1", ...initial } });

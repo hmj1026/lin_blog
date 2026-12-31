@@ -49,7 +49,7 @@ describe("公開資料過濾", () => {
     expect(JSON.stringify(info)).not.toMatch(/sourceNote|客戶甲|內部指標/);
   });
 
-  it.each(["name", "value", "period", "basis"] as const)("缺少 %s 的指標即使標為公開也不輸出", (field) => {
+  it.each(["name", "value", "period"] as const)("缺少 %s 的指標即使標為公開也不輸出", (field) => {
     expect(toPublicCaseInfo({ ...stored, metrics: [metric({ [field]: " " })] })?.metrics).toEqual([]);
   });
 
@@ -99,15 +99,15 @@ describe("發布檢查", () => {
     expect(problems.map(p => p.message).join()).toContain("【範例】");
   });
 
-  it("公開指標需填寫期間與口徑，訊息只指出第幾筆", () => {
-    const problems = publishProblems({ ...ready, metrics: [metric({ public: false, period: "" }), metric({ basis: "" })] });
+  it("公開指標需填寫名稱與數值，訊息只指出第幾筆", () => {
+    const problems = publishProblems({ ...ready, metrics: [metric({ public: false, value: "" }), metric({ value: "" })] });
     expect(problems).toHaveLength(1);
     expect(problems[0].message).toContain("第 2 筆");
     expect(problems[0].message).not.toContain("觸及");
   });
 
   it("文章不檢查案例欄位", () => {
-    expect(publishProblems({ ...ready, type: "ARTICLE", title: "【範例】", industryId: null, metrics: [metric({ basis: "" })] })).toEqual([]);
+    expect(publishProblems({ ...ready, type: "ARTICLE", title: "【範例】", industryId: null, metrics: [metric({ value: "" })] })).toEqual([]);
   });
 });
 

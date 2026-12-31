@@ -49,7 +49,10 @@ export async function PostEditorPage({ kind, id }: { kind: PostType; id?: string
         type: live.type,
         publicRevision: live.updatedAt.getTime(),
         draft: draftMeta,
-        disclosure: { metrics: live.caseData.metrics, brandName: live.caseData.brandName, brandPublic: live.caseData.brandPublic },
+        disclosure: {
+          metrics: live.caseData.metrics, casePeriod: live.caseData.casePeriod,
+          brandName: live.caseData.brandName, brandPublic: live.caseData.brandPublic,
+        },
       } : undefined}
       leftoverDraft={live ? null : draftMeta}
       initial={{
@@ -77,6 +80,9 @@ export async function PostEditorPage({ kind, id }: { kind: PostType; id?: string
         unreadableMetrics: draft?.content.metrics ? 0 : publicCase?.unreadableMetrics ?? 0,
         brandName: source?.brandName ?? null,
         brandPublic: source?.brandPublic ?? false,
+        casePeriod: source?.casePeriod ?? null,
+        caseCoverImage: source?.caseCoverImage ?? null,
+        caseCoverImageAlt: source?.caseCoverImageAlt ?? null,
       }}
     />
   );

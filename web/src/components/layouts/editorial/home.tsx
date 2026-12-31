@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { HomeCaseText } from "@/components/home-case-text";
 import type { PostTile } from "@/lib/frontend/post";
+import { isSiteImage } from "@/lib/frontend/site-identity";
 import type { HomeSectionView } from "@/lib/server/storefront";
 import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
 
@@ -184,8 +185,8 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
     <Section section={section}>
       <Link href={item.href as never} className={`group grid items-center gap-6 border border-line bg-surface p-5 ${item.image ? "md:grid-cols-2 lg:gap-10" : ""}`}>
         {item.image && (
-          <div className="relative mx-auto aspect-square w-full max-w-md overflow-hidden bg-base-100">
-            <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 500px, 100vw" className="object-contain" />
+          <div className="relative mx-auto aspect-video w-full max-w-md overflow-hidden bg-base-100">
+            <Image src={item.image} alt={item.imageAlt} unoptimized={!isSiteImage(item.image)} fill sizes="(min-width: 768px) 500px, 100vw" className="object-contain" />
           </div>
         )}
         <HomeCaseText item={item} titleClass="text-xl font-semibold lg:text-2xl" />

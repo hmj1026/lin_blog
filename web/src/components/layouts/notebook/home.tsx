@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { HomeCaseText } from "@/components/home-case-text";
 import type { PostTile } from "@/lib/frontend/post";
+import { isSiteImage } from "@/lib/frontend/site-identity";
 import type { HomeSectionView } from "@/lib/server/storefront";
 import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
 
@@ -253,8 +254,8 @@ function FeaturedCase({ section }: { section: HomeSectionView }) {
       <Stickered text={section.sticker}>
         <Link href={item.href as never} className={`${CARD} items-center gap-5 bg-[var(--notebook-mint)] p-5 ${item.image ? "grid md:grid-cols-2" : ""} ${section.sticker && !item.image ? "pt-14" : ""}`}>
           {item.image && (
-            <div data-cover className="relative mx-auto aspect-square bg-base-100 w-full max-w-md overflow-hidden">
-              <Image src={item.image} alt={item.imageAlt} fill sizes="(min-width: 768px) 448px, 100vw" className="object-contain" />
+            <div data-cover className="relative mx-auto aspect-video bg-base-100 w-full max-w-md overflow-hidden">
+              <Image src={item.image} alt={item.imageAlt} unoptimized={!isSiteImage(item.image)} fill sizes="(min-width: 768px) 448px, 100vw" className="object-contain" />
             </div>
           )}
           <HomeCaseText item={item} titleClass="notebook-serif text-xl lg:text-2xl" />

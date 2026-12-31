@@ -31,6 +31,7 @@ const demo = {
     industry: { name: "醫療服務", slug: "medical" },
     metrics: [{ name: "觸及", value: "+804", period: "2026 上半年", basis: "平台後台" }],
     brandName: null,
+    cover: null as { image: string; alt: string } | null,
   },
 };
 const open = (query: Record<string, string | string[]> = {}) => ({ searchParams: Promise.resolve(query) });
@@ -124,4 +125,22 @@ describe("產業篩選", () => {
 it("搜尋卡片標示案例並連到案例頁", () => {
   render(<SearchResultCard post={{ type: "CASE", slug: "demo", title: "範例", excerpt: "摘要", category: null, coverImage: null, publishedAt: null }} />);
   expect(screen.getByText("實戰案例").closest("a")).toHaveAttribute("href", "/cases/demo");
+});
+
+it("列表卡片只顯示指標名稱與數值；沒有公開客戶名稱時標示匿名，沒有圖片時不留圖框", async () => {
+  await show();
+
+  const card = screen.getByRole("link", { name: /案例標題/ });
+  expect(card).toHaveTextContent("客戶名稱已匿名");
+  expect(card).toHaveTextContent("+804");
+  expect(card).not.toHaveTextContent(/2026 上半年|平台後台/);
+  expect(within(card).queryByRole("img")).toBeNull();
+});
+
+it("列表卡片使用案例封面，站外圖片直接載入原網址", async () => {
+  state.cases = [{ ...demo, coverImage: "/images/post.png", caseInfo: { ...demo.caseInfo, cover: { image: "https://img.example/a.png", alt: "案例圖" } } }];
+
+  await show();
+
+  expect(screen.getByRole("img", { name: "案例圖" })).toHaveAttribute("src", "https://img.example/a.png");
 });

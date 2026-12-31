@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatTaipeiDate } from "@/lib/format";
 import { coverAltText, DEFAULT_COVER } from "@/lib/frontend/post";
+import { skipsImageOptimizer } from "@/lib/frontend/site-identity";
 import { Badge } from "@/components/ui/badge";
 import type { DiscoveryPostSummary } from "./types";
 import { contentPath } from "@/lib/utils/url";
@@ -19,7 +20,7 @@ type SearchResultCardProps = {
  */
 export function SearchResultCard({ post }: SearchResultCardProps) {
   const hero = post.coverImage ?? DEFAULT_COVER;
-  const unoptimized = hero.startsWith("/api/files/");
+  const unoptimized = skipsImageOptimizer(hero);
 
   return (
     <Link

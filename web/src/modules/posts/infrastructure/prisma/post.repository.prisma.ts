@@ -3,7 +3,7 @@ import { PostStatus, Prisma } from "@prisma/client";
 import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository, SavedPostTimes, VersionedPostUpdate } from "../../application/ports";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { publishProblems as checkPublication } from "../../domain/publish-check";
-import { brandMentionWarning, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
+import { anonymousCaseWarning, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
 import { ApiException, CASE_INDUSTRY_CODE, badRequest, conflict, notFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
@@ -11,6 +11,7 @@ import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { loadPage } from "@/lib/pagination-utils";
 import { mapPostTypeFromPrisma, mapPostTypeToPrisma, mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
+import { readContentCovers } from "./content-covers";
 import { changingSlugs, claimSlug, recordSlugChange } from "./slug-history";
 import { followMerges, lockPosts } from "./taxonomy-merge";
 
@@ -47,8 +48,8 @@ async function savingPost<T>(slug: string, write: (tx: Prisma.TransactionClient)
 }
 
 /** 省略的案例欄位為 undefined，Prisma 不會變動它。 */
-function caseColumns({ industryId, metrics, brandName, brandPublic }: CaseWriteData) {
-  return { industryId, metrics, brandName, brandPublic };
+function caseColumns({ industryId, metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt }: CaseWriteData) {
+  return { industryId, metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt };
 }
 
 /** 產業須存在且符合 `rule`；沿用文章目前的產業一律接受。 */
@@ -62,7 +63,7 @@ async function assertIndustry(tx: Prisma.TransactionClient, data: CaseWriteData,
 }
 
 const publishCheckSelect = {
-  id: true, slug: true, title: true, excerpt: true, content: true, allowRawHtml: true, type: true, industryId: true, metrics: true,
+  id: true, slug: true, title: true, excerpt: true, content: true, allowRawHtml: true, type: true, industryId: true, metrics: true, casePeriod: true,
   publishedAt: true, updatedAt: true, publishBlockedReason: true,
   industry: { select: { deletedAt: true } },
 } as const;
@@ -70,12 +71,12 @@ const publishCheckSelect = {
 /** 批次發布另讀公開內容，提醒未公開的品牌名稱。 */
 const batchPublishSelect = {
   ...publishCheckSelect,
-  seoTitle: true, seoDescription: true, coverImageAlt: true, brandName: true, brandPublic: true,
+  seoTitle: true, seoDescription: true, coverImageAlt: true, caseCoverImageAlt: true, brandName: true, brandPublic: true,
 } as const;
 
 /** 批次與排程的發布檢查；這兩個入口都是從未公開轉為公開，已刪除的產業視同未選。 */
 function publishProblems(post: {
-  title: string; slug: string; excerpt: string; content: string; allowRawHtml: boolean; type: PostType; industryId: string | null; metrics: unknown; industry?: { deletedAt: Date | null } | null;
+  title: string; slug: string; excerpt: string; content: string; allowRawHtml: boolean; type: PostType; industryId: string | null; metrics: unknown; casePeriod: string | null; industry?: { deletedAt: Date | null } | null;
 }) {
   return checkPublication({
     ...post,
@@ -206,12 +207,15 @@ export const postListItemSelect = {
   metrics: true,
   brandName: true,
   brandPublic: true,
+  casePeriod: true,
+  caseCoverImage: true,
+  caseCoverImageAlt: true,
   publishBlockedReason: true,
 } as const;
 
 /** 公開紀錄：原始案例欄位一律移除，只留過濾後的 `caseInfo`。 */
 export function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(post: T) {
-  const { industry, metrics, brandName, brandPublic, ...rest } = post;
+  const { industry, metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt, ...rest } = post;
   const type = mapPostTypeFromPrisma(post.type);
   // 只供後台的欄位
   delete (rest as { industryId?: unknown }).industryId;
@@ -220,8 +224,19 @@ export function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof p
     ...(rest as Omit<typeof rest, "industryId" | "publishBlockedReason">),
     type,
     status: mapPostStatusFromPrisma(post.status),
-    caseInfo: toPublicCaseInfo({ type, industry, metrics, brandName, brandPublic }),
+    caseInfo: toPublicCaseInfo({
+      type, industry, metrics, brandName, brandPublic, casePeriod, caseCoverImage, caseCoverImageAlt,
+      coverImage: post.coverImage, coverImageAlt: post.coverImageAlt, content: (post as { content?: string }).content,
+    }),
   };
+}
+
+/** 案例列表：沒有封面的案例才另外讀內文找第一張圖。 */
+async function mapCaseList<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(rows: T[]) {
+  const posts = rows.map(mapPostRecord);
+  const covers = await readContentCovers(posts.filter(({ caseInfo }) => caseInfo && !caseInfo.cover).map(({ id }) => id));
+  return posts.map((post) => (post.caseInfo && covers.has(post.id)
+    ? { ...post, caseInfo: { ...post.caseInfo, cover: covers.get(post.id)! } } : post));
 }
 
 /** 後台列表另取是否有未發布的變更；不可加入與公開查詢共用的 `postListItemSelect`。 */
@@ -241,6 +256,9 @@ function mapAdminPostRecord<T extends Prisma.PostGetPayload<{ select: typeof pos
       unreadableMetrics: countUnreadableMetrics(post.metrics),
       brandName: post.brandName ?? null,
       brandPublic: post.brandPublic ?? false,
+      casePeriod: post.casePeriod ?? null,
+      caseCoverImage: post.caseCoverImage ?? null,
+      caseCoverImageAlt: post.caseCoverImageAlt ?? null,
       publishBlockedReason: post.publishBlockedReason ?? null,
     },
   };
@@ -270,7 +288,7 @@ export async function writePostWithVersion(
   // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
   await lockMediaReferencesShared(tx);
   // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
-  await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
+  await assertReferencedMediaUsable(tx, [update.coverImage, update.caseCoverImage, update.ogImage, update.content]);
   // 先鎖住文章：避免同時建立版本快照與更新純量／分類時互相死結，也避免漏記同時改名的舊代稱。
   await lockPosts(tx, [id]);
   const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true, publishedAt: true } });
@@ -362,7 +380,7 @@ export const postRepositoryPrisma: PostRepository = {
       orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
       take: Math.max(1, Math.min(params?.take ?? MAX_LIST_TAKE, MAX_LIST_TAKE)),
     });
-    return posts.map(mapPostRecord);
+    return mapCaseList(posts);
   },
 
   async listPublishedPaginated(params) {
@@ -396,7 +414,7 @@ export const postRepositoryPrisma: PostRepository = {
       return { posts, total };
     });
 
-    return { data: posts.map(mapPostRecord), pagination };
+    return { data: await mapCaseList(posts), pagination };
   },
 
   async listForAdmin(params) {
@@ -527,14 +545,14 @@ export const postRepositoryPrisma: PostRepository = {
       orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
       take: params.take,
     });
-    return posts.map(mapPostRecord);
+    return mapCaseList(posts);
   },
   async create(data) {
     // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
     return savingPost(data.slug, async (tx) => {
       await lockMediaReferencesShared(tx);
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
-      await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
+      await assertReferencedMediaUsable(tx, [data.coverImage, data.caseCoverImage, data.ogImage, data.content]);
       await assertIndustry(tx, data, null);
       // 新增頁可能在合併前開啟，仍送出來源
       const categories = (await followMerges(tx, "category", data.categoryIds ?? [])).targets;
@@ -618,11 +636,12 @@ export const postRepositoryPrisma: PostRepository = {
             data: { status: PostStatus.PUBLISHED, publishedAt: publishedAtOnSave("PUBLISHED", post.publishedAt), publishBlockedReason: null },
           });
           if (published.count === 0) return notApplicable;
-          const warning = post.type === "CASE" ? brandMentionWarning(post, {
+          const warning = post.type === "CASE" ? anonymousCaseWarning(post, {
             title: post.title, excerpt: post.excerpt ?? "", content: post.content ?? "",
             seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "",
             coverImageAlt: post.coverImageAlt ?? "", metrics: parseStoredMetrics(post.metrics),
-          }) : null;
+            casePeriod: post.casePeriod, caseCoverImageAlt: post.caseCoverImageAlt ?? "",
+          })?.description : null;
           return { id, ok: true, ...(warning ? { warning } : {}) };
         }
         return await setDeletedAt({ id, deletedAt: null }, new Date()) ? { id, ok: true } : notApplicable;
@@ -718,6 +737,9 @@ export const postRepositoryPrisma: PostRepository = {
       metrics: parseStoredMetrics(p.metrics),
       brandName: p.brandName ?? null,
       brandPublic: p.brandPublic ?? false,
+      casePeriod: p.casePeriod ?? null,
+      caseCoverImage: p.caseCoverImage ?? null,
+      caseCoverImageAlt: p.caseCoverImageAlt ?? null,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));

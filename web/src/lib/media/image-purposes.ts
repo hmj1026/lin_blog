@@ -5,6 +5,7 @@ const landscape = { warnIfSmall: true, width: 1200, height: 630, defaultRatio: "
 
 export const imagePurposes = {
   cover: { ...square, name: "封面" },
+  caseCover: { warnIfSmall: true, width: 1600, height: 900, name: "案例封面", defaultRatio: "wide", frame: "auto" },
   homepage: { ...square, name: "首頁區塊圖片" },
   hero: { ...landscape, name: "Hero 圖片" },
   authorAvatar: { ...square, name: "作者頭像", frame: "circle" },

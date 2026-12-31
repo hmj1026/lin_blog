@@ -77,10 +77,16 @@ describe("編輯風首頁", () => {
 
   it.each([
     ["hero", { image: "/images/a.png", imageAlt: "圖" }], ["about", { image: "/images/a.png", imageAlt: "圖" }],
-    ["cases", { featuredCase: { href: "/cases/a", title: "案例", excerpt: "摘要", image: "/api/files/a", imageAlt: "案例封面", info: null } }],
   ] as const)("%s 的圖框是 1:1", (key, patch) => {
     render(<EditorialHome siteName="站名" sections={[view(key, patch)]} />);
     expect(screen.getByTestId("image")).toHaveClass("object-contain");
     expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-square");
+  });
+
+  it("精選案例的圖框與案例封面同為 16:9", () => {
+    const patch = { featuredCase: { href: "/cases/a", title: "案例", excerpt: "摘要", image: "/api/files/a", imageAlt: "案例封面", info: null } };
+    render(<EditorialHome siteName="站名" sections={[view("cases", patch)]} />);
+    expect(screen.getByTestId("image")).toHaveClass("object-contain");
+    expect(screen.getByTestId("image").parentElement).toHaveClass("aspect-video");
   });
 });

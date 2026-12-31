@@ -41,9 +41,10 @@ describe("單篇發布", () => {
     expect(await stored("demo")).toMatchObject({ status: "DRAFT" });
   });
 
-  it("範例標記與缺期間或口徑的公開指標會被拒絕", async () => {
+  it("範例標記與沒有任何期間的公開指標會被拒絕，口徑可留空", async () => {
     await expect(postsUseCases.createPost(input({ status: "PUBLISHED", title: "【範例】診所" }))).rejects.toThrow("【範例】");
-    await expect(postsUseCases.createPost(input({ status: "PUBLISHED", metrics: [{ ...publicMetric, basis: "" }] }))).rejects.toThrow("第 1 筆");
+    await expect(postsUseCases.createPost(input({ status: "PUBLISHED", metrics: [{ ...publicMetric, period: "" }] }))).rejects.toThrow("統計期間");
+    await expect(postsUseCases.createPost(input({ status: "PUBLISHED", metrics: [{ ...publicMetric, basis: "" }] }))).resolves.toBeTruthy();
   });
 
   it("停用或已刪除的產業不能新選，已使用的案例可繼續儲存", async () => {
@@ -97,16 +98,18 @@ describe("產業已刪除或未選", () => {
 });
 
 describe("批次發布", () => {
-  it("發布後列出內容含未公開品牌名稱的篇目", async () => {
+  it("發布後提醒檢查匿名案例，並列出品牌名稱出現的位置", async () => {
     const post = await draft("named", { industryId, brandName: SECRET_BRAND, excerpt: `與${SECRET_BRAND}合作` });
     const covered = await draft("covered", { industryId, brandName: SECRET_BRAND, coverImageAlt: `${SECRET_BRAND}門市`,
       metrics: [{ ...publicMetric, name: `${SECRET_BRAND}觸及` }] });
+    const unnamed = await draft("unnamed", { industryId });
     const open = await draft("open", { industryId, brandName: SECRET_BRAND, brandPublic: true, excerpt: SECRET_BRAND });
 
-    const { results, count } = await postsUseCases.batchPostAction({ action: "publish", postIds: [post.id, covered.id, open.id] });
+    const { results, count } = await postsUseCases.batchPostAction({ action: "publish", postIds: [post.id, covered.id, open.id, unnamed.id] });
 
-    expect(count).toBe(3);
-    expect(results[0].warning).toMatch(/未公開的品牌名稱.*摘要/);
+    expect(count).toBe(4);
+    expect(results[0].warning).toMatch(/品牌名稱：摘要/);
+    expect(results[3].warning).toContain("請檢查標題、內文與圖片是否出現客戶名稱");
     expect(results[1].warning).toMatch(/封面替代文字.*公開指標/);
     expect(results[2].warning).toBeUndefined();
     expect(JSON.stringify(results)).not.toContain(SECRET_BRAND);
@@ -424,6 +427,7 @@ describe("公開讀取", () => {
       industry: { name: "醫療服務", slug: "medical" },
       metrics: [{ name: "觸及", value: "+804", period: "2026 上半年", basis: "平台後台" }],
       brandName: null,
+      cover: null,
     });
     const serialized = JSON.stringify(results);
     for (const secret of [SECRET_NOTE, SECRET_BRAND, "機密指標丙"]) expect(serialized).not.toContain(secret);

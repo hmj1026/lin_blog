@@ -54,7 +54,7 @@ function Panel({ cover = "" }) {
       <output data-testid="cover">{coverImage}</output>
       <SettingsPanel type="ARTICLE" onTypeChange={noop} status="DRAFT" onStatusChange={noop} publishedAt=""
         onPublishedAtChange={noop} publishedAtPreview="" timeFormat="24h" onTimeFormatChange={noop}
-        coverImage={coverImage} onCoverChange={setCover} onCoverError={noop} coverImageAlt={alt} onCoverImageAltChange={setAlt}
+        coverImage={coverImage} sharingCover={coverImage} onCoverChange={setCover} onCoverError={noop} coverImageAlt={alt} onCoverImageAltChange={setAlt}
         readingTime="" onReadingTimeChange={noop} featured={false} onFeaturedChange={noop} categories={[]} categoryIds={[]}
         onCategoryToggle={noop} tags={[]} tagIds={[]} onTagToggle={noop} seoTitle="" onSeoTitleChange={noop}
         seoDescription="" onSeoDescriptionChange={noop} ogImage="" onOgImageChange={noop} title="" slug=""
