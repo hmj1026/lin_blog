@@ -41,7 +41,8 @@ export function DraftPreview({ page, version, stale = false, layouts = [], viewL
   const defaults = `${layouts[0]?.key} ${viewLayout?.key}`;
   const [preferred, setPreferred] = useState(defaults);
   const [view, setView] = useState<PreviewView>("home");
-  const [missing, setMissing] = useState(false);
+  /** 預覽回覆有沒有找到「看位置」的圖片；還沒回覆時是 null。 */
+  const [found, setFound] = useState<boolean | null>(null);
   /** 等預覽回覆的「看位置」；儲存、換頁或重新載入期間，完成後才送出。 */
   const pending = useRef<string | null>(null);
   const navigating = useRef(false);
@@ -84,7 +85,7 @@ export function DraftPreview({ page, version, stale = false, layouts = [], viewL
   useImperativeHandle(ref, () => ({
     locate(next, placement) {
       pending.current = placement;
-      setMissing(false);
+      setFound(null);
       if (next !== view) setView(next);
       else flush();
     },
@@ -132,7 +133,7 @@ export function DraftPreview({ page, version, stale = false, layouts = [], viewL
     if (status?.type === "ready") flush();
     if (status?.type === "located" && status.placement === pending.current) {
       pending.current = null;
-      setMissing(!status.found);
+      setFound(status.found);
     }
   });
   useEffect(() => {
@@ -181,7 +182,9 @@ export function DraftPreview({ page, version, stale = false, layouts = [], viewL
       {homeNote && view === "home" && <p className="text-sm text-base-300">{homeNote}</p>}
       <p className="text-sm text-base-300">顯示已儲存的草稿，只有後台看得到；{onSelect ? "點畫面上的區塊即可編輯，連結不會開啟。" : "其中的連結不會開啟。"}</p>
       <p role="status" className="text-sm text-warning">
-        {missing && "預覽中找不到這個位置；目前版型可能不顯示它，或這個頁面尚未公開。"}
+        {found === false && "預覽中找不到這個位置；目前版型可能不顯示它，或這個頁面尚未公開。"}
+        {/* 畫面上的標示在預覽框內，另外告知螢幕閱讀器 */}
+        {found && <span className="sr-only">已在預覽中標示這張圖片。</span>}
       </p>
       {failed && (
         <div className="space-y-2">

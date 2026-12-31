@@ -2,6 +2,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import sharp from "sharp";
 import { createPrismaClient } from "../../src/lib/prisma-client";
+import { suggestV9Homepage } from "../../src/modules/site-appearance/client";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { login, loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
@@ -192,10 +193,11 @@ test("看位置讓預覽換到對應頁面並捲到該處，找不到時說明",
   await page.getByRole("button", { name: "手機", exact: true }).click();
   await expect(preview(page).locator("[data-site-layout='v9']")).not.toHaveAttribute("inert", { timeout: 15_000 });
 
-  /** 預覽捲到圖片上緣（或已到頁底）。 */
+  /** 預覽捲到圖片上緣，扣掉固定頁首（或已到頁底）。 */
   const located = () => preview(page).locator("[data-placement='cta']").evaluate((element) => {
     const bottom = document.documentElement.scrollHeight - window.innerHeight;
-    const wanted = Math.min(bottom, element.getBoundingClientRect().top + window.scrollY - 16);
+    const header = document.querySelector(".v9-header")!.getBoundingClientRect().height;
+    const wanted = Math.min(bottom, element.getBoundingClientRect().top + window.scrollY - header - 16);
     return window.scrollY > 0 && Math.abs(window.scrollY - wanted) < 2;
   });
   await card("合作區塊").click();
@@ -207,6 +209,63 @@ test("看位置讓預覽換到對應頁面並捲到該處，找不到時說明",
   await card("文章總覽頁首").click();
   await expect(page.locator("iframe[title='草稿預覽']")).toHaveAttribute("src", /view=blog/);
   await expect(page.getByRole("status").filter({ hasText: "預覽中找不到這個位置" })).toBeVisible(SAVED);
+});
+
+test("看位置的圖片避開固定頁首並暫時標示，訪客頁面沒有標示", async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const run = `locate-${Date.now()}`;
+  const prisma = createPrismaClient(loadDatabaseUrl());
+  const placements = { life: { image: "/images/system.svg", alt: "示意圖", focus: { x: 50, y: 50 } } };
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    // 生活靈感區塊要有文章才顯示
+    await prisma.category.create({ data: { slug: run, name: run, purpose: "LIFE" } });
+    await prisma.post.create({ data: {
+      title: run, slug: run, excerpt: "摘要", content: "內文", status: "PUBLISHED", publishedAt: new Date("2020-01-01"),
+      categories: { connect: { slug: run } },
+    } });
+    await publishHomepage(page, { ...suggestV9Homepage(structuredClone(DEFAULT_HOMEPAGE)), placements });
+    await gotoSettled(page, "/admin/appearance?tab=images");
+    const button = page.getByRole("button", { name: "看位置：生活靈感區塊", exact: true });
+    await waitForHydrated(button);
+    const image = preview(page).locator("[data-placement='life']");
+
+    for (const device of ["桌機", "手機"]) {
+      await page.getByRole("button", { name: device, exact: true }).click();
+      await expect(preview(page).locator("[data-site-layout='v9']")).not.toHaveAttribute("inert", { timeout: 15_000 });
+      await button.click();
+      await expect(image).toHaveAttribute("data-located", "");
+      await expect(page.getByText("已在預覽中標示這張圖片。")).toBeAttached();
+      const shown = await image.evaluate((element) => {
+        const { top } = element.getBoundingClientRect();
+        const mark = getComputedStyle(element, "::after");
+        return {
+          below: top - document.querySelector(".v9-header")!.getBoundingClientRect().bottom,
+          inView: top < window.innerHeight, scrolled: window.scrollY > 0, border: parseFloat(mark.borderTopWidth), ring: mark.boxShadow,
+        };
+      });
+      expect(shown).toMatchObject({ inView: true, scrolled: true });
+      expect(shown.border).toBeGreaterThanOrEqual(4);
+      expect(shown.below).toBeGreaterThanOrEqual(0);
+      expect(shown.ring).toContain("inset");
+      await expect(image).not.toHaveAttribute("data-located", { timeout: 8_000 });
+    }
+
+    const reader = await visitor.newPage();
+    const sources: Array<Promise<string>> = [];
+    reader.on("response", (response) => {
+      if (["document", "stylesheet", "script"].includes(response.request().resourceType())) sources.push(response.text());
+    });
+    await reader.goto("/");
+    await expect(reader.locator("[data-placement='life']")).toBeAttached();
+    await expect(reader.locator("[data-located]")).toHaveCount(0);
+    expect((await Promise.all(sources)).filter((source) => source.includes("data-located"))).toEqual([]);
+  } finally {
+    await visitor.close();
+    await prisma.post.deleteMany({ where: { slug: run } });
+    await prisma.category.deleteMany({ where: { slug: run } });
+    await prisma.$disconnect();
+  }
 });
 
 test("看位置在寬畫面不捲動整頁，窄畫面切到預覽並把焦點移到切換鈕", async ({ page }) => {
