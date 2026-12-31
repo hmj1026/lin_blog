@@ -155,8 +155,12 @@ it("每張實體表只列入一份清單，並保留遷移紀錄", () => {
   const schema = readFileSync("prisma/schema.prisma", "utf8");
   const models = [...schema.matchAll(/^\s*model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)];
   const tables = models.map(m => m[2].match(/@@map\("([^"]+)"\)/)?.[1] ?? m[1]);
+  // 雙方都是清單的具名關聯，Prisma 會自動建立「_關聯名」資料表
+  const lists = [...schema.matchAll(/\w+\[\]\s+@relation\("(\w+)"\)/g)].map(m => `_${m[1]}`);
+  const joins = lists.filter((name, index) => lists.indexOf(name) !== index);
+  expect(joins).toContain("_PostTags");
   expect(copied).toContain("_prisma_migrations");
-  expect([...copied, ...excluded].sort()).toEqual([...tables, "_prisma_migrations"].sort());
+  expect([...copied, ...excluded].sort()).toEqual([...tables, ...joins, "_prisma_migrations"].sort());
 });
 
 it("媒體庫保留原始檔名並清除裁切來源", () => {
