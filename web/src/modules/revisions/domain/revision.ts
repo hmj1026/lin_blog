@@ -11,7 +11,7 @@ export type Snapshot = Record<string, unknown>;
  */
 export const REVISION_FIELDS = {
   homepage: [
-    "sections", "navItems", "showBlogLink", "showAbout", "showCases", "showSearchEntry", "showFooterSocial", "showFooterNewsletter",
+    "sections", "navItems", "showBlogLink", "showAbout", "showCases", "showSearchEntry", "showFooterSocial", "showFooterNewsletter", "layout", "arrangements", "sectionExtras", "placements",
   ],
   "site-settings": [
     "siteName", "authorName", "authorTitle", "authorAvatar", "brandLogo", "siteTagline", "siteDescription",

@@ -5,16 +5,18 @@ import { SINGLETON_ID, latestRevisionId, lockRevisions, type RevisionContext } f
 import { writeHomepage, type Homepage } from "@/modules/site-appearance/draft";
 import { writeCollaboration, writeServices, type ServicesPage, type SitePageRecord } from "@/modules/site-pages/draft";
 import { writeAbout, type AboutDraft } from "@/modules/site-settings/draft";
-import type { DraftRecord, PageDraftRepository } from "../../application/ports";
+import type { DraftRecord, PageDraftRepository, PublishedChanges } from "../../application/ports";
 import type { DraftPage } from "../../domain";
 
 type Tx = Prisma.TransactionClient;
 
-const PUBLISHERS: Record<DraftPage, (tx: Tx, content: object, revision: RevisionContext) => Promise<string[]>> = {
+const fieldsOnly = (changed: Promise<string[]>) => changed.then((changedFields) => ({ changedFields }));
+
+const PUBLISHERS: Record<DraftPage, (tx: Tx, content: object, revision: RevisionContext) => Promise<PublishedChanges>> = {
   homepage: (tx, content, revision) => writeHomepage(tx, content as Homepage, revision),
-  about: (tx, content, revision) => writeAbout(tx, content as AboutDraft, revision),
-  collaboration: (tx, content, revision) => writeCollaboration(tx, content as SitePageRecord, revision),
-  services: (tx, content, revision) => writeServices(tx, content as ServicesPage, revision),
+  about: (tx, content, revision) => fieldsOnly(writeAbout(tx, content as AboutDraft, revision)),
+  collaboration: (tx, content, revision) => fieldsOnly(writeCollaboration(tx, content as SitePageRecord, revision)),
+  services: (tx, content, revision) => fieldsOnly(writeServices(tx, content as ServicesPage, revision)),
 };
 
 const target = (page: DraftPage) => ({ resource: page, id: SINGLETON_ID });

@@ -1,0 +1,179 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET as getPublicSettings } from "@/app/api/site-settings/route";
+import { logger } from "@/lib/logger";
+import { getEditorialHome, getHeaderNavigation } from "@/lib/server/storefront";
+import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
+import { pageDraftUseCases } from "@/modules/page-drafts";
+import { SINGLETON_ID, revisionsUseCases } from "@/modules/revisions";
+import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
+import { defaultArrangement } from "@/modules/site-appearance/domain/layout-content";
+import { createTestPrismaClient, truncateAll } from "./helpers/db";
+
+const prisma = createTestPrismaClient();
+
+const homepage = (patch: object = {}) => ({ ...structuredClone(DEFAULT_HOMEPAGE), ...patch });
+const upload = () => prisma.upload.create({
+  data: { originalName: "a.jpg", storageKey: `k-${Math.random()}`, mimeType: "image/jpeg", size: 1, visibility: "PUBLIC" },
+});
+const placement = (id: string) => ({ image: `/api/files/${id}`, alt: "海邊", focus: { x: 10, y: 90 } });
+const save = async (content: object) => pageDraftUseCases.save(
+  "homepage", { content, revision: (await pageDraftUseCases.get("homepage"))?.revision ?? 0 }, "actor",
+);
+const publish = async (content: object) => {
+  const { revision } = await save(content);
+  return pageDraftUseCases.publish("homepage", { revision }, "actor");
+};
+const row = () => prisma.siteAppearance.findUniqueOrThrow({ where: { key: "default" } });
+const history = () => revisionsUseCases.listRevisions("homepage", SINGLETON_ID);
+
+describe("版型編排與版面圖片（資料庫）", () => {
+  beforeEach(() => truncateAll(prisma));
+  afterAll(() => prisma.$disconnect());
+
+  it("版型、編排與版面圖片隨草稿一次發布，儲存草稿不影響公開值", async () => {
+    const { id } = await upload();
+    const content = homepage({
+      layout: "EDITORIAL", arrangements: { V9: defaultArrangement("V9") },
+      sectionExtras: { cta: { eyebrow: "", title: "聊聊", description: "", links: [] } },
+      placements: { life: placement(id) },
+    });
+    await save(content);
+    expect(await siteAppearanceUseCases.getLayout()).toBe("CLASSIC");
+    expect((await siteAppearanceUseCases.getLayoutContent()).placements).toEqual({});
+
+    const result = await publish(content);
+    expect(result.layoutChange).toEqual({ from: "CLASSIC", to: "EDITORIAL" });
+    expect(result.changedFields).toEqual(expect.arrayContaining(["layout", "arrangements", "sectionExtras", "placements"]));
+    expect(await siteAppearanceUseCases.getLayoutContent()).toEqual({
+      layout: "EDITORIAL", arrangements: content.arrangements, sectionExtras: content.sectionExtras,
+      placements: content.placements,
+    });
+    expect(await row()).toMatchObject({
+      layoutKey: "EDITORIAL", layout: "EDITORIAL", layoutSelection: { layout: "EDITORIAL", legacy: "EDITORIAL" },
+    });
+    expect((await row()).homeSections).not.toContainEqual(expect.objectContaining({ key: "services" }));
+  });
+
+  it("缺少版型欄位的草稿發布後沿用公開值", async () => {
+    const { id } = await upload();
+    await publish(homepage({ layout: "NOTEBOOK", placements: { life: placement(id) } }));
+    const result = await publish(homepage({ showAbout: true }));
+    expect(result).not.toHaveProperty("layoutChange");
+    expect(await siteAppearanceUseCases.getLayoutContent())
+      .toMatchObject({ layout: "NOTEBOOK", placements: { life: placement(id) } });
+  });
+
+  it("舊映像改了 layoutKey 時以 layoutKey 為準；立即切換端點同步選用紀錄", async () => {
+    await publish(homepage({ layout: "EDITORIAL" }));
+    await prisma.siteAppearance.update({ where: { key: "default" }, data: { layoutKey: "NOTEBOOK" } });
+    expect(await siteAppearanceUseCases.getLayout()).toBe("NOTEBOOK");
+
+    await siteAppearanceUseCases.changeLayout({ layout: "CLASSIC" });
+    expect((await row()).layoutSelection).toEqual({ layout: "CLASSIC", legacy: "CLASSIC" });
+  });
+
+  it("草稿帶有版型時更新選用紀錄，即使版型沒有變", async () => {
+    await publish(homepage({ layout: "CLASSIC" }));
+    await prisma.siteAppearance.update({ where: { key: "default" }, data: { layoutKey: "EDITORIAL" } });
+    const result = await publish(homepage({ layout: "EDITORIAL" }));
+
+    expect(result).not.toHaveProperty("layoutChange");
+    expect((await row()).layoutSelection).toEqual({ layout: "EDITORIAL", legacy: "EDITORIAL" });
+  });
+
+  it("立即切換版型留下首頁變更紀錄，之後發布舊草稿須先確認", async () => {
+    const { revision } = await save(homepage({ layout: "EDITORIAL" }));
+    await siteAppearanceUseCases.changeLayout({ layout: "NOTEBOOK" }, { actorId: null });
+
+    expect(await history()).toHaveLength(1);
+    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 428 });
+    expect(await siteAppearanceUseCases.getLayout()).toBe("NOTEBOOK");
+
+    // 版型沒有改變時不留紀錄
+    await siteAppearanceUseCases.changeLayout({ layout: "NOTEBOOK" }, { actorId: null });
+    expect(await history()).toHaveLength(1);
+  });
+
+  it("尚未開放的 V9 與損壞內容用預設並記錄錯誤", async () => {
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    await prisma.siteAppearance.create({
+      data: { key: "default", layoutKey: "EDITORIAL", layoutSelection: { layout: "V9", legacy: "EDITORIAL" }, placements: "x" },
+    });
+    expect(await siteAppearanceUseCases.getLayoutContent()).toMatchObject({ layout: "EDITORIAL", placements: {} });
+    expect(error).toHaveBeenCalledWith("appearance.stored_value_invalid", expect.objectContaining({ part: "layout" }));
+    expect(error).toHaveBeenCalledWith("appearance.stored_value_invalid", expect.objectContaining({ part: "placements" }));
+    error.mockRestore();
+  });
+
+  it("還原舊版本放進草稿：有版型欄位的版本帶回，沒有的維持公開值", async () => {
+    const { id } = await upload();
+    await publish(homepage({ layout: "EDITORIAL", placements: { life: placement(id) } }));
+    await publish(homepage({ layout: "NOTEBOOK", placements: {} }));
+
+    const [latest] = await history();
+    const { changes } = await revisionsUseCases.describeRevision("homepage", SINGLETON_ID, latest.id);
+    expect(changes.map(({ label }) => label)).toEqual(expect.arrayContaining(["版型", "版面圖片「生活靈感區塊」：圖片"]));
+    expect(JSON.stringify(changes)).not.toContain("[object");
+    await revisionsUseCases.restoreRevision("homepage", SINGLETON_ID, latest.id, { actorId: null });
+    expect((await pageDraftUseCases.get("homepage"))?.content)
+      .toMatchObject({ layout: "EDITORIAL", placements: { life: placement(id) } });
+
+    // 版型併入草稿前的版本紀錄
+    const old = await prisma.contentRevision.create({
+      data: {
+        resourceType: "homepage", resourceId: SINGLETON_ID, kind: "UPDATE",
+        snapshot: { sections: DEFAULT_HOMEPAGE.sections, navItems: DEFAULT_HOMEPAGE.navItems },
+      },
+    });
+    const { revision } = (await pageDraftUseCases.get("homepage"))!;
+    await revisionsUseCases.restoreRevision("homepage", SINGLETON_ID, old.id, { actorId: null },
+      { replaceDraft: true, draftRevision: revision });
+    const draft = (await pageDraftUseCases.get("homepage"))!;
+    expect(draft.content).not.toHaveProperty("layout");
+    expect(draft.content).not.toHaveProperty("placements");
+    await pageDraftUseCases.publish("homepage", { revision: draft.revision, confirm: old.id }, "actor");
+    expect(await siteAppearanceUseCases.getLayoutContent()).toMatchObject({ layout: "NOTEBOOK", placements: {} });
+  });
+
+  it("公開回應不含未啟用版型的編排，也不含草稿的版型與圖片", async () => {
+    const drafted = await upload();
+    await publish(homepage({
+      layout: "EDITORIAL", arrangements: { V9: defaultArrangement("V9") },
+      sectionExtras: { cta: { eyebrow: "", title: "未啟用的行動呼籲", description: "", links: [] } },
+    }));
+    await save(homepage({ layout: "NOTEBOOK", placements: { life: placement(drafted.id) } }));
+
+    const responses = JSON.stringify([
+      await (await getPublicSettings()).json(), await getEditorialHome(), await getHeaderNavigation(),
+      await siteAppearanceUseCases.getHomepage(),
+    ]);
+    for (const secret of ["arrangements", "forest", "未啟用的行動呼籲", "NOTEBOOK", drafted.id]) {
+      expect(responses).not.toContain(secret);
+    }
+    expect(await siteAppearanceUseCases.getLayout()).toBe("EDITORIAL");
+  });
+
+  it("公開與草稿中的版面圖片都擋下刪除並指出位置", async () => {
+    const published = await upload();
+    const drafted = await upload();
+    await publish(homepage({ placements: { life: placement(published.id) } }));
+    await save(homepage({ placements: { "service:abc": placement(drafted.id) } }));
+
+    expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(published.id)).toMatchObject({
+      ok: false,
+      references: [{ resourceType: "site-appearance", field: "placements", label: "版面圖片：生活靈感區塊" }],
+    });
+    expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(drafted.id)).toMatchObject({
+      ok: false, references: [{ resourceType: "page-draft", resourceId: "homepage" }],
+    });
+  });
+
+  it("發布時拒絕已刪除的版面圖片", async () => {
+    const { id } = await upload();
+    const { revision } = await save(homepage({ placements: { life: placement(id) } }));
+    await prisma.upload.update({ where: { id }, data: { deletedAt: new Date() } });
+    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 409 });
+    expect((await siteAppearanceUseCases.getLayoutContent()).placements).toEqual({});
+  });
+});

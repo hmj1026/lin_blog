@@ -236,6 +236,8 @@ test.describe("discovery-a11y", () => {
     await expect(page.getByText("找不到符合的訂閱紀錄")).toBeVisible({ timeout: 15000 });
 
     await searchInput.fill("");
+    // 上一次搜尋是整頁載入：文字由伺服器輸出，這時按鈕可能仍停用，按 Enter 不會送出
+    await expect(page.getByRole("form", { name: "訂閱者搜尋" }).getByRole("button", { name: "搜尋" })).toBeEnabled();
     await page.keyboard.press("Enter");
 
     // 本 spec 在 beforeAll 自行種入 2 筆訂閱關係並強制使用 `?pageSize=1`，

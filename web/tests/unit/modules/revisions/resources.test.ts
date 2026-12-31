@@ -7,6 +7,7 @@ import { revisionResources } from "@/modules/revisions/infrastructure/resources"
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
+import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { uniqueConflict } from "../../helpers/unique-conflict";
 
@@ -21,15 +22,29 @@ describe("變更紀錄的資源介接", () => {
       { ...base, id: "2", title: "草稿", status: "DRAFT" },
       { ...base, id: "3", title: "排程", publishedAt: new Date("2999-01-01") },
     ]);
+    vi.spyOn(sitePagesUseCases, "getServices").mockResolvedValue({ services: [] } as never);
     const { names } = revisionResources.getResource("homepage");
     const ids = ["1", "2", "3"];
     expect(await names!(ids, false)).toEqual(new Map([["1", "公開"], ["2", "未公開的文章"], ["3", "未公開的文章"]]));
     expect(await names!(ids, true)).toEqual(new Map([["1", "公開"], ["2", "草稿"], ["3", "排程"]]));
   });
 
+  it("首頁指定的服務以服務名稱比較", async () => {
+    vi.spyOn(postsUseCases, "listActiveCategories").mockResolvedValue([]);
+    vi.spyOn(postsUseCases, "listActiveFeaturedPostMetadata").mockResolvedValue([]);
+    vi.spyOn(sitePagesUseCases, "getServices").mockResolvedValue({ services: [{ id: "a", name: "顧問" }] } as never);
+    const { names, describe } = revisionResources.getResource("homepage");
+    const extras = (serviceIds: string[]) => ({ sectionExtras: { services: { serviceIds } } });
+
+    expect(describe!("sectionExtras", extras(["a", "gone"]), extras([]), await names!([], false))).toEqual([{
+      label: "區塊「專業服務」：顯示的服務", revision: "顧問、已刪除的服務", current: "依服務頁順序",
+    }]);
+  });
+
   it("較早儲存的首頁草稿補齊後來加入的區塊與導覽再比較，不列出假的差異", async () => {
     vi.spyOn(siteSettingsUseCases, "getDefault").mockResolvedValue(null);
     vi.spyOn(siteAppearanceUseCases, "getHomepage").mockResolvedValue(DEFAULT_HOMEPAGE);
+    vi.spyOn(siteAppearanceUseCases, "getLayoutContent").mockResolvedValue({ layout: "CLASSIC", arrangements: {}, sectionExtras: {}, placements: {} });
     const content = {
       sections: DEFAULT_HOMEPAGE.sections.filter(({ key }) => key !== "cases"),
       navItems: DEFAULT_HOMEPAGE.navItems.filter(({ key }) => key !== "services"),

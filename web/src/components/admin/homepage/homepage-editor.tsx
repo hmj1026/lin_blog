@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
-  fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_LABELS, isBlankSection, publicPageSwitches, SITE_LAYOUT_REGISTRY,
+  fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_LABELS, isBlankSection, LAYOUT_DRAFT_KEYS, publicPageSwitches, SITE_LAYOUT_REGISTRY,
   type Homepage, type HomeSection, type HomeSectionKey, type PageSwitches, type SiteLayout,
 } from "@/modules/site-appearance/client";
 import type { PreviewTarget } from "@/lib/preview-selection";
@@ -50,6 +50,10 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
   const [sections, setSections] = useState(() => fillAddedFields(draft?.content ?? initial).sections);
   const [navItems, setNavItems] = useState(() => fillAddedFields(draft?.content ?? initial).navItems);
   const [switches, setSwitches] = useState(() => publicPageSwitches(draft?.content ?? initial));
+  // 版型欄位在這裡不能編輯，儲存時原樣帶回；發布後它們已是公開值，不再帶
+  const [carried, setCarried] = useState(() => Object.fromEntries(
+    LAYOUT_DRAFT_KEYS.filter((key) => draft?.content[key] !== undefined).map((key) => [key, draft!.content[key]]),
+  ));
   const router = useRouter();
   const [openKey, setOpenKey] = useState<HomeSectionKey | null>(null);
   const form = useRef<HTMLFieldSetElement>(null);
@@ -65,7 +69,13 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
     ...switches,
   };
   // initial（目前公開的內容）由伺服器端產生
-  const state = useDraft({ url: "/api/page-drafts/homepage", content, draft, publicRevision, onPublicChanged: () => router.refresh() });
+  const state = useDraft({
+    url: "/api/page-drafts/homepage", content, carried, draft, publicRevision,
+    onPublicChanged: (published) => {
+      if (published) setCarried({});
+      router.refresh();
+    },
+  });
   const first = previewLayout && HOMEPAGE_LAYOUTS.includes(previewLayout) ? previewLayout : HOMEPAGE_LAYOUTS[0];
   const layouts = [first, ...HOMEPAGE_LAYOUTS.filter((key) => key !== first)]
     .map((key) => ({ key, label: SITE_LAYOUT_REGISTRY[key].label }));
