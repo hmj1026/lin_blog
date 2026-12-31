@@ -53,7 +53,9 @@ export async function PUT(request: Request, context: Context) {
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);
     if (!result.ok) {
       if (result.reason === "public") {
-        return jsonError("這篇內容目前公開中，修改須先存成未發布的變更。請重新載入後再編輯", 409, undefined, POST_PUBLIC_CODE);
+        // 公開時可能由系統填入時間，編輯頁接續編輯時才不會把它清空
+        const headers = result.publishedAt ? { "X-Published-At": result.publishedAt.toISOString() } : undefined;
+        return jsonError("這篇內容目前公開中，修改須先存成未發布的變更。請重新載入後再編輯", 409, headers, POST_PUBLIC_CODE);
       }
       if (result.reason === "conflict") {
         return jsonError("文章已被其他人更新，請重新整理後再試", 409, undefined, VERSION_CONFLICT_CODE);
@@ -62,7 +64,8 @@ export async function PUT(request: Request, context: Context) {
     }
     if (result.affectsPublic) revalidatePublicContent("post.updated");
     await recordPostChanges(result.id, result.changes);
-    return jsonOk({ id: result.id, updatedAt: result.updatedAt.toISOString(), isPublic: result.isPublic });
+    const { updatedAt, publishedAt, isPublic } = result;
+    return jsonOk({ id: result.id, updatedAt, publishedAt, isPublic });
   });
 }
 

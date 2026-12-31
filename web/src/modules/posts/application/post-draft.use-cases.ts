@@ -209,19 +209,20 @@ export function createPostDraftUseCases({ drafts, ...deps }: {
         if (draft.basePublicUpdatedAt.getTime() !== current && confirm !== current) throw new PublicContentChanged(current);
 
         const { categories, tags } = await session.taxonomy(draft.content);
-        const published = { ...draft.content, slug: fields.slug, content: fields.content, categoryIds: categories.active, tagIds: tags.active };
-        const updatedAt = await session.publish({
+        const { updatedAt, publishedAt } = await session.publish({
           version: { ...toPostVersion(post), editorId },
           update: { ...fields, categoryIds: categories.active, tagIds: tags.active },
         });
         await session.delete();
+        const published = { ...draft.content, slug: fields.slug, content: fields.content, publishedAt, categoryIds: categories.active, tagIds: tags.active };
         return {
           publicRevision: updatedAt.getTime(),
+          publishedAt,
           scope: draft.content.type,
           changedFields: changedFields(publicContent(post), published),
           skippedCategories: categories.skipped,
           skippedTags: tags.skipped,
-          changes: changesOf(post, fields),
+          changes: changesOf(post, { ...fields, publishedAt }),
         };
       });
     },

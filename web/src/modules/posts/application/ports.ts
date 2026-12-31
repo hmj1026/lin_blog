@@ -182,6 +182,9 @@ export type MergeUndoResult = { id: string; movedPosts: number; skippedPosts: nu
 
 export type VersionedPostUpdate = Parameters<PostRepository["updateWithVersion"]>[0];
 
+/** 寫入後的時間；`publishedAt` 可能由系統填入，見 `publishedAtOnSave`。 */
+export type SavedPostTimes = { updatedAt: Date; publishedAt: Date | null };
+
 export interface PostRepository {
   listPublished(params?: PublishedPostFilter): Promise<PostListItemRecord[]>;
   listPublishedPaginated(params: {
@@ -286,7 +289,7 @@ export interface PostRepository {
       categoryIds?: string[] | null;
       tagIds?: string[] | null;
     } & CaseWriteData;
-  }): Promise<{ ok: true; id: string; updatedAt: Date } | { ok: false; reason: "conflict" | "not-found" }>;
+  }): Promise<({ ok: true; id: string } & SavedPostTimes) | { ok: false; reason: "conflict" | "not-found" }>;
 
   batchAction(params: { action: "publish" | "delete"; postIds: string[] }): Promise<{
     count: number;
@@ -356,8 +359,8 @@ export interface PostDraftSession {
   taxonomy(ids: Pick<PostDraftContent, "categoryIds" | "tagIds">): Promise<{ categories: UsableTaxonomy; tags: UsableTaxonomy }>;
   /** 只改為草稿，內容不變也不建版本。 */
   unpublish(): Promise<void>;
-  /** 保存版本並更新文章，回傳新的更新時間；代稱被占用時整筆交易回滾並指出占用者。 */
-  publish(data: Pick<VersionedPostUpdate, "version" | "update">): Promise<Date>;
+  /** 保存版本並更新文章；代稱被占用時整筆交易回滾並指出占用者。 */
+  publish(data: Pick<VersionedPostUpdate, "version" | "update">): Promise<SavedPostTimes>;
 }
 
 export interface PostDraftRepository {

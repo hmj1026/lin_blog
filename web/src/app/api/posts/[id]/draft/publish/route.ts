@@ -18,11 +18,11 @@ export async function POST(request: Request, context: Context) {
     const { id } = await context.params;
     const payload = await readJsonObject(request);
     const { actorId } = await revisionContext();
-    const { publicRevision, scope, changedFields, skippedCategories, skippedTags, changes } =
+    const { publicRevision, publishedAt, scope, changedFields, skippedCategories, skippedTags, changes } =
       await postDraftUseCases.publish(id, payload, actorId);
     revalidatePublicContent("post.changes_published");
     await recordAuditEventSafely({ action: "post.changes_published", resourceType: "post", resourceId: id, summary: { scope, changedFields } });
     await recordPostChanges(id, changes);
-    return jsonOk({ publicRevision, skippedCategories, skippedTags });
+    return jsonOk({ publicRevision, publishedAt, skippedCategories, skippedTags });
   }, publicContentChangedErrors);
 }

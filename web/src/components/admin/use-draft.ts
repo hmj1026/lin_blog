@@ -37,6 +37,12 @@ async function request<T>(url: string, fallback: string, method: string, body?: 
   }
 }
 
+/** 文章留空發布時間時由伺服器填入；已儲存的內容跟著更新，畫面顯示填入的時間才不算修改。 */
+function fillPublishedAt(json: string, publishedAt?: string | null): string {
+  const content = JSON.parse(json);
+  return publishedAt && content.publishedAt === null ? JSON.stringify({ ...content, publishedAt }) : json;
+}
+
 /**
  * 草稿的自動儲存、衝突處理與發布。同一時間只送出一個請求。
  *
@@ -52,8 +58,8 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   publicRevision: number;
   /** 內容會移除格式而暫停自動儲存時的說明；手動儲存不受影響。 */
   paused?: string | null;
-  /** 自己發布成功（`published`），或發布時得知公開內容已被其他人更新。 */
-  onPublicChanged?: (published: boolean) => void;
+  /** 自己發布成功（`published`），或發布時得知公開內容已被其他人更新。文章發布成功時帶上公開的發布時間。 */
+  onPublicChanged?: (published: boolean, publishedAt?: string | null) => void;
 }) {
   const json = JSON.stringify(content);
   const hydrated = useHydrated();
@@ -168,17 +174,18 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     /** confirm 是使用者同意取代的公開版本號。 */
     publish: (confirm?: number) => exclusively("publish", async () => {
       setActionError(null);
-      const result = await request<{ publicRevision: number; skippedCategories?: string[]; skippedTags?: string[] }>(
+      const result = await request<{ publicRevision: number; publishedAt?: string | null; skippedCategories?: string[]; skippedTags?: string[] }>(
         `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, confirm }),
       );
       setOverwrite(null);
       if ("data" in result) {
-        setBase(result.data.publicRevision);
-        setSaved((value) => ({ json: value.json, revision: 0, editorName: null, updatedAt: null }));
+        const { publicRevision, publishedAt } = result.data;
+        setBase(publicRevision);
+        setSaved((value) => ({ json: fillPublishedAt(value.json, publishedAt), revision: 0, editorName: null, updatedAt: null }));
         setPublished(true);
         setSkipped([...(result.data.skippedCategories ?? []), ...(result.data.skippedTags ?? [])]);
         setVersion((value) => value + 1);
-        onPublicChanged?.(true);
+        onPublicChanged?.(true, publishedAt);
       } else if (result.status === 428) {
         setOverwrite({ message: result.message, publicRevision: result.publicRevision! });
         onPublicChanged?.(false);

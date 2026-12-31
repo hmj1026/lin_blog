@@ -383,7 +383,7 @@ describe("直接更新公開中的文章", () => {
     const id = await publishPost();
     const { revision } = await save(id);
     const before = await stored(id);
-    expect(await direct(id, extra)).toEqual({ ok: false, reason: "public" });
+    expect(await direct(id, extra)).toEqual({ ok: false, reason: "public", publishedAt: past });
     expect(await stored(id)).toEqual(before);
     expect(await postDraftUseCases.get(id)).toMatchObject({ revision });
   });
@@ -393,7 +393,7 @@ describe("直接更新公開中的文章", () => {
     const { updatedAt } = await stored(id);
     expect(await direct(id, { publishedAt: new Date(Date.now() + 86_400_000), expectedUpdatedAt: updatedAt })).toMatchObject({ ok: true });
     await db.post.update({ where: { id }, data: { publishedAt: past } });
-    expect(await direct(id)).toEqual({ ok: false, reason: "public" });
+    expect(await direct(id)).toEqual({ ok: false, reason: "public", publishedAt: past });
   });
 
   it("精選切換、批次設為草稿與匯入覆寫不受影響", async () => {

@@ -133,13 +133,13 @@ export function SettingsPanel({
               step={1}
               id="post-published-at"
               aria-invalid={publishedAtError ? true : undefined}
-              aria-describedby={publishedAtError ? "post-published-at-error" : undefined}
+              aria-describedby={publishedAtError ? "post-published-at-error" : publishedAt ? undefined : "post-published-at-hint"}
               className="w-full admin-input"
               value={publishedAt}
               onChange={(e) => onPublishedAtChange(e.target.value)}
             />
             <div className="flex items-center justify-between text-xs text-base-300">
-              <div>{publishedAtPreview ? `顯示：${publishedAtPreview}` : "未設定"}</div>
+              <div id="post-published-at-hint">{publishedAtPreview ? `顯示：${publishedAtPreview}` : "留空時，發布當下自動填入"}</div>
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"

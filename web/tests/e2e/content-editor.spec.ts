@@ -104,7 +104,8 @@ for (const kind of KINDS) {
     const [edit, open] = await kind.prepare(page);
     const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: "http://localhost:3000" });
     const publicHtml = async () => (await visitor.request.get(open)).text();
-    const [published, discarded] = [`發布的標題 ${KEY}`, `捨棄的標題 ${KEY}`];
+    // 標題含種類：先前測試發布的文章會列在其他公開頁的「最新文章」
+    const [published, discarded] = [`發布的${kind.name}標題 ${KEY}`, `捨棄的${kind.name}標題 ${KEY}`];
     try {
       await gotoSettled(page, edit);
       await expect(titleField(page)).toHaveValue(PUBLIC_TITLE);

@@ -41,7 +41,7 @@ describe("文章未發布變更 API", () => {
       { action: "post.unpublished", summary: { scope: "ARTICLE", fromStatus: "PUBLISHED", toStatus: "DRAFT" } },
     ]);
     vi.spyOn(postDraftUseCases, "publish").mockResolvedValue({
-      publicRevision: 9, scope: "CASE", changedFields: ["slug", "metrics"], skippedCategories: ["舊分類"], skippedTags: [],
+      publicRevision: 9, publishedAt: updatedAt, scope: "CASE", changedFields: ["slug", "metrics"], skippedCategories: ["舊分類"], skippedTags: [],
       changes: [{ action: "post.slug_changed", summary: { scope: "CASE" } }],
     });
   });
@@ -84,9 +84,9 @@ describe("文章未發布變更 API", () => {
     expect(await (await read()).json()).toEqual({ success: true, data: null });
   });
 
-  it("發布後清除公開快取，活動紀錄只有欄位名稱，並回報略過的項目", async () => {
+  it("發布後清除公開快取，活動紀錄只有欄位名稱，並回報發布時間與略過的項目", async () => {
     signIn("posts:write");
-    expect((await (await send()).json()).data).toEqual({ publicRevision: 9, skippedCategories: ["舊分類"], skippedTags: [] });
+    expect((await (await send()).json()).data).toEqual({ publicRevision: 9, publishedAt: updatedAt.toISOString(), skippedCategories: ["舊分類"], skippedTags: [] });
     expect(revalidatePublicContent).toHaveBeenCalledExactlyOnceWith("post.changes_published");
     expect(vi.mocked(recordAuditEventSafely).mock.calls).toEqual([
       [{ action: "post.changes_published", resourceType: "post", resourceId: "p1", summary: { scope: "CASE", changedFields: ["slug", "metrics"] } }],

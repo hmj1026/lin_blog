@@ -142,7 +142,8 @@ export function parsePostApiInput(input: PostApiInput): z.infer<typeof postSchem
   const { updatedAt, ...rest } = input;
   return {
     ...rest,
-    publishedAt: input.publishedAt ? new Date(input.publishedAt) : null,
+    // 省略代表不變動，null 才是清空
+    publishedAt: input.publishedAt === undefined ? undefined : input.publishedAt ? new Date(input.publishedAt) : null,
     expectedUpdatedAt: updatedAt ? new Date(updatedAt) : null,
   };
 }

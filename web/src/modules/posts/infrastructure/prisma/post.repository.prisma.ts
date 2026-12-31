@@ -1,6 +1,6 @@
-import { UNCATEGORIZED_CATEGORY, isReadablePost, type CategoryPurpose, type PostType } from "../../domain";
+import { UNCATEGORIZED_CATEGORY, isReadablePost, keptPublishedAt, publishedAtOnSave, type CategoryPurpose, type PostType } from "../../domain";
 import { PostStatus, Prisma } from "@prisma/client";
-import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository, VersionedPostUpdate } from "../../application/ports";
+import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository, SavedPostTimes, VersionedPostUpdate } from "../../application/ports";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { publishProblems as checkPublication } from "../../domain/publish-check";
 import { brandMentionWarning, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
@@ -261,19 +261,19 @@ export function purposeWhere(purpose?: CategoryPurpose): Prisma.PostWhereInput {
 }
 
 /**
- * 在交易內保存版本並更新文章，回傳新的更新時間。
+ * 在交易內保存版本並更新文章，回傳寫入後的時間。
  * 取鎖順序固定：媒體引用 → 文章；其他寫入文章的交易須使用相同順序，否則會與刪圖或合併分類互相死結。
  */
 export async function writePostWithVersion(
   tx: Prisma.TransactionClient, { id, expectedUpdatedAt, unpublishes, version, update }: VersionedPostUpdate,
-): Promise<Date> {
+): Promise<SavedPostTimes> {
   // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
   await lockMediaReferencesShared(tx);
   // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
   await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
   // 先鎖住文章：避免同時建立版本快照與更新純量／分類時互相死結，也避免漏記同時改名的舊代稱。
   await lockPosts(tx, [id]);
-  const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true } });
+  const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true, publishedAt: true } });
   if (!existing) throw new PostNotFoundError();
   if (unpublishes && await tx.postDraft.findUnique({ where: { postId: id }, select: { postId: true } })) {
     throw conflict("文章有未發布的變更，不能在此時下架，請先發布或捨棄變更");
@@ -295,9 +295,11 @@ export async function writePostWithVersion(
   });
 
   // 2) 樂觀鎖更新純量欄位：僅當 updatedAt 未變更時才寫入；count === 0 表示他人已更新
+  const requestedTime = update.publishedAt === undefined ? keptPublishedAt(update.status, existing.publishedAt) : update.publishedAt;
+  const publishedAt = publishedAtOnSave(update.status, requestedTime);
   const result = await tx.post.updateMany({
     where: { id, updatedAt: expectedUpdatedAt, deletedAt: null },
-    data: toScalarUpdateData(update),
+    data: toScalarUpdateData({ ...update, publishedAt }),
   });
   if (result.count === 0) throw new VersionConflictError();
 
@@ -307,7 +309,7 @@ export async function writePostWithVersion(
 
   // 含已刪除：剛完成 deletedAt: null 樂觀鎖更新後回讀新 updatedAt
   const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
-  return row?.updatedAt ?? new Date();
+  return { updatedAt: row?.updatedAt ?? new Date(), publishedAt };
 }
 
 /** 後台讀取單篇文章的完整內容；不存在或已刪除時為 `null`。 */
@@ -552,7 +554,7 @@ export const postRepositoryPrisma: PostRepository = {
           showRawHtmlToc: data.showRawHtmlToc ?? false,
           type: data.type && mapPostTypeToPrisma(data.type),
           status: mapPostStatusToPrisma(data.status),
-          publishedAt: data.publishedAt,
+          publishedAt: publishedAtOnSave(data.status, data.publishedAt),
           seoTitle: data.seoTitle ?? null,
           seoDescription: data.seoDescription ?? null,
           ogImage: data.ogImage ?? null,
@@ -583,8 +585,8 @@ export const postRepositoryPrisma: PostRepository = {
   },
   async updateWithVersion(params) {
     try {
-      const updatedAt = await savingPost(params.update.slug, (tx) => writePostWithVersion(tx, params), params.id);
-      return { ok: true as const, id: params.id, updatedAt };
+      const times = await savingPost(params.update.slug, (tx) => writePostWithVersion(tx, params), params.id);
+      return { ok: true as const, id: params.id, ...times };
     } catch (error) {
       if (error instanceof VersionConflictError) return { ok: false as const, reason: "conflict" as const };
       if (error instanceof PostNotFoundError) return { ok: false as const, reason: "not-found" as const };
@@ -610,9 +612,10 @@ export const postRepositoryPrisma: PostRepository = {
           if (!post) return notApplicable;
           const problems = publishProblems(post);
           if (problems.length) return { id, ok: false, error: "blocked", reason: problems.join("；") };
-          // 檢查後內容若被修改，`updatedAt` 不符而不發布
+          // 檢查後內容或時間若被修改，`updatedAt` 不符而不發布
           const published = await prisma.post.updateMany({
-            where: { ...draft, updatedAt: post.updatedAt }, data: { status: PostStatus.PUBLISHED, publishBlockedReason: null },
+            where: { ...draft, updatedAt: post.updatedAt },
+            data: { status: PostStatus.PUBLISHED, publishedAt: publishedAtOnSave("PUBLISHED", post.publishedAt), publishBlockedReason: null },
           });
           if (published.count === 0) return notApplicable;
           const warning = post.type === "CASE" ? brandMentionWarning(post, {

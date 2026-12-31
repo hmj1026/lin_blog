@@ -3,7 +3,7 @@ import { ApiException, badRequest, PUBLISH_PROBLEM_CODES, conflict } from "@/lib
 import { logger } from "@/lib/logger";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { postSchema, importPostSchema } from "@/lib/validations/post.schema";
-import { changeAffectsPublicSite, isPostStatus, isReadablePost, normalizeSlug, publicationChanges, type PostStatus, type PostType, type PublicationChange } from "../domain";
+import { changeAffectsPublicSite, isPostStatus, isReadablePost, keptPublishedAt, normalizeSlug, publicationChanges, type PostStatus, type PostType, type PublicationChange } from "../domain";
 import { brandMentionWarning, keepPrivate, type CaseDisclosure, type CaseMetric } from "../domain/case-study";
 import { newSlugError, nextAvailableSlug, slugFromTitle } from "../domain/slug";
 import { publishProblems } from "../domain/publish-check";
@@ -321,7 +321,9 @@ export function createPostAuthoringUseCases(deps: {
       const current = await deps.posts.getById(id);
       if (!current) return { ok: false as const, reason: "not-found" as const };
       // 讀取後才公開的文章，更新時間不同，由下方的樂觀鎖擋下
-      if (isReadablePost(current, { allowDraft: false })) return { ok: false as const, reason: "public" as const };
+      if (isReadablePost(current, { allowDraft: false })) {
+        return { ok: false as const, reason: "public" as const, publishedAt: current.publishedAt };
+      }
 
       // 樂觀鎖 token：優先採用前端載入時的 updatedAt（偵測「你看到後他人已改」），
       // 未提供時退回目前資料庫值（僅保證原子性）。
@@ -348,12 +350,9 @@ export function createPostAuthoringUseCases(deps: {
         ? {
           ...result,
           /** 儲存後是否公開中；是的話之後的修改須存成未發布的變更。 */
-          isPublic: isReadablePost(
-            { status: nextStatus, deletedAt: null, publishedAt: fields.publishedAt === undefined ? current.publishedAt : fields.publishedAt },
-            { allowDraft: false },
-          ),
+          isPublic: isReadablePost({ status: nextStatus, deletedAt: null, publishedAt: result.publishedAt }, { allowDraft: false }),
           affectsPublic: changeAffectsPublicSite(current.status, nextStatus),
-          changes: changesOf(current, fields),
+          changes: changesOf(current, { ...fields, publishedAt: result.publishedAt }),
         }
         : result;
     },
@@ -457,7 +456,6 @@ export function createPostAuthoringUseCases(deps: {
           const slug = normalizeSlug(p.slug);
           const existing = await deps.posts.getBySlug(slug);
           const status = p.status && isPostStatus(p.status) ? p.status : "DRAFT";
-          const publishedAt = p.publishedAt ? new Date(p.publishedAt) : null;
           const allowRawHtml = p.allowRawHtml ?? false;
           const showRawHtmlToc = normalizeShowRawHtmlToc(allowRawHtml, p.showRawHtmlToc ?? false);
 
@@ -469,6 +467,7 @@ export function createPostAuthoringUseCases(deps: {
 
           const current = overwriting ? await deps.posts.getById(existing.id) : null;
           if (overwriting && !current) throw conflict("文章在匯入期間被更新，請重新匯入");
+          const publishedAt = p.publishedAt ? new Date(p.publishedAt) : keptPublishedAt(status, current?.publishedAt ?? null);
 
           let industryId: string | null | undefined;
           if (p.industry) {

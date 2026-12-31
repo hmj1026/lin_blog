@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { getApiErrorMessage, isApiSuccess, requestErrorMessage } from "@/lib/api-client";
 import { POST_PUBLIC_CODE, PUBLISH_PROBLEM_CODES, VERSION_CONFLICT_CODE } from "@/lib/errors";
-import { formatTaipeiTime, parseTaipeiDateTimeInput } from "@/lib/format";
+import { formatTaipeiDateTimeInput, formatTaipeiTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import { logger } from "@/lib/logger";
 import { slugError } from "@/lib/validations/slug.schema";
@@ -155,8 +155,9 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
     draft: live?.draft ?? null,
     publicRevision: live?.publicRevision ?? 0,
     paused: showRichHtmlWarning ? STRIPPED_WARNING : null,
-    onPublicChanged(published) {
+    onPublicChanged(published, publishedAt) {
       if (!published) return;
+      withPublishedAt(values, publishedAt);
       setPublicUrl({ slug: normalizeSlug(slug), type });
       setSavedSlug(slug);
       persistedCaseRef.current = { metrics: fields.metrics, brandName: brandName.trim() || null, brandPublic };
@@ -176,6 +177,17 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
 
   function update(change: Partial<typeof fields>) {
     setFields((current) => ({ ...current, ...change }));
+  }
+
+  /**
+   * 留空的發布時間在公開時由伺服器填入，回傳補上時間的已儲存內容；欄位也顯示這個時間，期間自己填的保留。
+   * 沒有補上的話，下次儲存會把時間清空。
+   */
+  function withPublishedAt(stored: Values, publishedAt: string | null | undefined): Values {
+    if (stored.publishedAt || !publishedAt) return stored;
+    const filled = formatTaipeiDateTimeInput(new Date(publishedAt));
+    setFields((current) => (current.publishedAt ? current : { ...current, publishedAt: filled }));
+    return { ...stored, publishedAt: filled };
   }
 
   function clearFieldError(field: PostField) {
@@ -367,7 +379,7 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
-      const json = await parseJson<{ updatedAt?: string; isPublic?: boolean } | null>(response);
+      const json = await parseJson<{ updatedAt?: string; publishedAt?: string | null; isPublic?: boolean } | null>(response);
       if (controller.signal.aborted) return false;
       if (!isApiSuccess(response, json)) {
         if (!json.success && json.code === POST_PUBLIC_CODE) {
@@ -377,7 +389,7 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
             showError("這篇內容在編輯期間已經公開，並留有先前未發布的變更，你的輸入尚未儲存。請先複製需要保留的內容，再重新載入");
             return false;
           }
-          switchToLive(JSON.parse(saved.snapshot), expectedUpdatedAtRef.current);
+          switchToLive(withPublishedAt(JSON.parse(saved.snapshot), response.headers.get("x-published-at")), expectedUpdatedAtRef.current);
           if (kind === "manual" && submitted.status === "DRAFT") {
             showError("這篇內容仍在公開中，剛才選的「草稿」沒有套用。你的輸入會存成未發布的變更；要下架請按「改回草稿」。");
           } else setMessage("這篇內容在編輯期間已經公開。你的輸入會存成未發布的變更，按「發布」後訪客才看得到。");
@@ -400,13 +412,14 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
       suggestion.current?.abort();
       setSavedSlug(payload.slug);
       if (json.data?.updatedAt) expectedUpdatedAtRef.current = json.data.updatedAt;
-      setSaved({ snapshot: JSON.stringify(submitted), status: submitted.status });
+      const stored = withPublishedAt(submitted, json.data?.publishedAt);
+      setSaved({ snapshot: JSON.stringify(stored), status: stored.status });
       persistedCaseRef.current = {
         metrics: payload.metrics ?? persistedCaseRef.current.metrics, brandName: payload.brandName, brandPublic: payload.brandPublic,
       };
       if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
       changedDuringSave.current = latestSnapshot.current !== JSON.stringify(submitted);
-      if (mode === "edit" && json.data?.isPublic) switchToLive(submitted, expectedUpdatedAtRef.current);
+      if (mode === "edit" && json.data?.isPublic) switchToLive(stored, expectedUpdatedAtRef.current);
       setAutoSave({ candidate: kind === "auto" ? snapshot : null, failures: 0 });
       setMessage(kind === "auto" ? `上次自動儲存：${formatTaipeiTime(new Date())}` : "儲存成功");
       if (kind === "manual") setValidationSummary(null);
