@@ -72,10 +72,10 @@ describe("高風險 mutation audit", () => {
   it("媒體刪除、設定更新與文章批次成功後寫入有界摘要", async () => {
     vi.mocked(mediaUseCases.softDeleteUpload).mockResolvedValue({ ok: true } as never);
     vi.mocked(siteSettingsUseCases.updateDefault).mockResolvedValue({} as never);
-    vi.mocked(postsUseCases.batchPostAction).mockResolvedValue({ count: 2, results: [] } as never);
+    vi.mocked(postsUseCases.batchPostAction).mockResolvedValue({ count: 2, results: [{ id: "post-1", ok: true }, { id: "post-2", ok: true }, { id: "post-3", ok: false }] } as never);
     await deleteUpload(new Request("http://local/api/uploads/file-1", { method: "DELETE", headers: { origin: "http://local" } }), { params: Promise.resolve({ id: "file-1" }) });
     await updateSettings(new Request("http://local/api/site-settings", { method: "PUT", body: JSON.stringify({ siteName: "新名稱", showContact: false }) }));
-    await batchPosts(new NextRequest("http://local/api/posts/batch", { method: "POST", body: JSON.stringify({ action: "publish", postIds: ["post-1", "post-2"] }) }));
+    await batchPosts(new NextRequest("http://local/api/posts/batch", { method: "POST", body: JSON.stringify({ action: "publish", postIds: ["post-1", "post-2", "post-3"] }) }));
     expect(recordAuditEventSafely).toHaveBeenNthCalledWith(1, { action: "media.deleted", resourceType: "upload", resourceId: "file-1", summary: {} });
     // 記錄實際變更的設定欄位名（僅欄位名，非值），而非固定的 "metadata"。
     expect(recordAuditEventSafely).toHaveBeenNthCalledWith(2, { action: "settings.updated", resourceType: "site-settings", resourceId: "default", summary: { changedFields: ["siteName", "showContact"] } });
@@ -100,7 +100,7 @@ describe("高風險 mutation audit", () => {
   });
 
   it("記錄覆蓋匯入、單篇刪除、分類標籤整併與 About 更新", async () => {
-    vi.mocked(postsUseCases.importPosts).mockResolvedValue({ created: 1, updated: 1, skipped: 0 } as never);
+    vi.mocked(postsUseCases.importPosts).mockResolvedValue({ created: 1, updated: 1, skipped: 0, publicationChanges: [] } as never);
     vi.mocked(postsUseCases.removePost).mockResolvedValue({} as never);
     vi.mocked(postsUseCases.removeCategory).mockResolvedValue({ id: "category-1" } as never);
     vi.mocked(postsUseCases.mergeCategory).mockResolvedValue({ id: "category-1", movedPosts: 2 } as never);

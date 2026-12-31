@@ -5,6 +5,7 @@ import { guardedRoute } from "@/lib/server/guarded-route";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
+import type { AuditAction } from "@/modules/audit";
 import { industriesUseCases } from "@/modules/posts";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ type Context = { params: Promise<{ id: string }> };
 const PERMISSION = ["settings:manage"];
 
 /** 公開快取失效後寫稽核。 */
-async function changed(action: string, id: string) {
+async function changed(action: AuditAction, id: string) {
   revalidatePublicContent(action);
   await recordAuditEventSafely({ action, resourceType: "industry", resourceId: id });
 }

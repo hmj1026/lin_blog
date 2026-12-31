@@ -2,6 +2,7 @@ import { jsonOk } from "@/lib/api-utils";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { guardedRoute, INQUIRY_PERMISSION } from "@/lib/server/guarded-route";
 import { readJsonObject } from "@/lib/server/read-json";
+import type { AuditAction } from "@/modules/audit";
 import { inquiryHandling } from "@/modules/inquiries";
 
 // 公開快取不受影響：聯絡資料不顯示在公開頁
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
 /** 稽核只記錄識別碼與狀態代碼。 */
-const audit = (action: string, id: string, summary: Record<string, unknown> = {}) =>
+const audit = (action: AuditAction, id: string, summary: Record<string, unknown> = {}) =>
   recordAuditEventSafely({ action, resourceType: "contact-inquiry", resourceId: id, summary });
 
 export async function GET(request: Request, context: Context) {

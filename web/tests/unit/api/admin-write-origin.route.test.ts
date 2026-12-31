@@ -100,7 +100,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", SITE);
   session.getSession.mockResolvedValue({ user: { id: "u1", roleId: "r1", permissions: PERMISSIONS } });
   for (const write of allWrites) write.mockResolvedValue({ id: "1" });
-  writes.posts.updatePostWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: NOW });
+  writes.posts.createPost.mockResolvedValue({ id: "1", changes: [] });
+  writes.posts.updatePostWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: NOW, changes: [] });
   writes.posts.restorePostVersion.mockResolvedValue({ ok: true });
   writes.admin.updateRoleWithAudit.mockResolvedValue({ role: { id: "1" }, summary: {} });
   writes.admin.updateUserWithAudit.mockResolvedValue({ user: { id: "1" }, summary: {} });

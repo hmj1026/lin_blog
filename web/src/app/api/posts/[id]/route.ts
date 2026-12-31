@@ -9,6 +9,7 @@ import { getSession } from "@/lib/auth";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
+import { recordPostChanges } from "@/lib/server/post-audit";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { VERSION_CONFLICT_CODE } from "@/lib/errors";
 
@@ -57,6 +58,7 @@ export async function PUT(request: Request, context: Context) {
       return jsonError("文章不存在", 404);
     }
     if (result.affectsPublic) revalidatePublicContent("post.updated");
+    await recordPostChanges(result.id, result.changes);
     return jsonOk({ id: result.id, updatedAt: result.updatedAt.toISOString() });
   });
 }

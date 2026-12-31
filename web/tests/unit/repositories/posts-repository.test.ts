@@ -588,7 +588,7 @@ describe("postRepositoryPrisma", () => {
           data: { status: "PUBLISHED", publishBlockedReason: null },
         })
       );
-      expect(result).toEqual({ count: 1, published: [{ id: "p1", slug: "s1", publishedAt }] });
+      expect(result).toEqual({ count: 1, published: [{ id: "p1", slug: "s1", publishedAt, type: "ARTICLE" }] });
     });
 
     it("排程發布只更新檢查過的版本", async () => {
