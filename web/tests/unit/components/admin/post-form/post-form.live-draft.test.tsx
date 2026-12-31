@@ -130,6 +130,16 @@ describe("公開中文章的編輯頁", () => {
     expect(bodyOf(calls("PUT")[1]!)).toMatchObject({ revision: 9, content: { title: "我的標題" } });
   });
 
+  it("載入最新變更前先確認並提醒複製輸入，取消後輸入仍在", async () => {
+    const user = setup({ draft: meta });
+    fetchMock.mockImplementation(async () => reject(412, "未發布的變更已被其他人修改"));
+    edit("標題", "我的標題");
+    await user.click(await screen.findByRole("button", { name: "載入最新變更" }, AUTOSAVE));
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/遺失.*先複製/);
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(screen.getByLabelText("標題")).toHaveValue("我的標題");
+  });
+
   it("連線失敗時的訊息也稱為變更，不與草稿狀態混淆", async () => {
     setup();
     fetchMock.mockImplementation(async () => new Response("", { status: 502 }));
@@ -314,6 +324,20 @@ describe("尚未公開的文章", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("排程到期公開後改選草稿並儲存，以錯誤說明草稿沒有套用與下架方式，輸入仍存成變更", async () => {
+    fetchMock.mockImplementationOnce(async () => reject(409, "這篇內容目前公開中", {}, "POST_PUBLIC")).mockImplementation(async () => reply());
+    const user = setupDirect({ status: "SCHEDULED", publishedAt: "2026-12-31T00:00" });
+    edit("標題", "下架前的修改");
+    await user.click(screen.getByRole("radio", { name: "草稿" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    const alert = await screen.findByText(/仍在公開中.*「草稿」沒有套用.*改回草稿/);
+    expect(alert.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: "改回草稿" })).toBeEnabled();
+    expect(await screen.findByText("變更已儲存", {}, AUTOSAVE)).toBeVisible();
+    expect(screen.getByLabelText("標題")).toHaveValue("下架前的修改");
+  });
+
   it("版本衝突時重新載入須先確認，並提醒先複製輸入", async () => {
     fetchMock.mockImplementation(async () => reject(409, "文章已被其他人更新", {}, "VERSION_CONFLICT"));
     const user = setupDirect({ status: "DRAFT" });
@@ -338,5 +362,33 @@ describe("尚未公開的文章", () => {
     expect(call![0]).toBe(URL);
     expect(bodyOf(call!)).toEqual({ revision: 4 });
     expect(screen.getByLabelText("標題")).toHaveValue("草稿的修改");
+  });
+
+  it("有殘留的變更時不能直接公開並說明原因，捨棄後才送出", async () => {
+    fetchMock.mockImplementation(async (_url, { method }) => (method === "DELETE" ? reply(null) : reply({ id: "p1", updatedAt, isPublic: true })));
+    const user = setupDirect({ status: "DRAFT" }, { leftoverDraft: meta });
+    await user.click(screen.getByRole("radio", { name: "已發佈" }));
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    expect(await screen.findByText(/公開前.*捨棄殘留的變更/)).toBeVisible();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "捨棄殘留的變更" }));
+    await user.click(screen.getByRole("button", { name: "確認捨棄" }));
+    await waitFor(() => expect(screen.queryByText(/公開期間留下/)).toBeNull());
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    expect(await screen.findByText(/目前公開中。編輯會自動存成未發布的變更/)).toBeVisible();
+  });
+
+  it("有殘留變更的文章在編輯期間由別處公開時，停止儲存並要求重新載入，不接續殘留的變更", async () => {
+    fetchMock.mockImplementation(async () => reject(409, "這篇內容目前公開中", {}, "POST_PUBLIC"));
+    const user = setupDirect({ status: "DRAFT" }, { leftoverDraft: meta });
+    edit("標題", "我的修改");
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    await user.click(await screen.findByRole("button", { name: "重新載入最新版本" }));
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(screen.queryByText(/編輯會自動存成未發布的變更/)).toBeNull();
+    expect(screen.getByLabelText("標題")).toHaveValue("我的修改");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

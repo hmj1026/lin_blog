@@ -231,11 +231,14 @@ describe("首頁草稿編輯", () => {
     expect(bodyOf(send, 2).content.sections[0].title).toBe("我的版本二");
   });
 
-  it("載入最新草稿會放棄自己的輸入並重新載入", async () => {
+  it("載入最新草稿須先確認，確認後放棄自己的輸入並重新載入", async () => {
     const send = server(fail(412, "草稿已被其他人修改"));
     const user = setup();
     type("我的版本");
     await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/遺失.*先複製/);
+    expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+    await user.click(screen.getByRole("button", { name: "重新載入" }));
     expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
     expect(send).toHaveBeenCalledTimes(1);
   });

@@ -303,7 +303,9 @@ export function PostListClient({
                 <td className="px-2 py-3"><StatusBadge tone={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "neutral"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</StatusBadge></td>
                 <td className="whitespace-nowrap px-2 py-3 text-xs text-base-300">
                   <div>發布 <span>{post.publishedAt ? formatTaipeiDateTime(new Date(post.publishedAt)) : "未發布"}</span></div>
-                  <div>更新 <span>{formatTaipeiDateTime(new Date(post.updatedAt))}</span></div>
+                  {filters.deleted && post.deletedAt
+                    ? <div>刪除 <span>{formatTaipeiDateTime(new Date(post.deletedAt))}</span></div>
+                    : <div>更新 <span>{formatTaipeiDateTime(new Date(post.updatedAt))}</span></div>}
                 </td>
                 <td className="px-2 py-3"><div className="flex items-center gap-2">{filters.deleted ? <Button variant="secondary" size="sm" onClick={() => patchPost(post, { restore: true }, `已復原「${post.title}」。`)}>復原</Button> : <><Button variant="outline" size="sm" onClick={() => window.open(`/api/preview?slug=${encodeURIComponent(post.slug)}`, "_blank", "noopener,noreferrer")}>預覽</Button><Link href={`${view.path}/${post.id}`} className={buttonStyles({ variant: "secondary", size: "sm" })}>編輯</Link><Button variant="danger" size="sm" onClick={() => setPendingSingleDelete(post)}>刪除</Button></>}</div></td>
               </tr>

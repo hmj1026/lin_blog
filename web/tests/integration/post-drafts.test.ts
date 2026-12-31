@@ -665,6 +665,25 @@ describe("還原版本", () => {
     await expect(restore(id, versionId)).rejects.toMatchObject({ status: 409 });
   });
 
+  it("沒有擴充欄位的舊版本只還原標題、摘要與內文，其他欄位沿用公開內容而非被取代的變更", async () => {
+    const [kept, other] = [await category("kept"), await category("other")];
+    const tagId = await tag("kept");
+    const current = { coverImage: "/cover.png", coverImageAlt: "封面", readingTime: "3 分鐘", seoTitle: "公開 SEO", seoDescription: "公開說明" };
+    const id = await publishPost({ ...current, categoryIds: [kept], tagIds: [tagId] });
+    const before = await stored(id);
+    const old = { title: "舊標題", excerpt: "舊摘要", content: "<p>舊內文</p>" };
+    const { id: versionId } = await db.postVersion.create({ data: { postId: id, ...old } });
+    const { revision } = await save(id, { seoTitle: "變更 SEO", coverImageAlt: "變更封面", categoryIds: [other], tagIds: [] });
+
+    expect(await restore(id, versionId, revision)).toEqual({ skippedCategories: [], skippedTags: [], warnings: [] });
+    expect(await stored(id)).toEqual(before);
+    const draft = (await postDraftUseCases.get(id))!;
+    expect(draft.content).toMatchObject({ ...old, ...current, slug: "post", categoryIds: [kept], tagIds: [tagId] });
+
+    await publish(id, draft.revision);
+    expect(await stored(id)).toMatchObject({ ...old, ...current, status: "PUBLISHED", categories: [{ id: kept }], tags: [{ id: tagId }] });
+  });
+
   it("公開指標無法讀取時維持原資料，不留下被取代變更的指標", async () => {
     const { id, versionId } = await publishedTwice();
     const raw = [{ name: 1 }];

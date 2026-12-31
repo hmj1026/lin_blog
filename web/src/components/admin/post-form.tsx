@@ -42,9 +42,10 @@ type Props = {
   leftoverDraft?: DraftMeta | null;
 };
 
-export function AdminPostForm({ mode, postId, initial, categories, tags, industries = [], publishBlockedReason, live: initialLive, leftoverDraft }: Props) {
+export function AdminPostForm({ mode, postId, initial, categories, tags, industries = [], publishBlockedReason, live: initialLive, leftoverDraft: initialLeftover }: Props) {
+  const [leftoverDraft, setLeftoverDraft] = useState(initialLeftover ?? null);
   const router = useRouter();
-  const session = usePostAuthoringSession({ mode, postId, initial, live: initialLive });
+  const session = usePostAuthoringSession({ mode, postId, initial, live: initialLive, hasLeftoverDraft: leftoverDraft !== null });
   const { live, authoring, settings, typeChange, publicUrl, dirty, saving, unsaved, validationSummary } = session;
   const { title, slug, excerpt, content, fieldError, allowRawHtml } = authoring;
   const { type, status, publishedAt } = settings;
@@ -124,7 +125,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         </>
       )}
 
-      {leftoverDraft && postId ? <LeftoverDraftNotice postId={postId} draft={leftoverDraft} noun={noun} /> : null}
+      {leftoverDraft && postId ? <LeftoverDraftNotice postId={postId} draft={leftoverDraft} noun={noun} onDiscarded={() => setLeftoverDraft(null)} /> : null}
 
       {publishBlockedReason
         ? <p className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning">排程未發布：{publishBlockedReason}</p>

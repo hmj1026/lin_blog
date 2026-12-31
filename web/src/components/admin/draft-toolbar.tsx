@@ -90,7 +90,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         <div className="space-y-2">
           <AdminFeedback tone="error" message={`${draft.conflict}。你的輸入還在畫面上，尚未覆蓋任何人的內容。`} />
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.reloadDiscardingChanges}>
+            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.requestReload}>
               載入最新{noun}
             </Button>
             <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.replaceWithMine()}>

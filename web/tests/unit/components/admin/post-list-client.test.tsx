@@ -69,6 +69,16 @@ describe("PostListClient", () => {
     expect(screen.getByRole("link", { name: "2" }).getAttribute("href")).toContain("pending=true");
   });
 
+  it("垃圾桶顯示刪除時間（台北時間），一般列表顯示更新時間", () => {
+    const post = { ...mockPosts[0]!, deletedAt: "2023-03-01T18:00:00Z" };
+    const { rerender } = render(<PostListClient posts={[post]} filters={{ deleted: true, sort: "updated-desc", page: 1, pageSize: 20 }} />);
+    const row = () => screen.getByRole("row", { name: /Post One/ });
+    expect(row()).toHaveTextContent(/刪除 2023-03-02 02:00/);
+    expect(row()).not.toHaveTextContent("更新 ");
+    rerender(<PostListClient posts={[mockPosts[0]!]} />);
+    expect(row()).toHaveTextContent(/更新 2023-01-01 18:00/);
+  });
+
   it("分類篩選提供未分類，分頁與網址保留條件", () => {
     render(<PostListClient
       posts={mockPosts}

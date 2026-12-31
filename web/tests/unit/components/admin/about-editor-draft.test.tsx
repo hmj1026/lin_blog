@@ -56,6 +56,16 @@ describe("關於我草稿編輯", () => {
     expect(contentOf(send)).toMatchObject({ aboutAllowRawHtml: true });
   });
 
+  it("他人已修改時，載入最新草稿須先確認，取消後輸入仍在", async () => {
+    const { send, user } = setup();
+    send.mockImplementation(async () => Response.json({ success: false, message: "草稿已被其他人修改" }, { status: 412 }));
+    await user.type(screen.getByLabelText("標題"), "二");
+    await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(screen.getByLabelText("標題")).toHaveValue("公開標題二");
+  });
+
   it("只有草稿權限時沒有發布按鈕，並說明需由管理者發布", () => {
     setup({ canPublish: false });
     expect(screen.queryByRole("button", { name: "發布" })).toBeNull();

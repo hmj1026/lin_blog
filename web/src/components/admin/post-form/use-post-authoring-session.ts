@@ -26,6 +26,8 @@ type SessionOptions = {
   postId?: string;
   initial: PostFormData;
   live?: LivePost;
+  /** 未公開的文章仍有公開期間留下的變更。 */
+  hasLeftoverDraft?: boolean;
 };
 
 /** 只收錄可編輯的欄位。內文與模式由編輯器一起管理，版本時間則跟著儲存結果更新。 */
@@ -116,7 +118,7 @@ function toggle(ids: string[], id: string) {
  * 公開中的文章（`live`）改存成未發布的變更，由 `useDraft` 負責儲存、衝突與發布；其他文章直接儲存，
  * 儲存後或編輯期間公開時接著改用未發布的變更，畫面上的輸入保留。
  */
-export function usePostAuthoringSession({ mode, postId, initial, live: initialLive }: SessionOptions) {
+export function usePostAuthoringSession({ mode, postId, initial, live: initialLive, hasLeftoverDraft = false }: SessionOptions) {
   /** 編輯期間公開的文章會中途改用未發布的變更。 */
   const [live, setLive] = useState(initialLive);
   const [fields, setFields] = useState(() => initialFields(initial));
@@ -317,6 +319,11 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
     }
     setMessage(null);
     setErrorMessage(null);
+    // 公開後殘留的變更會成為這篇的未發布變更，與畫面上的內容不同
+    if (kind === "manual" && status !== "DRAFT" && hasLeftoverDraft) {
+      showError("公開前請先按「捨棄殘留的變更」，否則公開後的未發布變更會與這裡的內容不一致。目前尚未儲存。");
+      return false;
+    }
     if (kind === "manual" && status !== "DRAFT") {
       if (validatePublication(candidate)) return false;
     } else {
@@ -362,8 +369,16 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
       if (controller.signal.aborted) return false;
       if (!isApiSuccess(response, json)) {
         if (!json.success && json.code === POST_PUBLIC_CODE) {
+          if (hasLeftoverDraft) {
+            // 不能就地接續：變更端點上的是殘留內容，須重新載入才會與畫面一致
+            setConflict(true);
+            showError("這篇內容在編輯期間已經公開，並留有先前未發布的變更，你的輸入尚未儲存。請先複製需要保留的內容，再重新載入");
+            return false;
+          }
           switchToLive(JSON.parse(saved.snapshot), expectedUpdatedAtRef.current);
-          setMessage("這篇內容在編輯期間已經公開。你的輸入會存成未發布的變更，按「發布」後訪客才看得到。");
+          if (kind === "manual" && submitted.status === "DRAFT") {
+            showError("這篇內容仍在公開中，剛才選的「草稿」沒有套用。你的輸入會存成未發布的變更；要下架請按「改回草稿」。");
+          } else setMessage("這篇內容在編輯期間已經公開。你的輸入會存成未發布的變更，按「發布」後訪客才看得到。");
           return false;
         }
         // 圖片已刪除也回傳 409，只有樂觀鎖衝突才停止後續編輯的自動儲存。
