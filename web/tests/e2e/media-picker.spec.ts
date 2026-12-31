@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import sharp from "sharp";
 import { pressWhenHydrated } from "./helpers/hydration";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
@@ -97,6 +98,33 @@ test("選用後圖片被刪除時拒絕儲存、保留輸入並提示重新選�
   await page.getByRole("button", { name: "移除封面" }).click();
   await page.getByRole("button", { name: "儲存", exact: true }).click();
   await page.waitForURL(/\/admin\/posts(\?.*)?$/);
+});
+
+test("鍵盤上傳新圖片並套用裁切後，焦點回到開啟按鈕", async ({ page }) => {
+  const buffer = await sharp({ create: { width: 1200, height: 1200, channels: 3, background: "blue" } }).png().toBuffer();
+  await gotoSettled(page, "/admin/posts/new");
+  const trigger = page.getByRole("button", { name: "從媒體庫選擇封面" });
+  let uploadedId: string | undefined;
+
+  try {
+    await pressWhenHydrated(trigger, "Enter");
+    const picker = page.getByRole("dialog", { name: "選擇封面" });
+    await picker.getByLabel("上傳新圖片").setInputFiles({ name: `focus-${Date.now()}.png`, mimeType: "image/png", buffer });
+    const uploaded = page.waitForResponse((response) => response.url().endsWith("/api/uploads") && response.request().method() === "POST");
+    await pressWhenHydrated(page.getByRole("dialog", { name: "裁切圖片" }).getByRole("button", { name: "套用並上傳" }), "Enter");
+    const response = await uploaded;
+    expect(response.ok()).toBe(true);
+    uploadedId = (await response.json() as { data: { id: string } }).data.id;
+
+    await expect(picker).toBeHidden();
+    await expect(page.getByAltText("封面預覽")).toBeVisible();
+    await expect(trigger).toBeFocused();
+  } finally {
+    // 文章未儲存，上傳的圖片沒有引用，可直接刪除
+    if (uploadedId) {
+      expect((await page.request.delete(`/api/uploads/${uploadedId}`, { headers: { origin: ORIGIN } })).ok()).toBe(true);
+    }
+  }
 });
 
 test("手機版的選擇器不超出畫面，取消後回到原按鈕", async ({ page }) => {

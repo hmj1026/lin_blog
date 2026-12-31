@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildAnalyticsDateRange,
+  listTaipeiDays,
   maskIpAddress,
 } from "@/modules/analytics/domain/reporting";
 
@@ -21,6 +22,18 @@ describe("analytics reporting domain", () => {
   it("clamps the reporting period to 1–90 days", () => {
     expect(buildAnalyticsDateRange({ days: 999, now: new Date("2026-07-18T00:00:00Z") }).days).toBe(90);
     expect(buildAnalyticsDateRange({ days: 0, now: new Date("2026-07-18T00:00:00Z") }).days).toBe(1);
+  });
+
+  it("依台北日界線列出期間內的每一天，頭尾都包含", () => {
+    // 台北時間 7/18 00:30 至 7/20 00:00
+    expect(listTaipeiDays(new Date("2026-07-17T16:30:00.000Z"), new Date("2026-07-19T16:00:00.000Z"), 90))
+      .toEqual({ days: ["2026-07-18", "2026-07-19", "2026-07-20"], truncated: false });
+  });
+
+  it("超過上限時只留最後幾天；起點晚於終點時沒有日期", () => {
+    const until = new Date("2026-07-18T00:00:00.000Z");
+    expect(listTaipeiDays(new Date("0001-01-01T00:00:00.000Z"), until, 2)).toEqual({ days: ["2026-07-17", "2026-07-18"], truncated: true });
+    expect(listTaipeiDays(new Date("2026-07-20T00:00:00.000Z"), until, 2)).toEqual({ days: [], truncated: false });
   });
 
   it("masks IPv4 and IPv6 identifiers by default", () => {

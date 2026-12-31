@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import sharp from "sharp";
 import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
 import { loginAsAdmin } from "./helpers/auth";
+import { readBoxes } from "./helpers/layout";
 import { discardHomepageDraft } from "./helpers/page-drafts";
 
 test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async ({ page }) => {
@@ -55,6 +57,31 @@ test("手機寬度下，必填欄位空白時不發布，由預覽切回編輯�
   } finally {
     await discardHomepageDraft(page);
   }
+});
+
+test("首頁欄位的樣式不套進裁切視窗，縮放標籤、滑桿與倍率排在同一列", async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.goto("/admin/appearance");
+  const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
+  await waitForHydrated(edit);
+  await edit.click();
+  const buffer = await sharp({ create: { width: 1200, height: 1200, channels: 3, background: "blue" } }).png().toBuffer();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("region", { name: "主視覺", exact: true }).getByRole("button", { name: "上傳封面" }).click();
+  await (await chooser).setFiles({ name: "hero.png", mimeType: "image/png", buffer });
+
+  // 不套用裁切，草稿內容不變
+  const dialog = page.getByRole("dialog", { name: "裁切圖片" });
+  const slider = dialog.locator('input[type="range"][aria-label="縮放"]');
+  const boxes = await readBoxes({
+    // has 的定位器從 label 往內找，不可帶對話框前綴
+    label: dialog.locator("label").filter({ has: page.locator('input[type="range"][aria-label="縮放"]') }),
+    slider,
+    scale: dialog.getByText("1.00x", { exact: true }),
+  });
+  // 「縮放」文字在滑桿左側；換行時滑桿會貼齊標籤左緣
+  expect(boxes.slider.x).toBeGreaterThan(boxes.label.x + 10);
+  expect(Math.abs((boxes.slider.y + boxes.slider.height / 2) - (boxes.scale.y + boxes.scale.height / 2))).toBeLessThan(4);
 });
 
 test("展開下方區塊時，上方區塊收合後按鈕仍在畫面內", async ({ page }) => {
