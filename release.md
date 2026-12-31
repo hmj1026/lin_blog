@@ -101,6 +101,7 @@ gh pr checks <PR> --watch
 | PR → `develop` | `ci.yml`、`e2e.yml` | 品質檢查、整合測試、build、Playwright E2E |
 | PR → `main` | `ci.yml`、`e2e.yml` | 品質檢查、整合測試、build、Playwright E2E |
 | 符合 paths 的 push → `main` | `docker-build.yml` | reusable CI、Docker image 建置與 GHCR 推送 |
+| 推送到 `develop` 且變更 `web/**` 或該流程檔，或手動觸發 | `staging-image.yml` | 掃描後只推送 `staging-<完整提交 SHA>`，不部署、不建立正式版本 |
 | push `vX.Y.Z` tag | `docker-build.yml` | release tag 的 reusable CI、版本化 Docker image 建置與 GHCR 推送 |
 
 PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-build.yml` 建置本機映像並驗證啟動與健康狀態，不推送映像。
