@@ -3,7 +3,7 @@ import type { RevisionField } from "./revision";
 
 /** 變更紀錄畫面使用的欄位名稱，與各編輯表單一致。 */
 export const REVISION_FIELD_LABELS: Record<RevisionField, string> = {
-  sections: "首頁區塊", navItems: "導覽項目",
+  sections: "首頁區塊", navItems: "導覽項目", layout: "版型", arrangements: "版型編排", sectionExtras: "區塊補充內容", placements: "版面圖片",
   showBlogLink: "文章總覽：顯示在導覽", showCases: "實戰案例：公開案例頁",
   showSearchEntry: "搜尋入口：顯示在頁首", showFooterSocial: "社群連結：顯示在頁尾", showFooterNewsletter: "電子報訂閱：顯示在頁尾",
   siteName: "站點名稱", authorName: "作者名稱", authorTitle: "作者頭銜",

@@ -38,3 +38,9 @@ export function requiredText(min = 1, message = `String must contain at least ${
 const integerMessage = "Expected integer, received float";
 export const integer = z.number({ error: issue => issue.input === Infinity || issue.input === -Infinity ? integerMessage : error(issue) })
   .refine(Number.isInteger, integerMessage);
+
+export const hasUniqueValues = (values: readonly unknown[]) => new Set(values).size === values.length;
+
+/** 一般物件；不含 null 與陣列。讀取未經驗證的儲存內容時用。 */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);

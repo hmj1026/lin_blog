@@ -5,14 +5,17 @@ import { PAGE_DRAFT_PERMISSIONS, isDraftPage, pageDraftUseCases, type DraftPage 
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
 import { DuplicateRoleKey, securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
-import { fillAddedFields, HOME_SECTION_LABELS, NAV_ITEM_PATHS, publicPageSwitches, type Homepage } from "@/modules/site-appearance/client";
+import {
+  fillAddedFields, HOME_SECTION_LABELS, LAYOUT_DRAFT_KEYS, NAV_ITEM_PATHS, publicPageSwitches, type Homepage,
+} from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
 import type { RevisionResource, Snapshot } from "../domain/revision";
 import { REVISION_FIELD_LABELS } from "../domain/revision-labels";
+import { describeLayoutField } from "./describe-layout";
 
-type PageSource = Pick<ResourceAdapter, "upgrade" | "names"> & {
+type PageSource = Pick<ResourceAdapter, "upgrade" | "names" | "describe" | "inheritsPublic"> & {
   publicContent: () => Promise<object>;
   /** 補齊較早儲存的草稿沒有的內容，未填完的值維持原樣。 */
   fill?: (content: object) => object;
@@ -32,14 +35,19 @@ const pages: Record<DraftPage, PageSource> = {
   homepage: {
     publicContent: async () => ({
       ...publicPageSwitches(await siteSettingsUseCases.getDefault()), ...await siteAppearanceUseCases.getHomepage(),
+      ...await siteAppearanceUseCases.getLayoutContent(),
     }),
+    describe: describeLayoutField,
+    inheritsPublic: LAYOUT_DRAFT_KEYS,
     fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     async names(ids, canReadUnpublishedPosts) {
-      const [categories, posts] = await Promise.all([
-        postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts),
+      const [categories, posts, { services }] = await Promise.all([
+        postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts), sitePagesUseCases.getServices(),
       ]);
-      return new Map([...categories.map(({ id, name }): [string, string] => [id, name]), ...posts]);
+      return new Map([
+        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts,
+      ]);
     },
   },
   about: { publicContent: () => siteSettingsUseCases.getOrCreateDefault() },
@@ -132,11 +140,13 @@ export const revisionResources: Omit<RevisionDependencies, "repository"> = {
     navItems: new Map(Object.entries(NAV_ITEM_PATHS)),
   },
   getResource(resource) {
-    const { current, update, upgrade, names } = isDraftPage(resource) ? draftAdapter(resource) : directAdapters[resource];
+    const { current, update, upgrade, names, describe, inheritsPublic } = isDraftPage(resource) ? draftAdapter(resource) : directAdapters[resource];
     return {
       current: (id) => withConflict(() => current(id)),
       update: (id, payload, context, options) => withConflict(() => update(id, payload, context, options), payload),
       upgrade,
+      describe,
+      inheritsPublic,
       names: names && ((ids, canRead) => withConflict(() => names(ids, canRead))),
     };
   },

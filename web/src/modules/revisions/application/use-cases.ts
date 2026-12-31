@@ -59,7 +59,8 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
         // 區塊與導覽有相同的識別鍵（about），名稱須分開查。
         return describeKeyedItems(label, snapshot[field] as KeyedItem[], current[field] as KeyedItem[], deps.itemLabels[field], names);
       }
-      const listed = resource === "services" && describeServicesField(field, snapshot, current);
+      const listed = adapter.describe?.(field, snapshot, current, names)
+        ?? (resource === "services" && describeServicesField(field, snapshot, current));
       if (listed) return listed;
       return [{ label, revision: formatRevisionValue(field, snapshot[field], names), current: formatRevisionValue(field, current[field], names) }];
     });
@@ -84,6 +85,9 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
     const payload = { ...restored };
     for (const field of deps.newsletterFields) {
       if (!changed.has(field)) delete payload[field];
+    }
+    for (const field of adapter.inheritsPublic ?? []) {
+      if (!(field in snapshot)) delete payload[field];
     }
     await adapter.update(id, payload, { ...context, kind: "RESTORE" }, options);
     return { fields, audit: describeForAudit(resource, current, restored) };

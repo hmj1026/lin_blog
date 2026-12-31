@@ -2,6 +2,9 @@ import { z } from "zod";
 import { badRequest } from "@/lib/errors";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
+import { copy, draftLinkSchema, isSafeHref, linkSchema } from "./copy-fields";
+import { placementLabel, SECTION_EXTRA_LABELS } from "./declarations";
+import { draftLayoutFields, publishLayoutFields } from "./layout-content";
 import { insertMissing } from "./stored-items";
 
 /** 共用首頁設定的區塊；預設順序即顯示順序。 */
@@ -59,16 +62,6 @@ export function resolvePageSwitches(settings: object | null | undefined, draft?:
   return { ...publicPageSwitches(settings), ...pickPageSwitches(draft) };
 }
 
-/** 網址留空時由區塊決定去處（最新文章到文章總覽、生活靈感到生活總覽），其他區塊則不顯示該連結。 */
-function isSafeHref(href: string) {
-  if (!href) return true;
-  if (/[\\\s]/.test(href)) return false;
-  if (href.startsWith("/")) return !href.startsWith("//");
-  return /^(https:\/\/|mailto:)/i.test(href) && URL.canParse(href);
-}
-
-const copy = (max: number) => text.trim().max(max, `最多 ${max} 個字`);
-
 /** 精選文章在首頁改用的封面；不影響文章本身與其他頁面。 */
 const coverOverrideSchema = z.object({
   postId: cuid,
@@ -84,10 +77,7 @@ export const homeSectionSchema = z.object({
   description: copy(400),
   image: text.trim().refine((value) => !value || isSiteImage(value), "請使用站內或指定 CDN 的圖片"),
   imageAlt: copy(120),
-  links: z.array(z.object({
-    label: copy(40).refine(Boolean, "請填寫連結文字"),
-    href: text.trim().refine(isSafeHref, "連結須為站內路徑、https 網址或 mailto"),
-  })).max(2, "最多兩個連結"),
+  links: z.array(linkSchema).max(2, "最多兩個連結"),
   count: integer.min(1, "篇數至少為 1").max(12, "篇數最多為 12"),
   categoryIds: z.array(cuid).max(30, "最多 30 個分類"),
   postIds: z.array(cuid).max(3, "編輯精選最多三篇"),
@@ -128,17 +118,19 @@ const pageSwitchFields = {
   showBlogLink: flag.optional(), showAbout: flag.optional(), showCases: flag.optional(),
   showSearchEntry: flag.optional(), showFooterSocial: flag.optional(), showFooterNewsletter: flag.optional(),
 };
+/** 立即生效的首頁寫入端點使用；不含只能隨草稿發布的版型欄位。 */
 export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema, ...pageSwitchFields }).strict();
+const publishableHomepageSchema = homepageSchema.extend(publishLayoutFields);
 
 export type HomeSection = z.infer<typeof homeSectionSchema>;
 export type NavItemSetting = z.infer<typeof navItemSchema>;
-export type Homepage = z.infer<typeof homepageSchema>;
+export type Homepage = z.infer<typeof publishableHomepageSchema>;
 
 /** 草稿只檢查結構與長度，允許尚未填完；完整驗證在發布時執行。 */
 export const homepageDraftSchema = z.object({
   sections: z.preprocess(dropOrphanCovers, z.array(homeSectionSchema.extend({
     image: copy(2000),
-    links: z.array(z.object({ label: copy(40), href: copy(2000) })).max(2, "最多兩個連結"),
+    links: z.array(draftLinkSchema).max(2, "最多兩個連結"),
     count: integer.min(0).max(999),
     categoryIds: z.array(copy(60)).max(30, "最多 30 個分類"),
     postIds: z.array(copy(60)).max(3, "編輯精選最多三篇"),
@@ -148,11 +140,20 @@ export const homepageDraftSchema = z.object({
   })).refine(eachOnce(HOME_SECTION_KEYS), "每個首頁區塊必須剛好出現一次")),
   navItems: navItemsSchema,
   ...pageSwitchFields,
+  ...draftLayoutFields,
 }).strict();
 
 /** 把 zod 的欄位路徑換成畫面上看得到的名稱；不帶入使用者輸入的內容。 */
 function describeIssue(content: Homepage, path: PropertyKey[], message: string) {
   const [list, index, field, linkIndex, linkField] = path;
+  if (list === "placements" && typeof index === "string") {
+    const where = field === "alt" ? "替代文字" : field === "image" ? "圖片" : "";
+    return `版面圖片「${placementLabel(index)}」${where}：${message}`;
+  }
+  if (list === "sectionExtras" && typeof index === "string" && Object.hasOwn(SECTION_EXTRA_LABELS, index)) {
+    const where = field === "links" && typeof linkIndex === "number" ? `連結 ${linkIndex + 1}${linkField === "label" ? "文字" : "網址"}` : "";
+    return `區塊「${SECTION_EXTRA_LABELS[index as keyof typeof SECTION_EXTRA_LABELS]}」${where}：${message}`;
+  }
   if (list !== "sections" || typeof index !== "number") return message;
   const name = HOME_SECTION_LABELS[content.sections[index].key];
   const fields: Record<string, string> = {
@@ -181,7 +182,7 @@ export function requiresTitle(section: HomeSection) {
 /** 發布前的完整驗證；失敗時逐項指出需要補上的欄位。 */
 export function parsePublishableHomepage(draft: Homepage): Homepage {
   const content = fillAddedFields(draft);
-  const parsed = homepageSchema.safeParse(content);
+  const parsed = publishableHomepageSchema.safeParse(content);
   const problems = parsed.success ? [] : parsed.error.issues.map((issue) => describeIssue(content, issue.path, issue.message));
   for (const section of content.sections) {
     if (requiresTitle(section) && !section.title.trim()) problems.push(`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`);
@@ -196,8 +197,12 @@ export function parsePublishableHomepage(draft: Homepage): Homepage {
 /** 草稿預覽用：略過尚未填完或不安全的值，呈現發布後會看到的畫面。 */
 export function toRenderableHomepage(content: Homepage): Homepage {
   const { sections, navItems, ...switches } = fillAddedFields(content);
+  const { placements } = switches;
   return {
     ...switches,
+    ...(placements && {
+      placements: Object.fromEntries(Object.entries(placements).filter(([, { image }]) => image && isSiteImage(image))),
+    }),
     sections: sections.map((section) => ({
       ...section,
       image: isSiteImage(section.image) ? section.image : "",

@@ -11,6 +11,7 @@ vi.mock("@/lib/api-utils", async (original) => ({ ...await original<typeof impor
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
 vi.mock("@/lib/server/draft-preview", () => ({ startPreview: vi.fn() }));
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: vi.fn(async () => ({ actorId: "u1" })) }));
 vi.mock("@/modules/site-appearance", () => ({
   siteAppearanceUseCases: { changeLayout: vi.fn(async () => ({ from: "CLASSIC", to: "EDITORIAL" })) },
 }));
@@ -39,6 +40,7 @@ describe("站點外觀 API", () => {
   it("切換版型後更新公開頁並留下稽核", async () => {
     const response = await change({ layout: "EDITORIAL" });
     expect(response.status).toBe(200);
+    expect(siteAppearanceUseCases.changeLayout).toHaveBeenCalledWith({ layout: "EDITORIAL" }, { actorId: "u1" });
     expect(revalidatePublicContent).toHaveBeenCalledWith("appearance.layout_changed");
     expect(recordAuditEventSafely).toHaveBeenCalledWith({
       action: "appearance.layout_changed", resourceType: "site-appearance", resourceId: "default",

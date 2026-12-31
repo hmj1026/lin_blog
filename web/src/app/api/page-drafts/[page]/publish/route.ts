@@ -30,9 +30,15 @@ export async function POST(request: Request, context: Context) {
   return guardedRoute(request, PAGE_PUBLISH_PERMISSION, "admin.page_drafts.publish_failed", async () => {
     const payload = await readJsonObject(request);
     const { actorId } = await revisionContext();
-    const { changedFields, publicRevision } = await pageDraftUseCases.publish(page, payload, actorId);
+    const { changedFields, publicRevision, layoutChange } = await pageDraftUseCases.publish(page, payload, actorId);
     revalidatePublicContent(PAGES[page].action);
     await recordAuditEventSafely({ ...PAGES[page], summary: { changedFields } });
+    if (layoutChange) {
+      await recordAuditEventSafely({
+        ...PAGES[page], action: "appearance.layout_changed",
+        summary: { fromLayout: layoutChange.from, toLayout: layoutChange.to },
+      });
+    }
     return jsonOk({ publicRevision });
   }, publicContentChangedErrors);
 }

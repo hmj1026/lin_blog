@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isSiteImage } from "@/lib/frontend/site-identity";
-import { flag, text } from "@/lib/validations/fields";
+import { flag, hasUniqueValues, text } from "@/lib/validations/fields";
 
 /** 字數與數量上限。服務發布後不能刪除，上限須留給長期累積的下架服務。 */
 export const SERVICES_LIMITS = {
@@ -15,7 +15,7 @@ const copy = (max: number, name = "") => text.trim().max(max, `${name}最多 ${m
 const listOf = <T extends z.ZodType>(item: T, max: number, name: string) => z.array(item).max(max, `${name}最多 ${max} 項`).default([]);
 
 /** 出現在錨點與詢問連結，只允許不需編碼的字元。 */
-const serviceId = text.regex(/^[a-z0-9-]{1,40}$/, "服務的識別碼不正確");
+export const serviceId = text.regex(/^[a-z0-9-]{1,40}$/, "服務的識別碼不正確");
 
 const serviceSchema = z.object({
   /** 由伺服器產生，發布後固定；照片、困擾與詢問都以它對應，不可用名稱或順序代替。 */
@@ -38,7 +38,7 @@ export const servicesPageSchema = z.object({
     serviceId: z.union([z.literal(""), serviceId], "困擾對應的服務不正確"),
   }), SERVICES_LIMITS.concerns, "困擾"),
   services: listOf(serviceSchema, SERVICES_LIMITS.services, "服務")
-    .refine((services) => new Set(services.map(({ id }) => id)).size === services.length, "服務的識別碼重複"),
+    .refine((services) => hasUniqueValues(services.map(({ id }) => id)), "服務的識別碼重複"),
   /** 頁面上的一則案例；空字串代表未指定。 */
   caseId: copy(60).default(""),
   steps: listOf(z.object({

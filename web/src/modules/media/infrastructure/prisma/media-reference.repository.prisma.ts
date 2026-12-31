@@ -1,8 +1,9 @@
 import type { DraftPage } from "@/modules/page-drafts/client";
-import { HOME_SECTION_LABELS } from "@/modules/site-appearance/client";
+import { HOME_SECTION_LABELS, placementLabel } from "@/modules/site-appearance/client";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { lockMediaReferencesExclusive } from "@/lib/media-reference-lock";
+import { isRecord } from "@/lib/validations/fields";
 import type { MediaReference, MediaReferenceRepository } from "../../application/ports";
 
 const SETTING_IMAGES = [
@@ -14,27 +15,34 @@ const PAGE_NAMES: Record<DraftPage, string> = { homepage: "首頁", about: "關�
 /** Prisma 交易在可序列化隔離下遇到寫入衝突時回傳的錯誤碼。 */
 const SERIALIZATION_FAILURE = "P2034";
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** 首頁區塊圖片與精選的專用封面；儲存內容未經驗證，逐層確認型別。 */
 function homepageReferences(sections: unknown, src: string): MediaReference[] {
   if (!Array.isArray(sections)) return [];
   const reference = (label: string): MediaReference =>
     ({ resourceType: "site-appearance", resourceId: "default", field: "homeSections", certainty: "exact", label });
 
-  return sections.filter(isObject).flatMap(({ key, image, coverOverrides }) => {
+  return sections.filter(isRecord).flatMap(({ key, image, coverOverrides }) => {
     const found: MediaReference[] = [];
     if (image === src) {
       const name = typeof key === "string" && Object.hasOwn(HOME_SECTION_LABELS, key)
         ? HOME_SECTION_LABELS[key as keyof typeof HOME_SECTION_LABELS] : "未知區塊";
       found.push(reference(`首頁區塊圖片：${name}`));
     }
-    if (Array.isArray(coverOverrides) && coverOverrides.some((cover) => isObject(cover) && cover.image === src)) {
+    if (Array.isArray(coverOverrides) && coverOverrides.some((cover) => isRecord(cover) && cover.image === src)) {
       found.push(reference("首頁精選專用封面"));
     }
     return found;
   });
+}
+
+/** 版面圖片；儲存內容未經驗證，逐層確認型別。 */
+function placementReferences(placements: unknown, src: string): MediaReference[] {
+  if (!isRecord(placements)) return [];
+  return Object.entries(placements).filter(([, value]) => isRecord(value) && value.image === src)
+    .map(([key]): MediaReference => ({
+      resourceType: "site-appearance", resourceId: "default", field: "placements", certainty: "exact",
+      label: `版面圖片：${placementLabel(key)}`,
+    }));
 }
 
 /**
@@ -61,7 +69,7 @@ async function collectReferences(
       where: { OR: [{ heroImage: src }, { authorAvatar: src }, { brandLogo: src }, { aboutPortrait: src }, { aboutContent: { contains: uploadId } }] },
       select: { key: true, heroImage: true, authorAvatar: true, brandLogo: true, aboutPortrait: true, aboutContent: true },
     }),
-    client.siteAppearance.findUnique({ where: { key: "default" }, select: { homeSections: true } }),
+    client.siteAppearance.findUnique({ where: { key: "default" }, select: { homeSections: true, placements: true } }),
     client.sitePage.findMany({
       where: { OR: [{ ogImage: src }, { content: { contains: uploadId } }] },
       select: { key: true, content: true, ogImage: true },
@@ -135,7 +143,7 @@ async function collectReferences(
       label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
     });
   }
-  references.push(...homepageReferences(appearance?.homeSections, src));
+  references.push(...homepageReferences(appearance?.homeSections, src), ...placementReferences(appearance?.placements, src));
   // 草稿發布後就會公開，引用的媒體同樣要保護；每頁最多一筆，直接檢查整份內容
   for (const draft of drafts) {
     const content = JSON.stringify(draft.content);
