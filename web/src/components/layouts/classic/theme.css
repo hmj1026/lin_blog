@@ -33,31 +33,33 @@
 }
 
 /* Dark Mode - 柔和暖色調設計（與 Light mode 同概念） */
-.dark {
-  color-scheme: dark;
-  /* 文字顏色 - 暖白色調，柔和不刺眼 */
-  --color-primary: #e7e5e4;           /* 主要文字 (stone-200) */
-  --color-text-muted: #a8a29e;        /* 次要文字 (stone-400) */
+:where(html, .dark) {
+  @variant dark-scope {
+    color-scheme: dark;
+    /* 文字顏色 - 暖白色調，柔和不刺眼 */
+    --color-primary: #e7e5e4;           /* 主要文字 (stone-200) */
+    --color-text-muted: #a8a29e;        /* 次要文字 (stone-400) */
 
-  /* 品牌色 */
-  --color-brand-bg: #57534e;          /* 品牌背景 (stone-600) */
-  --color-accent: #fbbf24;            /* 金色 (amber-400) */
-  --color-accent-hover: #fcd34d;
-  --color-purple: #a78bfa;            /* 亮紫色 (violet-400) */
-  --color-purple-rgb: 167 139 250;
+    /* 品牌色 */
+    --color-brand-bg: #57534e;          /* 品牌背景 (stone-600) */
+    --color-accent: #fbbf24;            /* 金色 (amber-400) */
+    --color-accent-hover: #fcd34d;
+    --color-purple: #a78bfa;            /* 亮紫色 (violet-400) */
+    --color-purple-rgb: 167 139 250;
 
-  /* 中性色 - 四層背景（柔和區隔） */
-  --color-neutral-50: #353130;        /* navbar */
-  --color-neutral-75: #1a1816;        /* 最深：頁面背景 */
-  --color-neutral-100: #242120;       /* hero section */
-  --color-neutral-200: #3d3836;       /* 邊框、分隔 */
-  --color-neutral-150: #2d2928;       /* 篩選卡片（比 hero 稍亮） */
-  --color-neutral-500: #a8a29e;       /* 次要文字 (stone-400) */
-  --color-neutral-600: #d6d3d1;       /* 較強調的次要文字 (stone-300) */
+    /* 中性色 - 四層背景（柔和區隔） */
+    --color-neutral-50: #353130;        /* navbar */
+    --color-neutral-75: #1a1816;        /* 最深：頁面背景 */
+    --color-neutral-100: #242120;       /* hero section */
+    --color-neutral-200: #3d3836;       /* 邊框、分隔 */
+    --color-neutral-150: #2d2928;       /* 篩選卡片（比 hero 稍亮） */
+    --color-neutral-500: #a8a29e;       /* 次要文字 (stone-400) */
+    --color-neutral-600: #d6d3d1;       /* 較強調的次要文字 (stone-300) */
 
-  /* 功能色 */
-  --color-line: rgba(168, 162, 158, 0.2);
-  --color-control: #8c857f;
-  --color-bg: #1a1816;
-  --color-card: #272322;
+    /* 功能色 */
+    --color-line: rgba(168, 162, 158, 0.2);
+    --color-control: #8c857f;
+    --color-bg: #1a1816;
+    --color-card: #272322;
+  }
 }

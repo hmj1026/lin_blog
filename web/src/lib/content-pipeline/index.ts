@@ -1,5 +1,5 @@
 import { sanitizePostHtml, sanitizeRawPostHtml } from "@/lib/utils/sanitize";
-import { prepareContent } from "@/lib/utils/content";
+import { addImageSizes, prepareContent, type ContentImageOptions } from "@/lib/utils/content";
 import type { TocItem } from "@/lib/utils/toc";
 
 /**
@@ -22,14 +22,17 @@ export function sanitizeContentByMode(content: string, allowRawHtml: boolean): s
  * 渲染前處理：回傳 { html, tocItems, strategy }，頁面僅依 strategy 決定渲染方式。
  * mode=false 時先以 sanitizePostHtml 嚴格重消毒——即使旗標與已存內容去同步
  * （內容曾以 raw 模式寬鬆消毒），inline 輸出仍不含 <style>／事件屬性，style= 只留段落與標題的對齊。
+ * 清理後才為上傳的圖片補上多種尺寸；原始 HTML 的圖片不變。
  */
 export function prepareForRender(
   html: string,
-  mode: boolean
+  mode: boolean,
+  images?: ContentImageOptions
 ): { html: string; tocItems: TocItem[]; strategy: RenderStrategy } {
   if (mode) {
     return { ...prepareContent(html), strategy: "iframe" };
   }
   const strict = html ? sanitizePostHtml(html) : html;
-  return { ...prepareContent(strict), strategy: "inline" };
+  const prepared = prepareContent(strict);
+  return { ...prepared, html: addImageSizes(prepared.html, images), strategy: "inline" };
 }

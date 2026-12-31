@@ -33,6 +33,11 @@ export function isRecroppable(type: string) {
   return type.startsWith("image/") && type !== "image/gif" && type !== "image/svg+xml";
 }
 
+/** 可縮小並轉為 WebP 的點陣圖；GIF 會失去動畫，SVG 不需縮小。 */
+export function isResizable(type: string) {
+  return /^image\/(?:jpe?g|png|webp|avif)$/.test(type);
+}
+
 /** 依實際送出的類型決定回應標頭。 */
 export function fileResponseHeaders(rawType: string | null | undefined): Record<string, string> {
   const type = normalizeMimeType(rawType);

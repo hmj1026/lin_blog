@@ -25,9 +25,9 @@ const themeCss = (layout: string) => postcss.parse(readFileSync(`src/${themeFile
 /** 經典版是全站預設值，其他版型以 data-site-layout 覆寫。 */
 function layoutTheme(layout: string) {
   const source = themeCss(layout);
-  if (layout === DEFAULT_SITE_LAYOUT) return { light: declarations(":root", source), dark: declarations(".dark", source) };
+  if (layout === DEFAULT_SITE_LAYOUT) return { light: declarations(":root", source), dark: declarations(":where(html, .dark)", source) };
   const scope = `[data-site-layout="${layout.toLowerCase()}"]`;
-  return { light: declarations(`:root:has(${scope})`, source), dark: declarations(`.dark:has(${scope}), ${scope} .dark`, source) };
+  return { light: declarations(`:root:has(${scope})`, source), dark: declarations(`:where(html):has(${scope}), ${scope} :where(.dark)`, source) };
 }
 
 const root = layoutTheme(DEFAULT_SITE_LAYOUT);
@@ -95,7 +95,7 @@ describe("筆記風色塊上的文字", () => {
   function blocks(mode: "light" | "dark") {
     const found: Record<string, string> = {};
     themeCss("NOTEBOOK").walkRules((rule) => {
-      if (!rule.selector.includes("notebook") || (mode === "light" && rule.selector.startsWith(".dark"))) return;
+      if (!rule.selector.includes("notebook") || (mode === "light" && rule.selector.includes(":where(.dark)"))) return;
       rule.walkDecls(/^--notebook-/, (decl) => { found[decl.prop] = decl.value; });
     });
     return found;

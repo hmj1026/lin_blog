@@ -39,6 +39,8 @@ function mapUpload(u: Awaited<ReturnType<typeof prisma.upload.findMany>>[number]
     createdAt: u.createdAt,
     altText: u.altText,
     caption: u.caption,
+    width: u.width,
+    height: u.height,
     source: u.sourceStorageKey && u.sourceMimeType
       ? { storageKey: u.sourceStorageKey, mimeType: u.sourceMimeType } : null,
   };
@@ -86,9 +88,15 @@ export const uploadRepositoryPrisma: UploadRepository = {
         sourceMimeType: data.source?.mimeType,
         altText: data.altText,
         caption: data.caption,
+        width: data.width,
+        height: data.height,
       },
       select: { id: true },
     });
+  },
+
+  async saveDimensions(id, { width, height }) {
+    await prisma.upload.updateMany({ where: { id, deletedAt: null }, data: { width, height } });
   },
 
   async softDelete(id) {
