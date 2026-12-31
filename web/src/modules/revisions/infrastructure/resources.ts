@@ -5,14 +5,18 @@ import { PAGE_DRAFT_PERMISSIONS, isDraftPage, pageDraftUseCases, type DraftPage 
 import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCases } from "@/modules/posts";
 import { DuplicateRoleKey, securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
-import { HOME_SECTION_LABELS, NAV_ITEM_PATHS, publicPageSwitches } from "@/modules/site-appearance/client";
+import { fillAddedFields, HOME_SECTION_LABELS, NAV_ITEM_PATHS, publicPageSwitches, type Homepage } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
 import type { RevisionResource, Snapshot } from "../domain/revision";
 import { REVISION_FIELD_LABELS } from "../domain/revision-labels";
 
-type PageSource = Pick<ResourceAdapter, "upgrade" | "names"> & { publicContent: () => Promise<object> };
+type PageSource = Pick<ResourceAdapter, "upgrade" | "names"> & {
+  publicContent: () => Promise<object>;
+  /** 補齊較早儲存的草稿沒有的內容，未填完的值維持原樣。 */
+  fill?: (content: object) => object;
+};
 
 /** 指定的文章與案例名稱；沒有文章權限時不透露未公開的標題。 */
 async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
@@ -29,6 +33,7 @@ const pages: Record<DraftPage, PageSource> = {
     publicContent: async () => ({
       ...publicPageSwitches(await siteSettingsUseCases.getDefault()), ...await siteAppearanceUseCases.getHomepage(),
     }),
+    fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     async names(ids, canReadUnpublishedPosts) {
       const [categories, posts] = await Promise.all([
@@ -47,10 +52,10 @@ const pages: Record<DraftPage, PageSource> = {
 
 /** 與草稿比較，還原也只放進草稿；舊草稿缺少後來新增的欄位，與發布流程一樣沿用公開值。 */
 function draftAdapter(page: DraftPage): ResourceAdapter {
-  const { publicContent, ...rest } = pages[page];
+  const { publicContent, fill = (content) => content, ...rest } = pages[page];
   return {
     ...rest,
-    current: async () => ({ ...await publicContent(), ...(await pageDraftUseCases.get(page))?.content }),
+    current: async () => fill({ ...await publicContent(), ...(await pageDraftUseCases.get(page))?.content }),
     update: (_id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
       pageDraftUseCases.restore(page, data, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
   };

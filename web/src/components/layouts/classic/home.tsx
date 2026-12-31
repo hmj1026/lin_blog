@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { ContentImage } from "@/components/content-image";
 import { PostCard } from "@/components/post-card";
 import { SectionHeader } from "@/components/section-header";
 import { NewsletterAcquisition } from "@/components/newsletter-acquisition";
@@ -80,13 +80,14 @@ export async function ClassicHome() {
             <div className="absolute inset-0 -left-10 -z-10 rotate-3 rounded-[36px] bg-linear-to-br from-orange-100 via-white to-sky-100 dark:from-orange-900/20 dark:via-base-75 dark:to-sky-900/20" />
             <div className="glass-card relative overflow-hidden rounded-[32px]">
               <div className="grid-overlay absolute inset-0 opacity-50" />
-              <Image
+              <ContentImage
                 src={heroImage}
                 alt="Community hero"
                 width={900}
                 height={520}
+                sizes="(min-width: 1024px) 480px, 100vw"
                 className="h-auto w-full"
-                preload
+                priority
               />
               <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-primary/90 to-transparent p-6 text-white dark:from-black/80 dark:via-black/50">
                 <div className="flex items-center gap-3 text-xs uppercase tracking-[0.12em]">

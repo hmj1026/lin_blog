@@ -17,6 +17,6 @@ export async function GET(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const source = await mediaUseCases.openCropSource(id);
     if (!source.ok) return jsonError("這張圖片無法重新裁切（檔案不存在，或為 GIF、SVG），請重新上傳", 404);
-    return fileResponse(source, source.mimeType);
+    return fileResponse(source, source.mimeType, request.signal);
   });
 }

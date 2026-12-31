@@ -13,7 +13,9 @@ export type Choices = {
 };
 
 /** 精選案例的選擇與不顯示原因。 */
-export function CaseChoice({ caseId, onChange, cases = [], caseProblem, casesClosed }: Pick<Choices, "cases" | "caseProblem" | "casesClosed"> & {
+export function CaseChoice({ id, error, caseId, onChange, cases = [], caseProblem, casesClosed }: Pick<Choices, "cases" | "caseProblem" | "casesClosed"> & {
+  /** 發布被拒的原因；與選單關聯。 */
+  id?: string; error?: string | null;
   caseId: string; onChange: (caseId: string) => void;
 }) {
   const listed = cases.some(({ id }) => id === caseId);
@@ -22,12 +24,14 @@ export function CaseChoice({ caseId, onChange, cases = [], caseProblem, casesClo
   return (
     <>
       <label>指定案例
-        <select className="block w-full rounded-lg border border-control p-2" value={caseId} onChange={(event) => onChange(event.target.value)}>
+        <select id={id} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
+          className="block w-full rounded-lg border border-control p-2" value={caseId} onChange={(event) => onChange(event.target.value)}>
           <option value="">未指定</option>
           {caseId && !listed ? <option value={caseId}>（目前指定的案例{reason ? "，未公開" : ""}）</option> : null}
           {cases.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
         </select>
       </label>
+      {error && <p id={`${id}-error`} className="text-danger">{error}</p>}
       {casesClosed ? <p className="text-warning">案例頁已關閉，前台不顯示這個區塊。</p>
         : !caseId ? <p className="text-warning">未指定案例，前台不顯示這個區塊。</p>
         : reason ? <p className="text-warning">{reason}，前台不顯示這個區塊。</p>

@@ -27,32 +27,34 @@
   --notebook-brown: #40352e;
 }
 
-.dark:has([data-site-layout="notebook"]),
-[data-site-layout="notebook"] .dark {
-  --color-primary: #ece6de;
-  --color-text-muted: #b8aea3;
-  --color-brand-bg: #646959;
-  --color-accent: #d7c8b7;
-  --color-purple: #bcc2ae;
-  --color-purple-rgb: 188 194 174;
-  --color-amber-400-rgb: 204 210 191;
-  --color-amber-500-rgb: 188 194 174;
-  --color-neutral-50: #2b2621;
-  --color-neutral-75: #191613;
-  --color-neutral-100: #2a2521;
-  --color-neutral-150: #27231f;
-  --color-neutral-200: #433c34;
-  --color-neutral-500: #b8aea3;
-  --color-neutral-600: #d6cdc3;
-  --color-line: #433c34;
-  --color-control: #978d83;
-  --color-bg: #211d1a;
-  --color-card: #211d1a;
-  --notebook-rose: #4a3638;
-  --notebook-sand: #574b3f;
-  --notebook-mint: #2b3029;
-  --notebook-blush: #2b2324;
-  --notebook-brown: #2c241e;
+:where(html):has([data-site-layout="notebook"]),
+[data-site-layout="notebook"] :where(.dark) {
+  @variant dark-scope {
+    --color-primary: #ece6de;
+    --color-text-muted: #b8aea3;
+    --color-brand-bg: #646959;
+    --color-accent: #d7c8b7;
+    --color-purple: #bcc2ae;
+    --color-purple-rgb: 188 194 174;
+    --color-amber-400-rgb: 204 210 191;
+    --color-amber-500-rgb: 188 194 174;
+    --color-neutral-50: #2b2621;
+    --color-neutral-75: #191613;
+    --color-neutral-100: #2a2521;
+    --color-neutral-150: #27231f;
+    --color-neutral-200: #433c34;
+    --color-neutral-500: #b8aea3;
+    --color-neutral-600: #d6cdc3;
+    --color-line: #433c34;
+    --color-control: #978d83;
+    --color-bg: #211d1a;
+    --color-card: #211d1a;
+    --notebook-rose: #4a3638;
+    --notebook-sand: #574b3f;
+    --notebook-mint: #2b3029;
+    --notebook-blush: #2b2324;
+    --notebook-brown: #2c241e;
+  }
 }
 
 /* 內容放在一張紙上；首頁與內頁共用同一個寬度與底色 */
@@ -121,12 +123,16 @@
 }
 
 /* 內頁寫死的黃色系深色文字與分類標籤改用版型色 */
-.dark [data-site-layout="notebook"] main :is(.dark\:text-amber-50, .dark\:text-amber-100, .dark\:text-amber-200) {
-  color: var(--color-primary);
+[data-site-layout="notebook"] main :is(.dark\:text-amber-50, .dark\:text-amber-100, .dark\:text-amber-200) {
+  @variant dark {
+    color: var(--color-primary);
+  }
 }
 
-.dark [data-site-layout="notebook"] main .dark\:text-amber-200\/60 {
-  color: var(--color-text-muted);
+[data-site-layout="notebook"] main .dark\:text-amber-200\/60 {
+  @variant dark {
+    color: var(--color-text-muted);
+  }
 }
 
 [data-site-layout="notebook"] main .bg-orange-50 {
@@ -135,9 +141,11 @@
 }
 
 /* 深色模式的主要文字色很淺：以它為底的元素（找不到頁面的按鈕、目前分頁）改用深色字 */
-.dark [data-site-layout="notebook"] main .bg-primary.text-white {
-  background-color: var(--color-primary);
-  color: var(--color-bg);
+[data-site-layout="notebook"] main .bg-primary.text-white {
+  @variant dark {
+    background-color: var(--color-primary);
+    color: var(--color-bg);
+  }
 }
 
 /* 目前的篩選與分頁加底線，不只靠顏色 */
@@ -148,8 +156,10 @@
 }
 
 /* 站名元件寫死的深色模式黃色；頁尾在淺色模式也套用深色配色 */
-[data-site-layout="notebook"] :is(header, footer) .dark\:text-amber-100:is(.dark *) {
-  color: var(--color-primary);
+[data-site-layout="notebook"] :is(header, footer) .dark\:text-amber-100 {
+  @variant dark {
+    color: var(--color-primary);
+  }
 }
 
 /* 找不到頁面自帶底色，與紙張不同而在下方露出色帶 */
@@ -158,10 +168,12 @@
 }
 
 /* 深色模式的強調色較淺，白字底色改用按鈕色 */
-.dark [data-site-layout="notebook"] main :is(.bg-accent-600, .hover\:bg-accent-600:hover) {
-  border-color: var(--color-brand-bg);
-  background-color: var(--color-brand-bg);
-  color: #fff;
+[data-site-layout="notebook"] main :is(.bg-accent-600, .hover\:bg-accent-600:hover) {
+  @variant dark {
+    border-color: var(--color-brand-bg);
+    background-color: var(--color-brand-bg);
+    color: #fff;
+  }
 }
 
 /* 以下只是裝飾：以虛擬元素與樣式呈現，不進輔助科技 */

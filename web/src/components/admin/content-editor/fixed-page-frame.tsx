@@ -26,7 +26,7 @@ export function describeSearchChanges(before: SearchText, after: SearchText): st
 }
 
 /** 固定頁面共用的編輯畫面：儲存、預覽、變更紀錄與發布。 */
-export function FixedPageFrame({ page, heading, draft, confirmed = (send) => send(), canPublish, validate, publishWarning, main, settings, children }: {
+export function FixedPageFrame({ page, heading, draft, confirmed = (send) => send(), canPublish, validate, publishWarning, onRejected, main, settings, children }: {
   page: DraftPage;
   heading: string;
   draft: Draft;
@@ -37,6 +37,8 @@ export function FixedPageFrame({ page, heading, draft, confirmed = (send) => sen
   validate: () => boolean;
   /** 發布會造成的改變，每項一行。 */
   publishWarning: string;
+  /** 伺服器以特定代碼拒絕發布時呼叫。 */
+  onRejected?: (code: string) => void;
   main: ReactNode;
   settings: ReactNode;
   /** 其他對話框。 */
@@ -74,7 +76,7 @@ export function FixedPageFrame({ page, heading, draft, confirmed = (send) => sen
         <>
           <p className="text-sm text-base-300">編輯會自動儲存為草稿，按「發布」後訪客才看得到。</p>
           <DraftToolbar draft={guarded} canPublish={canPublish} validate={validate} publishWarningTitle="確認發布的變更"
-            publishWarning={publishWarning} />
+            publishWarning={publishWarning} onRejected={onRejected} />
         </>
       }
       main={main}

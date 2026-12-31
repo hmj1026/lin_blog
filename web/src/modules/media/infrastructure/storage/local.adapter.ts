@@ -5,7 +5,8 @@
  */
 
 import { createReadStream, existsSync } from "fs";
-import { mkdir, writeFile, unlink, stat } from "fs/promises";
+import { mkdir, writeFile, rename, rm, unlink, stat } from "fs/promises";
+import { randomUUID } from "crypto";
 import path from "path";
 import type { Readable } from "stream";
 import type {
@@ -17,6 +18,7 @@ import type {
   DeleteObjectParams,
 } from "./adapter.interface";
 import { StorageError } from "./adapter.interface";
+import { logger } from "@/lib/logger";
 
 export interface LocalStorageAdapterOptions {
   /**
@@ -73,7 +75,17 @@ export class LocalStorageAdapter implements ObjectStorageAdapter {
         buffer = Buffer.concat(chunks);
       }
 
-      await writeFile(filePath, buffer);
+      // 先寫暫存檔再改名：同時讀取或中途停止時，不會得到只寫了一半的檔案
+      const partial = `${filePath}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(partial, buffer);
+        await rename(partial, filePath);
+      } catch (error) {
+        await rm(partial, { force: true }).catch((cleanupError) => {
+          logger.error("storage.partial_cleanup_failed", { key: params.key, error: String(cleanupError) });
+        });
+        throw error;
+      }
       return { size: buffer.length };
     } catch (error) {
       throw new StorageError(

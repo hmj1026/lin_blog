@@ -72,7 +72,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   const [conflict, setConflict] = useState<string | null>(null);
   /** 文章已不公開，無法再儲存或發布變更的說明。 */
   const [unavailable, setUnavailable] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ message: string; code?: string } | null>(null);
   const [overwrite, setOverwrite] = useState<{ message: string; publicRevision: number } | null>(null);
   const [published, setPublished] = useState(false);
   /** 發布時因已刪除而略過的分類與標籤。 */
@@ -141,7 +141,9 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     busy,
     conflict,
     unavailable,
-    actionError,
+    actionError: actionError?.message ?? null,
+    /** 發布被拒的原因代碼，供畫面移到要處理的欄位。 */
+    actionErrorCode: actionError?.code ?? null,
     overwrite,
     published,
     skipped,
@@ -192,7 +194,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
       }
       else if (result.status === 412) setConflict(result.message);
       else if (result.code === POST_NOT_PUBLIC_CODE) setUnavailable(result.message);
-      else setActionError(result.message);
+      else setActionError(result);
     }),
 
     discard: () => exclusively("discard", async () => {
@@ -203,7 +205,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
         leaveReloadNotice(`已捨棄${noun}`);
         unsaved.reloadDiscardingChanges();
       } else if (result.status === 412) setConflict(result.message);
-      else setActionError(result.message);
+      else setActionError(result);
     }),
   };
 }

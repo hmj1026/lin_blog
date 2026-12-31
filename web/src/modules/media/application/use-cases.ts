@@ -1,8 +1,12 @@
 import { randomUUID } from "crypto";
 import path from "path";
-import { isRecroppable } from "@/lib/media/file-type";
+import { buffer as readAll } from "stream/consumers";
+import { isResizable, isRecroppable } from "@/lib/media/file-type";
+import { canResize, type ImageWidth } from "@/lib/media/image-widths";
+import { logger } from "@/lib/logger";
+import { abortableStream } from "@/lib/server/abortable-stream";
 import { loadPage } from "@/lib/pagination-utils";
-import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository, StoredFile, UploadMetadata } from "./ports";
+import type { UploadRepository, StoragePort, ImageProcessorPort, MediaReferenceRepository, StorageStreamResult, StoredFile, UploadMetadata, UploadRecord } from "./ports";
 import type { UploadVisibility } from "../domain";
 
 const MAX_LIST_TAKE = 200;
@@ -25,6 +29,19 @@ function createStorageKey(mimeType: string, originalName: string) {
   return `uploads/${randomUUID()}${ext.length <= 10 ? ext : ".bin"}`;
 }
 
+/** 各種寬度與原圖存放在同一處，以原檔名加上寬度命名。 */
+const variantKey = (storageKey: string, width: ImageWidth) => `${storageKey}.w${width}.webp`;
+
+/** 縮圖已備妥、不需要縮小，或失敗而暫時改用原圖。 */
+type VariantOutcome = "ready" | "original" | "failed";
+
+/** 失敗後隔一段時間才重試，避免壞掉的圖片每次請求都重新讀取與轉檔。 */
+const RETRY_FAILED_MS = 5 * 60 * 1000;
+const MAX_REMEMBERED = 1000;
+
+/** `degraded` 表示暫時以原圖代替，不應長期快取。 */
+export type OpenedImage = (Extract<StorageStreamResult, { ok: true }> & { degraded: boolean }) | { ok: false; reason: "not-found" };
+
 /**
  * 裁切結果的原圖：第一次裁切時附上原始檔，重新裁切時指定既有圖片。
  */
@@ -46,6 +63,59 @@ export function createMediaUseCases(deps: {
   imageProcessor: ImageProcessorPort;
   references: MediaReferenceRepository;
 }) {
+  /** 進行中的縮圖；相同圖片與寬度的同時請求共用一次工作。 */
+  const resizing = new Map<string, Promise<VariantOutcome>>();
+  /** 讀檔後才知道要提供原圖的結果（例如動畫）與近期的失敗，下次不再讀檔；超過上限時移除最舊的。 */
+  const remembered = new Map<string, { outcome: "original" | "failed"; until: number }>();
+
+  function remember(key: string, outcome: VariantOutcome) {
+    remembered.delete(key);
+    if (outcome === "ready") return;
+    remembered.set(key, { outcome, until: outcome === "failed" ? Date.now() + RETRY_FAILED_MS : Infinity });
+    if (remembered.size > MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!);
+  }
+
+  async function createVariant(upload: UploadRecord, width: ImageWidth, key: string): Promise<VariantOutcome> {
+    try {
+      const { resized, ...dimensions } = await deps.imageProcessor.resize(async (signal) => {
+        const source = await deps.storage.getObjectStream({ key: upload.storageKey });
+        if (!source.ok) throw new Error("原檔不存在");
+        return readAll(abortableStream(source.stream, signal));
+      }, width);
+      if (upload.width === null) await deps.uploads.saveDimensions(upload.id, dimensions);
+      if (!resized) return "original";
+      const put = await deps.storage.putObject({ key, contentType: "image/webp", body: resized });
+      if (!put.ok) throw new Error(put.message);
+      return "ready";
+    } catch (error) {
+      logger.error("media.resize_failed", { uploadId: upload.id, width, error: String(error) });
+      return "failed";
+    }
+  }
+
+  function ensureVariant(upload: UploadRecord, width: ImageWidth, key: string) {
+    const running = resizing.get(key);
+    if (running) return running;
+    const job = createVariant(upload, width, key).then((outcome) => {
+      remember(key, outcome);
+      resizing.delete(key);
+      return outcome;
+    });
+    resizing.set(key, job);
+    return job;
+  }
+
+  /** 開啟已產生的縮圖；尚未產生為 "missing"，儲存空間出錯為 "failed"。 */
+  async function openVariant(key: string) {
+    try {
+      const stored = await deps.storage.getObjectStream({ key });
+      return stored.ok ? stored : "missing";
+    } catch (error) {
+      logger.error("media.variant_read_failed", { key, error: String(error) });
+      return "failed";
+    }
+  }
+
   return {
     /**
      * 查詢上傳檔案列表（支援檔名搜尋、類型篩選）
@@ -137,6 +207,8 @@ export function createMediaUseCases(deps: {
         storageKey,
         mimeType,
         size: buffer.length,
+        width: processed.width,
+        height: processed.height,
         visibility: "PUBLIC",
         ...(source ? { source } : {}),
         ...(recropped ? { altText: recropped.altText, caption: recropped.caption } : {}),
@@ -150,6 +222,32 @@ export function createMediaUseCases(deps: {
      * 儲存回報 NOT_FOUND 時回傳 { ok: false, reason: "not-found" }。
      */
     openFileStream: (storageKey: string) => deps.storage.getObjectStream({ key: storageKey }),
+
+    /**
+     * 開啟指定寬度的圖片：第一次請求時縮小並保存，原圖較窄或不適合縮小時提供原圖。
+     * 存在、軟刪除與可見性由呼叫端先檢查，與原圖相同。
+     */
+    openImage: async (upload: UploadRecord, width: ImageWidth): Promise<OpenedImage> => {
+      const openOriginal = async (degraded: boolean): Promise<OpenedImage> => {
+        const stored = await deps.storage.getObjectStream({ key: upload.storageKey });
+        return stored.ok ? { ...stored, contentType: stored.contentType ?? upload.mimeType, degraded } : stored;
+      };
+      if (!isResizable(upload.mimeType)) return openOriginal(false);
+      const { width: originalWidth, height } = upload;
+      if (originalWidth !== null && height !== null && !canResize({ width: originalWidth, height }, width)) return openOriginal(false);
+
+      const key = variantKey(upload.storageKey, width);
+      const known = remembered.get(key);
+      if (known && known.until > Date.now()) return openOriginal(known.outcome === "failed");
+
+      let variant = await openVariant(key);
+      if (variant === "missing") {
+        const outcome = await ensureVariant(upload, width, key);
+        if (outcome !== "ready") return openOriginal(outcome === "failed");
+        variant = await openVariant(key);
+      }
+      return typeof variant === "string" ? openOriginal(true) : { ...variant, contentType: "image/webp", degraded: false };
+    },
 
     /** 開啟重新裁切用的原圖；未裁切過的圖片即為原圖。 */
     openCropSource: async (id: string) => {

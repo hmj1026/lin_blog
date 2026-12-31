@@ -1,5 +1,5 @@
 import { buildArticleJsonLd } from "@/lib/utils/seo";
-import Image from "next/image";
+import { ContentImage } from "@/components/content-image";
 import Link from "next/link";
 import { AuthorChip } from "@/components/author-chip";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +35,8 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
   const isCase = post.type === "CASE";
   const { html: contentHtml, tocItems, strategy } = prepareForRender(
     postView.content,
-    postView.allowRawHtml
+    postView.allowRawHtml,
+    { lazyFirstImage: true }
   );
   const isRawHtmlPost = strategy === "iframe";
   const analyticsSource: "frontend" | "preview" = allowDraft || post.status !== "PUBLISHED" ? "preview" : "frontend";
@@ -72,14 +73,14 @@ export function PostDetail({ post, postView, related = [], allowDraft, contactHr
               <AuthorChip author={postView.author} />
             </div>
             <div className="overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg">
-              <Image
+              <ContentImage
                 src={postView.hero}
                 alt={postView.heroAlt}
                 width={900}
                 height={520}
+                sizes="(min-width: 1024px) 480px, 100vw"
                 className="h-auto w-full"
-                preload
-                unoptimized={postView.hero.startsWith("/api/files/")}
+                priority
               />
             </div>
           </div>

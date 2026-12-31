@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { FEATURED_CASE_CODE } from "@/lib/errors";
 import { ServicesEditor } from "@/components/admin/services/services-editor";
 import { servicesPageSchema, type ServicesPage } from "@/modules/site-pages/client";
 
@@ -18,9 +19,13 @@ const page = (patch: object = {}) => servicesPageSchema.parse({
 });
 
 function setup({ published = page(), draft }: { published?: ServicesPage; draft?: ServicesPage } = {}) {
-  render(<ServicesEditor initial={published} canPublish publicRevision={2} cases={[{ id: "case-1", title: "公開案例" }]}
-    draft={draft ? { ...meta, content: draft } : null} />);
-  return userEvent.setup();
+  const editor = (initial: ServicesPage) => (
+    <ServicesEditor initial={initial} canPublish publicRevision={2} cases={[{ id: "case-1", title: "公開案例" }]}
+      draft={draft ? { ...meta, content: draft } : null} />
+  );
+  const { rerender } = render(editor(published));
+  /** 模擬重新讀取後公開內容已更新。 */
+  return Object.assign(userEvent.setup(), { publicChanged: (next: ServicesPage) => rerender(editor(next)) });
 }
 /** 最後一次自動儲存送出的內容。 */
 async function saved(): Promise<ServicesPage> {
@@ -114,5 +119,28 @@ describe("服務項目編輯", () => {
     expect(publishes()).toHaveLength(0);
     await user.click(within(dialog).getByRole("button", { name: "確認發布" }));
     await waitFor(() => expect(publishes()).toHaveLength(1));
+  });
+
+  it("他人剛發布了新服務時，覆寫確認列出它會下架", async () => {
+    const user = setup({ draft: page({ title: "我的標題" }) });
+    send.mockResolvedValueOnce(Response.json({ success: false, message: "公開內容已經更新" }, { status: 428, headers: { "X-Public-Revision": "9" } }));
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
+    user.publicChanged(page({ services: [service("a", "策略"), service("b", "廣告"), service("c", "他人新增")] }));
+    expect(dialog).toHaveTextContent("下架服務：他人新增");
+  });
+
+  it.each([["直接發布", {}], ["確認變更後發布", { seoTitle: "新標題" }]])("%s時案例已不公開，說明原因並移到案例欄位，改選後不再提示", async (_name, patch) => {
+    const user = setup({ draft: page({ caseId: "gone", ...patch }) });
+    const message = "精選案例須是已公開的案例，請重新選擇";
+    send.mockResolvedValueOnce(Response.json({ success: false, message, code: FEATURED_CASE_CODE }, { status: 400 }));
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    const confirm = screen.queryByRole("button", { name: "確認發布" });
+    if (confirm) await user.click(confirm);
+    const select = screen.getByLabelText("指定案例");
+    await waitFor(() => expect(select).toHaveFocus());
+    expect(select).toHaveAccessibleDescription(message);
+    await user.selectOptions(select, "公開案例");
+    expect(select).not.toHaveAccessibleDescription();
   });
 });
