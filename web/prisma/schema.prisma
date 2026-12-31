@@ -92,7 +92,7 @@ model ContentRevision {
   @@index([resourceType, resourceId, id])
 }
 
-// 尚未發布的首頁設定、關於我與合作邀約；公開查詢只讀原本的資料表，不會讀到這裡
+// 尚未發布的首頁設定與固定頁面；公開查詢只讀原本的資料表，不會讀到這裡
 model PageDraft {
   page         String   @id
   content      Json
@@ -626,8 +626,11 @@ model SitePage {
   content        String?
   allowRawHtml   Boolean  @default(false)
   showRawHtmlToc Boolean  @default(false)
+  // 結構化的頁面內容（服務項目）；使用 content 的頁面為空
+  data           Json?
   seoTitle       String?
   seoDescription String?
+  ogImage        String?
   published      Boolean  @default(false)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt

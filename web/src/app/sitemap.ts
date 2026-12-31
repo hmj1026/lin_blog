@@ -49,6 +49,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch {
     logger.error("sitemap.generate.error", { code: "COLLABORATION_QUERY_FAILED" });
   }
+  try {
+    if ((await sitePagesQueries.getServices()).published) base.push({ url: `${baseUrl}/services` });
+  } catch {
+    logger.error("sitemap.generate.error", { code: "SERVICES_QUERY_FAILED" });
+  }
 
   try {
     const life = await postsQueries.listPublishedPosts({ purpose: "LIFE", take: 1 });

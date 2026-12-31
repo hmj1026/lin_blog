@@ -4,8 +4,8 @@ import Contact, { generateMetadata as contactMeta } from "@/app/(frontend)/conta
 import Collaboration, { generateMetadata as collaborationMeta } from "@/app/(frontend)/collaboration/page";
 import sitemap from "@/app/sitemap";
 
-const { settings, page, posts, error, form } = vi.hoisted(() => ({
-  settings: vi.fn(), page: vi.fn(), posts: vi.fn(), error: vi.fn(),
+const { settings, page, services, posts, error, form } = vi.hoisted(() => ({
+  settings: vi.fn(), services: vi.fn(async () => ({ published: false })), page: vi.fn(), posts: vi.fn(), error: vi.fn(),
   form: vi.fn(async () => ({ available: false, reasons: ["form-off"], types: [] as unknown[] })),
 }));
 vi.mock("@/components/contact/contact-form", () => ({
@@ -16,7 +16,7 @@ vi.mock("@/components/contact/contact-form", () => ({
 vi.mock("@/lib/server-queries", () => ({
   inquiryQueries: { getFormAvailability: form },
   siteSettingsQueries: { getDefault: settings },
-  sitePagesQueries: { getCollaboration: page },
+  sitePagesQueries: { getCollaboration: page, getServices: services },
   postsQueries: { listPublishedForSitemap: posts },
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error } }));
@@ -96,6 +96,14 @@ it.each([0,1,2,3,4,5,6,7])("網站地圖依各頁發布狀態收錄，組合 %i"
   ["/about", "/contact", "/collaboration"].forEach((path, i) => {
     expect(paths.includes(path)).toBe(Boolean(mask & (1 << i)));
   });
+});
+
+it.each([true, false])("服務項目公開（%s）時才收錄在網站地圖", async (published) => {
+  settings.mockResolvedValue(null);
+  page.mockResolvedValue({ published: false });
+  posts.mockResolvedValue([]);
+  services.mockResolvedValueOnce({ published });
+  expect((await sitemap()).some(({ url }) => new URL(url).pathname === "/services")).toBe(published);
 });
 
 it("網站地圖各來源失敗不影響其他項目", async () => {

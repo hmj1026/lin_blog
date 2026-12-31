@@ -67,6 +67,7 @@ export const AUDIT_ACTIONS = {
   "newsletter.subscriptions_exported": high("匯出訂閱者名單", true),
   "newsletter.test_requested": low("寄送測試信"),
   "page.collaboration_updated": medium("修改合作邀約頁面"),
+  "page.services_updated": medium("發布服務項目頁面"),
   "post.changes_published": low((summary) => `發布${post(summary)}的變更`),
   "post.deleted": medium("刪除文章或案例"),
   "post.published": medium((summary) => `發布${post(summary)}`),

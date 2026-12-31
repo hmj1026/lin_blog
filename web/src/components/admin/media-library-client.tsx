@@ -32,11 +32,17 @@ type Props = {
   pagination: { page: number; pageSize: number; total: number; totalPages: number };
 };
 
-function referencesCollaboration(item: MediaReference) {
-  return item.resourceType === "site-page" && item.resourceId === "collaboration";
-}
+const FIXED_PAGE_EDITORS = [
+  { key: "collaboration", href: "/admin/collaboration", label: "編輯合作邀約" },
+  { key: "services", href: "/admin/services", label: "編輯服務項目" },
+] as const;
 
-const collaborationLink = <Link className="underline" href="/admin/collaboration">編輯合作邀約</Link>;
+/** 引用這個檔案的固定頁面的編輯連結。 */
+function FixedPageLinks({ references }: { references: MediaReference[] }) {
+  return FIXED_PAGE_EDITORS
+    .filter(({ key }) => references.some((item) => item.resourceType === "site-page" && item.resourceId === key))
+    .map(({ key, href, label }) => <Link key={key} className="mr-3 underline" href={href}>{label}</Link>);
+}
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -64,7 +70,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Upload | null>(null);
   const [manualReviewRefs, setManualReviewRefs] = useState<MediaReference[]>([]);
-  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; collaboration?: boolean; homepage?: boolean; retryFiles?: File[] } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string; blocking?: MediaReference[]; homepage?: boolean; retryFiles?: File[] } | null>(null);
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement | null>(null);
   // 尚未儲存的替代文字與說明，依媒體分開保存
   const [drafts, setDrafts] = useState<Record<string, MediaMetadata>>({});
@@ -170,7 +176,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
         setFeedback({
           tone: "error",
           homepage: blocking.some(item => item.resourceType === "site-appearance"),
-          collaboration: blocking.some(referencesCollaboration),
+          blocking,
           message: `無法刪除，檔案仍被引用：${blocking.map((item) => item.label).join("、")}`,
         });
         return;
@@ -268,7 +274,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
       {feedback ? <AdminFeedback tone={feedback.tone} message={feedback.message}
         onRetry={feedback.retryFiles && (() => void uploadFiles(feedback.retryFiles!))} retryLabel="重試失敗的檔案" retryDisabled={uploading} /> : null}
       {feedback?.homepage && <Link className="underline" href="/admin/appearance">編輯首頁區塊</Link>}
-      {feedback?.collaboration && collaborationLink}
+      {feedback?.blocking && <FixedPageLinks references={feedback.blocking} />}
       <p className="text-sm text-base-300">共 {pagination.total} 個{filters.deleted ? "已刪除的" : ""}檔案{filters.deleted ? "。原檔仍保留，復原後原網址可再次開啟。" : ""}</p>
       {uploads.length === 0 ? (
         <div className="flex h-64 items-center justify-center text-base-300">{filters.search || filters.type || filters.missingAlt ? "找不到符合的檔案" : filters.deleted ? "沒有已刪除的檔案" : "目前沒有上傳的檔案"}</div>
@@ -303,7 +309,7 @@ export function MediaLibraryClient({ initialUploads, filters, pagination }: Prop
           <>
             確定刪除「{pendingDelete.originalName}」？刪除後網址無法開啟，可在「已刪除的媒體」復原。已檢查結構化欄位、文章內文與 Raw HTML 引用候選。
             {manualReviewRefs.length > 0 && `以下候選需人工確認：${manualReviewRefs.map((item) => item.label).join("、")}`}
-            {manualReviewRefs.some(referencesCollaboration) && collaborationLink}
+            <FixedPageLinks references={manualReviewRefs} />
           </>
         )}
         confirmLabel="確認刪除"

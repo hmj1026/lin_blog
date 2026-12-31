@@ -79,11 +79,18 @@ describe("首頁草稿編輯", () => {
   it("導覽項目排序會儲存新順序，並以即時訊息告知位置", async () => {
     const send = server(saved(1));
     const user = setup();
-    await user.click(screen.getByLabelText("上移關於我"));
-    expect(screen.getByLabelText("下移關於我")).toHaveFocus();
-    expect(screen.getByText("關於我已移至第 1 位，共 5 位")).toHaveAttribute("aria-live", "polite");
+    await user.click(screen.getByLabelText("上移服務項目"));
+    expect(screen.getByLabelText("下移服務項目")).toHaveFocus();
+    expect(screen.getByText("服務項目已移至第 1 位，共 6 位")).toHaveAttribute("aria-live", "polite");
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
-    expect(bodyOf(send, 0).content.navItems.map(({ key }: { key: string }) => key).slice(0, 2)).toEqual(["about", "blog"]);
+    expect(bodyOf(send, 0).content.navItems.map(({ key }: { key: string }) => key).slice(0, 2)).toEqual(["services", "blog"]);
+  });
+
+  it("加入服務項目前儲存的草稿，編輯時補上關閉的服務項目", () => {
+    const draft = structuredClone(DEFAULT_HOMEPAGE);
+    draft.navItems = draft.navItems.filter(({ key }) => key !== "services");
+    setup({ draft });
+    expect(screen.getByRole("checkbox", { name: "顯示/services" })).not.toBeChecked();
   });
 
   it("區塊排序後以即時訊息告知位置", async () => {

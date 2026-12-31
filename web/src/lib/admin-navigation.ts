@@ -37,6 +37,7 @@ const INQUIRY_PAGES: PageDefinition[] = [
 
 const FIXED_PAGES: PageDefinition[] = [
   { href: "/admin/about", label: "關於我", permission: PAGE_DRAFT_PERMISSIONS },
+  { href: "/admin/services", label: "服務項目", permission: PAGE_DRAFT_PERMISSIONS },
   { href: "/admin/collaboration", label: "合作邀約", permission: PAGE_DRAFT_PERMISSIONS },
 ];
 

@@ -13,13 +13,13 @@ vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => <button>切換�
 vi.mock("@/hooks/use-admin-entry", () => ({ useAdminEntry: vi.fn(() => null) }));
 vi.mock("@/lib/server-queries", () => ({
   postsQueries: { listPublishedPostsPaginated: async () => ({ pagination: { total: 1 } }) },
-  sitePagesQueries: { getCollaboration: vi.fn() },
+  sitePagesQueries: { getCollaboration: vi.fn(), getServices: vi.fn() },
   siteAppearanceQueries: { getHomepage: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
 
 const navLabels = () => within(screen.getByRole("navigation", { name: "主要導覽" })).getAllByRole("link").map((link) => link.textContent);
-const [blog, about, cases, contact, collaboration] = DEFAULT_HOMEPAGE.navItems;
+const [blog, services, about, cases, contact, collaboration] = DEFAULT_HOMEPAGE.navItems;
 
 describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
   const renderHeader = async () => render(await LAYOUT_COMPONENTS[layout].Header({}));
@@ -30,6 +30,7 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
     navigation.pathname = "/about";
     vi.mocked(useAdminEntry).mockReturnValue(null);
     vi.mocked(sitePagesQueries.getCollaboration).mockResolvedValue({ published: true } as never);
+    vi.mocked(sitePagesQueries.getServices).mockResolvedValue({ published: true } as never);
     vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue(DEFAULT_HOMEPAGE);
     vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ siteName: "行銷靈感誌", showAbout: true, showContact: true } as never);
   });
@@ -47,6 +48,13 @@ describe.each(HOMEPAGE_LAYOUTS)("%s 頁首", (layout) => {
     vi.mocked(sitePagesQueries.getCollaboration).mockResolvedValue({ published: false } as never);
     await renderHeader();
     expect(navLabels()).toEqual(["合作聯絡", "關於 Sing", "文章總覽"]);
+  });
+
+  it.each([[true, true], [false, false]])("開啟服務項目的導覽後，頁面公開（%s）時才列出", async (published, listed) => {
+    vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue({ ...DEFAULT_HOMEPAGE, navItems: [blog, { ...services, enabled: true }, about] });
+    vi.mocked(sitePagesQueries.getServices).mockResolvedValue({ published } as never);
+    await renderHeader();
+    expect(navLabels().includes("服務項目")).toBe(listed);
   });
 
   it("文章總覽與關於我只由站點設定控制", async () => {

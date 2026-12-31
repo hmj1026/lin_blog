@@ -20,6 +20,7 @@ const ADMIN_PAGES = [
   "/admin/media",
   "/admin/pages",
   "/admin/about",
+  "/admin/services",
   "/admin/collaboration",
   "/admin/inquiries",
   "/admin/inquiries/settings",
@@ -211,7 +212,7 @@ test("匯入匯出由頁籤、流量分析由文章頁進入", async ({ page }) 
 
 test("只開啟編輯頁而未修改時，離開不會詢問", async ({ page }) => {
   test.setTimeout(90_000);
-  for (const path of ["/admin/about", "/admin/collaboration", "/admin/appearance", "/admin/settings", "/admin/roles", "/admin/users", "/admin/subscribers"]) {
+  for (const path of ["/admin/about", "/admin/services", "/admin/collaboration", "/admin/appearance", "/admin/settings", "/admin/roles", "/admin/users", "/admin/subscribers"]) {
     await gotoSettled(page, path);
     await expect(page.getByRole("main").getByText("載入中")).toHaveCount(0);
     await page.getByRole("navigation", { name: "後台功能" }).getByRole("link", { name: "儀表板" }).click();
