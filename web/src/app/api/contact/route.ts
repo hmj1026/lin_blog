@@ -20,6 +20,8 @@ const requestSchema = z.object({
   email: field,
   typeId: z.string().max(64),
   message: field,
+  // 選填；更新前就開著的頁面不會送出
+  details: z.record(z.string().max(64), field).optional(),
   consent: z.boolean(),
   captchaToken: z.string().max(4096),
 });
@@ -27,7 +29,7 @@ const requestSchema = z.object({
 const INVALID_MESSAGE = "輸入內容有誤，請確認後再試";
 const MAX_BODY_BYTES = 64 * 1024;
 
-/** 寄送通知不影響回應；只記錄識別碼與結果。 */
+/** 寄送通知不影響回應；只記錄識別碼與結果。`code` 是有誤的欄位，供表單標示。 */
 async function submit(request: Request, requestId: string) {
   const parsed = requestSchema.safeParse(await readLimitedJson(request, MAX_BODY_BYTES));
   if (!parsed.success) return jsonError(INVALID_MESSAGE, 400);
@@ -57,9 +59,13 @@ async function submit(request: Request, requestId: string) {
     case "rate-limited":
       return jsonError("送出過於頻繁，請稍後再試", 429, { "Retry-After": String(result.retryAfterSeconds) });
     case "invalid":
-      return jsonError(Object.values(result.errors).join("；"), 400);
+      return jsonError(Object.values(result.errors).join("；"), 400, undefined, Object.keys(result.errors)[0]);
     case "type-unavailable":
-      return jsonError("所選邀約類型已停用，請重新選擇", 409);
+      return jsonError("所選邀約類型已停用，請重新選擇", 409, undefined, "typeId");
+    case "fields-changed":
+      return jsonError("邀約類型的表單欄位已更新，請重新整理頁面並確認填寫內容", 409, undefined, "typeId");
+    case "service-unavailable":
+      return jsonError("所選服務目前未提供，請重新選擇", 409, undefined, "service");
     case "captcha-failed":
       return jsonError("人機驗證未通過，請重新驗證，或改用其他聯絡方式", 403);
   }

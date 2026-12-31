@@ -4,18 +4,20 @@ import { formatTaipeiDate, formatTaipeiDateTime } from "@/lib/format";
 import { auditedCsvExport, rejectCrossSiteExport } from "@/lib/server/admin-export";
 import { EXPORT_PERMISSION, guardedRoute, INQUIRY_PERMISSION } from "@/lib/server/guarded-route";
 import { inquiryHandling, toInquiryFilter, type InquiryRecord } from "@/modules/inquiries";
-import { INQUIRY_STATUS_LABELS } from "@/modules/inquiries/client";
+import { INQUIRY_DETAIL_FIELDS, INQUIRY_STATUS_LABELS, inquiryDetailText } from "@/modules/inquiries/client";
 
 export const dynamic = "force-dynamic";
 
 const TYPE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-const HEADER =["聯絡識別碼", "收件時間", "清除日期", "邀約類型", "狀態", "稱呼", "Email", "內容", "內部備註"];
+const HEADER = ["聯絡識別碼", "收件時間", "清除日期", "邀約類型", "狀態", "稱呼", "Email", "內容", "內部備註",
+  ...INQUIRY_DETAIL_FIELDS.map(({ label }) => label)];
 
 async function* toCsvRows(records: AsyncIterable<InquiryRecord>): AsyncGenerator<CsvValue[]> {
   for await (const record of records) {
     yield [
       record.id, formatTaipeiDateTime(record.createdAt), formatTaipeiDate(record.expiresAt), record.typeName,
       INQUIRY_STATUS_LABELS[record.status], record.name, record.email, record.message, record.note,
+      ...INQUIRY_DETAIL_FIELDS.map((field) => inquiryDetailText(record.details, field)),
     ];
   }
 }

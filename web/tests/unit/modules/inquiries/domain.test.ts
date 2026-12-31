@@ -3,8 +3,8 @@ import { INQUIRY_STATUSES, INQUIRY_STATUS_LABELS, maskEmail, preselectTypeId, is
 import { DAY, NOW } from "./memory-ports";
 
 const types = [
-  { id: "1", slug: "project", name: "接案合作", hint: null },
-  { id: "2", slug: "lecture", name: "講課邀約", hint: null },
+  { id: "1", slug: "project", name: "接案合作", hint: null, fieldGroup: "PROJECT" as const },
+  { id: "2", slug: "lecture", name: "講課邀約", hint: null, fieldGroup: "LECTURE" as const },
 ];
 
 describe("Email 遮蔽", () => {

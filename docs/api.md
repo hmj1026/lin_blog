@@ -327,18 +327,30 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
-| POST | `/api/contact` | body `{submissionId,name,email,typeId,message,consent,captchaToken}`；`submissionId` 由瀏覽器產生（16–64 字元英數與連字號），重送回成功且不新增。上限：稱呼 100、Email 254、內容 5000 字 | Public（限流 + CAPTCHA） |
-| GET | `/api/admin/inquiries` | query `status`（舊值 `CLOSED` 視為 `ARCHIVED`）、`type`、`deleted=1`、`page`；每頁 20 筆，只回傳遮蔽後的 Email，不含內容與備註 | `inquiries:manage` |
-| GET | `/api/admin/inquiries/[id]` | 詳情，含完整 Email、內容與內部備註 | `inquiries:manage` |
+| POST | `/api/contact` | body `{submissionId,name,email,typeId,message,consent,captchaToken,details?}`；`submissionId` 由瀏覽器產生（16–64 字元英數與連字號），重送回成功且不新增。上限：稱呼 100、Email 254、內容 5000 字。`details` 見下方「依類型的選填欄位」 | Public（限流 + CAPTCHA） |
+| GET | `/api/admin/inquiries` | query `status`（舊值 `CLOSED` 視為 `ARCHIVED`）、`type`、`deleted=1`、`page`；每頁 20 筆，只回傳遮蔽後的 Email，不含內容、選填欄位與備註 | `inquiries:manage` |
+| GET | `/api/admin/inquiries/[id]` | 詳情，含完整 Email、內容、選填欄位 `details` 與內部備註 | `inquiries:manage` |
 | PATCH | `/api/admin/inquiries/[id]` | `{status?,note?,updatedAt}`（只送有變動的欄位；狀態 `UNREAD`、`READ`、`REPLIED`、`DECLINED`、`ARCHIVED`）、`{markRead:true,updatedAt}`（限目前未讀，改為處理中），或 `{restore:true}`。`updatedAt` 取自詳情，版本不符回 409 | `inquiries:manage` |
 | DELETE | `/api/admin/inquiries/[id]` | 軟刪除；封存的資料回 409 | `inquiries:manage` |
 | POST | `/api/admin/inquiries/[id]/notify` | 重寄管理通知；通知未啟用回 400，60 秒內重複寄送回 429 | `inquiries:manage` |
-| GET | `/api/admin/inquiries/export` | query `status`（舊值 `CLOSED` 視為 `ARCHIVED`）、`type`；串流 CSV（台北時間）。先寫入稽核紀錄，失敗時回 500 且不輸出；`type` 格式不符回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `inquiries:manage` 與 `exports:download` |
+| GET | `/api/admin/inquiries/export` | query `status`（舊值 `CLOSED` 視為 `ARCHIVED`）、`type`；串流 CSV（台北時間），六個選填欄位以中文名稱接在最後。先寫入稽核紀錄，失敗時回 500 且不輸出；`type` 格式不符回 400，`Sec-Fetch-Site` 不是 `same-origin`／`none` 回 403 | `inquiries:manage` 與 `exports:download` |
 | PUT | `/api/admin/inquiries/settings` | partial：`showContact`、`contactTitle`、`contactDesc`、`showContactForm`、`contactSuccessMessage`、`inquiryNotifyEnabled`、`inquiryNotifyEmail` | `settings:manage` |
-| GET/POST/PUT | `/api/admin/inquiry-types` | 清單（含已刪除）、新增 `{name,slug,hint,enabled}`、以 `{ids}` 重新排序 | `settings:manage` |
-| PUT/DELETE/PATCH | `/api/admin/inquiry-types/[id]` | 更新、軟刪除、`{restore:true}` 還原；網址參數重複回 409 | `settings:manage` |
+| GET/POST/PUT | `/api/admin/inquiry-types` | 清單（含已刪除）、新增 `{name,slug,hint,enabled,fieldGroup?}`、以 `{ids}` 重新排序 | `settings:manage` |
+| PUT/DELETE/PATCH | `/api/admin/inquiry-types/[id]` | 更新（未送出 `fieldGroup` 時維持原值）、軟刪除、`{restore:true}` 還原；網址參數重複回 409 | `settings:manage` |
 
-`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用、`413` 內容超過 64KB、`415` 不是 `application/json`、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。
+`/api/contact` 的狀態碼：`201` 已保存、`200` 重複送出、`400` 欄位有誤、`403` 人機驗證未通過、`409` 邀約類型已停用、表單欄位已變更或所選服務目前未提供、`413` 內容超過 64KB、`415` 不是 `application/json`、`429` 限流（含 `Retry-After`）、`500` 無法保存、`503` 表單未開放。所有回應為 `private, no-store`。`400` 與 `409` 的 `code` 是第一個有誤的欄位，例如 `typeId`、`service`、`budget`。
+
+依類型的選填欄位（`details`）是「欄位代碼：字串」的物件，全部選填。新版表單即使未填也送出 `{}`，省略 `details` 時記錄舊版同意聲明。若其他欄位組的已知欄位去除前後空白後仍有值，回 409（`code` 為 `typeId`），請訪客重新確認，不收件。未知欄位忽略，選項不在清單時回 400。欄位與選項定義在 `web/src/modules/inquiries/domain/inquiry-fields.ts`。
+
+| `fieldGroup` | 欄位 |
+|---|---|
+| `PROJECT` | `service`（已公開服務項目頁中上架服務的 `id`，或 `_unsure`）、`budget`（`undecided`、`under-30k`、`30k-100k`、`over-100k`） |
+| `LECTURE` | `topic`（`ai-marketing`、`seo-ai-search`、`social`、`digital-ads`）、`schedule`（200 字內） |
+| `EXPERIENCE` | `experienceType`（`food`、`daily-goods`、`space-event`、`other`）、`cooperation`（200 字內） |
+| `NONE` | 無（新增類型時的預設值） |
+
+保存時另存送出當時的服務名稱 `serviceName`；都沒填時 `details` 為 `null`。
+
 合作聯絡與邀約類型的後台寫入另需同源 `Origin`，不符回 403。
 管理通知信箱不出現在 `/api/site-settings`。到期（收件滿 180 天）的聯絡在所有後台端點視為不存在。
 

@@ -1,16 +1,19 @@
 import { Prisma, type InquiryStatus as PrismaInquiryStatus } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import type { InquiryFilter, InquiryRecord, InquiryRepository } from "../../application/ports";
 
 const select = {
-  id: true, submissionId: true, typeId: true, typeName: true, name: true, email: true, message: true, note: true,
+  id: true, submissionId: true, typeId: true, typeName: true, name: true, email: true, message: true, details: true, note: true,
   status: true, consentVersion: true, notifyStatus: true, createdAt: true, updatedAt: true, expiresAt: true, deletedAt: true,
 } satisfies Prisma.ContactInquirySelect;
 
 const archivedStatuses: PrismaInquiryStatus[] = ["ARCHIVED", "CLOSED"];
 
+const detailsSchema = z.record(z.string(), z.string()).nullable();
+
 function toInquiryRecord(row: Prisma.ContactInquiryGetPayload<{ select: typeof select }>): InquiryRecord {
-  return { ...row, status: row.status === "CLOSED" ? "ARCHIVED" : row.status };
+  return { ...row, details: detailsSchema.parse(row.details), status: row.status === "CLOSED" ? "ARCHIVED" : row.status };
 }
 
 const newestFirst: Prisma.ContactInquiryOrderByWithRelationInput[] = [{ createdAt: "desc" }, { id: "desc" }];
@@ -32,7 +35,7 @@ export const inquiryRepositoryPrisma: InquiryRepository = {
 
   async create(input) {
     try {
-      const { id } = await prisma.contactInquiry.create({ data: input, select: { id: true } });
+      const { id } = await prisma.contactInquiry.create({ data: { ...input, details: input.details ?? Prisma.DbNull }, select: { id: true } });
       return { status: "created", id };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { status: "duplicate" };

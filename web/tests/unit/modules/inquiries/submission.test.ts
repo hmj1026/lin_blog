@@ -18,12 +18,15 @@ function setup(options: {
   settings?: Parameters<typeof memorySettings>[0];
   types?: Parameters<typeof memoryTypes>[0];
   captchaConfigured?: boolean;
+  services?: Array<{ id: string; name: string }>;
 } = {}) {
   const inquiries = memoryInquiries();
   const verify = vi.fn(async (): Promise<{ ok: true } | { ok: false; reason: "invalid-token" }> => ({ ok: true }));
   const check = vi.fn(async (): Promise<{ allowed: true } | { allowed: false; retryAfterSeconds: number }> => ({ allowed: true }));
+  const services = options.services ?? [{ id: "seo", name: "搜尋行銷" }];
   const submission = createInquirySubmission({
     inquiries: inquiries.repo,
+    services: { listOpen: async () => [...services] },
     types: memoryTypes(options.types).repo,
     settings: memorySettings(options.settings).repo,
     captcha: () => ({ verify }),
@@ -31,14 +34,14 @@ function setup(options: {
     rateLimiter: () => ({ check }),
     now: () => NOW,
   });
-  return { submission, rows: inquiries.rows, verify, check };
+  return { submission, rows: inquiries.rows, verify, check, services };
 }
 
 describe("合作聯絡送出", () => {
   it("成功送出：保存內容、收件時間、同意版本、類型名稱與 180 天後的清除時間", async () => {
     const { submission, rows } = setup();
 
-    const result = await submission.submit(input);
+    const result = await submission.submit({ ...input, details: {} });
 
     expect(result).toEqual({ status: "created", id: "inquiry-1", message: DEFAULT_SUCCESS_MESSAGE });
     expect([...rows.values()][0]).toMatchObject({
@@ -102,7 +105,7 @@ describe("合作聯絡送出", () => {
     const inquiries = memoryInquiries();
     let allowed = true;
     const submission = createInquirySubmission({
-      inquiries: inquiries.repo, types: memoryTypes().repo, settings: settings.repo,
+      inquiries: inquiries.repo, types: memoryTypes().repo, settings: settings.repo, services: { listOpen: async () => [] },
       captcha: () => ({ verify: async () => ({ ok: true }) }), captchaConfigured: () => true,
       rateLimiter: () => ({ check: async () => allowed ? { allowed: true } : { allowed: false, retryAfterSeconds: 5 } }),
       now: () => NOW,
@@ -121,7 +124,7 @@ describe("合作聯絡送出", () => {
     const settings = memorySettings();
     const inquiries = memoryInquiries();
     const submission = createInquirySubmission({
-      inquiries: inquiries.repo, types: types.repo, settings: settings.repo,
+      inquiries: inquiries.repo, types: types.repo, settings: settings.repo, services: { listOpen: async () => [] },
       captcha: () => ({
         verify: async () => {
           await change({ types, settings });
@@ -203,7 +206,72 @@ describe("合作聯絡送出", () => {
 
     expect(await submission.availability()).toEqual({
       available: true, reasons: [],
-      types: [{ id: "type-project", slug: "project", name: "接案合作", hint: "請說明專案內容" }],
+      types: [{ id: "type-project", slug: "project", name: "接案合作", hint: "請說明專案內容", fieldGroup: "PROJECT" }],
+      services: [{ id: "seo", name: "搜尋行銷" }],
     });
+  });
+
+  it("沒有接案類型時不提供服務清單", async () => {
+    const { submission } = setup({ types: [typeRecord({ fieldGroup: "LECTURE" })] });
+
+    expect((await submission.availability()).services).toEqual([]);
+  });
+});
+
+describe("依類型的選填欄位", () => {
+  const saved = (rows: ReturnType<typeof setup>["rows"]) => [...rows.values()][0]?.details;
+
+  it("保存當時的服務名稱，忽略未知欄位與其他類型的空白欄位", async () => {
+    const { submission, rows, services } = setup();
+
+    await submission.submit({ ...input, details: { service: "seo", budget: "over-100k", topic: " ", other: "x" } });
+    services[0].name = "改名後";
+
+    expect(saved(rows)).toEqual({ service: "seo", serviceName: "搜尋行銷", budget: "over-100k" });
+  });
+
+  it.each([
+    ["舊頁面沒有送出明細", typeRecord(), undefined],
+    ["全部留空", typeRecord(), { service: "", budget: "" }],
+    ["類型沒有欄位組", typeRecord({ fieldGroup: "NONE" }), {}],
+  ])("%s 時照常收件，明細為空", async (_label, type, details) => {
+    const { submission, rows } = setup({ types: [type] });
+
+    expect(await submission.submit({ ...input, details })).toMatchObject({ status: "created" });
+    expect(saved(rows)).toBeNull();
+    expect([...rows.values()][0].consentVersion).toBe(details === undefined ? "2026-12-25-v1" : CONTACT_CONSENT_VERSION);
+  });
+
+  it("欄位組改為無時，已填的服務不可直接丟棄", async () => {
+    const { submission, rows, verify } = setup({ types: [typeRecord({ fieldGroup: "NONE" })] });
+    expect(await submission.submit({ ...input, details: { service: "seo" } })).toEqual({ status: "fields-changed" });
+    expect(rows.size).toBe(0);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("選項不在清單時指出欄位，不驗證也不保存", async () => {
+    const { submission, rows, verify } = setup();
+
+    const result = await submission.submit({ ...input, details: { budget: "bad" } });
+
+    expect(result).toEqual({ status: "invalid", errors: { budget: expect.any(String) } });
+    expect(verify).not.toHaveBeenCalled();
+    expect(rows.size).toBe(0);
+  });
+
+  it("所選服務已下架時不保存，也不消耗人機驗證", async () => {
+    const { submission, rows, verify } = setup();
+
+    expect(await submission.submit({ ...input, details: { service: "gone" } })).toEqual({ status: "service-unavailable" });
+    expect(verify).not.toHaveBeenCalled();
+    expect(rows.size).toBe(0);
+  });
+
+  it("人機驗證期間服務下架時不保存", async () => {
+    const { submission, rows, verify, services } = setup();
+    verify.mockImplementation(async () => { services.length = 0; return { ok: true }; });
+
+    expect(await submission.submit({ ...input, details: { service: "seo" } })).toEqual({ status: "service-unavailable" });
+    expect(rows.size).toBe(0);
   });
 });

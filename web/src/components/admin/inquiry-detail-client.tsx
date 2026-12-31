@@ -18,6 +18,8 @@ export type InquiryDetail = {
   email: string;
   typeName: string;
   message: string;
+  /** 依類型的選填欄位；只含已填寫的。 */
+  details: Array<{ label: string; value: string }>;
   note: string | null;
   status: InquiryStatus;
   receivedAt: string;
@@ -111,6 +113,7 @@ export function InquiryDetailClient({ inquiry, notificationActive }: { inquiry: 
 
   const facts: Array<[string, string]> = [
     ["聯絡識別碼", inquiry.id], ["稱呼", inquiry.name], ["Email", inquiry.email], ["邀約類型", inquiry.typeName],
+    ...inquiry.details.map(({ label, value }): [string, string] => [label, value]),
     ["收件時間", inquiry.receivedAt], ["清除日期", inquiry.purgeDate],
   ];
 

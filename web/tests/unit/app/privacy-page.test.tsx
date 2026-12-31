@@ -31,7 +31,8 @@ describe("Privacy page", () => {
     const section = screen.getByRole("region", { name: "合作聯絡" });
 
     for (const text of [
-      "稱呼", "Email", "邀約類型", "內容", "回覆", "本站管理者", "Google reCAPTCHA", "不寫入資料庫", "180 天",
+      "稱呼", "Email", "邀約類型", "內容", "想詢問的服務", "每月行銷預算", "講題方向", "預計日期與人數", "體驗類型", "希望的合作形式", "選填",
+      "回覆", "本站管理者", "Google reCAPTCHA", "不寫入資料庫", "180 天",
       "備份", "輪替週期", "Resend", "與 Newsletter 分開", CONTACT_CONSENT_VERSION,
     ]) {
       expect(section).toHaveTextContent(text);

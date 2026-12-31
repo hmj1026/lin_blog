@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
 import {
-  describeFeaturedCaseProblem, findHomepageReferences, getActiveLayout, getEditorialHome, getPublishedPages, isUnpublishedPage,
+  describeFeaturedCaseProblem, findHomepageReferences, getActiveLayout, getEditorialHome, getPublishedPages, getServicesPageView, isUnpublishedPage,
 } from "@/lib/server/storefront";
-import { postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { servicesPageSchema } from "@/modules/site-pages/client";
 import { DEFAULT_HOMEPAGE, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
+  inquiryQueries: { getFormAvailability: vi.fn() },
   postsQueries: {
     listPublishedPosts: vi.fn(), listPublishedPostsByIds: vi.fn(), listActiveCategories: vi.fn(), listAllCategories: vi.fn(),
     listPublishedPostsPaginated: vi.fn(), getPostById: vi.fn(),
@@ -50,6 +52,14 @@ function given(settings: object | null, cases: number, collaboration: boolean, s
 }
 
 describe("已發布的獨立頁面", () => {
+  it.each([["LECTURE", false], ["PROJECT", true]] as const)("公開與預覽服務頁只有 %s 類型時的詢問連結", async (fieldGroup, expected) => {
+    given({ showContact: true }, 0, false, true);
+    vi.mocked(inquiryQueries.getFormAvailability).mockResolvedValue({
+      available: true, reasons: [], services: [], types: [{ id: "1", slug: "custom", name: "合作", hint: "", fieldGroup }],
+    });
+    expect((await getServicesPageView(servicesPageSchema.parse({}))).contactOpen).toBe(expected);
+  });
+
   it("尚未建立設定時只有文章總覽", async () => {
     given(null, 0, false);
     expect(await getPublishedPages()).toEqual({ blog: true, about: false, cases: false, collaboration: false, contact: false, services: false });
