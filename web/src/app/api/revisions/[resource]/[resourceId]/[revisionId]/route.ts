@@ -4,11 +4,14 @@ import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { privateNoStore } from "@/lib/server/private-no-store";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { revisionContext } from "@/lib/server/revision-context";
-import { isRevisionResource, revisionsUseCases } from "@/modules/revisions";
+import { isRevisionResource, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
 
 type Context = { params: Promise<{ resource: string; resourceId: string; revisionId: string }> };
 
 export const dynamic = "force-dynamic";
+
+/** 內容會指定文章或案例的項目；比較時須決定能否顯示未公開的標題。 */
+const REFERENCES_POSTS = new Set<RevisionResource>(["homepage", "services"]);
 
 async function readTarget(context: Context) {
   const { resource, resourceId, revisionId } = await context.params;
@@ -21,7 +24,7 @@ export async function GET(request: Request, context: Context) {
   const target = await readTarget(context);
   if (!target) return privateNoStore(jsonError("變更紀錄不存在", 404));
   return guardedRoute(request, { any: [target.policy.permission].flat() }, "admin.revisions.detail_failed", async () => {
-    const canReadUnpublishedPosts = target.resource === "homepage" && await requirePermission("posts:write") === null;
+    const canReadUnpublishedPosts = REFERENCES_POSTS.has(target.resource) && await requirePermission("posts:write") === null;
     const detail = await revisionsUseCases.describeRevision(target.resource, target.resourceId, target.revisionId, { canReadUnpublishedPosts });
     return jsonOk(detail);
   });

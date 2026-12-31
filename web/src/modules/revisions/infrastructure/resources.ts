@@ -14,6 +14,16 @@ import { REVISION_FIELD_LABELS } from "../domain/revision-labels";
 
 type PageSource = Pick<ResourceAdapter, "upgrade" | "names"> & { publicContent: () => Promise<object> };
 
+/** 指定的文章與案例名稱；沒有文章權限時不透露未公開的標題。 */
+async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
+  const posts = await postsUseCases.listActiveFeaturedPostMetadata(ids);
+  return posts.map((post): [string, string] => {
+    // 案例頁可能整體關閉，案例一律依文章權限顯示標題
+    const readable = post.type === "ARTICLE" && isReadablePost(post, { allowDraft: false });
+    return [post.id, canReadUnpublishedPosts || readable ? post.title : "未公開的文章"];
+  });
+}
+
 const pages: Record<DraftPage, PageSource> = {
   homepage: {
     publicContent: async () => ({
@@ -22,18 +32,17 @@ const pages: Record<DraftPage, PageSource> = {
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     async names(ids, canReadUnpublishedPosts) {
       const [categories, posts] = await Promise.all([
-        postsUseCases.listActiveCategories(), postsUseCases.listActiveFeaturedPostMetadata(ids),
+        postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts),
       ]);
-      const names = new Map(categories.map(({ id, name }) => [id, name]));
-      for (const post of posts) {
-        const readable = post.type === "ARTICLE" && isReadablePost(post, { allowDraft: false });
-        names.set(post.id, canReadUnpublishedPosts || readable ? post.title : "未公開的文章");
-      }
-      return names;
+      return new Map([...categories.map(({ id, name }): [string, string] => [id, name]), ...posts]);
     },
   },
   about: { publicContent: () => siteSettingsUseCases.getOrCreateDefault() },
   collaboration: { publicContent: () => sitePagesUseCases.getCollaboration() },
+  services: {
+    publicContent: () => sitePagesUseCases.getServices(),
+    names: async (ids, canReadUnpublishedPosts) => new Map(await postNames(ids, canReadUnpublishedPosts)),
+  },
 };
 
 /** 與草稿比較，還原也只放進草稿；舊草稿缺少後來新增的欄位，與發布流程一樣沿用公開值。 */

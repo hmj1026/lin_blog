@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { SINGLETON_ID, latestRevisionId, lockRevisions, type RevisionContext } from "@/modules/revisions/record";
 import { writeHomepage, type Homepage } from "@/modules/site-appearance/draft";
-import { writeCollaboration, type SitePageRecord } from "@/modules/site-pages/draft";
+import { writeCollaboration, writeServices, type ServicesPage, type SitePageRecord } from "@/modules/site-pages/draft";
 import { writeAbout, type AboutDraft } from "@/modules/site-settings/draft";
 import type { DraftRecord, PageDraftRepository } from "../../application/ports";
 import type { DraftPage } from "../../domain";
@@ -14,6 +14,7 @@ const PUBLISHERS: Record<DraftPage, (tx: Tx, content: object, revision: Revision
   homepage: (tx, content, revision) => writeHomepage(tx, content as Homepage, revision),
   about: (tx, content, revision) => writeAbout(tx, content as AboutDraft, revision),
   collaboration: (tx, content, revision) => writeCollaboration(tx, content as SitePageRecord, revision),
+  services: (tx, content, revision) => writeServices(tx, content as ServicesPage, revision),
 };
 
 const target = (page: DraftPage) => ({ resource: page, id: SINGLETON_ID });

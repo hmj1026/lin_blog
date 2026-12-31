@@ -20,6 +20,7 @@ const PAGES: Record<DraftPage, { action: AuditAction; resourceType: string; reso
   homepage: { action: "appearance.homepage_updated", resourceType: "site-appearance", resourceId: "default" },
   about: { action: "settings.about_updated", resourceType: "site-settings", resourceId: "default" },
   collaboration: { action: "page.collaboration_updated", resourceType: "site-page", resourceId: "collaboration" },
+  services: { action: "page.services_updated", resourceType: "site-page", resourceId: "services" },
 };
 
 /** 發布草稿；只有管理者可以。 */

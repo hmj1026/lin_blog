@@ -9,6 +9,7 @@ import { sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 /** 各固定頁面目前是否公開。 */
 const IS_PUBLIC: Record<string, () => Promise<boolean>> = {
   "/admin/about": async () => (await siteSettingsQueries.getDefault())?.showAbout ?? false,
+  "/admin/services": async () => (await sitePagesQueries.getServices()).published,
   "/admin/collaboration": async () => (await sitePagesQueries.getCollaboration()).published,
 };
 

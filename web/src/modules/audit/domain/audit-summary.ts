@@ -80,6 +80,7 @@ const REVISION_ACTIONS = new Set(["revision.restored", "user.reverted", "role.re
 const HOMEPAGE_FIELDS = new Set<string>(REVISION_FIELDS.homepage);
 const POST_CHANGE_FIELDS = new Set(Object.keys(POST_CHANGE_LABELS));
 const PAGE_FIELDS = new Set(Object.keys(sitePageSchema.shape));
+const SERVICES_FIELDS = new Set<string>(REVISION_FIELDS.services);
 
 /** 將 audit 摘要縮減為有界且不含密碼、token 或完整內容的白名單資料。 */
 export function sanitizeAuditSummary(value: unknown, action?: string): AuditSummary {
@@ -87,7 +88,8 @@ export function sanitizeAuditSummary(value: unknown, action?: string): AuditSumm
   const allowedFields = action === "appearance.homepage_updated" ? HOMEPAGE_FIELDS
     : reverting ? REVISION_FIELD_KEYS
     : action === "post.changes_published" ? POST_CHANGE_FIELDS
-    : action === "page.collaboration_updated" ? PAGE_FIELDS : ALLOWED_CHANGED_FIELDS;
+    : action === "page.collaboration_updated" ? PAGE_FIELDS
+    : action === "page.services_updated" ? SERVICES_FIELDS : ALLOWED_CHANGED_FIELDS;
   // 還原與發布變更的欄位名稱都來自固定清單，全部保留
   const maxFields = reverting || action === "post.changes_published" ? allowedFields.size : MAX_ITEMS;
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};

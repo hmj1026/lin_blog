@@ -57,6 +57,9 @@ export function contentPath(slug: string, type: PostType) {
   return type === "CASE" ? casePath(slug) : postPath(slug);
 }
 
+/** 帶著想詢問的服務前往合作聯絡。 */
+export const serviceInquiryPath = (serviceId: string) => `/contact?service=${encodeURIComponent(serviceId)}` as const;
+
 /** 貼到社群平台的完整網址；來源標記讓 GA4 與站內統計分得出是哪個平台帶來的。 */
 export const shareUrl = ({ path, slug, platform }: { path: string; slug: string; platform: string }) =>
   `${getSiteUrl()}${path}?utm_source=${platform}&utm_medium=social&utm_campaign=${encodeURIComponent(slug)}`;

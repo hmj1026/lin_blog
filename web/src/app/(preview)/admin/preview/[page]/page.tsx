@@ -3,9 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { PreviewFrame } from "@/components/preview-frame";
+import { ServicesTemplate } from "@/components/services-template";
 import { SiteContentPage } from "@/components/site-content-page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
+import { getServicesPageView } from "@/lib/server/storefront";
 import { pageDraftQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { PAGE_DRAFT_PERMISSIONS, isDraftPage, type DraftPage } from "@/modules/page-drafts/client";
 import { HOMEPAGE_LAYOUTS, toRenderableHomepage, type Homepage, type SiteLayout } from "@/modules/site-appearance/client";
@@ -77,6 +79,11 @@ const PREVIEWS: Record<DraftPage, (input: PreviewInput) => Promise<React.ReactNo
     return render(active, undefined, (
       <SiteContentPage {...page} title={page.title?.trim() || "合作邀約"} testId="collaboration-page" previewing />
     ));
+  },
+
+  async services({ draft, active }) {
+    const page = { ...await sitePagesQueries.getServices(), ...draft };
+    return render(active, undefined, <ServicesTemplate {...await getServicesPageView(page)} />);
   },
 };
 

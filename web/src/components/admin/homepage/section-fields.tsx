@@ -13,7 +13,7 @@ export type Choices = {
 };
 
 /** 精選案例的選擇與不顯示原因。 */
-function CaseChoice({ caseId, onChange, cases = [], caseProblem, casesClosed }: Pick<Choices, "cases" | "caseProblem" | "casesClosed"> & {
+export function CaseChoice({ caseId, onChange, cases = [], caseProblem, casesClosed }: Pick<Choices, "cases" | "caseProblem" | "casesClosed"> & {
   caseId: string; onChange: (caseId: string) => void;
 }) {
   const listed = cases.some(({ id }) => id === caseId);

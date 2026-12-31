@@ -76,7 +76,7 @@ const content = async () => (await drafts.get("about"))?.content;
 
 beforeEach(() => {
   memory = memoryRepository();
-  drafts = createPageDraftUseCases({ repo: memory.repo, rules: { homepage: rules, about: rules, collaboration: rules } });
+  drafts = createPageDraftUseCases({ repo: memory.repo, rules: { homepage: rules, about: rules, collaboration: rules, services: rules } });
 });
 
 describe("儲存草稿", () => {

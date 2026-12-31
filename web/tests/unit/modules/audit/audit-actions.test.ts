@@ -29,7 +29,7 @@ const MEDIUM = [
   "category.deleted", "category.merge_undone", "category.merged", "category.restored",
   "industry.deleted", "industry.restored",
   "inquiry.deleted", "inquiry.restored", "inquiry.settings_updated", "inquiry_type.deleted", "inquiry_type.restored",
-  "media.deleted", "media.restored", "newsletter.settings_updated", "page.collaboration_updated",
+  "media.deleted", "media.restored", "newsletter.settings_updated", "page.collaboration_updated", "page.services_updated",
   "post.deleted", "post.published", "post.restored", "post.scheduled", "post.slug_changed", "post.unpublished",
   "posts.batch_draft", "posts.batch_publish",
   "revision.restored", "settings.about_updated", "settings.updated",

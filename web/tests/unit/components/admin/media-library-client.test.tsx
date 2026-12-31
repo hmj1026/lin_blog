@@ -245,12 +245,12 @@ describe("MediaLibraryClient", () => {
   });
 });
 
-it("合作邀約引用提供編輯頁連結", async () => {
-  const references = [{ resourceType: "site-page", resourceId: "collaboration", label: "合作邀約內容", certainty: "exact" }];
+it.each([["collaboration", "合作邀約"], ["services", "服務項目"]])("固定頁面 %s 的引用提供自己的編輯頁連結", async (resourceId, name) => {
+  const references = [{ resourceType: "site-page", resourceId, label: `${name}內容`, certainty: "exact" }];
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { references } }) });
   renderLibrary();
   await userEvent.click(screen.getAllByRole("button", { name: "刪除" })[0]);
-  expect(await screen.findByRole("link", { name: "編輯合作邀約" })).toHaveAttribute("href", "/admin/collaboration");
+  expect(await screen.findByRole("link", { name: `編輯${name}` })).toHaveAttribute("href", `/admin/${resourceId}`);
 });
 
 it("人工檢查合作邀約引用時也能開啟編輯頁", async () => {
