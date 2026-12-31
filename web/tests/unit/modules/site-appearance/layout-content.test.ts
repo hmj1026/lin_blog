@@ -5,11 +5,62 @@ import {
   DEFAULT_HOMEPAGE, findBlankV9Titles, homepageDraftSchema, homepageSchema,parsePublishableHomepage, toRenderableHomepage, type Homepage,
 } from "@/modules/site-appearance/domain/homepage";
 import {
-  defaultArrangement, layoutColumns, pickLayoutContent, readLayoutContent, resolveSelectedLayout,
+  blankMissingLayoutKeys, defaultArrangement, layoutColumns, mergeLayoutContent, omitUnchangedLayoutKeys, pickLayoutContent,
+  readLayoutContent, resolveSelectedLayout,
 } from "@/modules/site-appearance/domain/layout-content";
 
 const draft = (patch: object) => ({ ...structuredClone(DEFAULT_HOMEPAGE), ...patch }) as Homepage;
 const image = { image: "/api/files/a", alt: "海邊", focus: { x: 20, y: 80 } };
+
+describe("版型內容逐鍵併入", () => {
+  const cleared = { image: "", alt: "", focus: { x: 50, y: 50 } };
+
+  it("三個物件以鍵併入，缺少的鍵沿用底下的值，空值照樣蓋掉", () => {
+    const base = { layout: "CLASSIC", placements: { life: image, cta: image }, sectionExtras: { hero: { focus: { x: 1, y: 2 } } } };
+    expect(mergeLayoutContent(base, { placements: { life: cleared }, arrangements: { V9: defaultArrangement("V9") } })).toEqual({
+      ...base, placements: { life: cleared, cta: image }, arrangements: { V9: defaultArrangement("V9") },
+    });
+    expect(mergeLayoutContent(base, undefined)).toEqual(base);
+  });
+
+  it("還原的版本缺少目前有的鍵時補上空值；沒有該欄位的舊版本不動", () => {
+    const current = {
+      placements: { life: image, cta: image },
+      arrangements: { V9: { ...defaultArrangement("V9"), options: { showLatest: false } } },
+      sectionExtras: { hero: { focus: { x: 1, y: 2 } }, services: { title: "服務" } },
+    };
+    expect(blankMissingLayoutKeys({ placements: { life: image }, arrangements: {}, sectionExtras: {} }, current)).toEqual({
+      placements: { life: image, cta: cleared },
+      arrangements: { V9: defaultArrangement("V9") },
+      sectionExtras: {
+        hero: { focus: { x: 50, y: 50 } },
+        services: { eyebrow: "", title: "", description: "", links: [], serviceIds: [] },
+      },
+    });
+    expect(blankMissingLayoutKeys({ sections: [] }, current)).toEqual({ sections: [] });
+  });
+});
+
+describe("略過沒改的鍵", () => {
+  const cleared = { image: "", alt: "", focus: { x: 50, y: 50 } };
+  const published = {
+    layout: "EDITORIAL", placements: { life: image }, sectionExtras: { cta: { eyebrow: "", title: "聊聊", description: "", links: [] } },
+  };
+
+  it("與公開值相同、或公開沒有而值是空的鍵不留在草稿", () => {
+    expect(omitUnchangedLayoutKeys({
+      layout: "EDITORIAL",
+      placements: { life: { focus: image.focus, alt: image.alt, image: image.image }, cta: cleared },
+      sectionExtras: { cta: published.sectionExtras.cta, hero: { focus: { x: 50, y: 50 } } },
+      arrangements: { V9: defaultArrangement("V9") },
+    }, published)).toEqual({});
+  });
+
+  it("與公開值不同的鍵保留，包含清掉公開圖片的空值", () => {
+    const edits = { layout: "NOTEBOOK", placements: { life: cleared, cta: image } };
+    expect(omitUnchangedLayoutKeys(edits, published)).toEqual(edits);
+  });
+});
 
 describe("版型宣告", () => {
   it("V9 可以選用，工具箱尚未開放", () => {
@@ -156,7 +207,7 @@ describe("首頁草稿的版型欄位", () => {
     expect(() => parsePublishableHomepage(draft({ placements: { life: { ...image, alt: " " } } })))
       .toThrow("版面圖片「生活靈感區塊」替代文字");
     expect(() => parsePublishableHomepage(draft({ placements: { cta: { ...image, image: "https://evil.example/a.jpg" } } })))
-      .toThrow("版面圖片「行動呼籲區塊」圖片");
+      .toThrow("版面圖片「合作區塊」圖片");
     expect(parsePublishableHomepage(draft({ placements: { life: { image: "", alt: "", focus: image.focus } } })).placements)
       .toHaveProperty("life");
   });

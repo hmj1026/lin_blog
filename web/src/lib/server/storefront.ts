@@ -9,7 +9,7 @@ import { isReadablePost } from "@/modules/posts";
 import { UNCATEGORIZED_CATEGORY, type PublicCaseInfo } from "@/modules/posts/client";
 import { describeFeaturedCaseIneligibility, isEligibleFeaturedCase } from "@/modules/site-appearance";
 import {
-  applyV9Switches, HOME_SECTION_LABELS, NAV_ITEM_PATHS, resolvePageSwitches, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
+  applyV9Switches, HOME_SECTION_LABELS, NAV_ITEM_PATHS, resolvePageSwitches, SECTION_EXTRA_LABELS, SITE_LAYOUT_REGISTRY, type Homepage, type HomeSection, type NavItemKey, type PageSwitches,
 } from "@/modules/site-appearance/client";
 import { toServicesView, type ServicesPage } from "@/modules/site-pages/client";
 
@@ -302,7 +302,9 @@ export async function getHomepageHealth(permissions: string[]): Promise<Homepage
 
 /** 首頁中指定了這個分類、或連結指向它的區塊名稱（含停用的區塊）。 */
 export async function findHomepageReferences(categoryId: string): Promise<string[]> {
-  const [{ sections }, categories] = await Promise.all([siteAppearanceQueries.getHomepage(), postsQueries.listAllCategories()]);
+  const [{ sections }, { sectionExtras }, categories] = await Promise.all([
+    siteAppearanceQueries.getHomepage(), siteAppearanceQueries.getLayoutContent(), postsQueries.listAllCategories(),
+  ]);
   const category = categories.find(({ id }) => id === categoryId);
   const pointsHere = (href: string) => {
     if (!category) return false;
@@ -311,9 +313,13 @@ export async function findHomepageReferences(categoryId: string): Promise<string
     const filter = href.startsWith("/blog?") ? new URLSearchParams(href.slice("/blog?".length)).get("category") : null;
     return filter === category.slug || filter === category.name;
   };
-  return sections
+  const fromSections = sections
     .filter(({ categoryIds, links }) => categoryIds.includes(categoryId) || links.some(({ href }) => pointsHere(href)))
     .map(({ key }) => HOME_SECTION_LABELS[key]);
+  const fromExtras = Object.entries(sectionExtras)
+    .filter(([, extra]) => "links" in extra && extra.links.some(({ href }) => pointsHere(href)))
+    .map(([key]) => SECTION_EXTRA_LABELS[key as keyof typeof SECTION_EXTRA_LABELS]);
+  return [...new Set([...fromSections, ...fromExtras])];
 }
 
 /** 沒有文章管理權限的人不應從精選清單得知未公開文章的標題。 */

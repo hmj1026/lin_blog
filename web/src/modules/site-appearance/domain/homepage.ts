@@ -4,7 +4,7 @@ import { isSiteImage } from "@/lib/frontend/site-identity";
 import { cuid, flag, integer, text } from "@/lib/validations/fields";
 import { copy, draftLinkSchema, isSafeHref, linkSchema } from "./copy-fields";
 import { placementLabel, SECTION_EXTRA_LABELS, type LayoutBlockKey } from "./declarations";
-import { defaultArrangement, draftLayoutFields, publishLayoutFields, type SectionExtras } from "./layout-content";
+import { defaultArrangement, draftLayoutFields, findMergedProblems, publishLayoutFields, type SectionExtras } from "./layout-content";
 import { insertMissing } from "./stored-items";
 
 /** 共用首頁設定的區塊；預設順序即顯示順序。 */
@@ -118,7 +118,7 @@ const pageSwitchFields = {
   showBlogLink: flag.optional(), showAbout: flag.optional(), showCases: flag.optional(),
   showSearchEntry: flag.optional(), showFooterSocial: flag.optional(), showFooterNewsletter: flag.optional(),
 };
-/** 立即生效的首頁寫入端點使用；不含只能隨草稿發布的版型欄位。 */
+/** 區塊、導覽與頁面開關；不含只能隨草稿發布的版型欄位。 */
 export const homepageSchema = z.object({ sections: homeSectionsSchema, navItems: navItemsSchema, ...pageSwitchFields }).strict();
 const publishableHomepageSchema = homepageSchema.extend(publishLayoutFields);
 
@@ -167,6 +167,17 @@ function describeIssue(content: Homepage, path: PropertyKey[], message: string) 
     where = `專用封面 ${linkIndex + 1} ${linkField === "imageAlt" ? "替代文字" : "圖片"}`;
   }
   return `首頁區塊「${name}」${where}：${message}`;
+}
+
+/** 接在問題項目後：這一項自己沒改，是目前公開的內容有問題。 */
+export const PUBLIC_PROBLEM_HINT = "（目前公開的內容，請在此一併修正）";
+
+/** 草稿併入公開值後的完整驗證。 */
+export function assertPublishableMerge(draft: Homepage, merged: Homepage) {
+  const problems = findMergedProblems(draft, merged).map(({ path, message, fromPublic }) => (
+    describeIssue(merged, path, message) + (fromPublic ? PUBLIC_PROBLEM_HINT : "")
+  ));
+  if (problems.length) throw badRequest(problems.join("\n"));
 }
 
 /** 只靠文字與圖片的區塊，全部留空時前台不顯示。 */

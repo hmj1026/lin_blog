@@ -6,7 +6,8 @@ import { DuplicateTaxonomySlug, industriesUseCases, isReadablePost, postsUseCase
 import { DuplicateRoleKey, securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import {
-  fillAddedFields, HOME_SECTION_LABELS, LAYOUT_DRAFT_KEYS, NAV_ITEM_PATHS, publicPageSwitches, type Homepage,
+  blankMissingLayoutKeys, fillAddedFields, HOME_SECTION_LABELS, LAYOUT_DRAFT_KEYS, mergeLayoutContent, NAV_ITEM_PATHS,
+  publicPageSwitches, type Homepage,
 } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
@@ -15,8 +16,10 @@ import type { RevisionResource, Snapshot } from "../domain/revision";
 import { REVISION_FIELD_LABELS } from "../domain/revision-labels";
 import { describeLayoutField } from "./describe-layout";
 
-type PageSource = Pick<ResourceAdapter, "upgrade" | "names" | "describe" | "inheritsPublic"> & {
+type PageSource = Pick<ResourceAdapter, "upgrade" | "names" | "describe" | "inheritsPublic" | "completeVersion"> & {
   publicContent: () => Promise<object>;
+  /** 草稿疊在公開內容上的方式；預設整個欄位取代。 */
+  merge?: (published: object, draft: object | undefined) => object;
   /** 補齊較早儲存的草稿沒有的內容，未填完的值維持原樣。 */
   fill?: (content: object) => object;
 };
@@ -39,6 +42,8 @@ const pages: Record<DraftPage, PageSource> = {
     }),
     describe: describeLayoutField,
     inheritsPublic: LAYOUT_DRAFT_KEYS,
+    merge: mergeLayoutContent,
+    completeVersion: blankMissingLayoutKeys,
     fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     async names(ids, canReadUnpublishedPosts) {
@@ -60,10 +65,12 @@ const pages: Record<DraftPage, PageSource> = {
 
 /** 與草稿比較，還原也只放進草稿；舊草稿缺少後來新增的欄位，與發布流程一樣沿用公開值。 */
 function draftAdapter(page: DraftPage): ResourceAdapter {
-  const { publicContent, fill = (content) => content, ...rest } = pages[page];
+  const {
+    publicContent, fill = (content) => content, merge = (published, draft) => ({ ...published, ...draft }), ...rest
+  } = pages[page];
   return {
     ...rest,
-    current: async () => fill({ ...await publicContent(), ...(await pageDraftUseCases.get(page))?.content }),
+    current: async () => fill(merge(await publicContent(), (await pageDraftUseCases.get(page))?.content)),
     update: (_id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
       pageDraftUseCases.restore(page, data, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
   };
@@ -140,13 +147,15 @@ export const revisionResources: Omit<RevisionDependencies, "repository"> = {
     navItems: new Map(Object.entries(NAV_ITEM_PATHS)),
   },
   getResource(resource) {
-    const { current, update, upgrade, names, describe, inheritsPublic } = isDraftPage(resource) ? draftAdapter(resource) : directAdapters[resource];
+    const { current, update, upgrade, names, describe, inheritsPublic, completeVersion } = isDraftPage(resource)
+      ? draftAdapter(resource) : directAdapters[resource];
     return {
       current: (id) => withConflict(() => current(id)),
       update: (id, payload, context, options) => withConflict(() => update(id, payload, context, options), payload),
       upgrade,
       describe,
       inheritsPublic,
+      completeVersion,
       names: names && ((ids, canRead) => withConflict(() => names(ids, canRead))),
     };
   },

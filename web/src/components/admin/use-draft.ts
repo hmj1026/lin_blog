@@ -48,14 +48,12 @@ function fillPublishedAt(json: string, publishedAt?: string | null): string {
  *
  * content 為目前畫面要儲存的內容；第一次 render 的值視為已儲存。
  */
-export function useDraft({ url, noun = "草稿", content, carried, draft, publicRevision, paused = null, onPublicChanged }: {
+export function useDraft({ url, noun = "草稿", content, draft, publicRevision, paused = null, onPublicChanged }: {
   /** 草稿端點；發布為其下的 `/publish`。 */
   url: string;
   /** 錯誤訊息中的稱呼，與 `DraftToolbar` 相同。 */
   noun?: string;
   content: object;
-  /** 畫面沒有編輯、儲存時原樣帶回的草稿欄位；不參與是否修改的比較。 */
-  carried?: object;
   draft: DraftMeta | null;
   publicRevision: number;
   /** 內容會移除格式而暫停自動儲存時的說明；手動儲存不受影響。 */
@@ -102,8 +100,7 @@ export function useDraft({ url, noun = "草稿", content, carried, draft, public
   /** 回傳是否已儲存。 */
   async function write(revision: number): Promise<boolean> {
     setFailure(null);
-    const sent = carried ? JSON.stringify({ ...carried, ...JSON.parse(json) }) : json;
-    const body = `{"content":${sent},"revision":${revision},"publicRevision":${base}}`;
+    const body = `{"content":${json},"revision":${revision},"publicRevision":${base}}`;
     const result = await request<DraftMeta>(url, `${noun}儲存失敗`, "PUT", body);
     if ("data" in result) {
       setSaved({ json, ...result.data });
@@ -162,6 +159,15 @@ export function useDraft({ url, noun = "草稿", content, carried, draft, public
     unsaved,
     save,
     dismissOverwrite: () => setOverwrite(null),
+
+    /** 發布後不再需要帶在草稿裡的欄位：自已儲存的內容移除，呼叫端同時自畫面內容移除，不算修改。 */
+    forget(keys: readonly string[]) {
+      setSaved((value) => {
+        const content = JSON.parse(value.json);
+        for (const key of keys) delete content[key];
+        return { ...value, json: JSON.stringify(content) };
+      });
+    },
 
     /** 直接儲存的內容已公開：以該內容為已儲存的狀態，之後的輸入視為尚未儲存的草稿。 */
     start(content: object, publicRevision: number) {

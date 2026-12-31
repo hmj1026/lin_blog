@@ -45,9 +45,9 @@ export const PLACEMENTS = {
   "services-header": "服務項目頁首",
   "cases-header": "實戰案例頁首",
   "tools-header": "行銷工具箱頁首",
-  "contact-header": "合作聯絡頁首",
+  "contact-header": "合作邀約頁首",
   life: "生活靈感區塊",
-  cta: "行動呼籲區塊",
+  cta: "合作區塊",
 } as const;
 
 /** 服務 ID 的格式與服務項目頁相同。 */
@@ -60,4 +60,4 @@ export function placementLabel(key: string) {
 }
 
 /** `sectionExtras` 的區塊：`hero`、`about` 只有焦點（文字與圖片在共用首頁設定），其餘是完整內容。 */
-export const SECTION_EXTRA_LABELS = { hero: "主視覺", about: "關於", services: "專業服務", tools: "行銷工具箱", cta: "行動呼籲" } as const;
+export const SECTION_EXTRA_LABELS = { hero: "主視覺", about: "關於", services: "專業服務", tools: "行銷工具箱", cta: "合作區塊" } as const;

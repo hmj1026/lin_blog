@@ -124,6 +124,91 @@ export const draftLayoutFields = {
   placements: placementsOf(draftPlacement).optional(),
 };
 
+/* 逐鍵併入：草稿只帶自己改過的鍵（圖片位置、版型、區塊），缺少的鍵用公開的值 */
+
+export const KEYED_LAYOUT_FIELDS = ["arrangements", "sectionExtras", "placements"] as const;
+
+/** 把 `edits` 疊在 `base` 上；三個版型物件往下併一層，其他欄位整個取代。清空的內容以空值表示，因此照樣蓋掉。 */
+export function mergeLayoutContent<B extends object, E extends object>(base: B, edits: E | null | undefined): B & E {
+  const merged = { ...base, ...edits } as Record<string, unknown>;
+  for (const field of KEYED_LAYOUT_FIELDS) {
+    const under = (base as Record<string, unknown>)[field];
+    const own = (edits as Record<string, unknown> | null | undefined)?.[field];
+    if (isRecord(under) && isRecord(own)) merged[field] = { ...under, ...own };
+  }
+  return merged as B & E;
+}
+
+const blankExtras = extrasSchema(draftLinkSchema).shape;
+const BLANK: Record<(typeof KEYED_LAYOUT_FIELDS)[number], (key: string) => unknown> = {
+  arrangements: (key) => defaultArrangement(key as ArrangedLayout),
+  sectionExtras: (key) => blankExtras[key as keyof SectionExtras].unwrap().parse({}),
+  placements: () => draftPlacement.parse({}),
+};
+
+/**
+ * 還原舊版本用：該版本沒有、目前內容有的鍵補上空值或預設值，發布後才會回到該版本的樣子。
+ * 版本紀錄沒有整個欄位時不補，沿用公開的值。
+ */
+export function blankMissingLayoutKeys<T extends object>(version: T, current: object): T {
+  const result = { ...version } as Record<string, unknown>;
+  for (const field of KEYED_LAYOUT_FIELDS) {
+    const saved = result[field];
+    const now = (current as Record<string, unknown>)[field];
+    if (!isRecord(saved) || !isRecord(now)) continue;
+    const missing = Object.keys(now).filter((key) => !Object.hasOwn(saved, key));
+    result[field] = { ...saved, ...Object.fromEntries(missing.map((key) => [key, BLANK[field](key)])) };
+  }
+  return result as T;
+}
+
+/** 不受鍵的順序影響的比較；資料庫回傳的 JSON 不保留順序。 */
+function isSame(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const [left, right] = [a, b] as Record<string, unknown>[];
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => Object.hasOwn(right, key) && isSame(left[key], right[key]));
+}
+
+/**
+ * 拿掉和公開值相同的版型欄位與鍵：改了又改回原值不算自己改過，之後發布才不會蓋掉他人的新內容。
+ * 公開沒有的鍵視為空值，因此清掉公開已有內容的空值會留下。
+ */
+export function omitUnchangedLayoutKeys<T extends object>(edits: T, published: object): T {
+  const result = { ...edits } as Record<string, unknown>;
+  const base = published as Record<string, unknown>;
+  if (result.layout === base.layout) delete result.layout;
+  for (const field of KEYED_LAYOUT_FIELDS) {
+    const own = result[field];
+    if (!isRecord(own)) continue;
+    const under = isRecord(base[field]) ? base[field] : {};
+    const changed = Object.entries(own).filter(([key, value]) => {
+      const blank = BLANK[field](key) as object;
+      return !isSame({ ...blank, ...value as object }, { ...blank, ...under[key] as object });
+    });
+    if (changed.length) result[field] = Object.fromEntries(changed);
+    else delete result[field];
+  }
+  return result as T;
+}
+
+/**
+ * 併入公開值之後的版型欄位再驗證一次，只查草稿帶到、這次要改寫的欄位。
+ * 草稿沒有帶的鍵出錯時，訊息註明問題在目前公開的內容。
+ */
+export function findMergedProblems(draft: object, merged: object) {
+  return KEYED_LAYOUT_FIELDS.flatMap((field) => {
+    const own = (draft as Record<string, unknown>)[field];
+    if (!isRecord(own)) return [];
+    const parsed = publishLayoutFields[field].safeParse((merged as Record<string, unknown>)[field]);
+    if (parsed.success) return [];
+    return parsed.error.issues.map(({ path, message }) => ({
+      path: [field, ...path], message, fromPublic: typeof path[0] === "string" && !Object.hasOwn(own, path[0]),
+    }));
+  });
+}
+
 /* 選用版型 */
 
 const selectionSchema = z.object({ layout: z.string(), legacy: z.string() });

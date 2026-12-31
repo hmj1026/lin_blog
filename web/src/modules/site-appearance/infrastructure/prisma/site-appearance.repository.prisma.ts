@@ -2,15 +2,22 @@ import { SiteLayout as LegacyLayout, type Prisma } from "@prisma/client";
 import { cache } from "react";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/media-reference-lock";
+import { ApiException } from "@/lib/errors";
+import { assertReferencedMediaUsable, DeletedMediaReferenceError, lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { changedFields, toSnapshot } from "@/modules/revisions/fields";
 import { SINGLETON_ID, withRevision, type RevisionContext } from "@/modules/revisions/record";
 import { DEFAULT_SITE_SETTING_KEY } from "@/modules/site-settings/client";
-import { DEFAULT_HOMEPAGE, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, type Homepage } from "../../domain/homepage";
+import { placementLabel } from "../../domain/declarations";
+import {
+  assertPublishableMerge, DEFAULT_HOMEPAGE, PAGE_SWITCH_KEYS, pickPageSwitches, PUBLIC_PROBLEM_HINT, publicPageSwitches,
+  type Homepage,
+} from "../../domain/homepage";
 import type { SiteAppearanceRepository } from "../../application/ports";
 import type { AppearanceProblem } from "../../application/use-cases";
 import type { SiteLayout } from "../../domain";
-import { layoutColumns, readLayoutContent, resolveSelectedLayout } from "../../domain/layout-content";
+import {
+  KEYED_LAYOUT_FIELDS, layoutColumns, mergeLayoutContent, readLayoutContent, resolveSelectedLayout,
+} from "../../domain/layout-content";
 import { assertNewFeaturedCase } from "./assert-new-featured-case";
 
 const KEY = "default";
@@ -37,30 +44,11 @@ export const siteAppearanceRepositoryPrisma: SiteAppearanceRepository = {
     return row && { layoutKey: row.layoutKey, selection: row.layoutSelection };
   },
 
-  async setLayout(layout, revision) {
-    // 同一交易留下首頁變更紀錄，之後發布草稿時才會發現版型已被改過
-    await prisma.$transaction(async (tx) => {
-      let layoutKey: string | undefined;
-      await withRevision(tx, { resource: "homepage", id: SINGLETON_ID, ...revision }, async () => {
-        const current = await readPublicHomepage(tx);
-        layoutKey ??= current.layoutKey;
-        return current.content;
-      }, async () => {
-        const data = layoutData(layout, layoutKey);
-        await tx.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, ...data }, update: data });
-      });
-    });
-  },
-
   getLayoutContent: () => readRow(),
 
   async getHomepage() {
     const row = await readRow();
     return row && { sections: row.homeSections, navItems: row.navItems };
-  },
-
-  async saveHomepage(homepage, revision) {
-    await prisma.$transaction(async (tx) => { await writeHomepage(tx, homepage, revision); });
   },
 };
 
@@ -98,12 +86,26 @@ async function readPublicHomepage(tx: Prisma.TransactionClient) {
 }
 type PublicHomepage = Awaited<ReturnType<typeof readPublicHomepage>>;
 
+/** 版面圖片引用了已刪除的媒體時，指出是哪個位置；`own` 是草稿自己帶的圖片位置。 */
+async function assertPlacementMedia(tx: Prisma.TransactionClient, placements: Homepage["placements"], own: object) {
+  for (const [key, { image }] of Object.entries(placements ?? {})) {
+    try {
+      await assertReferencedMediaUsable(tx, [image]);
+    } catch (error) {
+      if (!(error instanceof DeletedMediaReferenceError)) throw error;
+      const hint = Object.hasOwn(own, key) ? "" : PUBLIC_PROBLEM_HINT;
+      throw new ApiException(`版面圖片「${placementLabel(key)}」圖片：已被刪除，請重新選圖或移除${hint}`, 409, error.code);
+    }
+  }
+}
+
 /**
  * 在呼叫端的交易內寫入公開的首頁設定、頁面開關與版型內容，並保留寫入前的內容；
- * 回傳改變的欄位，版型有改時另回傳前後版型。沒有帶的版型欄位維持公開的值。
+ * 回傳改變的欄位，版型有改時另回傳前後版型。沒有帶的版型欄位維持公開的值；
+ * 版型物件裡沒有帶的鍵也以交易內讀到的公開值併入。
  */
-export async function writeHomepage(tx: Prisma.TransactionClient, homepage: Homepage, revision: RevisionContext) {
-  const { sections, navItems, layout, arrangements, sectionExtras, placements } = homepage;
+export async function writeHomepage(tx: Prisma.TransactionClient, draft: Homepage, revision: RevisionContext) {
+  const { sections, navItems, layout } = draft;
   let changedList: string[] = [];
   let before: PublicHomepage["content"] | undefined;
   let layoutKey: string | undefined;
@@ -114,23 +116,26 @@ export async function writeHomepage(tx: Prisma.TransactionClient, homepage: Home
     return current.content;
   }, async () => {
     await lockMediaReferencesShared(tx);
+    // 草稿沒有的欄位維持 undefined（不寫入）；有的欄位把公開值的其他鍵併進來
+    const merged: Homepage = mergeLayoutContent(before as Partial<Homepage>, draft);
+    const written = Object.fromEntries(KEYED_LAYOUT_FIELDS.map((field) => [field, draft[field] && merged[field]]));
+    assertPublishableMerge(draft, merged);
     await assertReferencedMediaUsable(tx, sections.flatMap((section) => [
       section.image, ...section.coverOverrides.map((cover) => cover.image),
-    ]).concat(Object.values(placements ?? {}).map(({ image }) => image)));
+    ]));
+    if (draft.placements) await assertPlacementMedia(tx, merged.placements, draft.placements);
     await assertNewFeaturedCase(tx, featuredCaseId(sections), featuredCaseId(before?.sections));
     // 草稿帶有版型就更新選用紀錄：舊映像改過 layoutKey 後，紀錄可能與目前版型相同但已過期
-    const data = {
-      homeSections: sections, navItems, arrangements, sectionExtras, placements,
-      ...(layout && layoutData(layout, layoutKey)),
-    };
+    const data = { homeSections: sections, navItems, ...written, ...(layout && layoutData(layout, layoutKey)) };
     await tx.siteAppearance.upsert({ where: { key: KEY }, create: { key: KEY, ...data }, update: data });
-    const switches = pickPageSwitches(homepage);
+    const switches = pickPageSwitches(draft);
     if (Object.keys(switches).length > 0) {
       const where = { key: DEFAULT_SITE_SETTING_KEY };
       await tx.siteSetting.upsert({ where, create: { ...where, ...switches }, update: switches });
     }
     // 以這次寫入的欄位為準比較：舊草稿沒有的開關不算變化
-    changedList = changedFields("homepage", toSnapshot("homepage", homepage), toSnapshot("homepage", before!));
+    const after = { ...draft, ...Object.fromEntries(Object.entries(written).filter(([, value]) => value)) };
+    changedList = changedFields("homepage", toSnapshot("homepage", after), toSnapshot("homepage", before!));
   });
   const from = before!.layout;
   return { changedFields: changedList, ...(layout && layout !== from && { layoutChange: { from, to: layout } }) };

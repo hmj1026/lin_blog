@@ -3,13 +3,10 @@ import { createSiteAppearanceUseCases } from "@/modules/site-appearance/applicat
 
 /** 以記憶體保存版型的假 repository。 */
 function setup(stored: string | null = null) {
-  let layout = stored;
   const onInvalid = vi.fn();
   const repo = {
-    getLayout: vi.fn(async () => (layout === null ? null : { layoutKey: layout, selection: null })),
-    setLayout: vi.fn(async (next: string) => { layout = next; }),
+    getLayout: vi.fn(async () => (stored === null ? null : { layoutKey: stored, selection: null })),
     getHomepage: vi.fn(async () => null),
-    saveHomepage: vi.fn(async () => undefined),
     getLayoutContent: vi.fn(async () => null),
   };
   return { repo, onInvalid, useCases: createSiteAppearanceUseCases({ repo, onInvalid }) };
@@ -31,17 +28,5 @@ describe("站點外觀", () => {
     repo.getLayout.mockRejectedValue(new Error("db down"));
     await expect(useCases.getLayout()).rejects.toThrow("db down");
     expect(onInvalid).not.toHaveBeenCalled();
-  });
-
-  it("切換後回報前後版型", async () => {
-    const { useCases } = setup();
-    expect(await useCases.changeLayout({ layout: "EDITORIAL" })).toEqual({ from: "CLASSIC", to: "EDITORIAL" });
-    expect(await useCases.getLayout()).toBe("EDITORIAL");
-  });
-
-  it.each([{}, { layout: "MAGAZINE" }, { layout: "EDITORIAL", extra: 1 }, null])("拒絕無效的版型 %j", async (payload) => {
-    const { repo, useCases } = setup("CLASSIC");
-    await expect(useCases.changeLayout(payload)).rejects.toThrow();
-    expect(repo.setLayout).not.toHaveBeenCalled();
   });
 });

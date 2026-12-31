@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DEFAULT_HOMEPAGE, type Homepage } from "../../src/modules/site-appearance/domain/homepage";
 import { loginAsAdmin } from "./helpers/auth";
+import { publishPage } from "./helpers/page-drafts";
 import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
 
 /** 由後台開啟編輯風預覽；預覽只影響這個瀏覽器，不改變訪客看到的版型。 */
 async function openEditorialPreview(page: Page) {
   await loginAsAdmin(page);
-  await page.goto("/admin/appearance");
+  await page.goto("/admin/appearance?tab=layout");
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "預覽「編輯風」（開新分頁）" }).click();
   const preview = await popup;
@@ -15,13 +16,7 @@ async function openEditorialPreview(page: Page) {
   return preview;
 }
 
-async function saveHomepage(page: Page, homepage: Homepage) {
-  // 後台寫入 API 只接受本站送出的請求；瀏覽器會自動帶 Origin，直接呼叫 API 則要自行附上
-  const response = await page.request.put("/api/site-appearance/homepage", {
-    data: homepage, headers: { origin: new URL(page.url()).origin },
-  });
-  expect(response.ok(), await response.text()).toBe(true);
-}
+const saveHomepage = (page: Page, homepage: Homepage) => publishPage(page, "homepage", homepage);
 
 test.describe("編輯風前台", () => {
   test("手機選單可只用鍵盤開啟、換頁與關閉", async ({ page }) => {

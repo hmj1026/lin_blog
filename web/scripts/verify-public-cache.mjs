@@ -9,6 +9,7 @@
  * VERIFY_DB_USER、VERIFY_DB_NAME、CRON_SECRET；VERIFY_SITE_ORIGIN 為映像 build 時的站址。
  */
 import { execFileSync } from "node:child_process";
+import defaultHomepage from "./verify-default-homepage.json" with { type: "json" };
 
 /** 讀取必要環境變數，缺少就中止。 */
 function required(name) {
@@ -90,6 +91,17 @@ async function api(method, path, body) {
   const text = await response.text();
   check(response.ok, `${method} ${path} 回 ${response.status}：${text.slice(0, 300)}`);
   return JSON.parse(text).data ?? JSON.parse(text);
+}
+
+/** 版型只能隨首頁草稿發布；區塊與導覽沿用目前公開的內容，沒存過時用程式的預設值。 */
+async function publishLayout(layout) {
+  const stored = docker("exec", DB, "psql", "-U", DB_USER, "-d", DB_NAME, "-At", "-v", "ON_ERROR_STOP=1", "-c",
+    `SELECT json_build_object('sections', "homeSections", 'navItems', "navItems") FROM "SiteAppearance" WHERE key = 'default'`).trim();
+  const current = stored ? JSON.parse(stored) : {};
+  const content = { sections: current.sections ?? defaultHomepage.sections, navItems: current.navItems ?? defaultHomepage.navItems, layout };
+  const draft = await api("GET", "/api/page-drafts/homepage");
+  const saved = await api("PUT", "/api/page-drafts/homepage", { content, revision: draft?.revision ?? 0 });
+  await api("POST", "/api/page-drafts/homepage/publish", { revision: saved.revision });
 }
 
 /** NextAuth credentials 登入，回傳 cookie 標頭值。 */
@@ -482,9 +494,9 @@ async function main() {
   );
   for (const [layout, before, after] of [["EDITORIAL", CLASSIC, EDITORIAL], ["CLASSIC", EDITORIAL, CLASSIC]]) {
     await mutation(
-      `PUT /api/site-appearance（${layout}，所有頁面）`,
+      `發布首頁草稿改版型（${layout}，所有頁面）`,
       ["/", postPath("vp-base"), CAT, TAG].map((path) => ({ path, before: { has: [before] }, after: { has: [after], lacks: [before] } })),
-      () => api("PUT", "/api/site-appearance", { layout }),
+      () => publishLayout(layout),
     );
   }
   await mutation(

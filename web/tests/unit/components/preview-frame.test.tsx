@@ -33,6 +33,7 @@ describe("草稿預覽的點選", () => {
 
   it("按鈕與區塊以外的位置不算點選", () => {
     show();
+    outer.postMessage.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "切換主題" }));
     fireEvent.click(screen.getByText("其他文字"));
     expect(outer.postMessage).not.toHaveBeenCalled();
@@ -40,8 +41,47 @@ describe("草稿預覽的點選", () => {
 
   it("沒有可點選編輯的頁面只攔下連結", () => {
     show(false);
+    outer.postMessage.mockClear();
     expect(fireEvent.click(screen.getByText("第一篇"))).toBe(false);
     expect(outer.postMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("看位置", () => {
+  const scrollTo = vi.fn();
+  beforeEach(() => vi.stubGlobal("scrollTo", scrollTo));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    scrollTo.mockReset();
+  });
+
+  function open() {
+    render(<PreviewFrame layout="EDITORIAL"><div data-placement="life">圖</div></PreviewFrame>);
+    expect(outer.postMessage).toHaveBeenCalledWith({ type: "homepage-preview:ready" }, window.location.origin);
+    outer.postMessage.mockClear();
+  }
+  const fromEditor = { source: outer as never };
+
+  it.each([["life", true], ["cta", false]])("捲到 %s 並回報是否找到", (placement, found) => {
+    open();
+    const event = new MessageEvent("message", { data: { type: "homepage-preview:locate", placement }, origin: window.location.origin });
+    Object.defineProperty(event, "source", { value: fromEditor.source });
+    window.dispatchEvent(event);
+    expect(outer.postMessage).toHaveBeenCalledWith({ type: "homepage-preview:located", placement, found }, window.location.origin);
+    expect(scrollTo).toHaveBeenCalledTimes(found ? 1 : 0);
+  });
+
+  it.each([
+    ["其他來源", "life", { origin: "https://evil.example" }],
+    ["不認得的位置", '"],body', {}],
+    ["其他視窗", "life", { source: null }],
+  ])("忽略%s的要求", (_name, placement, patch) => {
+    open();
+    const event = new MessageEvent("message", { data: { type: "homepage-preview:locate", placement }, origin: window.location.origin, ...patch });
+    if (!("source" in patch)) Object.defineProperty(event, "source", { value: fromEditor.source });
+    window.dispatchEvent(event);
+    expect(outer.postMessage).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });
 
