@@ -5,8 +5,9 @@ import { createPrismaClient } from "../../src/lib/prisma-client";
 import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homepage";
 import { login, loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
-import { pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
-import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage } from "./helpers/page-drafts";
+import { focusWhenHydrated, pressWhenHydrated, waitForHydrated } from "./helpers/hydration";
+import { readBoxes } from "./helpers/layout";
+import { discardHomepageDraft, latestHomepageRevision, restorePublicHomepage, savePageDraft } from "./helpers/page-drafts";
 import { publishHomepage } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -168,22 +169,40 @@ test("版面圖片換圖只改草稿，發布後才公開", async ({ page }) => 
 });
 
 test("看位置讓預覽換到對應頁面並捲到該處，找不到時說明", async ({ page }) => {
-  await gotoSettled(page, "/admin/appearance?tab=images");
-  const card = (name: string) => page.getByRole("group", { name, exact: true }).getByRole("button", { name: "看位置" });
-  await waitForHydrated(card("生活靈感區塊"));
-  await expect(preview(page).getByRole("contentinfo")).toBeVisible(SAVED);
-  // 可放版面圖片的版型尚未開放選用，以替身放一個位置
-  await preview(page).locator("[data-site-layout]").evaluate((root) => {
-    const marker = document.createElement("div");
-    marker.dataset.placement = "life";
-    marker.style.height = "200px";
-    root.append(document.createElement("div"), marker);
-    (marker.previousSibling as HTMLElement).style.height = "2000px";
-    root.append(Object.assign(document.createElement("div"), { style: "height: 2000px" }));
+  const picture = { image: "/images/system.svg", alt: "示意圖", focus: { x: 50, y: 50 } };
+  await savePageDraft(page, "homepage", {
+    ...DEFAULT_HOMEPAGE, layout: "V9",
+    sections: DEFAULT_HOMEPAGE.sections.map((section) => (
+      section.key === "hero" ? { ...section, title: "主視覺", image: "/images/rituals.svg", imageAlt: "主視覺圖" } : section)),
+    // 合作區塊有標題才顯示
+    sectionExtras: { cta: { eyebrow: "", title: "一起聊聊", description: "", links: [] } },
+    placements: { cta: picture, "blog-header": { ...picture, image: "", alt: "" } },
   });
-  await card("生活靈感區塊").click();
-  await expect.poll(() => preview(page).locator("[data-placement='life']").evaluate((element) => element.getBoundingClientRect().top))
-    .toBeLessThan(100);
+  // 扣住首屏圖片，讓預覽的 load 晚於畫面可操作：捲動不可在 load 時被蓋回頂端
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/*rituals*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  // 預覽的 load 被扣住時，後台頁的 load 也不會發生
+  await page.goto("/admin/appearance?tab=images", { waitUntil: "domcontentloaded" });
+  const card = (name: string) => page.getByRole("button", { name: `看位置：${name}`, exact: true });
+  await waitForHydrated(card("合作區塊"));
+  await page.getByRole("button", { name: "手機", exact: true }).click();
+  await expect(preview(page).locator("[data-site-layout='v9']")).not.toHaveAttribute("inert", { timeout: 15_000 });
+
+  /** 預覽捲到圖片上緣（或已到頁底）。 */
+  const located = () => preview(page).locator("[data-placement='cta']").evaluate((element) => {
+    const bottom = document.documentElement.scrollHeight - window.innerHeight;
+    const wanted = Math.min(bottom, element.getBoundingClientRect().top + window.scrollY - 16);
+    return window.scrollY > 0 && Math.abs(window.scrollY - wanted) < 2;
+  });
+  await card("合作區塊").click();
+  await expect.poll(located).toBe(true);
+  release();
+  await expect.poll(() => preview(page).locator("body").evaluate(() => document.readyState)).toBe("complete");
+  expect(await located()).toBe(true);
 
   await card("文章總覽頁首").click();
   await expect(page.locator("iframe[title='草稿預覽']")).toHaveAttribute("src", /view=blog/);
@@ -234,6 +253,60 @@ test("只有草稿權限的人可以改版型，但不能發布",async ({ page, 
     await editor.close();
     await page.request.delete(`/api/users/${(await created.json()).data.id}`, { headers: SAME_ORIGIN });
   }
+});
+
+test("儲存衝突的提示在頁面下方也看得到，焦點留在原欄位", async ({ page }, testInfo: TestInfo) => {
+  test.setTimeout(60_000);
+  for (const width of [375, 1280]) {
+    await discardHomepageDraft(page);
+    await page.setViewportSize({ width, height: 800 });
+    await gotoSettled(page, "/admin/appearance?tab=images");
+    const alt = page.getByRole("group", { name: "合作區塊" });
+    await expect(alt).toBeVisible();
+    await waitForHydrated(tab(page, "版面圖片"));
+    // 另一個人先存了草稿
+    await savePageDraft(page, "homepage", DEFAULT_HOMEPAGE);
+    await alt.scrollIntoViewIfNeeded();
+    const upload = alt.getByRole("button", { name: /從媒體庫選擇/ });
+    await focusWhenHydrated(upload);
+    // 任何修改都會觸發自動儲存；版型改選在另一個頁籤，這裡改首頁開關
+    await tab(page, "首頁").click();
+    await page.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: "尚未覆蓋任何人的內容" });
+    await expect(alert).toBeInViewport(SAVED);
+    await expect(page.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" })).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath(`conflict-${width}.png`) });
+    if (width === 1280) {
+      const { notice, rail } = await readBoxes({ notice: page.locator("[data-conflict]"), rail: page.locator("aside.admin-rail") });
+      expect(notice.x).toBeGreaterThanOrEqual(rail.x + rail.width);
+      // 中心點沒有被其他元素蓋住
+      expect(await page.locator("[data-conflict]").evaluate((element) => {
+        const { x, y, width: w, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(x + w / 2, y + height / 2));
+      })).toBe(true);
+      const device = (name: string) => page.getByRole("button", { name, exact: true });
+      const { mobile, desktop } = await readBoxes({ mobile: device("手機"), desktop: device("桌機") });
+      expect(mobile.y).toBe(desktop.y);
+    }
+  }
+});
+
+test("衝突提示佔位：375px 捲到底時最後一個欄位完整露出", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await gotoSettled(page, "/admin/appearance?tab=images");
+  await waitForHydrated(tab(page, "版面圖片"));
+  await savePageDraft(page, "homepage", DEFAULT_HOMEPAGE);
+  await tab(page, "首頁").click();
+  await page.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" }).click();
+  const notice = page.locator("[data-conflict]");
+  await expect(notice).toBeVisible(SAVED);
+
+  const last = page.locator("main :is(input, textarea, select, button):visible:not([data-conflict] *)").last();
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const { field, cover } = await readBoxes({ field: last, cover: notice });
+    expect(field.y + field.height).toBeLessThanOrEqual(cover.y);
+  }).toPass({ timeout: 15_000 });
 });
 
 test("三個頁籤在手機與桌機寬度都沒有水平捲動", async ({ page }, testInfo: TestInfo) => {

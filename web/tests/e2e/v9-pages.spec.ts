@@ -362,6 +362,20 @@ test("文章、案例、服務、關於我、合作邀約與其他頁面在各�
       }
     }
 
+    // 前台路由找不到內容時仍在版型外框內；完全不存在的網址只有根層 404（四個版型相同）
+    for (const [path, framed] of [[`/blog/${run}-missing`, 1], [`/${run}-missing`, 0]] as const) {
+      const response = await reader.goto(path);
+      expect(response?.status(), path).toBe(404);
+      await expect(reader.locator("[data-site-layout='v9']"), path).toHaveCount(framed);
+      await expect(reader.locator(".v9-footer"), path).toHaveCount(framed);
+      for (const colorScheme of ["light", "dark"] as const) {
+        await reader.emulateMedia({ colorScheme });
+        for (const text of [reader.getByRole("heading", { name: "找不到頁面" }), reader.getByText("你要找的內容不存在"), reader.getByRole("link", { name: "返回首頁" })]) {
+          await expect.poll(() => contrast(text), `${path} ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+
     await gotoSettled(reader, "/services");
     const concern = reader.getByRole("link", { name: /網站有流量/ });
     await pressWhenHydrated(concern, "Enter");

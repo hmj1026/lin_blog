@@ -44,7 +44,7 @@ describe("比較與還原變更紀錄", () => {
       { label: "關於：指定文章", revision: "甲", current: "乙" },
       { label: "/about：名稱", revision: "舊", current: "新" },
     ]);
-    expect(adapter.names).toHaveBeenCalledWith(["p1", "case", "p2"], false);
+    expect(adapter.names).toHaveBeenCalledWith(["p1", "case", "p2"], false, []);
   });
 
   it("服務項目依識別碼逐項比較，困擾、流程與案例以名稱說明", async () => {
@@ -64,7 +64,7 @@ describe("比較與還原變更紀錄", () => {
       { label: "案例", revision: "案例標題", current: "（空白）" },
       { label: "合作流程", revision: "（空白）", current: "了解需求（說明目標）" },
     ]);
-    expect(adapter.names).toHaveBeenCalledWith(["case"], false);
+    expect(adapter.names).toHaveBeenCalledWith(["case"], false, []);
   });
 
   it.each(NEWSLETTER_SECTION_FIELDS)("變更 %s 時預設拒絕，無權限也不寫入", async (field) => {

@@ -12,8 +12,8 @@ export type DraftRecord = {
 
 export type DraftData = { content: object; baseRevision: number; restored: boolean; editorId: string | null };
 
-/** layoutChange 只有首頁改了版型時才有。 */
-export type PublishedChanges = { changedFields: string[]; layoutChange?: { from: string; to: string } };
+/** layoutChange、placementKeys（改到的版面圖片位置）只有首頁改了對應內容時才有。 */
+export type PublishedChanges = { changedFields: string[]; placementKeys?: string[]; layoutChange?: { from: string; to: string } };
 
 /** 持有該頁鎖的交易；同一頁的草稿與公開內容在此期間不會被其他寫入改變。 */
 export interface DraftSession {

@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
+import { PlacementFields } from "@/components/admin/homepage/placement-fields";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
 // jsdom 沒有捲動
 Element.prototype.scrollIntoView = () => {};
@@ -225,8 +227,8 @@ describe("版面圖片頁籤", () => {
 
   it("列出每個開放的位置與公開服務，版型不支援時說明內容仍保留", () => {
     setup(images);
-    expect(panel("版面圖片")).toHaveTextContent("目前版型不使用，選用支援的版型後才會顯示");
-    for (const name of ["文章總覽頁首", "服務項目頁首", "實戰案例頁首", "合作邀約頁首", "生活靈感區塊", "合作區塊", "服務圖片：服務1"]) {
+    expect(panel("版面圖片")).toHaveTextContent("已放的圖片仍會保留");
+    for (const name of ["文章總覽頁首", "服務項目頁首", "實戰案例頁首", "合作聯絡頁首", "生活靈感區塊", "合作區塊", "服務圖片：服務1"]) {
       expect(card(name)).toBeInTheDocument();
     }
     expect(screen.queryByRole("group", { name: "行銷工具箱頁首" })).toBeNull();
@@ -281,9 +283,53 @@ describe("版面圖片頁籤", () => {
     await user.click(screen.getByRole("button", { name: "移除：生活靈感區塊" }));
     await user.click(screen.getByRole("button", { name: "移除：服務圖片（已下架的服務）" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "發布" })).toBeEnabled(), AUTOSAVE);
-    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    // 兩張都是公開內容沒有的圖片，移除後草稿即與公開內容相同
+    await screen.findByText("草稿與公開內容相同", {}, AUTOSAVE);
     await user.click(screen.getByRole("button", { name: "發布" }));
     await screen.findByText("已發布", {}, AUTOSAVE);
+  });
+
+  const previewSelect = (name: string) => screen.getByRole<HTMLSelectElement>("combobox", { name });
+  const previewSrc = () => screen.getByTitle("草稿預覽").getAttribute("src");
+
+  it.each([
+    ["公開經典版、草稿沒改", "CLASSIC", undefined, "CLASSIC"],
+    ["草稿改選筆記風", "CLASSIC", "NOTEBOOK", "NOTEBOOK"],
+    ["公開編輯風、草稿改回經典", "EDITORIAL", "CLASSIC", "CLASSIC"],
+  ])("%s：內頁預覽預設用草稿選用的版型，首頁維持原本預設", async (_name, published, chosen, inner) => {
+    server();
+    const user = setup({
+      publicLayout: { layout: published },
+      ...(chosen && { content: { layout: chosen as never } }),
+    });
+    const homeSrc = previewSrc();
+    const homeLayout = previewSelect("版型").value;
+    expect(homeSrc).toBe(`/admin/preview/homepage?layout=${homeLayout}`);
+    expect(homeLayout).toBe(chosen ?? "EDITORIAL");
+
+    await user.selectOptions(previewSelect("頁面"), "blog");
+    expect(previewSelect("版型")).toHaveValue(inner);
+    expect(previewSrc()).toBe(`/admin/preview/homepage?layout=${inner}&view=blog`);
+
+    await user.selectOptions(previewSelect("頁面"), "home");
+    expect(previewSrc()).toBe(homeSrc);
+  });
+
+  it("在下拉選單選過版型後，切換頁面仍以選擇為準", async () => {
+    server();
+    const user = setup({ publicLayout: { layout: "CLASSIC" } });
+    await user.selectOptions(previewSelect("版型"), "NOTEBOOK");
+    await user.selectOptions(previewSelect("頁面"), "services");
+    expect(previewSelect("版型")).toHaveValue("NOTEBOOK");
+    expect(previewSrc()).toBe("/admin/preview/homepage?layout=NOTEBOOK&view=services");
+
+    // 首頁沒有經典版可預覽；回到首頁用預設，回到內頁仍是選過的版型
+    await user.selectOptions(previewSelect("版型"), "CLASSIC");
+    await user.selectOptions(previewSelect("頁面"), "home");
+    expect(previewSelect("版型")).toHaveValue("EDITORIAL");
+    expect(previewSrc()).toBe("/admin/preview/homepage?layout=EDITORIAL");
+    await user.selectOptions(previewSelect("頁面"), "contact");
+    expect(previewSrc()).toBe("/admin/preview/homepage?layout=CLASSIC&view=contact");
   });
 
   it("看位置要求預覽切到該頁並捲到圖片，找不到時說明", async () => {
@@ -369,6 +415,145 @@ describe("版面圖片頁籤", () => {
   });
 });
 
+describe("測試站驗收的修正", () => {
+  const cleared = { image: "", alt: "", focus: { x: 50, y: 50 } };
+  const picture = { image: "/api/files/a", alt: "海邊", focus: { x: 50, y: 50 } };
+
+  it("版型不顯示版面圖片時，列出支援的版型", () => {
+    server();
+    setup({ initialTab: "images", publicLayout: { layout: "CLASSIC" } });
+    expect(within(panel("版面圖片")).getByText("目前版型「經典」不顯示這些圖片；支援的版型：V9。已放的圖片仍會保留。")).toBeInTheDocument();
+  });
+
+  it("沒有任何版型支援版面圖片時講明", () => {
+    render(<PlacementFields placements={{}} services={[]} unpublishedServices={[]} missingImages={[]} layoutName="經典"
+      supported={false} supportedNames={[]} onChange={vi.fn()} onLocate={vi.fn()} />);
+    expect(screen.getByText(/目前沒有任何版型會顯示版面圖片/)).toBeInTheDocument();
+  });
+
+  it("草稿選用支援的版型時說明會顯示", () => {
+    server();
+    setup({ initialTab: "images", content: { layout: "V9" as never } });
+    expect(within(panel("版面圖片")).getByText("目前版型「V9」會顯示這些圖片。")).toBeInTheDocument();
+  });
+
+  it("改了又改回原值後，不再顯示有未發布的變更", async () => {
+    server();
+    setup();
+    openSection("主視覺");
+    const title = screen.getByLabelText("主視覺標題");
+    fireEvent.change(title, { target: { value: "暫時" } });
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    expect(screen.getByText("有未發布的變更")).toBeInTheDocument();
+    fireEvent.change(title, { target: { value: "" } });
+    await screen.findByText("草稿與公開內容相同", {}, AUTOSAVE);
+    expect(screen.queryByText("有未發布的變更")).toBeNull();
+  });
+
+  it("還原帶回的空值和公開圖片不同，仍是未發布的變更", () => {
+    server();
+    setup({ publicLayout: { layout: "CLASSIC", placements: { life: picture } }, content: { placements: { life: cleared } } });
+    expect(screen.getByText("有未發布的變更")).toBeInTheDocument();
+  });
+
+  it.each([["CLASSIC", true], ["EDITORIAL", false]])("公開版型 %s 時，首頁預覽旁%s說明經典版不使用首頁設定", async (layout, noted) => {
+    server();
+    const user = setup({ publicLayout: { layout } });
+    const note = () => screen.queryByText(/經典版不使用這些首頁設定/);
+    expect(note() !== null).toBe(noted);
+    await user.selectOptions(screen.getByRole("combobox", { name: "頁面" }), "blog");
+    expect(note()).toBeNull();
+  });
+
+  it("替代文字只填空白時用中文說明", () => {
+    server();
+    setup({ initialTab: "images", content: { placements: { life: picture } } });
+    const input = within(screen.getByRole("group", { name: "生活靈感區塊" })).getByLabelText<HTMLInputElement>("替代文字");
+    fireEvent.change(input, { target: { value: "  " } });
+    expect(input.validationMessage).toBe("請填寫替代文字（不能只有空白）");
+    fireEvent.change(input, { target: { value: "海" } });
+    expect(input.validationMessage).toBe("");
+  });
+
+  it("儲存衝突的提示固定在可見範圍並宣告；取代前先確認", async () => {
+    const send = vi.fn(async (_url: string, init?: RequestInit) => (
+      init?.method === "PUT" ? Response.json({ success: false, message: "草稿已被其他人修改" }, { status: 412 }) : ok(null)
+    ));
+    vi.stubGlobal("fetch", send);
+    const user = setup();
+    openSection("主視覺");
+    const title = screen.getByLabelText("主視覺標題");
+    fireEvent.change(title, { target: { value: "我的" } });
+    title.focus();
+    const alert = await screen.findByRole("alert", {}, AUTOSAVE);
+    expect(alert.closest("[data-conflict]")).toHaveClass("fixed");
+    expect(title).toHaveFocus();
+
+    send.mockClear();
+    await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
+    const dialog = screen.getByRole("dialog", { name: "以我的內容取代" });
+    expect(dialog).toHaveTextContent(/對方尚未發布的修改會被.*取代/);
+    expect(dialog).toHaveTextContent(/如果對方已經發布.*之後你發布時可能取代他已公開的內容/);
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  /** 第一次儲存回 412，之後由 `next` 回應。 */
+  async function replacing(next: (init?: RequestInit) => Promise<Response>, props: Props = {}) {
+    let first = true;
+    const send = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT" && first) {
+        first = false;
+        return Response.json({ success: false, message: "草稿已被其他人修改" }, { status: 412 });
+      }
+      return next(init);
+    });
+    vi.stubGlobal("fetch", send);
+    const user = setup(props);
+    openSection("主視覺");
+    const title = screen.getByLabelText("主視覺標題");
+    fireEvent.change(title, { target: { value: "我的" } });
+    await screen.findByRole("button", { name: "以我的內容取代" }, AUTOSAVE);
+    const replace = async () => {
+      await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
+      await user.click(screen.getByRole("button", { name: "確認取代" }));
+    };
+    const notice = () => within(document.querySelector<HTMLElement>("[data-conflict]")!);
+    return { title, replace, notice };
+  }
+
+  it("取代進行中與失敗都顯示在衝突提示裡，改回原值（沒有未存內容）時也一樣", async () => {
+    let respond!: (response: Response) => void;
+    const { title, replace, notice } = await replacing(() => new Promise((resolve) => { respond = resolve; }));
+    fireEvent.change(title, { target: { value: "" } });
+    await replace();
+    expect(notice().getByRole("status")).toHaveTextContent("正在以你的內容取代");
+    await act(async () => respond(Response.json({ success: false, message: "草稿讀取失敗" }, { status: 500 })));
+    expect(notice().getByText("草稿讀取失敗")).toBeInTheDocument();
+    expect(notice().queryByRole("status")).toBeNull();
+  });
+
+  it("取代時文章已不公開，原因也顯示在衝突提示裡", async () => {
+    const reason = "文章已不公開";
+    const { replace, notice } = await replacing(async (init) => (init?.method === "PUT"
+      ? Response.json({ success: false, message: reason, code: "POST_NOT_PUBLIC" }, { status: 409 })
+      : ok({ revision: 7 })));
+    await replace();
+    expect(await notice().findByText(reason)).toBeInTheDocument();
+  });
+
+  it("取代後重新讀取公開內容；讀回來前不依舊值顯示相同", async () => {
+    const { title, replace } = await replacing(async (init) => (init?.method === "PUT" ? saved(8) : ok({ revision: 7 })));
+    fireEvent.change(title, { target: { value: "" } });
+    refresh.mockClear();
+    await replace();
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByText("草稿與公開內容相同")).toBeNull();
+    expect(screen.getByText("有未發布的變更")).toBeInTheDocument();
+  });
+});
+
 describe("他人同時發布", () => {
   const placed = (alt: string) => ({ image: "/api/files/a", alt, focus: { x: 50, y: 50 } });
 
@@ -390,9 +575,9 @@ describe("他人同時發布", () => {
     return { send, state };
   }
 
-  const element = (publicLayout: object) => (
+  const element = (publicLayout: object, publicRevision = 3) => (
     <UploadPermissionProvider canUpload>
-      <HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} canPublish publicRevision={3} draft={null}
+      <HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} canPublish publicRevision={publicRevision} draft={null}
         categories={[]} posts={posts} services={services} initialTab="images" publicLayout={publicLayout} />
     </UploadPermissionProvider>
   );
@@ -412,7 +597,7 @@ describe("他人同時發布", () => {
     await screen.findByRole("button", { name: "仍要發布" });
 
     // router.refresh 帶回對方發布的新圖與新版型
-    rerender(element({ layout: "NOTEBOOK", placements: { life: placed("舊"), cta: placed("對方的") } }));
+    rerender(element({ layout: "NOTEBOOK", placements: { life: placed("舊"), cta: placed("對方的") } }, 9));
     expect(alt("合作區塊")).toHaveValue("對方的");
     expect(alt("生活靈感區塊")).toHaveValue("我改的");
     await user.click(screen.getByRole("button", { name: "仍要發布" }));
@@ -442,17 +627,73 @@ describe("他人同時發布", () => {
     await waitFor(() => expect(lastContent(send).placements).toEqual({ life: { image: "", alt: "", focus: { x: 50, y: 50 } } }), AUTOSAVE);
   });
 
+  it("新的公開內容讀回來前不列清單、不能確認，可重新讀取", async () => {
+    conflicted();
+    const { rerender } = render(element(publicBefore));
+    const user = userEvent.setup();
+    fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    refresh.mockClear();
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
+    const confirm = within(dialog).getByRole("button", { name: "仍要發布" });
+    expect(dialog).toHaveTextContent("正在讀取最新的公開內容");
+    expect(dialog).not.toHaveTextContent("改成你的版本");
+    expect(dialog).not.toHaveTextContent("不會改變公開內容");
+    expect(confirm).toBeDisabled();
+
+    refresh.mockClear();
+    await user.click(within(dialog).getByRole("button", { name: "重新讀取" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByRole("button", { name: "取消" })).toBeEnabled();
+
+    rerender(element(publicBefore, 9));
+    expect(dialog).toHaveTextContent("版面圖片「生活靈感區塊」");
+    expect(confirm).toBeEnabled();
+  });
+
+  it("「公開內容已更新」的服務圖片帶服務名稱", async () => {
+    conflicted();
+    const { rerender } = render(element({ layout: "CLASSIC", placements: { "service:s1": placed("舊"), "service:s2": placed("舊") } }));
+    const user = userEvent.setup();
+    fireEvent.change(alt("服務圖片：服務1"), { target: { value: "甲" } });
+    fireEvent.change(alt("服務圖片：服務2"), { target: { value: "乙" } });
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    await screen.findByRole("button", { name: "仍要發布" });
+    rerender(element({ layout: "CLASSIC", placements: { "service:s1": placed("舊"), "service:s2": placed("舊") } }, 9));
+    expect(screen.getByRole("dialog", { name: "公開內容已更新" }))
+      .toHaveTextContent("版面圖片「服務圖片：服務1」、版面圖片「服務圖片：服務2」");
+  });
+
+  it("「公開內容已更新」只列出會改成自己版本的項目，沒改的版面圖片保留", async () => {
+    conflicted();
+    const { rerender } = render(element(publicBefore));
+    const user = userEvent.setup();
+    fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    await screen.findByRole("button", { name: "仍要發布" });
+    rerender(element({ layout: "CLASSIC", placements: { life: placed("舊"), cta: placed("對方的") } }, 9));
+
+    const dialog = screen.getByRole("dialog", { name: "公開內容已更新" });
+    expect(dialog).toHaveTextContent("下列項目會改成你的版本：版面圖片「生活靈感區塊」。其他項目保留目前公開的內容。");
+    expect(dialog).not.toHaveTextContent("合作區塊");
+    expect(dialog).not.toHaveTextContent("取代較新");
+  });
+
   it.each([
     { message: "寫入失敗" },
     { message: "文章已不公開", code: "POST_NOT_PUBLIC" },
   ])("儲存回「$message」時不能按「仍要發布」，仍可取消", async (failure) => {
     const { state } = conflicted();
-    render(element(publicBefore));
+    const { rerender } = render(element(publicBefore));
     const user = userEvent.setup();
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     await user.click(screen.getByRole("button", { name: "發布" }));
     const confirm = await screen.findByRole("button", { name: "仍要發布" });
+    rerender(element(publicBefore, 9));
     expect(confirm).toBeEnabled();
 
     state.fail = failure;

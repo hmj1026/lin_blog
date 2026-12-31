@@ -16,7 +16,7 @@ import type { SiteAppearanceRepository } from "../../application/ports";
 import type { AppearanceProblem } from "../../application/use-cases";
 import type { SiteLayout } from "../../domain";
 import {
-  KEYED_LAYOUT_FIELDS, layoutColumns, mergeLayoutContent, readLayoutContent, resolveSelectedLayout,
+  changedKeys, KEYED_LAYOUT_FIELDS, layoutColumns, mergeLayoutContent, readLayoutContent, resolveSelectedLayout,
 } from "../../domain/layout-content";
 import { assertNewFeaturedCase } from "./assert-new-featured-case";
 
@@ -109,6 +109,7 @@ export async function writeHomepage(tx: Prisma.TransactionClient, draft: Homepag
   let changedList: string[] = [];
   let before: PublicHomepage["content"] | undefined;
   let layoutKey: string | undefined;
+  let placementKeys: string[] = [];
   await withRevision(tx, { resource: "homepage", id: SINGLETON_ID, ...revision }, async () => {
     const current = await readPublicHomepage(tx);
     before ??= current.content;
@@ -136,7 +137,8 @@ export async function writeHomepage(tx: Prisma.TransactionClient, draft: Homepag
     // 以這次寫入的欄位為準比較：舊草稿沒有的開關不算變化
     const after = { ...draft, ...Object.fromEntries(Object.entries(written).filter(([, value]) => value)) };
     changedList = changedFields("homepage", toSnapshot("homepage", after), toSnapshot("homepage", before!));
+    if (changedList.includes("placements")) placementKeys = changedKeys(before!.placements, merged.placements);
   });
   const from = before!.layout;
-  return { changedFields: changedList, ...(layout && layout !== from && { layoutChange: { from, to: layout } }) };
+  return { changedFields: changedList, ...(placementKeys.length > 0 && { placementKeys }), ...(layout && layout !== from && { layoutChange: { from, to: layout } }) };
 }

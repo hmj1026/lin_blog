@@ -27,7 +27,8 @@ export interface ResourceAdapter {
   current(id: string): Promise<object | undefined>;
   update(id: string, payload: Snapshot, context: RevisionContext, options: RestoreOptions): Promise<unknown>;
   upgrade?(snapshot: Snapshot): object;
-  names?(postIds: string[], canReadUnpublishedPosts: boolean): Promise<ReadonlyMap<string, string>>;
+  /** 識別碼與版面圖片網址對應的顯示名稱。 */
+  names?(postIds: string[], canReadUnpublishedPosts: boolean, images?: string[]): Promise<ReadonlyMap<string, string>>;
   /** 一般方式無法呈現的欄位；其他欄位回傳 null。 */
   describe?(field: string, revision: Snapshot, current: Snapshot, names: ReadonlyMap<string, string>): RevisionChange[] | null;
   /** 舊版本沒有時，還原不帶目前值，讓發布沿用公開的值。 */

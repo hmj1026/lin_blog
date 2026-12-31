@@ -6,12 +6,13 @@ export {
 } from "./domain/declarations";
 export { isSafeHref } from "./domain/copy-fields";
 export {
-  blankMissingLayoutKeys, defaultArrangement, KEYED_LAYOUT_FIELDS, mergeLayoutContent, omitUnchangedLayoutKeys,
+  blankMissingLayoutKeys, changedKeys, defaultArrangement, KEYED_LAYOUT_FIELDS, mergeLayoutContent, omitUnchangedLayoutKeys,
 } from "./domain/layout-content";
 export type { LayoutArrangement, Placement, SectionExtras } from "./domain/layout-content";
 export { suggestV9Homepage } from "./domain/v9-initial";
 export {
-  applyV9Switches, fillAddedFields, isBlankSection, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, requiresTitle, resolvePageSwitches, toRenderableHomepage,
+  applyV9Switches, describeDraftChanges, fillAddedFields, isBlankSection, PAGE_SWITCH_KEYS, pickPageSwitches, publicPageSwitches, requiresTitle,
+  resolvePageSwitches, toRenderableHomepage,
 } from "./domain/homepage";
 export {
   HOME_SECTION_FIELDS, HOME_SECTION_LABELS, NAV_ITEM_PATHS,

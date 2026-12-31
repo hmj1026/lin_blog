@@ -45,7 +45,7 @@ export const PLACEMENTS = {
   "services-header": "服務項目頁首",
   "cases-header": "實戰案例頁首",
   "tools-header": "行銷工具箱頁首",
-  "contact-header": "合作邀約頁首",
+  "contact-header": "合作聯絡頁首",
   life: "生活靈感區塊",
   cta: "合作區塊",
 } as const;

@@ -26,6 +26,16 @@ it("更新後回到原捲動位置，離開預覽網址後不重新整理", () =
   expect(location.reload).toHaveBeenCalledTimes(1);
 });
 
+it("首次載入完成時不把已捲到的位置蓋回頂端", () => {
+  // 預覽可能在 load 之前就可操作，使用者已經按過「看位置」
+  render(<DraftPreview page="homepage" version={0} />);
+  const frame = screen.getByTitle("草稿預覽") as HTMLIFrameElement;
+  const scrollTo = vi.fn();
+  Object.defineProperty(frame, "contentWindow", { value: { location: { href: frame.src, reload: vi.fn() }, scrollY: 320, scrollTo } });
+  fireEvent.load(frame);
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
 it("草稿改選版型後，預覽從頂端開始", () => {
   const layouts = [{ key: "EDITORIAL", label: "編輯風" }, { key: "NOTEBOOK", label: "筆記風" }];
   const { rerender } = render(<DraftPreview page="homepage" version={0} layouts={layouts} />);

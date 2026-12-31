@@ -16,7 +16,9 @@ const focus: Format = (value) => {
 };
 const layoutName: Format = (value) => SITE_LAYOUT_REGISTRY[value as keyof typeof SITE_LAYOUT_REGISTRY]?.label ?? text(value);
 
-const PLACEMENT_FIELDS: Record<string, [string, Format]> = { image: ["圖片", text], alt: ["替代文字", text], focus: ["焦點", focus] };
+const placementFields = (names: ReadonlyMap<string, string>): Record<string, [string, Format]> => ({
+  image: ["圖片", (value) => names.get(value as string) ?? text(value)], alt: ["替代文字", text], focus: ["焦點", focus],
+});
 const extraFields = (names: ReadonlyMap<string, string>): Record<string, [string, Format]> => ({
   eyebrow: ["眉標", text], title: ["標題", text], description: ["說明", text], focus: ["焦點", focus],
   links: ["連結", (value) => formatRevisionValue("links", value)],
@@ -42,7 +44,11 @@ function describeRecords(
   return [...new Set([...Object.keys(revision), ...Object.keys(current)])].flatMap((key) => (
     Object.entries(fields).flatMap(([field, [label, format]]) => {
       const [before, now] = [revision[key]?.[field], current[key]?.[field]];
-      return isDeepStrictEqual(before, now) ? [] : [{ label: `${nameOf(key)}：${label}`, revision: format(before), current: format(now) }];
+      if (isDeepStrictEqual(before, now)) return [];
+      const [was, is] = [format(before), format(now)];
+      // 不同檔案可能同名（例如重新裁切後上傳），只看檔名會以為沒換
+      const shown = field === "image" && was === is ? `${is}（重新裁切或另一個檔案）` : is;
+      return [{ label: `${nameOf(key)}：${label}`, revision: was, current: shown }];
     })
   ));
 }
@@ -54,7 +60,7 @@ export function describeLayoutField(
   if (field === "layout") return [{ label: "版型", revision: layoutName(revision.layout), current: layoutName(current.layout) }];
   const records = (snapshot: Snapshot) => (snapshot[field] ?? {}) as Records;
   if (field === "placements") {
-    return describeRecords(records(revision), records(current), (key) => `版面圖片「${placementLabel(key)}」`, PLACEMENT_FIELDS);
+    return describeRecords(records(revision), records(current), (key) => `版面圖片「${placementLabel(key)}」`, placementFields(names));
   }
   if (field === "arrangements") {
     return describeRecords(records(revision), records(current), (key) => `版型編排（${key}）`, ARRANGEMENT_FIELDS);

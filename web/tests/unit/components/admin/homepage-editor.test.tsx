@@ -264,6 +264,7 @@ describe("首頁草稿編輯", () => {
     expect(send).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
+    await user.click(screen.getByRole("button", { name: "確認取代" }));
     expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
     // 取代他人草稿時仍送出自己載入時看到的公開版本
     expect(bodyOf(send, 2)).toMatchObject({ revision: 9, publicRevision: 3 });
@@ -287,10 +288,16 @@ describe("首頁草稿編輯", () => {
   it("發布草稿；公開內容已更新時先確認", async () => {
     const changed = Response.json({ success: false, message: "發布會取代較新的公開內容" }, { status: 428, headers: { "X-Public-Revision": "12" } });
     const send = server(changed, ok({ publicRevision: 13 }));
-    const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
+    const user = userEvent.setup();
+    const props = {
+      initial: structuredClone(DEFAULT_HOMEPAGE), canPublish: true, publicRevision: 3, categories: [], posts: [],
+      draft: { content: structuredClone(DEFAULT_HOMEPAGE), revision: 5, editorName: "阿明", updatedAt: new Date() },
+    };
+    const { rerender } = render(<HomepageEditor {...props} />);
+    refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} publicRevision={12} />));
     await user.click(screen.getByRole("button", { name: "發布" }));
     const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
-    expect(dialog).toHaveTextContent("發布會取代較新的公開內容");
+    expect(dialog).toHaveTextContent("你的草稿和目前公開的內容相同，發布不會改變公開內容");
     await user.click(screen.getByRole("button", { name: "仍要發布" }));
     await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
@@ -353,7 +360,7 @@ describe("首頁草稿編輯", () => {
         draft: { content: closed, revision: 5, editorName: "阿明", updatedAt: new Date() },
       };
       const { rerender } = render(<HomepageEditor {...props} initial={closed} />);
-      refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} initial={open} />));
+      refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} initial={open} publicRevision={9} />));
       await userEvent.click(publish());
 
       expect(await screen.findByRole("dialog", { name: "公開內容已更新" })).toHaveTextContent("「關於我」（/about）會回應 404");
@@ -429,7 +436,8 @@ describe("首頁草稿編輯", () => {
     const user = setup({ draft: structuredClone(DEFAULT_HOMEPAGE) });
     await user.click(screen.getByRole("button", { name: "發布" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("請填寫連結文字");
-    expect(screen.getByText("有未發布的變更")).toBeVisible();
+    // 草稿仍在，沒有因發布失敗被當成已發布
+    expect(screen.getByRole("button", { name: "捨棄草稿" })).toBeVisible();
   });
 
   it("只有草稿權限時沒有發布按鈕，並說明需由管理者發布", () => {

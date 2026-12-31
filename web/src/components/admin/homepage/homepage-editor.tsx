@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import {
-  defaultArrangement, fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_FIELDS, HOME_SECTION_LABELS, isBlankSection, isSiteLayout,
+  defaultArrangement, describeDraftChanges, fillAddedFields, HOMEPAGE_LAYOUTS, HOME_SECTION_FIELDS, HOME_SECTION_LABELS, isBlankSection, isSiteLayout,
   KEYED_LAYOUT_FIELDS, LAYOUT_DRAFT_KEYS, mergeLayoutContent, omitUnchangedLayoutKeys,
   publicPageSwitches, requiresTitle, SITE_LAYOUT_REGISTRY,
   type Homepage, type HomeSection, type HomeSectionKey, type PageSwitches,
@@ -19,7 +19,7 @@ import { useDraft, type DraftState } from "../use-draft";
 import type { AppearanceTab } from "./appearance-tab-keys";
 import { AppearanceTabs } from "./appearance-tabs";
 import { ArrangedHome } from "./arranged-home";
-import { isArranged, LayoutFields, layoutLabel } from "./layout-fields";
+import { isArranged, LayoutFields, layoutLabel, supportedLayoutNames } from "./layout-fields";
 import { MoveButtons } from "./move-buttons";
 import { FooterFields, NavigationFields } from "./navigation-fields";
 import { PlacementFields, type Service } from "./placement-fields";
@@ -100,6 +100,8 @@ export function HomepageEditor({
   const [sent, setSent] = useState<{ over: PublicLayout; values: LayoutEdits }>();
   const published = sent?.over === publicLayout ? mergeLayoutContent(publicLayout, sent.values) : publicLayout;
   const router = useRouter();
+  /** 得知公開內容可能已被他人更新時的公開值；重新整理帶回新物件前，不拿它判斷「相同」。 */
+  const [outdated, setOutdated] = useState<PublicLayout>();
   const [tab, setTab] = useState<AppearanceTab>(initialTab);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<HomeSectionKey[]>([]);
@@ -129,11 +131,27 @@ export function HomepageEditor({
         }));
         setEdits((latest) => unsentEdits(latest, edits));
         state.forget(LAYOUT_DRAFT_KEYS.filter((key) => edits[key] !== undefined));
-      }
+      } else setOutdated(publicLayout);
       router.refresh();
     },
   });
 
+  // 和公開內容不同的項目；發布只會改變這些
+  const changes = describeDraftChanges(content as Homepage, { ...initial, ...published } as Homepage, services);
+  // 428 帶回的公開版本號比畫面上的新：清單要等重新整理讀到新內容才算得準
+  const publicStale = state.overwrite !== null && publicRevision < state.overwrite.publicRevision;
+  // 取代他人草稿後，對方可能也發布過，公開值要重新讀
+  const toolbarDraft = {
+    ...state,
+    replaceWithMine: async () => {
+      setOutdated(publicLayout);
+      await state.replaceWithMine();
+      router.refresh();
+    },
+  };
+  const overwriteDetail = `公開內容在你編輯期間更新過。${changes.length
+    ? `按「仍要發布」後，下列項目會改成你的版本：${changes.join("、")}。其他項目保留目前公開的內容。`
+    : "你的草稿和目前公開的內容相同，發布不會改變公開內容。"}`;
   const current = mergeLayoutContent(published, edits);
   const publicLayoutKey = published.layout ?? HOMEPAGE_LAYOUTS[0];
   const layout: string = current.layout ?? publicLayoutKey;
@@ -147,6 +165,9 @@ export function HomepageEditor({
   const first = edits.layout ?? (usesShared && isSiteLayout(publicLayoutKey) ? publicLayoutKey : HOMEPAGE_LAYOUTS[0]);
   const previewLayouts = [...new Set([isSiteLayout(first) ? first : HOMEPAGE_LAYOUTS[0], ...HOMEPAGE_LAYOUTS])]
     .map((key) => ({ key, label: SITE_LAYOUT_REGISTRY[key].label }));
+  // 內頁預覽用草稿選用的版型，沒改就用公開中的（經典版也一樣）
+  const inner = edits.layout ?? publicLayoutKey;
+  const viewLayout = isSiteLayout(inner) ? { key: inner, label: SITE_LAYOUT_REGISTRY[inner].label } : undefined;
 
   // 有自己編排的版型看不到的區塊，缺標題、連結或篇數有錯時仍會擋住發布，因此要列出來
   const hiddenInvalid = arranged ? sections.filter((section) => (section.key === "topics" || section.key === "latest")
@@ -275,12 +296,16 @@ export function HomepageEditor({
       </div>
       <p>三個頁籤是同一份草稿：編輯會自動儲存，按「發布」後訪客才看得到。</p>
       <AppearanceTabs current={tab} onSelect={selectTab} />
-      <DraftToolbar draft={state} canPublish={canPublish} validate={validate}
+      <DraftToolbar draft={toolbarDraft} canPublish={canPublish} validate={validate}
+        unchanged={changes.length === 0 && state.conflict === null && outdated !== publicLayout}
+        overwriteDetail={overwriteDetail} reloadPublic={publicStale ? () => router.refresh() : undefined}
         publishWarning={[pageChanges, layoutChange].filter(Boolean).join("\n")}
         publishWarningTitle={pageChanges ? undefined : "發布會改變版型"} />
       <DraftWorkspace ref={workspace}
         preview={<DraftPreview ref={preview} page="homepage" version={state.version} stale={state.dirty || state.busy === "save"}
-          layouts={previewLayouts} views onSelect={editFromPreview} />}>
+          layouts={previewLayouts} viewLayout={viewLayout} views onSelect={editFromPreview}
+          homeNote={!usesShared && edits.layout === undefined && isSiteLayout(publicLayoutKey)
+            ? `${SITE_LAYOUT_REGISTRY[publicLayoutKey].label}版不使用這些首頁設定，所以首頁以其他版型預覽。` : undefined} />}>
         <div ref={form}>
           {panel("home", <>
             {classicFirst && classicBlock}
@@ -307,7 +332,8 @@ export function HomepageEditor({
           </>)}
           {panel("images", fields(
             <PlacementFields placements={placements} services={services} unpublishedServices={unpublishedServices}
-              missingImages={missingImages} supported={arranged !== null} onLocate={locate}
+              missingImages={missingImages} layoutName={layoutLabel(layout)} supported={arranged !== null}
+              supportedNames={supportedLayoutNames()} onLocate={locate}
               onChange={(key, placement) => editLayout((value) => ({
                 ...value, placements: { ...value.placements, [key]: placement },
               }))} />,
