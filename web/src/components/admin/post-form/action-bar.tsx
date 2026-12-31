@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +11,8 @@ type ActionBarProps = {
   /** 預覽旁的次要操作，例如變更紀錄。 */
   extra?: ReactNode;
   message: string | null;
+  /** 供操作完成後把焦點移到訊息。 */
+  statusRef?: Ref<HTMLDivElement>;
   error?: string | null;
   saving: boolean;
   onSubmit: () => void;
@@ -28,6 +30,7 @@ export function ActionBar({
   onPreviewClick,
   extra,
   message,
+  statusRef,
   error,
   saving,
   onSubmit,
@@ -50,7 +53,7 @@ export function ActionBar({
       </div>
       <div className="flex items-center gap-3">
         <div data-testid="post-form-status" className="text-sm">
-          <div role="status" aria-live="polite" className="text-base-300">
+          <div ref={statusRef} tabIndex={-1} role="status" aria-live="polite" className="text-base-300">
             {message}
           </div>
           {error ? <div role="alert" className="text-danger">{error}</div> : null}

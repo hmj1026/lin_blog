@@ -35,13 +35,12 @@ it("隱私權說明只能檢視：開新分頁到公開頁，並說明修改需�
   expect(within(link.closest("li")!).getByText("修改需由工程師處理，後台不提供編輯")).toBeInTheDocument();
 });
 
-it("只有草稿權限時可編輯的只有關於我，也不讀取合作邀約", async () => {
+it("只有草稿權限時，關於我與合作邀約都可編輯", async () => {
   state.permissions = ["admin:access", "pages:draft"];
   render(await AdminFixedPagesPage());
-  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
   expect(screen.getByRole("link", { name: "關於我" })).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "合作邀約" })).not.toBeInTheDocument();
-  expect(sitePagesQueries.getCollaboration).not.toHaveBeenCalled();
+  expect(screen.getByRole("link", { name: "合作邀約" })).toHaveAttribute("href", "/admin/collaboration");
 });
 
 it.each([[["admin:access", "posts:write"]], [["pages:draft", "settings:manage"]]])("權限 %j 不足時拒絕，且不讀取任何資料", async (permissions) => {

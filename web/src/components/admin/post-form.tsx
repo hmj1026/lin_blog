@@ -114,7 +114,10 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         </>
       )}
 
-      {leftoverDraft && postId ? <LeftoverDraftNotice postId={postId} draft={leftoverDraft} noun={noun} onDiscarded={() => setLeftoverDraft(null)} /> : null}
+      {leftoverDraft && postId ? <LeftoverDraftNotice postId={postId} draft={leftoverDraft} noun={noun} onDiscarded={() => {
+        setLeftoverDraft(null);
+        session.announce("已捨棄殘留的變更");
+      }} /> : null}
 
       {publishBlockedReason
         ? <p className="rounded-xl border border-warning-line bg-warning-soft p-3 text-sm text-warning">排程未發布：{publishBlockedReason}</p>
@@ -124,7 +127,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       {session.conflict ? (
         <div role="alert" className="rounded-xl border border-danger-line bg-danger-soft p-3 text-sm text-danger">
           <p>偵測到版本衝突；自動儲存已停止，請重新載入最新版本後比較本機內容。</p>
-          <Button type="button" size="sm" className="mt-2" onClick={unsaved.requestReload}>重新載入最新版本</Button>
+          <Button type="button" size="sm" className="mt-2" onClick={unsaved.requestReloadLatest}>重新載入最新版本</Button>
         </div>
       ) : null}
       {versions ? (
@@ -208,6 +211,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
           </Button>
         ) : null,
         message: session.message,
+        statusRef: session.statusRef,
         error: session.errorMessage,
         saving,
         onSubmit: submit,

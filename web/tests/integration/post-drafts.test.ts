@@ -490,6 +490,25 @@ describe("改回草稿", () => {
     expect(await stored(id)).toMatchObject({ metrics: raw, categories: [{ slug: "removed" }] });
   });
 
+  it("單篇改回草稿回報下架與改網址的紀錄；再次操作沒有改變，無法併入時丟出原因", async () => {
+    const id = await publishPost();
+    await save(id, { slug: "renamed" });
+    const changes = await postDraftUseCases.withdrawOne(id, null);
+    expect(changes).toContainEqual({ action: "post.unpublished", summary: { scope: "ARTICLE", fromStatus: "PUBLISHED", toStatus: "DRAFT" } });
+    expect(await stored(id)).toMatchObject({ status: "DRAFT", slug: "renamed", title: "新標題" });
+    expect(await postDraftUseCases.withdrawOne(id, null)).toBeNull();
+
+    const blocked = await publishPost({ slug: "blocked" });
+    await save(blocked, { slug: "renamed" });
+    await expect(postDraftUseCases.withdrawOne(blocked, null)).rejects.toMatchObject({ status: 409 });
+    expect(await stored(blocked)).toMatchObject({ status: "PUBLISHED", slug: "blocked" });
+  });
+
+  it("沒有未發布變更的單篇改回草稿也留下下架紀錄", async () => {
+    expect(await postDraftUseCases.withdrawOne(await publishPost(), null))
+      .toEqual([{ action: "post.unpublished", summary: { scope: "ARTICLE", fromStatus: "PUBLISHED", toStatus: "DRAFT" } }]);
+  });
+
   it("無法併入的文章略過並說明原因，內容與變更都不變，不影響其他文章", async () => {
     const upload = await createUpload();
     const cases: Array<[string, object, RegExp]> = [

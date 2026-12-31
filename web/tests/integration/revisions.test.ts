@@ -63,7 +63,8 @@ describe("變更紀錄（資料庫）", () => {
   });
 
   it("合作邀約、分類與標籤的編輯都保留舊內容", async () => {
-    await pageDraftUseCases.publishDirect("collaboration", { title: "提案" }, by.actorId);
+    const { revision } = await pageDraftUseCases.save("collaboration", { content: { title: "提案" }, revision: 0 }, by.actorId);
+    await pageDraftUseCases.publish("collaboration", { revision }, by.actorId);
     expect((await snapshots("collaboration"))[0].snapshot).toMatchObject({ title: null, published: false });
     const category = await postsUseCases.createCategory({ slug: "a", name: "舊分類" });
     await postsUseCases.updateCategory(category.id, { slug: "a", name: "新分類" }, by);

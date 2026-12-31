@@ -42,6 +42,9 @@ export default async function AdminAboutPage() {
         aboutSeoTitle: settings.aboutSeoTitle,
         aboutSeoDescription: settings.aboutSeoDescription,
         aboutHideTitle: settings.aboutHideTitle,
+        aboutExcerpt: settings.aboutExcerpt,
+        aboutPortrait: settings.aboutPortrait,
+        aboutPortraitAlt: settings.aboutPortraitAlt,
       }}
     />
   );

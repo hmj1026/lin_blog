@@ -13,6 +13,7 @@ import { useAuthoringContent } from "../use-authoring-content";
 import { brandMentionWarning, useBrandMentionConfirmation } from "../use-brand-mention-confirmation";
 import { useDraft } from "../use-draft";
 import { useStripSaveConfirmation } from "../use-strip-save-confirmation";
+import { leaveReloadNotice, takeReloadNotice } from "../reload-notice";
 import { useUnsavedChanges } from "../use-unsaved-changes";
 import type { FieldError, PostField } from "./field-error";
 import type { LivePost, PostFormData, PostStatus } from "./types";
@@ -133,6 +134,8 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [validationSummary, setValidationSummary] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [announced, setAnnounced] = useState(0);
+  const statusRef = useRef<HTMLDivElement>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -442,6 +445,22 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
     return () => window.clearTimeout(timer);
   }, [waiting, snapshot, autoSave.failures]);
 
+  /** 操作後原本的按鈕已不在畫面上時，顯示結果並把焦點移過去。 */
+  function announce(text: string) {
+    setMessage(text);
+    setAnnounced((count) => count + 1);
+  }
+  useEffect(() => { if (announced) statusRef.current?.focus(); }, [announced]);
+  const announceReload = useEffectEvent(() => {
+    const notice = takeReloadNotice();
+    if (notice) announce(notice);
+  });
+  // 公開中的文章由 DraftToolbar 先取走。訊息在載入後才填入，螢幕閱讀器才會朗讀
+  useEffect(() => {
+    const timer = window.setTimeout(announceReload);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   /** 會剝除格式時先確認；沒有修改就不建立變更。 */
   async function saveDraft(): Promise<boolean> {
     if (!draft.dirty) return true;
@@ -456,18 +475,14 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
     setErrorMessage(null);
     setSaving(true);
     try {
-      const response = await fetch("/api/posts/batch", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "draft", postIds: [postId] }),
-      });
-      const json = await parseJson<{ results: Array<{ ok: boolean; error?: string; reason?: string }> }>(response);
+      const response = await fetch(`/api/posts/${postId}/withdraw`, { method: "POST" });
+      const json = await parseJson<null>(response);
       if (!isApiSuccess(response, json)) return showError(getApiErrorMessage(json, "改回草稿失敗"));
-      const [result] = json.data.results;
-      // 已不公開時同樣重新載入，才會看到目前的狀態
-      if (result?.ok || result?.error === "not-applicable") {
-        if (latestSnapshot.current === snapshot) return unsaved.reloadDiscardingChanges();
+      if (latestSnapshot.current !== snapshot) {
         return showError("已改回草稿，但剛才輸入的內容還沒有儲存。請先複製需要保留的內容，再重新載入");
       }
-      showError(result?.reason ?? "改回草稿失敗");
+      leaveReloadNotice(`已改回草稿，訪客看不到這篇${type === "CASE" ? "案例" : "文章"}`);
+      unsaved.reloadDiscardingChanges();
     } catch (error) {
       showError(requestErrorMessage(error, "改回草稿失敗"));
     } finally {
@@ -486,6 +501,7 @@ export function usePostAuthoringSession({ mode, postId, initial, live: initialLi
   });
 
   return {
+    announce, statusRef,
     live, withdraw, changedDuringSave: () => changedDuringSave.current,
     dirty, saving: saving || (Boolean(live) && draft.busy !== null), message, errorMessage, validationSummary, conflict, unsaved, publicUrl,
     save: () => (live ? saveDraft() : performSave("manual")),

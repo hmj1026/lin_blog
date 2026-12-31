@@ -15,12 +15,20 @@ vi.mock("@/components/admin/post-form/content-editor-field", () => ({
   ),
 }));
 
+vi.mock("@/components/admin/media-picker", () => ({
+  MediaPicker: ({ label, onSelect }: { label: string; onSelect: (image: { src: string; alt: string }) => void }) => (
+    <button type="button" onClick={() => onSelect({ src: "/api/files/me", alt: "媒體庫的說明" })}>從媒體庫選擇{label}</button>
+  ),
+}));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const AUTOSAVE = { timeout: 3000 };
 const published = { aboutTitle: "公開標題", aboutContent: "<p>公開</p>", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false };
 const saved = () => Response.json({ success: true, data: { revision: 1, editorName: "小編", updatedAt: "2026-12-24T00:00:00.000Z" } });
-const noSeo = { aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false };
+const noSeo = {
+  aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false, aboutExcerpt: null, aboutPortrait: null, aboutPortraitAlt: null,
+};
 
 function setup({ initial = { ...published, ...noSeo } as object, draft = null as null | typeof published, canPublish = true } = {}) {
   const send = vi.fn().mockImplementation(async () => saved());
@@ -163,5 +171,71 @@ describe("關於我的 SEO 與標題區欄位", () => {
 
     await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls.at(-1)![0]).toBe("/api/page-drafts/about/publish");
+  });
+
+  it("搜尋文字改變時，發布前列出舊值與新值", async () => {
+    const { send, user } = setup({ initial: { ...noSeo, ...seoPublished }, draft: { ...seoPublished, aboutSeoTitle: "新 SEO" } as never });
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("SEO 標題：「公開 SEO」改為「新 SEO」");
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("關於我的摘要與人物圖片", () => {
+  const intro = { aboutExcerpt: "公開摘要", aboutPortrait: "/api/files/old", aboutPortraitAlt: "站長" };
+  const alt = () => screen.getByLabelText("人物圖片替代文字");
+
+  it("輸入摘要、選圖後存進草稿，帶入媒體庫的替代文字並顯示預覽", async () => {
+    const { send, user } = setup();
+    expect(screen.getByLabelText("摘要")).toHaveAttribute("maxLength", "300");
+    expect(alt()).toHaveAttribute("maxLength", "120");
+    expect(screen.queryByRole("button", { name: "移除人物圖片" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("摘要"), { target: { value: "第一行\n第二行" } });
+    await user.click(screen.getByRole("button", { name: "從媒體庫選擇人物圖片" }));
+
+    expect(alt()).toHaveValue("媒體庫的說明");
+    expect(screen.getByRole("img", { name: "人物圖片預覽" })).toHaveAttribute("src", "/api/files/me");
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    expect(contentOf(send, send.mock.calls.length - 1)).toMatchObject({
+      aboutExcerpt: "第一行\n第二行", aboutPortrait: "/api/files/me", aboutPortraitAlt: "媒體庫的說明",
+    });
+  });
+
+  it("移除圖片時一併清掉替代文字", async () => {
+    const { send, user } = setup({ initial: { ...published, ...noSeo, ...intro } });
+    await user.click(screen.getByRole("button", { name: "移除人物圖片" }));
+    expect(screen.queryByRole("img", { name: "人物圖片預覽" })).toBeNull();
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    expect(contentOf(send)).toMatchObject({ aboutExcerpt: "公開摘要", aboutPortrait: null, aboutPortraitAlt: null });
+  });
+
+  it("有圖缺替代文字時可存草稿；按發布才指出欄位並移動焦點，補上後可發布", async () => {
+    const { send, user } = setup({ initial: { ...published, ...noSeo, ...intro } });
+    await user.clear(alt());
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    expect(contentOf(send)).toMatchObject({ aboutPortrait: "/api/files/old", aboutPortraitAlt: null });
+    expect(alt()).not.toHaveAttribute("aria-invalid", "true");
+
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    expect(alt()).toHaveFocus();
+    expect(alt()).toHaveAttribute("aria-invalid", "true");
+    expect(alt()).toHaveAccessibleDescription(/填寫替代文字/);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    await user.type(alt(), "站長的照片");
+    expect(alt()).not.toHaveAttribute("aria-invalid", "true");
+    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
+    send.mockImplementation(async () => Response.json({ success: true, data: { publicRevision: 3 } }));
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    expect(await screen.findByText("已發布")).toBeVisible();
+  });
+
+  it("較早的草稿沒有這三個欄位時顯示公開的值，儲存時不清空", async () => {
+    const { send } = setup({ initial: { ...published, ...noSeo, ...intro }, draft: published });
+    expect(screen.getByLabelText("摘要")).toHaveValue("公開摘要");
+    fireEvent.change(screen.getByLabelText("標題"), { target: { value: "新標題" } });
+    expect(await screen.findByText("尚未儲存")).toBeVisible();
+    await waitFor(() => expect(send).toHaveBeenCalled(), AUTOSAVE);
+    expect(contentOf(send)).toMatchObject({ aboutTitle: "新標題", ...intro });
   });
 });

@@ -94,6 +94,7 @@ const forms: Array<[string, () => Promise<string[]>]> = [
       initial={{
         aboutTitle: null, aboutContent: "", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
         aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
+        aboutExcerpt: null, aboutPortrait: null, aboutPortraitAlt: null,
       }} />);
     fireEvent.change(screen.getByRole("textbox", { name: "標題" }), { target: { value: "改過的標題" } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
@@ -107,8 +108,6 @@ const forms: Array<[string, () => Promise<string[]>]> = [
  */
 const NOT_EDITABLE = [
   "key", "createdAt", "updatedAt", "statsArticles", "statsSubscribers", "statsRating", "communityTitle", "communityDesc",
-  // 編輯畫面尚未提供，目前只能由草稿 API 寫入；畫面加上後改列在「關於我」
-  "aboutExcerpt", "aboutPortrait", "aboutPortraitAlt",
 ];
 
 const OWNERS: Record<string, string[]> = {
@@ -133,6 +132,7 @@ const OWNERS: Record<string, string[]> = {
   ],
   關於我: [
     "aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc", "aboutSeoTitle", "aboutSeoDescription", "aboutHideTitle",
+    "aboutExcerpt", "aboutPortrait", "aboutPortraitAlt",
   ],
 };
 

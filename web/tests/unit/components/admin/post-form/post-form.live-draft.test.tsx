@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AdminPostForm } from "@/components/admin/post-form";
+import { leaveReloadNotice, takeReloadNotice } from "@/components/admin/reload-notice";
 import { fetchMock, mockCategories, mockInitial, mockTags } from "./fixtures";
 import { preloadEditor } from "./preload-editor";
 
@@ -13,6 +14,7 @@ vi.mock("@/components/admin/post-form/preview-modal", () => ({ PreviewModal: ({ 
 
 const AUTOSAVE = { timeout: 3000 };
 const URL = "/api/posts/p1/draft";
+const WITHDRAW = "/api/posts/p1/withdraw";
 const base = { ...mockInitial, title: "標題", slug: "draft-slug", excerpt: "摘要", content: "<p>內文</p>", status: "PUBLISHED" as const };
 const meta = { revision: 4, editorName: "阿明", updatedAt: "2026-12-31T00:00:00.000Z" };
 const reply = (data: unknown = { revision: 5, editorName: "小編", updatedAt: "2026-12-31T01:00:00.000Z" }) => Response.json({ success: true, data });
@@ -33,6 +35,7 @@ describe("公開中文章的編輯頁", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fetchMock.mockReset().mockImplementation(async () => reply());
+    sessionStorage.clear();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -135,7 +138,7 @@ describe("公開中文章的編輯頁", () => {
     fetchMock.mockImplementation(async () => reject(412, "未發布的變更已被其他人修改"));
     edit("標題", "我的標題");
     await user.click(await screen.findByRole("button", { name: "載入最新變更" }, AUTOSAVE));
-    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/遺失.*先複製/);
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/載入對方.*版本.*輸入會遺失.*先複製/);
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(screen.getByLabelText("標題")).toHaveValue("我的標題");
   });
@@ -224,33 +227,54 @@ describe("公開中文章的編輯頁", () => {
 
   it("改回草稿先儲存輸入並確認，無法併入時顯示原因、留在原頁", async () => {
     const user = setup();
-    fetchMock.mockImplementation(async (url) => (url === "/api/posts/batch"
-      ? reply({ count: 0, results: [{ id: "p1", ok: false, error: "blocked", reason: "代稱已被使用" }] }) : reply()));
+    fetchMock.mockImplementation(async (url) => (url === WITHDRAW ? reject(409, "代稱已被使用") : reply()));
     edit("標題", "最後的修改");
     await user.click(screen.getByRole("button", { name: "改回草稿" }));
     expect(screen.getByRole("dialog", { name: "改回草稿" })).toHaveTextContent(/訪客.*看不到.*變更.*草稿內容.*變更紀錄/);
-    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/posts/batch")).toHaveLength(0);
+    expect(fetchMock.mock.calls.filter(([url]) => url === WITHDRAW)).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "確認改回草稿" }));
 
     expect(await screen.findByText("代稱已被使用")).toBeVisible();
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([URL, "/api/posts/batch"]);
-    expect(bodyOf(fetchMock.mock.calls[1]!)).toEqual({ action: "draft", postIds: ["p1"] });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([URL, WITHDRAW]);
     expect(screen.getByLabelText("標題")).toHaveValue("最後的修改");
   });
 
   it("改回草稿期間又有輸入時不重新載入，提醒先複製", async () => {
     const user = setup();
     let finish!: (response: Response) => void;
-    fetchMock.mockImplementation((url) => (url === "/api/posts/batch"
+    fetchMock.mockImplementation((url) => (url === WITHDRAW
       ? new Promise((resolve) => { finish = resolve; }) : Promise.resolve(reject(409, "這篇內容目前未公開", {}, "POST_NOT_PUBLIC"))));
     await user.click(screen.getByRole("button", { name: "改回草稿" }));
     await user.click(screen.getByRole("button", { name: "確認改回草稿" }));
     await waitFor(() => expect(finish).toBeDefined());
     edit("標題", "最後輸入");
-    finish(reply({ count: 1, results: [{ id: "p1", ok: true }] }));
+    finish(reply(null));
     expect(await screen.findByText(/已改回草稿.*先複製/)).toBeVisible();
+    expect(takeReloadNotice()).toBeNull();
     expect(screen.getByLabelText("標題")).toHaveValue("最後輸入");
     expect(await screen.findByRole("button", { name: "重新載入" }, AUTOSAVE)).toBeEnabled();
+  });
+
+  it("改回草稿成功後留下訊息，由重新載入後的頁面告知", async () => {
+    const user = setup();
+    await user.click(screen.getByRole("button", { name: "改回草稿" }));
+    await user.click(screen.getByRole("button", { name: "確認改回草稿" }));
+    await waitFor(() => expect(takeReloadNotice()).toMatch(/已改回草稿.*訪客看不到/));
+  });
+
+  it("捨棄變更並重新載入後，焦點在狀態文字而不是頁面開頭；只發生一次", async () => {
+    const user = setup({ draft: meta });
+    fetchMock.mockImplementation(async () => reply(null));
+    await user.click(screen.getByRole("button", { name: "捨棄變更" }));
+    await user.click(screen.getByRole("button", { name: "確認捨棄" }));
+    await waitFor(() => expect(sessionStorage).toHaveLength(1));
+
+    cleanup();
+    setup();
+    await waitFor(() => expect(screen.getByText("沒有未發布的變更")).toHaveFocus());
+    cleanup();
+    setup();
+    expect(screen.getByText("沒有未發布的變更")).not.toHaveFocus();
   });
 
   it("預覽使用公開代稱，網址提示比對公開網址", async () => {
@@ -344,7 +368,7 @@ describe("尚未公開的文章", () => {
     edit("標題", "我的修改");
     await user.click(screen.getByRole("button", { name: "儲存" }));
     await user.click(await screen.findByRole("button", { name: "重新載入最新版本" }));
-    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/遺失.*先複製/);
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toHaveTextContent(/載入對方.*版本.*輸入會遺失.*先複製/);
     await user.click(screen.getByRole("button", { name: "取消" }));
     expect(screen.getByLabelText("標題")).toHaveValue("我的修改");
   });
@@ -362,6 +386,19 @@ describe("尚未公開的文章", () => {
     expect(call![0]).toBe(URL);
     expect(bodyOf(call!)).toEqual({ revision: 4 });
     expect(screen.getByLabelText("標題")).toHaveValue("草稿的修改");
+    // 按鈕隨提示消失，焦點移到結果而不是頁面開頭
+    expect(screen.getByText("已捨棄殘留的變更")).toHaveFocus();
+  });
+
+  it("改回草稿並重新載入後，以狀態訊息告知並移動焦點，之後開啟不再顯示", async () => {
+    leaveReloadNotice("已改回草稿，訪客看不到這篇文章");
+    setupDirect({ status: "DRAFT" });
+    const message = await screen.findByText("已改回草稿，訪客看不到這篇文章");
+    expect(message).toHaveAttribute("role", "status");
+    expect(message).toHaveFocus();
+    cleanup();
+    setupDirect({ status: "DRAFT" });
+    expect(screen.queryByText(/已改回草稿/)).toBeNull();
   });
 
   it("有殘留的變更時不能直接公開並說明原因，捨棄後才送出", async () => {

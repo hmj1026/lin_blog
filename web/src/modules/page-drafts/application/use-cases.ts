@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiException, PublicContentChanged, conflict, notFoundError } from "@/lib/errors";
+import { ApiException, PublicContentChanged, notFoundError } from "@/lib/errors";
 import { integer } from "@/lib/validations/fields";
 import type { DraftPage } from "../domain";
 import type { DraftContentRules, DraftRecord, PageDraftRepository } from "./ports";
@@ -83,15 +83,6 @@ export function createPageDraftUseCases({ repo, rules }: {
         const changedFields = await session.publish(content, { actorId, kind: draft.restored ? "RESTORE" : "UPDATE" });
         await session.delete();
         return { changedFields, publicRevision: await session.publicRevision() };
-      });
-    },
-
-    /** 不經草稿直接更新公開內容；已有草稿時拒絕，避免略過尚未發布的修改。回傳改變的欄位。 */
-    async publishDirect(page: DraftPage, payload: unknown, actorId: string | null) {
-      const content = rules[page].parsePublish(rules[page].parseDraft(payload));
-      return repo.locked(page, async (session) => {
-        if (await session.get()) throw conflict("已有未發布的草稿，請先發布或捨棄草稿再儲存");
-        return { changedFields: await session.publish(content, { actorId, kind: "UPDATE" }) };
       });
     },
   };

@@ -65,13 +65,13 @@ function assertStorableDraft(fields: ReturnType<typeof authoredFields>, post: Ad
   assertPublishableUpdate("DRAFT", fields, post);
 }
 
-/** 公開中的內容有未發布的變更時併入文章並保存下架前的版本，其他只改狀態。回傳是否有改變。 */
-async function withdrawPost({ post, ...session }: PostDraftSession, editorId: string | null): Promise<boolean> {
-  if (post.status !== "PUBLISHED") return false;
+/** 公開中的內容有未發布的變更時併入文章並保存下架前的版本，其他只改狀態。回傳公開狀態與網址的改變；沒有可下架的內容時為 null。 */
+async function withdrawPost({ post, ...session }: PostDraftSession, editorId: string | null) {
+  if (post.status !== "PUBLISHED") return null;
   const draft = isReadablePost(post, { allowDraft: false }) ? await session.get() : null;
   if (!draft) {
     await session.unpublish();
-    return true;
+    return changesOf(post, { status: "DRAFT", slug: post.slug });
   }
   const fields = authoredFields({ ...draft.content, featured: post.featured }, "DRAFT");
   assertStorableDraft(fields, post);
@@ -82,7 +82,7 @@ async function withdrawPost({ post, ...session }: PostDraftSession, editorId: st
     update: { ...fields, industryRule: "any", categoryIds, tagIds },
   });
   await session.delete();
-  return true;
+  return changesOf(post, fields);
 }
 
 /** 公開中的文章與案例的未發布變更（ADR-0012）。 */
@@ -119,6 +119,9 @@ export function createPostDraftUseCases({ drafts, ...deps }: {
         });
       });
     },
+
+    /** 編輯頁的單篇改回草稿；無法併入變更時丟出原因。 */
+    withdrawOne: (postId: string, editorId: string | null) => drafts.locked(postId, (session) => withdrawPost(session, editorId)),
 
     /** 逐篇改回草稿，各自一個交易；無法併入變更的略過並說明原因，不影響其他篇。 */
     async withdraw(postIds: string[], editorId: string | null): Promise<{ count: number; results: BatchResult[] }> {

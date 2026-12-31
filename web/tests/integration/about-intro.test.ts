@@ -69,6 +69,20 @@ describe("關於我摘要與人物圖片（資料庫）", () => {
     expect(await current()).toMatchObject({ aboutContent: "<p>舊草稿</p>", ...intro });
   });
 
+  it("還原沒有這三個欄位的舊紀錄後再編輯並發布，公開的摘要與圖片不遺失", async () => {
+    await siteSettingsUseCases.updateAboutContent({ ...base, ...intro });
+    const { id } = await prisma.contentRevision.create({
+      data: { resourceType: "about", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: { ...base, aboutTitle: "很久以前" } },
+    });
+    await revisionsUseCases.restoreRevision("about", SINGLETON_ID, id, { actorId: "actor" });
+    const restored = (await draft())!.content as object;
+    expect(restored).toMatchObject({ aboutTitle: "很久以前", ...intro });
+
+    await save({ ...restored, aboutContent: "<p>還原後再改</p>" });
+    await publish();
+    expect(await current()).toMatchObject({ aboutTitle: "很久以前", aboutContent: "<p>還原後再改</p>", ...intro });
+  });
+
   it("草稿與公開內容引用的人物圖片都不可刪除，移除後可以", async () => {
     const { id, content } = await uploadPortrait();
     await save(content);

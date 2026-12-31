@@ -38,6 +38,7 @@
 | PATCH | `/api/posts/[id]` | 局部更新文章（切換 `featured`，或以 `{restore:true}` 從垃圾桶復原）。立即生效，不改變 `updatedAt` 與未發布的變更 | `posts:write` |
 | DELETE | `/api/posts/[id]` | 刪除文章 | `posts:write` |
 | POST | `/api/posts/batch` | 批次操作；body `{action,postIds}`，`action` 為 `publish`、`draft` 或 `delete`，最多 100 篇 | `posts:write` |
+| POST | `/api/posts/[id]/withdraw` | 單篇改回草稿，不需 body；未發布的變更併入文章，並寫入這一篇的活動紀錄。已不是公開狀態時視為成功；無法併入時維持公開並回報原因 | `posts:write` |
 | GET | `/api/posts/export` | 匯出文章（JSON/Markdown） | `posts:write` |
 | POST | `/api/posts/import` | 匯入文章；覆寫既有文章前先保留版本。需同源 | `posts:write` |
 | GET | `/api/posts/[id]/versions` | 取得版本歷史 | `posts:write` |
@@ -233,8 +234,8 @@
 - 400：內容未通過發布驗證（例如「關於我」有人物圖片但沒有替代文字），或「關於我」、合作邀約的草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 各草稿端點有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
 - 首頁的 `content` 格式與 `PUT /api/site-appearance/homepage` 相同，關於我與 `PUT /api/site-settings/about` 相同；這兩個端點仍是儲存即公開。
-- 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,ogImage,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
-- `PUT /api/site-pages/collaboration`（`settings:manage`）的 body 與合作邀約的 `content` 相同，儲存即公開；已有未發布的草稿時回 409，須先發布或捨棄草稿。
+- 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
+- 合作邀約只能經由草稿發布；`GET /api/site-pages/collaboration`（`settings:manage`）讀取目前公開的內容。
 - 首頁的 `content` 另有選填的 `showBlogLink`、`showAbout`、`showCases`、`showSearchEntry`、`showFooterSocial`、`showFooterNewsletter`，發布時寫入站點設定的同名欄位；未帶時保留目前公開的值。
 - 首頁的精選案例區塊（`key: "cases"`）以 `caseId` 指定一筆案例，空字串代表未指定；改選時只接受已公開且標題不含「【範例】」的案例，否則回 400。
 

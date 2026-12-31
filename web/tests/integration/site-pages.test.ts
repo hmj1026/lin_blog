@@ -91,33 +91,64 @@ describe("合作邀約（資料庫）", () => {
     expect(await media.softDeleteUploadIfUnreferenced(id)).toEqual({ ok: true });
   });
 
-  describe("直接儲存", () => {
-    const direct = (content: object) => pageDraftUseCases.publishDirect(PAGE, content, "actor");
+  describe("還原舊版之後", () => {
+    const renamed = { ...page, title: "第二版" };
 
-    it("沒有草稿時立即公開並留下版本，不產生草稿", async () => {
-      expect(await direct({ ...page, content: "<p>內容</p><script>alert(1)</script>" })).toEqual({ changedFields: ["title", "content", "published"] });
-      expect(await current()).toEqual(page);
-      expect(await history()).toHaveLength(1);
+    /** 公開第二版後，把第一版還原到草稿。 */
+    async function restoreFirst() {
+      await publish((await save(page)).revision);
+      await publish((await save(renamed)).revision);
+      const [newest] = await history();
+      await revisionsUseCases.restoreRevision(PAGE, SINGLETON_ID, newest.id, { actorId: "actor" });
+      const restored = (await draft())!;
+      expect(restored.content).toEqual(page);
+      expect(await current()).toEqual(renamed);
+      return restored.revision;
+    }
+
+    it("可以繼續編輯、儲存並發布", async () => {
+      const { revision } = await save({ ...page, title: "還原後再改" }, await restoreFirst());
+      expect(await current()).toEqual(renamed);
+      await publish(revision);
+      expect(await current()).toEqual({ ...page, title: "還原後再改" });
       expect(await draft()).toBeNull();
     });
 
-    it("已有未發布的草稿時拒絕，草稿與公開內容都不變", async () => {
-      const saved = await save(page);
-      await expect(direct({ ...page, title: "繞過" })).rejects.toMatchObject({ status: 409 });
-      expect(await current()).toEqual(EMPTY);
-      expect(await draft()).toMatchObject({ revision: saved.revision, content: page });
+    it("可以捨棄，公開內容不變，之後仍能重新編輯", async () => {
+      await pageDraftUseCases.discard(PAGE, { revision: await restoreFirst() });
+      expect(await draft()).toBeNull();
+      expect(await current()).toEqual(renamed);
+      await publish((await save({ ...renamed, title: "第三版" })).revision);
+      expect(await current()).toMatchObject({ title: "第三版" });
+    });
+  });
+
+  describe("另一人先存了草稿", () => {
+    const theirs = { ...page, title: "編輯者的草稿" };
+    const saveTheirs = () => pageDraftUseCases.save(PAGE, { content: theirs, revision: 0 }, "editor");
+
+    it("管理者讀得到對方的草稿並可直接發布", async () => {
+      await saveTheirs();
+      const seen = (await draft())!;
+      expect(seen.content).toEqual(theirs);
+      await publish(seen.revision);
+      expect(await current()).toEqual(theirs);
     });
 
-    it("等待期間他人存了草稿時也拒絕", async () => {
-      let attempt: Promise<PromiseSettledResult<unknown>[]> | undefined;
-      await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('page-draft:collaboration', 0))`;
-        attempt = Promise.allSettled([direct(page)]);
-        await waitUntilBlocked(tx);
-        await tx.pageDraft.create({ data: { page: PAGE, baseRevision: 0, content: page } });
-      });
-      expect((await attempt!)[0]).toMatchObject({ status: "rejected", reason: { status: 409 } });
+    it("管理者可捨棄對方的草稿", async () => {
+      await saveTheirs();
+      await pageDraftUseCases.discard(PAGE, { revision: (await draft())!.revision });
+      expect(await draft()).toBeNull();
       expect(await current()).toEqual(EMPTY);
+    });
+
+    it("管理者在對方儲存前就開啟頁面時，儲存會衝突且不覆蓋；取得最新修訂號後可用自己的內容取代並發布", async () => {
+      await saveTheirs();
+      await expect(save(page)).rejects.toMatchObject({ status: 412 });
+      expect((await draft())!.content).toEqual(theirs);
+      const { revision } = await save(page, (await draft())!.revision);
+      await publish(revision);
+      expect(await current()).toEqual(page);
     });
   });
 });

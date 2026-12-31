@@ -5,6 +5,7 @@ import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { readBoxes } from "./helpers/layout";
+import { discardPageDraft } from "./helpers/page-drafts";
 import { setPageSwitches } from "./helpers/page-switches";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -39,11 +40,7 @@ async function putAbout(page: Page, data: object) {
   await ok(await page.request.put("/api/site-settings/about", { data, headers: SAME_ORIGIN }), "儲存關於我");
 }
 
-async function discardDraft(page: Page) {
-  const draft = await ok(await page.request.get("/api/page-drafts/about"), "讀取草稿") as { revision: number } | null;
-  if (!draft) return;
-  await ok(await page.request.delete("/api/page-drafts/about", { data: draft, headers: SAME_ORIGIN }), "捨棄草稿");
-}
+const discardDraft = (page: Page) => discardPageDraft(page, "about");
 
 /** 只替這個瀏覽器設定版型。 */
 async function previewLayout(page: Page, layout: SiteLayout) {
@@ -91,6 +88,9 @@ test("SEO 與隱藏標題區：草稿、預覽、發布，三種版型呈現", a
   await expect(preview.getByRole("heading", { level: 1, name: PAGE_TITLE })).toHaveClass("sr-only", AUTOSAVE);
   await page.getByRole("dialog", { name: "預覽：關於我" }).getByRole("button", { name: "關閉" }).click();
   await page.getByRole("button", { name: "發布", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "確認發布的變更" });
+  await expect(confirm).toContainText(`SEO 標題：（留空）改為「${SEO_TITLE}」`);
+  await confirm.getByRole("button", { name: "確認發布" }).click();
   await expect(page.getByText("已發布", { exact: true })).toBeVisible(AUTOSAVE);
 
   for (const layout of SITE_LAYOUTS) {

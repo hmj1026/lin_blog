@@ -27,7 +27,6 @@ const ROUTES: Array<[string, string, () => Promise<unknown>]> = [
   ["PUT", "/api/users/[id]", () => import("@/app/api/users/[id]/route")],
   ["PUT", "/api/site-settings", () => import("@/app/api/site-settings/route")],
   ["PUT", "/api/site-settings/about", () => import("@/app/api/site-settings/about/route")],
-  ["PUT", "/api/site-pages/collaboration", () => import("@/app/api/site-pages/collaboration/route")],
   ["PUT", "/api/site-appearance", () => import("@/app/api/site-appearance/route")],
   ["PUT", "/api/site-appearance/homepage", () => import("@/app/api/site-appearance/homepage/route")],
 ];

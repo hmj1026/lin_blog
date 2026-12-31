@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formatTaipeiDateTime } from "@/lib/format";
 import { AdminFeedback } from "./admin-feedback";
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { takeReloadNotice } from "./reload-notice";
 import { StatusBadge } from "./status-badge";
 import type { Draft } from "./use-draft";
 
@@ -15,6 +16,10 @@ function statusText(draft: Draft, noun: string) {
   return draft.hasDraft ? `${noun}已儲存` : "沒有未發布的變更";
 }
 
+/** 保留換行的確認說明。 */
+const lines = (...texts: Array<string | undefined>) =>
+  <span className="whitespace-pre-line break-words">{texts.filter(Boolean).join("\n")}</span>;
+
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
 export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開" }: {
   draft: Draft; canPublish: boolean;
@@ -22,7 +27,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
   noun?: string;
   /** 發布前檢查畫面上的欄位；回傳 false 時不送出，由呼叫端指出要補的欄位。 */
   validate?: () => boolean;
-  /** 發布會造成的影響；有內容時須確認才送出。 */
+  /** 發布會造成的影響，可分行；有內容時須確認才送出。 */
   publishWarning?: string;
   publishWarningTitle?: string;
 }) {
@@ -39,6 +44,11 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
     const active = document.activeElement;
     if (settled && (active === document.body || active === publishButton)) status.current?.focus();
   }, [settled, publishButton]);
+
+  // 捨棄後整頁重新載入，焦點會回到頁面開頭；移到顯示目前狀態的文字
+  useEffect(() => {
+    if (takeReloadNotice()) status.current?.focus();
+  }, []);
 
   return (
     <div className="space-y-3">
@@ -90,7 +100,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         <div className="space-y-2">
           <AdminFeedback tone="error" message={`${draft.conflict}。你的輸入還在畫面上，尚未覆蓋任何人的內容。`} />
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.requestReload}>
+            <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.requestReloadLatest}>
               載入最新{noun}
             </Button>
             <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={() => draft.replaceWithMine()}>
@@ -117,7 +127,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         open={warning}
         title={publishWarningTitle}
         returnFocus={publishButton}
-        description={publishWarning}
+        description={lines(publishWarning)}
         confirmLabel="確認發布"
         pending={draft.busy !== null}
         onConfirm={async () => {
@@ -130,7 +140,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
         open={draft.overwrite !== null}
         title="公開內容已更新"
         returnFocus={publishButton}
-        description={publishWarning ? `${draft.overwrite?.message}。${publishWarning}` : draft.overwrite?.message}
+        description={lines(draft.overwrite?.message, publishWarning)}
         confirmLabel="仍要發布"
         pending={draft.busy === "publish"}
         onConfirm={() => void draft.publish(draft.overwrite?.publicRevision)}
