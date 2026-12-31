@@ -131,6 +131,28 @@ The system SHALL support scheduling posts for future publication.
 - **WHEN** an admin views the post list
 - **THEN** scheduled posts SHALL be displayed with a visual indicator
 
+### Requirement: Default Publish Time
+Whenever a write leaves a post or case PUBLISHED without a publishedAt, the system SHALL store the current time (whole seconds) as publishedAt within the same write. An existing publishedAt SHALL NOT be replaced, and DRAFT or SCHEDULED content SHALL NOT be given a time.
+
+#### Scenario: Publish without a time
+- **WHEN** content without a publishedAt is published by creating, updating, publishing unpublished changes, batch publishing, or importing
+- **THEN** publishedAt SHALL be the time of that write
+- **AND** public lists, RSS, sitemap, and structured data SHALL use the same time
+
+#### Scenario: Keep an existing time
+- **WHEN** content that already has a publishedAt is returned to draft and published again, or overwritten by an import file without a time
+- **THEN** publishedAt SHALL remain unchanged
+- **AND** a future publishedAt SHALL still be treated as scheduled
+
+#### Scenario: Clear the time of public content
+- **WHEN** an admin clears publishedAt in the unpublished changes and publishes them
+- **THEN** publishedAt SHALL be the time of that publish
+
+#### Scenario: Editor shows the stored time
+- **WHEN** the system fills in publishedAt while the editor stays open
+- **THEN** the editor SHALL show the stored time without reporting unsaved changes
+- **AND** later saves SHALL keep that time
+
 ### Requirement: Post Status
 The PostStatus enum SHALL include the following values:
 - DRAFT - Work in progress, not visible to public

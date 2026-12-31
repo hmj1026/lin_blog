@@ -96,7 +96,7 @@ describe("posts use cases", () => {
     posts.updateWithVersion.mockClear();
 
     expect(await useCases.updatePostWithVersion("1", { slug: "s", title: "new", excerpt: "e", content: "c", status: "DRAFT" }, null))
-      .toEqual({ ok: false, reason: "public" });
+      .toEqual({ ok: false, reason: "public", publishedAt: null });
     expect(posts.updateWithVersion).not.toHaveBeenCalled();
   });
 

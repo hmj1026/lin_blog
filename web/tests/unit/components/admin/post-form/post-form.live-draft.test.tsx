@@ -29,6 +29,16 @@ function setup({ initial = {}, draft = null as typeof meta | null, type = "ARTIC
 const calls = (method: string) => fetchMock.mock.calls.filter(([, options]) => options.method === method);
 const bodyOf = (call: (typeof fetchMock.mock.calls)[number]) => JSON.parse(call[1].body);
 const edit = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const TIME = "發佈時間（可空）";
+/** 系統填入的時間，以及欄位顯示的台北時間。 */
+const FILLED = "2026-12-31T02:03:04.000Z";
+const FILLED_INPUT = "2026-12-31T10:03:04";
+/** 超過自動儲存的等待時間仍沒有送出新的請求。 */
+async function expectNoAutosave() {
+  const sent = fetchMock.mock.calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 1300));
+  expect(fetchMock).toHaveBeenCalledTimes(sent);
+}
 
 describe("公開中文章的編輯頁", () => {
   beforeAll(preloadEditor);
@@ -112,6 +122,33 @@ describe("公開中文章的編輯頁", () => {
     edit("標題", "再改");
     await waitFor(() => expect(calls("PUT")).toHaveLength(1), AUTOSAVE);
     expect(bodyOf(calls("PUT")[0]!)).toMatchObject({ revision: 0, publicRevision: 200 });
+  });
+
+  it("沒有發佈時間時說明會自動填入；發布後顯示實際時間，不算未儲存，之後的變更帶著同一個時間", async () => {
+    const user = setup({ draft: meta });
+    expect(screen.getByLabelText(TIME)).toHaveAccessibleDescription("留空時，發布當下自動填入");
+    fetchMock.mockImplementation(async (_url, { method }) => (method === "POST" ? reply({ publicRevision: 200, publishedAt: FILLED }) : reply()));
+    await user.click(screen.getByRole("button", { name: "發布" }));
+
+    expect(await screen.findByText("已發布")).toBeVisible();
+    expect(screen.getByLabelText(TIME)).toHaveValue(FILLED_INPUT);
+    await expectNoAutosave();
+
+    edit("標題", "再改");
+    await waitFor(() => expect(calls("PUT")).toHaveLength(1), AUTOSAVE);
+    expect(bodyOf(calls("PUT")[0]!).content).toMatchObject({ title: "再改", publishedAt: FILLED });
+  });
+
+  it("發布期間自己填了時間，保留輸入並存成新的變更", async () => {
+    const user = setup({ draft: meta });
+    let finish!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; })).mockImplementation(async () => reply());
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    edit(TIME, "2026-01-01T08:00:00");
+    finish(reply({ publicRevision: 200, publishedAt: FILLED }));
+
+    await waitFor(() => expect(calls("PUT")).toHaveLength(1), AUTOSAVE);
+    expect(bodyOf(calls("PUT")[0]!).content.publishedAt).toBe("2026-01-01T00:00:00.000Z");
   });
 
   it("公開內容已改變時說明並要求確認，確認才帶上看到的版本", async () => {
@@ -326,6 +363,33 @@ describe("尚未公開的文章", () => {
       revision: 0, publicRevision: Date.parse(publicAt), content: { title: "儲存期間又改", excerpt: "切換後再改" },
     });
     expect(await screen.findByText("變更已儲存")).toBeVisible();
+  });
+
+  it("留空直接公開後顯示系統填入的時間，不算未儲存，之後的變更帶著同一個時間", async () => {
+    const user = setupDirect({ status: "DRAFT" });
+    fetchMock.mockImplementationOnce(async () => reply({ id: "p1", updatedAt, publishedAt: FILLED, isPublic: true })).mockImplementation(async () => reply());
+    await user.click(screen.getByRole("radio", { name: "已發佈" }));
+    await user.click(screen.getByRole("button", { name: "預覽" }));
+    await user.click(screen.getByRole("button", { name: "儲存並預覽" }));
+
+    expect(await screen.findByText(/目前公開中。編輯會自動存成未發布的變更/)).toBeVisible();
+    expect(screen.getByLabelText(TIME)).toHaveValue(FILLED_INPUT);
+    await expectNoAutosave();
+    edit("摘要", "公開後再改");
+    await waitFor(() => expect(calls("PUT")).toHaveLength(2), AUTOSAVE);
+    expect(bodyOf(calls("PUT")[1]!).content).toMatchObject({ excerpt: "公開後再改", publishedAt: FILLED });
+  });
+
+  it("編輯期間由別處公開並填入時間，接續編輯時不把時間清空", async () => {
+    fetchMock.mockImplementationOnce(async () => reject(409, "這篇內容目前公開中", { "x-published-at": FILLED }, "POST_PUBLIC"))
+      .mockImplementation(async () => reply());
+    const user = setupDirect({ status: "DRAFT" });
+    edit("標題", "我的修改");
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+
+    await waitFor(() => expect(calls("PUT")).toHaveLength(2), AUTOSAVE);
+    expect(bodyOf(calls("PUT")[1]!).content).toMatchObject({ title: "我的修改", publishedAt: FILLED });
+    expect(screen.getByLabelText(TIME)).toHaveValue(FILLED_INPUT);
   });
 
   it("儲存後仍未公開時維持直接儲存；儲存期間又有輸入就不離開頁面", async () => {

@@ -34,7 +34,7 @@
 | POST | `/api/posts` | 新增文章 | `posts:write` |
 | POST | `/api/posts/slug-suggestion` | 以 JSON `{ "title": "標題" }`（必填、不可空白）建議可用代稱，回傳 `data.slug`。無法產生時為空字串，儲存前不保留代稱 | `posts:write` |
 | GET | `/api/posts/[id]` | 取得單篇文章（已公開為 Public；未發布或未到發布時間需 `posts:write`，無權限一律回 404） | Public / `posts:write` |
-| PUT | `/api/posts/[id]` | 直接更新草稿或排程中的文章（含版本快照），回傳 `{id,updatedAt,isPublic}`。公開中的文章一律回 409，見「[未發布的變更](#未發布的變更)」 | `posts:write` |
+| PUT | `/api/posts/[id]` | 直接更新草稿或排程中的文章（含版本快照），回傳 `{id,updatedAt,publishedAt,isPublic}`。公開中的文章一律回 409，見「[未發布的變更](#未發布的變更)」 | `posts:write` |
 | PATCH | `/api/posts/[id]` | 局部更新文章（切換 `featured`，或以 `{restore:true}` 從垃圾桶復原）。立即生效，不改變 `updatedAt` 與未發布的變更 | `posts:write` |
 | DELETE | `/api/posts/[id]` | 刪除文章 | `posts:write` |
 | POST | `/api/posts/batch` | 批次操作；body `{action,postIds}`，`action` 為 `publish`、`draft` 或 `delete`，最多 100 篇 | `posts:write` |
@@ -47,6 +47,8 @@
 
 文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
 
+`publishedAt` 為 `null` 或沒有時間的內容成為 `PUBLISHED` 時，寫入當下時間（取到秒）；新增、更新、發布變更、批次 `publish` 與匯入相同。`DRAFT` 與 `SCHEDULED` 不填，已有時間的不變。更新時省略此欄位保留原值，`null` 才是清空；覆寫匯入沒有時間的檔案也保留原值，但檔案狀態為 `SCHEDULED` 時清空。
+
 ### 未發布的變更
 
 公開中的文章與案例，修改先存成未發布的變更，每篇最多一份；發布前不影響公開頁、公開 API、搜尋、RSS 與 sitemap。草稿與排程中的文章不使用這些端點。修改型方法需同源；回應一律 `Cache-Control: private, no-store`，且不回傳變更的內容。
@@ -56,7 +58,7 @@
 | GET | `/api/posts/[id]/draft` | 變更的 `{revision,editorName,updatedAt}`；沒有變更時為 `null` | `posts:write` |
 | PUT | `/api/posts/[id]/draft` | 儲存變更；body `{content,revision,publicRevision?}`，`revision` 為目前看到的修訂號（沒有變更時 0），`publicRevision` 為編輯時的公開版本號（文章 `updatedAt` 的毫秒數），沒有變更時必填 | `posts:write` |
 | DELETE | `/api/posts/[id]/draft` | 捨棄變更（無法復原）；body `{revision}` | `posts:write` |
-| POST | `/api/posts/[id]/draft/publish` | 驗證並發布；body `{revision,confirm?}`，回傳 `{publicRevision,skippedCategories,skippedTags}`。成功時保存發布前的版本、保留舊網址轉址、刪除變更、清除公開快取並寫入活動紀錄 | `posts:write` |
+| POST | `/api/posts/[id]/draft/publish` | 驗證並發布；body `{revision,confirm?}`，回傳 `{publicRevision,publishedAt,skippedCategories,skippedTags}`，`publishedAt` 是實際寫入的時間。成功時保存發布前的版本、保留舊網址轉址、刪除變更、清除公開快取並寫入活動紀錄 | `posts:write` |
 
 - `content` 的欄位與更新文章相同，省略的欄位沿用變更中的內容，還沒有變更時沿用公開內容。可以尚未填完，發布時才檢查；`status`、`featured` 與作者會忽略。發布時間在未來時回 400，排程只用於首次發布。
 - 400：格式不符、缺少 `publicRevision`，或發布時不符發布條件。
@@ -69,7 +71,7 @@
 
 其他端點遇到公開中或有變更的文章：
 
-- `PUT /api/posts/[id]`：公開中（含排程時間已到）一律回 409、`code: "POST_PUBLIC"`；`updatedAt` 不符回 409、`code: "VERSION_CONFLICT"`。
+- `PUT /api/posts/[id]`：公開中（含排程時間已到）一律回 409、`code: "POST_PUBLIC"`，回應標頭 `X-Published-At` 是目前的發布時間（沒有時省略）；`updatedAt` 不符回 409、`code: "VERSION_CONFLICT"`。
 - 還原版本：未公開的文章直接還原，並先保存還原前的內容。公開中的文章須帶 `{draftRevision}`（看到的修訂號，沒有變更時 0，不符回 412），內容取代未發布的變更，公開內容不變；版本沒有保存的欄位沿用公開內容。
 - 批次 `draft`：有變更時先保存公開內容的版本，再把變更併入文章並下架。標題、摘要或內容空白，代稱不合法或已被使用，或引用的圖片已刪除時，該篇回 `{ok:false,error:"blocked",reason}`，公開內容與變更都不變。已是草稿或不存在回 `not-applicable`，系統錯誤回 `failed`；各篇互不影響。
 - 批次 `delete` 與從垃圾桶復原：變更保留。

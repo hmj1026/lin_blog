@@ -79,6 +79,57 @@ test("變更發布前不出現在任何公開位置，發布後全部更新，�
   }
 });
 
+test("留空發佈時間直接公開，畫面顯示填入的時間並與各公開位置一致，之後的變更不改時間，清空才更新", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const key = Date.now();
+  const slug = `publish-time-${key}`;
+  const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+    slug, title: `發佈時間${key}`, excerpt: "摘要", content: "<p>內文</p>", status: "DRAFT", publishedAt: null,
+  } });
+  expect(created.ok()).toBeTruthy();
+  const { id } = (await created.json()).data;
+  const visitor = await openVisitor(browser);
+  const time = page.getByLabel("發佈時間（可空）");
+  /** 欄位顯示的台北時間須與文章頁、RSS 與 sitemap 相同。 */
+  const expectSameTime = async () => {
+    const date = new Date(`${await time.inputValue()}+08:00`);
+    expect((await visitor.read(`/blog/${slug}`)).body).toContain(`"datePublished":"${date.toISOString()}"`);
+    const item = (await visitor.read("/feed.xml")).body.split("<item>").find((text) => text.includes(slug));
+    expect(item).toContain(`<pubDate>${date.toUTCString()}</pubDate>`);
+    const entry = (await visitor.read("/sitemap.xml")).body.split("<url>").find((text) => text.includes(slug));
+    expect(entry).toContain(`<lastmod>${date.toISOString()}</lastmod>`);
+  };
+  try {
+    await openEditor(page, id);
+    await expect(page.getByText("留空時，發布當下自動填入")).toBeVisible();
+    await page.getByRole("radio", { name: "已發佈" }).check();
+    await page.getByRole("button", { name: "預覽", exact: true }).click();
+    await page.getByRole("button", { name: "儲存並預覽" }).click();
+    await expect(page.getByText("沒有未發布的變更")).toBeVisible();
+    await expect(time).not.toHaveValue("");
+    const first = await time.inputValue();
+    await expectSameTime();
+
+    await openEditor(page, id);
+    await expect(time).toHaveValue(first);
+    await page.locator("#post-excerpt").fill("新摘要");
+    await expect(page.getByText("變更已儲存")).toBeVisible();
+    await publish(page);
+    await expect(time).toHaveValue(first);
+    await expectSameTime();
+
+    await time.fill("");
+    await expect(page.getByText("變更已儲存")).toBeVisible();
+    await publish(page);
+    await expect(time).not.toHaveValue("");
+    await expect(time).not.toHaveValue(first);
+    await expectSameTime();
+  } finally {
+    await visitor.close();
+    await removePost(page.request, id);
+  }
+});
+
 test("還原版本只放進變更，列表與儀表板筆數一致，批次改回草稿後併入變更並下架", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const key = Date.now();

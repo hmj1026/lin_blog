@@ -206,7 +206,7 @@ describe("postRepositoryPrisma", () => {
       expect(prisma.post.updateMany).toHaveBeenCalledTimes(3);
       expect(prisma.post.updateMany).toHaveBeenNthCalledWith(1, {
         where: { id: "p1", deletedAt: null, status: "DRAFT" },
-        data: { status: "PUBLISHED", publishBlockedReason: null },
+        data: { status: "PUBLISHED", publishedAt: expect.any(Date), publishBlockedReason: null },
       });
     });
 
