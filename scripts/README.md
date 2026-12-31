@@ -10,6 +10,8 @@
 | 腳本 | 用途 |
 |------|------|
 | `deploy.sh` | 一鍵部署 / 回滾：下載指定的 immutable image → 備份資料庫 → 停止服務 → prisma migrate → 啟動新版 → healthcheck。必須設定 `BLOG_IMAGE_TAG`，並與 `backup-db.sh` 放在同一目錄。 |
+| `staging.sh` | [測試環境](../docs/runbooks/staging-environment.md) 的初始化、資料重建、啟停與移除。`refresh` 與 `start` 只接受 `staging-image.yml` 發布的 `staging-<40 位小寫十六進位提交 SHA>`。 |
+| `staging-nginx-setup.sh` | 站長以 sudo 安裝測試站台與基本驗證，帳號回顯，密碼隱藏並核對兩次，檢查失敗時還原。 |
 | `backup-db.sh` | PostgreSQL 每日備份（gzip + 保留輪替），含 restore 說明。**補上目前缺少的自動 DB 備份。** |
 | `start-all-services.sh` | 開機啟動（WP/n8n 下線後僅啟 lin_blog），供 `@reboot` cron。 |
 | `run-maintenance.sh` | 每 5 分鐘呼叫受保護的文章／audit／Newsletter maintenance endpoint；secret 只放 Authorization header。 |

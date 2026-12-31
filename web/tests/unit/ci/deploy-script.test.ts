@@ -87,8 +87,8 @@ describe("deploy.sh", () => {
     expect(at("backup")).toBe(-1);
   });
 
-  it("拒絕可變動的 image tag", () => {
-    const { status, at } = deploy({ BLOG_IMAGE_TAG: "latest" });
+  it.each(["latest", "staging-" + "a".repeat(40)])("正式部署拒絕 %s", tag => {
+    const { status, at } = deploy({ BLOG_IMAGE_TAG: tag });
     expect(status).not.toBe(0);
     expect(at("docker")).toBe(-1);
   });
