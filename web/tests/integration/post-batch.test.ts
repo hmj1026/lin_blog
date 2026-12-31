@@ -19,14 +19,13 @@ const read = (slug: string) => postsUseCases.getReadablePostBySlug({ slug, allow
 const notApplicable = (id: string) => ({ id, ok: false, error: "not-applicable" });
 
 describe("批次操作（資料庫）", () => {
-  // 目前行為：批次設為草稿只改狀態。之後有未發布變更的文章會併入內容並保存版本。
   it("設為草稿只影響已發布文章，內容與發布時間保留，不建版本", async () => {
     const published = await createPost("published");
     const draft = await createPost("draft", { status: "DRAFT" });
     const scheduled = await createPost("scheduled", { status: "SCHEDULED" });
     const trashed = await createPost("trashed", { deletedAt: new Date() });
 
-    const result = await postsUseCases.batchPostAction({ action: "draft", postIds: [published.id, draft.id, scheduled.id, trashed.id] });
+    const result = await postDraftUseCases.withdraw([published.id, draft.id, scheduled.id, trashed.id], null);
 
     expect(result).toEqual({ count: 1, results: [
       { id: published.id, ok: true }, notApplicable(draft.id), notApplicable(scheduled.id), notApplicable(trashed.id),
@@ -40,9 +39,10 @@ describe("批次操作（資料庫）", () => {
     expect(await db.postVersion.count()).toBe(0);
   });
 
-  // 併入內容的做法完成前先擋下，避免變更隨文章下架而看不到
-  it("有未發布變更的文章不能批次設為草稿，其他文章照常處理", async () => {
+  it("批次端點逐篇回報：有未發布變更的文章併入後下架，其他文章照常處理", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost");
+    const role = await db.role.create({ data: { key: "editor", name: "編輯" } });
+    await db.user.create({ data: { id: "u1", email: "e@example.com", password: "x", roleId: role.id } });
     const [held, other] = [await createPost("held"), await createPost("other")];
     const { slug, title, excerpt, content } = held;
     await postDraftUseCases.save(held.id, { content: { slug, title: `${title}改`, excerpt, content }, revision: 0, publicRevision: held.updatedAt.getTime() }, null);
@@ -51,11 +51,10 @@ describe("批次操作（資料庫）", () => {
       method: "POST", headers: { origin: "http://localhost" }, body: JSON.stringify({ action: "draft", postIds: [held.id, other.id] }),
     }));
 
-    expect((await response.json()).data).toMatchObject({ count: 1, results: expect.arrayContaining([
-      { id: held.id, ok: false, error: "blocked", reason: expect.stringMatching(/未發布的變更.*發布或捨棄/) }, { id: other.id, ok: true },
-    ]) });
-    expect((await stored(held.id)).status).toBe("PUBLISHED");
-    expect((await stored(other.id)).status).toBe("DRAFT");
+    expect((await response.json()).data).toMatchObject({ count: 2, results: [{ id: held.id, ok: true }, { id: other.id, ok: true }] });
+    expect(await stored(held.id)).toMatchObject({ status: "DRAFT", title: `${title}改` });
+    expect(await stored(other.id)).toMatchObject({ status: "DRAFT", title: other.title });
+    expect(await db.postVersion.findMany()).toMatchObject([{ postId: held.id, title, editorId: "u1" }]);
     vi.unstubAllEnvs();
   });
 
@@ -75,7 +74,7 @@ describe("批次操作（資料庫）", () => {
     expect(await db.postVersion.count()).toBe(0);
   });
 
-  it("已發布文章軟刪除再還原後回到公開，內容與狀態不變，更新時間改變", async () => {
+  it("已發布文章軟刪除再還原後回到公開，內容、狀態與更新時間都不變", async () => {
     const { id } = await createPost("published", { updatedAt: publishedAt });
     const original = await stored(id);
 
@@ -84,10 +83,7 @@ describe("批次操作（資料庫）", () => {
     expect(await postsUseCases.listPublishedPosts()).toEqual([]);
     await postsUseCases.restorePost(id);
 
-    const { updatedAt, ...content } = original;
-    const restored = await stored(id);
-    expect(restored).toMatchObject({ ...content, deletedAt: null });
-    expect(restored.updatedAt.getTime()).toBeGreaterThan(updatedAt.getTime());
+    expect(await stored(id)).toEqual(original);
     expect(await read("published")).toMatchObject({ title: "標題-published", content: "<p>內文</p>" });
     expect((await postsUseCases.listPublishedPosts()).map(({ slug }) => slug)).toEqual(["published"]);
     expect(await db.postVersion.count()).toBe(0);

@@ -6,7 +6,7 @@ const writes = vi.hoisted(() => ({
     undoCategoryMerge: vi.fn(), restoreCategory: vi.fn(),
     createTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(), mergeTag: vi.fn(), undoTagMerge: vi.fn(), restoreTag: vi.fn(),
     createPost: vi.fn(), updatePostWithVersion: vi.fn(), updatePost: vi.fn(), restorePost: vi.fn(), removePost: vi.fn(),
-    restorePostVersion: vi.fn(), batchPostAction: vi.fn(),
+    restorePostVersion: vi.fn(), batchPostAction: vi.fn(), withdraw: vi.fn(),
   },
   admin: {
     createRole: vi.fn(), updateRoleWithAudit: vi.fn(), softDeleteRole: vi.fn(),
@@ -18,7 +18,7 @@ const writes = vi.hoisted(() => ({
 const session = vi.hoisted(() => ({ getSession: vi.fn() }));
 
 vi.mock("@/lib/auth", () => session);
-vi.mock("@/modules/posts", () => ({ postsUseCases: writes.posts, postDraftUseCases: { listPending: async () => [] }, isReadablePost: vi.fn(), isVisibleCategory: vi.fn() }));
+vi.mock("@/modules/posts", () => ({ postsUseCases: writes.posts, postDraftUseCases: writes.posts, isReadablePost: vi.fn(), isVisibleCategory: vi.fn() }));
 vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: writes.admin }));
 vi.mock("@/modules/security-admin/presentation/dto", () => ({ toRoleDto: (role: unknown) => role, toPermissionDto: vi.fn(), toUserAdminRowDto: (user: unknown) => user }));
 vi.mock("@/modules/site-pages", () => ({ sitePagesUseCases: writes.sitePages }));
@@ -71,7 +71,7 @@ const endpoints: Endpoint[] = [
   ["posts/[id] PATCH", post.PATCH, "PATCH", { restore: true }, writes.posts.restorePost],
   ["posts/[id] DELETE", post.DELETE, "DELETE", undefined, writes.posts.removePost],
   ["posts/[id]/versions/[versionId] POST", version.POST, "POST", undefined, writes.posts.restorePostVersion],
-  ["posts/batch POST", batch.POST, "POST", { action: "draft", postIds: ["1"] }, writes.posts.batchPostAction],
+  ["posts/batch POST", batch.POST, "POST", { action: "draft", postIds: ["1"] }, writes.posts.withdraw],
   ["roles POST", roles.POST, "POST", { key: "k", name: "角色" }, writes.admin.createRole],
   ["roles/[id] PUT", role.PUT, "PUT", { name: "角色" }, writes.admin.updateRoleWithAudit],
   ["roles/[id] DELETE", role.DELETE, "DELETE", undefined, writes.admin.softDeleteRole],
@@ -105,7 +105,7 @@ beforeEach(() => {
   writes.posts.restorePostVersion.mockResolvedValue({ ok: true });
   writes.admin.updateRoleWithAudit.mockResolvedValue({ role: { id: "1" }, summary: {} });
   writes.admin.updateUserWithAudit.mockResolvedValue({ user: { id: "1" }, summary: {} });
-  writes.posts.batchPostAction.mockResolvedValue({ count: 1, results: [] });
+  writes.posts.withdraw.mockResolvedValue({ count: 1, results: [] });
   writes.posts.mergeCategory.mockResolvedValue({ movedPosts: 0 });
   writes.posts.mergeTag.mockResolvedValue({ movedPosts: 0 });
 });

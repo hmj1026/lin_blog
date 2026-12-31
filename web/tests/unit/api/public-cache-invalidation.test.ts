@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, Request } from "./helpers/same-origin-request";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { postsQueries } from "@/lib/server-queries";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { maintenanceOrchestrator } from "@/modules/maintenance";
 import { POST as createPost } from "@/app/api/posts/route";
@@ -48,7 +48,7 @@ vi.mock("@/modules/site-settings", () => ({
   },
 }));
 vi.mock("@/modules/posts", () => ({
-  postDraftUseCases: { listPending: async () => [] },
+  postDraftUseCases: { withdraw: vi.fn(), restoreVersion: vi.fn() },
   postsUseCases: {
     createPost: vi.fn(),
     setPostFeatured: vi.fn(),
@@ -164,8 +164,8 @@ const mutations: Mutation[] = [
   },
   {
     name: "POST /api/posts/batch 設為草稿",
-    succeed: () => resolves(postsUseCases.batchPostAction, { count: 2, results: [] }),
-    fail: () => rejects(postsUseCases.batchPostAction),
+    succeed: () => resolves(postDraftUseCases.withdraw, { count: 2, results: [] }),
+    fail: () => rejects(postDraftUseCases.withdraw),
     call: () => batchPosts(json({ action: "draft", postIds: ["a", "b"] })),
   },
   {
@@ -180,7 +180,6 @@ const mutations: Mutation[] = [
     fail: () => rejects(postsUseCases.importPosts),
     call: () => importPosts(json({ posts: [postBody] })),
   },
-  // 目前行為：還原一律失效。之後公開文章的還原只寫入未發布的變更，不再失效。
   {
     name: "POST /api/posts/[id]/versions/[versionId]",
     succeed: () => resolves(postsUseCases.restorePostVersion, { ok: true }),

@@ -96,6 +96,15 @@ describe("後台編輯頁", () => {
         state.post = live(patch);
         expect((await open()).live).toBeUndefined();
       });
+
+    it("未公開的文章有殘留的變更時只附上狀態，畫面仍是文章目前的內容", async () => {
+      state.post = live({ status: "DRAFT" });
+      state.draft = { content, revision: 7, editorName: "阿明", updatedAt, basePublicUpdatedAt: updatedAt };
+      const props = await open();
+      expect(props).toMatchObject({ initial: { title: "公開標題" }, leftoverDraft: { revision: 7, editorName: "阿明" } });
+      expect(props.live).toBeUndefined();
+      expect(JSON.stringify(props)).not.toContain("變更標題");
+    });
   });
 
   it("新增案例預設類型為案例", async () => {

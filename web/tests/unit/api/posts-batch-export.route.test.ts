@@ -3,9 +3,10 @@ import { POST } from "@/app/api/posts/batch/route";
 import { GET } from "@/app/api/posts/export/route";
 import { requirePermission } from "@/lib/api-utils";
 import { postsQueries } from "@/lib/server-queries";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { NextRequest } from "./helpers/same-origin-request";
 
+vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: null }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
 
 vi.mock("@/lib/api-utils", async (original) => ({
@@ -23,7 +24,7 @@ vi.mock("@/modules/posts", () => ({
   postsUseCases: {
     batchPostAction: vi.fn(),
   },
-  postDraftUseCases: { listPending: async () => [] },
+  postDraftUseCases: { withdraw: vi.fn() },
 }));
 
 describe("Posts Batch/Export API", () => {
@@ -127,7 +128,7 @@ describe("Posts Batch/Export API", () => {
 
     it("should handle draft action", async () => {
       (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.batchPostAction as any).mockResolvedValue({ count: 1, results: [{ id: "1", ok: true }] });
+      vi.mocked(postDraftUseCases.withdraw).mockResolvedValue({ count: 1, results: [{ id: "1", ok: true }] });
 
       const req = new NextRequest("http://localhost/api/posts/batch", {
         method: "POST",
@@ -135,8 +136,9 @@ describe("Posts Batch/Export API", () => {
       });
 
       const res = await POST(req);
-      const json = await res.json();
-      expect(json.success).toBe(true);
+      expect((await res.json()).data).toMatchObject({ count: 1, message: "已設為草稿 1 篇文章" });
+      expect(postDraftUseCases.withdraw).toHaveBeenCalledWith(["1"], null);
+      expect(postsUseCases.batchPostAction).not.toHaveBeenCalled();
     });
 
     it("should handle delete action", async () => {

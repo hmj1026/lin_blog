@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
+import { POST_NOT_PUBLIC_CODE } from "@/lib/errors";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
 /** 停止編輯多久後自動儲存。 */
@@ -14,7 +15,7 @@ export type DraftMeta = { revision: number; editorName: string | null; updatedAt
 export type DraftState<Content> = (DraftMeta & { content: Content }) | null;
 
 /** publicRevision 只有發布回 428 時有意義。 */
-type Result<T> = { data: T } | { status: number; message: string; publicRevision?: number };
+type Result<T> = { data: T } | { status: number; message: string; code?: string; publicRevision?: number };
 
 async function request<T>(url: string, fallback: string, method: string, body?: string): Promise<Result<T>> {
   try {
@@ -26,6 +27,7 @@ async function request<T>(url: string, fallback: string, method: string, body?: 
       : {
         status: response.status,
         message: response.status === 429 ? "操作次數過多，請稍後再試" : getApiErrorMessage(json, fallback),
+        code: json.success ? undefined : json.code,
         publicRevision: Number(response.headers.get("x-public-revision")),
       };
   } catch (error) {
@@ -61,6 +63,8 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   const [busy, setBusy] = useState<"save" | "publish" | "discard" | null>(null);
   const [failure, setFailure] = useState<{ json: string; message: string; throttled?: boolean } | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  /** 文章已不公開，無法再儲存或發布變更的說明。 */
+  const [unavailable, setUnavailable] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [overwrite, setOverwrite] = useState<{ message: string; publicRevision: number } | null>(null);
   const [published, setPublished] = useState(false);
@@ -99,6 +103,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
       setSkipped([]);
       setVersion((value) => value + 1);
     } else if (result.status === 412) setConflict(result.message);
+    else if (result.code === POST_NOT_PUBLIC_CODE) setUnavailable(result.message);
     else if (result.status === 429) setFailure({ json, message: "儲存次數過多，稍後會自動重試。", throttled: true });
     else setFailure({ json, message: result.message });
     return "data" in result;
@@ -108,7 +113,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   const autosave = useEffectEvent(save);
 
   // 被限流時固定延後重試，期間的編輯不重新計時也不提早送出
-  const throttled = dirty && !conflict && !paused && failure?.throttled === true;
+  const throttled = dirty && !conflict && !unavailable && !paused && failure?.throttled === true;
   useEffect(() => {
     if (!throttled) return;
     const timer = setTimeout(() => void autosave(), THROTTLE_RETRY_MS);
@@ -116,7 +121,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   }, [throttled, failure]);
 
   // 同一份內容儲存失敗後不自動重送，等使用者重試或繼續編輯
-  const waiting = dirty && !busy && !conflict && !paused && !throttled && failure?.json !== json;
+  const waiting = dirty && !busy && !conflict && !unavailable && !paused && !throttled && failure?.json !== json;
   useEffect(() => {
     if (!waiting) return;
     const timer = setTimeout(() => void autosave(), AUTOSAVE_DELAY_MS);
@@ -128,6 +133,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     dirty,
     busy,
     conflict,
+    unavailable,
     actionError,
     overwrite,
     published,
@@ -141,6 +147,12 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     unsaved,
     save,
     dismissOverwrite: () => setOverwrite(null),
+
+    /** 直接儲存的內容已公開：以該內容為已儲存的狀態，之後的輸入視為尚未儲存的草稿。 */
+    start(content: object, publicRevision: number) {
+      setSaved({ json: JSON.stringify(content), revision: 0, editorName: null, updatedAt: null });
+      setBase(publicRevision);
+    },
 
     /** 取得對方的修訂號後，以畫面上的內容覆寫。 */
     replaceWithMine: () => exclusively("save", async () => {
@@ -168,6 +180,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
         onPublicChanged?.(false);
       }
       else if (result.status === 412) setConflict(result.message);
+      else if (result.code === POST_NOT_PUBLIC_CODE) setUnavailable(result.message);
       else setActionError(result.message);
     }),
 

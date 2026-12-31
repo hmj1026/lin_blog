@@ -57,6 +57,18 @@ describe("PostListClient", () => {
     expect(screen.getByRole("link", { name: /檢視/ })).toHaveAttribute("href", "/cases/post-one");
   });
 
+  it("標示有未發布變更的文章並可篩選，分頁保留條件", () => {
+    render(<PostListClient
+      posts={[{ ...mockPosts[0]!, hasPendingChanges: true }, mockPosts[1]!]}
+      filters={{ deleted: false, pending: true, sort: "updated-desc", page: 1, pageSize: 1 }}
+      pagination={{ page: 1, pageSize: 1, total: 2, totalPages: 2 }}
+    />);
+    expect(within(screen.getByRole("row", { name: /Post One/ })).getByText("有未發布的變更")).toBeVisible();
+    expect(within(screen.getByRole("row", { name: /Post Two/ })).queryByText("有未發布的變更")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("未發布的變更")).toHaveValue("true");
+    expect(screen.getByRole("link", { name: "2" }).getAttribute("href")).toContain("pending=true");
+  });
+
   it("分類篩選提供未分類，分頁與網址保留條件", () => {
     render(<PostListClient
       posts={mockPosts}

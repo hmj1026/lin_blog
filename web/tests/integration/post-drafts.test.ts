@@ -41,13 +41,17 @@ async function createEditor() {
   return db.user.create({ data: { email: "e@example.com", name: "小編", password: "x", roleId: role.id } });
 }
 
-/** 先占住文章，確認所有操作都已走到鎖前才放行。 */
+/** 先占住文章，讓操作依序排隊等鎖，全部到齊才放行。 */
 async function overlap<T>(ids: string[], ...operations: Array<() => Promise<T>>) {
   let pending: Promise<PromiseSettledResult<T>[]> | undefined;
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "Post" WHERE "id" = ANY(${ids}::text[]) FOR UPDATE`;
-    pending = Promise.allSettled(operations.map((operation) => operation()));
-    await waitUntilBlocked(tx, operations.length);
+    const started: Promise<T>[] = [];
+    for (const operation of operations) {
+      started.push(operation());
+      pending = Promise.allSettled(started);
+      await waitUntilBlocked(tx, started.length);
+    }
   });
   return pending!;
 }
@@ -158,6 +162,8 @@ describe("儲存", () => {
   });
 });
 
+const pendingList = { pending: true, deleted: false, sort: "updated-desc" as const, page: 1, pageSize: 20 };
+
 describe("捨棄", () => {
   it("沒有變更時回 404；公開內容不受影響", async () => {
     const id = await publishPost();
@@ -167,14 +173,19 @@ describe("捨棄", () => {
     expect(await stored(id)).toEqual(before);
   });
 
-  it("文章下架後不再讀到殘留的變更，仍可捨棄但不能發布", async () => {
+  it("未公開文章殘留的變更仍讀得到，不能發布；捨棄後不再擋住刪除圖片", async () => {
     const id = await publishPost();
-    const { revision } = await save(id);
+    const upload = await createUpload();
+    const { revision } = await save(id, { coverImage: `/api/files/${upload}` });
     await db.post.update({ where: { id }, data: { status: "DRAFT" } });
-    expect(await postDraftUseCases.get(id)).toBeNull();
-    await expect(publish(id, revision)).rejects.toMatchObject({ status: 409 });
+    expect(await postDraftUseCases.get(id)).toMatchObject({ revision, content: { title: "新標題" } });
+    expect((await postsUseCases.listAdminPosts(pendingList)).data).toMatchObject([{ id, hasPendingChanges: true }]);
+    await expect(publish(id, revision)).rejects.toMatchObject({ status: 409, code: "POST_NOT_PUBLIC" });
+    expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload)).toMatchObject({ ok: false });
+
     await postDraftUseCases.discard(id, { revision });
     expect(await db.postDraft.count()).toBe(0);
+    expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(upload)).toEqual({ ok: true });
   });
 });
 
@@ -237,7 +248,7 @@ describe("發布", () => {
   it("以編輯者載入時的公開版本為基準；取代較新的變更時保留較舊的基準", async () => {
     const id = await publishPost();
     const loaded = (await stored(id)).updatedAt.getTime();
-    await postsUseCases.setPostFeatured(id, true);
+    await overwriteByImport("匯入");
     const newer = await save(id);
     const mine = await save(id, { title: "我的" }, newer.revision, loaded);
     expect(mine.basePublicUpdatedAt.getTime()).toBe(loaded);
@@ -389,7 +400,7 @@ describe("直接更新公開中的文章", () => {
     const id = await publishPost();
     expect(await postsUseCases.setPostFeatured(id, true)).toEqual({ affectsPublic: true });
     expect(await overwriteByImport("匯入")).toMatchObject({ updated: 1, errors: [] });
-    expect(await postsUseCases.batchPostAction({ action: "draft", postIds: [id] })).toMatchObject({ count: 1 });
+    expect(await postDraftUseCases.withdraw([id], null)).toMatchObject({ count: 1 });
     expect(await direct(id, { status: "DRAFT" })).toMatchObject({ ok: true });
   });
 });
@@ -426,11 +437,275 @@ describe("預覽", () => {
     expect(await preview("missing")).toBeNull();
   });
 
+  it("排程中的文章維持不提供預覽", async () => {
+    await publishPost({ status: "SCHEDULED", publishedAt: new Date(Date.now() + 86_400_000) });
+    expect(await preview()).toBeNull();
+  });
+
   it("文章已下架時，殘留的變更不進入預覽", async () => {
     const id = await publishPost();
     await save(id);
     await db.post.update({ where: { id }, data: { status: "DRAFT" } });
     expect(await preview()).toMatchObject(original);
+  });
+});
+
+describe("改回草稿", () => {
+  const withdraw = (...ids: string[]) => postDraftUseCases.withdraw(ids, null);
+
+  it("變更併入文章後下架，保存下架前的版本，精選與舊網址紀錄保留", async () => {
+    const [kept, picked, tagId] = [await category("kept"), await category("picked"), await tag("a")];
+    const id = await publishPost({ featured: true, categoryIds: [kept], readingTime: "3 分鐘" });
+    await save(id, { slug: "renamed", seoTitle: "新 SEO", categoryIds: [picked], tagIds: [tagId] });
+
+    expect(await withdraw(id)).toEqual({ count: 1, results: [{ id, ok: true }] });
+
+    expect(await stored(id)).toMatchObject({
+      ...changed, slug: "renamed", status: "DRAFT", featured: true, readingTime: "3 分鐘", seoTitle: "新 SEO", publishedAt: past,
+      categories: [{ slug: "picked" }], tags: [{ slug: "a" }],
+    });
+    expect(await versions(id)).toMatchObject([{ title: "公開標題", content: "<p>公開內文</p>" }]);
+    expect(await db.slugHistory.findMany()).toMatchObject([{ slug: "post", resourceId: id }]);
+    expect(await db.postDraft.count()).toBe(0);
+    for (const slug of ["post", "renamed"]) expect(await postsUseCases.getReadablePostBySlug({ slug, allowDraft: false })).toBeNull();
+  });
+
+  it("不符發布條件仍可併入：案例的產業已刪除、內容待補", async () => {
+    const industry = await db.industry.create({ data: { slug: "medical", name: "醫療" } });
+    const id = await publishPost();
+    await save(id, { type: "CASE", industryId: industry.id, excerpt: "【待補】", metrics: [metric] });
+    await db.industry.update({ where: { id: industry.id }, data: { deletedAt: new Date() } });
+    expect(await withdraw(id)).toMatchObject({ count: 1 });
+    expect(await stored(id)).toMatchObject({ status: "DRAFT", type: "CASE", industryId: industry.id, excerpt: "【待補】", metrics: [metric] });
+  });
+
+  it("後來刪除的分類保留關聯，復原後找得回來；無法讀取的指標不覆寫", async () => {
+    const removed = await category("removed");
+    const id = await publishPost();
+    const raw = [{ name: 1 }];
+    await db.post.update({ where: { id }, data: { metrics: raw } });
+    await save(id, { categoryIds: [removed] });
+    await postsUseCases.removeCategory(removed);
+    expect(await withdraw(id)).toMatchObject({ count: 1 });
+    expect(await stored(id)).toMatchObject({ metrics: raw, categories: [{ slug: "removed" }] });
+  });
+
+  it("無法併入的文章略過並說明原因，內容與變更都不變，不影響其他文章", async () => {
+    const upload = await createUpload();
+    const cases: Array<[string, object, RegExp]> = [
+      ["occupied", { slug: "taken" }, /占用者/],
+      ["invalid", { slug: "a b" }, /代稱/],
+      ["empty", { slug: "empty", title: " ", excerpt: "" }, /標題、摘要/],
+      ["media", { slug: "media", coverImage: `/api/files/${upload}` }, /圖片|媒體|檔案/],
+    ];
+    const ids: string[] = [];
+    for (const [slug, content] of cases) {
+      const id = await publishPost({ slug });
+      await save(id, content);
+      ids.push(id);
+    }
+    await publishPost({ slug: "taken", title: "占用者" });
+    await db.upload.update({ where: { id: upload }, data: { deletedAt: new Date() } });
+    const plain = await publishPost({ slug: "plain" });
+    const read = () => db.post.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" } });
+    const before = await read();
+
+    const { count, results } = await withdraw(...ids, plain);
+
+    expect(count).toBe(1);
+    cases.forEach(([, , reason], index) =>
+      expect(results[index]).toMatchObject({ id: ids[index], ok: false, error: "blocked", reason: expect.stringMatching(reason) }));
+    expect(results.at(-1)).toEqual({ id: plain, ok: true });
+    expect(await read()).toEqual(before);
+    expect(await db.postDraft.count()).toBe(ids.length);
+    expect(await db.postVersion.count()).toBe(0);
+  });
+
+  it.each([true, false])("與儲存同時進行，已儲存的內容不遺失（改回草稿先排隊：%s）", async (first) => {
+    const id = await publishPost();
+    const { revision } = await save(id, { title: "甲" });
+    const operations = [() => withdraw(id), () => save(id, { title: "乙" }, revision)];
+    const outcomes = await overlap<unknown>([id], ...(first ? operations : operations.reverse()));
+
+    expect(await stored(id)).toMatchObject({ status: "DRAFT", title: first ? "甲" : "乙" });
+    if (first) expect(outcomes[1]).toMatchObject({ status: "rejected", reason: { status: 409, code: "POST_NOT_PUBLIC" } });
+    else expect(outcomes.map(({ status }) => status)).toEqual(["fulfilled", "fulfilled"]);
+    expect(await db.postDraft.count()).toBe(0);
+  });
+
+  it("檢查當下才存入第一份變更時，變更仍會併入", async () => {
+    const id = await publishPost();
+    const publicRevision = (await stored(id)).updatedAt.getTime();
+    await overlap<unknown>([id], () => save(id, {}, 0, publicRevision), () => withdraw(id));
+    expect(await stored(id)).toMatchObject({ status: "DRAFT", title: "新標題" });
+    expect(await db.postDraft.count()).toBe(0);
+  });
+
+  it.each([true, false])("與發布同時進行，原公開內容可由版本找回（改回草稿先排隊：%s）", async (first) => {
+    const id = await publishPost();
+    const { revision } = await save(id);
+    const operations = [() => withdraw(id), () => publish(id, revision)];
+    await overlap<unknown>([id], ...(first ? operations : operations.reverse()));
+    expect(await stored(id)).toMatchObject({ status: "DRAFT", title: "新標題" });
+    expect(await versions(id)).toMatchObject([{ title: "公開標題" }]);
+    expect(await db.postDraft.count()).toBe(0);
+  });
+});
+
+describe("不影響公開內容的操作", () => {
+  it("切換精選後發布不需再確認，先前開啟的編輯頁也一樣", async () => {
+    const id = await publishPost();
+    const opened = (await stored(id)).updatedAt.getTime();
+    const { revision } = await save(id, {}, 0, opened);
+    await postsUseCases.setPostFeatured(id, true);
+    const next = await save(id, { title: "再改" }, revision, opened);
+    await publish(id, next.revision);
+    expect(await stored(id)).toMatchObject({ title: "再改", featured: true });
+  });
+
+  it("切換精選之外公開內容也更新過時，仍須確認", async () => {
+    const id = await publishPost();
+    const { revision } = await save(id);
+    await overwriteByImport("匯入");
+    await postsUseCases.setPostFeatured(id, true);
+    await expect(publish(id, revision)).rejects.toMatchObject({ status: 428 });
+  });
+
+  it("切換精選與發布同時進行，精選與新內容都保留", async () => {
+    const id = await publishPost();
+    const { revision } = await save(id);
+    await overlap<unknown>([id], () => postsUseCases.setPostFeatured(id, true), () => publish(id, revision));
+    expect(await stored(id)).toMatchObject({ title: "新標題", featured: true });
+  });
+
+  it.each([
+    ["單篇", (id: string) => postsUseCases.removePost(id)],
+    ["批次", (id: string) => postsUseCases.batchPostAction({ action: "delete", postIds: [id] })],
+  ])("%s移到垃圾桶時變更保留；還原後可直接發布", async (_name, remove) => {
+    const id = await publishPost();
+    const { revision } = await save(id);
+    await remove(id);
+    await expect(publish(id, revision)).rejects.toMatchObject({ status: 404 });
+    expect((await postsUseCases.listAdminPosts(pendingList)).pagination.total).toBe(0);
+    expect((await postsUseCases.listAdminPosts({ ...pendingList, deleted: true })).pagination.total).toBe(1);
+
+    await postsUseCases.restorePost(id);
+    expect(await postDraftUseCases.get(id)).toMatchObject({ revision });
+    await publish(id, revision);
+    expect(await stored(id)).toMatchObject({ ...changed, deletedAt: null });
+  });
+});
+
+describe("後台列表", () => {
+  it("標示並篩選有未發布變更的文章，筆數與列表一致，不含垃圾桶與另一種類型", async () => {
+    const industry = await db.industry.create({ data: { slug: "medical", name: "醫療" } });
+    const pending = await publishPost({ slug: "pending" });
+    const plain = await publishPost({ slug: "plain" });
+    const trashed = await publishPost({ slug: "trashed" });
+    const study = await publishPost({ slug: "study", type: "CASE", industryId: industry.id });
+    for (const [id, slug] of [[pending, "pending"], [trashed, "trashed"], [study, "study"]] as const) await save(id, { slug });
+    await postsUseCases.removePost(trashed);
+
+    const all = await postsUseCases.listAdminPosts({ ...pendingList, type: "ARTICLE", pending: undefined });
+    expect(new Map(all.data.map(({ id, hasPendingChanges }) => [id, hasPendingChanges]))).toEqual(new Map([[pending, true], [plain, false]]));
+    const filtered = await postsUseCases.listAdminPosts({ ...pendingList, type: "ARTICLE" });
+    expect(filtered.data.map(({ id }) => id)).toEqual([pending]);
+    expect(filtered.pagination.total).toBe(1);
+    expect((await postsUseCases.listAdminPosts({ ...pendingList, type: "CASE" })).data.map(({ id }) => id)).toEqual([study]);
+  });
+
+  it("垃圾桶預設先列最近刪除的文章", async () => {
+    const [older, newer] = [await publishPost({ slug: "older" }), await publishPost({ slug: "newer" })];
+    await postsUseCases.removePost(newer);
+    await postsUseCases.removePost(older);
+    const trash = await postsUseCases.listAdminPosts({ ...pendingList, pending: undefined, deleted: true });
+    expect(trash.data.map(({ id }) => id)).toEqual([older, newer]);
+  });
+});
+
+describe("還原版本", () => {
+  const restore = (id: string, versionId: string, draftRevision = 0) =>
+    postDraftUseCases.restoreVersion(id, versionId, { draftRevision }, null);
+
+  /** 公開內容為「新標題」，並有一筆「公開標題」的版本。 */
+  async function publishedTwice(extra: object = {}) {
+    const id = await publishPost(extra);
+    await publish(id, (await save(id)).revision);
+    return { id, versionId: (await versions(id))[0]!.id };
+  }
+
+  it("公開中的文章還原到未發布的變更，公開內容與版本不變，發布後才更新", async () => {
+    const [kept, removed] = [await category("kept"), await category("removed")];
+    const { id, versionId } = await publishedTwice({ seoTitle: "舊 SEO", categoryIds: [kept, removed] });
+    await postsUseCases.removeCategory(removed);
+    const before = await stored(id);
+
+    expect(await postsUseCases.restorePostVersion(id, versionId)).toEqual({ ok: false, error: "public" });
+    expect(await restore(id, versionId)).toEqual({ skippedCategories: ["分類 removed"], skippedTags: [], warnings: [] });
+
+    expect(await stored(id)).toEqual(before);
+    expect(await versions(id)).toHaveLength(1);
+    const draft = (await postDraftUseCases.get(id))!;
+    expect(draft).toMatchObject({ content: { ...original, seoTitle: "舊 SEO", publishedAt: past, categoryIds: [kept] }, basePublicUpdatedAt: before.updatedAt });
+    await publish(id, draft.revision);
+    expect(await stored(id)).toMatchObject({ ...original, status: "PUBLISHED" });
+    expect(await versions(id)).toHaveLength(2);
+  });
+
+  it("已有變更時須帶上看到的修訂號才會取代；下架後回報狀態已改變", async () => {
+    const { id, versionId } = await publishedTwice();
+    const { revision } = await save(id, { title: "編輯中" });
+    await expect(restore(id, versionId)).rejects.toMatchObject({ status: 412 });
+    expect(await postDraftUseCases.get(id)).toMatchObject({ content: { title: "編輯中" }, revision });
+    await restore(id, versionId, revision);
+    expect(await postDraftUseCases.get(id)).toMatchObject({ content: { title: "公開標題" } });
+
+    await expect(restore(id, "missing")).rejects.toMatchObject({ status: 404 });
+    await db.post.update({ where: { id }, data: { status: "DRAFT" } });
+    await expect(restore(id, versionId)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("公開指標無法讀取時維持原資料，不留下被取代變更的指標", async () => {
+    const { id, versionId } = await publishedTwice();
+    const raw = [{ name: 1 }];
+    await db.post.update({ where: { id }, data: { metrics: raw } });
+    const { revision } = await save(id, { metrics: [metric] });
+    await restore(id, versionId, revision);
+    expect((await db.postDraft.findUniqueOrThrow({ where: { postId: id } })).metrics).toEqual(raw);
+  });
+});
+
+describe("匯入會下架有變更的文章", () => {
+  const importAs = (status: string, publishedAt = past) => postsUseCases.importPosts({
+    posts: [{ ...original, title: "匯入", status, publishedAt: publishedAt.toISOString() }], mode: "overwrite",
+  });
+  const future = new Date(Date.now() + 86_400_000);
+
+  it.each([["改為草稿", "DRAFT", past], ["改為排程", "SCHEDULED", future], ["發布時間在未來", "PUBLISHED", future]] as const)(
+    "%s時略過該篇並說明，公開內容與變更都不變", async (_name, status, publishedAt) => {
+      const id = await publishPost();
+      const { revision } = await save(id);
+      const before = await stored(id);
+      expect(await importAs(status, publishedAt)).toMatchObject({ updated: 0, errors: [expect.stringMatching(/post.*未發布的變更.*發布或捨棄/)] });
+      expect(await stored(id)).toEqual(before);
+      expect(await versions(id)).toHaveLength(0);
+      expect(await postDraftUseCases.get(id)).toMatchObject({ revision });
+    });
+
+  it("仍公開時直接更新公開內容並保留變更", async () => {
+    const id = await publishPost();
+    const { revision } = await save(id);
+    expect(await importAs("PUBLISHED")).toMatchObject({ updated: 1, errors: [] });
+    expect(await stored(id)).toMatchObject({ title: "匯入" });
+    expect(await postDraftUseCases.get(id)).toMatchObject({ revision });
+  });
+
+  it("變更在匯入讀取文章後才存入時，仍不會下架", async () => {
+    const id = await publishPost();
+    const publicRevision = (await stored(id)).updatedAt.getTime();
+    await overlap<unknown>([id], () => save(id, {}, 0, publicRevision), () => importAs("DRAFT"));
+    expect((await stored(id)).status).toBe("PUBLISHED");
+    expect(await db.postDraft.count()).toBe(1);
   });
 });
 

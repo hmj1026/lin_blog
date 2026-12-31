@@ -18,6 +18,7 @@ describe("normalizeAdminPostListQuery", () => {
       category: "cat-1",
       tag: "tag-1",
       featured: "true",
+      pending: "true",
       view: "trash",
       sort: "title-asc",
       page: "2",
@@ -28,6 +29,7 @@ describe("normalizeAdminPostListQuery", () => {
       categoryId: "cat-1",
       tagId: "tag-1",
       featured: true,
+      pending: true,
       deleted: true,
       sort: "title-asc",
       page: 2,
@@ -36,9 +38,10 @@ describe("normalizeAdminPostListQuery", () => {
   });
 
   it("drops illegal enum and boolean filters", () => {
-    expect(normalizeAdminPostListQuery({ status: "UNKNOWN", featured: "sometimes", view: "all" })).toMatchObject({
+    expect(normalizeAdminPostListQuery({ status: "UNKNOWN", featured: "sometimes", pending: "false", view: "all" })).toMatchObject({
       status: undefined,
       featured: undefined,
+      pending: undefined,
       deleted: false,
     });
   });

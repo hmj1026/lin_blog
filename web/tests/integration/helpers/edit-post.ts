@@ -2,6 +2,15 @@ import { isReadablePost, postDraftUseCases, postsUseCases } from "@/modules/post
 
 type Payload = Parameters<typeof postsUseCases.updatePostWithVersion>[1];
 
+/** 依文章目前是否公開還原版本：公開中先還原到未發布的變更再發布。 */
+export async function restoreVersion(id: string, versionId: string) {
+  const restored = await postsUseCases.restorePostVersion(id, versionId);
+  if (restored.ok || restored.error !== "public") return restored;
+  const report = await postDraftUseCases.restoreVersion(id, versionId, { draftRevision: 0 }, null);
+  await postDraftUseCases.publish(id, { revision: (await postDraftUseCases.get(id))!.revision }, null);
+  return { ok: true as const, ...report };
+}
+
 /** 依文章目前是否公開，走編輯頁相同的路徑：公開中先存成未發布的變更再發布，其他直接儲存。 */
 export async function editPost(id: string, payload: Payload) {
   const post = await postsUseCases.getPostById(id);

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { editPost } from "./helpers/edit-post";
 
@@ -220,7 +220,6 @@ describe("匯入", () => {
     expect(await stored("demo")).toMatchObject({ brandName: SECRET_BRAND, brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
   });
 
-  // 目前行為：匯入覆寫直接改公開內容。之後有未發布變更時，匯入檔要下架的篇目會改為略過。
   it.each([
     ["匯入檔為已發布時，公開內容立刻更新", "PUBLISHED" as const],
     ["匯入檔為草稿時，文章下架", "DRAFT" as const],
@@ -385,12 +384,29 @@ describe("版本還原", () => {
     expect(await stored("demo")).toMatchObject({ title: "舊版", industryId, brandName: SECRET_BRAND });
   });
 
-  it("已發布的案例不能還原成不符條件的版本", async () => {
+  it("已發布的案例還原成不符條件的版本時先存為變更，發布時才擋下", async () => {
     const { id } = await postsUseCases.createPost(input({ status: "PUBLISHED" }));
     const version = await db.postVersion.create({ data: { postId: id, title: "【範例】舊版", excerpt: "摘要", content: "內文" } });
 
-    await expect(postsUseCases.restorePostVersion(id, version.id)).rejects.toThrow("【範例】");
+    await postDraftUseCases.restoreVersion(id, version.id, { draftRevision: 0 }, null);
+    const { revision } = (await postDraftUseCases.get(id))!;
+    await expect(postDraftUseCases.publish(id, { revision }, null)).rejects.toThrow("【範例】");
     expect((await stored("demo")).title).toBe("正式案例");
+  });
+
+  it("已發布的案例還原時，已撤回公開的品牌與指標維持不公開；已刪除的產業擋下發布", async () => {
+    const open = { brandPublic: true, metrics: [publicMetric], status: "PUBLISHED" };
+    const other = await db.industry.create({ data: { id: "cindustry0003", slug: "travel", name: "旅遊服務" } });
+    const { id } = await postsUseCases.createPost(input(open));
+    await editPost(id, input({ ...open, industryId: other.id, brandPublic: false, metrics: [{ ...publicMetric, public: false }] }));
+    const [version] = await db.postVersion.findMany({ where: { postId: id } });
+    await db.industry.update({ where: { id: industryId }, data: { deletedAt: new Date() } });
+
+    await postDraftUseCases.restoreVersion(id, version.id, { draftRevision: 0 }, null);
+
+    const draft = (await postDraftUseCases.get(id))!;
+    expect(draft.content).toMatchObject({ industryId, brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
+    await expect(postDraftUseCases.publish(id, { revision: draft.revision }, null)).rejects.toThrow("產業");
   });
 });
 

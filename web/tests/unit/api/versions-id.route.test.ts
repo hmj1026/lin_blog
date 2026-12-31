@@ -14,6 +14,8 @@ vi.mock("@/lib/server-queries", () => ({
   },
 }));
 
+vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
+
 vi.mock("@/lib/auth", () => ({
   getSession: vi.fn(),
 }));
@@ -22,12 +24,14 @@ vi.mock("@/modules/posts", () => ({
   postsUseCases: {
     restorePostVersion: vi.fn(),
   },
+  postDraftUseCases: { restoreVersion: vi.fn() },
 }));
 
 import { requirePermission, jsonOk, jsonError } from "@/lib/api-utils";
 import { postsQueries } from "@/lib/server-queries";
 import { getSession } from "@/lib/auth";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
+import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 describe("/api/posts/[id]/versions/[versionId]", () => {
   const ctx = { params: Promise.resolve({ id: "1", versionId: "v1" }) };
@@ -91,6 +95,20 @@ describe("/api/posts/[id]/versions/[versionId]", () => {
     );
     expect(postsUseCases.restorePostVersion).toHaveBeenCalledWith("1", "v1", "u1");
     expect(jsonOk).toHaveBeenCalled();
+  });
+
+  it("公開中的文章還原到未發布的變更，不更新公開頁快取", async () => {
+    (requirePermission as any).mockResolvedValue(null);
+    (getSession as any).mockResolvedValue({ user: { id: "u1" } });
+    (postsUseCases.restorePostVersion as any).mockResolvedValue({ ok: false, error: "public" });
+    const report = { skippedCategories: ["舊分類"], skippedTags: [], warnings: [] };
+    vi.mocked(postDraftUseCases.restoreVersion).mockResolvedValue(report);
+
+    const res = await POST(new Request("http://localhost/api/posts/1/versions/v1", { method: "POST", body: JSON.stringify({ draftRevision: 4 }) }), ctx);
+
+    expect((await res.json()).data).toMatchObject({ ...report, message: expect.stringContaining("未發布的變更") });
+    expect(postDraftUseCases.restoreVersion).toHaveBeenCalledWith("1", "v1", { draftRevision: 4 }, "u1");
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
   });
 
   it("GET rejects and short-circuits when posts:write is denied", async () => {

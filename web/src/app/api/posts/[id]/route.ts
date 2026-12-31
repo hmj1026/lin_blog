@@ -11,7 +11,7 @@ import { toPostByIdResponse } from "@/lib/frontend/post";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { recordPostChanges } from "@/lib/server/post-audit";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { VERSION_CONFLICT_CODE } from "@/lib/errors";
+import { POST_PUBLIC_CODE, VERSION_CONFLICT_CODE } from "@/lib/errors";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -53,7 +53,7 @@ export async function PUT(request: Request, context: Context) {
     const result = await postsUseCases.updatePostWithVersion(id, parsePostApiInput(parsed.data), session?.user?.id ?? null);
     if (!result.ok) {
       if (result.reason === "public") {
-        return jsonError("這篇內容目前公開中，修改須先存成未發布的變更。請重新載入後再編輯", 409, undefined, VERSION_CONFLICT_CODE);
+        return jsonError("這篇內容目前公開中，修改須先存成未發布的變更。請重新載入後再編輯", 409, undefined, POST_PUBLIC_CODE);
       }
       if (result.reason === "conflict") {
         return jsonError("文章已被其他人更新，請重新整理後再試", 409, undefined, VERSION_CONFLICT_CODE);
@@ -62,7 +62,7 @@ export async function PUT(request: Request, context: Context) {
     }
     if (result.affectsPublic) revalidatePublicContent("post.updated");
     await recordPostChanges(result.id, result.changes);
-    return jsonOk({ id: result.id, updatedAt: result.updatedAt.toISOString() });
+    return jsonOk({ id: result.id, updatedAt: result.updatedAt.toISOString(), isPublic: result.isPublic });
   });
 }
 

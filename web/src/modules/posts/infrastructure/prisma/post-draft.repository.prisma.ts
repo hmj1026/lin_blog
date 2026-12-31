@@ -2,9 +2,9 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { notFoundError } from "@/lib/errors";
 import { lockMediaReferencesShared } from "@/lib/media-reference-lock";
-import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
 import type { PostDraftRecord, PostDraftRepository } from "../../application/ports";
+import { isReadablePost } from "../../domain";
 import { countUnreadableMetrics, parseStoredMetrics } from "../../domain/case-study";
 import { mapPostRecord, postListItemSelect, readAdminPost, slugConflict, writePostWithVersion } from "./post.repository.prisma";
 import { followMerges, lockPosts } from "./taxonomy-merge";
@@ -39,12 +39,13 @@ async function rawMetrics(tx: Tx, postId: string) {
 }
 
 export const postDraftRepositoryPrisma: PostDraftRepository = {
-  get: (postId) => read(prisma, { postId, post: publicPostWhere(new Date(), "ALL") }),
+  get: (postId) => read(prisma, { postId, post: { deletedAt: null } }),
 
   async getPreview(slug) {
     const post = await prisma.post.findFirst({ where: { slug, deletedAt: null }, select: { ...postListItemSelect, content: true } });
-    if (!post) return null;
-    const draft = await postDraftRepositoryPrisma.get(post.id);
+    if (!post || !isReadablePost(post, { allowDraft: true })) return null;
+    // 已下架文章殘留的變更不是它目前的內容
+    const draft = isReadablePost(post, { allowDraft: false }) ? await read(prisma, { postId: post.id }) : null;
     if (!draft) return mapPostRecord(post);
     const { categoryIds, tagIds, metrics, ...content } = draft.content;
     const [categories, tags, industry] = await Promise.all([
@@ -55,13 +56,6 @@ export const postDraftRepositoryPrisma: PostDraftRepository = {
     ]);
     // 網址維持公開代稱：變更中的代稱發布前打不開
     return mapPostRecord({ ...post, ...content, type: content.type, slug: post.slug, metrics: metrics ?? post.metrics, categories, tags, industry });
-  },
-
-  async listPending(postIds) {
-    const rows = await prisma.postDraft.findMany({
-      where: { postId: { in: postIds }, post: publicPostWhere(new Date(), "ALL") }, select: { postId: true },
-    });
-    return rows.map(({ postId }) => postId);
   },
 
   async locked(postId, work) {
@@ -94,6 +88,10 @@ export const postDraftRepositoryPrisma: PostDraftRepository = {
 
           async taxonomy({ categoryIds, tagIds }) {
             return { categories: await followMerges(tx, "category", categoryIds), tags: await followMerges(tx, "tag", tagIds) };
+          },
+
+          async unpublish() {
+            await tx.post.update({ where: { id: postId }, data: { status: "DRAFT" }, select: { id: true } });
           },
 
           publish({ version, update }) {

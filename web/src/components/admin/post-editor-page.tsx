@@ -22,7 +22,9 @@ export async function PostEditorPage({ kind, id }: { kind: PostType; id?: string
   if (post && post.type !== kind) redirect(`${ADMIN_PATHS[post.type]}/${post.id}` as never);
 
   const live = post && isReadablePost(post, { allowDraft: false }) ? post : null;
-  const draft = live && await postDraftQueries.get(live.id);
+  const storedDraft = post && await postDraftQueries.get(post.id);
+  const draftMeta = storedDraft && { revision: storedDraft.revision, editorName: storedDraft.editorName, updatedAt: storedDraft.updatedAt };
+  const draft = live && storedDraft;
   const publicCase = post?.caseData;
   // 公開中的文章接續編輯未發布的變更
   const source = post && {
@@ -46,9 +48,10 @@ export async function PostEditorPage({ kind, id }: { kind: PostType; id?: string
         slug: live.slug,
         type: live.type,
         publicRevision: live.updatedAt.getTime(),
-        draft: draft && { revision: draft.revision, editorName: draft.editorName, updatedAt: draft.updatedAt },
+        draft: draftMeta,
         disclosure: { metrics: live.caseData.metrics, brandName: live.caseData.brandName, brandPublic: live.caseData.brandPublic },
       } : undefined}
+      leftoverDraft={live ? null : draftMeta}
       initial={{
         slug: source?.slug ?? "",
         title: source?.title ?? "",

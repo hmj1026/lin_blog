@@ -248,7 +248,7 @@ describe("首頁草稿編輯", () => {
     const dialog = await screen.findByRole("dialog", { name: "公開內容已更新" });
     expect(dialog).toHaveTextContent("發布會取代較新的公開內容");
     await user.click(screen.getByRole("button", { name: "仍要發布" }));
-    expect(await screen.findByText("已發布")).toBeVisible();
+    await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
     expect(bodyOf(send, 0)).toEqual({ revision: 5 });
     expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: 12 });
@@ -288,7 +288,7 @@ describe("首頁草稿編輯", () => {
 
       await user.click(publish());
       await user.click(screen.getByRole("button", { name: "確認發布" }));
-      expect(await screen.findByText("已發布")).toBeVisible();
+      await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
       expect(send).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("dialog", { name: "發布會改變頁面是否公開" })).toBeNull();
       // 側欄標記與公開值由伺服器端重新產生
@@ -322,7 +322,7 @@ describe("首頁草稿編輯", () => {
       const send = server(ok({ publicRevision: 4 }));
       const user = setup({ initial, draft });
       await user.click(publish());
-      expect(await screen.findByText("已發布")).toBeVisible();
+      await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
       expect(send).toHaveBeenCalledTimes(1);
     });
   });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AboutEditorForm } from "@/components/admin/about-editor-form";
 
@@ -118,7 +118,7 @@ describe("關於我的 SEO 與標題區欄位", () => {
 
     await user.click(screen.getByRole("button", { name: "發布" }));
 
-    expect(await screen.findByText("已發布")).toBeVisible();
+    await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls.at(-1)![0]).toBe("/api/page-drafts/about/publish");
   });
 });

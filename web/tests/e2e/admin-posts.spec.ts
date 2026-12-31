@@ -220,10 +220,55 @@ test("公開中的文章：變更自動儲存後只有預覽看得到，發布�
     expect(await read()).not.toContain(`新標題 ${key}`);
 
     await page.getByRole("button", { name: "發布", exact: true }).click();
-    await expect(page.getByText("已發布", { exact: true })).toBeVisible();
+    await expect(page.getByText("已發布", { exact: true })).toBeFocused();
     expect(await read()).toContain(`新標題 ${key}`);
   } finally {
     await visitor.close();
+    await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+  }
+});
+
+test("草稿選「已發佈」後儲存並預覽，之後的輸入存成未發布的變更；列表可篩選並改回草稿", async ({ page, browser }) => {
+  const key = `go-live-${Date.now()}`;
+  const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+    slug: key, title: `草稿 ${key}`, excerpt: "摘要", content: "<p>內文</p>", status: "DRAFT", allowRawHtml: false, categoryIds: [], tagIds: [],
+  } });
+  expect(created.ok()).toBeTruthy();
+  const { id } = (await created.json()).data;
+  // 後台的瀏覽器在預覽後帶有預覽 cookie，公開內容須以訪客身分確認
+  const visitor = await browser.newContext({ storageState: undefined });
+  try {
+    await gotoSettled(page, `/admin/posts/${id}`);
+    await expect(page.locator(".tiptap.ProseMirror").first()).toBeVisible();
+    await page.getByRole("radio", { name: "已發佈" }).check();
+    await page.getByRole("button", { name: "預覽", exact: true }).click();
+    // 儲存回應抵達前繼續輸入
+    await page.route(`**/api/posts/${id}`, async (route) => {
+      const response = await route.fetch();
+      await page.locator("#post-title").fill(`儲存期間 ${key}`);
+      await route.fulfill({ response });
+    });
+    await page.getByRole("button", { name: "儲存並預覽" }).click();
+
+    await expect(page.getByText(/目前公開中。編輯會自動存成未發布的變更/)).toBeVisible();
+    await expect(page.getByText("變更已儲存")).toBeVisible();
+    await expect(page.locator("#post-title")).toHaveValue(`儲存期間 ${key}`);
+    const published = await (await visitor.request.get(`/blog/${key}`)).text();
+    expect(published).toContain(`草稿 ${key}`);
+    expect(published).not.toContain(`儲存期間 ${key}`);
+
+    await gotoSettled(page, `/admin/posts?pending=true&q=${key}`);
+    await expect(page.getByRole("row", { name: new RegExp(key) }).getByText("有未發布的變更")).toBeVisible();
+
+    await gotoSettled(page, `/admin/posts/${id}`);
+    await page.getByRole("button", { name: "改回草稿" }).click();
+    await page.getByRole("button", { name: "確認改回草稿" }).click();
+    await expect(page.getByRole("radio", { name: "草稿" })).toBeChecked();
+    await expect(page.locator("#post-title")).toHaveValue(`儲存期間 ${key}`);
+    expect((await visitor.request.get(`/blog/${key}`)).status()).toBe(404);
+  } finally {
+    await visitor.close();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
   }
 });

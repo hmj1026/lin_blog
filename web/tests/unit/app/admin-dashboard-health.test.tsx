@@ -88,7 +88,7 @@ describe("儀表板的首頁提醒", () => {
     render(await AdminDashboardPage());
 
     expect(within(health()).getByText(/暫時無法讀取/)).toBeVisible();
-    expect(screen.getByRole("region", { name: "草稿與排程" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "待發布內容" })).toBeVisible();
     expect(screen.getByText("流量區塊")).toBeVisible();
   });
 

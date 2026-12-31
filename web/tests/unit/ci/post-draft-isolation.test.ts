@@ -9,12 +9,14 @@ const ALLOWED = [
   "app/(frontend)/cases/[slug]/page.tsx",
   "app/api/posts/[id]/draft/publish/route.ts",
   "app/api/posts/[id]/draft/route.ts",
+  "app/api/posts/[id]/versions/[versionId]/route.ts",
   "app/api/posts/batch/route.ts",
   "components/admin/post-editor-page.tsx",
   "lib/server-queries.ts",
   "modules/media/infrastructure/prisma/media-reference.repository.prisma.ts",
   "modules/posts/index.ts",
   "modules/posts/infrastructure/prisma/post-draft.repository.prisma.ts",
+  "modules/posts/infrastructure/prisma/post.repository.prisma.ts",
 ];
 /** Prisma 的模型與關聯名稱、raw SQL 的資料表名稱，以及讀寫草稿的 use case、repository 與查詢；驗證規則不讀資料，不算。 */
 const TOUCHES_DRAFT = /\b(?:postDraft(?:UseCases|Repository\w*|Quer\w*)?|pendingDraft|getPreviewPost)\b|"PostDraft"/;
@@ -41,6 +43,14 @@ describe("未發布的變更不進入公開讀取", () => {
     const page = readFileSync(path.join(SRC, `app/(frontend)/${section}/[slug]/page.tsx`), "utf8");
     expect(page.match(/getPreviewPost/g)).toHaveLength(1);
     expect(page).toMatch(/allowDraft\s*\?\s*await postsQueries\.getPreviewPost\(/);
+  });
+
+  it("文章 repository 只在後台列表標示有無變更，以及匯入下架前檢查，不加進公開查詢共用的欄位", () => {
+    const source = readFileSync(path.join(SRC, "modules/posts/infrastructure/prisma/post.repository.prisma.ts"), "utf8");
+    expect(source.match(/\bpostDraft\b.*/g)).toEqual([expect.stringMatching(/^postDraft\.findUnique\(.*select: \{ postId: true \}/)]);
+    expect(source.match(/const \w+ = .*pendingDraft.*/g)).toEqual([expect.stringMatching(/^const adminListSelect = .*pendingDraft: \{ select: \{ postId: true \} \}/)]);
+    expect(source.match(/adminListSelect/g)).toHaveLength(2);
+    expect(source.match(/\bpendingDraft\b/g)).toHaveLength(4);
   });
 
   it("驗證規則不算讀取", () => expect(TOUCHES_DRAFT.test("postDraftContentSchema.parse(input)")).toBe(false));

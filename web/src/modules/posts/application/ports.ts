@@ -95,7 +95,10 @@ export type AdminPostRecord = Omit<PostRecord, "caseData"> & { caseData: PostCas
 export type PublishedPostIdentity = Pick<PostRecord, "id" | "type" | "slug" | "title"> & { formerSlugs: string[] };
 
 export type PostListItemRecord = Omit<PostRecord, "content">;
-export type AdminPostListItemRecord = Omit<AdminPostRecord, "content">;
+export type AdminPostListItemRecord = Omit<AdminPostRecord, "content"> & {
+  /** 有未發布的變更；包含下架後殘留的。 */
+  hasPendingChanges: boolean;
+};
 
 /**
  * 寫入時指定產業的限制：`selectable` 只接受啟用中的產業（預設），`existing` 另接受停用者（匯入），
@@ -149,6 +152,8 @@ export type AdminPostListParams = {
   tagId?: string;
   featured?: boolean;
   industryId?: string;
+  /** 只列有未發布變更的文章。 */
+  pending?: boolean;
   deleted: boolean;
   sort: AdminPostSort;
   page: number;
@@ -234,10 +239,11 @@ export interface PostRepository {
     categoryIds?: string[];
     tagIds?: string[];
   } & CaseWriteData): Promise<{ id: string }>;
-  /** 只切換精選，回傳寫入當下的發布狀態；文章不存在或已刪除時回傳 null。 */
+  /** 只切換精選，回傳寫入當下的發布狀態；文章不存在或已刪除時回傳 null。公開中的文章不改變更新時間。 */
   setFeatured(id: string, featured: boolean): Promise<PostStatus | null>;
-  softDelete(id: string): Promise<{ id: string }>;
-  restore(id: string): Promise<{ id: string }>;
+  /** 移到垃圾桶與復原都不改變內容，更新時間不變；文章不存在時丟出 404。 */
+  softDelete(id: string): Promise<void>;
+  restore(id: string): Promise<void>;
 
   /**
    * 原子地「快照當前文章版本 + 樂觀鎖更新文章」。
@@ -248,6 +254,8 @@ export interface PostRepository {
   updateWithVersion(params: {
     id: string;
     expectedUpdatedAt: Date;
+    /** 會讓公開中的文章下架；有未發布的變更時丟出 409，不寫入。 */
+    unpublishes?: boolean;
     version: {
       title: string;
       excerpt: string;
@@ -280,7 +288,7 @@ export interface PostRepository {
     } & CaseWriteData;
   }): Promise<{ ok: true; id: string; updatedAt: Date } | { ok: false; reason: "conflict" | "not-found" }>;
 
-  batchAction(params: { action: "publish" | "draft" | "delete"; postIds: string[] }): Promise<{
+  batchAction(params: { action: "publish" | "delete"; postIds: string[] }): Promise<{
     count: number;
     results: BatchResult[];
   }>;
@@ -346,17 +354,17 @@ export interface PostDraftSession {
   delete(): Promise<void>;
   /** 已合併的項目改用目前有效的目標；已刪除且沒有目標的略過。 */
   taxonomy(ids: Pick<PostDraftContent, "categoryIds" | "tagIds">): Promise<{ categories: UsableTaxonomy; tags: UsableTaxonomy }>;
+  /** 只改為草稿，內容不變也不建版本。 */
+  unpublish(): Promise<void>;
   /** 保存版本並更新文章，回傳新的更新時間；代稱被占用時整筆交易回滾並指出占用者。 */
   publish(data: Pick<VersionedPostUpdate, "version" | "update">): Promise<Date>;
 }
 
 export interface PostDraftRepository {
-  /** 只回傳公開中文章的變更。 */
+  /** 含已下架文章殘留的變更，後台才看得到並能捨棄；垃圾桶中的文章除外。 */
   get(postId: string): Promise<PostDraftRecord | null>;
   /** 以公開代稱讀取套用未發布變更後的內容，格式同公開紀錄；呼叫端須先確認有預覽權限。 */
   getPreview(slug: string): Promise<PostRecord | null>;
-  /** 其中有未發布變更的公開中文章。 */
-  listPending(postIds: string[]): Promise<string[]>;
   /** 文章不存在或已刪除時丟出 404。 */
   locked<T>(postId: string, work: (session: PostDraftSession) => Promise<T>): Promise<T>;
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { getApiErrorMessage, isApiSuccess, requestErrorMessage } from "@/lib/api-client";
-import { PUBLISH_PROBLEM_CODES, VERSION_CONFLICT_CODE } from "@/lib/errors";
+import { POST_PUBLIC_CODE, PUBLISH_PROBLEM_CODES, VERSION_CONFLICT_CODE } from "@/lib/errors";
 import { formatTaipeiTime, parseTaipeiDateTimeInput } from "@/lib/format";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
 import { logger } from "@/lib/logger";
@@ -113,9 +113,12 @@ function toggle(ids: string[], id: string) {
 
 /**
  * 管理一次文章或案例編輯，手動儲存成功後由畫面決定導頁或預覽。
- * 公開中的文章（`live`）改存成未發布的變更，由 `useDraft` 負責儲存、衝突與發布；其他文章直接儲存。
+ * 公開中的文章（`live`）改存成未發布的變更，由 `useDraft` 負責儲存、衝突與發布；其他文章直接儲存，
+ * 儲存後或編輯期間公開時接著改用未發布的變更，畫面上的輸入保留。
  */
-export function usePostAuthoringSession({ mode, postId, initial, live }: SessionOptions) {
+export function usePostAuthoringSession({ mode, postId, initial, live: initialLive }: SessionOptions) {
+  /** 編輯期間公開的文章會中途改用未發布的變更。 */
+  const [live, setLive] = useState(initialLive);
   const [fields, setFields] = useState(() => initialFields(initial));
   const editor = useAuthoringContent(initial.content, initial.allowRawHtml);
   const { content, allowRawHtml } = editor;
@@ -138,6 +141,9 @@ export function usePostAuthoringSession({ mode, postId, initial, live }: Session
   // 只更新已儲存的快照。回應抵達時，自然會與包含請求期間新編輯的最新內容比較。
   const snapshot = JSON.stringify(values);
   const [saved, setSaved] = useState(() => ({ snapshot, status }));
+  const latestSnapshot = useRef(snapshot);
+  useEffect(() => { latestSnapshot.current = snapshot; }, [snapshot]);
+  const changedDuringSave = useRef(false);
   const draft = useDraft({
     url: `/api/posts/${postId}/draft`,
     noun: DRAFT_NOUN,
@@ -284,6 +290,16 @@ export function usePostAuthoringSession({ mode, postId, initial, live }: Session
     setErrorMessage(text);
   }
 
+  /** 改為編輯未發布的變更。`base` 是目前輸入所依據、已儲存在文章上的內容，與它不同的輸入會自動存成變更。 */
+  function switchToLive(base: Values, updatedAt: string | null) {
+    const publicRevision = updatedAt ? Date.parse(updatedAt) : 0;
+    const slug = normalizeSlug(base.slug);
+    draft.start(draftContent(base), publicRevision);
+    setLive({ slug, type: base.type, publicRevision, draft: null, disclosure: persistedCaseRef.current });
+    setPublicUrl({ slug, type: base.type });
+    update({ status: "PUBLISHED" });
+  }
+
   async function performSave(kind: "manual" | "auto"): Promise<boolean> {
     if (inFlight.current || waitingForSlug.current) return false;
     let candidate = values;
@@ -342,9 +358,14 @@ export function usePostAuthoringSession({ mode, postId, initial, live }: Session
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
-      const json = await parseJson<{ updatedAt?: string } | null>(response);
+      const json = await parseJson<{ updatedAt?: string; isPublic?: boolean } | null>(response);
       if (controller.signal.aborted) return false;
       if (!isApiSuccess(response, json)) {
+        if (!json.success && json.code === POST_PUBLIC_CODE) {
+          switchToLive(JSON.parse(saved.snapshot), expectedUpdatedAtRef.current);
+          setMessage("這篇內容在編輯期間已經公開。你的輸入會存成未發布的變更，按「發布」後訪客才看得到。");
+          return false;
+        }
         // 圖片已刪除也回傳 409，只有樂觀鎖衝突才停止後續編輯的自動儲存。
         const versionConflict = !json.success && json.code === VERSION_CONFLICT_CODE;
         const field = !json.success && kind === "manual"
@@ -367,6 +388,8 @@ export function usePostAuthoringSession({ mode, postId, initial, live }: Session
         metrics: payload.metrics ?? persistedCaseRef.current.metrics, brandName: payload.brandName, brandPublic: payload.brandPublic,
       };
       if (payload.status === "PUBLISHED") setPublicUrl((current) => current ?? { slug: payload.slug, type: payload.type });
+      changedDuringSave.current = latestSnapshot.current !== JSON.stringify(submitted);
+      if (mode === "edit" && json.data?.isPublic) switchToLive(submitted, expectedUpdatedAtRef.current);
       setAutoSave({ candidate: kind === "auto" ? snapshot : null, failures: 0 });
       setMessage(kind === "auto" ? `上次自動儲存：${formatTaipeiTime(new Date())}` : "儲存成功");
       if (kind === "manual") setValidationSummary(null);
@@ -410,17 +433,46 @@ export function usePostAuthoringSession({ mode, postId, initial, live }: Session
     if (showRichHtmlWarning && !(await stripConfirmation.ask())) return false;
     return (await draft.save()) === true;
   }
+
+  /** 改回草稿：先存下輸入，伺服器把變更併入文章後下架。 */
+  async function withdraw() {
+    if (!(await saveDraft())) return showError("變更尚未儲存，還沒有改回草稿。請先處理儲存問題再試一次");
+    setMessage(null);
+    setErrorMessage(null);
+    setSaving(true);
+    try {
+      const response = await fetch("/api/posts/batch", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "draft", postIds: [postId] }),
+      });
+      const json = await parseJson<{ results: Array<{ ok: boolean; error?: string; reason?: string }> }>(response);
+      if (!isApiSuccess(response, json)) return showError(getApiErrorMessage(json, "改回草稿失敗"));
+      const [result] = json.data.results;
+      // 已不公開時同樣重新載入，才會看到目前的狀態
+      if (result?.ok || result?.error === "not-applicable") {
+        if (latestSnapshot.current === snapshot) return unsaved.reloadDiscardingChanges();
+        return showError("已改回草稿，但剛才輸入的內容還沒有儲存。請先複製需要保留的內容，再重新載入");
+      }
+      showError(result?.reason ?? "改回草稿失敗");
+    } catch (error) {
+      showError(requestErrorMessage(error, "改回草稿失敗"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const brandPlaces = live && type === "CASE" && !brandPublic ? findBrandNameMentions(brandName, values) : [];
 
   const history = useVersionHistory({
     postId, type, showError, clearError: () => setErrorMessage(null),
     reload: unsaved.reloadDiscardingChanges,
+    draftRevision: live ? draft.revision : 0,
     // 以版本資料抵達時伺服器已保存的公開狀態為準。
     hiddenOnRestore: (snapshot) => keepPrivate(snapshot, persistedCaseRef.current).hidden,
   });
 
   return {
-    dirty, saving: live ? draft.busy !== null : saving, message, errorMessage, validationSummary, conflict, unsaved, publicUrl,
+    live, withdraw, changedDuringSave: () => changedDuringSave.current,
+    dirty, saving: saving || (Boolean(live) && draft.busy !== null), message, errorMessage, validationSummary, conflict, unsaved, publicUrl,
     save: () => (live ? saveDraft() : performSave("manual")),
     /** 公開中文章的工具列；其他文章為 null。 */
     draftToolbar: live ? {
@@ -519,12 +571,14 @@ async function loadVersion(postId: string, versionId: string) {
   return json.data;
 }
 
-function useVersionHistory({ postId, type, showError, clearError, reload, hiddenOnRestore }: {
+function useVersionHistory({ postId, type, showError, clearError, reload, draftRevision, hiddenOnRestore }: {
   postId?: string;
   type: PostType;
   showError: (message: string) => void;
   clearError: () => void;
   reload: () => void;
+  /** 還原會取代的未發布變更；沒有時為 0。 */
+  draftRevision: number;
   hiddenOnRestore: (snapshot: Partial<PostVersionSnapshot>) => string[];
 }) {
   const [versions, setVersions] = useState<VersionSummary[] | null>(null);
@@ -596,7 +650,9 @@ function useVersionHistory({ postId, type, showError, clearError, reload, hidden
     setRestoring(true);
     clearError();
     try {
-      const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, { method: "POST" });
+      const response = await fetch(`/api/posts/${postId}/versions/${pendingRestoreVersion.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draftRevision }),
+      });
       const json = await parseJson<{ skippedCategories?: string[]; skippedTags?: string[]; warnings?: string[] }>(response);
       if (!isApiSuccess(response, json)) throw new Error(getApiErrorMessage(json, "版本還原失敗"));
       const skipped = [...(json.data?.skippedCategories ?? []), ...(json.data?.skippedTags ?? [])];

@@ -1,6 +1,7 @@
 "use client";
 
 import type { PostType } from "@/modules/posts";
+import { Button } from "@/components/ui/button";
 import { Field } from "./field";
 import { Picker } from "./picker";
 import { CoverUploader } from "./cover-uploader";
@@ -12,6 +13,7 @@ import type { PostStatus, CategoryOption, TagOption } from "./types";
 type SettingsPanelProps = SearchSharingCardProps & {
   /** 目前公開中：狀態與精選改在列表操作。 */
   live?: boolean;
+  onWithdraw?: () => void;
   onTypeChange: (type: PostType) => void;
   status: PostStatus;
   onStatusChange: (status: PostStatus) => void;
@@ -43,6 +45,7 @@ type SettingsPanelProps = SearchSharingCardProps & {
  */
 export function SettingsPanel({
   live = false,
+  onWithdraw,
   type,
   onTypeChange,
   status,
@@ -92,7 +95,12 @@ export function SettingsPanel({
           </p>
         </Field>
         <Field label="狀態">
-          {live ? <p className="text-sm text-primary">公開中。要改回草稿，請先發布或捨棄未發布的變更，再到列表批次設為草稿。</p> : <div className="flex flex-wrap gap-3">
+          {live ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm text-primary">
+              <p>公開中</p>
+              <Button type="button" size="sm" variant="secondary" onClick={onWithdraw}>改回草稿</Button>
+            </div>
+          ) : <div className="flex flex-wrap gap-3">
             <label className="flex items-center gap-2 text-sm text-primary">
               <input
                 type="radio"

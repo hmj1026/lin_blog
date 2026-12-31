@@ -15,7 +15,12 @@ export const postsUseCases = createPostsUseCases({
   tags: tagRepositoryPrisma,
 });
 
-export const postDraftUseCases = createPostDraftUseCases({ drafts: postDraftRepositoryPrisma });
+export const postDraftUseCases = createPostDraftUseCases({
+  drafts: postDraftRepositoryPrisma,
+  versions: postVersionRepositoryPrisma,
+  categories: categoryRepositoryPrisma,
+  tags: tagRepositoryPrisma,
+});
 
 export const industriesUseCases = createIndustryUseCases({ industries: industryRepositoryPrisma });
 

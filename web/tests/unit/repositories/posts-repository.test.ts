@@ -16,7 +16,6 @@ vi.mock("@/lib/db", () => {
       update: vi.fn(),
       count: vi.fn(),
       updateMany: vi.fn(),
-      updateManyAndReturn: vi.fn(),
     },
     postVersion: {
       create: vi.fn(),
@@ -180,17 +179,19 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("softDelete", () => {
-    it("sets deletedAt timestamp", async () => {
-      (prisma.post.update as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    it("只標記刪除時間，維持原更新時間", async () => {
+      const updatedAt = new Date("2026-01-01T00:00:00Z");
+      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ updatedAt } as never);
       await postRepositoryPrisma.softDelete("p1");
-      expect(prisma.post.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: "p1" },
-          data: expect.objectContaining({
-            deletedAt: expect.any(Date),
-          }),
-        })
-      );
+      expect(prisma.post.update).toHaveBeenCalledWith({
+        where: { id: "p1" }, data: { deletedAt: expect.any(Date), updatedAt }, select: { id: true },
+      });
+    });
+
+    it("文章不存在時回報找不到", async () => {
+      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce(null);
+      await expect(postRepositoryPrisma.softDelete("missing")).rejects.toMatchObject({ status: 404 });
+      expect(prisma.post.update).not.toHaveBeenCalled();
     });
   });
 
@@ -246,37 +247,18 @@ describe("postRepositoryPrisma", () => {
       expect(result.results).toEqual([{ id: "p1", ok: false, error: "not-applicable" }]);
     });
 
-    it("deletes multiple posts (soft delete)", async () => {
-      (prisma.post.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 2 });
-      await postRepositoryPrisma.batchAction({
-        action: "delete",
-        postIds: ["p1", "p2"],
-      });
-      expect(prisma.post.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ deletedAt: expect.any(Date) }),
-        })
-      );
-    });
-
-    it("returns per-post success and failure details", async () => {
-      (prisma.post.updateMany as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce({ count: 1 })
-        .mockResolvedValueOnce({ count: 0 });
-      const result = await postRepositoryPrisma.batchAction({ action: "draft", postIds: ["p1", "missing"] });
+    it("逐篇刪除並回報不適用的文章", async () => {
+      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ updatedAt: new Date() } as never).mockResolvedValueOnce(null);
+      const result = await postRepositoryPrisma.batchAction({ action: "delete", postIds: ["p1", "missing"] });
       expect(result).toEqual({
         count: 1,
-        results: [
-          { id: "p1", ok: true },
-          { id: "missing", ok: false, error: "not-applicable" },
-        ],
+        results: [{ id: "p1", ok: true }, { id: "missing", ok: false, error: "not-applicable" }],
       });
     });
 
     it("單筆寫入失敗不影響其他文章，並記錄失敗的文章與動作", async () => {
-      (prisma.post.updateMany as ReturnType<typeof vi.fn>)
-        .mockRejectedValueOnce(new Error("db unavailable"))
-        .mockResolvedValueOnce({ count: 1 });
+      vi.mocked(prisma.post.findFirst).mockResolvedValue({ updatedAt: new Date() } as never);
+      vi.mocked(prisma.post.update).mockRejectedValueOnce(new Error("db unavailable")).mockResolvedValueOnce({} as never);
 
       const result = await postRepositoryPrisma.batchAction({ action: "delete", postIds: ["p1", "p2"] });
 
@@ -403,21 +385,23 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("setFeatured", () => {
-    it("只更新未刪除文章的精選欄位，並取得當下發布狀態", async () => {
-      (prisma.post.updateManyAndReturn as ReturnType<typeof vi.fn>).mockResolvedValue([{ status: "PUBLISHED" }]);
-      await expect(postRepositoryPrisma.setFeatured("p1", false)).resolves.toBe("PUBLISHED");
-      expect(prisma.post.updateManyAndReturn).toHaveBeenCalledWith({
-        where: { id: "p1", deletedAt: null },
-        data: { featured: false },
-        select: { status: true },
+    const updatedAt = new Date("2026-01-01T00:00:00Z");
+    it.each([
+      ["公開中的文章維持更新時間", "PUBLISHED", updatedAt],
+      ["未公開的文章由資料庫更新時間", "DRAFT", undefined],
+    ])("只更新精選欄位並取得當下發布狀態：%s", async (_name, status, expected) => {
+      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ status, publishedAt: null, deletedAt: null, updatedAt } as never);
+      await expect(postRepositoryPrisma.setFeatured("p1", false)).resolves.toBe(status);
+      expect(prisma.post.update).toHaveBeenCalledExactlyOnceWith({
+        where: { id: "p1" }, data: { featured: false, updatedAt: expected }, select: { id: true },
       });
       expect(prisma.postVersion.create).not.toHaveBeenCalled();
-      expect(prisma.post.update).not.toHaveBeenCalled();
     });
 
     it("文章不存在或已刪除時回傳 null", async () => {
-      vi.mocked(prisma.post.updateManyAndReturn).mockResolvedValue([]);
+      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce(null);
       await expect(postRepositoryPrisma.setFeatured("p1", true)).resolves.toBeNull();
+      expect(prisma.post.update).not.toHaveBeenCalled();
     });
   });
 
@@ -550,12 +534,13 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("restore", () => {
-    it("clears the deletion timestamp", async () => {
-      (prisma.post.update as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "p1" });
+    it("清除刪除時間，維持原更新時間", async () => {
+      const updatedAt = new Date("2026-01-01T00:00:00Z");
+      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ updatedAt } as never);
       await postRepositoryPrisma.restore("p1");
       expect(prisma.post.update).toHaveBeenCalledWith({
         where: { id: "p1" },
-        data: { deletedAt: null },
+        data: { deletedAt: null, updatedAt },
         select: { id: true },
       });
     });

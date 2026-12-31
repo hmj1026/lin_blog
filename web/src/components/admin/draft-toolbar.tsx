@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatTaipeiDateTime } from "@/lib/format";
 import { AdminFeedback } from "./admin-feedback";
@@ -30,14 +30,22 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
   const [discarding, setDiscarding] = useState(false);
   // 發布中按鈕停用而失去焦點，確認視窗關閉後交還
   const [publishButton, setPublishButton] = useState<HTMLElement | null>(null);
-  const blocked = !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null;
+  const status = useRef<HTMLParagraphElement>(null);
+  const blocked = !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null || draft.unavailable !== null;
+
+  // 發布後按鈕停用，焦點會掉到頁面開頭；等確認視窗關閉再移到狀態文字。使用者已在編輯其他欄位時不搶焦點
+  const settled = draft.published && !warning && draft.overwrite === null;
+  useEffect(() => {
+    const active = document.activeElement;
+    if (settled && (active === document.body || active === publishButton)) status.current?.focus();
+  }, [settled, publishButton]);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 admin-card p-4">
         <div className="mr-auto space-y-1 text-sm">
           {/* 不用 role="status"：同頁另有操作結果訊息，狀態列只需朗讀變化 */}
-          <p aria-live="polite" className="font-semibold text-primary">{statusText(draft, noun)}</p>
+          <p ref={status} tabIndex={-1} aria-live="polite" className="font-semibold text-primary">{statusText(draft, noun)}</p>
           {draft.hasDraft && (
             <p className="flex flex-wrap items-center gap-2 text-base-300">
               <StatusBadge tone="warning">有未發布的變更</StatusBadge>
@@ -71,6 +79,12 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
       {draft.actionError && <AdminFeedback tone="error" message={draft.actionError} />}
       {draft.skipped.length > 0 && (
         <AdminFeedback tone="info" message={`以下分類或標籤已刪除，發布時略過：${draft.skipped.join("、")}。如需使用，請先從垃圾桶復原。`} />
+      )}
+      {draft.unavailable && (
+        <div className="space-y-2">
+          <AdminFeedback tone="error" message={draft.unavailable} />
+          <Button type="button" variant="secondary" disabled={draft.busy !== null} onClick={draft.unsaved.requestReload}>重新載入</Button>
+        </div>
       )}
       {draft.conflict && (
         <div className="space-y-2">
