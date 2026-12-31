@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CoverUploader } from "@/components/admin/post-form/cover-uploader";
@@ -236,6 +236,23 @@ describe("MediaPicker", () => {
     expect(await within(cropDialog).findByText("檔案過大")).toBeInTheDocument();
     await userEvent.click(within(cropDialog).getByRole("button", { name: "套用並上傳" }));
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/new", alt: "" }));
+  });
+
+  it("上傳裁切完成後，焦點回到開啟按鈕", async () => {
+    // jsdom 不實作模態的 inert：裁切視窗還在時，瀏覽器不讓視窗外的元素取得焦點
+    const focus = HTMLElement.prototype.focus;
+    const inert = vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      const modal = document.querySelector('[role="dialog"][aria-label="裁切圖片"]');
+      if (!modal || modal.contains(this)) focus.call(this, options);
+    });
+    onTestFinished(() => inert.mockRestore());
+    const dialog = await open();
+    await userEvent.upload(dialog.getByLabelText("上傳新圖片"), new File(["x"], "new.png", { type: "image/png" }));
+
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "裁切圖片" })).getByRole("button", { name: "套用並上傳" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger()).toHaveFocus();
   });
 
   /** 讓下一個請求停住，回傳放行它的函式。 */

@@ -37,7 +37,8 @@ case "$call" in
 esac
 `;
 
-describe("測試環境操作", () => {
+// 每項都實際執行腳本並啟動多個程序，閒置時最久約 3 秒，電腦忙碌時會超過預設的 5 秒
+describe("測試環境操作", { timeout: 20_000 }, () => {
   let home: string;
   let initialOutput: string;
   function run(args: string, env: Record<string, string | undefined> = {}, input = "") {

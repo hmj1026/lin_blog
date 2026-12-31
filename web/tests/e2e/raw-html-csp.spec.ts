@@ -1,6 +1,7 @@
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { expect, test } from "@playwright/test";
 import { loadDatabaseUrl } from "./helpers/db";
+import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
 
 /**
@@ -56,6 +57,14 @@ test("已存的指令碼與事件屬性在公開頁不執行、父頁面不被�
 
   await page.getByRole("navigation", { name: "目錄" }).getByRole("button", { name: "第二章" }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  // 等平滑捲動到位（父頁面預留 80px 給 header），否則下面的點擊會落在移動中的位置。
+  // readBoxes 等到連續兩次讀值相同。內嵌框內量到的是框內座標，加上框在主視窗的位置才看得出父頁面的捲動
+  const chapter = frame.getByRole("heading", { name: "第二章" });
+  await expect.poll(async () => {
+    const { container } = await readBoxes({ container: iframe });
+    const { heading } = await readBoxes({ heading: chapter });
+    return container.y + heading.y;
+  }).toBeCloseTo(80, -1);
 
   const ran = await frame.locator("html").evaluate((el) => el.getAttributeNames().filter((name) => name.startsWith("data-ran-")));
   expect(ran).toEqual([]);

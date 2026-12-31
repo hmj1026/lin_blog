@@ -60,7 +60,7 @@ describe("resolveTrafficSource", () => {
 describe("describeTrafficSource", () => {
   it.each([
     ["facebook", "Facebook"], ["direct", "直接造訪"], ["internal", "站內"], ["google-ads", "Google 廣告"],
-    ["news.example.net", "news.example.net"], [null, "未記錄"],
+    ["news.example.net", "news.example.net"], [null, "未記錄來源"],
   ])("%s 顯示為 %s", (source, label) => {
     expect(describeTrafficSource(source)).toBe(label);
   });

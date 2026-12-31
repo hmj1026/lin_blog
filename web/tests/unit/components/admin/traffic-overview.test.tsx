@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SearchTerms } from "@/components/admin/traffic/search-terms";
-import { axisTicks } from "@/components/admin/traffic/session-trend";
+import { axisTicks } from "@/components/admin/traffic/trend-chart";
 import { ChannelFilter, SearchConsoleNotice, TrafficOverview } from "@/components/admin/traffic/traffic-overview";
 import { trafficHref } from "@/components/admin/traffic/traffic-params";
 import { postsQueries, trafficReportQueries } from "@/lib/server-queries";

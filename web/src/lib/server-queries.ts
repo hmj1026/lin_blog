@@ -229,11 +229,16 @@ const listPostAnalyticsSummaryCached = cacheFn((key: string) => {
 const listPostAnalyticsSummary = (params: PostAnalyticsSummaryParams) => listPostAnalyticsSummaryCached(toCacheKey(params));
 
 type ListPostViewEventsParams = Parameters<typeof analyticsUseCases.listPostViewEvents>[0];
+type SummarizePostViewEventsParams = Parameters<typeof analyticsUseCases.summarizePostViewEvents>[0];
 
 /**
- * listPostViewEvents 的 from/to 是 Date 物件；cache key 以 JSON 序列化會轉成字串，
+ * 瀏覽明細的 from/to 是 Date 物件；cache key 以 JSON 序列化會轉成字串，
  * 因此在還原時必須把 from/to 重新轉回 Date，維持與底層 use case 相同的型別語意。
  */
+const summarizePostViewEventsCached = cacheFn((key: string) => {
+  const p = fromCacheKey<SummarizePostViewEventsParams>(key)!;
+  return analyticsUseCases.summarizePostViewEvents({ ...p, from: new Date(p.from), to: p.to ? new Date(p.to) : undefined });
+});
 const listPostViewEventsCached = cacheFn((key: string) => {
   const p = fromCacheKey<ListPostViewEventsParams>(key)!;
   return analyticsUseCases.listPostViewEvents({
@@ -250,6 +255,7 @@ export const analyticsQueries = {
   getPostSummary,
   listPostAnalyticsSummary,
   listPostViewEvents: (params: ListPostViewEventsParams) => listPostViewEventsCached(toCacheKey(params)),
+  summarizePostViewEvents: (params: SummarizePostViewEventsParams) => summarizePostViewEventsCached(toCacheKey(params)),
 };
 
 // --- Media read queries (per-request dedupe) ---

@@ -54,7 +54,7 @@ export function resolveTrafficSource({ referrer, search }: Visit, internalHosts:
 
 /** 後台顯示的來源名稱；沒有記錄來源的舊事件為 null。 */
 export function describeTrafficSource(source: string | null): string {
-  if (source === null) return "未記錄";
+  if (source === null) return "未記錄來源";
   return LABELS.get(source) ?? source;
 }
 
