@@ -5,6 +5,35 @@ import { loginAsAdmin } from "./helpers/auth";
 import { readBoxes } from "./helpers/layout";
 import { discardHomepageDraft } from "./helpers/page-drafts";
 
+test("預覽中斷後仍能連續編輯並自動儲存，重新載入顯示最新標題", async ({ page }) => {
+  await loginAsAdmin(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin/appearance");
+  const edit = page.getByRole("button", { name: "編輯主視覺", exact: true });
+  await waitForHydrated(edit);
+  await edit.click();
+  const title = page.getByLabel("主視覺標題", { exact: true });
+  const preview = page.frameLocator("iframe[title='草稿預覽']");
+  const retry = page.getByRole("button", { name: "重新載入預覽" });
+  try {
+    await expect(preview.getByRole("contentinfo")).toBeVisible();
+    await page.route("**/admin/preview/homepage**", route => route.abort(), { times: 1 });
+    await title.fill("中斷預覽");
+    await page.getByLabel("顯示主視覺").check();
+    await expect(retry).toBeVisible({ timeout: 15_000 });
+    for (const value of ["第一次修改", "第二次修改"]) {
+      await title.fill(value);
+      await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+      await expect(title).toHaveValue(value);
+    }
+    await retry.click();
+    await expect(preview.getByRole("heading", { name: "第二次修改" })).toBeVisible();
+    await expect(retry).toBeHidden();
+  } finally {
+    await discardHomepageDraft(page);
+  }
+});
+
 test("鍵盤移動首頁區塊並改標題，重新整理後保留草稿", async ({ page }) => {
   await loginAsAdmin(page);
   await page.goto("/admin/appearance");
