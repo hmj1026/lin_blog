@@ -53,8 +53,10 @@ export function Categories({ categories, purpose, sortable, ids, onChange }: Sel
 }
 
 /** 精選文章的排序、更換與移除；第一篇用於大圖。 */
-export function Featured({ posts, ids, onChange, extra }: Selection & {
+export function Featured({ posts, ids, onChange, extra, backfill = false }: Selection & {
   posts: Post[]; extra: (id: string, name: string) => ReactNode;
+  /** 版型會以最新文章補上空缺的位置。 */
+  backfill?: boolean;
 }) {
   const [names, setNames] = useState(() => new Map(posts.map(post => [post.id, { name: post.title, available: post.readable }])));
   // 正在選文章的位置；等於篇數時為新增
@@ -90,9 +92,10 @@ export function Featured({ posts, ids, onChange, extra }: Selection & {
           const name = item?.name ?? "已不存在的文章";
           return (
             <li key={id} className="flex flex-wrap items-center gap-2 rounded-lg bg-base-50 p-2">
-              {!index && <strong>大圖</strong>}
+              {backfill ? <strong>位置 {index + 1}</strong> : !index && <strong>大圖</strong>}
               <span className="mr-auto break-all">{name}</span>
-              {!item?.available && <span className="text-danger">目前不會顯示</span>}
+              {!item?.available && <span className="text-danger">{backfill ? "原文章已下架" : "目前不會顯示"}</span>}
+              {!item?.available && backfill && <span className="w-full text-warning">前台暫以最新文章補位。</span>}
               <Button type="button" size="sm" variant="secondary" data-choose aria-label={`更換文章：${name}`} aria-expanded={choosing === index}
                 onClick={() => setChoosing(choosing === index ? null : index)}>更換文章</Button>
               <MoveButtons name={name} items={ids} index={index} onChange={change} />
@@ -111,8 +114,8 @@ export function Featured({ posts, ids, onChange, extra }: Selection & {
           {picker(ids.length, "加入文章")}
         </div>
       ) : <p className="text-base-300">已滿三篇。要換文章請按「更換文章」，不必先移除。</p>}
-      {shown === 0 && <p className="text-warning">沒有可公開的精選文章，前台不會顯示這個區塊。</p>}
-      {shown > 0 && shown < MAX_FEATURED && <p className="text-warning">精選文章不足三篇，目前只會顯示 {shown} 篇。</p>}
+      {!backfill && shown === 0 && <p className="text-warning">沒有可公開的精選文章，前台不會顯示這個區塊。</p>}
+      {!backfill && shown > 0 && shown < MAX_FEATURED && <p className="text-warning">精選文章不足三篇，目前只會顯示 {shown} 篇。</p>}
     </fieldset>
   );
 }

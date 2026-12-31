@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
+import { defaultArrangement } from "@/modules/site-appearance/domain/layout-content";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
@@ -95,7 +96,8 @@ describe("首頁草稿編輯", () => {
 
   const layoutContent = {
     layout: "EDITORIAL" as const,
-    arrangements: {},
+    // 與預設編排不同，才算自己改過
+    arrangements: { V9: { ...defaultArrangement("V9"), options: { showLatest: !defaultArrangement("V9").options.showLatest } } },
     sectionExtras: { hero: { focus: { x: 10, y: 20 } } },
     placements: { life: { image: "/api/files/a", alt: "海邊", focus: { x: 50, y: 50 } } },
   };

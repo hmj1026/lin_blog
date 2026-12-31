@@ -10,7 +10,7 @@ import { getPublishedPages } from "@/lib/server/storefront";
 import { invalidateSlugRedirects } from "@/lib/slug-redirect-cache";
 import { discoveryPostsRepositoryPrisma as search } from "@/modules/discovery/infrastructure/prisma/discovery-posts.repository.prisma";
 import { postsUseCases } from "@/modules/posts";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { proxy } from "@/proxy";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";

@@ -1,0 +1,19 @@
+{
+  "sections": [
+    { "key": "hero", "enabled": true, "eyebrow": "", "title": "", "description": "", "image": "", "imageAlt": "", "links": [], "count": 6, "categoryIds": [], "postIds": [], "sticker": "", "coverOverrides": [], "excludeFeatured": true, "caseId": "" },
+    { "key": "featured", "enabled": true, "eyebrow": "", "title": "編輯精選", "description": "", "image": "", "imageAlt": "", "links": [], "count": 6, "categoryIds": [], "postIds": [], "sticker": "", "coverOverrides": [], "excludeFeatured": true, "caseId": "" },
+    { "key": "topics", "enabled": true, "eyebrow": "", "title": "探索知識主題", "description": "", "image": "", "imageAlt": "", "links": [], "count": 6, "categoryIds": [], "postIds": [], "sticker": "", "coverOverrides": [], "excludeFeatured": true, "caseId": "" },
+    { "key": "latest", "enabled": true, "eyebrow": "", "title": "最新文章", "description": "", "image": "", "imageAlt": "", "links": [{ "label": "所有文章", "href": "" }], "count": 6, "categoryIds": [], "postIds": [], "sticker": "", "coverOverrides": [], "excludeFeatured": true, "caseId": "" },
+    { "key": "cases", "enabled": true, "eyebrow": "", "title": "精選案例", "description": "", "image": "", "imageAlt": "", "links": [{ "label": "所有案例", "href": "" }], "count": 6, "categoryIds": [], "postIds": [], "sticker": "", "coverOverrides": [], "excludeFeatured": true, "caseId": "" },
+    { "key": "about", "enabled": true, "eyebrow": "", "title": "", "description": "", "image": "", "imageAlt": "", "links": [{ "label": "關於我", "href": "/about" }, { "label": "合作邀約", "href": "/collaboration" }], "count": 6, "categoryIds": [], "postIds": [], "sticker": "", "coverOverrides": [], "excludeFeatured": true, "caseId": "" },
+    { "key": "life", "enabled": true, "eyebrow": "", "title": "生活靈感", "description": "", "image": "", "imageAlt": "", "links": [{ "label": "更多日常", "href": "" }], "count": 3, "categoryIds": [], "postIds": [], "sticker": "", "coverOverrides": [], "excludeFeatured": true, "caseId": "" }
+  ],
+  "navItems": [
+    { "key": "blog", "label": "文章總覽", "enabled": true },
+    { "key": "services", "label": "服務項目", "enabled": false },
+    { "key": "about", "label": "關於我", "enabled": true },
+    { "key": "cases", "label": "實戰案例", "enabled": true },
+    { "key": "contact", "label": "合作聯絡", "enabled": true },
+    { "key": "collaboration", "label": "合作邀約", "enabled": false }
+  ]
+}

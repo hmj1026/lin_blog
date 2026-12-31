@@ -1,8 +1,10 @@
 "use client";
 
-import type { MouseEvent, SyntheticEvent } from "react";
+import { useEffect, type MouseEvent, type SyntheticEvent } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { findPreviewTarget, sendPreviewSelection } from "@/lib/preview-selection";
+import {
+  findPreviewTarget, readPreviewLocate, sendPreviewLocated, sendPreviewReady, sendPreviewSelection,
+} from "@/lib/preview-selection";
 
 /** 在擷取階段攔下事件，預覽中的連結與表單都不離開目前頁面。 */
 function block(event: SyntheticEvent) {
@@ -17,6 +19,15 @@ function select(event: MouseEvent) {
   block(event);
 }
 
+/** 只捲動預覽本身：scrollIntoView 會連外層的後台一起捲。 */
+function locate(event: MessageEvent) {
+  const placement = readPreviewLocate(event);
+  if (!placement) return;
+  const element = document.querySelector(`[data-placement="${placement}"]`);
+  if (element) window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 16);
+  sendPreviewLocated(placement, Boolean(element));
+}
+
 /** 滑過可編輯的部分時顯示外框。 */
 const SELECTABLE = [
   "[&_:is([data-home-section],header,footer)]:cursor-pointer",
@@ -28,6 +39,12 @@ const SELECTABLE = [
 /** selectable 表示點選畫面上的區塊會通知編輯畫面。 */
 export function PreviewFrame({ layout, selectable = false, children }: { layout: string; selectable?: boolean; children: React.ReactNode }) {
   const hydrated = useHydrated();
+
+  useEffect(() => {
+    window.addEventListener("message", locate);
+    sendPreviewReady();
+    return () => window.removeEventListener("message", locate);
+  }, []);
 
   return (
     // 掛載完成前攔不到事件，整頁先停用互動

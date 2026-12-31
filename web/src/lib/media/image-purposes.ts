@@ -11,6 +11,8 @@ export const imagePurposes = {
   authorAvatar: { ...square, name: "作者頭像", frame: "circle" },
   brandLogo: { ...square, name: "品牌標誌", frame: "circle" },
   sharing: { ...landscape, name: "分享圖片" },
+  placementHeader: { warnIfSmall: true, width: 1600, height: 920, name: "版面頁首圖片", defaultRatio: "banner", frame: "auto" },
+  placementCard: { warnIfSmall: true, width: 1200, height: 900, name: "版面圖片", defaultRatio: "standard", frame: "auto" },
   content: { ...square, warnIfSmall: false, name: "內文圖片", defaultRatio: "original", frame: "auto" },
 } as const satisfies Record<string, Size & {
   warnIfSmall: boolean;

@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getEditorialHome, getHomepageHealth } from "@/lib/server/storefront";
 import { normalizeAdminPostListQuery, postsUseCases } from "@/modules/posts";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE, type Homepage, type HomeSection } from "@/modules/site-appearance/domain/homepage";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";

@@ -27,10 +27,17 @@ type CoverUploaderProps = {
   pickerLabel?: string;
   /** 欄位另有替代文字時使用；未提供時只帶入網址。 */
   onPick?: (image: PickedImage) => void;
+  /**
+   * 呼叫端已標示名稱與建議尺寸時使用：按鈕只寫動作（名稱放在 aria-label），
+   * 沒有圖片時不列重新裁切與移除。
+   */
+  compact?: boolean;
+  /** 接在按鈕列後面的動作。 */
+  actions?: React.ReactNode;
 };
 
 export function CoverUploader({
-  purpose, coverImage, onCoverChange, onError, showPreview = true, label, pickerLabel = label, onPick,
+  purpose, coverImage, onCoverChange, onError, showPreview = true, label, pickerLabel = label, onPick, compact, actions,
 }: CoverUploaderProps) {
   const canUpload = useCanUpload();
   const circle = imagePurposes[purpose].frame === "circle";
@@ -107,42 +114,54 @@ export function CoverUploader({
     }
   }
 
-  return (
-    <>
-      <Field label={imageLabel ?? "封面圖片（上傳後會存為 /api/files/<id>）"}>
-        <div ref={actionsRef} className="flex flex-wrap items-center gap-3">
+  const size = compact ? "sm" as const : undefined;
+  const hasActions = !compact || Boolean(coverImage);
+  const picker = (
+    <MediaPicker label={pickerLabel} purpose={purpose} disabled={busy} compact={compact}
+      onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
+  );
+  const controls = (
+        <div ref={actionsRef} className={`flex flex-wrap items-center ${compact ? "gap-2" : "gap-3"}`}>
           {canUpload && (
-            <>
               <Button
                 type="button"
                 variant="secondary"
+                size={size}
                 disabled={busy}
+                aria-label={compact && !uploadingCover ? `上傳圖片：${label}` : undefined}
                 onClick={() => coverInputRef.current?.click()}
               >
-                {uploadingCover ? "上傳中..." : imageLabel ? `${coverImage ? "更換" : "上傳"}${imageLabel}` : "上傳封面"}
+                {uploadingCover ? "上傳中..." : compact ? "上傳圖片" : imageLabel ? `${coverImage ? "更換" : "上傳"}${imageLabel}` : "上傳封面"}
               </Button>
+          )}
+          {compact && picker}
+          {canUpload && hasActions && (
               <Button
                 type="button"
                 variant="secondary"
+                size={size}
                 disabled={!uploadId || busy}
-                aria-label={label && !loadingSource ? `重新裁切${label}` : undefined}
+                aria-label={label && !loadingSource ? `重新裁切${compact ? "：" : ""}${label}` : undefined}
                 aria-describedby={showRecropNote ? recropNoteId : undefined}
                 onClick={(event) => uploadId && recrop(uploadId, event.currentTarget)}
               >
                 {loadingSource ? "讀取原圖中..." : "重新裁切"}
               </Button>
-            </>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={!coverImage || busy}
-            onClick={() => onCoverChange("")}
-          >
-            移除{imageLabel ?? "封面"}
-          </Button>
-          <MediaPicker label={pickerLabel} purpose={purpose} disabled={busy}
-            onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
+          {hasActions && (
+            <Button
+              type="button"
+              variant="ghost"
+              size={size}
+              disabled={!coverImage || busy}
+              aria-label={compact ? `移除：${label}` : undefined}
+              onClick={() => onCoverChange("")}
+            >
+              {compact ? "移除" : `移除${imageLabel ?? "封面"}`}
+            </Button>
+          )}
+          {!compact && picker}
+          {actions}
           {canUpload && (
             <input
               aria-label={imageLabel}
@@ -154,6 +173,9 @@ export function CoverUploader({
             />
           )}
         </div>
+  );
+  const notes = (
+    <>
         {showRecropNote && (
           <p id={recropNoteId} className="mt-2 text-xs text-base-300">只有媒體庫的圖片可以重新裁切；要調整這張圖，請重新上傳原圖。</p>
         )}
@@ -163,7 +185,14 @@ export function CoverUploader({
             <img src={coverImage} alt={`${label ?? "封面"}預覽`} className="h-48 w-full object-contain" />
           </div>
         )}
-      </Field>
+    </>
+  );
+
+  return (
+    <>
+      {compact ? <div>{controls}{notes}</div> : (
+        <Field label={imageLabel ?? "封面圖片（上傳後會存為 /api/files/<id>）"}>{controls}{notes}</Field>
+      )}
 
       <ConfirmationDialog
         open={!!smallCover}

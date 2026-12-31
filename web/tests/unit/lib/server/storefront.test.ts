@@ -14,7 +14,7 @@ vi.mock("@/lib/server-queries", () => ({
     listPublishedPosts: vi.fn(), listPublishedPostsByIds: vi.fn(), listActiveCategories: vi.fn(), listAllCategories: vi.fn(),
     listPublishedPostsPaginated: vi.fn(), getPostById: vi.fn(),
   },
-  siteAppearanceQueries: { getLayout: vi.fn(), getHomepage: vi.fn() },
+  siteAppearanceQueries: { getLayout: vi.fn(), getHomepage: vi.fn(), getLayoutContent: vi.fn() },
   sitePagesQueries: { getCollaboration: vi.fn(), getServices: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
@@ -230,6 +230,8 @@ describe("編輯風首頁資料", () => {
 });
 
 describe("分類在首頁的引用", () => {
+  beforeEach(() => vi.mocked(siteAppearanceQueries.getLayoutContent).mockResolvedValue({ sectionExtras: {} } as never));
+
   it("列出指定該分類或連到分類網址的首頁區塊，含停用的區塊", async () => {
     const patches: Partial<Record<HomeSection["key"], Partial<HomeSection>>> = {
       topics: { categoryIds: ["c1"], enabled: false },
@@ -245,6 +247,20 @@ describe("分類在首頁的引用", () => {
     expect(await findHomepageReferences("c1")).toEqual(["知識主題", "生活靈感"]);
     expect(await findHomepageReferences("c2")).toEqual(["主視覺"]);
     expect(await findHomepageReferences("missing")).toEqual([]);
+  });
+
+  it("版型補充內容的連結也算引用", async () => {
+    vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue(DEFAULT_HOMEPAGE);
+    vi.mocked(siteAppearanceQueries.getLayoutContent).mockResolvedValueOnce({
+      sectionExtras: {
+        cta: { links: [{ label: "日常", href: "/life/daily" }] },
+        services: { links: [{ label: "其他", href: "/category/other" }], serviceIds: [] },
+        hero: { focus: { x: 0, y: 0 } },
+      },
+    } as never);
+    vi.mocked(postsQueries.listAllCategories).mockResolvedValue([{ id: "c1", slug: "daily", name: "日常" }] as never);
+
+    expect(await findHomepageReferences("c1")).toEqual(["合作區塊"]);
   });
 
   it.each([

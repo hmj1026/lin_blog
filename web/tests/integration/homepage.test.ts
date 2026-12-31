@@ -2,7 +2,7 @@ import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/p
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 

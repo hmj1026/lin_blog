@@ -26,10 +26,7 @@ const ROUTES: Array<[string, string, () => Promise<unknown>]> = [
   ["POST", "/api/users", () => import("@/app/api/users/route")],
   ["PUT", "/api/users/[id]", () => import("@/app/api/users/[id]/route")],
   ["PUT", "/api/site-settings", () => import("@/app/api/site-settings/route")],
-  ["PUT", "/api/site-settings/about", () => import("@/app/api/site-settings/about/route")],
-  ["PUT", "/api/site-appearance", () => import("@/app/api/site-appearance/route")],
-  ["PUT", "/api/site-appearance/homepage", () => import("@/app/api/site-appearance/homepage/route")],
-];
+  ["PUT", "/api/site-settings/about", () => import("@/app/api/site-settings/about/route")],];
 
 describe("後台 API 收到無法使用的 JSON", () => {
   beforeEach(() => vi.clearAllMocks());

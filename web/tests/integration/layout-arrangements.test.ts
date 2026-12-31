@@ -5,7 +5,7 @@ import { getEditorialHome, getHeaderNavigation } from "@/lib/server/storefront";
 import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/prisma/media-reference.repository.prisma";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { SINGLETON_ID, revisionsUseCases } from "@/modules/revisions";
-import { siteAppearanceUseCases } from "@/modules/site-appearance";
+import { siteAppearanceUseCases } from "./helpers/homepage";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { defaultArrangement } from "@/modules/site-appearance/domain/layout-content";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
@@ -109,7 +109,8 @@ describe("版型編排與版面圖片（資料庫）", () => {
   it("還原舊版本放進草稿：有版型欄位的版本帶回，沒有的維持公開值", async () => {
     const { id } = await upload();
     await publish(homepage({ layout: "EDITORIAL", placements: { life: placement(id) } }));
-    await publish(homepage({ layout: "NOTEBOOK", placements: {} }));
+    const cleared = { image: "", alt: "", focus: { x: 50, y: 50 } };
+    await publish(homepage({ layout: "NOTEBOOK", placements: { life: cleared } }));
 
     const [latest] = await history();
     const { changes } = await revisionsUseCases.describeRevision("homepage", SINGLETON_ID, latest.id);
@@ -133,7 +134,83 @@ describe("版型編排與版面圖片（資料庫）", () => {
     expect(draft.content).not.toHaveProperty("layout");
     expect(draft.content).not.toHaveProperty("placements");
     await pageDraftUseCases.publish("homepage", { revision: draft.revision, confirm: old.id }, "actor");
-    expect(await siteAppearanceUseCases.getLayoutContent()).toMatchObject({ layout: "NOTEBOOK", placements: {} });
+    expect(await siteAppearanceUseCases.getLayoutContent()).toMatchObject({ layout: "NOTEBOOK", placements: { life: cleared } });
+  });
+
+  /** 依目前公開版本存草稿；回傳修訂號與讀到的公開版本號。 */
+  const saveFrom = async (content: object, publicRevision: number) => (await pageDraftUseCases.save(
+    "homepage", { content, revision: (await pageDraftUseCases.get("homepage"))?.revision ?? 0, publicRevision }, "actor",
+  )).revision;
+  const publicPlacements = async () => (await siteAppearanceUseCases.getLayoutContent()).placements;
+
+  it("他人發布另一張圖後，依舊版本編輯的草稿經確認發布，只改自己的鍵", async () => {
+    const [mine, theirs] = [await upload(), await upload()];
+    const seen = await pageDraftUseCases.publicRevision("homepage");
+    await saveFrom(homepage({ placements: { life: placement(mine.id) } }), seen);
+    await publish(homepage({ placements: { cta: placement(theirs.id) } }));
+
+    const revision = await saveFrom(homepage({ placements: { life: placement(mine.id) } }), seen);
+    const current = await pageDraftUseCases.publicRevision("homepage");
+    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 428 });
+    await pageDraftUseCases.publish("homepage", { revision, confirm: current }, "actor");
+
+    expect(await publicPlacements()).toEqual({ life: placement(mine.id), cta: placement(theirs.id) });
+  });
+
+  it("兩人改同一張圖時先提醒，確認後以後發布者為準", async () => {
+    const [mine, theirs] = [await upload(), await upload()];
+    const seen = await pageDraftUseCases.publicRevision("homepage");
+    await publish(homepage({ placements: { life: placement(theirs.id) } }));
+    const revision = await saveFrom(homepage({ placements: { life: placement(mine.id) } }), seen);
+    const current = await pageDraftUseCases.publicRevision("homepage");
+
+    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 428 });
+    await pageDraftUseCases.publish("homepage", { revision, confirm: current }, "actor");
+
+    expect(await publicPlacements()).toEqual({ life: placement(mine.id) });
+  });
+
+  it("清空圖片以空值表示；沒帶到的鍵沿用公開值，整份的舊草稿照常發布", async () => {
+    const [a, b] = [await upload(), await upload()];
+    await publish(homepage({
+      arrangements: { V9: defaultArrangement("V9") },
+      placements: { life: placement(a.id), cta: placement(b.id) },
+    }));
+    const cleared = { image: "", alt: "", focus: { x: 50, y: 50 } };
+    await publish(homepage({ placements: { life: cleared } }));
+
+    expect(await publicPlacements()).toEqual({ life: cleared, cta: placement(b.id) });
+    expect((await siteAppearanceUseCases.getLayoutContent()).arrangements).toEqual({ V9: defaultArrangement("V9") });
+  });
+
+  it("還原舊版本移除後來新增的圖片與區塊內容", async () => {
+    const [a, b] = [await upload(), await upload()];
+    await publish(homepage({ placements: { life: placement(a.id) } }));
+    await publish(homepage({
+      placements: { cta: placement(b.id) },
+      sectionExtras: { cta: { eyebrow: "", title: "後來加的", description: "", links: [] } },
+    }));
+
+    const [latest] = await history();
+    await revisionsUseCases.restoreRevision("homepage", SINGLETON_ID, latest.id, { actorId: null });
+    const { revision } = (await pageDraftUseCases.get("homepage"))!;
+    await pageDraftUseCases.publish("homepage", { revision }, "actor");
+
+    const content = await siteAppearanceUseCases.getLayoutContent();
+    expect(content.placements.life).toEqual(placement(a.id));
+    expect(content.placements.cta).toMatchObject({ image: "", alt: "" });
+    expect(content.sectionExtras.cta).toMatchObject({ title: "" });
+    // 還原並發布後，公開內容與該版本沒有差異
+    expect((await revisionsUseCases.describeRevision("homepage", SINGLETON_ID, latest.id)).changes).toEqual([]);
+  });
+
+  it("公開值本身缺替代文字時，改別的圖片也要先處理，訊息指出是公開內容", async () => {
+    const [a, b] = [await upload(), await upload()];
+    await prisma.siteAppearance.create({ data: { key: "default", placements: { cta: { ...placement(a.id), alt: "" } } } });
+    const revision = await saveFrom(homepage({ placements: { life: placement(b.id) } }), 0);
+
+    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor"))
+      .rejects.toThrow("版面圖片「合作區塊」替代文字：請填寫替代文字（目前公開的內容");
   });
 
   it("公開回應不含未啟用版型的編排，也不含草稿的版型與圖片", async () => {
@@ -173,7 +250,9 @@ describe("版型編排與版面圖片（資料庫）", () => {
     const { id } = await upload();
     const { revision } = await save(homepage({ placements: { life: placement(id) } }));
     await prisma.upload.update({ where: { id }, data: { deletedAt: new Date() } });
-    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({ status: 409 });
+    await expect(pageDraftUseCases.publish("homepage", { revision }, "actor")).rejects.toMatchObject({
+      status: 409, message: "版面圖片「生活靈感區塊」圖片：已被刪除，請重新選圖或移除",
+    });
     expect((await siteAppearanceUseCases.getLayoutContent()).placements).toEqual({});
   });
 });

@@ -32,14 +32,10 @@ let restore: () => Promise<void> = async () => undefined;
 async function setNavItem(page: Page, enabled: boolean) {
   const row = await prisma.siteAppearance.findUnique({ where: { key: "default" } });
   const { sections, navItems } = readableHomepage(row);
-  const response = await page.request.put("/api/site-appearance/homepage", {
-    headers: SAME_ORIGIN,
-    data: {
-      sections,
-      navItems: navItems.map((item) => (item.key === "services" ? { key: "services", label: "服務項目", enabled } : item)),
-    },
+  await publishPage(page, "homepage", {
+    sections,
+    navItems: navItems.map((item) => (item.key === "services" ? { key: "services", label: "服務項目", enabled } : item)),
   });
-  expect(response.ok(), `HTTP ${response.status()}`).toBeTruthy();
 }
 
 test.beforeAll(async () => {

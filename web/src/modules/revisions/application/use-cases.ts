@@ -35,11 +35,10 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
     const current = await adapter.current(id);
     if (!current) throw notFoundError("項目不存在或已刪除，請先復原項目");
     const { snapshot, ...revision } = saved;
-    return {
-      adapter, revision,
-      snapshot: toSnapshot(resource, adapter.upgrade?.(snapshot) ?? snapshot),
-      current: toSnapshot(resource, current),
-    };
+    const version = toSnapshot(resource, adapter.upgrade?.(snapshot) ?? snapshot);
+    const now = toSnapshot(resource, current);
+    // 比較與還原看同一份版本內容，還原並發布後才不會顯示假差異
+    return { adapter, revision, snapshot: adapter.completeVersion?.(version, now) ?? version, current: now };
   }
 
   async function loadNames(
