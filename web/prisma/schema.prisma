@@ -644,6 +644,14 @@ model SitePage {
   updatedAt      DateTime @updatedAt
 }
 
+// 合作表單依類型顯示的一組選填欄位；欄位與選項定義在 modules/inquiries/domain/inquiry-fields.ts
+enum InquiryFieldGroup {
+  NONE
+  PROJECT
+  LECTURE
+  EXPERIENCE
+}
+
 // 邀約類型。slug 是 /contact?type= 的參數，含已刪除的類型也不可重複
 model InquiryType {
   id        String           @id @default(cuid())
@@ -652,6 +660,7 @@ model InquiryType {
   hint      String?
   sortOrder Int              @default(0)
   enabled   Boolean          @default(true)
+  fieldGroup InquiryFieldGroup @default(NONE)
   deletedAt DateTime?
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
@@ -688,6 +697,8 @@ model ContactInquiry {
   name           String
   email          String
   message        String
+  // 依類型的選填欄位：選項代碼、文字與送出當時的服務名稱；沒有填寫時為 null
+  details        Json?
   note           String?
   status         InquiryStatus        @default(UNREAD)
   consentVersion String

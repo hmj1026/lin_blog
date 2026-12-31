@@ -34,6 +34,20 @@ describe("請求大小", () => {
 });
 
 describe("API 限流", () => {
+  it("輪流使用不同編碼請求同一篇文章，合計超過額度後回 429", async () => {
+    const headers = { "x-real-ip": "203.0.113.11" };
+    const paths = ["/api/posts/123", "/api/%70osts/123", "/api/posts/%3123"];
+    await exhaust((index) => send(paths[index % paths.length], headers));
+    expect(await send("/api/posts/%31%32%33", headers)).toBe(429);
+  });
+
+  it("編碼過的草稿 PUT 共用一般額度", async () => {
+    const headers = { "x-real-ip": "203.0.113.12" };
+    await exhaust(() => send("/api/posts/123/draft", headers));
+    expect(await send("/api/posts/%3123/draft", headers, "PUT")).toBe(429);
+    expect(await send("/api/%70osts/123/draft", headers, "PUT")).toBe(429);
+  });
+
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();

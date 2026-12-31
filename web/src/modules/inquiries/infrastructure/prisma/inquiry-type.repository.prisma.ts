@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import type { InquiryTypeRepository, SaveTypeResult } from "../../application/ports";
 
 const select = {
-  id: true, slug: true, name: true, hint: true, sortOrder: true, enabled: true, deletedAt: true,
+  id: true, slug: true, name: true, hint: true, sortOrder: true, enabled: true, fieldGroup: true, deletedAt: true,
 } satisfies Prisma.InquiryTypeSelect;
 
 /** 網址參數的唯一約束衝突轉為固定結果。 */

@@ -1,9 +1,14 @@
 import { z } from "zod";
 import { badRequest, conflict, notFoundError } from "@/lib/errors";
 import { typeInputErrors } from "../domain/inquiry";
+import { INQUIRY_FIELD_GROUPS } from "../domain/inquiry-fields";
 import type { InquiryTypeRepository, SaveTypeResult } from "./ports";
 
-const typeSchema = z.object({ name: z.string(), slug: z.string(), hint: z.string(), enabled: z.boolean() });
+const typeSchema = z.object({
+  name: z.string(), slug: z.string(), hint: z.string(), enabled: z.boolean(),
+  // 更新前就開著的後台頁面不會送出，不可因此清掉原本的設定
+  fieldGroup: z.enum(INQUIRY_FIELD_GROUPS).optional(),
+});
 const orderSchema = z.array(z.string()).min(1).max(200);
 
 const missing = () => notFoundError("找不到這個邀約類型");
@@ -13,8 +18,8 @@ function parseType(input: unknown) {
   if (!parsed.success) throw badRequest("邀約類型欄位不完整");
   const [error] = Object.values(typeInputErrors(parsed.data));
   if (error) throw badRequest(error);
-  const { name, slug, hint, enabled } = parsed.data;
-  return { name: name.trim(), slug: slug.trim(), hint: hint.trim() || null, enabled };
+  const { name, slug, hint, enabled, fieldGroup } = parsed.data;
+  return { name: name.trim(), slug: slug.trim(), hint: hint.trim() || null, enabled, ...(fieldGroup ? { fieldGroup } : {}) };
 }
 
 function savedRecord(result: SaveTypeResult) {

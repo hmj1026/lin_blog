@@ -2,6 +2,7 @@
 import "server-only";
 
 import { logger } from "@/lib/logger";
+import { sitePagesUseCases } from "@/modules/site-pages";
 import { createInquiryHandling } from "./application/handling";
 import { createInquiryNotification } from "./application/notification";
 import { createInquirySettings } from "./application/settings";
@@ -17,6 +18,7 @@ const now = () => new Date();
 export const inquirySubmission = createInquirySubmission({
   inquiries: inquiryRepositoryPrisma,
   types: inquiryTypeRepositoryPrisma,
+  services: { listOpen: () => sitePagesUseCases.listOpenServices() },
   settings: inquirySettingsRepositoryPrisma,
   captcha: contactCaptchaVerifier,
   captchaConfigured: isContactCaptchaConfigured,

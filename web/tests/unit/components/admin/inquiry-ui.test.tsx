@@ -63,7 +63,7 @@ describe("聯絡清單", () => {
 });
 
 const detail = {
-  id: "i1", name: "王小明", email: "a?body=x@example.test", typeName: "接案合作", message: "第一行\n第二行", note: null,
+  id: "i1", name: "王小明", email: "a?body=x@example.test", typeName: "接案合作", message: "第一行\n第二行", note: null, details: [{ key: "budget", label: "每月行銷預算", value: "3–10 萬元" }],
   status: "UNREAD" as const, receivedAt: "2026-12-25 09:30", purgeDate: "2027-06-23", deleted: false, notifyStatus: "FAILED" as const,
   updatedAt: "v1",
 };
@@ -76,6 +76,7 @@ describe("聯絡詳情", () => {
       expect(screen.getAllByText(text, { exact: false }).length).toBeGreaterThan(0);
     }
     expect(screen.getByRole("link", { name: "寄送 Email" })).toHaveAttribute("href", "mailto:a%3Fbody%3Dx@example.test");
+    expect(screen.getByText("每月行銷預算").nextElementSibling).toHaveTextContent("3–10 萬元");
     expect(screen.getByLabelText("處理狀態")).toHaveValue("UNREAD");
     expect(fetchMock).not.toHaveBeenCalled();
   });

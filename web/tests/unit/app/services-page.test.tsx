@@ -4,8 +4,10 @@ import ServicesPageRoute, { generateMetadata } from "@/app/(frontend)/services/p
 import { postsQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { servicesPageSchema } from "@/modules/site-pages/client";
 
+const form = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
+  inquiryQueries: { getFormAvailability: form },
   postsQueries: { listPublishedPosts: vi.fn(), listPublishedPostsPaginated: vi.fn(async () => ({ pagination: { total: 1 } })) },
   siteAppearanceQueries: {},
   sitePagesQueries: { getServices: vi.fn(), getCollaboration: vi.fn(async () => ({ published: false })) },
@@ -25,6 +27,7 @@ const casePost = (patch: object = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  form.mockResolvedValue({ types: [{ fieldGroup: "PROJECT" }] });
   vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue({ showContact: true, showCases: true } as never);
   vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([casePost()]);
 });
@@ -48,6 +51,20 @@ describe("服務項目公開頁", () => {
     expect(screen.getByRole("heading", { name: "服務 a" })).toBeVisible();
     expect(document.body).not.toHaveTextContent("下架機密");
     expect(screen.queryByRole("link", { name: /詢問/ })).toBeNull();
+  });
+
+  it("合作邀約頁開啟且有接案類型時，顯示該服務的詢問連結", async () => {
+    given({});
+    render(await ServicesPageRoute());
+    expect(screen.getByRole("link", { name: "詢問這項服務：服務 a" })).toHaveAttribute("href", "/contact?service=a");
+  });
+
+  it("合作邀約頁開啟但只有講課類型時，不顯示詢問連結", async () => {
+    given({});
+    form.mockResolvedValueOnce({ types: [{ fieldGroup: "LECTURE" }] });
+    render(await ServicesPageRoute());
+    expect(screen.getByRole("heading", { name: "服務 a" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /詢問這項服務/ })).toBeNull();
   });
 
   it("顯示指定的公開案例", async () => {

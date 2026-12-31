@@ -58,6 +58,20 @@ describe("合作聯絡資料遷移（資料庫）", () => {
     expect((await prisma.inquiryType.findUniqueOrThrow({ where: { slug: "lecture" } })).deletedAt).not.toBeNull();
   });
 
+  it("依代稱帶入欄位組，只寫入新欄位；其他類型為無，站長已選的不覆寫", async () => {
+    await seedTypes();
+    await prisma.inquiryType.update({ where: { slug: "project" }, data: { name: "改過的名稱", enabled: false } });
+    await prisma.inquiryType.update({ where: { slug: "experience" }, data: { fieldGroup: "LECTURE" } });
+    await prisma.inquiryType.create({ data: { slug: "consulting", name: "接案" } });
+    const before = await prisma.inquiryType.findMany({ orderBy: { slug: "asc" } });
+
+    await runMigration("20270101130100_map_inquiry_type_fields");
+
+    const groups: Record<string, string> = { project: "PROJECT", lecture: "LECTURE", experience: "LECTURE", consulting: "NONE" };
+    expect(await prisma.inquiryType.findMany({ orderBy: { slug: "asc" } }))
+      .toEqual(before.map((type) => ({ ...type, fieldGroup: groups[type.slug] })));
+  });
+
   it("既有站點設定維持原值，表單與通知預設關閉", async () => {
     await prisma.siteSetting.create({ data: { key: "default", showContact: true, contactTitle: "原有標題", contactDesc: "原有說明" } });
 

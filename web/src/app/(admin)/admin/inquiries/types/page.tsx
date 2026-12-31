@@ -15,10 +15,10 @@ export default async function AdminInquiryTypesPage() {
 
   return (
     <div className="space-y-6">
-      <AdminPageHeader title="邀約類型" description="表單只提供啟用中的類型，順序與清單相同。" />
+      <AdminPageHeader title="邀約類型" description="表單只提供啟用中的類型，順序與清單相同。「表單欄位」決定訪客選這個類型時多出哪些選填欄位。" />
       <InquiryTabs current="/admin/inquiries/types" permissions={permissions} />
-      <InquiryTypeList items={types.map(({ id, name, slug, hint, enabled, deletedAt }) => (
-        { id, name, slug, hint, enabled, deletedAt: deletedAt?.toISOString() ?? null }
+      <InquiryTypeList items={types.map(({ id, name, slug, hint, fieldGroup, enabled, deletedAt }) => (
+        { id, name, slug, hint, fieldGroup, enabled, deletedAt: deletedAt?.toISOString() ?? null }
       ))} />
     </div>
   );

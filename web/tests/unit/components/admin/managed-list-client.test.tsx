@@ -7,8 +7,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 import { InquiryTypeList } from "@/components/admin/inquiry-type-list";
 
 const items = [
-  { id: "t1", name: "接案合作", slug: "project", hint: "說明", enabled: true, deletedAt: null },
-  { id: "t2", name: "講課邀約", slug: "lecture", hint: null, enabled: false, deletedAt: null },
+  { id: "t1", name: "接案合作", slug: "project", hint: "說明", fieldGroup: "PROJECT", enabled: true, deletedAt: null },
+  { id: "t2", name: "講課邀約", slug: "lecture", hint: null, fieldGroup: "LECTURE", enabled: false, deletedAt: null },
 ];
 const fetchMock = vi.fn();
 const ok = (data: unknown = {}) => new Response(JSON.stringify({ success: true, data }));
@@ -24,15 +24,20 @@ beforeEach(() => {
 describe("邀約類型清單", () => {
   it("新增類型", async () => {
     const user = userEvent.setup();
-    fetchMock.mockImplementation(async () => ok({ id: "t3", name: "顧問", slug: "consulting", hint: null, enabled: true, deletedAt: null }));
+    fetchMock.mockImplementation(async () => ok({ id: "t3", name: "顧問", slug: "consulting", hint: null, fieldGroup: "EXPERIENCE", enabled: true, deletedAt: null }));
     render(<InquiryTypeList items={items} />);
     const form = screen.getByRole("group", { name: "新增邀約類型" });
     await user.type(within(form).getByLabelText("名稱"), "顧問");
     await user.type(within(form).getByLabelText("網址參數"), "consulting");
+    const group = within(form).getByLabelText("表單欄位");
+    expect(within(group).getAllByRole("option").map((option) => option.textContent)).toEqual(["無", "接案", "講課", "體驗"]);
+    expect(group).toHaveValue("NONE");
+    await user.selectOptions(group, "體驗");
 
     await user.click(within(form).getByRole("button", { name: "新增" }));
 
-    expect(sent()).toEqual(["/api/admin/inquiry-types", "POST", { name: "顧問", slug: "consulting", hint: "", enabled: true }]);
+    expect(within(form).getByLabelText("表單欄位")).toHaveValue("NONE");
+    expect(sent()).toEqual(["/api/admin/inquiry-types", "POST", { name: "顧問", slug: "consulting", hint: "", fieldGroup: "EXPERIENCE", enabled: true }]);
     expect(await screen.findByRole("group", { name: "顧問" })).toBeVisible();
     expect(within(form).getByLabelText("名稱")).toHaveValue("");
   });
@@ -60,7 +65,7 @@ describe("邀約類型清單", () => {
 
     await user.click(within(row("接案合作")).getByRole("button", { name: "儲存" }));
 
-    expect(sent()).toEqual(["/api/admin/inquiry-types/t1", "PUT", { name: "新名稱", slug: "project", hint: "說明", enabled: false }]);
+    expect(sent()).toEqual(["/api/admin/inquiry-types/t1", "PUT", { name: "新名稱", slug: "project", hint: "說明", fieldGroup: "PROJECT", enabled: false }]);
     await waitFor(() => expect(screen.getByRole("group", { name: "新名稱" })).toBeVisible());
 
     await user.type(within(row("講課邀約")).getByLabelText("名稱"), "X");

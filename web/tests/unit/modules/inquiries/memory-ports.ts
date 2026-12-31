@@ -13,13 +13,13 @@ export const NOW = new Date("2026-12-25T00:00:00.000Z");
 export const DAY = 24 * 60 * 60 * 1000;
 
 export function typeRecord(overrides: Partial<InquiryTypeRecord> = {}): InquiryTypeRecord {
-  return { id: "type-project", slug: "project", name: "接案合作", hint: "請說明專案內容", sortOrder: 10, enabled: true, deletedAt: null, ...overrides };
+  return { id: "type-project", slug: "project", name: "接案合作", hint: "請說明專案內容", sortOrder: 10, enabled: true, fieldGroup: "PROJECT", deletedAt: null, ...overrides };
 }
 
 export function inquiryRecord(overrides: Partial<InquiryRecord> = {}): InquiryRecord {
   return {
     id: "inquiry-1", submissionId: "submission-0000000001", typeId: "type-project", typeName: "接案合作",
-    name: "王小明", email: "visitor@example.test", message: "想談合作", note: null, status: "UNREAD",
+    name: "王小明", email: "visitor@example.test", message: "想談合作", details: null, note: null, status: "UNREAD",
     consentVersion: "v1", notifyStatus: null, createdAt: NOW, updatedAt: NOW, expiresAt: new Date(NOW.getTime() + 180 * DAY), deletedAt: null,
     ...overrides,
   };
@@ -121,7 +121,7 @@ export function memoryTypes(seed: InquiryTypeRecord[] = [typeRecord()]) {
     },
     async create(input) {
       if (taken(input.slug)) return { status: "duplicate" };
-      const record = { ...input, id: `type-${++sequence}`, deletedAt: null };
+      const record: InquiryTypeRecord = { fieldGroup: "NONE", ...input, id: `type-${++sequence}`, deletedAt: null };
       rows.set(record.id, record);
       return { status: "saved", record };
     },

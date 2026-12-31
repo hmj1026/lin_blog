@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
-import { postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { casePath, categoryPath, lifePath, publicCategoryPath } from "@/lib/utils/url";
 import { isReadablePost } from "@/modules/posts";
@@ -103,7 +103,7 @@ export async function getServicesPageView(content: ServicesPage) {
   return {
     page: toServicesView(content),
     featuredCase: await readFeaturedCase(content.caseId, showCases),
-    contactOpen: pages.contact,
+    contactOpen: pages.contact && (await inquiryQueries.getFormAvailability()).types.some((type) => type.fieldGroup === "PROJECT"),
   };
 }
 

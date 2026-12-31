@@ -10,7 +10,7 @@ type Props = {
   page: ServicesView;
   /** 沒有可公開的案例時為 null，整個區塊不輸出。 */
   featuredCase: FeaturedCaseView | null;
-  /** 合作聯絡頁是否公開；關閉時不顯示詢問連結。 */
+  /** 合作邀約頁公開且有啟用中的接案類型時才顯示詢問連結。 */
   contactOpen: boolean;
 };
 
