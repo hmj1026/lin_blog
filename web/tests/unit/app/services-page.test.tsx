@@ -53,13 +53,13 @@ describe("服務項目公開頁", () => {
     expect(screen.queryByRole("link", { name: /詢問/ })).toBeNull();
   });
 
-  it("合作邀約頁開啟且有接案類型時，顯示該服務的詢問連結", async () => {
+  it("合作聯絡頁開啟且有接案類型時，顯示該服務的詢問連結", async () => {
     given({});
     render(await ServicesPageRoute());
     expect(screen.getByRole("link", { name: "詢問這項服務：服務 a" })).toHaveAttribute("href", "/contact?service=a");
   });
 
-  it("合作邀約頁開啟但只有講課類型時，不顯示詢問連結", async () => {
+  it("合作聯絡頁開啟但只有講課類型時，不顯示詢問連結", async () => {
     given({});
     form.mockResolvedValueOnce({ types: [{ fieldGroup: "LECTURE" }] });
     render(await ServicesPageRoute());
