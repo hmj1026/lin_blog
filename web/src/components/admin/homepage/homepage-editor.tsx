@@ -147,6 +147,9 @@ export function HomepageEditor({
   const first = edits.layout ?? (usesShared && isSiteLayout(publicLayoutKey) ? publicLayoutKey : HOMEPAGE_LAYOUTS[0]);
   const previewLayouts = [...new Set([isSiteLayout(first) ? first : HOMEPAGE_LAYOUTS[0], ...HOMEPAGE_LAYOUTS])]
     .map((key) => ({ key, label: SITE_LAYOUT_REGISTRY[key].label }));
+  // 內頁預覽用草稿選用的版型，沒改就用公開中的（經典版也一樣）
+  const inner = edits.layout ?? publicLayoutKey;
+  const viewLayout = isSiteLayout(inner) ? { key: inner, label: SITE_LAYOUT_REGISTRY[inner].label } : undefined;
 
   // 有自己編排的版型看不到的區塊，缺標題、連結或篇數有錯時仍會擋住發布，因此要列出來
   const hiddenInvalid = arranged ? sections.filter((section) => (section.key === "topics" || section.key === "latest")
@@ -280,7 +283,7 @@ export function HomepageEditor({
         publishWarningTitle={pageChanges ? undefined : "發布會改變版型"} />
       <DraftWorkspace ref={workspace}
         preview={<DraftPreview ref={preview} page="homepage" version={state.version} stale={state.dirty || state.busy === "save"}
-          layouts={previewLayouts} views onSelect={editFromPreview} />}>
+          layouts={previewLayouts} viewLayout={viewLayout} views onSelect={editFromPreview} />}>
         <div ref={form}>
           {panel("home", <>
             {classicFirst && classicBlock}

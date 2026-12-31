@@ -286,6 +286,49 @@ describe("版面圖片頁籤", () => {
     await screen.findByText("已發布", {}, AUTOSAVE);
   });
 
+  const previewSelect = (name: string) => screen.getByRole<HTMLSelectElement>("combobox", { name });
+  const previewSrc = () => screen.getByTitle("草稿預覽").getAttribute("src");
+
+  it.each([
+    ["公開經典版、草稿沒改", "CLASSIC", undefined, "CLASSIC"],
+    ["草稿改選筆記風", "CLASSIC", "NOTEBOOK", "NOTEBOOK"],
+    ["公開編輯風、草稿改回經典", "EDITORIAL", "CLASSIC", "CLASSIC"],
+  ])("%s：內頁預覽預設用草稿選用的版型，首頁維持原本預設", async (_name, published, chosen, inner) => {
+    server();
+    const user = setup({
+      publicLayout: { layout: published },
+      ...(chosen && { content: { layout: chosen as never } }),
+    });
+    const homeSrc = previewSrc();
+    const homeLayout = previewSelect("版型").value;
+    expect(homeSrc).toBe(`/admin/preview/homepage?layout=${homeLayout}`);
+    expect(homeLayout).toBe(chosen ?? "EDITORIAL");
+
+    await user.selectOptions(previewSelect("頁面"), "blog");
+    expect(previewSelect("版型")).toHaveValue(inner);
+    expect(previewSrc()).toBe(`/admin/preview/homepage?layout=${inner}&view=blog`);
+
+    await user.selectOptions(previewSelect("頁面"), "home");
+    expect(previewSrc()).toBe(homeSrc);
+  });
+
+  it("在下拉選單選過版型後，切換頁面仍以選擇為準", async () => {
+    server();
+    const user = setup({ publicLayout: { layout: "CLASSIC" } });
+    await user.selectOptions(previewSelect("版型"), "NOTEBOOK");
+    await user.selectOptions(previewSelect("頁面"), "services");
+    expect(previewSelect("版型")).toHaveValue("NOTEBOOK");
+    expect(previewSrc()).toBe("/admin/preview/homepage?layout=NOTEBOOK&view=services");
+
+    // 首頁沒有經典版可預覽；回到首頁用預設，回到內頁仍是選過的版型
+    await user.selectOptions(previewSelect("版型"), "CLASSIC");
+    await user.selectOptions(previewSelect("頁面"), "home");
+    expect(previewSelect("版型")).toHaveValue("EDITORIAL");
+    expect(previewSrc()).toBe("/admin/preview/homepage?layout=EDITORIAL");
+    await user.selectOptions(previewSelect("頁面"), "contact");
+    expect(previewSrc()).toBe("/admin/preview/homepage?layout=CLASSIC&view=contact");
+  });
+
   it("看位置要求預覽切到該頁並捲到圖片，找不到時說明", async () => {
     const user = setup(images);
     const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");

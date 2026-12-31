@@ -12,16 +12,21 @@ const VIEWPORT_HEIGHT = 640;
 
 export type DraftPreviewHandle = { locate: (view: PreviewView, placement: string) => void };
 
+type LayoutOption = { key: string; label: string };
+
 /**
  * 嵌入草稿預覽頁。version 改變時重新載入：瀏覽器在新內容到達前保留目前畫面，載入後回到原捲動位置。
  * 首次載入或切換版型完成前呼叫 reload() 無效，會停在儲存前的內容，因此等載入完成再更新。
  */
-export function DraftPreview({ page, version, stale = false, layouts = [], views = false, onSelect, ref }: {
+export function DraftPreview({ page, version, stale = false, layouts = [], viewLayout, views = false, onSelect, ref }: {
   page: DraftPage;
   version: number;
   /** 畫面上有尚未存進草稿的內容；「看位置」等儲存並重新載入後才送出。 */
   stale?: boolean;
-  layouts?: Array<{ key: string; label: string }>;
+  /** 首頁可預覽的版型，第一個是預設。 */
+  layouts?: LayoutOption[];
+  /** 首頁以外的頁面預設使用的版型；不一定在首頁的清單裡。 */
+  viewLayout?: LayoutOption;
   /** 是否可切換預覽的頁面（首頁草稿）。 */
   views?: boolean;
   ref?: Ref<DraftPreviewHandle>;
@@ -29,8 +34,10 @@ export function DraftPreview({ page, version, stale = false, layouts = [], views
   onSelect?: (target: PreviewTarget) => void;
 }) {
   const [device, setDevice] = useState<keyof typeof DEVICES>("desktop");
-  const [layout, setLayout] = useState(layouts[0]?.key);
-  const [preferred, setPreferred] = useState(layouts[0]?.key);
+  /** 使用者在下拉選單選的版型；沒選過就用各頁面的預設。 */
+  const [picked, setPicked] = useState<string>();
+  const defaults = `${layouts[0]?.key} ${viewLayout?.key}`;
+  const [preferred, setPreferred] = useState(defaults);
   const [view, setView] = useState<PreviewView>("home");
   const [missing, setMissing] = useState(false);
   /** 等預覽回覆的「看位置」；儲存、換頁或重新載入期間，完成後才送出。 */
@@ -45,12 +52,16 @@ export function DraftPreview({ page, version, stale = false, layouts = [], views
   const reloading = useRef(false);
   const loaded = useRef(version);
   const { width } = DEVICES[device];
+  const inner = view !== "home" && viewLayout;
+  const options = inner ? [inner, ...layouts.filter(({ key }) => key !== inner.key)] : layouts;
+  // 下拉選單顯示的就是送給預覽的版型
+  const layout = options.some(({ key }) => key === picked) ? picked : options[0]?.key;
   const query = new URLSearchParams({ ...(layout && { layout }), ...(view !== "home" && { view }) }).toString();
 
   // 草稿改選版型後，預覽跟著換
-  if (layouts[0]?.key !== preferred) {
-    setPreferred(layouts[0]?.key);
-    setLayout(layouts[0]?.key);
+  if (defaults !== preferred) {
+    setPreferred(defaults);
+    setPicked(undefined);
   }
 
   function flush() {
@@ -138,10 +149,10 @@ export function DraftPreview({ page, version, stale = false, layouts = [], views
     <section aria-label="預覽" className="min-w-0 space-y-3 admin-card p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-lg font-semibold text-primary">預覽</h2>
-        {layouts.length > 1 && (
+        {options.length > 1 && (
           <label className="text-sm">版型
-            <select className="ml-2 admin-input" value={layout} onChange={(event) => setLayout(event.target.value)}>
-              {layouts.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            <select className="ml-2 admin-input" value={layout} onChange={(event) => setPicked(event.target.value)}>
+              {options.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
         )}
