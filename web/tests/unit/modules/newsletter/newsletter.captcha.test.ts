@@ -163,6 +163,16 @@ describe("createRecaptchaVerifier", () => {
     expect(result).toEqual({ ok: false, reason: "hostname-mismatch" });
   });
 
+  it.each([
+    ["明確允許測試網域時通過", ["testkey.google.com"], { ok: true }],
+    ["未允許測試網域時拒絕（正式站設定）", ["example.com"], { ok: false, reason: "hostname-mismatch" }],
+  ])("Google 測試金鑰：%s", async (_, allowedHostnames, expected) => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true, hostname: "testkey.google.com" }));
+    const verifier = createRecaptchaVerifier({ ...config, allowedHostnames });
+
+    expect(await verifier.verify("valid-token", { hostname: "staging.example.com" })).toEqual(expected);
+  });
+
   it("fails closed with 'hostname-mismatch' when the caller-supplied hostname disagrees with Google's response", async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true, hostname: "example.com" }));
     const verifier = createRecaptchaVerifier(config);

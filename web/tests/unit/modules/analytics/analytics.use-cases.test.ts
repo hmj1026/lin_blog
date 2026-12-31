@@ -10,9 +10,10 @@ describe("analytics use cases", () => {
     findRecentViewEvent: vi.fn(),
     createViewEvent: vi.fn(),
     listPostViewEvents: vi.fn(),
+    summarizePostViewEvents: vi.fn(),
   };
 
-  const useCases = createAnalyticsUseCases({ analytics });
+  const useCases = createAnalyticsUseCases({ analytics, now: () => new Date("2026-07-18T16:30:00.000Z") });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -74,6 +75,53 @@ describe("analytics use cases", () => {
 
       expect(analytics.listPostViewEvents).toHaveBeenCalledTimes(1);
       expect(result.events).toEqual([]);
+    });
+  });
+
+  describe("summarizePostViewEvents", () => {
+    const empty = { views: 0, visitors: 0, sources: [], devices: [], days: [] };
+    const params = {
+      postId: "p1", from: new Date("2026-07-16T16:00:00.000Z"), deviceType: "MOBILE" as const, ipMode: "equals" as const,
+      ip: " 1.2.3.4 ", userAgent: " Chrome ", referer: " google ", source: "unrecorded",
+    };
+
+    it("摘要與明細使用相同的條件，未記錄來源以空值查詢", async () => {
+      analytics.listPostViewEvents.mockResolvedValue({ total: 0, events: [] });
+      analytics.summarizePostViewEvents.mockResolvedValue(empty);
+
+      await useCases.listPostViewEvents(params);
+      await useCases.summarizePostViewEvents(params);
+
+      const filter = analytics.summarizePostViewEvents.mock.calls[0]?.[0];
+      expect(filter).toEqual(analytics.listPostViewEvents.mock.calls[0]?.[0].filter);
+      expect(filter).toMatchObject({ source: null, deviceType: "MOBILE", ip: { mode: "equals", value: "1.2.3.4" } });
+    });
+
+    it("未記錄來源不併入直接造訪，每日趨勢依台北時間補 0 到今天", async () => {
+      analytics.summarizePostViewEvents.mockResolvedValue({
+        views: 5, visitors: 4,
+        sources: [{ source: "direct", count: 2 }, { source: null, count: 3 }],
+        devices: [{ deviceType: "DESKTOP", count: 1 }, { deviceType: "MOBILE", count: 4 }],
+        days: [{ date: "2026-07-18", count: 5 }],
+      });
+
+      const result = await useCases.summarizePostViewEvents({ postId: "p1", from: params.from });
+
+      expect(result.sources).toEqual([
+        { source: "unrecorded", name: "未記錄來源", count: 3 },
+        { source: "direct", name: "直接造訪", count: 2 },
+      ]);
+      expect(result.devices.map(({ deviceType }) => deviceType)).toEqual(["MOBILE", "DESKTOP"]);
+      expect(result.days).toEqual([{ date: "2026-07-17", count: 0 }, { date: "2026-07-18", count: 5 }, { date: "2026-07-19", count: 0 }]);
+      expect(result.daysTruncated).toBe(false);
+    });
+
+    it("自訂期間很長時，趨勢只列最後 90 天", async () => {
+      analytics.summarizePostViewEvents.mockResolvedValue(empty);
+      const result = await useCases.summarizePostViewEvents({ postId: "p1", from: new Date("2020-01-01T00:00:00.000Z") });
+      expect(result.days).toHaveLength(90);
+      expect(result.days.at(-1)?.date).toBe("2026-07-19");
+      expect(result.daysTruncated).toBe(true);
     });
   });
 

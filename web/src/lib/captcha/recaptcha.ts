@@ -13,6 +13,8 @@ export const RECAPTCHA_VERIFY_TIMEOUT_MS = 5000;
 
 const GOOGLE_SITEVERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
 
+const TEST_KEY_HOSTNAME = "testkey.google.com";
+
 type SiteverifyResponseBody = {
   success?: boolean;
   hostname?: string;
@@ -96,7 +98,8 @@ export function createRecaptchaVerifier(
 
       // 若呼叫端（route）提供了請求來源 hostname，需與 Google 回傳的 hostname 一致，
       // 作為 token 重放/跨站濫用的縱深防禦；缺少 context.hostname 時略過此檢查。
-      if (context?.hostname && context.hostname.toLowerCase() !== verifiedHostname) {
+      // Google 公開測試金鑰固定回傳測試網域，只有允許清單明確列入的測試站會走到這裡。
+      if (verifiedHostname !== TEST_KEY_HOSTNAME && context?.hostname && context.hostname.toLowerCase() !== verifiedHostname) {
         return { ok: false, reason: "hostname-mismatch" };
       }
 

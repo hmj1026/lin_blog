@@ -1,3 +1,4 @@
+import { formatTaipeiDate, parseTaipeiDateTimeInput } from "@/lib/format";
 import { clampInt } from "./rules";
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
@@ -35,7 +36,19 @@ export function buildAnalyticsDateRange(params: { days: number; now: Date }): An
   };
 }
 
-/** 遮罩事件稽核中的網路位址，避免預設揭露完整識別資訊。 */
+/** 期間內的每個台北日期（YYYY-MM-DD，頭尾都包含）；自訂期間沒有長度限制，超過上限時只留最後幾天。 */
+export function listTaipeiDays(from: Date, to: Date, limit: number): { days: string[]; truncated: boolean } {
+  if (from > to) return { days: [], truncated: false };
+  const last = parseTaipeiDateTimeInput(`${formatTaipeiDate(to)}T00:00:00`).getTime();
+  const total = Math.ceil((last + DAY_IN_MILLISECONDS - from.getTime()) / DAY_IN_MILLISECONDS);
+  const count = Math.min(total, limit);
+  return {
+    days: Array.from({ length: count }, (_, index) => formatTaipeiDate(new Date(last - (count - 1 - index) * DAY_IN_MILLISECONDS))),
+    truncated: total > limit,
+  };
+}
+
+/** 遮罩瀏覽明細中的網路位址，避免預設揭露完整識別資訊。 */
 export function maskIpAddress(ip: string): string {
   if (ip.includes(":")) {
     // 不可用 filter(Boolean) 收合 `::` 零壓縮產生的空群組，否則會把壓縮後的低位段（介面識別碼）
