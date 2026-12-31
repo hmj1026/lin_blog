@@ -13,7 +13,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * `/api/posts/456` 等實際上打向同一個路由的請求歸類到相同的 rate limit
  * 分桶，避免使用者藉由變換 id 繞過流量限制。
  *
- * 靜態片段（如 `api`、`posts`、`comments`）維持原樣不變。
+ * 先分段再解碼一次，讓同一路徑的不同編碼共用額度。
  *
  * @param pathname 原始請求路徑，例如 `/api/posts/123`
  * @returns 正規化後的路由樣式，例如 `/api/posts/:id`
@@ -21,7 +21,15 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 export function normalizeRoutePattern(pathname: string): string {
   return pathname
     .split("/")
-    .map((segment) => {
+    .map((raw) => {
+      let segment: string;
+      try {
+        segment = decodeURIComponent(raw);
+      } catch (error) {
+        if (!(error instanceof URIError)) throw error;
+        // 合法片段中的百分號會轉成 %25，不會與此標記重疊。
+        return "%invalid";
+      }
       if (
         NUMERIC_ID_PATTERN.test(segment) ||
         CUID_PATTERN.test(segment) ||
@@ -29,7 +37,8 @@ export function normalizeRoutePattern(pathname: string): string {
       ) {
         return ":id";
       }
-      return segment;
+      // 保留片段邊界，並區分斜線與字面上的「%2F」。
+      return segment.replaceAll("%", "%25").replaceAll("/", "%2F");
     })
     .join("/");
 }
