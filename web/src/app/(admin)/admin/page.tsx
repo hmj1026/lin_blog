@@ -13,13 +13,15 @@ import { getHomepageHealth } from "@/lib/server/storefront";
 const POST_WORK = [
   { label: "篇草稿", type: "ARTICLE", status: "DRAFT", href: "/admin/posts?status=DRAFT" },
   { label: "篇排程", type: "ARTICLE", status: "SCHEDULED", href: "/admin/posts?status=SCHEDULED" },
+  { label: "篇有未發布的變更", type: "ARTICLE", pending: true, href: "/admin/posts?pending=true" },
   { label: "件案例草稿", type: "CASE", status: "DRAFT", href: "/admin/cases?status=DRAFT" },
   { label: "件案例排程", type: "CASE", status: "SCHEDULED", href: "/admin/cases?status=SCHEDULED" },
+  { label: "件案例有未發布的變更", type: "CASE", pending: true, href: "/admin/cases?pending=true" },
 ] as const;
 
 /** 文章與案例的列表頁分開，因此分別計數，連結後的筆數才會相同。 */
-const countPostWork = (): Promise<PostWork[]> => Promise.all(POST_WORK.map(async ({ label, type, status, href }) => {
-  const { pagination } = await postsQueries.listAdminPosts({ type, status, deleted: false, sort: "updated-desc", page: 1, pageSize: 1 });
+const countPostWork = (): Promise<PostWork[]> => Promise.all(POST_WORK.map(async ({ label, href, ...filters }) => {
+  const { pagination } = await postsQueries.listAdminPosts({ ...filters, deleted: false, sort: "updated-desc", page: 1, pageSize: 1 });
   return { label, href, count: pagination.total };
 }));
 

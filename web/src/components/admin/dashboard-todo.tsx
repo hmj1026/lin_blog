@@ -68,8 +68,8 @@ export function DashboardTodo({ unread, health, posts, highRisk }: DashboardTodo
         ) : null}
         {health ? <TodoItem id="todo-homepage" title="首頁提醒"><HealthNotices health={health} /></TodoItem> : null}
         {posts ? (
-          <TodoItem id="todo-posts" title="草稿與排程">
-            {pending.length === 0 ? <p className="text-base-300">沒有草稿或排程中的內容</p> : (
+          <TodoItem id="todo-posts" title="待發布內容">
+            {pending.length === 0 ? <p className="text-base-300">沒有草稿、排程或未發布的變更</p> : (
               <ul className="flex flex-wrap gap-x-4">
                 {pending.map(({ label, count, href }) => <li key={href}><Link href={href as Href} className={LINK}>{count} {label}</Link></li>)}
               </ul>

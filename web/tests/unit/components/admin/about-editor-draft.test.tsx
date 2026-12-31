@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AboutEditorForm } from "@/components/admin/about-editor-form";
 
@@ -54,6 +54,16 @@ describe("關於我草稿編輯", () => {
     expect(screen.getByRole("textbox", { name: "原始 HTML" })).toHaveValue("<p>公開</p>");
     expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
     expect(contentOf(send)).toMatchObject({ aboutAllowRawHtml: true });
+  });
+
+  it("他人已修改時，載入最新草稿須先確認，取消後輸入仍在", async () => {
+    const { send, user } = setup();
+    send.mockImplementation(async () => Response.json({ success: false, message: "草稿已被其他人修改" }, { status: 412 }));
+    await user.type(screen.getByLabelText("標題"), "二");
+    await user.click(await screen.findByRole("button", { name: "載入最新草稿" }, AUTOSAVE));
+    expect(screen.getByRole("dialog", { name: "尚有未儲存變更" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(screen.getByLabelText("標題")).toHaveValue("公開標題二");
   });
 
   it("只有草稿權限時沒有發布按鈕，並說明需由管理者發布", () => {
@@ -118,7 +128,7 @@ describe("關於我的 SEO 與標題區欄位", () => {
 
     await user.click(screen.getByRole("button", { name: "發布" }));
 
-    expect(await screen.findByText("已發布")).toBeVisible();
+    await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls.at(-1)![0]).toBe("/api/page-drafts/about/publish");
   });
 });

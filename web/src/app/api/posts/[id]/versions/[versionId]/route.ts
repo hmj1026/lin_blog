@@ -2,7 +2,8 @@ import { guardedRoute } from "@/lib/server/guarded-route";
 import { jsonOk, jsonError } from "@/lib/api-utils";
 import { getSession } from "@/lib/auth";
 import { postsQueries } from "@/lib/server-queries";
-import { postsUseCases } from "@/modules/posts";
+import { readJsonObject } from "@/lib/server/read-json";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
 type RouteContext = { params: Promise<{ id: string; versionId: string }> };
@@ -35,15 +36,23 @@ export async function GET(request: Request, context: RouteContext) {
 }
 
 /**
- * POST /api/posts/[id]/versions/[versionId]/restore - 還原到指定版本
+ * POST /api/posts/[id]/versions/[versionId] - 還原到指定版本
+ *
+ * 公開中的文章還原到未發布的變更；`draftRevision` 是同意取代的變更修訂號，沒有變更時為 0。
  */
 export async function POST(request: Request, context: RouteContext) {
   return guardedRoute(request, "posts:write", "admin.posts.versions.restore_failed", async () => {
     const session = await getSession();
     const { id, versionId } = await context.params;
 
-    const restored = await postsUseCases.restorePostVersion(id, versionId, session?.user?.id ?? null);
+    const editorId = session?.user?.id ?? null;
+
+    const restored = await postsUseCases.restorePostVersion(id, versionId, editorId);
     if (!restored.ok) {
+      if (restored.error === "public") {
+        const report = await postDraftUseCases.restoreVersion(id, versionId, await readJsonObject(request), editorId);
+        return jsonOk({ message: "已還原到未發布的變更，發布後訪客才看得到", ...report });
+      }
       if (restored.error === "conflict") {
         return jsonError("文章已被其他人更新，請重新整理後再試", 409);
       }

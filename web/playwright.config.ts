@@ -36,6 +36,7 @@ const AUTHED_SPECS = [
   "newsletter-admin.spec.ts",
   "notebook-inner.spec.ts",
   "settings-locations.spec.ts",
+  "unpublished-changes.spec.ts",
   "upload-content.spec.ts",
 ];
 

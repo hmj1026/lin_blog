@@ -1,5 +1,6 @@
 import type { CategoryPurpose, PostType } from "@/modules/posts";
 import type { CaseMetric } from "@/modules/posts/client";
+import type { DraftMeta } from "../use-draft";
 
 export type PostStatus = "DRAFT" | "PUBLISHED" | "SCHEDULED";
 
@@ -35,6 +36,17 @@ export type PostFormData = {
   unreadableMetrics?: number;
   brandName?: string | null;
   brandPublic?: boolean;
+};
+
+/** 目前公開中的文章；表單改存成未發布的變更，發布後訪客才看得到。 */
+export type LivePost = {
+  slug: string;
+  type: PostType;
+  /** 載入時的公開版本號。 */
+  publicRevision: number;
+  draft: DraftMeta | null;
+  /** 公開版本的案例資料，還原版本前用來說明哪些項目會改為不公開。 */
+  disclosure: { metrics: CaseMetric[]; brandName: string | null; brandPublic: boolean };
 };
 
 export type ApiResponse<T> = { success: true; data: T } | { success: false; message?: string; code?: string; data?: null };

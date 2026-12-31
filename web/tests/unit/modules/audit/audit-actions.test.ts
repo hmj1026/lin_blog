@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { aboutContentSchema, siteSettingSchema } from "@/lib/validations/site-setting.schema";
 import { AUDIT_ACTIONS, actionsOfLevel, auditLevelOf, describeAuditEvent, isAuditAction } from "@/modules/audit/domain/audit-actions";
 import { auditTargetOf, isAuditResourceType } from "@/modules/audit/domain/audit-resources";
+import { POST_CHANGE_LABELS } from "@/modules/posts/client";
 import { sanitizeAuditSummary } from "@/modules/audit/domain/audit-summary";
 
 const HIGH = [
@@ -21,6 +22,7 @@ const LOW = [
   "media.updated",
   "newsletter.backfill_preview_created", "newsletter.batch_cancel", "newsletter.batch_pause",
   "newsletter.delivery_closed", "newsletter.delivery_retry_requested", "newsletter.test_requested",
+  "post.changes_published",
 ];
 const MEDIUM = [
   "analytics.advice_rules_updated", "appearance.homepage_updated", "appearance.layout_changed",
@@ -80,6 +82,7 @@ describe("描述", () => {
     ["post.published", { scope: "CASE" }, "發布案例"],
     ["post.published", { scope: "ARTICLE" }, "發布文章"],
     ["post.published", {}, "發布文章或案例"],
+    ["post.changes_published", { scope: "CASE", changedFields: ["title", "metrics", "categoryIds"] }, "發布案例的變更：標題、成果指標、分類"],
     ["post.unpublished", { scope: "ARTICLE", fromStatus: "SCHEDULED", toStatus: "DRAFT" }, "取消文章排程"],
     ["post.unpublished", { scope: "ARTICLE", fromStatus: "PUBLISHED", toStatus: "DRAFT" }, "下架文章"],
     ["settings.updated", { changedFields: ["siteName", "siteTagline", "contactEmail", "copyrightText", "heroTitle", "heroBadge"] },
@@ -101,6 +104,18 @@ describe("描述", () => {
     });
     expect(unnamed).toEqual([]);
   });
+});
+
+it("發布變更的摘要只留欄位名稱", () => {
+  const summary = sanitizeAuditSummary(
+    { scope: "CASE", changedFields: ["metrics", "brandName", "營收 +999"], metrics: "+999", title: "機密標題" }, "post.changes_published",
+  );
+  expect(summary).toEqual({ scope: "CASE", changedFields: ["metrics", "brandName"] });
+});
+
+it("發布變更時所有欄位都改過也不會少列", () => {
+  const changedFields = Object.keys(POST_CHANGE_LABELS);
+  expect(sanitizeAuditSummary({ changedFields }, "post.changes_published")).toEqual({ changedFields });
 });
 
 describe("對象", () => {

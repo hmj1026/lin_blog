@@ -463,6 +463,23 @@ SELECT COUNT(*) FROM "ContactInquiry" WHERE status='DECLINED';
 
 **這項轉換無法自動還原。** 重新升版後須依備份辨識原本標為「不合作」的資料。
 
+### 退版到沒有「未發布的變更」的版本
+
+`PostDraft` 表保留即可，舊版程式不讀取。舊版看不到未發布的變更，儲存公開中的文章會直接公開。**換版本之前**：
+
+1. 在文章與案例列表以「未發布的變更」篩選，逐篇發布或捨棄。垃圾桶中的文章也要處理：先復原，再發布或捨棄。未公開文章殘留的變更，在編輯頁按「捨棄殘留的變更」。
+2. 在專案目錄確認結果為 0 筆：
+
+   ```bash
+   docker-compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT \"postId\" FROM \"PostDraft\";"'
+   ```
+
+無法先處理完時，變更仍留在資料庫，但退版期間須遵守：
+
+- 不要刪除圖片：舊版不檢查變更引用的圖片，刪除後變更無法發布。
+- 不要合併或刪除分類與標籤：舊版不檢查變更選用的項目，升回後發布可能換成其他項目或略過。
+- 避免修改、下架有變更的文章。升回新版後，舊版改過的文章在發布變更時會要求確認，確認後以變更取代舊版期間的修改；已下架的文章會提示有殘留的變更。
+
 ### 退版到沒有「隱藏」分類用途的版本
 
 舊版程式讀到「隱藏」用途會發生錯誤，**換版本之前**要先處理：
@@ -483,6 +500,29 @@ SELECT COUNT(*) FROM "ContactInquiry" WHERE status='DECLINED';
 
 - **首頁草稿**：草稿含「精選案例」區塊時，舊版可能無法發布首頁。退版前先發布或捨棄首頁草稿；退版期間若無法發布，捨棄草稿後重新編輯。
 - **案例頁開關**：舊版不認得「顯示實戰案例頁」。已關閉的案例頁退版後，有已發布案例就會重新公開；不想公開時，退版前先把案例改回草稿。
+
+### 新增 `PostDraft` 的 migration 中斷
+
+`20261231105645_add_post_drafts` 只新增一張表，不改動既有資料。執行中斷後重跑若出現 `P3009`，代表資料庫留有未完成的紀錄，須先標記結果才能繼續。新版此時尚未啟動，表內沒有資料。
+
+1. 在專案目錄查看表與外鍵是否已建立：
+
+   ```bash
+   docker-compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT to_regclass('\''\"PostDraft\"'\'') AS table_name, (SELECT COUNT(*) FROM pg_constraint WHERE conname = '\''PostDraft_postId_fkey'\'') AS foreign_keys;"'
+   ```
+
+2. 依結果擇一執行（`BLOG_IMAGE_TAG` 須為要部署的新版）：
+
+   ```bash
+   # 沒有表：標記為已復原，下一步會重新執行
+   docker-compose run --rm --no-deps -T blog node node_modules/prisma/build/index.js migrate resolve --rolled-back 20261231105645_add_post_drafts
+
+   # 表存在且外鍵為 1：標記為已套用
+   docker-compose run --rm --no-deps -T blog node node_modules/prisma/build/index.js migrate resolve --applied 20261231105645_add_post_drafts
+   ```
+
+   表存在但外鍵為 0 時不要標記，先保留現況並查明原因。
+3. 重新部署同一版本。`P3009` 訊息指出的若是其他 migration，不適用這裡的步驟。
 
 ### 從 v1.15.0 以後退版到 v1.14.0 以前
 

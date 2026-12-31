@@ -4,7 +4,6 @@ import { createPageDraftUseCases } from "./application/use-cases";
 import { pageDraftRepositoryPrisma } from "./infrastructure/prisma/page-draft.repository.prisma";
 
 export type { DraftRecord } from "./application/ports";
-export { PublicContentChanged } from "./application/use-cases";
 export * from "./client";
 
 export const pageDraftUseCases = createPageDraftUseCases({

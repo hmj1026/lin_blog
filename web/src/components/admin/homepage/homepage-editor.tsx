@@ -65,7 +65,7 @@ export function HomepageEditor({ initial, draft, publicRevision, canPublish, pre
     ...switches,
   };
   // initial（目前公開的內容）由伺服器端產生
-  const state = useDraft({ page: "homepage", content, draft, publicRevision, onPublicChanged: () => router.refresh() });
+  const state = useDraft({ url: "/api/page-drafts/homepage", content, draft, publicRevision, onPublicChanged: () => router.refresh() });
   const first = previewLayout && HOMEPAGE_LAYOUTS.includes(previewLayout) ? previewLayout : HOMEPAGE_LAYOUTS[0];
   const layouts = [first, ...HOMEPAGE_LAYOUTS.filter((key) => key !== first)]
     .map((key) => ({ key, label: SITE_LAYOUT_REGISTRY[key].label }));

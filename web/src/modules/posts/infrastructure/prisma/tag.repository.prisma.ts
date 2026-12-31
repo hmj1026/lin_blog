@@ -4,7 +4,7 @@ import { notFoundError } from "@/lib/errors";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
 import { purposeWhere } from "./post.repository.prisma";
 import { findUndoableMerges, lockRevisions, recordMerge, withRevision } from "@/modules/revisions/record";
-import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, planUndo } from "./taxonomy-merge";
+import { MERGE_TRANSACTION, assertMergeUndoable, listMergeTargets, lockItems, lockPosts, markPostsChanged, planUndo } from "./taxonomy-merge";
 import { nullIfMissing, saveTaxonomy } from "./taxonomy-write";
 import { changingSlugs, claimSlug, recordSlugChange, redirectMergedSlugs, restoreMergedSlugs } from "./slug-history";
 
@@ -49,7 +49,8 @@ export const tagRepositoryPrisma: TagRepository = {
     }));
   },
   softDelete(id) {
-    return nullIfMissing(() => prisma.tag.update({ where: { id }, data: { deletedAt: new Date() } }));
+    // 重複刪除會改寫刪除時間，使合併紀錄對不上而無法撤銷或找到合併目標
+    return nullIfMissing(() => prisma.tag.update({ where: { id, deletedAt: null }, data: { deletedAt: new Date() } }));
   },
   restore(id) {
     return nullIfMissing(() => changingSlugs(async (tx) => {
@@ -109,6 +110,7 @@ export const tagRepositoryPrisma: TagRepository = {
         data: { deletedAt: null, posts: { connect: plan.moveBack.map((id) => ({ id })) } },
       });
       await tx.tag.update({ where: { id: merge.targetId }, data: { posts: { disconnect: plan.leaveTarget.map((id) => ({ id })) } } });
+      await markPostsChanged(tx, plan.moveBack);
       await restoreMergedSlugs(tx, "TAG", source!, merge);
       return { id: sourceId, movedPosts: plan.movedPosts, skippedPosts: plan.skippedPosts };
     }, MERGE_TRANSACTION);

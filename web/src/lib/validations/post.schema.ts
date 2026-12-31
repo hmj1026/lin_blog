@@ -84,6 +84,20 @@ export const postApiSchema = z.object({
   updatedAt: timestamp.nullable().optional(),
 }, { error });
 
+/**
+ * 公開中內容的未發布變更。必填欄位可以是空的，發布時才檢查；省略其他欄位代表不變動。
+ * 狀態、精選與作者不屬於變更，帶入時忽略。
+ */
+export const postDraftContentSchema = postApiSchema
+  .omit({ status: true, featured: true, authorId: true, updatedAt: true })
+  .extend({
+    slug: text,
+    title: text,
+    excerpt: text,
+    content: text,
+    publishedAt: timestamp.transform((value) => new Date(value)).nullable().optional(),
+  });
+
 export type PostApiInput = z.infer<typeof postApiSchema>;
 
 /**

@@ -45,6 +45,7 @@ type Post = {
   industry?: string | null;
   /** 排程時間到了卻沒有發布的原因。 */
   publishBlockedReason?: string | null;
+  hasPendingChanges?: boolean;
 };
 
 const VIEWS = {
@@ -83,6 +84,7 @@ function toQueryParams(filters: AdminPostListParams): Record<string, string> {
     category: filters.categoryId,
     tag: filters.tagId,
     featured: filters.featured === undefined ? undefined : String(filters.featured),
+    pending: filters.pending ? "true" : undefined,
     view: filters.deleted ? "trash" : undefined,
     sort: filters.sort,
     pageSize: String(filters.pageSize),
@@ -233,6 +235,7 @@ export function PostListClient({
         <label className="grid min-w-0 gap-1 text-sm font-semibold">分類<select name="category" defaultValue={filters.categoryId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option><option value={UNCATEGORIZED_CATEGORY}>未分類</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">標籤<select name="tag" defaultValue={filters.tagId ?? ""} className="w-full min-w-0 admin-input"><option value="">全部</option>{tags.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">精選<select name="featured" defaultValue={filters.featured === undefined ? "" : String(filters.featured)} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="true">僅精選</option><option value="false">非精選</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm font-semibold">未發布的變更<select name="pending" defaultValue={filters.pending ? "true" : ""} className="w-full min-w-0 admin-input"><option value="">全部</option><option value="true">僅有變更的{view.noun}</option></select></label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold">排序<select name="sort" defaultValue={filters.sort} className="w-full min-w-0 admin-input"><option value="updated-desc">最近更新</option><option value="created-desc">最近建立</option><option value="published-desc">最近發布</option><option value="title-asc">標題 A–Z</option></select></label>
         </div>
         <input type="hidden" name="view" value={filters.deleted ? "trash" : ""} />
@@ -285,6 +288,7 @@ export function PostListClient({
                     ? <span title={post.title} className="line-clamp-2 break-words md:max-lg:line-clamp-none">{post.title}</span>
                     : <Link title={post.title} className="line-clamp-2 break-words hover:underline md:max-lg:line-clamp-none" href={`${view.path}/${post.id}`}>{post.title}</Link>}
                   <div className="flex flex-wrap gap-2">
+                    {post.hasPendingChanges ? <StatusBadge tone="warning">有未發布的變更</StatusBadge> : null}
                     {post.allowRawHtml ? <StatusBadge>Raw HTML</StatusBadge> : null}
                   </div>
                   {post.publishBlockedReason && !filters.deleted
@@ -300,7 +304,9 @@ export function PostListClient({
                 <td className="px-2 py-3"><StatusBadge tone={post.status === "PUBLISHED" ? "success" : post.status === "SCHEDULED" ? "info" : "neutral"}>{post.status === "PUBLISHED" ? "已發佈" : post.status === "SCHEDULED" ? "已排程" : "草稿"}</StatusBadge></td>
                 <td className="whitespace-nowrap px-2 py-3 text-xs text-base-300">
                   <div>發布 <span>{post.publishedAt ? formatTaipeiDateTime(new Date(post.publishedAt)) : "未發布"}</span></div>
-                  <div>更新 <span>{formatTaipeiDateTime(new Date(post.updatedAt))}</span></div>
+                  {filters.deleted && post.deletedAt
+                    ? <div>刪除 <span>{formatTaipeiDateTime(new Date(post.deletedAt))}</span></div>
+                    : <div>更新 <span>{formatTaipeiDateTime(new Date(post.updatedAt))}</span></div>}
                 </td>
                 <td className="px-2 py-3"><div className="flex items-center gap-2">{filters.deleted ? <Button variant="secondary" size="sm" onClick={() => patchPost(post, { restore: true }, `已復原「${post.title}」。`)}>復原</Button> : <><Button variant="outline" size="sm" onClick={() => window.open(`/api/preview?slug=${encodeURIComponent(post.slug)}`, "_blank", "noopener,noreferrer")}>預覽</Button><Link href={`${view.path}/${post.id}`} className={buttonStyles({ variant: "secondary", size: "sm" })}>編輯</Link><Button variant="danger" size="sm" onClick={() => setPendingSingleDelete(post)}>刪除</Button></>}</div></td>
               </tr>

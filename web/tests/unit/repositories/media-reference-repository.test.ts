@@ -10,6 +10,7 @@ vi.mock("@/lib/db", () => {
     siteAppearance: { findUnique: vi.fn().mockResolvedValue(null) },
     sitePage: { findMany: vi.fn().mockResolvedValue([]) },
     pageDraft: { findMany: vi.fn().mockResolvedValue([]) },
+    postDraft: { findMany: vi.fn().mockResolvedValue([]) },
     upload: { updateMany: vi.fn() },
     $executeRaw: vi.fn(),
   };
@@ -164,6 +165,17 @@ it.each([
   expect(await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1")).toContainEqual(
     { resourceType: "page-draft", resourceId: page, field: "draftContent", certainty, label },
   );
+});
+
+it("只含媒體識別碼的未發布變更標示為需人工檢查，並指出文章", async () => {
+  vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.postDraft.findMany).mockResolvedValueOnce([
+    { postId: "p1", coverImage: null, ogImage: null, content: '<x data-id="up-1">', post: { title: "文章" } } as never,
+  ]);
+  expect(await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1")).toEqual([
+    { resourceType: "post-draft", resourceId: "p1", field: "content", certainty: "manual-review", label: "未發布的變更內文可能引用：文章（需人工檢查）" },
+  ]);
 });
 
 it.each(["authorAvatar", "brandLogo"])("媒體庫保護 %s 引用", async (field) => {

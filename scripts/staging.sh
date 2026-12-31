@@ -88,7 +88,7 @@ copied=(
   Category SiteAppearance SiteSetting Tag Upload SitePage InquiryType _PostCategories _PostTags
 )
 excluded=(
-  User AuditEvent ContentRevision PageDraft PostVersion PostViewEvent Subscriber
+  User AuditEvent ContentRevision PageDraft PostDraft PostVersion PostViewEvent Subscriber
   NewsletterDeliveryJob NewsletterQuotaPeriod NewsletterWorkerState NewsletterBackfillPreview
   NewsletterBackfillPreviewMember NewsletterBackfillBatch ContactInquiry InquiryRetentionState
 )
@@ -129,9 +129,15 @@ SQL
 }
 
 verify() {
-  local table count
+  local table count names missing=
+  # 正式站尚未部署新版時沒有新增的表；遷移後每張表都必須存在
+  if [[ ${1:-} == before-migrate ]]; then
+    printf -v names "'%s'," "${excluded[@]}"
+    missing=$(target sql -c "SELECT name FROM unnest(ARRAY[${names%,}]) name WHERE to_regclass(format('public.%I', name)) IS NULL")
+  fi
   for table in "${excluded[@]}"; do
     [[ $table != User ]] || continue
+    [[ $'\n'$missing$'\n' != *$'\n'$table$'\n'* ]] || continue
     count=$(target sql -c "SELECT count(*) FROM \"$table\"")
     [[ $count == 0 ]] || fail "$table 個資核對失敗"
   done
@@ -181,7 +187,7 @@ boot() {
   if [[ $1 == refresh ]]; then
     echo "正在重建測試資料庫，失敗時請重新執行 refresh。"
     rebuild
-    verify
+    verify before-migrate
   else
     [[ $(target sql -c "SELECT shobj_description(oid,'pg_database') FROM pg_database WHERE datname=current_database()") == verified ]] || fail "請先完成 refresh"
   fi

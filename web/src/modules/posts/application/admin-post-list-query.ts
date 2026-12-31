@@ -33,6 +33,7 @@ export function normalizeAdminPostListQuery(searchParams: AdminPostListSearchPar
     tagId: single(searchParams.tag)?.trim() || undefined,
     featured: featuredValue === "true" ? true : featuredValue === "false" ? false : undefined,
     industryId: single(searchParams.industry)?.trim().slice(0, 40) || undefined,
+    pending: single(searchParams.pending) === "true" || undefined,
     deleted: single(searchParams.view) === "trash",
     sort: ADMIN_POST_SORTS.includes(sortValue as AdminPostSort) ? (sortValue as AdminPostSort) : "updated-desc",
     page: boundedInt(single(searchParams.page), 1, 1, 10_000),

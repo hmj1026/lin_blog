@@ -5,6 +5,7 @@ import { proxy } from "@/proxy";
 import { postsUseCases } from "@/modules/posts";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 import { resolveTestDatabaseUrl } from "./helpers/test-database-url";
+import { editPost } from "./helpers/edit-post";
 
 const db = createTestPrismaClient();
 
@@ -26,7 +27,7 @@ const body = (slug: string, extra: object = {}) => ({
   slug, title: "標題", excerpt: "摘要", content: "<p>內文</p>", status: "PUBLISHED" as const, ...extra,
 });
 const createPost = (slug: string, extra: object = {}) => postsUseCases.createPost(body(slug, extra));
-const renamePost = (id: string, slug: string, extra: object = {}) => postsUseCases.updatePostWithVersion(id, body(slug, extra));
+const renamePost = (id: string, slug: string, extra: object = {}) => editPost(id, body(slug, extra));
 const history = async () =>
   (await db.slugHistory.findMany({ orderBy: [{ resourceType: "asc" }, { slug: "asc" }] }))
     .map(({ resourceType, slug, resourceId }) => ({ resourceType, slug, resourceId }));
@@ -64,11 +65,11 @@ describe("同時操作同一篇文章", () => {
 
   it("兩個同時變更分類的更新不發生死結", async () => {
     const categories = await Promise.all(["x", "y"].map((slug) => postsUseCases.createCategory({ slug, name: slug })));
-    const { id } = await createPost("a");
+    const { id } = await createPost("a", { status: "DRAFT" });
     let results: Promise<PromiseSettledResult<unknown>[]> | undefined;
     await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Post" WHERE "id" = ${id} FOR KEY SHARE`;
-      results = Promise.allSettled(categories.map((category) => postsUseCases.updatePostWithVersion(id, body("a", { categoryIds: [category.id] }))));
+      results = Promise.allSettled(categories.map((category) => postsUseCases.updatePostWithVersion(id, body("a", { status: "DRAFT", categoryIds: [category.id] }))));
       await waitUntilBlocked(tx, 2);
     });
     expect((await results!).map((result) => (result.status === "rejected" ? String(result.reason) : "ok"))).toEqual(["ok", "ok"]);
@@ -84,6 +85,21 @@ describe("文章代稱變更", () => {
     expect(await open("甲")).toBe("/blog/丙");
     expect(await open("乙")).toBe("/blog/丙");
     expect(await open("丙")).toBeNull();
+  });
+
+  it("公開文章改成另一篇占用的代稱時整筆不寫入", async () => {
+    const { id } = await createPost("a");
+    await createPost("b", { title: "占用者" });
+    const before = await db.post.findUniqueOrThrow({ where: { id } });
+
+    await expect(renamePost(id, "b", { title: "新標題", content: "<p>新內文</p>" }))
+      .rejects.toMatchObject({ status: 409, message: expect.stringContaining("占用者") });
+
+    expect(await db.post.findUniqueOrThrow({ where: { id } })).toEqual(before);
+    expect(await db.postVersion.count({ where: { postId: id } })).toBe(0);
+    expect(await history()).toEqual([]);
+    expect(await postsUseCases.getReadablePostBySlug({ slug: "a", allowDraft: false }))
+      .toMatchObject({ title: "標題", content: "<p>內文</p>" });
   });
 
   it("改回原代稱後不轉址", async () => {
@@ -113,7 +129,7 @@ describe("文章代稱變更", () => {
 
   it("不帶版本的更新也記錄", async () => {
     const { id } = await createPost("a");
-    await postsUseCases.updatePostWithVersion(id, body("b"));
+    await editPost(id, body("b"));
     expect(await open("a")).toBe("/blog/b");
   });
 
@@ -121,9 +137,10 @@ describe("文章代稱變更", () => {
     ["草稿", { status: "DRAFT" }],
     ["排程中", { status: "SCHEDULED" }],
     ["尚未到發布時間", { publishedAt: new Date(Date.now() + 86_400_000) }],
-  ])("目的文章是%s時不轉址", async (_name, extra) => {
+  ] as const)("目的文章是%s時不轉址", async (_name, extra) => {
     const { id } = await createPost("a");
-    await renamePost(id, "b", extra);
+    await renamePost(id, "b");
+    await db.post.update({ where: { id }, data: extra });
     expect(await open("a")).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { editPost } from "./helpers/edit-post";
 
 const db = createTestPrismaClient();
 afterAll(() => db.$disconnect());
@@ -35,7 +36,7 @@ describe("單篇發布", () => {
 
     const { id } = await postsUseCases.createPost(input({ industryId: null }));
     for (const status of ["PUBLISHED", "SCHEDULED"]) {
-      await expect(postsUseCases.updatePostWithVersion(id, input({ status, industryId: null }))).rejects.toThrow("產業");
+      await expect(editPost(id, input({ status, industryId: null }))).rejects.toThrow("產業");
     }
     expect(await stored("demo")).toMatchObject({ status: "DRAFT" });
   });
@@ -52,14 +53,14 @@ describe("單篇發布", () => {
     await expect(postsUseCases.createPost(input({ slug: "another" }))).rejects.toThrow("產業");
     const published = await postsUseCases.getReadablePostBySlug({ slug: "demo", allowDraft: false });
     expect(published?.caseInfo?.industry?.name).toBe("醫療服務");
-    await expect(postsUseCases.updatePostWithVersion(id, input({ status: "PUBLISHED", title: "改標題" })))
+    await expect(editPost(id, input({ status: "PUBLISHED", title: "改標題" })))
       .resolves.toMatchObject({ ok: true });
   });
 
   it("切換成文章再切回案例，已填資料保留", async () => {
     const { id } = await postsUseCases.createPost(input());
     const { industryId: _industry, metrics: _metrics, brandName: _brand, ...article } = input({ type: "ARTICLE" });
-    await postsUseCases.updatePostWithVersion(id, article);
+    await editPost(id, article);
 
     expect(await stored("demo")).toMatchObject({ type: "ARTICLE", industryId, brandName: SECRET_BRAND });
     expect((await stored("demo")).metrics).toHaveLength(2);
@@ -74,7 +75,7 @@ describe("產業已刪除或未選", () => {
     const { id } = await postsUseCases.createPost(input({ type, status }));
     await db.industry.update({ where: { id: industryId }, data: { deletedAt: new Date() } });
 
-    await expect(postsUseCases.updatePostWithVersion(id, input({ status: "PUBLISHED" })))
+    await expect(editPost(id, input({ status: "PUBLISHED" })))
       .rejects.toMatchObject({ message: expect.stringContaining("改選"), code: "CASE_INDUSTRY_REQUIRED" });
   });
 
@@ -82,15 +83,15 @@ describe("產業已刪除或未選", () => {
     const { id } = await postsUseCases.createPost(input({ status: "PUBLISHED" }));
     await db.industry.update({ where: { id: industryId }, data: { deletedAt: new Date() } });
 
-    await expect(postsUseCases.updatePostWithVersion(id, input({ status: "PUBLISHED" }))).resolves.toMatchObject({ ok: true });
+    await expect(editPost(id, input({ status: "PUBLISHED" }))).resolves.toMatchObject({ ok: true });
   });
 
   it("已發布且沒有產業的既有案例，儲存時須先選產業", async () => {
     const legacy = await draft("legacy", { status: "PUBLISHED" });
 
-    await expect(postsUseCases.updatePostWithVersion(legacy.id, input({ slug: "legacy", status: "PUBLISHED", industryId: null })))
+    await expect(editPost(legacy.id, input({ slug: "legacy", status: "PUBLISHED", industryId: null })))
       .rejects.toMatchObject({ message: "請先選擇產業，才能儲存已發布的案例", code: "CASE_INDUSTRY_REQUIRED" });
-    await expect(postsUseCases.updatePostWithVersion(legacy.id, input({ slug: "legacy", status: "PUBLISHED" })))
+    await expect(editPost(legacy.id, input({ slug: "legacy", status: "PUBLISHED" })))
       .resolves.toMatchObject({ ok: true });
   });
 });
@@ -154,7 +155,7 @@ describe("排程發布", () => {
     await postsUseCases.publishScheduledPosts();
     expect((await stored("blocked")).updatedAt).toEqual(post.updatedAt);
 
-    await postsUseCases.updatePostWithVersion(post.id, input({ slug: "blocked" }));
+    await editPost(post.id, input({ slug: "blocked" }));
     expect((await stored("blocked")).publishBlockedReason).toBeNull();
   });
 });
@@ -219,6 +220,29 @@ describe("匯入", () => {
     expect(await stored("demo")).toMatchObject({ brandName: SECRET_BRAND, brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
   });
 
+  it.each([
+    ["匯入檔為已發布時，公開內容立刻更新", "PUBLISHED" as const],
+    ["匯入檔為草稿時，文章下架", "DRAFT" as const],
+  ])("覆寫公開文章並保存版本：%s", async (_name, status) => {
+    const publishedAt = "2026-01-01T00:00:00.000Z";
+    const article = { slug: "demo", title: "原標題", excerpt: "摘要", content: "<p>原內容</p>" };
+    const { id } = await postsUseCases.createPost({ ...article, status: "PUBLISHED", publishedAt: new Date(publishedAt) });
+    const before = await stored("demo");
+
+    const result = await postsUseCases.importPosts({
+      posts: [{ ...article, title: "匯入標題", content: "<p>匯入內容</p>", status, publishedAt }], mode: "overwrite",
+    });
+
+    expect(result).toMatchObject({ updated: 1, errors: [] });
+    const after = await stored("demo");
+    expect(after).toMatchObject({ title: "匯入標題", content: "<p>匯入內容</p>", status });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    const read = await postsUseCases.getReadablePostBySlug({ slug: "demo", allowDraft: false });
+    if (status === "PUBLISHED") expect(read).toMatchObject({ title: "匯入標題", content: "<p>匯入內容</p>" });
+    else expect(read).toBeNull();
+    expect(await db.postVersion.findMany({ where: { postId: id } })).toMatchObject([{ title: "原標題", content: "<p>原內容</p>" }]);
+  });
+
   it("新建案例照匯出檔保留公開狀態", async () => {
     const result = await postsUseCases.importPosts({ posts: [file({ brandPublic: true, status: "DRAFT" })] });
 
@@ -240,7 +264,7 @@ describe("匯入", () => {
 
   it.each(["skip", "overwrite"] as const)("代稱曾屬於改名過的案例時，新建不公開任何內容（%s）", async (mode) => {
     const { id } = await postsUseCases.createPost(input());
-    await postsUseCases.updatePostWithVersion(id, input({ slug: "renamed" }));
+    await editPost(id, input({ slug: "renamed" }));
     const original = await stored("renamed");
 
     const result = await postsUseCases.importPosts({ posts: [file({ slug: "demo", status: "DRAFT", brandPublic: true })], mode });
@@ -254,7 +278,7 @@ describe("匯入", () => {
   it("代稱曾屬於改名過的文章時，照匯出檔保留", async () => {
     const article = input({ type: "ARTICLE" });
     const { id } = await postsUseCases.createPost(article);
-    await postsUseCases.updatePostWithVersion(id, { ...article, slug: "renamed" });
+    await editPost(id, { ...article, slug: "renamed" });
 
     const result = await postsUseCases.importPosts({ posts: [file({ slug: "demo", status: "DRAFT", brandPublic: true })] });
 
@@ -287,7 +311,7 @@ describe("版本還原", () => {
   it("一併還原產業、指標與品牌名稱；已撤下的指標不重新公開", async () => {
     const other = await db.industry.create({ data: { id: "cindustry0003", slug: "travel", name: "旅遊服務" } });
     const { id } = await postsUseCases.createPost(input());
-    await postsUseCases.updatePostWithVersion(id, input({ industryId: other.id, metrics: [], brandName: null, brandPublic: false }));
+    await editPost(id, input({ industryId: other.id, metrics: [], brandName: null, brandPublic: false }));
     const [version] = await db.postVersion.findMany({ where: { postId: id } });
 
     await postsUseCases.restorePostVersion(id, version.id);
@@ -301,7 +325,7 @@ describe("版本還原", () => {
   async function restoreAfter(change: Record<string, unknown>) {
     const open = { brandPublic: true, metrics: [publicMetric] };
     const { id } = await postsUseCases.createPost(input(open));
-    await postsUseCases.updatePostWithVersion(id, input({ ...open, ...change }));
+    await editPost(id, input({ ...open, ...change }));
     const [version] = await db.postVersion.findMany({ where: { postId: id } });
     await postsUseCases.restorePostVersion(id, version.id);
     return stored("demo");
@@ -329,7 +353,7 @@ describe("版本還原", () => {
 
   it("目前指標有無法讀取的項目時，還原不寫入指標並提醒", async () => {
     const { id } = await postsUseCases.createPost(input());
-    await postsUseCases.updatePostWithVersion(id, input({ metrics: [hiddenMetric] }));
+    await editPost(id, input({ metrics: [hiddenMetric] }));
     const [version] = await db.postVersion.findMany({ where: { postId: id } });
     const raw = [hiddenMetric, { name: 1 }];
     await db.post.update({ where: { id }, data: { metrics: raw } });
@@ -342,7 +366,7 @@ describe("版本還原", () => {
 
   it("還原後內容含未公開的品牌名稱時回傳提醒", async () => {
     const { id } = await postsUseCases.createPost(input({ excerpt: `與${SECRET_BRAND}合作` }));
-    await postsUseCases.updatePostWithVersion(id, input());
+    await editPost(id, input());
     const [version] = await db.postVersion.findMany({ where: { postId: id } });
 
     const result = await postsUseCases.restorePostVersion(id, version.id);
@@ -360,12 +384,29 @@ describe("版本還原", () => {
     expect(await stored("demo")).toMatchObject({ title: "舊版", industryId, brandName: SECRET_BRAND });
   });
 
-  it("已發布的案例不能還原成不符條件的版本", async () => {
+  it("已發布的案例還原成不符條件的版本時先存為變更，發布時才擋下", async () => {
     const { id } = await postsUseCases.createPost(input({ status: "PUBLISHED" }));
     const version = await db.postVersion.create({ data: { postId: id, title: "【範例】舊版", excerpt: "摘要", content: "內文" } });
 
-    await expect(postsUseCases.restorePostVersion(id, version.id)).rejects.toThrow("【範例】");
+    await postDraftUseCases.restoreVersion(id, version.id, { draftRevision: 0 }, null);
+    const { revision } = (await postDraftUseCases.get(id))!;
+    await expect(postDraftUseCases.publish(id, { revision }, null)).rejects.toThrow("【範例】");
     expect((await stored("demo")).title).toBe("正式案例");
+  });
+
+  it("已發布的案例還原時，已撤回公開的品牌與指標維持不公開；已刪除的產業擋下發布", async () => {
+    const open = { brandPublic: true, metrics: [publicMetric], status: "PUBLISHED" };
+    const other = await db.industry.create({ data: { id: "cindustry0003", slug: "travel", name: "旅遊服務" } });
+    const { id } = await postsUseCases.createPost(input(open));
+    await editPost(id, input({ ...open, industryId: other.id, brandPublic: false, metrics: [{ ...publicMetric, public: false }] }));
+    const [version] = await db.postVersion.findMany({ where: { postId: id } });
+    await db.industry.update({ where: { id: industryId }, data: { deletedAt: new Date() } });
+
+    await postDraftUseCases.restoreVersion(id, version.id, { draftRevision: 0 }, null);
+
+    const draft = (await postDraftUseCases.get(id))!;
+    expect(draft.content).toMatchObject({ industryId, brandPublic: false, metrics: [{ ...publicMetric, public: false }] });
+    await expect(postDraftUseCases.publish(id, { revision: draft.revision }, null)).rejects.toThrow("產業");
   });
 });
 

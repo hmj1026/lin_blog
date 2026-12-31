@@ -121,7 +121,7 @@ describe("取消補寄批次的確認區", () => {
 });
 
 it("公開內容已更新的確認視窗取消後，焦點回「發布」", async () => {
-  const draft = { hydrated: true, hasDraft: true, dirty: false, busy: null, conflict: null, overwrite: null, unsaved: { dialog: null },
+  const draft = { hydrated: true, hasDraft: true, dirty: false, busy: null, conflict: null, unavailable: null, overwrite: null, skipped: [], unsaved: { dialog: null },
     publish: vi.fn(), dismissOverwrite: vi.fn() };
   const { rerender } = render(<DraftToolbar draft={draft as never} canPublish />);
   const publish = screen.getByRole("button", { name: "發布" });

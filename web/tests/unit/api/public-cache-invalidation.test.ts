@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, Request } from "./helpers/same-origin-request";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 import { postsQueries } from "@/lib/server-queries";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { maintenanceOrchestrator } from "@/modules/maintenance";
 import { POST as createPost } from "@/app/api/posts/route";
@@ -48,6 +48,7 @@ vi.mock("@/modules/site-settings", () => ({
   },
 }));
 vi.mock("@/modules/posts", () => ({
+  postDraftUseCases: { withdraw: vi.fn(), restoreVersion: vi.fn() },
   postsUseCases: {
     createPost: vi.fn(),
     setPostFeatured: vi.fn(),
@@ -160,6 +161,18 @@ const mutations: Mutation[] = [
     succeed: () => resolves(postsUseCases.batchPostAction, { count: 1, results: [] }),
     fail: () => rejects(postsUseCases.batchPostAction),
     call: () => batchPosts(json({ action: "publish", postIds: ["a"] })),
+  },
+  {
+    name: "POST /api/posts/batch 設為草稿",
+    succeed: () => resolves(postDraftUseCases.withdraw, { count: 2, results: [] }),
+    fail: () => rejects(postDraftUseCases.withdraw),
+    call: () => batchPosts(json({ action: "draft", postIds: ["a", "b"] })),
+  },
+  {
+    name: "POST /api/posts/batch 刪除",
+    succeed: () => resolves(postsUseCases.batchPostAction, { count: 2, results: [] }),
+    fail: () => rejects(postsUseCases.batchPostAction),
+    call: () => batchPosts(json({ action: "delete", postIds: ["a", "b"] })),
   },
   {
     name: "POST /api/posts/import",

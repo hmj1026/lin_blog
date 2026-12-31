@@ -2,7 +2,8 @@ import { guardedRoute } from "@/lib/server/guarded-route";
 import { NextRequest } from "next/server";
 import { jsonError, jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
-import { postsUseCases } from "@/modules/posts";
+import { postDraftUseCases, postsUseCases } from "@/modules/posts";
+import { revisionContext } from "@/lib/server/revision-context";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
 
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
         break;
 
       case "draft":
-        result = await postsUseCases.batchPostAction({ action, postIds });
+        result = await postDraftUseCases.withdraw(postIds, (await revisionContext()).actorId);
         break;
 
       case "delete":

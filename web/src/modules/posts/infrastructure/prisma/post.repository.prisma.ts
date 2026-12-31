@@ -1,10 +1,10 @@
-import { UNCATEGORIZED_CATEGORY, type CategoryPurpose, type PostType } from "../../domain";
+import { UNCATEGORIZED_CATEGORY, isReadablePost, type CategoryPurpose, type PostType } from "../../domain";
 import { PostStatus, Prisma } from "@prisma/client";
-import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository } from "../../application/ports";
+import type { AdminPostListParams, BatchResult, CaseWriteData, PostRepository, VersionedPostUpdate } from "../../application/ports";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
 import { publishProblems as checkPublication } from "../../domain/publish-check";
 import { brandMentionWarning, countUnreadableMetrics, parseStoredMetrics, toPublicCaseInfo } from "../../domain/case-study";
-import { ApiException, CASE_INDUSTRY_CODE, badRequest, conflict } from "@/lib/errors";
+import { ApiException, CASE_INDUSTRY_CODE, badRequest, conflict, notFoundError } from "@/lib/errors";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { publicPostWhere } from "@/lib/prisma/public-post-visibility";
@@ -12,7 +12,7 @@ import { assertReferencedMediaUsable, lockMediaReferencesShared } from "@/lib/me
 import { loadPage } from "@/lib/pagination-utils";
 import { mapPostTypeFromPrisma, mapPostTypeToPrisma, mapPostStatusFromPrisma, mapPostStatusToPrisma } from "./mappers";
 import { changingSlugs, claimSlug, recordSlugChange } from "./slug-history";
-import { lockPosts } from "./taxonomy-merge";
+import { followMerges, lockPosts } from "./taxonomy-merge";
 
 /** 後台的狀態篩選，與 `displayedPostStatus` 相同：已發佈但時間未到算已排程。 */
 function adminStatusWhere(status: NonNullable<AdminPostListParams["status"]>, now: Date) {
@@ -21,23 +21,28 @@ function adminStatusWhere(status: NonNullable<AdminPostListParams["status"]>, no
   return { status };
 }
 
-// updateWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
+// writePostWithVersion 內用來觸發 transaction rollback 並回報結果的哨兵錯誤。
 class VersionConflictError extends Error {}
 class PostNotFoundError extends Error {}
 
-/** 寫入文章；代稱重複時，等交易回滾後查出占用者，告訴編輯者是哪一篇。 */
+/** 代稱重複時查出占用者，回傳告訴編輯者是哪一篇的錯誤；其他錯誤原樣回傳。須在交易回滾後呼叫。 */
+export async function slugConflict(error: unknown, slug: string, id?: string): Promise<unknown> {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") return error;
+  // 含已刪除：垃圾桶中的文章仍占用代稱
+  const occupant = await prisma.post.findUnique({ where: { slug }, select: { id: true, title: true, deletedAt: true } });
+  // 沒有其他文章占用，代表衝突不在代稱
+  if (!occupant || occupant.id === id) return error;
+  return conflict(occupant.deletedAt
+    ? `代稱已被使用：垃圾桶中的文章「${occupant.title}」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱`
+    : `代稱已被使用：文章「${occupant.title}」占用此代稱，請改用其他代稱`);
+}
+
+/** 寫入文章；代稱重複時指出占用的文章。 */
 async function savingPost<T>(slug: string, write: (tx: Prisma.TransactionClient) => Promise<T>, id?: string): Promise<T> {
   try {
     return await changingSlugs(write);
   } catch (error) {
-    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
-    // 含已刪除：垃圾桶中的文章仍占用代稱
-    const occupant = await prisma.post.findUnique({ where: { slug }, select: { id: true, title: true, deletedAt: true } });
-    // 沒有其他文章占用，代表衝突不在代稱
-    if (!occupant || occupant.id === id) throw error;
-    throw conflict(occupant.deletedAt
-      ? `代稱已被使用：垃圾桶中的文章「${occupant.title}」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱`
-      : `代稱已被使用：文章「${occupant.title}」占用此代稱，請改用其他代稱`);
+    throw await slugConflict(error, slug, id);
   }
 }
 
@@ -144,6 +149,7 @@ const activeTaxonomy = {
 /**
  * 覆寫文章的分類與標籤，並保留已刪除的項目。
  * 編輯畫面看不到已刪除的項目；若一併移除，復原分類後就找不回原本的文章。
+ * 合併前開啟的編輯頁仍會送出來源，改寫成目標，文章才不會掛回已合併的項目。
  */
 async function replaceTaxonomy(
   tx: Prisma.TransactionClient,
@@ -154,17 +160,19 @@ async function replaceTaxonomy(
   const deleted = { where: { deletedAt: { not: null } }, select: { id: true } };
   // 含已刪除：讀出文章既有的已刪除分類／標籤，儲存後保留關聯讓復原可接回
   const hidden = await tx.post.findUniqueOrThrow({ where: { id: postId }, select: { categories: deleted, tags: deleted } });
+  const categories = categoryIds && (await followMerges(tx, "category", categoryIds)).targets;
+  const tags = tagIds && (await followMerges(tx, "tag", tagIds)).targets;
   await tx.post.update({
     where: { id: postId },
     data: {
-      categories: categoryIds ? { set: [...categoryIds.map((id) => ({ id })), ...hidden.categories] } : undefined,
-      tags: tagIds ? { set: [...tagIds.map((id) => ({ id })), ...hidden.tags] } : undefined,
+      categories: categories ? { set: [...categories.map((id) => ({ id })), ...hidden.categories] } : undefined,
+      tags: tags ? { set: [...tags.map((id) => ({ id })), ...hidden.tags] } : undefined,
     },
     select: { id: true },
   });
 }
 
-const postListItemSelect = {
+export const postListItemSelect = {
   id: true,
   slug: true,
   title: true,
@@ -202,7 +210,7 @@ const postListItemSelect = {
 } as const;
 
 /** 公開紀錄：原始案例欄位一律移除，只留過濾後的 `caseInfo`。 */
-function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(post: T) {
+export function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postListItemSelect }>>(post: T) {
   const { industry, metrics, brandName, brandPublic, ...rest } = post;
   const type = mapPostTypeFromPrisma(post.type);
   // 只供後台的欄位
@@ -215,6 +223,9 @@ function mapPostRecord<T extends Prisma.PostGetPayload<{ select: typeof postList
     caseInfo: toPublicCaseInfo({ type, industry, metrics, brandName, brandPublic }),
   };
 }
+
+/** 後台列表另取是否有未發布的變更；不可加入與公開查詢共用的 `postListItemSelect`。 */
+const adminListSelect = { ...postListItemSelect, pendingDraft: { select: { postId: true } } } as const;
 
 /** 未分類：沒有任何使用中的分類。首頁提醒的計數與後台列表篩選共用。 */
 const WITHOUT_ACTIVE_CATEGORY = { none: { deletedAt: null } } satisfies Prisma.CategoryListRelationFilter;
@@ -247,6 +258,81 @@ export function purposeWhere(purpose?: CategoryPurpose): Prisma.PostWhereInput {
   if (purpose === "LIFE") return { categories: life };
   if (purpose === "PROFESSIONAL") return { NOT: { categories: life } };
   return {};
+}
+
+/**
+ * 在交易內保存版本並更新文章，回傳新的更新時間。
+ * 取鎖順序固定：媒體引用 → 文章；其他寫入文章的交易須使用相同順序，否則會與刪圖或合併分類互相死結。
+ */
+export async function writePostWithVersion(
+  tx: Prisma.TransactionClient, { id, expectedUpdatedAt, unpublishes, version, update }: VersionedPostUpdate,
+): Promise<Date> {
+  // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
+  await lockMediaReferencesShared(tx);
+  // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
+  await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
+  // 先鎖住文章：避免同時建立版本快照與更新純量／分類時互相死結，也避免漏記同時改名的舊代稱。
+  await lockPosts(tx, [id]);
+  const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true } });
+  if (!existing) throw new PostNotFoundError();
+  if (unpublishes && await tx.postDraft.findUnique({ where: { postId: id }, select: { postId: true } })) {
+    throw conflict("文章有未發布的變更，不能在此時下架，請先發布或捨棄變更");
+  }
+  await assertIndustry(tx, update, existing.industryId ?? null);
+
+  // 1) 先在同一 transaction 內快照當前版本
+  await tx.postVersion.create({
+    data: {
+      postId: id,
+      title: version.title,
+      excerpt: version.excerpt,
+      content: version.content,
+      allowRawHtml: version.allowRawHtml ?? false,
+      showRawHtmlToc: version.showRawHtmlToc ?? false,
+      snapshot: version.snapshot,
+      editorId: version.editorId ?? null,
+    },
+  });
+
+  // 2) 樂觀鎖更新純量欄位：僅當 updatedAt 未變更時才寫入；count === 0 表示他人已更新
+  const result = await tx.post.updateMany({
+    where: { id, updatedAt: expectedUpdatedAt, deletedAt: null },
+    data: toScalarUpdateData(update),
+  });
+  if (result.count === 0) throw new VersionConflictError();
+
+  // 3) 關聯欄位（updateMany 不支援），在樂觀鎖確認後於同一 transaction 內寫入
+  await replaceTaxonomy(tx, id, update);
+  await recordSlugChange(tx, "POST", id, existing.slug, update.slug);
+
+  // 含已刪除：剛完成 deletedAt: null 樂觀鎖更新後回讀新 updatedAt
+  const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
+  return row?.updatedAt ?? new Date();
+}
+
+/** 後台讀取單篇文章的完整內容；不存在或已刪除時為 `null`。 */
+export async function readAdminPost(client: Prisma.TransactionClient, id: string) {
+  const post = await client.post.findUnique({
+    where: { id },
+    include: fullInclude,
+  });
+  if (!post || post.deletedAt) return null;
+  return mapAdminPostRecord(post);
+}
+
+/**
+ * 移入或移出垃圾桶，回傳是否有符合的文章。
+ * 內容沒有改變，維持原更新時間，還原後發布未發布的變更才不會被當成公開內容已更新。
+ */
+async function setDeletedAt(where: { id: string; deletedAt?: null }, deletedAt: Date | null): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    await lockPosts(tx, [where.id]);
+    // 含已刪除：復原的對象就在垃圾桶中
+    const post = await tx.post.findFirst({ where, select: { updatedAt: true } });
+    if (!post) return false;
+    await tx.post.update({ where: { id: where.id }, data: { deletedAt, updatedAt: post.updatedAt }, select: { id: true } });
+    return true;
+  });
 }
 
 export const postRepositoryPrisma: PostRepository = {
@@ -320,6 +406,7 @@ export const postRepositoryPrisma: PostRepository = {
       type: params.type,
       featured: params.featured,
       industryId: params.industryId,
+      pendingDraft: params.pending ? { isNot: null } : undefined,
       categories: params.categoryId === UNCATEGORIZED_CATEGORY ? WITHOUT_ACTIVE_CATEGORY
         : params.categoryId ? { some: { id: params.categoryId } } : undefined,
       tags: params.tagId ? { some: { id: params.tagId } } : undefined,
@@ -334,14 +421,15 @@ export const postRepositoryPrisma: PostRepository = {
         ? { createdAt: "desc" as const }
         : params.sort === "published-desc"
           ? { publishedAt: { sort: "desc" as const, nulls: "last" as const } }
-          : { updatedAt: "desc" as const };
+          // 垃圾桶的「最近更新」是最近刪除；刪除不改變更新時間
+          : params.deleted ? { deletedAt: "desc" as const } : { updatedAt: "desc" as const };
     const orderBy = [primaryOrderBy, { id: "desc" as const }];
     const { posts, ...pagination } = await loadPage({ page: params.page, pageSize }, async (page) => {
       const [posts, total] = await Promise.all([
         prisma.post.findMany({
           where,
           orderBy,
-          select: postListItemSelect,
+          select: adminListSelect,
           skip: (page - 1) * pageSize,
           take: pageSize,
         }),
@@ -349,7 +437,7 @@ export const postRepositoryPrisma: PostRepository = {
       ]);
       return { posts, total };
     });
-    return { data: posts.map(mapAdminPostRecord), pagination };
+    return { data: posts.map(({ pendingDraft, ...post }) => ({ ...mapAdminPostRecord(post), hasPendingChanges: Boolean(pendingDraft) })), pagination };
   },
   async listPublicIndustries() {
     return prisma.industry.findMany({
@@ -417,14 +505,7 @@ export const postRepositoryPrisma: PostRepository = {
       select: { id: true, title: true, type: true, status: true, publishedAt: true, deletedAt: true },
     });
   },
-  async getById(id) {
-    const post = await prisma.post.findUnique({
-      where: { id },
-      include: fullInclude,
-    });
-    if (!post || post.deletedAt) return null;
-    return mapAdminPostRecord(post);
-  },
+  getById: (id) => readAdminPost(prisma, id),
   async listRelated(params) {
     const categoryIds = params.categoryIds.filter(Boolean);
     const tagIds = params.tagIds.filter(Boolean);
@@ -453,6 +534,9 @@ export const postRepositoryPrisma: PostRepository = {
       // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
       await assertReferencedMediaUsable(tx, [data.coverImage, data.ogImage, data.content]);
       await assertIndustry(tx, data, null);
+      // 新增頁可能在合併前開啟，仍送出來源
+      const categories = (await followMerges(tx, "category", data.categoryIds ?? [])).targets;
+      const tags = (await followMerges(tx, "tag", data.tagIds ?? [])).targets;
       const created = await tx.post.create({
         data: {
           ...caseColumns(data),
@@ -473,8 +557,8 @@ export const postRepositoryPrisma: PostRepository = {
           seoDescription: data.seoDescription ?? null,
           ogImage: data.ogImage ?? null,
           authorId: data.authorId ?? undefined,
-          categories: { connect: data.categoryIds?.map((id) => ({ id })) ?? [] },
-          tags: { connect: data.tagIds?.map((id) => ({ id })) ?? [] },
+          categories: { connect: categories.map((id) => ({ id })) },
+          tags: { connect: tags.map((id) => ({ id })) },
         },
         select: { id: true },
       });
@@ -484,57 +568,23 @@ export const postRepositoryPrisma: PostRepository = {
     });
   },
   async setFeatured(id, featured) {
-    const [post] = await prisma.post.updateManyAndReturn({
-      where: { id, deletedAt: null },
-      data: { featured },
-      select: { status: true },
+    return prisma.$transaction(async (tx) => {
+      await lockPosts(tx, [id]);
+      const post = await tx.post.findFirst({
+        where: { id, deletedAt: null }, select: { status: true, publishedAt: true, deletedAt: true, updatedAt: true },
+      });
+      if (!post) return null;
+      // 公開中的內容維持原更新時間，發布未發布的變更時才不會多一次確認。
+      // 未公開文章的編輯頁會一併儲存精選，須改變更新時間，先前開啟的畫面才不會無提示蓋掉
+      const updatedAt = isReadablePost(post, { allowDraft: false }) ? post.updatedAt : undefined;
+      await tx.post.update({ where: { id }, data: { featured, updatedAt }, select: { id: true } });
+      return mapPostStatusFromPrisma(post.status);
     });
-    return post ? mapPostStatusFromPrisma(post.status) : null;
   },
-  async updateWithVersion({ id, expectedUpdatedAt, version, update }) {
+  async updateWithVersion(params) {
     try {
-      let nextUpdatedAt: Date | null = null;
-      await savingPost(update.slug, async (tx) => {
-        // 與媒體刪除方共享 advisory lock 互斥，避免在確認媒體無引用後、刪除前寫入新的引用。
-        await lockMediaReferencesShared(tx);
-        // 取鎖後重驗：引用的媒體若已被（先行提交的）刪除交易軟刪除，須拒絕寫入。
-        await assertReferencedMediaUsable(tx, [update.coverImage, update.ogImage, update.content]);
-        // 先鎖住文章：避免同時建立版本快照與更新純量／分類時互相死結，也避免漏記同時改名的舊代稱。
-        await lockPosts(tx, [id]);
-        const existing = await tx.post.findFirst({ where: { id, deletedAt: null }, select: { id: true, slug: true, industryId: true } });
-        if (!existing) throw new PostNotFoundError();
-        await assertIndustry(tx, update, existing.industryId ?? null);
-
-        // 1) 先在同一 transaction 內快照當前版本
-        await tx.postVersion.create({
-          data: {
-            postId: id,
-            title: version.title,
-            excerpt: version.excerpt,
-            content: version.content,
-            allowRawHtml: version.allowRawHtml ?? false,
-            showRawHtmlToc: version.showRawHtmlToc ?? false,
-            snapshot: version.snapshot,
-            editorId: version.editorId ?? null,
-          },
-        });
-
-        // 2) 樂觀鎖更新純量欄位：僅當 updatedAt 未變更時才寫入；count === 0 表示他人已更新
-        const result = await tx.post.updateMany({
-          where: { id, updatedAt: expectedUpdatedAt, deletedAt: null },
-          data: toScalarUpdateData(update),
-        });
-        if (result.count === 0) throw new VersionConflictError();
-
-        // 3) 關聯欄位（updateMany 不支援），在樂觀鎖確認後於同一 transaction 內寫入
-        await replaceTaxonomy(tx, id, update);
-        await recordSlugChange(tx, "POST", id, existing.slug, update.slug);
-
-        // 含已刪除：剛完成 deletedAt: null 樂觀鎖更新後回讀新 updatedAt
-        const row = await tx.post.findUnique({ where: { id }, select: { updatedAt: true } });
-        nextUpdatedAt = row?.updatedAt ?? null;
-      }, id);
-      return { ok: true as const, id, updatedAt: nextUpdatedAt ?? new Date() };
+      const updatedAt = await savingPost(params.update.slug, (tx) => writePostWithVersion(tx, params), params.id);
+      return { ok: true as const, id: params.id, updatedAt };
     } catch (error) {
       if (error instanceof VersionConflictError) return { ok: false as const, reason: "conflict" as const };
       if (error instanceof PostNotFoundError) return { ok: false as const, reason: "not-found" as const };
@@ -542,16 +592,16 @@ export const postRepositoryPrisma: PostRepository = {
     }
   },
   async softDelete(id) {
-    return prisma.post.update({ where: { id }, data: { deletedAt: new Date() }, select: { id: true } });
+    if (!(await setDeletedAt({ id }, new Date()))) throw notFoundError("文章不存在");
   },
   async restore(id) {
-    return prisma.post.update({ where: { id }, data: { deletedAt: null }, select: { id: true } });
+    if (!(await setDeletedAt({ id }, null))) throw notFoundError("文章不存在");
   },
 
   async batchAction(params) {
     // 逐筆隔離：單筆資料庫更新失敗只讓該筆回報 failed，不使整批 reject，
     // 讓管理員能明確得知哪些成功、哪些失敗，而非整體 500 且已提交部分更新卻無從得知。
-    const results = await Promise.all(params.postIds.map(async (id): Promise<BatchResult> => {
+    const run = async (id: string): Promise<BatchResult> => {
       const notApplicable = { id, ok: false, error: "not-applicable" } as const;
       try {
         if (params.action === "publish") {
@@ -572,10 +622,7 @@ export const postRepositoryPrisma: PostRepository = {
           }) : null;
           return { id, ok: true, ...(warning ? { warning } : {}) };
         }
-        const result = params.action === "draft"
-          ? await prisma.post.updateMany({ where: { id, deletedAt: null, status: PostStatus.PUBLISHED }, data: { status: PostStatus.DRAFT } })
-          : await prisma.post.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: new Date() } });
-        return result.count > 0 ? { id, ok: true } : notApplicable;
+        return await setDeletedAt({ id, deletedAt: null }, new Date()) ? { id, ok: true } : notApplicable;
       } catch (error) {
         logger.error("posts.batch_action_failed", {
           postId: id,
@@ -584,7 +631,10 @@ export const postRepositoryPrisma: PostRepository = {
         });
         return { id, ok: false, error: "failed" };
       }
-    }));
+    };
+    // 依序處理：每篇各用一個交易，同時開啟會耗盡連線
+    const results: BatchResult[] = [];
+    for (const id of params.postIds) results.push(await run(id));
     return { count: results.filter((result) => result.ok).length, results };
   },
 

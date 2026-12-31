@@ -176,6 +176,53 @@ test.describe("實戰案例", () => {
     }
   });
 
+  test("變更中的成果數字與品牌名稱，發布前不公開；發布後只出現選擇公開的項目", async ({ page, browser }) => {
+    test.setTimeout(60_000);
+    await loginAsAdmin(page);
+    const industryId = await ensureIndustry(page, "醫療服務", "medical");
+    const key = Date.now();
+    const slug = `case-pending-${key}`;
+    const [publicValue, privateValue] = [`公開數字${key}`, `不公開數字${key}`];
+    const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+      slug, title: `案例變更 ${key}`, excerpt: "摘要", content: "<p>內容</p>", type: "CASE", status: "PUBLISHED", industryId,
+    } });
+    expect(created.ok()).toBeTruthy();
+    const { id } = (await created.json()).data;
+    const visitor = await browser.newContext({ baseURL: "http://localhost:3000", storageState: { cookies: [], origins: [] } });
+    const paths = ["/cases", `/cases/${slug}`, `/api/posts/${id}`, "/api/posts", "/feed.xml", "/sitemap.xml",
+      `/api/search?q=${key}`, `/api/search?q=${encodeURIComponent(publicValue)}`, `/api/search?q=${encodeURIComponent(BRAND)}`];
+    const expectHidden = async (texts: string[]) => {
+      for (const path of paths) {
+        const response = await visitor.request.get(path);
+        // 回應失敗時內容本來就不含機密，先確認真的取得了頁面
+        expect(response.status(), path).toBe(200);
+        const body = await response.text();
+        for (const text of texts) expect(body, path).not.toContain(text);
+      }
+    };
+    try {
+      const { updatedAt } = (await (await page.request.get(`/api/posts/${id}`)).json()).data;
+      const metric = { name: "詢問數", period: "2026", basis: "表單", sourceNote: SOURCE_NOTE };
+      const saved = await page.request.put(`/api/posts/${id}/draft`, { headers: SAME_ORIGIN, data: {
+        revision: 0, publicRevision: Date.parse(updatedAt),
+        content: {
+          slug, title: `案例變更 ${key}`, excerpt: "摘要", content: "<p>內容</p>", type: "CASE", industryId, brandName: BRAND, brandPublic: false,
+          metrics: [{ ...metric, value: publicValue, public: true }, { ...metric, value: privateValue, public: false }],
+        },
+      } });
+      expect(saved.ok()).toBeTruthy();
+      await expectHidden([publicValue, privateValue, BRAND, SOURCE_NOTE]);
+
+      const { revision } = (await saved.json()).data;
+      expect((await page.request.post(`/api/posts/${id}/draft/publish`, { headers: SAME_ORIGIN, data: { revision } })).ok()).toBeTruthy();
+      expect(await (await visitor.request.get(`/cases/${slug}`)).text()).toContain(publicValue);
+      await expectHidden([privateValue, BRAND, SOURCE_NOTE]);
+    } finally {
+      await visitor.close();
+      await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+    }
+  });
+
   test("範例標記擋下發布，草稿訪客看不到", async ({ page }) => {
     await loginAsAdmin(page);
     const industryId = await ensureIndustry(page, "醫療服務", "medical");

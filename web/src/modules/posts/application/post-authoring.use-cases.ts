@@ -94,7 +94,7 @@ type CaseInput = {
 };
 
 /** 更新既有內容時的檢查：省略的欄位沿用目前值；只有原本就是已發布案例可沿用已刪除的產業。 */
-function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: AdminPostRecord) {
+export function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: AdminPostRecord) {
   const industryId = next.industryId === undefined ? current.caseData?.industryId ?? null : next.industryId;
   const publishedCase = current.status === "PUBLISHED" && current.type === "CASE";
   const deleted = !publishedCase && Boolean(industryId) && industryId === current.caseData?.industryId
@@ -109,6 +109,63 @@ function assertPublishableUpdate(status: PostStatus, next: CaseInput, current: A
   }, current.slug, industryMessage);
 }
 
+type RestorableVersion = NonNullable<Awaited<ReturnType<PostVersionRepository["getById"]>>>;
+type ActiveTaxonomy = Record<"categories" | "tags", Array<{ id: string }>>;
+
+export async function listActiveTaxonomy(deps: { categories: Pick<CategoryRepository, "listActive">; tags: Pick<TagRepository, "listActive"> }): Promise<ActiveTaxonomy> {
+  const [categories, tags] = await Promise.all([deps.categories.listActive(), deps.tags.listActive()]);
+  return { categories, tags };
+}
+
+/**
+ * 還原版本要寫入的內容，以及須告知編輯者的事項；不含網址、狀態、發布時間與精選。
+ * 版本沒有保存的欄位沿用文章目前的值；`undefined` 與 `null` 的分類、標籤代表不變動。
+ */
+export function restoredContent(version: RestorableVersion, post: AdminPostRecord, active: ActiveTaxonomy) {
+  const saved = version.snapshot;
+  // 較早的版本沒有這些欄位，保留文章目前的值
+  const extra = saved ?? post;
+  const categories = saved ? keepActive(saved.categories, active.categories) : null;
+  const tags = saved ? keepActive(saved.tags, active.tags) : null;
+  // 目前指標有讀不出的項目時保留原資料，避免覆寫掉
+  const unreadable = Boolean(post.caseData?.unreadableMetrics);
+  const savedCase = { metrics: unreadable ? undefined : saved?.metrics, brandName: saved?.brandName, brandPublic: saved?.brandPublic };
+  const restoredCase = {
+    industryId: saved?.industry === undefined ? undefined : saved.industry?.id ?? null,
+    ...savedCase,
+    // 已撤回公開的品牌名稱與指標不因還原而重新公開
+    ...keepPrivate(savedCase, disclosureOf(post)).changes,
+  };
+  const content = sanitizeContentByMode(version.content, version.allowRawHtml);
+  const warnings = [
+    unreadable && saved?.metrics ? UNREADABLE_METRICS_NOTICE : null,
+    post.type === "CASE"
+      ? writtenBrandWarning({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content }, restoredCase, post)
+      : null,
+  ].filter((warning): warning is string => Boolean(warning));
+  return {
+    update: {
+      ...restoredCase,
+      title: version.title,
+      excerpt: version.excerpt,
+      content,
+      allowRawHtml: version.allowRawHtml,
+      showRawHtmlToc: normalizeShowRawHtmlToc(version.allowRawHtml, version.showRawHtmlToc),
+      coverImage: extra.coverImage,
+      coverImageAlt: restoredCoverAlt(extra, post),
+      readingTime: extra.readingTime,
+      seoTitle: extra.seoTitle,
+      seoDescription: extra.seoDescription,
+      ogImage: extra.ogImage,
+      categoryIds: categories?.kept ?? null,
+      tagIds: tags?.kept ?? null,
+    },
+    skippedCategories: categories?.skipped ?? [],
+    skippedTags: tags?.skipped ?? [],
+    warnings,
+  };
+}
+
 /** 寫入端需要的案例欄位；省略者維持 undefined。 */
 function caseFields({ industryId, metrics, brandName, brandPublic }: {
   industryId?: string | null; metrics?: CaseMetric[]; brandName?: string | null; brandPublic?: boolean;
@@ -117,7 +174,7 @@ function caseFields({ industryId, metrics, brandName, brandPublic }: {
 }
 
 /** 儲存前後的公開狀態與網址改變；省略類型或發布時間時沿用目前值。 */
-function changesOf(
+export function changesOf(
   current: Pick<AdminPostRecord, "status" | "publishedAt" | "slug" | "type"> | null,
   saved: { status: PostStatus; publishedAt?: Date | null; slug: string; type?: PostType },
 ) {
@@ -130,7 +187,7 @@ function changesOf(
 }
 
 /** 新增與編輯共用的欄位。省略分類與標籤時，新增用空清單，編輯則保留原關聯。 */
-function authoredFields(data: z.infer<typeof postSchema>, status: PostStatus) {
+export function authoredFields(data: z.infer<typeof postSchema>, status: PostStatus) {
   const allowRawHtml = data.allowRawHtml ?? false;
   return {
     ...caseFields(data),
@@ -256,13 +313,15 @@ export function createPostAuthoringUseCases(deps: {
       return { affectsPublic: changeAffectsPublicSite(status, status) };
     },
     /**
-     * 更新文章並建立新版本
+     * 更新文章並建立新版本。只用於尚未公開的文章；公開中的內容須先存成未發布的變更（ADR-0012）
      */
     updatePostWithVersion: async (id: string, payload: z.infer<typeof postSchema>, editorId?: string | null) => {
       const data = postSchema.parse(payload);
 
       const current = await deps.posts.getById(id);
       if (!current) return { ok: false as const, reason: "not-found" as const };
+      // 讀取後才公開的文章，更新時間不同，由下方的樂觀鎖擋下
+      if (isReadablePost(current, { allowDraft: false })) return { ok: false as const, reason: "public" as const };
 
       // 樂觀鎖 token：優先採用前端載入時的 updatedAt（偵測「你看到後他人已改」），
       // 未提供時退回目前資料庫值（僅保證原子性）。
@@ -286,7 +345,16 @@ export function createPostAuthoringUseCases(deps: {
       });
       // 是否影響公開頁由呼叫端決定要不要讓快取失效
       return result.ok
-        ? { ...result, affectsPublic: changeAffectsPublicSite(current.status, nextStatus), changes: changesOf(current, fields) }
+        ? {
+          ...result,
+          /** 儲存後是否公開中；是的話之後的修改須存成未發布的變更。 */
+          isPublic: isReadablePost(
+            { status: nextStatus, deletedAt: null, publishedAt: fields.publishedAt === undefined ? current.publishedAt : fields.publishedAt },
+            { allowDraft: false },
+          ),
+          affectsPublic: changeAffectsPublicSite(current.status, nextStatus),
+          changes: changesOf(current, fields),
+        }
         : result;
     },
     removePost: (id: string) => deps.posts.softDelete(id),
@@ -298,6 +366,7 @@ export function createPostAuthoringUseCases(deps: {
       return { post: { id: post.id, title: post.title }, versions };
     },
     getPostVersion: (postId: string, versionId: string) => deps.versions.getById({ postId, versionId }),
+    /** 只用於尚未公開的文章；公開中的文章還原到未發布的變更，見 `post-draft.use-cases.ts` 的 `restoreVersion`。 */
     restorePostVersion: async (postId: string, versionId: string, editorId?: string | null) => {
       const version = await deps.versions.getById({ postId, versionId });
       if (!version) return { ok: false as const, error: "version-not-found" as const };
@@ -305,27 +374,10 @@ export function createPostAuthoringUseCases(deps: {
       const post = await deps.posts.getById(postId);
       if (!post) return { ok: false as const, error: "post-not-found" as const };
 
-      // 較早的版本沒有這些欄位，保留文章目前的值
-      const extra = version.snapshot ?? post;
-      const [categories, tags] = version.snapshot
-        ? [
-            keepActive(version.snapshot.categories, await deps.categories.listActive()),
-            keepActive(version.snapshot.tags, await deps.tags.listActive()),
-          ]
-        : [];
+      if (isReadablePost(post, { allowDraft: false })) return { ok: false as const, error: "public" as const };
 
-      const saved = version.snapshot;
-      // 目前指標有讀不出的項目時保留原資料，避免覆寫掉
-      const unreadable = Boolean(post.caseData?.unreadableMetrics);
-      const savedCase = { metrics: unreadable ? undefined : saved?.metrics, brandName: saved?.brandName, brandPublic: saved?.brandPublic };
-      const restoredCase = {
-        industryId: saved?.industry === undefined ? undefined : saved.industry?.id ?? null,
-        ...savedCase,
-        // 已撤回公開的品牌名稱與指標不因還原而重新公開
-        ...keepPrivate(savedCase, disclosureOf(post)).changes,
-      };
-      const content = sanitizeContentByMode(version.content, version.allowRawHtml);
-      assertPublishableUpdate(post.status, { ...restoredCase, slug: post.slug, title: version.title, excerpt: version.excerpt, content }, post);
+      const { update, ...report } = restoredContent(version, post, await listActiveTaxonomy(deps));
+      assertPublishableUpdate(post.status, { ...update, slug: post.slug }, post);
 
       // 原子地快照當前文章 + 還原到選定版本；並行更新導致 updatedAt 變動時回 conflict。
       const result = await deps.posts.updateWithVersion({
@@ -336,41 +388,23 @@ export function createPostAuthoringUseCases(deps: {
           editorId,
         },
         update: {
-          ...restoredCase,
+          ...update,
           industryRule: "any",
           slug: post.slug,
-          title: version.title,
-          excerpt: version.excerpt,
-          content,
-          allowRawHtml: version.allowRawHtml,
-          showRawHtmlToc: normalizeShowRawHtmlToc(version.allowRawHtml, version.showRawHtmlToc),
           status: post.status,
           publishedAt: post.publishedAt,
-          coverImage: extra.coverImage,
-          coverImageAlt: restoredCoverAlt(extra, post),
-          readingTime: extra.readingTime,
-          featured: extra.featured,
-          seoTitle: extra.seoTitle,
-          seoDescription: extra.seoDescription,
-          ogImage: extra.ogImage,
-          categoryIds: categories?.kept ?? null,
-          tagIds: tags?.kept ?? null,
+          featured: (version.snapshot ?? post).featured,
         },
       });
 
       if (!result.ok) {
         return { ok: false as const, error: result.reason === "conflict" ? ("conflict" as const) : ("post-not-found" as const) };
       }
-      const warnings = [
-        unreadable && saved?.metrics ? UNREADABLE_METRICS_NOTICE : null,
-        post.type === "CASE"
-          ? writtenBrandWarning({ ...version, ...extra, title: version.title, excerpt: version.excerpt, content }, restoredCase, post)
-          : null,
-      ].filter((warning): warning is string => Boolean(warning));
-      return { ok: true as const, skippedCategories: categories?.skipped ?? [], skippedTags: tags?.skipped ?? [], warnings };
+      return { ok: true as const, ...report };
     },
 
-    batchPostAction: (params: { action: "publish" | "draft" | "delete"; postIds: string[] }) => deps.posts.batchAction(params),
+    /** 改回草稿須併入未發布的變更，見 `post-draft.use-cases.ts` 的 `withdraw`。 */
+    batchPostAction: (params: { action: "publish" | "delete"; postIds: string[] }) => deps.posts.batchAction(params),
 
     publishScheduledPosts: (now = new Date()) => deps.posts.publishDueScheduled(now),
 
@@ -471,6 +505,8 @@ export function createPostAuthoringUseCases(deps: {
             const saved = await deps.posts.updateWithVersion({
               id: existing.id,
               expectedUpdatedAt: existing.updatedAt,
+              unpublishes: isReadablePost(current, { allowDraft: false })
+                && !isReadablePost({ status, publishedAt, deletedAt: null }, { allowDraft: false }),
               version: { ...toPostVersion(current), editorId: params.editorId },
               update: {
                 ...importedCase,
