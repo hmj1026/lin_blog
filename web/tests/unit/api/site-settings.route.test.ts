@@ -56,6 +56,7 @@ describe("API: /api/site-settings", () => {
       vi.mocked(siteSettingsQueries.getOrCreateDefault).mockResolvedValue({
         siteName: "My Blog", showAbout,
         aboutTitle: "標題", aboutContent: "<p>內容</p>", aboutSeoTitle: "搜尋標題", aboutSeoDescription: "搜尋說明",
+        aboutExcerpt: "摘要", aboutPortrait: "/api/files/a", aboutPortraitAlt: "站長",
       } as never);
 
       const { data } = await (await GET()).json();

@@ -1,10 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { pageDraftUseCases } from "@/modules/page-drafts";
 import { postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { REVISION_LIMIT, SINGLETON_ID, revisionsUseCases, type RevisionResource } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
-import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 import { editPost, restoreVersion } from "./helpers/edit-post";
@@ -58,11 +58,12 @@ describe("變更紀錄（資料庫）", () => {
     expect((await snapshots("about"))[0].snapshot).toEqual({
       aboutTitle: null, aboutContent: null, aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
       aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,
+      aboutExcerpt: null, aboutPortrait: null, aboutPortraitAlt: null,
     });
   });
 
   it("合作邀約、分類與標籤的編輯都保留舊內容", async () => {
-    await sitePagesUseCases.updateCollaboration({ title: "提案" }, by);
+    await pageDraftUseCases.publishDirect("collaboration", { title: "提案" }, by.actorId);
     expect((await snapshots("collaboration"))[0].snapshot).toMatchObject({ title: null, published: false });
     const category = await postsUseCases.createCategory({ slug: "a", name: "舊分類" });
     await postsUseCases.updateCategory(category.id, { slug: "a", name: "新分類" }, by);

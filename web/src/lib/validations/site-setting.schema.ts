@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { NEWSLETTER_COPY_LIMITS } from "@/modules/newsletter/application/section-copy";
-import { ABOUT_SEO_LIMITS } from "@/modules/site-settings/domain/constants";
+import { ABOUT_INTRO_LIMITS, ABOUT_SEO_LIMITS } from "@/modules/site-settings/domain/constants";
 
 /** 只驗證這次送出的值，改版前存下的超長文案不影響其他欄位。 */
 const newsletterCopy = (field: keyof typeof NEWSLETTER_COPY_LIMITS) =>
@@ -79,6 +79,11 @@ const aboutSeoText = (label: string, field: keyof typeof ABOUT_SEO_LIMITS) => {
     .nullish();
 };
 
+const aboutIntroText = (label: string, field: keyof typeof ABOUT_INTRO_LIMITS) => {
+  const max = ABOUT_INTRO_LIMITS[field];
+  return text.trim().max(max, `${label}最多 ${max} 字`).transform((value) => value || null).nullish();
+};
+
 export const aboutContentSchema = z.object({
   aboutTitle: text.nullish(),
   aboutContent: text.nullish(),
@@ -87,6 +92,13 @@ export const aboutContentSchema = z.object({
   aboutSeoTitle: aboutSeoText("SEO 標題", "aboutSeoTitle"),
   aboutSeoDescription: aboutSeoText("SEO 說明", "aboutSeoDescription"),
   aboutHideTitle: flag.optional(),
-}, { error });
+  aboutExcerpt: aboutIntroText("摘要", "aboutExcerpt"),
+  aboutPortrait: optionalImage,
+  aboutPortraitAlt: aboutIntroText("人物圖片替代文字", "aboutPortraitAlt"),
+}, { error }).refine(
+  // 只帶一欄時另一欄沿用公開值，可能湊成沒有替代文字的圖片
+  ({ aboutPortrait, aboutPortraitAlt }) => (aboutPortrait === undefined) === (aboutPortraitAlt === undefined),
+  "人物圖片與替代文字須一起提供",
+);
 
 export type AboutContentInput = z.infer<typeof aboutContentSchema>;

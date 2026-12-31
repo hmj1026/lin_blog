@@ -14,7 +14,7 @@ export async function writeAbout(tx: Prisma.TransactionClient, content: AboutDra
     tx.siteSetting.findUnique({ where: { key: KEY } })
   ), async () => {
     await lockMediaReferencesShared(tx);
-    await assertReferencedMediaUsable(tx, [content.aboutContent]);
+    await assertReferencedMediaUsable(tx, [content.aboutContent, content.aboutPortrait]);
     const before = await tx.siteSetting.findUniqueOrThrow({ where: { key: KEY } });
     await tx.siteSetting.update({ where: { key: KEY }, data: content });
     // 以這次寫入的欄位為準比較：舊草稿沒有的欄位不算變化

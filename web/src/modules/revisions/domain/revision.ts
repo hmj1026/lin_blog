@@ -23,7 +23,7 @@ export const REVISION_FIELDS = {
   ],
   about: [
     "aboutTitle", "aboutContent", "aboutAllowRawHtml", "aboutShowRawHtmlToc",
-    "aboutSeoTitle", "aboutSeoDescription", "aboutHideTitle",
+    "aboutSeoTitle", "aboutSeoDescription", "aboutHideTitle", "aboutExcerpt", "aboutPortrait", "aboutPortraitAlt",
   ],
   collaboration: ["title", "content", "allowRawHtml", "showRawHtmlToc", "seoTitle", "seoDescription", "published"],
   category: ["slug", "name", "showInNav", "navOrder", "purpose"],

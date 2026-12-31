@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { ApiException, PublicContentChanged } from "@/lib/errors";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { pageDraftUseCases } from "@/modules/page-drafts";
+import { pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
@@ -28,16 +28,16 @@ const request = (method: string, body?: unknown, source = origin) => new Request
 });
 
 /** 依序呼叫四個操作。 */
-const calls = (source = origin) => [
-  () => GET(request("GET"), params()),
-  () => PUT(request("PUT", { content: DEFAULT_HOMEPAGE, revision: 0 }, source), params()),
-  () => DELETE(request("DELETE", { revision: 1 }, source), params()),
-  () => publish(request("POST", { revision: 1 }, source), params()),
+const calls = (source = origin, page?: DraftPage) => [
+  () => GET(request("GET"), params(page)),
+  () => PUT(request("PUT", { content: DEFAULT_HOMEPAGE, revision: 0 }, source), params(page)),
+  () => DELETE(request("DELETE", { revision: 1 }, source), params(page)),
+  () => publish(request("POST", { revision: 1 }, source), params(page)),
 ];
 
-async function statuses(source?: string) {
+async function statuses(source?: string, page?: DraftPage) {
   const responses = [];
-  for (const call of calls(source)) responses.push(await call());
+  for (const call of calls(source, page)) responses.push(await call());
   return responses;
 }
 
@@ -53,20 +53,20 @@ describe("頁面草稿 API", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it.each([
+  describe.each(["homepage", "about", "collaboration"] as const)("%s 的權限", (page) => it.each([
     ["未登入", [], [401, 401, 401, 401]],
     ["沒有權限", ["posts:write"], [403, 403, 403, 403]],
     ["只有草稿權限", ["pages:draft"], [200, 200, 200, 403]],
     ["管理者", ["settings:manage"], [200, 200, 200, 200]],
   ])("%s", async (_role, permissions, expected) => {
     signIn(...permissions);
-    const responses = await statuses();
+    const responses = await statuses(undefined, page);
     expect(responses.map(({ status }) => status)).toEqual(expected);
     for (const response of responses) {
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       if (response.status !== 200) expect(await response.text()).not.toContain(SECRET);
     }
-  });
+  }));
 
   it("只有草稿權限的人嘗試發布時，不觸發發布與快取清除", async () => {
     signIn("pages:draft");
@@ -83,7 +83,7 @@ describe("頁面草稿 API", () => {
 
   it("不支援的頁面回 404", async () => {
     signIn("settings:manage");
-    expect((await GET(request("GET"), params("collaboration"))).status).toBe(404);
+    expect((await GET(request("GET"), params("contact"))).status).toBe(404);
     expect((await publish(request("POST", { revision: 1 }), params("constructor"))).status).toBe(404);
   });
 
@@ -97,16 +97,17 @@ describe("頁面草稿 API", () => {
   });
 
   it.each([
-    ["homepage", "appearance.homepage_updated", "site-appearance"],
-    ["about", "settings.about_updated", "site-settings"],
-  ])("發布 %s 清除公開快取並留下稽核紀錄", async (page, action, resourceType) => {
+    ["homepage", "appearance.homepage_updated", "site-appearance", "default", "sections"],
+    ["about", "settings.about_updated", "site-settings", "default", "aboutTitle"],
+    ["collaboration", "page.collaboration_updated", "site-page", "collaboration", "published"],
+  ])("發布 %s 清除公開快取並留下稽核紀錄", async (page, action, resourceType, resourceId, field) => {
     signIn("settings:manage");
-    const changedFields = [page === "homepage" ? "sections" : "aboutTitle"];
+    const changedFields = [field];
     vi.mocked(pageDraftUseCases.publish).mockResolvedValue({ changedFields, publicRevision: 2 });
     const response = await publish(request("POST", { revision: 1 }), params(page));
     expect(await response.json()).toEqual({ success: true, data: { publicRevision: 2 } });
     expect(revalidatePublicContent).toHaveBeenCalledWith(action);
-    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action, resourceType, resourceId: "default", summary: { changedFields } });
+    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action, resourceType, resourceId, summary: { changedFields } });
   });
 
   it("需要確認時以標頭回傳目前的公開版本號", async () => {

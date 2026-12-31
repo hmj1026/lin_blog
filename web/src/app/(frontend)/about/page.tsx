@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (!about) return {};
   const { settings } = about;
   const title = settings.aboutSeoTitle || about.title;
-  const description = settings.aboutSeoDescription || settings.siteDescription?.trim();
+  const description = settings.aboutSeoDescription || settings.aboutExcerpt || settings.siteDescription?.trim();
   // 沒有說明時整個省略，沿用網站預設
   const summary = { title, ...(description ? { description } : {}) };
   return { ...summary, openGraph: { ...summary, url: "/about", type: "website" }, alternates: { canonical: "/about" } };
@@ -38,6 +38,9 @@ export default async function AboutPage() {
     <SiteContentPage
       title={title}
       hideTitle={settings.aboutHideTitle}
+      excerpt={settings.aboutExcerpt}
+      portrait={settings.aboutPortrait}
+      portraitAlt={settings.aboutPortraitAlt}
       content={settings.aboutContent}
       allowRawHtml={settings.aboutAllowRawHtml}
       showRawHtmlToc={settings.aboutShowRawHtmlToc}

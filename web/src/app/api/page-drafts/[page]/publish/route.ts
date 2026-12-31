@@ -16,9 +16,10 @@ type Context = { params: Promise<{ page: string }> };
 export const dynamic = "force-dynamic";
 
 /** 稽核沿用各頁直接更新時的名稱。 */
-const PAGES: Record<DraftPage, { action: AuditAction; resourceType: string }> = {
-  homepage: { action: "appearance.homepage_updated", resourceType: "site-appearance" },
-  about: { action: "settings.about_updated", resourceType: "site-settings" },
+const PAGES: Record<DraftPage, { action: AuditAction; resourceType: string; resourceId: string }> = {
+  homepage: { action: "appearance.homepage_updated", resourceType: "site-appearance", resourceId: "default" },
+  about: { action: "settings.about_updated", resourceType: "site-settings", resourceId: "default" },
+  collaboration: { action: "page.collaboration_updated", resourceType: "site-page", resourceId: "collaboration" },
 };
 
 /** 發布草稿；只有管理者可以。 */
@@ -29,9 +30,8 @@ export async function POST(request: Request, context: Context) {
     const payload = await readJsonObject(request);
     const { actorId } = await revisionContext();
     const { changedFields, publicRevision } = await pageDraftUseCases.publish(page, payload, actorId);
-    const { action, resourceType } = PAGES[page];
-    revalidatePublicContent(action);
-    await recordAuditEventSafely({ action, resourceType, resourceId: "default", summary: { changedFields } });
+    revalidatePublicContent(PAGES[page].action);
+    await recordAuditEventSafely({ ...PAGES[page], summary: { changedFields } });
     return jsonOk({ publicRevision });
   }, publicContentChangedErrors);
 }

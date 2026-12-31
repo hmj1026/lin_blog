@@ -12,7 +12,7 @@ const writes = vi.hoisted(() => ({
     createRole: vi.fn(), updateRoleWithAudit: vi.fn(), softDeleteRole: vi.fn(),
     createUser: vi.fn(), updateUserWithAudit: vi.fn(), softDeleteUser: vi.fn(),
   },
-  sitePages: { updateCollaboration: vi.fn() },
+  pageDrafts: { publishDirect: vi.fn() },
   settings: { updateDefault: vi.fn(), updateAboutContent: vi.fn() },
 }));
 const session = vi.hoisted(() => ({ getSession: vi.fn() }));
@@ -21,9 +21,9 @@ vi.mock("@/lib/auth", () => session);
 vi.mock("@/modules/posts", () => ({ postsUseCases: writes.posts, postDraftUseCases: writes.posts, isReadablePost: vi.fn(), isVisibleCategory: vi.fn() }));
 vi.mock("@/modules/security-admin", () => ({ securityAdminUseCases: writes.admin }));
 vi.mock("@/modules/security-admin/presentation/dto", () => ({ toRoleDto: (role: unknown) => role, toPermissionDto: vi.fn(), toUserAdminRowDto: (user: unknown) => user }));
-vi.mock("@/modules/site-pages", () => ({ sitePagesUseCases: writes.sitePages }));
+vi.mock("@/modules/page-drafts", () => ({ pageDraftUseCases: writes.pageDrafts }));
 vi.mock("@/modules/site-settings", () => ({ siteSettingsUseCases: writes.settings }));
-vi.mock("@/lib/server-queries", () => ({ postsQueries: {}, securityAdminQueries: {}, sitePagesQueries: {}, siteSettingsQueries: {} }));
+vi.mock("@/lib/server-queries", () => ({ postsQueries: {}, securityAdminQueries: {}, sitePagesQueries: { getCollaboration: async () => ({}) }, siteSettingsQueries: {} }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn(), changedFieldNames: () => [] }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
 vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
@@ -78,7 +78,7 @@ const endpoints: Endpoint[] = [
   ["users POST", users.POST, "POST", { email: "a@example.test" }, writes.admin.createUser],
   ["users/[id] PUT", user.PUT, "PUT", { name: "名稱" }, writes.admin.updateUserWithAudit],
   ["users/[id] DELETE", user.DELETE, "DELETE", undefined, writes.admin.softDeleteUser],
-  ["site-pages/collaboration PUT", collaboration.PUT, "PUT", { title: "合作" }, writes.sitePages.updateCollaboration],
+  ["site-pages/collaboration PUT", collaboration.PUT, "PUT", { title: "合作" }, writes.pageDrafts.publishDirect],
   ["site-settings/about PUT", about.PUT, "PUT", { aboutTitle: "關於" }, writes.settings.updateAboutContent],
   ["site-settings PUT", siteSettings.PUT, "PUT", { siteName: "站名" }, writes.settings.updateDefault],
   ["content/preview POST", preview.POST, "POST", { html: "<p>預覽</p>" }, null],

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { pageDraftUseCases } from "@/modules/page-drafts";
+import { pageDraftUseCases, type DraftPage } from "@/modules/page-drafts";
 import { postsUseCases } from "@/modules/posts";
 import { SINGLETON_ID, revisionsUseCases, type RestoreOptions, type RevisionResource } from "@/modules/revisions";
 import { securityAdminUseCases } from "@/modules/security-admin";
@@ -22,8 +22,14 @@ describe("還原變更紀錄（資料庫）", () => {
   afterAll(() => prisma.$disconnect());
 
   /** 發布目前的草稿。 */
-  async function publish(page: "homepage" | "about") {
+  async function publish(page: DraftPage) {
     await pageDraftUseCases.publish(page, { revision: (await pageDraftUseCases.get(page))!.revision }, "actor");
+  }
+
+  /** 以草稿發布合作邀約。 */
+  async function publishCollaboration(content: object) {
+    await pageDraftUseCases.save("collaboration", { content, revision: 0 }, "actor");
+    await publish("collaboration");
   }
 
   it("差異不列出兩邊都是空白（null 與空字串）的欄位", async () => {
@@ -106,29 +112,48 @@ describe("還原變更紀錄（資料庫）", () => {
     await siteSettingsUseCases.updateDefault({ siteName: "乙" });
     await siteSettingsUseCases.updateAboutContent({ aboutTitle: "關於", aboutContent: "<p>內容</p>", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false });
     await siteSettingsUseCases.updateNewsletterSettings({ newsletterRetentionDays: 90 });
-    await sitePagesUseCases.updateCollaboration({ title: "提案", published: true });
+    await publishCollaboration({ title: "提案", published: true });
     await restoreNewest("site-settings");
     expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: "甲", aboutTitle: "關於", newsletterRetentionDays: 90 });
     await restoreNewest("about");
     await publish("about");
     expect(await siteSettingsUseCases.getDefault()).toMatchObject({ siteName: "甲", aboutTitle: null, aboutContent: "" });
     await restoreNewest("collaboration");
+    // 還原只放進草稿，發布後公開頁才改變
+    expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: "提案", published: true });
+    await publish("collaboration");
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: null, published: false });
+    expect(await newest("collaboration")).toMatchObject({ kind: "RESTORE" });
+  });
+
+  it("合作邀約已有草稿時，比較以草稿為準，同意取代後才還原", async () => {
+    await publishCollaboration({ title: "公開" });
+    await pageDraftUseCases.save("collaboration", { content: { title: "編輯中" }, revision: 0 }, "actor");
+    const { id } = await newest("collaboration");
+    expect((await describeRevision("collaboration", SINGLETON_ID, id)).changes)
+      .toEqual([{ label: "標題", revision: "（空白）", current: "編輯中" }]);
+    const draftRevision = (await pageDraftUseCases.get("collaboration"))!.revision;
+    await expect(restoreRevision("collaboration", SINGLETON_ID, id, by, { draftRevision })).rejects.toMatchObject({ status: 428 });
+    await restoreRevision("collaboration", SINGLETON_ID, id, by, { draftRevision, replaceDraft: true });
+    expect((await pageDraftUseCases.get("collaboration"))?.content).toMatchObject({ title: null });
+    expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: "公開" });
   });
 
   it("紀錄缺少後來新增的欄位時，保留目前值", async () => {
-    await sitePagesUseCases.updateCollaboration({ title: "目前", seoTitle: "目前 SEO" });
+    await publishCollaboration({ title: "目前", seoTitle: "目前 SEO" });
     const { id } = await prisma.contentRevision.create({ data: { resourceType: "collaboration", resourceId: SINGLETON_ID, kind: "UPDATE", snapshot: { title: "以前", removed: "已移除的欄位" } } });
     await restoreRevision("collaboration", SINGLETON_ID, id, by);
+    await publish("collaboration");
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ title: "以前", seoTitle: "目前 SEO" });
   });
 
-  it("引用已刪除的媒體時拒絕，且不改變目前內容", async () => {
+  it("還原的內容引用已刪除的媒體時拒絕發布，且不改變目前內容", async () => {
     const upload = await prisma.upload.create({ data: { originalName: "a.png", storageKey: "a.png", mimeType: "image/png", size: 1 } });
-    await sitePagesUseCases.updateCollaboration({ content: `<img src="/api/files/${upload.id}">` });
-    await sitePagesUseCases.updateCollaboration({ content: "<p>新內容</p>" });
+    await publishCollaboration({ content: `<img src="/api/files/${upload.id}">` });
+    await publishCollaboration({ content: "<p>新內容</p>" });
     await prisma.upload.update({ where: { id: upload.id }, data: { deletedAt: new Date() } });
-    await expect(restoreNewest("collaboration")).rejects.toThrow("媒體已被刪除");
+    await restoreNewest("collaboration");
+    await expect(publish("collaboration")).rejects.toThrow("媒體已被刪除");
     expect(await sitePagesUseCases.getCollaboration()).toMatchObject({ content: "<p>新內容</p>" });
   });
 
