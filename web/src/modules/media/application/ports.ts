@@ -91,8 +91,8 @@ export type ResizedImage = ImageDimensions & { resized: Buffer | null };
  */
 export interface ImageProcessorPort {
   process(buffer: Buffer, mimeType: string): Promise<ProcessedImage>;
-  /** 縮小為指定寬度的 WebP。整個程序同時只處理一張，輪到時才呼叫 load 讀取原圖。 */
-  resize(load: () => Promise<Buffer>, width: number): Promise<ResizedImage>;
+  /** 縮小為指定寬度的 WebP。整個程序同時只處理一張，輪到時才呼叫 load 讀取原圖，逾時以 signal 中止。 */
+  resize(load: (signal: AbortSignal) => Promise<Buffer>, width: number): Promise<ResizedImage>;
 }
 
 /** 儲存寫入結果：成功，或可判斷是否可重試的失敗 */
@@ -106,12 +106,10 @@ export type StorageStreamResult =
   | { ok: false; reason: "not-found" };
 
 /**
- * 物件儲存 Port（僅暴露 use-case 需要的操作）。
+ * 物件儲存 Port（僅暴露 use-case 需要的兩個操作）。
  * 具體 StorageError 由組合根翻譯為上述離散結果，use-case 不 import 任何 infrastructure。
  */
 export interface StoragePort {
   putObject(params: { key: string; contentType: string; body: Buffer }): Promise<StoragePutResult>;
   getObjectStream(params: { key: string }): Promise<StorageStreamResult>;
-  /** 物件不存在時視為成功。 */
-  deleteObject(params: { key: string }): Promise<void>;
 }

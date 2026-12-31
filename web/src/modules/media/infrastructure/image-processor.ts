@@ -5,6 +5,7 @@
  */
 
 import sharp from "sharp";
+import { canResize } from "@/lib/media/image-widths";
 
 /**
  * 圖片處理選項
@@ -107,20 +108,32 @@ export async function processImage(
   }
 }
 
-/** 縮圖的像素上限：在 1GB 主機上，單張轉檔增加的記憶體控制在約 200MB 內。 */
-const MAX_SOURCE_PIXELS = 40_000_000;
-const MAX_OUTPUT_PIXELS = 8_000_000;
+const LOAD_TIMEOUT_MS = 30_000;
 
-/** 縮小為指定寬度的 WebP；不放大。動畫（會只剩第一格）與像素過多的圖片維持原圖。 */
-export function resizeImage(load: () => Promise<Buffer>, width: number, quality: number) {
+/** 讀取原圖；停住時放棄並中止讀取，否則佇列中其他圖片都無法處理。 */
+async function loadWithTimeout(load: (signal: AbortSignal) => Promise<Buffer>) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("讀取原圖逾時"));
+      controller.abort();
+    }, LOAD_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([load(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 縮小為指定寬度的 WebP。動畫（會只剩第一格）與不適合縮小的圖片維持原圖。 */
+export function resizeImage(load: (signal: AbortSignal) => Promise<Buffer>, width: number, quality: number) {
   return runExclusive(async () => {
-    const source = await load();
+    const source = await loadWithTimeout(load);
     const { autoOrient, pages = 1 } = await sharp(source).metadata();
     const original = { width: autoOrient.width, height: autoOrient.height };
-    const keepOriginal = original.width <= width || pages > 1
-      || original.width * original.height > MAX_SOURCE_PIXELS
-      || (original.height * width ** 2) / original.width > MAX_OUTPUT_PIXELS;
-    if (keepOriginal) return { ...original, resized: null };
+    if (pages > 1 || !canResize(original, width)) return { ...original, resized: null };
     return { ...original, resized: await sharp(source).autoOrient().resize({ width }).webp({ quality }).toBuffer() };
   });
 }

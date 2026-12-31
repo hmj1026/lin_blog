@@ -33,7 +33,6 @@ const storagePort: StoragePort = {
       throw error;
     }
   },
-  deleteObject: (params) => getStorageAdapter().deleteObject(params),
 };
 
 /**

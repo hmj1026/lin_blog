@@ -1,5 +1,5 @@
 import { buffer } from "node:stream/consumers";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMediaUseCases } from "@/modules/media/application/use-cases";
@@ -20,7 +20,6 @@ function setup() {
     putObject: vi.fn(async (params) => { await adapter.putObject(params); return { ok: true as const }; }),
     getObjectStream: vi.fn(async ({ key }) => adapter.has(key)
       ? { ok: true as const, ...await adapter.getObjectStream({ key }) } : { ok: false as const, reason: "not-found" as const }),
-    deleteObject: vi.fn((params) => adapter.deleteObject(params)),
   };
   const resize = vi.fn<ImageProcessorPort["resize"]>((load, width) => resizeImage(load, width, 85));
   const saveDimensions = vi.fn(async () => {});
@@ -69,7 +68,7 @@ describe("圖片的多種尺寸", () => {
     const original = await picture(600, 300);
     await adapter.putObject({ key: KEY, contentType: "image/png", body: original });
 
-    const opened = await useCases.openImage(upload({ width }), 960);
+    const opened = await useCases.openImage(upload({ width, height: width && 300 }), 960);
 
     expect(opened).toMatchObject({ ok: true, contentType: "image/png", degraded: false });
     expect(await read(opened)).toEqual(original);
@@ -85,17 +84,21 @@ describe("圖片的多種尺寸", () => {
     expect(resize).not.toHaveBeenCalled();
   });
 
-  it("轉檔失敗時提供原圖並記錄，下一次請求可重試", async () => {
+  it("轉檔失敗時提供原圖並記錄，5 分鐘內不重試，之後可再試", async () => {
     const { adapter, resize, useCases } = context;
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await adapter.putObject({ key: KEY, contentType: "image/png", body: Buffer.from("不是圖片") });
 
-    for (const times of [1, 2]) {
+    const now = vi.spyOn(Date, "now");
+    const start = Date.now();
+    for (const [elapsed, times] of [[0, 1], [299_000, 1], [301_000, 2]]) {
+      now.mockReturnValue(start + elapsed);
       const opened = await useCases.openImage(upload(), 480);
       expect(opened).toMatchObject({ ok: true, degraded: true });
       expect((await read(opened)).toString()).toBe("不是圖片");
       expect(resize).toHaveBeenCalledTimes(times);
     }
+    now.mockRestore();
     expect(log.mock.calls[0][0]).toContain("media.resize_failed");
     expect(adapter.size).toBe(1);
     log.mockRestore();
@@ -118,22 +121,73 @@ describe("圖片的多種尺寸", () => {
     log.mockRestore();
   });
 
-  it("永久刪除時連同所有尺寸一併刪除，不影響其他圖片", async () => {
-    const { adapter, useCases } = context;
-    const body = await picture(2000, 1000);
-    await adapter.putObject({ key: KEY, contentType: "image/png", body });
-    await adapter.putObject({ key: "uploads/b.png", contentType: "image/png", body });
-    for (const width of [480, 960, 1600] as const) {
-      await read(await useCases.openImage(upload(), width));
-      await read(await useCases.openImage(upload({ id: "b", storageKey: "uploads/b.png" }), width));
+  it("已知尺寸過大時直接提供原圖，不讀檔也不排隊", async () => {
+    const { adapter, resize, useCases } = context;
+    await adapter.putObject({ key: KEY, contentType: "image/png", body: Buffer.from("x") });
+    for (const [size, width] of [[{ width: 1920, height: 12_000 }, 1600], [{ width: 8000, height: 6000 }, 480]] as const) {
+      expect(await useCases.openImage(upload(size), width)).toMatchObject({ ok: true, contentType: "image/png", degraded: false });
     }
-    expect(adapter.size).toBe(8);
+    expect(resize).not.toHaveBeenCalled();
+  });
 
-    await useCases.deleteStoredImage(KEY);
+  it("讀檔後才知道不適合縮小的圖片（例如動畫）會記住，不重複讀取", async () => {
+    const { adapter, resize, useCases } = context;
+    await adapter.putObject({ key: KEY, contentType: "image/webp", body: Buffer.from("x") });
+    resize.mockResolvedValue({ width: 1200, height: 600, resized: null });
+    const animated = upload({ width: 1200, height: 600, mimeType: "image/webp" });
 
-    expect(adapter.size).toBe(4);
-    expect(adapter.has("uploads/b.png")).toBe(true);
-    expect(adapter.has(KEY)).toBe(false);
+    for (let i = 0; i < 3; i++) expect(await useCases.openImage(animated, 480)).toMatchObject({ ok: true, degraded: false });
+    expect(resize).toHaveBeenCalledTimes(1);
+  });
+
+  it("記住的結果有數量上限，最舊的先移除", async () => {
+    const { adapter, resize, useCases } = context;
+    await adapter.putObject({ key: KEY, contentType: "image/png", body: Buffer.from("x") });
+    resize.mockResolvedValue({ width: 1200, height: 600, resized: null });
+    vi.mocked(context.storage.getObjectStream).mockImplementation(async ({ key }) => key.endsWith(".webp")
+      ? { ok: false, reason: "not-found" } : { ok: true, stream: Readable.from(["x"]) });
+    const open = (index: number) => useCases.openImage(upload({ storageKey: `uploads/${index}` }), 480);
+
+    for (let index = 0; index <= 1000; index++) await open(index);
+    await open(1000);
+    expect(resize).toHaveBeenCalledTimes(1001);
+    await open(0);
+    expect(resize).toHaveBeenCalledTimes(1002);
+  });
+
+  it("讀取縮圖時儲存空間出錯，記錄後提供原圖，不重新轉檔", async () => {
+    const { adapter, storage, resize, useCases } = context;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await adapter.putObject({ key: KEY, contentType: "image/png", body: await picture(1200, 600) });
+    const original = vi.mocked(storage.getObjectStream).getMockImplementation()!;
+    vi.mocked(storage.getObjectStream).mockImplementation(async (params) => {
+      if (params.key.endsWith(".webp")) throw new Error("沒有權限");
+      return original(params);
+    });
+
+    expect(await useCases.openImage(upload(), 480)).toMatchObject({ ok: true, contentType: "image/png", degraded: true });
+    expect(log.mock.calls[0][0]).toContain("media.variant_read_failed");
+    expect(resize).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it("讀取原圖停住時會關閉串流並改以原圖回應", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { storage, useCases } = context;
+    const stalled = new Readable({ read() {} });
+    vi.mocked(storage.getObjectStream)
+      .mockResolvedValueOnce({ ok: false, reason: "not-found" })
+      .mockResolvedValueOnce({ ok: true, stream: stalled })
+      .mockResolvedValue({ ok: true, stream: Readable.from(["x"]) });
+
+    const opened = useCases.openImage(upload(), 480);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(await opened).toMatchObject({ ok: true, degraded: true });
+    expect(stalled.destroyed).toBe(true);
+    log.mockRestore();
+    vi.useRealTimers();
   });
 
   it("上傳時記錄壓縮後的寬高", async () => {
@@ -168,6 +222,19 @@ describe("轉檔的並行上限", () => {
     await Promise.all(jobs);
     expect(peak).toBe(1);
     expect((await compressed).mimeType).toBe("image/webp");
+  });
+
+  it("讀取原圖停住時逾時放棄，後面的圖片照常處理", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    const stuck = expect(resizeImage((given) => { signal = given; return new Promise(() => {}); }, 480, 85)).rejects.toThrow("逾時");
+    await vi.advanceTimersByTimeAsync(30_000);
+    await stuck;
+    vi.useRealTimers();
+    expect(signal!.aborted).toBe(true);
+
+    const source = await picture(600, 300);
+    expect((await resizeImage(async () => source, 480, 85)).resized).not.toBeNull();
   });
 
   it("以轉正後的寬高判斷是否需要縮小", async () => {

@@ -30,6 +30,37 @@ describe("前台圖片", () => {
     expect(screen.getByRole("img").getAttribute("srcset")).toContain("/_next/image");
   });
 
+  it.each(["/api/files/a?v=2", "/api/files/a/b"])("以 /api/files/ 開頭但格式不同的網址照常顯示：%s", (src) => {
+    vi.stubEnv("NODE_ENV", "development");
+    render(<ContentImage src={src} alt="封面" sizes="50vw" fill />);
+    expect(screen.getByRole("img")).toHaveAttribute("src", src);
+    vi.unstubAllEnvs();
+  });
+
+  it("接手前就載入失敗的圖片會重新載入一次，讓失敗通知送達", () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+    const reload = vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (this: HTMLImageElement) {
+      this.dispatchEvent(new Event("error"));
+    });
+    /** 接手伺服器輸出的 HTML；圖片在此之前就已載入失敗。 */
+    const hydrate = (onError?: () => void) => {
+      const element = <ContentImage src="/api/files/a" alt="封面" sizes="50vw" fill onError={onError} />;
+      const container = document.body.appendChild(document.createElement("div"));
+      container.innerHTML = renderToString(element);
+      render(element, { container, hydrate: true });
+    };
+    const onError = vi.fn();
+    hydrate(onError);
+    expect(reload).toHaveBeenCalledExactlyOnceWith("/api/files/a");
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    // 沒有人需要失敗通知時不重新載入
+    hydrate();
+    expect(reload).toHaveBeenCalledTimes(1);
+    complete.mockRestore();
+    reload.mockRestore();
+  });
+
   it("接手前就載入完成的圖片仍會通知", () => {
     const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
     const natural = vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(500);

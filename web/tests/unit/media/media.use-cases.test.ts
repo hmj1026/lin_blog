@@ -17,7 +17,6 @@ const createMockRepo = (): UploadRepository => ({
 const createMockStorage = (): StoragePort => ({
   putObject: vi.fn().mockResolvedValue({ ok: true }),
   getObjectStream: vi.fn(),
-  deleteObject: vi.fn(),
 });
 
 const createMockImageProcessor = (): ImageProcessorPort => ({

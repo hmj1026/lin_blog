@@ -150,13 +150,6 @@ describe("API 限流", () => {
 
     it.each([
       ["/api/files", "GET"],
-      ["/api/files/", "GET"],
-      ["/api/files/abc/", "GET"],
-      ["/api/files/abc/extra", "GET"],
-      ["/api/files/abc%2F..%2F..%2Fposts", "GET"],
-      ["/api/files/..%2Fposts", "GET"],
-      ["/api/files/a%20b", "GET"],
-      ["/api/files/a.b", "GET"],
       ["/api/files%2Fabc", "GET"],
       ["/api/Files/abc", "GET"],
       ["/api/filesx/abc", "GET"],
@@ -169,6 +162,15 @@ describe("API 限流", () => {
       await exhaust(() => send(path, headers, method));
 
       expect(await send(path, headers, method)).toBe(429);
+    });
+
+    it("編碼或其他寫法的檔案網址也算在同一個讀檔額度", async () => {
+      const headers = { "x-real-ip": "192.0.2.5" };
+      const paths = ["/api/files/%61bc", "/api/files/a%62c", "/api/files/abc/", "/api/files/abc/extra", "/api/files/a.b", "/api/files/..%2Fposts", "/api/files/abc"];
+      for (let index = 0; index < FILE_LIMIT; index++) expect(await send(paths[index % paths.length], headers)).toBe(200);
+
+      for (const path of [...paths, "/api/files/%61%62c"]) expect(await send(path, headers), path).toBe(429);
+      expect(await send("/api/posts", headers)).toBe(200);
     });
 
     it("以 .. 繞到其他 API 時算在該 API 的額度", async () => {

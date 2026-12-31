@@ -23,6 +23,8 @@ export function ContentImage(props: Props) {
   const size = props.fill ? { fill: true } : { width: props.width, height: props.height };
   return (
     <Image src={src} alt={alt} sizes={sizes} className={className} preload={priority} {...size}
+      // 帶有其他參數的檔案網址直接載入；Next.js 的圖片處理不接受帶查詢字串的站內網址
+      unoptimized={src.startsWith("/api/files/")}
       onLoad={onLoad && ((event) => onLoad(event.currentTarget))} onError={onError} />
   );
 }

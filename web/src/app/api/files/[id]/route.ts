@@ -30,7 +30,7 @@ export async function GET(req: Request, context: Context) {
     return jsonError("找不到檔案", 404);
   }
 
-  const response = fileResponse(result, upload.mimeType);
+  const response = fileResponse(result, upload.mimeType, req.signal);
   // 暫時以原圖代替時不可長期快取，否則之後不會再取得縮小的圖片
   response.headers.set("Cache-Control", result.degraded ? "public, max-age=300" : "public, max-age=31536000, immutable");
   return response;

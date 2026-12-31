@@ -16,6 +16,7 @@ vi.mock("fs/promises", () => ({
   writeFile: vi.fn(),
   rename: vi.fn(),
   unlink: vi.fn(),
+  rm: vi.fn(async () => {}),
   stat: vi.fn(),
 }));
 
@@ -54,11 +55,25 @@ describe("LocalStorageAdapter", () => {
       ).rejects.toThrow(StorageError);
     });
 
-    it("handles write errors", async () => {
-      (fsp.writeFile as any).mockRejectedValue(new Error("Disk full"));
-      await expect(
-        adapter.putObject({ key: "test.txt", body: Buffer.from("test"), contentType: "text/plain" })
-      ).rejects.toThrow("Failed to write object");
+    it.each(["writeFile", "rename"] as const)("%s 失敗時清掉自己的暫存檔，仍拋出原本的錯誤", async (step) => {
+      const cause = new Error("Disk full");
+      vi.mocked(fsp[step]).mockRejectedValueOnce(cause);
+      const error = await adapter.putObject({ key: "test.txt", body: Buffer.from("test"), contentType: "text/plain" }).catch((e) => e);
+      expect(error.message).toContain("Failed to write object");
+      expect(error.cause).toBe(cause);
+      expect(fsp.rm).toHaveBeenCalledExactlyOnceWith(vi.mocked(fsp.writeFile).mock.calls[0][0], { force: true });
+    });
+
+    it("暫存檔也清不掉時記錄，仍拋出原本的錯誤", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const cause = new Error("Disk full");
+      vi.mocked(fsp.writeFile).mockRejectedValueOnce(cause);
+      vi.mocked(fsp.rm).mockRejectedValueOnce(new Error("Read only"));
+      const error = await adapter.putObject({ key: "test.txt", body: Buffer.from("test"), contentType: "text/plain" }).catch((e) => e);
+      expect(error.message).toContain("Failed to write object");
+      expect(error.cause).toBe(cause);
+      expect(log).toHaveBeenCalled();
+      log.mockRestore();
     });
   });
 
