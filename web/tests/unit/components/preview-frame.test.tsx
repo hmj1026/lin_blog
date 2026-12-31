@@ -85,6 +85,96 @@ describe("看位置", () => {
   });
 });
 
+describe("看位置的標示", () => {
+  const scrollTo = vi.fn();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("scrollTo", scrollTo);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    scrollTo.mockReset();
+  });
+
+  const rect = (top: number, height: number) => ({ top, height }) as DOMRect;
+  function open() {
+    const view = render(
+      <PreviewFrame layout="V9">
+        <header className="v9-header">頁首</header>
+        <span data-placement="life">生活</span>
+        <span data-placement="cta">合作</span>
+      </PreviewFrame>,
+    );
+    const at = (selector: string) => view.container.querySelector<HTMLElement>(selector)!;
+    vi.spyOn(at(".v9-header"), "getBoundingClientRect").mockReturnValue(rect(0, 80));
+    vi.spyOn(at("[data-placement='life']"), "getBoundingClientRect").mockReturnValue(rect(500, 200));
+    return { ...view, at };
+  }
+  function request(placement: string) {
+    const event = new MessageEvent("message", { data: { type: "homepage-preview:locate", placement }, origin: window.location.origin });
+    Object.defineProperty(event, "source", { value: outer });
+    window.dispatchEvent(event);
+  }
+
+  it("捲動時避開固定頁首，標示圖片，幾秒後消失", () => {
+    const { at } = open();
+    request("life");
+    expect(scrollTo).toHaveBeenCalledWith(0, 500 - 80 - 16);
+    expect(at("[data-placement='life']")).toHaveAttribute("data-located");
+    vi.advanceTimersByTime(3000);
+    expect(at("[data-placement='life']")).toHaveAttribute("data-located");
+    vi.advanceTimersByTime(2000);
+    expect(at("[data-placement='life']")).not.toHaveAttribute("data-located");
+  });
+
+  it("一次只標示一個位置，改看別處時重新計時", () => {
+    const { at } = open();
+    request("life");
+    vi.advanceTimersByTime(3000);
+    request("cta");
+    expect(at("[data-placement='life']")).not.toHaveAttribute("data-located");
+    vi.advanceTimersByTime(3000);
+    expect(at("[data-placement='cta']")).toHaveAttribute("data-located");
+  });
+
+  it("改看找不到的位置時立刻清掉舊標示", () => {
+    const { at } = open();
+    request("life");
+    request("blog-header");
+    expect(at("[data-placement='life']")).not.toHaveAttribute("data-located");
+  });
+
+  it("無關的訊息不清掉標示", () => {
+    const { at } = open();
+    request("life");
+    request('"],body');
+    window.dispatchEvent(new MessageEvent("message", { data: "其他訊息", origin: window.location.origin }));
+    expect(at("[data-placement='life']")).toHaveAttribute("data-located");
+  });
+
+  it("卸載時清掉標示與計時器", () => {
+    const { at, unmount } = open();
+    request("life");
+    const image = at("[data-placement='life']");
+    unmount();
+    expect(image).not.toHaveAttribute("data-located");
+    // 計時器若還在，到時會把這裡補上的屬性移掉
+    image.setAttribute("data-located", "");
+    vi.advanceTimersByTime(5000);
+    expect(image).toHaveAttribute("data-located");
+  });
+
+  it("標示樣式隨草稿預覽載入，不改變版面", () => {
+    const { container } = open();
+    const css = container.querySelector("style")!.textContent!;
+    expect(css).toContain("[data-located]::after");
+    expect(css).toContain("position:absolute");
+    expect(css).not.toContain("animation");
+  });
+});
+
 describe("編輯畫面接收點選", () => {
   const preview = {} as Window;
   const event = (patch: object = {}) =>

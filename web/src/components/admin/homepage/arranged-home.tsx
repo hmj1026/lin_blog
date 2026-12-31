@@ -84,9 +84,17 @@ export function ArrangedHome({
   const [linksShown, setLinksShown] = useState(false);
   if (!linksShown && featured && hasInvalidLinks(featured)) setLinksShown(true);
 
-  /** 未開放的區塊不顯示，寫入時一律排在最後並關閉。 */
+  /** 未開放的區塊不顯示，寫入時留在原位並關閉，移動後移回去能還原順序；編排裡沒有的排在最後。 */
   function write(blocks: LayoutArrangement["blocks"]) {
-    onArrangement({ ...arrangement, blocks: [...blocks, ...closedBlocks.map((key) => ({ key, enabled: false }))] });
+    const rest = [...blocks];
+    const absent = closedBlocks.filter((key) => !arrangement.blocks.some((block) => block.key === key));
+    onArrangement({
+      ...arrangement,
+      blocks: [
+        ...arrangement.blocks.map(({ key }) => (closedBlocks.includes(key) ? { key, enabled: false } : rest.shift()!)),
+        ...absent.map((key) => ({ key, enabled: false })),
+      ],
+    });
   }
 
   function fields(key: LayoutBlockKey): ReactNode {

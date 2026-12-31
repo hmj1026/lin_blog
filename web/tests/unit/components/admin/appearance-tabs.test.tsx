@@ -146,10 +146,18 @@ describe("有自己編排的版型的首頁頁籤", () => {
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     const content = lastContent(send);
     expect(content.arrangements.V9.blocks.map(({ key }: { key: string }) => key))
-      .toEqual(["content", "hero", "services", "cases", "about", "life", "tools"]);
+      .toEqual(["content", "hero", "services", "cases", "tools", "about", "life"]);
     expect(content.arrangements.V9.blocks.find(({ key }: { key: string }) => key === "services").enabled).toBe(false);
-    expect(content.arrangements.V9.blocks.at(-1).enabled).toBe(false);
+    expect(content.arrangements.V9.blocks.find(({ key }: { key: string }) => key === "tools").enabled).toBe(false);
     expect(content.sections).toEqual(DEFAULT_HOMEPAGE.sections);
+  });
+
+  it("區塊上移再下移回原位後，沒有未發布的變更", () => {
+    server();
+    setup({ publicLayout: { layout: "V9" } });
+    for (const name of ["上移實戰案例", "上移實戰案例", "下移實戰案例", "下移實戰案例"]) fireEvent.click(within(screen.getByRole("region", { name: "實戰案例" })).getByRole("button", { name }));
+    expect(screen.queryByText("有未發布的變更")).toBeNull();
+    expect(screen.queryByText("尚未儲存")).toBeNull();
   });
 
   it("文章內容：三個位置、下架提示與顯示最新文章", async () => {
@@ -348,6 +356,23 @@ describe("版面圖片頁籤", () => {
       }));
     });
     expect(screen.getByText("預覽中找不到這個位置", { exact: false })).toBeVisible();
+  });
+
+  it("看位置找到圖片時，告知螢幕閱讀器已在預覽中標示", async () => {
+    const user = setup(images);
+    const frame = screen.getByTitle<HTMLIFrameElement>("草稿預覽");
+    Object.defineProperty(frame, "src", { configurable: true, value: frame.contentWindow!.location.href });
+    await user.click(screen.getByRole("button", { name: "看位置：生活靈感區塊" }));
+    fireEvent.load(frame);
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", {
+        data: { type: "homepage-preview:located", placement: "life", found: true },
+        origin: window.location.origin, source: frame.contentWindow,
+      }));
+    });
+    expect(screen.getByText("已在預覽中標示這張圖片。")).toHaveClass("sr-only");
+    await user.click(screen.getByRole("button", { name: "看位置：生活靈感區塊" }));
+    expect(screen.queryByText("已在預覽中標示這張圖片。")).toBeNull();
   });
 
   it("草稿還沒存完時按看位置，等儲存且預覽重新載入後才送出", async () => {
