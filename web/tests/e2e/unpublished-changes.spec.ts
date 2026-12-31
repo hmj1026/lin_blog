@@ -106,7 +106,7 @@ test("還原版本只放進變更，列表與儀表板筆數一致，批次改�
     await expect(page.getByText("變更已儲存")).toBeVisible();
     await publish(page);
 
-    await page.getByRole("button", { name: "版本歷史" }).click();
+    await page.getByRole("button", { name: "變更紀錄" }).click();
     await page.getByRole("listitem").filter({ hasText: first }).getByRole("button", { name: "還原", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "確認還原版本" });
     await expect(dialog).toContainText("公開內容不變");
@@ -130,8 +130,8 @@ test("還原版本只放進變更，列表與儀表板筆數一致，批次改�
     await openEditor(page, id);
     await expect(page.locator("#post-title")).toHaveValue(first);
     await expect(page.getByRole("radio", { name: "草稿" })).toBeChecked();
-    // 下架前公開的內容可由版本歷史找回
-    await page.getByRole("button", { name: "版本歷史" }).click();
+    // 下架前公開的內容可由變更紀錄找回
+    await page.getByRole("button", { name: "變更紀錄" }).click();
     await expect(page.getByRole("listitem").filter({ hasText: second })).toHaveCount(1);
   } finally {
     await visitor.close();

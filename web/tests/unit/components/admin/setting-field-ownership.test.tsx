@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Prisma } from "@prisma/client";
-import { AboutEditorForm } from "@/components/admin/about-editor-form";
 import { ClassicCopyForm } from "@/components/admin/classic-copy-form";
+import { AboutEditor } from "@/components/admin/content-editor/fixed-page-editor";
 import { InquiryNotifyEmailForm } from "@/components/admin/inquiry-notify-email-form";
 import { InquirySettingsClient } from "@/components/admin/inquiry-settings-client";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
@@ -90,7 +90,7 @@ const forms: Array<[string, () => Promise<string[]>]> = [
     return sentKeys("儲存訂閱設定");
   }],
   ["關於我", async () => {
-    render(<AboutEditorForm publicRevision={0} draft={null} canPublish
+    render(<AboutEditor publicRevision={0} draft={null} canPublish
       initial={{
         aboutTitle: null, aboutContent: "", aboutAllowRawHtml: false, aboutShowRawHtmlToc: false,
         aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: false,

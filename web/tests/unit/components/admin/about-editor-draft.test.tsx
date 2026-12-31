@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AboutEditorForm } from "@/components/admin/about-editor-form";
+import { AboutEditor } from "@/components/admin/content-editor/fixed-page-editor";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/components/admin/post-form/content-editor-field", () => ({
@@ -25,7 +25,7 @@ const noSeo = { aboutSeoTitle: null, aboutSeoDescription: null, aboutHideTitle: 
 function setup({ initial = { ...published, ...noSeo } as object, draft = null as null | typeof published, canPublish = true } = {}) {
   const send = vi.fn().mockImplementation(async () => saved());
   vi.stubGlobal("fetch", send);
-  render(<AboutEditorForm initial={initial as never} canPublish={canPublish} publicRevision={2}
+  render(<AboutEditor initial={initial as never} canPublish={canPublish} publicRevision={2}
     draft={draft && { content: draft as never, revision: 4, editorName: "阿明", updatedAt: new Date() }} />);
   return { send, user: userEvent.setup() };
 }
@@ -72,10 +72,43 @@ describe("關於我草稿編輯", () => {
     expect(screen.getByText("發布需由管理者執行。")).toBeVisible();
   });
 
-  it("顯示預覽與變更紀錄", () => {
-    setup();
-    expect(screen.getByTitle("草稿預覽")).toHaveAttribute("src", "/admin/preview/about");
-    expect(screen.getByRole("button", { name: "關於我 變更紀錄" })).toBeVisible();
+  it("按「儲存」立即送出；沒有修改時不建立草稿", async () => {
+    const { send, user } = setup();
+    await user.click(screen.getByRole("button", { name: "儲存" }));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("標題"), { target: { value: "新標題" } });
+    fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+    // 不等自動儲存的延遲
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("草稿已儲存")).toBeVisible();
+  });
+
+  it("按「預覽」先送出未儲存的修改再開啟，可切換桌機與手機，關閉後焦點回到按鈕", async () => {
+    const { send, user } = setup();
+    expect(screen.queryByTitle("草稿預覽")).toBeNull();
+    fireEvent.change(screen.getByLabelText("標題"), { target: { value: "新標題" } });
+    const open = screen.getByRole("button", { name: "預覽" });
+    await user.click(open);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    const dialog = within(screen.getByRole("dialog", { name: "預覽：關於我" }));
+    expect(dialog.getByTitle("草稿預覽")).toHaveAttribute("src", "/admin/preview/about");
+    await user.click(dialog.getByRole("button", { name: "手機" }));
+    expect(dialog.getByTitle("草稿預覽")).toHaveStyle({ width: "390px" });
+
+    await user.click(dialog.getByRole("button", { name: "關閉" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(open).toHaveFocus();
+    expect(screen.getByLabelText("標題")).toHaveValue("新標題");
+  });
+
+  it("儲存失敗時，預覽說明顯示的是上次儲存的內容", async () => {
+    const { send, user } = setup();
+    send.mockImplementation(async () => Response.json({ success: false, message: "儲存失敗了" }, { status: 500 }));
+    fireEvent.change(screen.getByLabelText("標題"), { target: { value: "新標題" } });
+    await user.click(screen.getByRole("button", { name: "預覽" }));
+
+    expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("預覽顯示上次儲存的內容");
   });
 });
 

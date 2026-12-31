@@ -93,8 +93,11 @@ test.describe("關於我頁面（about page）", () => {
 
     // 草稿儲存後預覽顯示新內容，發布後才公開
     await expect(page.getByText("草稿已儲存")).toBeVisible({ timeout: 15_000 });
+    // 原始 HTML 欄位另有自己的「預覽」
+    await page.getByTestId("post-form-action-bar").getByRole("button", { name: "預覽" }).click();
     await expect(page.frameLocator("iframe[title='草稿預覽']").getByRole("heading", { name: title, level: 1 }))
       .toBeVisible({ timeout: 15_000 });
+    await page.getByRole("dialog", { name: "預覽：關於我" }).getByRole("button", { name: "關閉" }).click();
     await page.getByRole("button", { name: "發布", exact: true }).click();
     await expect(page.getByText("已發布", { exact: true })).toBeVisible({ timeout: 15_000 });
 

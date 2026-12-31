@@ -11,7 +11,8 @@ import { DraftToolbar } from "@/components/admin/draft-toolbar";
 import { LeftoverDraftNotice } from "@/components/admin/post-form/leftover-draft-notice";
 import type { DraftMeta } from "@/components/admin/use-draft";
 import { SlugChangeNotice } from "@/components/admin/taxonomy-change";
-import { ActionBar } from "./post-form/action-bar";
+import { ContentEditorFrame } from "./content-editor/content-editor-frame";
+import { CONTENT_FIELDS } from "./content-editor/fields";
 import { AuthoringPanel } from "./post-form/authoring-panel";
 import { CaseFields, type IndustryOption } from "./post-form/case-fields";
 import { fieldElementId } from "./post-form/field-error";
@@ -104,20 +105,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
     return Math.max(1, Math.ceil(plainText.length / 400));
   }, [content]);
 
-  return (
-    <div className="space-y-4">
-      <ActionBar
-        title={`${mode === "create" ? "新增" : "編輯"}${noun}`}
-        listPath={listPath}
-        showPreviewButton={mode === "edit" && Boolean(slug.trim())}
-        onPreviewClick={handlePreviewClick}
-        message={session.message}
-        error={session.errorMessage}
-        saving={saving}
-        onSubmit={submit}
-        onBackClick={dirty ? () => unsaved.requestLeave(listPath) : undefined}
-      />
-
+  const notices = (
+    <>
       {session.draftToolbar && (
         <>
           <p className="text-sm text-base-300">這篇{noun}目前公開中。編輯會自動存成未發布的變更，按「發布」後訪客才看得到。</p>
@@ -138,12 +127,10 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
           <Button type="button" size="sm" className="mt-2" onClick={unsaved.requestReload}>重新載入最新版本</Button>
         </div>
       ) : null}
-      {mode === "edit" ? (
-        <div className="rounded-lg border border-line bg-surface p-3">
-          <Button type="button" size="sm" variant="secondary" onClick={toggleVersions} disabled={versionsLoading}>{versionsLoading ? "載入版本中..." : "版本歷史"}</Button>
-          {versions?.length === 0 ? <p className="mt-3 text-sm text-base-300">目前沒有版本紀錄</p> : null}
-          {versions ? (
-            <ul className="mt-3 space-y-2 text-sm">
+      {versions ? (
+        <section aria-label="變更紀錄" className="rounded-lg border border-line bg-surface p-3">
+          {versions.length === 0 ? <p className="text-sm text-base-300">目前沒有版本紀錄</p> : (
+            <ul className="space-y-2 text-sm">
               {versions.map((version) => (
                 <li key={version.id} className="rounded-lg border border-line p-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -179,8 +166,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
                 </li>
               ))}
             </ul>
-          ) : null}
-        </div>
+          )}
+        </section>
       ) : null}
 
       {/* 未儲存變更時點擊預覽的提示 */}
@@ -205,11 +192,30 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
           </div>
         </div>
       )}
+    </>
+  );
 
-      {/* 表單 */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* 外層固定存在：切換類型時編輯器不重新掛載 */}
-        <div className="min-w-0 space-y-6">
+  return (
+    <ContentEditorFrame
+      bar={{
+        title: `${mode === "create" ? "新增" : "編輯"}${noun}`,
+        listPath,
+        showPreviewButton: mode === "edit" && Boolean(slug.trim()),
+        onPreviewClick: handlePreviewClick,
+        extra: mode === "edit" ? (
+          <Button type="button" size="sm" variant="ghost" aria-expanded={versions !== null} onClick={toggleVersions} disabled={versionsLoading}>
+            {versionsLoading ? "載入中..." : "變更紀錄"}
+          </Button>
+        ) : null,
+        message: session.message,
+        error: session.errorMessage,
+        saving,
+        onSubmit: submit,
+        onBackClick: dirty ? () => unsaved.requestLeave(listPath) : undefined,
+      }}
+      status={notices}
+      main={
+        <>
           <AuthoringPanel
             {...authoring}
             slugNotice={publicUrl && status === "PUBLISHED" && slug.trim() && slug.trim() !== publicUrl.slug ? (
@@ -218,8 +224,10 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
               </p>
             ) : null}
           />
-          {type === "CASE" ? <CaseFields industries={industries} {...session.caseFields} /> : null}
-        </div>
+          {CONTENT_FIELDS[type].caseDetails ? <CaseFields industries={industries} {...session.caseFields} /> : null}
+        </>
+      }
+      settings={
         <SettingsPanel
           {...settings}
           onWithdraw={live ? () => setWithdrawing(true) : undefined}
@@ -240,8 +248,8 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
           excerpt={excerpt}
           estimatedReadingMinutes={estimatedReadingMinutes}
         />
-      </div>
-
+      }
+    >
       {/* 預覽 Modal */}
       {previewOpen && <PreviewModal slug={live && publicUrl ? publicUrl.slug : slug} onClose={() => setPreviewOpen(false)} />}
       {session.stripDialog}
@@ -253,7 +261,7 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
         onConfirm={typeChange.confirm}
         onCancel={typeChange.cancel} />
       <ConfirmationDialog open={withdrawing} title="改回草稿" confirmLabel="確認改回草稿"
-        description={`改回草稿後，訪客看不到這篇${noun}。未發布的變更會成為草稿內容，原本公開的內容可由版本歷史找回。`}
+        description={`改回草稿後，訪客看不到這篇${noun}。未發布的變更會成為草稿內容，原本公開的內容可由變更紀錄找回。`}
         onConfirm={() => {
           setWithdrawing(false);
           void session.withdraw();
@@ -271,6 +279,6 @@ export function AdminPostForm({ mode, postId, initial, categories, tags, industr
       <ConfirmationDialog open={Boolean(pendingRestoreVersion)} title="確認還原版本" description={pendingRestoreVersion ? `${live
           ? `將版本「${pendingRestoreVersion.title}」還原成未發布的變更？公開內容不變，按「發布」後訪客才看得到。${session.draftToolbar?.draft.hasDraft || dirty ? "還原會取代目前未發布的變更，無法復原。" : ""}網址不變`
           : `將文章還原為版本「${pendingRestoreVersion.title}」？目前未儲存的變更將會遺失；還原前已儲存的內容會另存一個版本。網址與發布狀態不變`}，已刪除的分類與標籤會略過。${type === "CASE" ? restoreDisclosureNotice(pendingRestoreVersion.hidden) : ""}` : ""} confirmLabel="確認還原" pending={restoring} onConfirm={restoreVersion} onCancel={cancelRestore} />
-    </div>
+    </ContentEditorFrame>
   );
 }

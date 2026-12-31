@@ -212,7 +212,7 @@ describe("公開中文章的編輯頁", () => {
     fetchMock.mockImplementation(async (_url, options) => (options?.method === "POST"
       ? reply({ skippedCategories: ["舊分類"], skippedTags: [], warnings: [] })
       : reply([{ id: "v1", title: "舊標題", editorName: "阿明", createdAt: meta.updatedAt }])));
-    await user.click(screen.getByRole("button", { name: "版本歷史" }));
+    await user.click(screen.getByRole("button", { name: "變更紀錄" }));
     await user.click(await screen.findByRole("button", { name: "還原" }));
     expect(screen.getByRole("dialog", { name: "確認還原版本" })).toHaveTextContent(/公開內容不變.*取代目前未發布的變更/);
     await user.click(screen.getByRole("button", { name: "確認還原" }));
@@ -228,7 +228,7 @@ describe("公開中文章的編輯頁", () => {
       ? reply({ count: 0, results: [{ id: "p1", ok: false, error: "blocked", reason: "代稱已被使用" }] }) : reply()));
     edit("標題", "最後的修改");
     await user.click(screen.getByRole("button", { name: "改回草稿" }));
-    expect(screen.getByRole("dialog", { name: "改回草稿" })).toHaveTextContent(/訪客.*看不到.*變更.*草稿內容.*版本/);
+    expect(screen.getByRole("dialog", { name: "改回草稿" })).toHaveTextContent(/訪客.*看不到.*變更.*草稿內容.*變更紀錄/);
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/posts/batch")).toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "確認改回草稿" }));
 

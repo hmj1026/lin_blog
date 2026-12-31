@@ -175,6 +175,28 @@ test("375px 以鍵盤開啟抽屜選單、換頁並切換頁籤", async ({ page 
   await expect(nav.getByRole("link", { name: "文章" })).toBeInViewport({ ratio: 0.99 });
 });
 
+test("375px 捲動後選單按鈕隨頁面捲走，不蓋住編輯頁頂列；回到頂端可開啟，關閉後焦點回到按鈕", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await gotoSettled(page, "/admin/posts/new");
+  const trigger = page.getByRole("button", { name: "開啟導覽選單" });
+  const bar = page.getByTestId("post-form-action-bar");
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  await expect(trigger).not.toBeInViewport();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await trigger.click();
+  const drawer = page.getByRole("dialog", { name: "後台導覽選單" });
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+});
+
 async function createUnread() {
   const { id: typeId } = await prisma.inquiryType.findFirstOrThrow({ where: { deletedAt: null }, select: { id: true } });
   const { id } = await prisma.contactInquiry.create({

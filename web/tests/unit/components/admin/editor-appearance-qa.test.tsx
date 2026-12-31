@@ -51,7 +51,7 @@ describe("D1 失敗訊息以紅色 alert 呈現", () => {
     fetchMock.mockResolvedValue(Response.json({ success: false, message: "版本壞了" }, { status: 500 }));
     form({ mode: "edit", postId: "p1" });
 
-    await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+    await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
 
     expect(await screen.findByText("版本壞了")).toHaveAttribute("role", "alert");
   });

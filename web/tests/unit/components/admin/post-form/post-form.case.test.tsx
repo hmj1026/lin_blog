@@ -73,6 +73,16 @@ describe("案例編輯欄位", () => {
     expect(screen.queryByRole("group", { name: "成果指標" })).toBeNull();
   });
 
+  it("文章轉為案例時編輯器不重新掛載", async () => {
+    show({ type: "ARTICLE" });
+    const editor = screen.getByTestId("tiptap-editor");
+    await userEvent.selectOptions(screen.getByLabelText("類型"), "CASE");
+    await confirm("確認轉換");
+
+    expect(screen.getByLabelText("產業")).toBeVisible();
+    expect(screen.getByTestId("tiptap-editor")).toBe(editor);
+  });
+
   it("卡片預覽隨摘要、產業與指標更新，並標示不公開的內容", async () => {
     show();
     expect(preview()).toHaveTextContent("醫療服務");
@@ -228,7 +238,7 @@ describe("案例編輯欄位", () => {
       } } }) }));
     show();
 
-    await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+    await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
     await userEvent.click(await screen.findByRole("button", { name: "還原" }));
 
     const dialog = await screen.findByRole("dialog");
@@ -243,7 +253,7 @@ describe("案例編輯欄位", () => {
       : { id: "v1", title: "舊版", excerpt: "", content: "", snapshot: {} } }) }));
     show();
 
-    await userEvent.click(screen.getByRole("button", { name: "版本歷史" }));
+    await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
     await userEvent.click(await screen.findByRole("button", { name: "還原" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("舊版標題、摘要與內文若含客戶名稱，仍會公開");
     await confirm("確認還原");

@@ -85,8 +85,11 @@ test("SEO 與隱藏標題區：草稿、預覽、發布，三種版型呈現", a
   await page.getByLabel("SEO 說明").fill(SEO_DESCRIPTION);
   await page.getByRole("checkbox", { name: "隱藏頁面標題區" }).check();
   await expect(page.getByText("草稿已儲存")).toBeVisible(AUTOSAVE);
+  // 原始 HTML 欄位另有自己的「預覽」
+  await page.getByTestId("post-form-action-bar").getByRole("button", { name: "預覽" }).click();
   const preview = page.frameLocator("iframe[title='草稿預覽']");
   await expect(preview.getByRole("heading", { level: 1, name: PAGE_TITLE })).toHaveClass("sr-only", AUTOSAVE);
+  await page.getByRole("dialog", { name: "預覽：關於我" }).getByRole("button", { name: "關閉" }).click();
   await page.getByRole("button", { name: "發布", exact: true }).click();
   await expect(page.getByText("已發布", { exact: true })).toBeVisible(AUTOSAVE);
 
