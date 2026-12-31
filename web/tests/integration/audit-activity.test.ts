@@ -67,27 +67,32 @@ describe("操作者與對象（資料庫）", () => {
     await user("actor-2", "阿明", NOW);
     const live = await db.post.create({ data: { slug: "a", title: "案例甲", excerpt: "", content: "", type: "CASE" } });
     const gone = await db.post.create({ data: { slug: "b", title: "已刪", excerpt: "", content: "", deletedAt: NOW } });
+    const category = await db.category.create({ data: { slug: "c", name: "舊分類", deletedAt: NOW } });
     const about = (id: string) => ({ action: "post.published", resourceType: "post", resourceId: id });
     const rows = [
       { actorId: "actor-1", ...about(live.id) }, { actorId: "actor-2", ...about(gone.id) },
       { actorId: "account-missing", action: "role.updated", resourceType: "role", resourceId: role.id },
       { actorId: "actor-1", action: "user.disabled", resourceType: "user", resourceId: "actor-2" },
       { actorId: "system", ...about(live.id) },
+      { actorId: "actor-1", action: "category.deleted", resourceType: "category", resourceId: category.id },
+      { actorId: "actor-1", action: "post.deleted", resourceType: "post", resourceId: "purged" },
     ];
     await seed(rows.length, (index) => rows[index]);
 
-    const { items } = await auditUseCases.listAuditEvents({ permissions: ["posts:write", "roles:manage", "users:manage"] }, NOW);
+    const { items } = await auditUseCases.listAuditEvents({ permissions: ["posts:write", "categories:manage", "roles:manage", "users:manage"] }, NOW);
     expect(items.map(({ actorName, target }) => [actorName, target.label, target.href])).toEqual([
       ["小星", "案例「案例甲」", `/admin/cases/${live.id}`],
-      ["阿明（已停用）", "文章與案例", undefined],
+      ["阿明（已停用）", "文章「已刪（已刪除）」", undefined],
       ["未知操作者（issing）", "角色「編輯」", "/admin/roles"],
       ["小星", "使用者「阿明（已停用）」", undefined],
       ["系統", "案例「案例甲」", `/admin/cases/${live.id}`],
+      ["小星", "分類「舊分類（已刪除）」", undefined],
+      ["小星", "文章與案例", undefined],
     ]);
 
     const summary = await auditUseCases.listActorSummary({ until: NOW }, NOW);
     expect(summary.map(({ actorName, total, high }) => [actorName, total, high])).toEqual([
-      ["小星", 2, 1], ["阿明（已停用）", 1, 0], ["未知操作者（issing）", 1, 1], ["系統", 1, 0],
+      ["小星", 4, 1], ["阿明（已停用）", 1, 0], ["未知操作者（issing）", 1, 1], ["系統", 1, 0],
     ]);
     expect(summary[0].lastAt).toEqual(NOW);
     // 期間外的操作不計入

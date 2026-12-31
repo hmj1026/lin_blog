@@ -7,7 +7,7 @@ export const SYSTEM_ACTOR_ID = "system";
 export const UNKNOWN_ACCOUNT_ID = "unknown-account";
 
 export type AuditTarget = { label: string; href?: string };
-/** 資料庫中仍存在的對象；`kind` 用來區分文章與案例。 */
+/** 資料庫中查得到的對象；`kind` 用來區分文章與案例，`deleted` 表示已軟刪除（使用者為停用）。 */
 export type FoundTarget = { name?: string; kind?: string; deleted?: boolean };
 
 type Resource = {
@@ -71,7 +71,7 @@ export function needsLookup(event: TargetEvent, permissions: string[]): boolean 
   return Boolean(resource?.lookup) && allowed(resource!, permissions);
 }
 
-/** 對象的名稱與連結；只有仍存在且有權限時才提供連結。 */
+/** 對象的名稱與連結；只有未刪除且有權限時才提供連結。 */
 export function auditTargetOf(event: TargetEvent, found: FoundTarget | undefined, permissions: string[]): AuditTarget {
   if (event.resourceType === "user" && event.resourceId === UNKNOWN_ACCOUNT_ID) return { label: "不明帳號" };
   const resource = resourceOf(event);
@@ -79,7 +79,8 @@ export function auditTargetOf(event: TargetEvent, found: FoundTarget | undefined
   if (!allowed(resource, permissions) || (resource.lookup && !found)) return { label: resource.label };
   const { name, kind, deleted } = found ?? {};
   const type = kind === "CASE" ? "案例" : kind === "ARTICLE" ? "文章" : resource.label;
-  const label = name ? `${type}「${name}${deleted ? "（已停用）" : ""}」` : type;
+  const mark = deleted ? (event.resourceType === "user" ? "（已停用）" : "（已刪除）") : "";
+  const label = name ? `${type}「${name}${mark}」` : `${type}${mark}`;
   if (deleted || !resource.href) return { label };
   return { label, href: typeof resource.href === "string" ? resource.href : resource.href(event.resourceId, found ?? {}) };
 }
