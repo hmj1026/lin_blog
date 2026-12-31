@@ -9,6 +9,7 @@ export type PostViewEventRecord = {
   ip: string;
   userAgent: string;
   referer: string | null;
+  source: string | null;
   acceptLanguage: string | null;
   deviceType: DeviceType;
   fingerprint: string;
@@ -41,9 +42,20 @@ export type ListPostViewEventsFilter = {
   since?: Date;
   until?: Date;
   deviceType?: DeviceType;
+  /** null 為沒有記錄來源的舊事件；undefined 為不限來源。 */
+  source?: string | null;
   ip?: { mode: "contains" | "equals"; value: string };
   userAgentContains?: string;
   refererContains?: string;
+};
+
+export type PostViewSummary = {
+  views: number;
+  visitors: number;
+  sources: Array<{ source: string | null; count: number }>;
+  devices: Array<{ deviceType: DeviceType; count: number }>;
+  /** 只含有瀏覽的台北日期。 */
+  days: Array<{ date: string; count: number }>;
 };
 
 export interface AnalyticsRepository {
@@ -67,4 +79,5 @@ export interface AnalyticsRepository {
     page: number;
     pageSize: number;
   }): Promise<{ total: number; events: PostViewEventRecord[] }>;
+  summarizePostViewEvents(filter: ListPostViewEventsFilter): Promise<PostViewSummary>;
 }

@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import type { AnalyticsRepository } from "../../application/ports";
+import type { AnalyticsRepository, ListPostViewEventsFilter, PostViewEventRecord } from "../../application/ports";
 import { mapDeviceTypeFromPrisma, mapDeviceTypeToPrisma } from "./mappers";
 
 export const analyticsRepositoryPrisma: AnalyticsRepository = {
@@ -112,47 +112,85 @@ export const analyticsRepositoryPrisma: AnalyticsRepository = {
   },
 
   async listPostViewEvents(params) {
-    const where: Prisma.PostViewEventWhereInput = {
-      deletedAt: null,
-      postId: params.filter.postId,
-      viewedAt: {
-        gte: params.filter.since,
-        lte: params.filter.until,
-      },
-      deviceType: params.filter.deviceType ? mapDeviceTypeToPrisma(params.filter.deviceType) : undefined,
-      ip: params.filter.ip
-        ? params.filter.ip.mode === "equals"
-          ? params.filter.ip.value
-          : { contains: params.filter.ip.value }
-        : undefined,
-      userAgent: params.filter.userAgentContains ? { contains: params.filter.userAgentContains } : undefined,
-      referer: params.filter.refererContains ? { contains: params.filter.refererContains } : undefined,
-    };
-
-    const skip = (params.page - 1) * params.pageSize;
-    const take = params.pageSize;
-
-    const [total, events] = await Promise.all([
-      prisma.postViewEvent.count({ where }),
-      prisma.postViewEvent.findMany({
-        where,
-        orderBy: { viewedAt: "desc" },
-        skip,
-        take,
-        select: {
-          id: true,
-          postId: true,
-          viewedAt: true,
-          ip: true,
-          userAgent: true,
-          referer: true,
-          acceptLanguage: true,
-          deviceType: true,
-          fingerprint: true,
-        },
-      }),
+    const [[{ total }], events] = await Promise.all([
+      prisma.$queryRaw<Array<{ total: number }>>`SELECT COUNT(*)::int AS "total" FROM "PostViewEvent" e WHERE ${viewEventsWhere(params.filter)}`,
+      prisma.$queryRaw<Array<Omit<PostViewEventRecord, "deviceType"> & { deviceType: string }>>(viewEventsPageQuery(params)),
     ]);
+    return { total, events: events.map((event) => ({ ...event, deviceType: mapDeviceTypeFromPrisma(event.deviceType) })) };
+  },
 
-    return { total, events: events.map((e) => ({ ...e, deviceType: mapDeviceTypeFromPrisma(e.deviceType) })) };
+  async summarizePostViewEvents(filter) {
+    const rows = await prisma.$queryRaw<SummaryRow[]>(viewEventsSummaryQuery(filter));
+    const of = (dimension: SummaryRow["dimension"]) => rows.filter((row) => row.dimension === dimension);
+    const [total] = of("total");
+    return {
+      views: total.views,
+      visitors: total.visitors,
+      sources: of("source").map(({ source, views }) => ({ source, count: views })),
+      devices: of("device").map(({ deviceType, views }) => ({ deviceType: mapDeviceTypeFromPrisma(deviceType!), count: views })),
+      days: of("day").map(({ day, views }) => ({ date: day!, count: views })),
+    };
   },
 };
+
+type SummaryRow = {
+  dimension: "total" | "source" | "device" | "day";
+  source: string | null;
+  deviceType: string | null;
+  day: string | null;
+  views: number;
+  visitors: number;
+};
+
+/** 瀏覽明細的唯一條件來源；筆數、逐筆與摘要都用這一份，事件資料表的別名須為 e。 */
+function viewEventsWhere(filter: ListPostViewEventsFilter): Prisma.Sql {
+  const contains = (value: string) => `%${value}%`;
+  const conditions = [Prisma.sql`e."deletedAt" IS NULL`, Prisma.sql`e."postId" = ${filter.postId}`];
+  if (filter.since) conditions.push(Prisma.sql`e."viewedAt" >= ${filter.since}::timestamp`);
+  if (filter.until) conditions.push(Prisma.sql`e."viewedAt" <= ${filter.until}::timestamp`);
+  if (filter.deviceType) conditions.push(Prisma.sql`e."deviceType" = ${mapDeviceTypeToPrisma(filter.deviceType)}::"DeviceType"`);
+  if (filter.source === null) conditions.push(Prisma.sql`e."source" IS NULL`);
+  else if (filter.source !== undefined) conditions.push(Prisma.sql`e."source" = ${filter.source}`);
+  if (filter.ip) {
+    conditions.push(filter.ip.mode === "equals" ? Prisma.sql`e."ip" = ${filter.ip.value}` : Prisma.sql`e."ip" LIKE ${contains(filter.ip.value)}`);
+  }
+  if (filter.userAgentContains) conditions.push(Prisma.sql`e."userAgent" LIKE ${contains(filter.userAgentContains)}`);
+  if (filter.refererContains) conditions.push(Prisma.sql`e."referer" LIKE ${contains(filter.refererContains)}`);
+  return Prisma.join(conditions, " AND ");
+}
+
+/** 逐筆資料的一頁；匯出供整合測試檢查查詢計畫。 */
+export function viewEventsPageQuery({ filter, page, pageSize }: { filter: ListPostViewEventsFilter; page: number; pageSize: number }): Prisma.Sql {
+  return Prisma.sql`
+    SELECT e."id", e."postId", e."viewedAt", e."ip", e."userAgent", e."referer", e."source", e."acceptLanguage",
+      e."deviceType"::text AS "deviceType", e."fingerprint"
+    FROM "PostViewEvent" e
+    WHERE ${viewEventsWhere(filter)}
+    ORDER BY e."viewedAt" DESC
+    LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
+}
+
+/**
+ * 一次查詢算出總數與各組小計，數字取自同一時點，各組加總必等於總數；匯出供整合測試檢查查詢計畫。
+ * viewedAt 是不含時區的 UTC 時間，明確換算成台北日期，不受連線的 TimeZone 影響。
+ */
+export function viewEventsSummaryQuery(filter: ListPostViewEventsFilter): Prisma.Sql {
+  return Prisma.sql`
+    SELECT
+      CASE
+        WHEN GROUPING(v."source") = 0 THEN 'source'
+        WHEN GROUPING(v."deviceType") = 0 THEN 'device'
+        WHEN GROUPING(v."day") = 0 THEN 'day'
+        ELSE 'total'
+      END AS "dimension",
+      v."source", v."deviceType", v."day",
+      COUNT(*)::int AS "views",
+      COUNT(DISTINCT v."fingerprint")::int AS "visitors"
+    FROM (
+      SELECT e."source", e."deviceType"::text AS "deviceType", e."fingerprint",
+        to_char(e."viewedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD') AS "day"
+      FROM "PostViewEvent" e
+      WHERE ${viewEventsWhere(filter)}
+    ) v
+    GROUP BY GROUPING SETS ((), (v."source"), (v."deviceType"), (v."day"))`;
+}
