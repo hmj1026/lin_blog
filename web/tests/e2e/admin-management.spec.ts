@@ -410,7 +410,10 @@ for (const [label, page, api] of [["分類", "/admin/categories", "/api/categori
       const shadow = () => region.locator("tbody tr").first().getByRole("cell").last().evaluate((el) => getComputedStyle(el, "::before").opacity);
       const scrollable = await region.evaluate((el) => el.scrollWidth > el.clientWidth);
       if (label === "分類") expect(scrollable).toBe(true);
-      await expect.poll(shadow).toBe(scrollable ? "1" : "0");
+      for (const reducedMotion of ["reduce", "no-preference"] as const) {
+        await fixture.emulateMedia({ reducedMotion });
+        await expect.poll(shadow).toBe(scrollable ? "1" : "0");
+      }
       await region.evaluate((el) => { el.scrollLeft = el.scrollWidth; });
       await expect.poll(shadow).toBe("0");
     } finally {

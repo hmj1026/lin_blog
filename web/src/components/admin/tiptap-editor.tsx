@@ -93,6 +93,8 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       }),
       ImageResize.configure({
         allowBase64: true,
+        // 圖片對齊不會儲存，控制項由 globals.css 隱藏；關閉行內樣式才蓋得過
+        unstyledControls: true,
       }),
       TextAlign.configure({
         types: ["heading", "paragraph"],

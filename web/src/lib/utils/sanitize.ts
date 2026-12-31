@@ -1,6 +1,15 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
-import { VISUAL_ALIGNABLE_TAGS, VISUAL_ALIGNMENTS, VISUAL_TAGS } from "./visual-content-rules";
+import {
+  hasControlCharacterInContact, LIST_START_PATTERN, VISUAL_ALIGNABLE_TAGS, VISUAL_ALIGNMENTS, VISUAL_ATTRIBUTES, VISUAL_LINK_SCHEMES,
+  VISUAL_SCHEMES, VISUAL_TAGS,
+} from "./visual-content-rules";
+
+/** 兩種模式共用的連結處理；協定由 allowedSchemesByTag 限制。 */
+const transformLink: sanitizeHtml.Transformer = (tagName, { href, ...attribs }) => ({
+  tagName,
+  attribs: { ...(href === undefined || hasControlCharacterInContact(href) ? {} : { href }), ...attribs, rel: "noopener noreferrer" },
+});
 
 /** 為每個可對齊的標籤產生相同的設定。 */
 const forAlignableTags = <T>(value: T) => Object.fromEntries(VISUAL_ALIGNABLE_TAGS.map((tag) => [tag, value]));
@@ -10,18 +19,15 @@ const ALIGNMENT_VALUE = new RegExp(`^(?:${VISUAL_ALIGNMENTS.join("|")})$`);
 export function sanitizePostHtml(html: string) {
   return sanitizeHtml(html, {
     allowedTags: VISUAL_TAGS,
-    allowedAttributes: {
-      a: ["href", "title", "target", "rel"],
-      img: ["src", "alt", "title", "width", "height"],
-      ...forAlignableTags(["style"]),
-      "*": [],
-    },
+    allowedAttributes: VISUAL_ATTRIBUTES,
     allowedStyles: forAlignableTags({ "text-align": [ALIGNMENT_VALUE] }),
-    allowedSchemes: ["http", "https", "data"],
+    allowedSchemes: VISUAL_SCHEMES,
+    allowedSchemesByTag: { a: VISUAL_LINK_SCHEMES },
     allowedSchemesAppliedToAttributes: ["href", "src"],
     allowProtocolRelative: true,
     transformTags: {
-      a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+      a: transformLink,
+      ol: (tagName, { start }) => ({ tagName, attribs: LIST_START_PATTERN.test(start) ? { start } : {} as sanitizeHtml.Attributes }),
       // allowedStyles 只比對值，會保留 !important；含驚嘆號的樣式整段捨棄
       ...forAlignableTags((tagName: string, { style, ...attribs }: sanitizeHtml.Attributes) => ({
         tagName, attribs: style && !style.includes("!") ? { ...attribs, style } : attribs,
@@ -97,7 +103,7 @@ export function sanitizeRawPostHtml(html: string): string {
     },
     // data: 僅允許用於 img（避免 data: 被用於 a/其他標籤導向）
     allowedSchemes: ["http", "https", "mailto"],
-    allowedSchemesByTag: { img: ["http", "https", "data"] },
+    allowedSchemesByTag: { a: ["http", "https", "mailto", "tel"], img: ["http", "https", "data"] },
     allowedSchemesAppliedToAttributes: ["href", "src"],
     allowProtocolRelative: true,
     // 不允許的元素中，這些要連同整棵子樹丟棄：內容是原始文字或另一套解析規則。
@@ -108,7 +114,7 @@ export function sanitizeRawPostHtml(html: string): string {
     // 不重組 style 屬性：含註解時會被寫成無效宣告
     parseStyleAttributes: false,
     transformTags: {
-      a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+      a: transformLink,
       // 清理解析後的屬性值，跳脫交給函式庫
       "*": (tagName, attribs) => ({
         tagName,

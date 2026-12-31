@@ -1,4 +1,5 @@
 /** 一般模式允許的分隔線與對齊：清理器只留下安全的值，偵測與清理的結果一致。 */
+import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
 import { prepareForRender, sanitizeContentByMode } from "@/lib/content-pipeline";
 import { detectStrippedRichHtml } from "@/lib/utils/detect-rich-html";
@@ -66,6 +67,61 @@ describe("一般模式移除其他樣式", () => {
     expect(detectStrippedRichHtml(html)).toBe(true);
     expect(detectStrippedRichHtml(saved)).toBe(false);
     expect(clean(saved)).toBe(saved);
+  });
+
+  describe.each([["一般模式", false], ["原始 HTML 模式", true]])("連結網址：%s", (_mode, raw) => {
+    /** 清理後連結的屬性；不看其他內容。 */
+    const linkOf = (html: string) => {
+      const [link] = DomUtils.getElementsByTagName("a", parseDocument(sanitizeContentByMode(html, raw)));
+      return link.attribs;
+    };
+
+    it.each(["mailto:a@example.com?subject=Hi", "tel:+886-2-1234", "MailTo:a@example.com", "https://example.com", "/blog/a", "#a"])(
+      "保留 %s", (href) => {
+        expect(linkOf(`<a href="${href}">x</a>`)).toEqual({ href, rel: "noopener noreferrer" });
+      });
+
+    it.each([
+      "javascript:alert(1)", "JaVaScRiPt:alert(1)", "java\nscript:alert(1)", "\u0001javascript:alert(1)", "java&#115;cript:alert(1)", "javascript&colon;alert(1)",
+      "vbscript:msgbox(1)", "VBScript:msgbox(1)", "vb\tscript:msgbox(1)", "ftp://example.com", "sms:1", "file:///etc/passwd",
+      "mailto:a@example.com\nbcc:b@example.com", "mailto:a@example.com\u0000", "mail\nto:a@example.com", "mailto:a@example.com&#13;&#10;x", "MAILTO:a\u0007@example.com", "\u0001tel:123", "tel:1\n2",
+    ])("移除 %j", (href) => {
+      expect(linkOf(`<a href="${href}">x</a>`)).toEqual({ rel: "noopener noreferrer" });
+    });
+
+    it("電話夾帶引號時不會多出屬性", () => {
+      expect(linkOf('<a href="tel:1" onclick="alert(1)">x</a>')).toEqual({ href: "tel:1", rel: "noopener noreferrer" });
+      expect(linkOf("<a href='tel:1\" onclick=\"alert(1)'>x</a>")).toEqual({ href: 'tel:1" onclick="alert(1)', rel: "noopener noreferrer" });
+    });
+
+    it.each(["mailto:a@example.com", "tel:1"])("圖片網址不接受 %s", (src) => {
+      expect(sanitizeContentByMode(`<img src="${src}" alt="x">`, raw)).toBe('<img alt="x" />');
+    });
+  });
+
+  it.each([
+    ['<a href="ftp://example.com">x</a>', true], ['<a href="JavaScript:alert(1)">x</a>', true], ['<a href="mailto:a\n@example.com">x</a>', true],
+    ['<a href="tel:1">x</a>', false], ['<a href="/a:b">x</a>', false], ['<a href="/a" download>x</a>', true], ['<p onclick="x()">x</p>', true],
+    ['<img src="tel:1">', true], ['<img src="data:image/png;base64,AA" containerstyle="width: 1px" wrapperstyle="margin: 0">', false],
+  ])("儲存前的警告：%j 為 %s", (html, warned) => {
+    expect(detectStrippedRichHtml(html)).toBe(warned);
+  });
+
+  it.each([
+    ["3", "3"], ["0", "0"], ["-2", "-2"], ["1.5", null], ["3x", null], ["abc", null], ["NaN", null], ["", null], ["1e3", null], [" 3", null], ["３", null],
+    ["3\n4", null], ["3&quot; onclick=&quot;alert(1)", null],
+  ])("有序清單的起始編號 %j 清理後為 %j", (start, kept) => {
+    const html = `<ol start="${start}"><li>x</li></ol>`;
+    const saved = kept === null ? "<ol><li>x</li></ol>" : html;
+    expect(clean(html)).toBe(saved);
+    expect(detectStrippedRichHtml(html)).toBe(kept === null);
+    expect(detectStrippedRichHtml(saved)).toBe(false);
+  });
+
+  it.each(["1", "a"])("有序清單的編號樣式 %s 先警告再移除", (type) => {
+    const html = `<ol type="${type}" reversed><li>x</li></ol>`;
+    expect(clean(html)).toBe("<ol><li>x</li></ol>");
+    expect(detectStrippedRichHtml(html)).toBe(true);
   });
 
   it("原始 HTML 模式照舊保留樣式", () => {

@@ -143,6 +143,10 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* 圖片對齊不會儲存，隱藏套件的對齊控制，保留縮放 */
+  .wysiwyg [data-resize-image-ui="position-controller"] {
+    display: none;
+  }
   .wysiwyg .image-resizer {
     display: inline-block;
     position: relative;

@@ -181,12 +181,13 @@ SHALL NOT 加入限制作者內容的 max-width 或左右 padding。iframe 內�
 ### Requirement: Guard Against Silent Rich HTML Loss In Normal Mode
 
 當管理員以「原始 HTML 模式」關閉（OFF，預設）的狀態儲存文章時，後台編輯器 SHALL 偵測內容是否含有
-嚴格 allowlist 以外的標籤（例如 `<div>`、`<section>`、`<table>`、`<style>`）、`id`／`class`，或允許的對齊以外的 inline `style=` 屬性；若偵測
+嚴格 allowlist 以外的標籤（例如 `<div>`、`<section>`、`<table>`、`<style>`）、allowlist 以外的屬性或屬性值（例如 `id`、`class`、允許的對齊以外的 `style=`、`ftp:` 連結）；若偵測
 到，系統 SHALL 於儲存前向作者提出警告（明確說明此丟失為不可逆），並提供一鍵切換為「原始 HTML 模式」
 的操作。作者 MAY 仍選擇以一般模式儲存，但嚴格消毒器對結構與樣式的剝除 SHALL NOT 再靜默發生（必須經過
 作者確認）。偵測邏輯 SHALL 由純函式工具（`detectStrippedRichHtml`）提供，作為單一真實來源。純
 WYSIWYG 內容（僅 `p`/`h2`/`h3`/`ul`/`strong`/`hr` 等允許標籤，inline `style` 只有段落與標題的靠左、置中、靠右）
-SHALL NOT 觸發任何警告。編輯器工具列每個按鈕產生的內容 SHALL 在儲存後保留。
+SHALL NOT 觸發任何警告。編輯器工具列每個按鈕產生的內容 SHALL 在儲存後保留；編輯器能產生的其他格式
+SHALL 保留或觸發警告，不得沒有提示就移除。連結的 `rel` 由系統統一設定，不在此限。圖片不提供對齊控制。
 
 #### Scenario: Rich HTML in normal mode surfaces a warning affordance
 
