@@ -39,8 +39,11 @@ describe("匯出", () => {
 describe("匯入", () => {
   it("可用鍵盤選到檔案欄位", async () => {
     render(<ImportExportClient />);
-    chooser().focus();
-    expect(chooser()).toHaveFocus();
+    const target = chooser();
+    for (let i = 0; i < 10 && document.activeElement !== target; i += 1) {
+      await userEvent.tab();
+    }
+    expect(target).toHaveFocus();
   });
 
   it("匯入結果列出需要重新確認的項目", async () => {

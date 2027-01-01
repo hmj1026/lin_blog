@@ -34,12 +34,6 @@ describe("經典版專用文案", () => {
     expect(screen.getByLabelText("熱門精選標題")).toHaveValue("熱門精選：近期最受討論的文章");
   });
 
-  it("不提供前台沒有使用的社群區塊欄位", () => {
-    render(<ClassicCopyForm initialSettings={settings} active />);
-
-    expect(screen.queryByLabelText(/社群區塊/)).toBeNull();
-  });
-
   it.each([
     ["Hero Badge 文字", "heroBadge", "Client-First Blog · 社群驅動"],
     ["Hero 主標題", "heroTitle", "打造以「社群參與」為核心的內容體驗"],

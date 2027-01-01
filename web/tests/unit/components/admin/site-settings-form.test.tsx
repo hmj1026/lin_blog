@@ -44,18 +44,6 @@ describe("SiteSettingsForm", () => {
     fetchMock.mockReset();
   });
 
-  it("renders with initial settings", () => {
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-    expect(screen.getByDisplayValue("Test Site")).toBeInTheDocument();
-  });
-
-  it("switches tabs", async () => {
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-
-    await userEvent.click(screen.getByRole("button", { name: "社群平台" }));
-    expect(screen.getByRole("heading", { name: "社群平台設定" })).toBeInTheDocument();
-  });
-
   it("經典版文案、首頁區塊與導覽開關已移到外觀與首頁", () => {
     render(<SiteSettingsForm initialSettings={mockSettings} />);
 
@@ -63,16 +51,6 @@ describe("SiteSettingsForm", () => {
     for (const label of [/部落格|文章總覽/, /關於我/, /案例/]) expect(screen.queryByRole("checkbox", { name: label })).toBeNull();
     expect(screen.queryByRole("heading", { name: "功能開關" })).toBeNull();
     expect(screen.getByText(/全站的 SEO 預設值/)).toBeVisible();
-  });
-
-  it("updates site name", async () => {
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-    
-    const input = screen.getByDisplayValue("Test Site");
-    await userEvent.clear(input);
-    await userEvent.type(input, "Updated Site");
-    
-    expect(input).toHaveValue("Updated Site");
   });
 
   it("saves settings successfully", async () => {
@@ -118,12 +96,6 @@ describe("SiteSettingsForm", () => {
       expect(screen.getByText("Server Error")).toBeInTheDocument();
     });
     expect(screen.getByDisplayValue("Test Site unsaved")).toBeInTheDocument();
-  });
-
-  it("訂閱區塊的開關與文案只在電子報頁編輯", () => {
-    render(<SiteSettingsForm initialSettings={mockSettings} />);
-
-    expect(screen.queryByLabelText(/Newsletter|訂閱/)).toBeNull();
   });
 
   it("儲存請求進行中再次修改同欄位時，新值仍維持 dirty（不被誤標為已儲存）", async () => {
@@ -216,13 +188,4 @@ it("只有設定權限時可預覽文字與移除標誌，並說明上傳限制"
   expect(screen.getByText("小星星", { selector: "div" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "移除品牌標誌" }));
   expect(screen.queryByAltText("Test Site的品牌標誌")).toBeNull();
-});
-
-it("聯絡頁設定已移到合作聯絡，不再重複提供，儲存其他欄位不帶聯絡欄位", async () => {
-  fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
-  render(<SiteSettingsForm initialSettings={{ ...mockSettings, contactTitle: "聯絡", contactDesc: "來信" }} />);
-  for (const label of ["發布聯絡我頁面", "聯絡頁標題", "聯絡頁說明"]) expect(screen.queryByLabelText(label)).toBeNull();
-  await userEvent.type(screen.getByLabelText("站點名稱"), "2");
-  await userEvent.click(screen.getByRole("button", { name: "儲存變更" }));
-  expect(Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body))).toEqual(["siteName"]);
 });

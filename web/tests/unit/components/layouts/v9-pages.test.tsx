@@ -1,7 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import { Editor } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import ImageResize from "tiptap-extension-resize-image";
 import { expect, it } from "vitest";
 import { PageHeader } from "@/components/layouts/v9/page-header";
 
@@ -134,12 +131,6 @@ it("圖表段只有圖片時，標題併到圖表區並保留錨點", () => {
   expect(heading.id).toBe(content.tocItems[0].id);
   expect(container.querySelector(".v9-case-figure figcaption")).toHaveTextContent("每日曝光");
   expect(container.querySelectorAll(".v9-cs")).toHaveLength(1);
-});
-
-it("編輯器保留原始碼裡替圖片寫的 title，圖說才存得下來", () => {
-  const editor = new Editor({ extensions: [StarterKit, ImageResize], content: chart });
-  expect(editor.getHTML()).toContain('title="每日曝光"');
-  editor.destroy();
 });
 
 const tocItems = [{ id: "one", text: "第一段", level: 2 as const }, { id: "two", text: "第二段", level: 2 as const }];

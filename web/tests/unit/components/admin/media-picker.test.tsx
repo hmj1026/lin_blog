@@ -94,6 +94,8 @@ describe("直接上傳封面 GIF", () => {
   it("讀不到尺寸仍可上傳", async () => {
     await upload("unknown.gif");
     await waitFor(() => expect(onSelect).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog", { name: "裁切圖片" })).not.toBeInTheDocument();
+    expect((posts()[0][1].body as FormData).get("file")).toMatchObject({ name: "unknown.gif", type: "image/gif" });
   });
 });
 
@@ -145,6 +147,7 @@ describe("MediaPicker", () => {
     await userEvent.click(dialog.getByRole("button", { name: "a.png" }));
 
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith({ src: "/api/files/a", alt: "a 的替代文字" }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/uploads/a?view=metadata", expect.anything());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger()).toHaveFocus();
   });
@@ -315,15 +318,6 @@ describe("MediaPicker", () => {
     await settle();
 
     expect(onSelect).not.toHaveBeenCalled();
-  });
-
-  it("確認圖片時只讀媒體資料，不掃描引用", async () => {
-    const dialog = await open();
-
-    await userEvent.click(dialog.getByRole("button", { name: "a.png" }));
-
-    await waitFor(() => expect(onSelect).toHaveBeenCalled());
-    expect(fetchMock).toHaveBeenCalledWith("/api/uploads/a?view=metadata", expect.anything());
   });
 
   it.each([

@@ -42,19 +42,6 @@ describe("layout generateMetadata", () => {
 
       expect(metadata.title).toBe("我的部落格 | 分享技術心得");
       expect(metadata.description).toBe("這是網站描述");
-    });
-
-    it("使用正確的 metadataBase URL", async () => {
-      const { siteSettingsQueries } = await import("@/lib/server-queries");
-      (siteSettingsQueries.getDefault as ReturnType<typeof vi.fn>).mockResolvedValue({
-        siteName: "Test Blog",
-        siteTagline: "Test Tagline",
-        siteDescription: "Test Description",
-      });
-
-      const { generateMetadata } = await import("@/app/layout");
-      const metadata = await generateMetadata() as Metadata;
-
       expect(metadata.metadataBase?.toString()).toBe("https://example.com/");
     });
   });
