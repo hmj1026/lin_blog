@@ -1,5 +1,5 @@
 import { guardedRoute } from "@/lib/server/guarded-route";
-import { jsonError, jsonOk } from "@/lib/api-utils";
+import { jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
@@ -20,8 +20,6 @@ export async function PUT(request: Request, context: Context) {
   return guardedRoute(request, "posts:write", "admin.tools.draft.update_failed", async () => {
     const { id } = await context.params;
     const payload = await readJsonObject(request);
-    const draft = await toolDraftUseCases.get(id);
-    if (!draft && payload.publicRevision === undefined) return jsonError("請提供公開版本");
     const { actorId } = await revisionContext();
     // 公開快取不受影響：未上架工具不可公開，已上架工具只儲存草稿。
     const saved = await toolDraftUseCases.save(id, payload, actorId);

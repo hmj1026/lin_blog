@@ -7,6 +7,7 @@ import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Button } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button-styles";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
 import type { EditableToolKind, ToolKind } from "@/modules/tools/client";
@@ -117,7 +118,7 @@ function ToolRow({ tool }: { tool: ToolListItem }) {
       <span>{kinds[tool.kind as ToolKind] ?? tool.kind}</span>
       <span className="min-w-0 break-all text-sm">{tool.detail}</span>
       <span><StatusBadge tone={status.tone}>{status.label}</StatusBadge></span>
-      <Link className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 text-accent"
+      <Link className={buttonStyles({ variant: "secondary", size: "sm", className: "min-h-11 justify-self-start" })}
         href={`/admin/tools/${tool.id}` as never} aria-label={`編輯${tool.name}`}>
         編輯
       </Link>

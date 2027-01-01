@@ -38,6 +38,7 @@ const ORIGINAL_URLS: Array<[url: string, section: string, tab?: string]> = [
   ["/admin/collaboration", "內容管理", "固定頁面"],
   ["/admin/media", "媒體庫"],
   ["/admin/appearance", "外觀與首頁"],
+  ["/admin/tools", "行銷工具箱"],
   ["/admin/inquiries", "聯絡與名單", "合作聯絡"],
   ["/admin/inquiries/settings", "聯絡與名單", "合作聯絡"],
   ["/admin/inquiries/types", "聯絡與名單", "合作聯絡"],
@@ -151,7 +152,7 @@ test("375px 以鍵盤開啟抽屜選單、換頁並切換頁籤", async ({ page 
   const drawer = page.getByRole("dialog", { name: "後台導覽選單" });
   await expect(drawer).toBeVisible();
   const labels = drawer.getByRole("navigation", { name: "後台功能" }).getByRole("listitem");
-  await expect(labels).toHaveCount(6);
+  await expect(labels).toHaveCount(7);
   for (const label of await labels.all()) {
     expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth), "選單文字超出").toBeLessThanOrEqual(0);
   }

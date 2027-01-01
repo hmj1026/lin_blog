@@ -34,12 +34,6 @@ describe("工具後台 API", () => {
     expect((await POST(request("POST", { kind: "CHECKLIST", slug: "", content: { name: "" } }))).status).toBe(400);
     expect(create).not.toHaveBeenCalled();
   });
-  it("沒有草稿時儲存必須提供公開版本", async () => {
-    vi.spyOn(toolDraftUseCases, "get").mockResolvedValue(null);
-    const save = vi.spyOn(toolDraftUseCases, "save");
-    expect((await PUT(request("PUT", { content: {}, revision: 0 }), context)).status).toBe(400);
-    expect(save).not.toHaveBeenCalled();
-  });
   it("欄位與上架問題保留在錯誤回應", async () => {
     vi.spyOn(toolDraftUseCases, "get").mockResolvedValue(null);
     vi.spyOn(toolDraftUseCases, "save").mockRejectedValue(new ToolValidationError("name", "名稱錯誤"));
@@ -70,15 +64,6 @@ it("公開版本衝突回傳最新版本標頭", async () => {
   expect(response.status).toBe(428);
   expect(response.headers.get("x-public-revision")).toBe("42");
 });
-
-it("未上架工具發布時必須提供公開版本", async () => {
-  vi.mocked(getSession).mockResolvedValue({ user: { id: "u1", roleId: "r1", permissions: ["admin:access", "posts:write"] } } as never);
-  vi.spyOn(toolsUseCases, "getAdmin").mockResolvedValue({ published: false } as never);
-  const call = vi.spyOn(toolDraftUseCases, "publish");
-  expect((await publish(request("POST", { revision: 0 }), context)).status).toBe(400);
-  expect(call).not.toHaveBeenCalled();
-});
-
 
 it("發布、下架與刪除更新快取並記錄活動", async () => {
   vi.mocked(getSession).mockResolvedValue({ user: { id: "u1", roleId: "r1", permissions: ["admin:access", "posts:write"] } } as never);

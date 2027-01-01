@@ -67,8 +67,8 @@ export function SettingsPanel({ tool, posts, updateSlug, updateContent }: {
         onChange={(value) => updateContent({ seoTitle: value })} />
       <ToolField name="seoDescription" label="搜尋描述" value={seoDescription} maxLength={300} multiline
         onChange={(value) => updateContent({ seoDescription: value })} />
-      <div id="tool-ogImage" tabIndex={-1} className="space-y-2">
-        <p className="text-sm font-semibold text-primary">分享圖</p>
+      <div id="tool-ogImage" tabIndex={-1} className="flex flex-wrap items-center gap-2">
+        <p className="w-full text-sm font-semibold text-primary">分享圖</p>
         <MediaPicker purpose="sharing" onSelect={({ src }) => updateContent({ ogImage: src })} />
         {ogImage && (
           <>
