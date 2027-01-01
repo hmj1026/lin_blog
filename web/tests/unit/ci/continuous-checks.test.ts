@@ -100,3 +100,45 @@ describe("正式環境依賴弱點檢查", () => {
     expect(job).not.toMatch(/^    (if|needs|continue-on-error):/m);
   });
 });
+
+describe("CI 平行化後的關卡", () => {
+  const workflow = readWorkflow("ci.yml");
+
+  it("發布依據 verified 確認所有必要檢查都成功", () => {
+    const verified = jobBlock(workflow, "verified");
+    const needsMatch = verified.match(/^    needs: \[([^\]]+)\]$/m);
+
+    expect(needsMatch).not.toBeNull();
+    expect(needsMatch?.[1].split(",").map((item) => item.trim())).toEqual([
+      "detect",
+      "lint",
+      "type-check",
+      "test",
+      "integration-test",
+      "build",
+    ]);
+    expect(verified).not.toMatch(/^    if:/m);
+    expect(workflow).toContain("jobs.verified.outputs.passed == 'true'");
+  });
+
+  it("test job 名稱與失敗保護符合 main 必要檢查要求", () => {
+    const testJob = jobBlock(workflow, "test");
+
+    expect(testJob).toMatch(/^    name: Unit Tests$/m);
+    expect(testJob).toContain("!cancelled()");
+    expect(testJob).toMatch(/if: \$\{\{ always\(\) && needs\.test-shards\.result != 'success' \}\}\s+run: \|[^]*?exit 1/);
+  });
+
+  it("分片編號涵蓋 1..N 且與指令及名稱中的分母一致", () => {
+    const shardsJob = jobBlock(workflow, "test-shards");
+    const matrixMatch = shardsJob.match(/^        shard: \[([^\]]+)\]$/m);
+
+    expect(matrixMatch).not.toBeNull();
+    const shards = matrixMatch?.[1].split(",").map((item) => Number(item.trim())) ?? [];
+    const total = shards.length;
+
+    expect(shards).toEqual(Array.from({ length: total }, (_, index) => index + 1));
+    expect(shardsJob).toContain(`--shard=\${{ matrix.shard }}/${total}`);
+    expect(shardsJob).toContain(`name: Unit Tests (shard \${{ matrix.shard }}/${total})`);
+  });
+});
