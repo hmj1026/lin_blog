@@ -25,6 +25,7 @@ const RESOURCES = {
     label: "文章與案例", permissions: ["posts:write"], lookup: true,
     href: (id, { kind }) => `/admin/${kind === "CASE" ? "cases" : "posts"}/${id}`,
   },
+  tool: { label: "工具", permissions: ["posts:write"] },
   category: { label: "分類", permissions: ["categories:manage"], href: "/admin/categories", lookup: true },
   tag: { label: "標籤", permissions: ["tags:manage"], href: "/admin/tags", lookup: true },
   industry: { label: "產業", permissions: SETTINGS, href: "/admin/cases/industries", lookup: true },
