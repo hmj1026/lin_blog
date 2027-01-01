@@ -70,6 +70,8 @@ export type PageTemplate<P> = (props: P) => Exclude<ReactNode, Promise<unknown>>
 
 /** 公開內頁的範本。路由負責讀取資料與判斷能否公開，範本只呈現傳入的資料。 */
 export type PageTemplates = {
+  toolList: PageTemplate<import("@/components/templates/tool-list").ToolListProps>;
+  toolDetail: PageTemplate<import("@/components/templates/tool-detail").ToolDetailProps>;
   postList: PageTemplate<PostListProps>;
   post: PageTemplate<PostTemplateProps>;
   caseList: PageTemplate<CaseListProps>;

@@ -8,6 +8,10 @@ export const toolQueriesPrisma = {
   getBySlug: (slug: string) => prisma.tool.findFirst({
     where: { slug, published: true, deletedAt: null },
   }),
+  listFormerSlugs: () => prisma.toolSlugHistory.findMany({
+    where: { tool: { published: true, deletedAt: null } },
+    select: { slug: true, tool: { select: { slug: true } } },
+  }),
   async resolveFormerSlug(slug: string) {
     const history = await prisma.toolSlugHistory.findFirst({
       where: { slug, tool: { published: true, deletedAt: null } },

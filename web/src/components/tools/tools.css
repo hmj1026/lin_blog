@@ -1,0 +1,112 @@
+.tool-calculator-fields {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tool-calculator-field input {
+  display: block;
+  font-size: 1rem;
+  max-width: 100%;
+}
+.tool-preserve-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 641px) {
+  .tool-calculator-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tool-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; list-style: none; padding: 0; }
+.tool-grid > li { min-width: 0; }
+.tool-card { display: block; height: 100%; overflow: hidden; border: 1px solid var(--color-line); border-radius: 1rem; background: var(--color-card, #fff); color: inherit; text-decoration: none; }
+.tool-preview { min-height: 11rem; padding: 1.5rem; background: var(--color-neutral-100, #f5f1eb); overflow-wrap: anywhere; }
+.tool-preview strong { display: block; font-size: 2rem; }
+.tool-preview ul { padding-left: 1.5rem; }
+.tool-card-copy { padding: 1.5rem; overflow-wrap: anywhere; }
+.tool-card-copy h2 { font-size: 1.3rem; }
+.tool-card-copy p { margin: 0.75rem 0; white-space: pre-line; }
+.tool-card-copy > span { text-decoration: underline; }
+.tool-detail { min-width: 0; overflow-wrap: anywhere; }
+.tool-detail > section { margin: 2rem 0; }
+.tool-detail h2 { margin-bottom: 0.75rem; font-size: 1.4rem; }
+.tool-detail :is(.tool-calculator, .tool-checklist, .tool-prompt, .tool-download) { padding: 1.5rem; border: 1px solid #76695e; border-radius: 1rem; background: var(--color-neutral-100); color: var(--color-primary); overflow-wrap: anywhere; }
+.tool-detail .tool-calculator-field input { width: 100%; padding: 0.625rem; border: 1px solid #76695e; border-radius: 0.375rem; background: var(--color-card); color: var(--color-primary); }
+.tool-detail :is(.tool-calculator-results, .tool-checklist > div) { margin-top: 1.25rem; padding: 1.25rem; border: 1px solid #a0958b; border-radius: 0.625rem; background: var(--color-card); }
+.tool-detail .tool-calculator-results dd { margin-bottom: 0.75rem; font-size: 1.25rem; }
+.tool-detail .tool-checklist label { display: flex; gap: 0.625rem; padding: 0.5rem 0; }
+.tool-detail .tool-prompt + .tool-prompt { margin-top: 1rem; }
+.tool-detail :is(button, .tool-download a) { display: inline-block; margin-top: 1rem; padding: 0.625rem 1rem; border: 1px solid #40352c; border-radius: 0.375rem; background: #40352c; color: #fff; text-decoration: none; cursor: pointer; }
+.tool-detail button:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (min-width: 641px) { .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.tool-detail:not(.v9-section) :is(.tool-calculator, .tool-checklist, .tool-prompt, .tool-download, .tool-calculator-field input, .tool-calculator-results, .tool-checklist > div) {
+  border-color: var(--color-control);
+}
+.tool-detail:not(.v9-section) :is(button, .tool-download a) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-bg);
+}
+
+.tool-detail .tool-calculator-hint {
+  margin-bottom: 1rem;
+}
+.tool-detail .tool-calculator-inputs {
+  min-width: 0;
+}
+.tool-detail .tool-result-primary p,
+.tool-detail .tool-checklist-progress span {
+  display: block;
+  margin: 0.25rem 0 1rem;
+  font-size: 2.25rem;
+  line-height: 1.2;
+}
+.tool-detail .tool-calculator-results dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--color-line);
+}
+.tool-detail .tool-calculator-results dl dd {
+  margin: 0;
+  font-size: 1rem;
+}
+.tool-detail .tool-result-verdict {
+  margin-top: 1rem;
+}
+.tool-detail .tool-checklist-reminders {
+  margin: 1rem 0 0.5rem;
+}
+.tool-detail .tool-checklist [aria-live] ul {
+  padding-left: 1.5rem;
+}
+.tool-detail .tool-prompt h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+.tool-detail .tool-prompt-text {
+  margin: 1rem 0 0;
+  padding: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: var(--color-card);
+  user-select: text;
+}
+.tool-detail .tool-back-link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (min-width: 900px) {
+  .tool-detail .tool-calculator {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+  .tool-detail .tool-calculator-results {
+    margin-top: 0;
+  }
+}

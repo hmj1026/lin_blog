@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { postsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
+import { listPublicTools } from "@/lib/server/tools-page";
 import sitemap, { dynamic } from "@/app/sitemap";
+
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: vi.fn(async () => []) }));
 
 // fix-recaptcha-render-race-and-sitemap：sitemap 必須於請求時產生（force-dynamic），
 // 收錄查詢回傳的已發佈文章，DB 失敗時安全回退並記錄穩定事件碼（不洩漏原始錯誤）。
@@ -127,4 +130,14 @@ it("有公開案例才收錄案例列表與正確內頁", async () => {
   expect((await sitemap()).some(entry => entry.url.endsWith("/cases"))).toBe(false);
   listMock.mockResolvedValueOnce([{ type: "CASE", slug: "demo", updatedAt: new Date() }]);
   expect((await sitemap()).map(entry => new URL(entry.url).pathname)).toEqual(["/", "/blog", "/cases", "/cases/demo"]);
+});
+
+it("只在有已上架工具時收錄工具箱與工具", async () => {
+  listMock.mockResolvedValue([]);
+  vi.mocked(listPublicTools).mockResolvedValueOnce([]);
+  expect((await sitemap()).some((entry) => entry.url.endsWith("/tools"))).toBe(false);
+  vi.mocked(listPublicTools).mockResolvedValueOnce([{ slug: "demo", updatedAt: new Date("2027-01-01") }] as never);
+  const paths = (await sitemap()).map((entry) => new URL(entry.url).pathname);
+  expect(paths).toContain("/tools");
+  expect(paths).toContain("/tools/demo");
 });

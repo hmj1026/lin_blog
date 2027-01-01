@@ -130,6 +130,7 @@ export const config = {
     "/api/:path*",
     "/home/:path*",
     "/blog/:slug",
+    "/tools/:slug",
     "/cases/:slug",
     "/category/:category",
     "/life/:category",
