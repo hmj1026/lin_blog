@@ -31,6 +31,9 @@ export type MobileImage = { src: string; width?: number; height?: number };
 
 export const isImageDimension = (value = "") => /^[1-9]\d*$/.test(value);
 
+/** 圖片是否設定數字寬度，包含小數。 */
+export const hasImageWidth = (value = "") => /^\d+(\.\d+)?$/.test(value);
+
 /** 讀取 `<img>` 的手機版屬性；只接受本站上傳檔。 */
 export function readMobileImage(attribs: Record<string, string>): MobileImage | null {
   const src = attribs["data-mobile-src"] ?? "";
