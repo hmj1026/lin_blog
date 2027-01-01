@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger";
  *
  * 僅供 Playwright E2E 驗證 design.md D5 的 failure isolation：探索查詢拋錯時
  * 文章主內容仍可讀。雙重閘控（與 newsletter CAPTCHA 測試替身相同模式，見
- * `playwright.config.ts` webServer.env）：
+ * `playwright.dev.config.ts` webServer.env）：
  *
  * 1. 環境旗標 `DISCOVERY_FAULT_INJECTION=1` 且非 production 建置才啟用；
  *    旗標只設定在 Playwright 的 webServer.env，絕不寫入 .env 檔案。

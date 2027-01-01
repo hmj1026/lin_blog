@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { SITE_LAYOUTS, type SiteLayout } from "../../src/modules/site-appearance/domain";
+import { DEV_SERVER } from "./helpers/tags";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { gotoSettled } from "./helpers/streaming";
@@ -231,7 +232,7 @@ test("筆記風內頁套用紙張外框、卡片、按鈕與表單，窄螢幕�
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`筆記風${scheme}：合作聯絡表單的欄位、按鈕與各種狀態`, async ({ page }) => {
+  test(`筆記風${scheme}：合作聯絡表單的欄位、按鈕與各種狀態`, { tag: DEV_SERVER }, async ({ page }) => {
     await preview(page, "NOTEBOOK");
     await gotoSettled(page, "/contact");
     await setScheme(page, scheme);
@@ -281,7 +282,7 @@ for (const scheme of ["light", "dark"] as const) {
 }
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`筆記風${scheme}：頁尾不放訂閱表單，文章頁的表單顯示後台文案與確認信提示，並記下訂閱位置`, async ({ page }) => {
+  test(`筆記風${scheme}：頁尾不放訂閱表單，文章頁的表單顯示後台文案與確認信提示，並記下訂閱位置`, { tag: DEV_SERVER }, async ({ page }) => {
     const email = `${PREFIX}-news-${scheme}@example.test`;
     const original = await prisma.siteSetting.findUniqueOrThrow({
       where: { key: "default" },

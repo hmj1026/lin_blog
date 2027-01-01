@@ -72,7 +72,7 @@ function getRateLimiter() {
  * `NEWSLETTER_CAPTCHA_TEST_DOUBLE === "1"` 且非 production NODE_ENV 時，才以
  * 確定性假 verifier 取代 Google reCAPTCHA adapter；production 一律忽略此旗標、
  * fail closed 回退真正的 verifier（見 `./infrastructure/captcha/test-double.ts`）。
- * 兩個環境變數只應出現在 `playwright.config.ts` 的 `webServer.env`，不得寫入
+ * 兩個環境變數只應出現在 `playwright.dev.config.ts` 的 `webServer.env`，不得寫入
  * `.env` 檔案。
  */
 /** 延後建立 verifier，不影響只讀及 maintenance。 */

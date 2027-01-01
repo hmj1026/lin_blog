@@ -20,18 +20,23 @@ permissions:
 
 jobs:
   e2e:
-    name: Playwright E2E Tests (shard ${{ matrix.shard }}/${{ matrix.shardTotal }})
+    name: Playwright E2E Tests (${{ matrix.name }})
     # 固定版本：ubuntu-latest 已指向 26.04，目前鎖定的 Playwright 尚不支援；升級 Playwright 後再一起調整。
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     strategy:
       fail-fast: false
-      # 固定 3 片（optimize-e2e-test-suite design D3/D0）；shard 與
-      # shardTotal 需一起改，四片只在三片實測未達 critical-path 門檻時才評估。
+      # 大部分案例測試正式建置；需要 CAPTCHA、寄信替身或故障注入的案例以 next dev 執行。
+      # 調整片數時，--shard 的分母要一起改，否則會漏跑案例。
       matrix:
-        shard: [1, 2, 3]
-        shardTotal: [3]
+        include:
+          - { name: production-1, script: "test:e2e", shard: 1/5 }
+          - { name: production-2, script: "test:e2e", shard: 2/5 }
+          - { name: production-3, script: "test:e2e", shard: 3/5 }
+          - { name: production-4, script: "test:e2e", shard: 4/5 }
+          - { name: production-5, script: "test:e2e", shard: 5/5 }
+          - { name: dev-server, script: "test:e2e:dev", shard: 1/1 }
 
     services:
       postgres:
@@ -143,21 +148,21 @@ jobs:
           ADMIN_EMAIL: ${{ env.E2E_ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
 
-      # 不執行 `npm run build`：E2E 直接對 `next dev` 測試（`npm run dev`
-      # 不需要 `.next` production 產物），PR 的 production build 由 ci.yml
-      # 的 build job 覆蓋，兩者責任不重疊（design D4）。
+      # 正式建置由 Playwright 的 webServer 執行，與 E2E 專用的公開環境變數一起編譯。
 
       - name: Run Playwright tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ matrix.shardTotal }}
+        run: npm run ${{ matrix.script }} -- --shard=${{ matrix.shard }}
         working-directory: ./web
         env:
           CI: true
+          # 合併報告時所有檔案放在同一個目錄，預設只用片號命名會互相覆蓋
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.name }}.zip
 
       - name: Upload blob report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: blob-report-${{ matrix.shard }}
+          name: blob-report-${{ matrix.name }}
           path: web/blob-report/
           retention-days: 7
 
@@ -165,7 +170,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: test-results-${{ matrix.shard }}
+          name: test-results-${{ matrix.name }}
           path: web/test-results/
           retention-days: 7
 

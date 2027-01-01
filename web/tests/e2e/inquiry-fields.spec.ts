@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { Prisma } from "@prisma/client";
 import { createPrismaClient } from "../../src/lib/prisma-client";
+import { DEV_SERVER } from "./helpers/tags";
 import { SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { waitForHydrated } from "./helpers/hydration";
@@ -83,7 +84,7 @@ async function send(page: Page) {
   await page.getByRole("button", { name: "送出" }).click();
 }
 
-test("三種類型各送出一筆，後台詳情與匯出都看得到中文欄位", async ({ page, browser }) => {
+test("三種類型各送出一筆，後台詳情與匯出都看得到中文欄位", { tag: DEV_SERVER }, async ({ page, browser }) => {
   test.setTimeout(180_000);
   const stamp = Date.now();
   const cases: Array<{ slug: string; choose: [string, string][]; text?: [string, string]; csv: string }> = [
@@ -165,7 +166,7 @@ test("從服務項目頁詢問：調整順序後仍選到同一項服務；已�
   await visitor.context.close();
 });
 
-test("填寫期間服務下架時不保存並請訪客重選；斷線時保留內容，恢復後送出", async ({ page, browser }) => {
+test("填寫期間服務下架時不保存並請訪客重選；斷線時保留內容，恢復後送出", { tag: DEV_SERVER }, async ({ page, browser }) => {
   test.setTimeout(120_000);
   const email = `e2e-fields-closed-${Date.now()}@example.test`;
   const saved = () => prisma.contactInquiry.findMany({ where: { email } });
