@@ -59,7 +59,7 @@ describe("optimized E2E execution contract", () => {
     expect(workflow).toContain("for attempt in 1 2");
     // timeout 須以 root 執行，才能停掉 root 的 apt-get；否則它仍握著安裝鎖，重試必定失敗。
     expect(workflow).toContain(
-      'sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx playwright install-deps chromium',
+      'sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx --yes --ignore-scripts playwright@"$PLAYWRIGHT_VERSION" install-deps chromium',
     );
   });
 

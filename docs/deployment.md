@@ -55,7 +55,7 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 
 | Workflow | 檔案 | 觸發條件 | 功能 |
 |----------|------|----------|------|
-| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、PostgreSQL 整合測試、Build（Node.js 版本讀自 `web/.nvmrc`） |
+| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試（分 3 片，合併後檢查涵蓋率）、PostgreSQL 整合測試、Build（Node.js 版本讀自 `web/.nvmrc`） |
 | **E2E** | `e2e.yml` | PR to `main`·`develop`／手動觸發（`workflow_dispatch`）（**無** `push:[main]`：release PR 已跑過 E2E，push→main 重跑屬冗餘） | Playwright 端對端測試（PR→develop 功能閘門、PR→main release 閘門） |
 | **Docker Build** | `docker-build.yml` | PR（依路徑驗證建置及啟動）／Push to `main`（paths 過濾：限 `web/**` 與相關 workflow 檔變更）／tag `v*.*.*`（tag push 不受 paths 過濾，release 必建置）／手動觸發（`workflow_dispatch`） | PR 僅驗證，其他事件須經 CI 通過才建置並推送映像 |
 | **測試站映像** | `staging-image.yml` | 推送到 `develop` 且變更 `web/**` 或該流程檔，或手動觸發 | 以測試網址建置，不帶追蹤編號。掃描通過後只推送 `staging-<完整提交 SHA>`，依[測試環境手冊](runbooks/staging-environment.md)手動啟動 |
