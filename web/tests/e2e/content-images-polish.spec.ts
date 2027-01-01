@@ -29,12 +29,33 @@ async function previewLayout(page: Page, layout: string) {
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const editorOf = (page: Page) => page.locator(".tiptap.ProseMirror").first();
 
-test("插入圖片後直接打字，圖片保留", async ({ page }, testInfo) => {
+/**
+ * 第 count 張圖出現在編輯區的當下（插入流程的同一個工作內，早於下一個畫面）記錄焦點與游標。
+ * 事後才檢查會因時機而通過：焦點已在編輯區、DOM 游標卻還沒回來的期間，按鍵會整個遺失。
+ */
+function stateWhenInserted(page: Page, count: number) {
+  return page.evaluate((count) => new Promise((resolve) => {
+    new MutationObserver((_, observer) => {
+      const editor = document.querySelector(".ProseMirror")!;
+      const images = editor.querySelectorAll("img[src^='/api/files/']");
+      if (images.length < count) return;
+      observer.disconnect();
+      const anchor = getSelection()?.anchorNode;
+      const paragraph = (anchor instanceof Element ? anchor : anchor?.parentElement)?.closest("p");
+      resolve({
+        dialogOpen: Boolean(document.querySelector("dialog[open]")),
+        focused: document.activeElement === editor,
+        caretAfterImage: Boolean(paragraph && editor.contains(paragraph) && paragraph.previousElementSibling?.contains(images[count - 1])),
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }), count);
+}
+
+test("插入圖片後直接打字，圖片保留", async({ page }, testInfo) => {
   test.setTimeout(120_000);
   await loginAsAdmin(page);
   const name = `type-after-${Date.now()}.png`;
   const src = await upload(page, name, await image(800, 450, "TYPE", "#235347"));
-
   await gotoSettled(page, "/admin/posts/new");
   await waitForHydrated(page.locator("#post-title"));
   const editor = editorOf(page);
@@ -47,24 +68,38 @@ test("插入圖片後直接打字，圖片保留", async ({ page }, testInfo) =>
   await dialog.getByRole("searchbox", { name: "搜尋圖片" }).fill(name);
   await dialog.getByRole("button", { name: "搜尋", exact: true }).click();
   await dialog.getByRole("button", { name }).click();
+  // 圖片一出現就要能打字：視窗已關閉、焦點在編輯區、游標在圖片後方，不靠下一個畫面才補上
+  const ready = { dialogOpen: false, focused: true, caretAfterImage: true };
+  let inserted = stateWhenInserted(page, 1);
   await page.getByRole("button", { name: "插入到內容" }).click();
-  await expect(editor).toBeFocused();
+  expect(await inserted).toEqual(ready);
   await page.keyboard.type("BBB");
 
   await expect(editor.locator(`img[src="${src}"]`)).toHaveCount(1);
   await expect(editor).toContainText("BBB");
 
-  // 上傳並裁切後插入：視窗關閉後焦點仍在編輯區
-  await page.locator('input[type="file"][accept="image/*"]').first().setInputFiles({
-    name: "uploaded.png", mimeType: "image/png", buffer: await image(800, 450, "UPLOAD", "#7a3b1d"),
-  });
+  /** 和使用者一樣按工具列按鈕選檔。 */
+  const chooseFile = async (file: { name: string; mimeType: string; buffer: Buffer }) => {
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "插入圖片" }).click();
+    await (await chooser).setFiles(file);
+  };
+
+  // 上傳並裁切
+  await chooseFile({ name: "uploaded.png", mimeType: "image/png", buffer: await image(800, 450, "UPLOAD", "#7a3b1d") });
+  inserted = stateWhenInserted(page, 2);
   await page.getByRole("button", { name: "套用並上傳" }).click();
-  await expect(editor.locator('img[alt="uploaded.png"]')).toHaveCount(1);
-  await expect(editor).toBeFocused();
+  expect(await inserted).toEqual(ready);
   await page.keyboard.type("CCC");
 
-  await expect(editor.locator("img[src^='/api/files/']")).toHaveCount(2);
-  await expect(editor).toContainText("CCC");
+  // GIF 不裁切，直接上傳
+  inserted = stateWhenInserted(page, 3);
+  await chooseFile({ name: "moving.gif", mimeType: "image/gif", buffer: await sharp(await image(400, 300, "GIF", "#4f5945")).gif().toBuffer() });
+  expect(await inserted).toEqual(ready);
+  await page.keyboard.type("DDD");
+
+  await expect(editor.locator("img[src^='/api/files/']")).toHaveCount(3);
+  await expect(editor).toHaveText("AAABBBCCCDDD");
   await page.screenshot({ path: testInfo.outputPath("typed-after-insert.png"), fullPage: true });
 });
 

@@ -5,6 +5,7 @@ import StarterKit from "@tiptap/starter-kit";
 import ImageResize from "tiptap-extension-resize-image";
 import TextAlign from "@tiptap/extension-text-align";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { AdminFeedback } from "@/components/admin/admin-feedback";
 import { cropSettings } from "@/lib/media/image-purposes";
@@ -69,7 +70,7 @@ function readSelectedImage(editor: Editor): SelectedImage | null {
 /** 插入圖片並把游標放到圖片後方可輸入的段落：套件插入後整張圖仍被選取，直接打字會蓋掉它。 */
 function insertImage(editor: Editor, image: { src: string; alt: string }) {
   let atEnd = false;
-  editor.chain().focus()
+  editor.chain()
     .command(({ tr, commands }) => {
       // 已選取的圖片不被新圖取代：先在它後面開一個段落
       if ("node" in tr.selection) {
@@ -93,6 +94,9 @@ function insertImage(editor: Editor, image: { src: string; alt: string }) {
     })
     .scrollIntoView()
     .run();
+  // 指令的 focus() 要到下一個畫面才生效，期間焦點已在編輯區而 DOM 游標不在，按鍵會整個遺失；
+  // 這裡同步聚焦，游標一併寫回 DOM
+  editor.view.focus();
 }
 
 // 工具欄按鈕包裝元件（含 Tooltip）
@@ -213,8 +217,9 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
     setUploading(true);
     try {
       const result = await send();
+      // 裁切視窗開著時編輯區不能聚焦，關閉時又會把焦點還給開啟前的元素：先關好再插入
+      flushSync(() => setCropFile(null));
       insertImage(editor, { src: result.src, alt: fileName });
-      setCropFile(null);
     } catch (error) {
       setUploadError(requestErrorMessage(error, "圖片上傳失敗"));
     } finally {

@@ -45,6 +45,7 @@ const mockEditor = {
   getAttributes: vi.fn().mockReturnValue({}),
   chain: vi.fn().mockReturnValue(mockChain),
   commands: mockCommands,
+  view: { focus: vi.fn() },
   isEditable: true,
 };
 
