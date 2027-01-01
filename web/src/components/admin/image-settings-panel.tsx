@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AdminFeedback } from "./admin-feedback";
 import { CoverUploader } from "./post-form/cover-uploader";
 
@@ -24,7 +24,9 @@ function readSize(src: string) {
 }
 
 /** 視覺編輯器中目前選取圖片的手機版與圖說。 */
-export function ImageSettingsPanel({ pos, src, caption, mobileSrc, onChange }: {
+export function ImageSettingsPanel({ pos, src, caption, mobileSrc, onChange, imageElement }: {
+  /** 編輯區中所選圖片的元素，用來避免面板蓋住它。 */
+  imageElement: () => Node | null;
   /** 圖片在內文中的位置；與 src 一起指出要寫入哪一張。 */
   pos: number;
   src: string;
@@ -34,6 +36,21 @@ export function ImageSettingsPanel({ pos, src, caption, mobileSrc, onChange }: {
   onChange: (target: { pos: number; src: string }, settings: ImageSettings) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const locate = useEffectEvent(() => imageElement());
+
+  // 面板固定在視窗下緣：蓋住所選圖片時，把圖片（至少上面一段）捲到面板上方
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const image = locate();
+      if (!(image instanceof Element) || !panel.current) return;
+      const box = image.getBoundingClientRect();
+      // 只捲需要的距離，上方的工具列盡量留在畫面內
+      const covered = box.top - (panel.current.getBoundingClientRect().top - 8 - Math.min(box.height, 96));
+      if (covered > 0) window.scrollBy({ top: covered });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   async function changeMobile(next: string) {
     setError(null);
@@ -47,11 +64,12 @@ export function ImageSettingsPanel({ pos, src, caption, mobileSrc, onChange }: {
 
   return (
     // 放在編輯區之後並固定在視窗下緣：長文中間的圖片也看得到面板，出現時不推動內文
-    <div className="sticky bottom-4 z-10 max-h-[50vh] overflow-y-auto rounded-2xl border border-line bg-surface shadow-card">
-      <fieldset className="space-y-3 p-3 text-sm text-primary">
+    // 高度與預覽縮圖刻意壓小，手機上才看得到工具列與所選圖片
+    <div ref={panel} className="sticky bottom-4 z-10 max-h-[36vh] overflow-y-auto rounded-2xl border border-line bg-surface shadow-card">
+      <fieldset className="grid gap-3 p-3 text-sm text-primary sm:grid-cols-2">
         <legend className="sr-only">圖片設定</legend>
-        <p aria-hidden="true" className="font-semibold">圖片設定</p>
-        <label className="grid gap-1">
+        <p aria-hidden="true" className="font-semibold sm:col-span-2">圖片設定</p>
+        <label className="grid content-start gap-1">
           圖說
           <input type="text" className="admin-input" value={caption}
             onChange={(event) => onChange({ pos, src }, { title: event.target.value || null })}
@@ -61,7 +79,7 @@ export function ImageSettingsPanel({ pos, src, caption, mobileSrc, onChange }: {
         <div className="space-y-2">
           <p className="font-semibold">手機版圖片</p>
           <p className="text-xs text-base-300">手機上改顯示這張圖；圖表建議用較高的比例並放大文字。沒有設定時沿用原圖。</p>
-          <CoverUploader compact purpose="content" label="手機版圖片" coverImage={mobileSrc}
+          <CoverUploader compact previewHeight="h-24" purpose="content" label="手機版圖片" coverImage={mobileSrc}
             onCoverChange={(next) => void changeMobile(next)} onError={setError} />
           {error && <AdminFeedback tone="error" message={error} />}
         </div>

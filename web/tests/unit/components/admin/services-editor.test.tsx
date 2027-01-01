@@ -121,6 +121,17 @@ describe("服務項目編輯", () => {
     await waitFor(() => expect(publishes()).toHaveLength(1));
   });
 
+  it("確認框同時列出其他會變更的項目", async () => {
+    const user = setup({
+      published: page(),
+      draft: page({ seoTitle: "新標題", title: "新的頁面標題", intro: "新說明", concerns: [], services: [service("a", "新策略"), service("b", "廣告")] }),
+    });
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(/其他修改：標題、說明/);
+    expect(dialog).toHaveTextContent("服務內容");
+  });
+
   it("他人剛發布了新服務時，覆寫確認列出它會下架", async () => {
     const user = setup({ draft: page({ title: "我的標題" }) });
     send.mockResolvedValueOnce(Response.json({ success: false, message: "公開內容已經更新" }, { status: 428, headers: { "X-Public-Revision": "9" } }));

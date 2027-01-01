@@ -26,13 +26,21 @@ function headingBefore(node: Node) {
   return null;
 }
 
-/** 標題到下一個二級標題之間只剩空白。 */
-function hasEmptyBody(heading: Image) {
+/** 空白文字，或只有換行與空白（含 &nbsp;）的段落；編輯器會在圖片後留下空段落。 */
+function isBlank(node: Node) {
+  return isWhitespace(node) || (node.type === "tag" && node.name === "p"
+    && node.children.every((child) => isWhitespace(child) || (child.type === "tag" && child.name === "br")));
+}
+
+/** 標題到下一個二級標題之間只剩空白時回傳這些節點，否則回傳 null。 */
+function emptyBody(heading: Image) {
+  const nodes: Node[] = [];
   for (let node = heading.next; node; node = node.next) {
-    if (node.type === "tag" && node.name === "h2") return true;
-    if (!isWhitespace(node)) return false;
+    if (node.type === "tag" && node.name === "h2") break;
+    if (!isBlank(node)) return null;
+    nodes.push(node);
   }
-  return true;
+  return nodes;
 }
 
 function extractFirstFigure(document: Document) {
@@ -57,9 +65,10 @@ function extractFirstFigure(document: Document) {
     parent = next;
   }
   // 這一段只有圖時，標題跟著圖走，錨點才不會指向空段落
-  if (heading && hasEmptyBody(heading)) {
+  const blanks = heading && emptyBody(heading);
+  if (heading && blanks) {
     figure.headingHtml = serializeHtml(heading);
-    DomUtils.removeElement(heading);
+    [heading, ...blanks].forEach((node) => DomUtils.removeElement(node));
   }
   return figure;
 }

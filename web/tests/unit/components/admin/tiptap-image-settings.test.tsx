@@ -14,6 +14,26 @@ const select = (editor: Editor, pos = 0) => {
   act(() => { editor.commands.setNodeSelection(pos); });
 };
 
+// jsdom 沒有文字的版面方法；插入後捲到游標時會用到
+for (const prototype of [Text.prototype, Range.prototype]) {
+  Object.assign(prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
+}
+const stubLibrary = () => vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json({
+  success: true,
+  data: url.includes("view=metadata")
+    ? { upload: { altText: null } }
+    : { items: [{ id: "n", src: "/api/files/n", originalName: "photo.png" }], page: 1, totalPages: 1 },
+})));
+async function insertFromLibrary() {
+  await userEvent.click(screen.getByRole("button", { name: "從媒體庫選擇內文圖片" }));
+  await userEvent.click(await screen.findByRole("button", { name: "photo.png" }));
+  await userEvent.click(await screen.findByRole("button", { name: "插入到內容" }));
+}
+/** 各區塊依序的內容：圖片列網址，文字區塊列文字。 */
+const blocks = (editor: Editor) =>
+  Array.from({ length: editor.state.doc.childCount }, (_, index) => editor.state.doc.child(index))
+    .map((node) => (node.attrs.src as string | undefined) ?? node.textContent);
+
 describe("編輯器的圖片設定", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -92,6 +112,46 @@ describe("編輯器的圖片設定", () => {
 
     expect(read()).not.toContain("data-mobile-src");
     expect(editor.getHTML()).not.toContain("data-mobile-src");
+  });
+
+  it("移除手機版後焦點留在面板內", async () => {
+    const { editor } = await openEditor(saved);
+    select(editor);
+
+    await userEvent.click(screen.getByRole("button", { name: "移除：手機版圖片" }));
+
+    expect(screen.getByRole("group", { name: "圖片設定" })).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it.each([
+    ["空白段落", "<p>AAA</p><p></p>", 6, 1, ["AAA", "/api/files/n", "X"]],
+    ["連續兩張", "<p>AAA</p><p></p>", 6, 2, ["AAA", "/api/files/n", "/api/files/n", "X"]],
+    ["段落中間", "<p>AAABBB</p>", 4, 1, ["AAA", "/api/files/n", "XBBB"]],
+    ["段落開頭", "<p>AAA</p>", 1, 1, ["/api/files/n", "XAAA"]],
+    ["段落結尾且後面還有段落", "<p>AAA</p><p>CCC</p>", 4, 1, ["AAA", "/api/files/n", "X", "CCC"]],
+    ["段落結尾且後面是標題", "<p>AAA</p><h2>CCC</h2>", 4, 2, ["AAA", "/api/files/n", "/api/files/n", "X", "CCC", ""]],
+    ["程式碼區塊結尾", "<pre><code>abc</code></pre>", 4, 1, ["abc", "/api/files/n", "X"]],
+    ["程式碼區塊結尾且後面有段落", "<pre><code>abc</code></pre><p>CCC</p>", 4, 1, ["abc", "/api/files/n", "X", "CCC"]],
+  ])("插入圖片後直接打字不蓋掉圖片：%s",async (_name, value, caret, times, expected) => {
+    stubLibrary();
+    const { editor } = await openEditor(value);
+    act(() => { editor.commands.setTextSelection(caret); });
+
+    for (let count = 0; count < times; count++) await insertFromLibrary();
+    act(() => { editor.commands.insertContent("X"); });
+
+    expect(blocks(editor)).toEqual(expected);
+  });
+
+  it("圖片被選取時插入另一張，原圖保留", async () => {
+    stubLibrary();
+    const { editor } = await openEditor('<img src="/api/files/a" alt="圖"><p>CCC</p>');
+    select(editor);
+
+    await insertFromLibrary();
+    act(() => { editor.commands.insertContent("X"); });
+
+    expect(blocks(editor)).toEqual(["/api/files/a", "/api/files/n", "X", "CCC"]);
   });
 
   it("從媒體庫選擇手機版圖片，連同尺寸寫入目前的圖片", async () => {

@@ -29,6 +29,8 @@ const mockChain = {
   setLink: vi.fn().mockReturnThis(),
   unsetLink: vi.fn().mockReturnThis(),
   setImage: vi.fn().mockReturnThis(),
+  command: vi.fn().mockReturnThis(),
+  scrollIntoView: vi.fn().mockReturnThis(),
   setTextAlign: vi.fn().mockReturnThis(),
   setHorizontalRule: vi.fn().mockReturnThis(),
   run: vi.fn(),
@@ -43,6 +45,7 @@ const mockEditor = {
   getAttributes: vi.fn().mockReturnValue({}),
   chain: vi.fn().mockReturnValue(mockChain),
   commands: mockCommands,
+  view: { focus: vi.fn() },
   isEditable: true,
 };
 

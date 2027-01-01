@@ -170,6 +170,37 @@ describe("換封面時的替代文字", () => {
   });
 });
 
+describe("移除封面後的焦點", () => {
+  function Uploader({ canUpload, compact }: { canUpload: boolean; compact?: boolean }) {
+    const [cover, setCover] = useState("/api/files/old");
+    return (
+      <UploadPermissionProvider canUpload={canUpload}>
+        <CoverUploader compact={compact} label="圖片" purpose="cover" coverImage={cover} onCoverChange={setCover} onError={vi.fn()} />
+      </UploadPermissionProvider>
+    );
+  }
+
+  it.each([["一般", false], ["精簡", true]])("%s模式：焦點移到同一列可用的按鈕", async (_name, compact) => {
+    render(<Uploader canUpload compact={compact} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /移除/ }));
+
+    expect(document.activeElement?.tagName).toBe("BUTTON");
+    expect(document.activeElement).toBeEnabled();
+  });
+
+  // 沒有上傳權限時上傳與媒體庫按鈕都不顯示，沒有其他按鈕可接手
+  it.each([["一般", false], ["精簡", true]])("%s模式沒有上傳權限：焦點留在按鈕列", async (_name, compact) => {
+    render(<Uploader canUpload={false} compact={compact} />);
+    const remove = screen.getByRole("button", { name: /移除/ });
+    const row = remove.parentElement;
+
+    await userEvent.click(remove);
+
+    expect(row).toHaveFocus();
+  });
+});
+
 describe("首頁區塊換圖時的替代文字", () => {
   const sections = () => {
     const initial = structuredClone(DEFAULT_HOMEPAGE);

@@ -55,6 +55,19 @@ it("取圖後分段只剩空白時，標題併到圖表區並保留原錨點", (
   expect(kept.sections).toHaveLength(1);
 });
 
+it.each([
+  ["空段落", "<p></p>"], ["只有換行", "<p><br></p>"], ["只有空白", "<p>   </p>"], ["只有不換行空白", "<p>&nbsp;</p>"],
+  ["多個空段落", "<p></p>\n<p><br /></p>"],
+])("取圖後只剩%s時，標題同樣併到圖表區，不留下孤立標題", (_name, blank) => {
+  const image = '<p><img src="/c.png" alt="趨勢圖"></p>';
+  const { lead, figure, sections } = extract(`<h2>成長</h2>${image}${blank}<h2>意義</h2><p>內容</p>`);
+  expect(figure?.headingHtml).toContain("成長");
+  expect(sections).toHaveLength(1);
+  expect(lead).toBe("");
+  // 沒有下一個標題時也一樣
+  expect(extract(`<h2>成長</h2>${image}${blank}`)).toMatchObject({ lead: "", sections: [] });
+});
+
 it("一般模式的圖片 title 轉成圖說，圖片本身不再帶 title，也不退回替代文字", () => {
   const { figure, sections } = extract(rendered(`${titled("曝光 &amp; 點擊 &lt;近三個月&gt;")}<h2>段落</h2>${titled("第二張")}`));
   expect(figure?.caption).toBe("曝光 & 點擊 <近三個月>");

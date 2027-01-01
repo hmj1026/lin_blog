@@ -26,6 +26,14 @@ describe("手機版圖片算使用中（資料庫）", () => {
     for (const { id: uploadId } of [inPost, inDraft]) {
       expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(uploadId)).toMatchObject({ ok: false, reason: "referenced" });
     }
+    const labels = async (uploadId: string) =>
+      (await mediaReferenceRepositoryPrisma.listStructuredReferences(uploadId)).map(({ label }) => label);
+    expect(await labels(inPost.id)).toEqual(["文章內文：文章（手機版圖片）"]);
+    expect(await labels(inDraft.id)).toEqual(["未發布的變更內文：文章（手機版圖片）"]);
+    expect(await labels(desktop.id)).toEqual(["文章內文：文章", "未發布的變更內文：文章"]);
+    // 頁面草稿以 JSON 比對，引號經過跳脫
+    await prisma.pageDraft.create({ data: { page: "about", baseRevision: 0, content: { aboutContent: content(desktop.id, inPost.id) } } });
+    expect(await labels(inPost.id)).toContain("關於我草稿內容（手機版圖片）");
     expect(await prisma.upload.count({ where: { deletedAt: null } })).toBe(3);
   });
 

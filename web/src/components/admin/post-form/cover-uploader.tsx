@@ -34,10 +34,12 @@ type CoverUploaderProps = {
   compact?: boolean;
   /** 接在按鈕列後面的動作。 */
   actions?: React.ReactNode;
+  /** 預覽圖的高度。只套在預覽圖上；用外層後代選擇器會連裁切視窗與媒體庫的圖一起壓扁。 */
+  previewHeight?: "h-48" | "h-24";
 };
 
 export function CoverUploader({
-  purpose, coverImage, onCoverChange, onError, showPreview = true, label, pickerLabel = label, onPick, compact, actions,
+  purpose, coverImage, onCoverChange, onError, showPreview = true, label, pickerLabel = label, onPick, compact, actions, previewHeight = "h-48",
 }: CoverUploaderProps) {
   const canUpload = useCanUpload();
   const circle = imagePurposes[purpose].frame === "circle";
@@ -121,7 +123,7 @@ export function CoverUploader({
       onSelect={onPick ?? (({ src }) => onCoverChange(src))} />
   );
   const controls = (
-        <div ref={actionsRef} className={`flex flex-wrap items-center ${compact ? "gap-2" : "gap-3"}`}>
+        <div ref={actionsRef} tabIndex={-1} className={`flex flex-wrap items-center ${compact ? "gap-2" : "gap-3"}`}>
           {canUpload && (
               <Button
                 type="button"
@@ -155,7 +157,13 @@ export function CoverUploader({
               size={size}
               disabled={!coverImage || busy}
               aria-label={compact ? `移除：${label}` : undefined}
-              onClick={() => onCoverChange("")}
+              onClick={(event) => {
+                // 移除後這顆按鈕停用或消失，焦點先交給同一列可用的按鈕，才不會掉到頁面開頭；
+                // 沒有上傳權限時沒有其他按鈕，留在按鈕列本身
+                const others = [...(actionsRef.current?.querySelectorAll("button") ?? [])];
+                (others.find((button) => button !== event.currentTarget && !button.disabled) ?? actionsRef.current)?.focus();
+                onCoverChange("");
+              }}
             >
               {compact ? "移除" : `移除${imageLabel ?? "封面"}`}
             </Button>
@@ -182,7 +190,7 @@ export function CoverUploader({
         {!circle && showPreview && coverImage && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-base-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverImage} alt={`${label ?? "封面"}預覽`} className="h-48 w-full object-contain" />
+            <img src={coverImage} alt={`${label ?? "封面"}預覽`} className={`${previewHeight} w-full object-contain`} />
           </div>
         )}
     </>
