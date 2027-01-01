@@ -9,20 +9,25 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
-import { toolsUseCases } from "@/modules/tools";
+import { toolPublicQueries, toolsUseCases } from "@/modules/tools";
 import { uniqueConflict } from "../../helpers/unique-conflict";
 
 describe("變更紀錄的資源介接", () => {
-  beforeEach(() => { vi.spyOn(toolsUseCases, "listAdmin").mockResolvedValue([]); });
+  beforeEach(() => {
+    vi.spyOn(toolsUseCases, "listAdmin").mockResolvedValue([]);
+    vi.spyOn(toolPublicQueries, "list").mockResolvedValue([]);
+  });
   afterEach(() => vi.restoreAllMocks());
 
   it("首頁指定的工具以名稱比較；沒有文章權限時不透露未上架工具的名稱", async () => {
     vi.spyOn(postsUseCases, "listActiveCategories").mockResolvedValue([]);
     vi.spyOn(postsUseCases, "listActiveFeaturedPostMetadata").mockResolvedValue([]);
     vi.spyOn(sitePagesUseCases, "getServices").mockResolvedValue({ services: [] } as never);
+    // 有未發布草稿時，listAdmin 給的是草稿名稱
     vi.spyOn(toolsUseCases, "listAdmin").mockResolvedValue([
-      { id: "a", published: true, content: { name: "試算器" } }, { id: "b", published: false, content: { name: "籌備中" } },
+      { id: "a", published: true, content: { name: "草稿改名" } }, { id: "b", published: false, content: { name: "籌備中" } },
     ] as never);
+    vi.spyOn(toolPublicQueries, "list").mockResolvedValue([{ id: "a", content: { name: "試算器" } }] as never);
     const { names, describe } = revisionResources.getResource("homepage");
     const extras = (toolIds: string[]) => ({ sectionExtras: { tools: { toolIds } } });
 
@@ -105,4 +110,17 @@ describe("變更紀錄的資源介接", () => {
       status: 409, message: expect.stringContaining(message),
     });
   });
+});
+
+it("工具變更紀錄顯示文章標題，找不到時顯示已刪除", async () => {
+  const adapter = revisionResources.getResource("tool");
+  vi.spyOn(postsUseCases, "listActiveFeaturedPostMetadata").mockResolvedValue([
+    { id: "p1", title: "文章標題", type: "ARTICLE", status: "PUBLISHED", publishedAt: null, deletedAt: null },
+  ] as never);
+  const names = await adapter.names!(["p1", "gone"], true);
+  const content = (postId: string) => ({ content: { next: { type: "post", postId } } });
+  expect(adapter.describe!("content", content("p1"), content("gone"), names)).toEqual([{
+    label: "工具內容", revision: "下一步：文章：文章標題", current: "下一步：文章：已刪除的文章",
+  }]);
+  vi.restoreAllMocks();
 });

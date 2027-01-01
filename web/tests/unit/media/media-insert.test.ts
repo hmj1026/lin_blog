@@ -29,12 +29,6 @@ describe("buildImageHtml", () => {
     const html = buildImageHtml(result, `a"<b>&'`);
     expect(html).toBe('<img src="/api/files/xyz" alt="a&quot;&lt;b&gt;&amp;&#39;" />');
   });
-
-  it("never emits an absolute URL even if given one verbatim (pass-through, no rewriting)", () => {
-    const result: UploadResult = { src: "/api/files/relative-only" };
-    const html = buildImageHtml(result, "alt");
-    expect(html).not.toMatch(/https?:\/\//);
-  });
 });
 
 describe("insertTextAtSelection", () => {

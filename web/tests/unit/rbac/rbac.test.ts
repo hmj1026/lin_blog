@@ -30,20 +30,6 @@ describe("RBAC", () => {
       const result = await roleHasPermission("role-1", "posts:write");
       expect(result).toBe(false);
     });
-
-    it("回傳 false 當角色已被刪除", async () => {
-      (securityAdminUseCases.roleHasPermission as ReturnType<typeof vi.fn>).mockResolvedValue(false);
-
-      const result = await roleHasPermission("role-1", "posts:write");
-      expect(result).toBe(false);
-    });
-
-    it("回傳 false 當角色不存在", async () => {
-      (securityAdminUseCases.roleHasPermission as ReturnType<typeof vi.fn>).mockResolvedValue(false);
-
-      const result = await roleHasPermission("non-existent", "posts:write");
-      expect(result).toBe(false);
-    });
   });
 
   describe("roleHasAnyPermission", () => {
@@ -60,13 +46,6 @@ describe("RBAC", () => {
       const result = await roleHasAnyPermission("role-1", ["posts:read", "posts:write"]);
       expect(result).toBe(false);
     });
-
-    it("回傳 false 當角色已被刪除", async () => {
-      (securityAdminUseCases.roleHasAnyPermission as ReturnType<typeof vi.fn>).mockResolvedValue(false);
-
-      const result = await roleHasAnyPermission("role-1", ["posts:write"]);
-      expect(result).toBe(false);
-    });
   });
 
   describe("listRolePermissions", () => {
@@ -75,13 +54,6 @@ describe("RBAC", () => {
 
       const result = await listRolePermissions("role-1");
       expect(result).toEqual(["posts:read", "posts:write"]);
-    });
-
-    it("回傳空陣列當角色無權限", async () => {
-      (securityAdminUseCases.listRolePermissions as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-
-      const result = await listRolePermissions("role-1");
-      expect(result).toEqual([]);
     });
   });
 });

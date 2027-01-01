@@ -157,125 +157,27 @@ describe("posts use cases", () => {
         expect(callArg.content).not.toContain("<div");
     });
 
-    it("preserves showRawHtmlToc on import (create path)", async () => {
-        posts.getBySlug.mockResolvedValue(null);
-        // @ts-ignore - showRawHtmlToc not yet declared on ImportPost input type
-        await useCases.importPosts({
-          posts: [
-            {
-              slug: "toc-create",
-              title: "t",
-              excerpt: "e",
-              content: "<p>hi</p>",
-              allowRawHtml: true,
-              showRawHtmlToc: true,
-            },
-          ],
-        });
-
-        expect(posts.create).toHaveBeenCalledWith(
-          expect.objectContaining({
-            allowRawHtml: true,
-            showRawHtmlToc: true,
-          })
-        );
-    });
-
-    it("preserves showRawHtmlToc on import (overwrite path)", async () => {
-        posts.getBySlug.mockResolvedValue(existingPost);
-        // @ts-ignore - showRawHtmlToc not yet declared on ImportPost input type
-        await useCases.importPosts({
-          posts: [
-            {
-              slug: "toc-overwrite",
-              title: "t",
-              excerpt: "e",
-              content: "<p>hi</p>",
-              allowRawHtml: true,
-              showRawHtmlToc: true,
-            },
-          ],
-          mode: "overwrite",
-        });
-
+    it.each([
+      { path: "create", label: "allowRawHtml 為 true 時保留 showRawHtmlToc", flags: { allowRawHtml: true, showRawHtmlToc: true }, expected: { allowRawHtml: true, showRawHtmlToc: true } },
+      { path: "overwrite", label: "allowRawHtml 為 true 時保留 showRawHtmlToc", flags: { allowRawHtml: true, showRawHtmlToc: true }, expected: { allowRawHtml: true, showRawHtmlToc: true } },
+      { path: "create", label: "未提供 showRawHtmlToc 時預設 false", flags: {}, expected: { showRawHtmlToc: false } },
+      { path: "overwrite", label: "未提供 showRawHtmlToc 時預設 false", flags: {}, expected: { showRawHtmlToc: false } },
+      { path: "create", label: "allowRawHtml 為 false 時將 showRawHtmlToc 歸為 false", flags: { allowRawHtml: false, showRawHtmlToc: true }, expected: { showRawHtmlToc: false } },
+      { path: "overwrite", label: "allowRawHtml 為 false 時將 showRawHtmlToc 歸為 false", flags: { allowRawHtml: false, showRawHtmlToc: true }, expected: { showRawHtmlToc: false } },
+    ])("匯入 $path：$label", async ({ path, flags, expected }) => {
+      posts.getBySlug.mockResolvedValue(path === "overwrite" ? existingPost : null);
+      await useCases.importPosts({
+        posts: [{ slug: `toc-${path}`, title: "t", excerpt: "e", content: "<p>hi</p>", ...flags }],
+        ...(path === "overwrite" ? { mode: "overwrite" as const } : {}),
+      });
+      if (path === "create") {
+        expect(posts.create).toHaveBeenCalledWith(expect.objectContaining(expected));
+      } else {
         expect(posts.updateWithVersion).toHaveBeenCalledWith(expect.objectContaining({
           id: "existing",
-          update: expect.objectContaining({ allowRawHtml: true, showRawHtmlToc: true }),
+          update: expect.objectContaining(expected),
         }));
-    });
-
-    it("defaults missing showRawHtmlToc to false on import (create path)", async () => {
-        posts.getBySlug.mockResolvedValue(null);
-        await useCases.importPosts({
-          posts: [
-            {
-              slug: "toc-default-create",
-              title: "t",
-              excerpt: "e",
-              content: "<p>hi</p>",
-            },
-          ],
-        });
-
-        const callArg = posts.create.mock.calls[0][0];
-        expect(callArg.showRawHtmlToc).toBe(false);
-    });
-
-    it("defaults missing showRawHtmlToc to false on import (overwrite path)", async () => {
-        posts.getBySlug.mockResolvedValue(existingPost);
-        await useCases.importPosts({
-          posts: [
-            {
-              slug: "toc-default-overwrite",
-              title: "t",
-              excerpt: "e",
-              content: "<p>hi</p>",
-            },
-          ],
-          mode: "overwrite",
-        });
-
-        const callArg = posts.updateWithVersion.mock.calls[0][0].update;
-        expect(callArg.showRawHtmlToc).toBe(false);
-    });
-
-    it("normalizes showRawHtmlToc to false on import when allowRawHtml is false (create path)", async () => {
-        posts.getBySlug.mockResolvedValue(null);
-        await useCases.importPosts({
-          posts: [
-            {
-              slug: "toc-norm-create",
-              title: "t",
-              excerpt: "e",
-              content: "<p>hi</p>",
-              allowRawHtml: false,
-              showRawHtmlToc: true,
-            },
-          ],
-        });
-
-        const callArg = posts.create.mock.calls[0][0];
-        expect(callArg.showRawHtmlToc).toBe(false);
-    });
-
-    it("normalizes showRawHtmlToc to false on import when allowRawHtml is false (overwrite path)", async () => {
-        posts.getBySlug.mockResolvedValue(existingPost);
-        await useCases.importPosts({
-          posts: [
-            {
-              slug: "toc-norm-overwrite",
-              title: "t",
-              excerpt: "e",
-              content: "<p>hi</p>",
-              allowRawHtml: false,
-              showRawHtmlToc: true,
-            },
-          ],
-          mode: "overwrite",
-        });
-
-        const callArg = posts.updateWithVersion.mock.calls[0][0].update;
-        expect(callArg.showRawHtmlToc).toBe(false);
+      }
     });
 
     it("does not truthy-coerce a non-boolean showRawHtmlToc on import", async () => {

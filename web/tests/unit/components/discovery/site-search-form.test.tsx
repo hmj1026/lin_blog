@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SiteSearchForm } from "@/components/discovery/site-search-form";
 
 const pushMock = vi.fn();
@@ -33,14 +34,14 @@ describe("SiteSearchForm", () => {
 
     expect(pushMock).not.toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent(/請輸入關鍵字/);
-    expect(screen.getByLabelText("站內搜尋")).toHaveAttribute("aria-describedby", expect.stringContaining(""));
+    expect(screen.getByLabelText("站內搜尋")).toHaveAccessibleDescription(/請輸入關鍵字/);
   });
 
-  it("submits via the Enter key", () => {
+  it("submits via the Enter key", async () => {
+    const user = userEvent.setup();
     render(<SiteSearchForm />);
     const input = screen.getByLabelText("站內搜尋");
-    fireEvent.change(input, { target: { value: "keyword" } });
-    fireEvent.submit(input.closest("form")!);
+    await user.type(input, "keyword{Enter}");
 
     expect(pushMock).toHaveBeenCalledWith("/search?q=keyword");
   });

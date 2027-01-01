@@ -51,6 +51,23 @@
 
 `publishedAt` 為 `null` 或沒有時間的內容成為 `PUBLISHED` 時，寫入當下時間（取到秒）；新增、更新、發布變更、批次 `publish` 與匯入相同。`DRAFT` 與 `SCHEDULED` 不填，已有時間的不變。更新時省略此欄位保留原值，`null` 才是清空；覆寫匯入沒有時間的檔案（含 `null`）也保留原值。兩者的狀態為 `SCHEDULED` 時，只保留未來的原值，過去的改存 `null`，避免下次排程檢查就公開。
 
+### 行銷工具箱
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/tools` | 列出後台工具 | `posts:write` |
+| POST | `/api/tools` | 建立未上架工具；名稱與代稱必填，互動工具不可建立 | `posts:write` |
+| GET | `/api/tools/[id]` | 工具、草稿與公開版本 | `posts:write` |
+| DELETE | `/api/tools/[id]` | 刪除工具；互動工具不可刪除 | `posts:write` |
+| GET | `/api/tools/[id]/draft` | 草稿修訂資訊，沒有草稿時為 `null` | `posts:write` |
+| PUT | `/api/tools/[id]/draft` | 儲存 `{content,revision,publicRevision}`；不論是否上架都只寫草稿，不建立版本、不記活動；無草稿時公開版本必填；回傳 `revision`、`baseRevision`、`editorName`、`updatedAt` | `posts:write` |
+| DELETE | `/api/tools/[id]/draft` | 捨棄草稿，body `{revision}` | `posts:write` |
+| POST | `/api/tools/[id]/draft/publish` | 上架或發布；body `{revision,publicRevision?,confirm?,published?}`；有草稿用草稿，沒有草稿（未上架）用工具資料且公開版本必填；代稱重複在上架條件中指出；`published` 是畫面以為的上架狀態，與實際不同回 412（`PUBLISH_STATE_CHANGED`） | `posts:write` |
+| POST | `/api/tools/[id]/unpublish` | 下架；只改公開狀態，保留草稿 | `posts:write` |
+
+工具草稿修訂號不符回 412，公開版本衝突回 428 並以 `X-Public-Revision` 回傳最新版本；確認覆蓋時將該值放入 `confirm`。沒有草稿時公開版本過期回 412，須載入最新後再上架，`confirm` 不能略過。上架條件不符回 400，`problems` 列出欄位與原因。工具類型不可變更。
+
+
 ### 未發布的變更
 
 公開中的文章與案例，修改先存成未發布的變更，每篇最多一份；發布前不影響公開頁、公開 API、搜尋、RSS 與 sitemap。草稿與排程中的文章不使用這些端點。修改型方法需同源；回應一律 `Cache-Control: private, no-store`，且不回傳變更的內容。
@@ -390,7 +407,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 限流以來源與路由樣式計算，每 5 分鐘：
 
 - 一般 API：100 次。
-- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/page-drafts/services`、`PUT /api/page-drafts/collaboration`、`PUT /api/posts/[id]/draft`：各自獨立的 300 次；最後一項所有文章合計。
+- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/page-drafts/services`、`PUT /api/page-drafts/collaboration`、`PUT /api/posts/[id]/draft`、`PUT /api/tools/[id]/draft`：各自獨立的 300 次；文章與工具各自合計。
 - `GET`、`HEAD /api/files/[id]`：所有檔案與寬度合計 1000 次，與上列分開計算。
 
 ### Newsletter 管理者測試

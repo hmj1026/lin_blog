@@ -373,14 +373,6 @@ describe("PostListClient", () => {
     }));
   });
 
-  it("renders preview button for each post", () => {
-    render(<PostListClient posts={mockPosts} />);
-
-    // Each post should have a preview button
-    const previewButtons = screen.getAllByText("預覽");
-    expect(previewButtons).toHaveLength(mockPosts.length);
-  });
-
   it("opens preview in new tab with correct URL", async () => {
     const openMock = vi.fn();
     vi.stubGlobal("open", openMock);
@@ -388,6 +380,7 @@ describe("PostListClient", () => {
     render(<PostListClient posts={mockPosts} />);
 
     const previewButtons = screen.getAllByText("預覽");
+    expect(previewButtons).toHaveLength(mockPosts.length);
     await userEvent.click(previewButtons[0]);
 
     expect(openMock).toHaveBeenCalledWith(

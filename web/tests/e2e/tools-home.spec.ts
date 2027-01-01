@@ -7,7 +7,7 @@ import { DEFAULT_HOMEPAGE } from "../../src/modules/site-appearance/domain/homep
 import { loginAsAdmin } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { pressWhenHydrated } from "./helpers/hydration";
-import { discardHomepageDraft, latestHomepageRevision, publishPage, restorePublicHomepage, savePageDraft } from "./helpers/page-drafts";
+import { discardHomepageDraft, latestHomepageRevision, publishDraft, publishPage,restorePublicHomepage, savePageDraft } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
 const run = `th-${randomUUID().slice(0, 8)}`;
@@ -145,26 +145,35 @@ for (const layout of SITE_LAYOUTS) {
   });
 }
 
-test("缺少新欄位的舊設定仍可讀取、預覽與儲存", async ({ page }) => {
+test("缺少新欄位的舊設定仍可讀取、預覽與發布", async ({ page }) => {
   await loginAsAdmin(page);
   await discardHomepageDraft(page);
-  const old = homepage("V9", []);
-  const { tools: extra, ...extras } = old.sectionExtras!;
-  const oldTools = { eyebrow: extra!.eyebrow, title: extra!.title, description: extra!.description, links: extra!.links };
-  // 舊版草稿：導覽沒有工具箱，工具區塊沒有挑選欄位
+  const current = homepage("V9", []);
+  const arrangement = current.arrangements!.V9!;
+  const { tools: extra, ...extras } = current.sectionExtras!;
+  // 舊版格式：導覽與版面排列沒有工具箱，工具區塊沒有挑選欄位
+  const old = {
+    ...current,
+    navItems: current.navItems.filter(({ key }) => key !== "tools"),
+    arrangements: { V9: { ...arrangement, blocks: arrangement.blocks.filter(({ key }) => key !== "tools") } },
+    sectionExtras: { ...extras, tools: { eyebrow: extra!.eyebrow, title: extra!.title, description: extra!.description, links: extra!.links } },
+  };
+  // 儲存 API 會補上缺少的欄位，直接改寫草稿才留得住舊格式
   await savePageDraft(page, "homepage", old);
-  const row = await prisma.pageDraft.findUniqueOrThrow({ where: { page: "homepage" } });
-  await prisma.pageDraft.update({
-    where: { page: "homepage" },
-    data: { content: { ...(row.content as object), navItems: old.navItems.filter(({ key }) => key !== "tools"), sectionExtras: { ...extras, tools: oldTools } } },
-  });
+  await prisma.pageDraft.update({ where: { page: "homepage" }, data: { content: old } });
   try {
     await gotoSettled(page, "/admin/appearance");
     await expect(page.getByLabel("/tools 導覽名稱")).toHaveValue("工具箱");
     await expect(page.getByLabel("顯示/tools")).not.toBeChecked();
     await gotoSettled(page, "/admin/preview/homepage?layout=V9");
-    await expect(block(page).getByRole("heading", { level: 3 })).toHaveCount(3);
-    await savePageDraft(page, "homepage", old);
+    await expect(page.locator("header").first()).toBeVisible();
+    await expect(block(page)).toHaveCount(0);
+
+    await publishDraft(page, "homepage");
+    await gotoSettled(page, "/");
+    await expect(page.locator("header").first()).toBeVisible();
+    await expect(block(page)).toHaveCount(0);
+    await expect(page.locator("a[href='/tools']")).toHaveCount(0);
   } finally {
     await discardHomepageDraft(page);
   }

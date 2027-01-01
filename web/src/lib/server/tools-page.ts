@@ -6,6 +6,7 @@ import { postsQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/serve
 import { contentPath } from "@/lib/utils/url";
 import { isReadablePost } from "@/modules/posts";
 import { toolPublicQueries } from "@/modules/tools";
+import type { Tool } from "@/modules/tools/client";
 import { toPublicTool, type PublicTool } from "@/modules/tools/domain/public-view";
 
 function parse(row: Parameters<typeof toPublicTool>[0] & { id: string }) {
@@ -35,8 +36,12 @@ export const getPublicTool = cache(async (slug: string) => {
   const row = await toolPublicQueries.getBySlug(slug);
   if (!row) return null;
   const tool = parse(row);
-  if (!tool) return null;
+  return tool ? toolPageView(tool) : null;
+});
+
+/** 工具頁範本需要的資料；公開頁與後台預覽共用，下一步與內文清理的規則才一致。 */
+export async function toolPageView<T extends Tool>(tool: T) {
   const next = await nextLink(tool.content.next);
   const html = tool.kind === "ARTICLE" ? prepareForRender(tool.content.html, false).html : null;
   return { tool, next, html };
-});
+}

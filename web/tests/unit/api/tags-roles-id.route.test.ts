@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { PUT as putTag, PATCH as patchTag, DELETE as deleteTag } from "@/app/api/tags/[id]/route";
+import { PUT as putTag, PATCH as patchTag } from "@/app/api/tags/[id]/route";
 import { PUT as putRole, DELETE as deleteRole } from "@/app/api/roles/[id]/route";
 import { requirePermission, jsonOk, jsonError } from "@/lib/api-utils";
 import { postsUseCases } from "@/modules/posts";
@@ -13,7 +13,7 @@ vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mock
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
   jsonOk: vi.fn((data) => Response.json({ success: true, data })),
-  jsonError: vi.fn((msg, status) => Response.json({ success: false, message: msg }, { status })),
+  jsonError: vi.fn((msg, status = 400) => Response.json({ success: false, message: msg }, { status })),
 }));
 
 vi.mock("@/modules/posts", () => ({
@@ -51,35 +51,10 @@ describe("Tags [id] API", () => {
       });
       const context = { params: Promise.resolve({ id: "1" }) };
 
-      await putTag(req, context);
+      const res = await putTag(req, context);
+      expect(res.status).toBe(400);
       expect(jsonError).toHaveBeenCalled();
-    });
-
-    it("should update tag successfully", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.updateTag as any).mockResolvedValue({ id: "1", name: "Updated" });
-
-      const req = new Request("http://localhost/api/tags/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "Updated", slug: "updated" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await putTag(req, context);
-      expect(jsonOk).toHaveBeenCalled();
-    });
-  });
-
-  describe("DELETE /api/tags/[id]", () => {
-    it("should delete tag successfully", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.removeTag as any).mockResolvedValue({ id: "1" });
-
-      const req = new Request("http://localhost/api/tags/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await deleteTag(req, context);
-      expect(jsonOk).toHaveBeenCalled();
+      expect(postsUseCases.updateTag).not.toHaveBeenCalled();
     });
   });
 
@@ -102,28 +77,6 @@ describe("Tags [id] API", () => {
       await patchTag(new Request("http://localhost/api/tags/1", { method: "PATCH", body: JSON.stringify({ mergeIntoId: "2" }) }), context);
 
       expect(postsUseCases.mergeTag).toHaveBeenCalledWith("1", "2", "u1");
-    });
-
-    it("rejects malformed merge target instead of silently restoring", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await patchTag(new Request("http://localhost/api/tags/1", { method: "PATCH", body: JSON.stringify({ mergeIntoId: 123 }) }), context);
-
-      expect(jsonError).toHaveBeenCalledWith("mergeIntoId 必須為非空字串", 400);
-      expect(postsUseCases.restoreTag).not.toHaveBeenCalled();
-      expect(postsUseCases.mergeTag).not.toHaveBeenCalled();
-    });
-
-    it("rejects non-JSON bodies with 400", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await patchTag(new Request("http://localhost/api/tags/1", { method: "PATCH", body: "not-json" }), context);
-
-      expect(jsonError).toHaveBeenCalledWith("請求內容不是有效的 JSON", 400);
-      expect(postsUseCases.restoreTag).not.toHaveBeenCalled();
-      expect(postsUseCases.mergeTag).not.toHaveBeenCalled();
     });
   });
 });

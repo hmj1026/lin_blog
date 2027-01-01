@@ -50,27 +50,6 @@ describe("discoveryQueries", () => {
   });
 
   describe("searchPublicPosts", () => {
-    it("returns only public DTO fields for a successful search", async () => {
-      mockDiscoveryUseCases.searchPublicPosts.mockResolvedValue({
-        kind: "results",
-        query: "hello",
-        page: 1,
-        pageSize: 10,
-        total: 1,
-        items: [publicSummary],
-      });
-      const { discoveryQueries } = await import("@/lib/server-queries");
-
-      const result = await discoveryQueries.searchPublicPosts({ query: "hello" });
-
-      if (result.kind !== "results") throw new Error("expected results");
-      expect(result.items).toHaveLength(1);
-      expect(Object.keys(result.items[0]).sort()).toEqual(
-        ["category", "coverImage", "excerpt", "publishedAt", "slug", "title", "type"].sort()
-      );
-      expect(result.items[0]).not.toHaveProperty("id");
-    });
-
     it("returns a generalized error result instead of throwing when the use case fails", async () => {
       mockDiscoveryUseCases.searchPublicPosts.mockRejectedValue(new Error("db unavailable"));
       const { discoveryQueries } = await import("@/lib/server-queries");
@@ -100,49 +79,27 @@ describe("discoveryQueries", () => {
     });
   });
 
-  describe("listPopularPosts", () => {
-    it("wraps a successful result as ok: true with public DTOs only", async () => {
-      mockDiscoveryUseCases.listPopularPosts.mockResolvedValue([publicSummary]);
+  describe.each([
+    ["listPopularPosts", "discovery.popular_posts_failed"],
+    ["listLatestPosts", "discovery.latest_posts_failed"],
+  ] as const)("%s", (method, errorEvent) => {
+    it("成功時回傳 ok: true 與查詢結果", async () => {
+      mockDiscoveryUseCases[method].mockResolvedValue([publicSummary]);
       const { discoveryQueries } = await import("@/lib/server-queries");
 
-      const result = await discoveryQueries.listPopularPosts();
+      const result = await discoveryQueries[method]();
 
-      expect(result.ok).toBe(true);
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0]).not.toHaveProperty("id");
+      expect(result).toEqual({ ok: true, items: [publicSummary] });
     });
 
-    it("returns a generalized fallback instead of throwing when the use case fails", async () => {
-      mockDiscoveryUseCases.listPopularPosts.mockRejectedValue(new Error("db unavailable"));
+    it("失敗時回傳泛化空結果並記錄錯誤事件", async () => {
+      mockDiscoveryUseCases[method].mockRejectedValue(new Error("db unavailable"));
       const { discoveryQueries } = await import("@/lib/server-queries");
 
-      const result = await discoveryQueries.listPopularPosts();
+      const result = await discoveryQueries[method]();
 
       expect(result).toEqual({ ok: false, items: [] });
-      expect(logError).toHaveBeenCalledWith("discovery.popular_posts_failed", { code: "QUERY_FAILED" });
-    });
-  });
-
-  describe("listLatestPosts", () => {
-    it("wraps a successful result as ok: true with public DTOs only", async () => {
-      mockDiscoveryUseCases.listLatestPosts.mockResolvedValue([publicSummary]);
-      const { discoveryQueries } = await import("@/lib/server-queries");
-
-      const result = await discoveryQueries.listLatestPosts();
-
-      expect(result.ok).toBe(true);
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0]).not.toHaveProperty("id");
-    });
-
-    it("returns a generalized fallback instead of throwing when the use case fails", async () => {
-      mockDiscoveryUseCases.listLatestPosts.mockRejectedValue(new Error("db unavailable"));
-      const { discoveryQueries } = await import("@/lib/server-queries");
-
-      const result = await discoveryQueries.listLatestPosts();
-
-      expect(result).toEqual({ ok: false, items: [] });
-      expect(logError).toHaveBeenCalledWith("discovery.latest_posts_failed", { code: "QUERY_FAILED" });
+      expect(logError).toHaveBeenCalledWith(errorEvent, { code: "QUERY_FAILED" });
     });
   });
 });

@@ -49,15 +49,6 @@ async function readServices() {
   };
 }
 
-/** 首頁工具箱可挑選的工具；沒有文章權限時不帶出未上架工具的名稱。 */
-async function readTools(canWritePosts: boolean) {
-  return (await adminToolQueries.list()).map(({ id, published, content }) => {
-    const { name } = content as { name?: unknown };
-    const shown = (published || canWritePosts) && typeof name === "string" && name ? name : "未公開的工具";
-    return { id, published, name: shown };
-  });
-}
-
 export default async function AdminAppearancePage({ searchParams }: { searchParams?: Promise<{ tab?: string }> } = {}) {
   const session = await getSession();
   if (!session?.user?.email) redirect("/login");
@@ -67,8 +58,9 @@ export default async function AdminAppearancePage({ searchParams }: { searchPara
 
   // 先讀公開版本號再讀內容：中途有人發布時，基準只會偏舊而多一次確認
   const publicRevision = await pageDraftQueries.publicRevision("homepage");
-  const [canPublish, publicLayout, homepage, draft, categories, serviceChoices, params] = await Promise.all([
+  const [canPublish, canWritePosts, publicLayout, homepage, draft, categories, serviceChoices, params] = await Promise.all([
     roleHasPermission(roleId, PAGE_PUBLISH_PERMISSION),
+    roleHasPermission(roleId, "posts:write"),
     siteAppearanceQueries.getLayoutContent(),
     siteAppearanceQueries.getHomepage(),
     pageDraftQueries.get("homepage"),
@@ -78,11 +70,10 @@ export default async function AdminAppearancePage({ searchParams }: { searchPara
   ]);
   const content = (draft?.content ?? homepage) as Homepage;
   const ids = content.sections.find((section) => section.key === "featured")?.postIds ?? [];
-  const [choices, canWritePosts] = await Promise.all([
-    postsQueries.listFeaturedPostChoices(ids), roleHasPermission(roleId, "posts:write"),
+  const [choices, tools] = await Promise.all([
+    postsQueries.listFeaturedPostChoices(ids), adminToolQueries.listNames(canWritePosts),
   ]);
   const posts = hideUnreadableTitles(choices, canWritePosts);
-  const tools = await readTools(canWritePosts);
   const caseId = content.sections.find((section) => section.key === "cases")?.caseId ?? "";
   const [publicCases, problem, settings, missingImages] = await Promise.all([
     postsQueries.listPublishedPosts({ type: "CASE" }),

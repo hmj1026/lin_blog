@@ -19,6 +19,7 @@ describe("後台選單與頁籤", () => {
       ["內容管理", "/admin/posts", ["文章", "實戰案例", "固定頁面", "分類", "標籤", "產業", "匯入匯出"]],
       ["媒體庫", "/admin/media", ["媒體庫"]],
       ["外觀與首頁", "/admin/appearance", ["外觀與首頁"]],
+      ["行銷工具箱", "/admin/tools", ["行銷工具箱"]],
       ["聯絡與名單", "/admin/inquiries", ["合作聯絡", "電子報"]],
       ["站點設定", "/admin/settings", ["品牌與 SEO", "使用者", "角色權限"]],
     ]],
@@ -27,6 +28,7 @@ describe("後台選單與頁籤", () => {
       ["內容管理", "/admin/posts", ["文章", "實戰案例", "固定頁面", "分類", "標籤", "匯入匯出"]],
       ["媒體庫", "/admin/media", ["媒體庫"]],
       ["外觀與首頁", "/admin/appearance", ["外觀與首頁"]],
+      ["行銷工具箱", "/admin/tools", ["行銷工具箱"]],
     ]],
     ["只有統計", ["admin:access", "analytics:view"], [["儀表板", "/admin", ["總覽", "流量分析"]]]],
     ["只有聯絡", ["admin:access", "inquiries:manage"], [
@@ -40,6 +42,7 @@ describe("後台選單與頁籤", () => {
     ["只有文章", ["admin:access", "posts:write"], [
       ["儀表板", "/admin", ["總覽"]],
       ["內容管理", "/admin/posts", ["文章", "實戰案例", "匯入匯出"]],
+      ["行銷工具箱", "/admin/tools", ["行銷工具箱"]],
     ]],
     ["只有標籤與使用者", ["admin:access", "tags:manage", "users:manage"], [
       ["儀表板", "/admin", ["總覽"]],

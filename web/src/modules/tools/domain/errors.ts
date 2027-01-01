@@ -8,7 +8,7 @@ export class ToolPublishError extends ApiException {
 }
 
 export class ToolValidationError extends ApiException {
-  constructor(readonly field: string, message: string) {
-    super(message, 400);
+  constructor(readonly field: string, message: string, status = 400, code?: string) {
+    super(message, status, code);
   }
 }

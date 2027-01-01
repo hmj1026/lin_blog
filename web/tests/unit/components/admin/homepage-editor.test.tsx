@@ -293,8 +293,8 @@ describe("首頁草稿編輯", () => {
     await user.click(screen.getByRole("button", { name: "仍要發布" }));
     await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
     expect(send.mock.calls[0][0]).toBe("/api/page-drafts/homepage/publish");
-    expect(bodyOf(send, 0)).toEqual({ revision: 5 });
-    expect(bodyOf(send, 1)).toEqual({ revision: 5, confirm: 12 });
+    expect(bodyOf(send, 0)).toEqual({ revision: 5, publicRevision: 3 });
+    expect(bodyOf(send, 1)).toEqual({ revision: 5, publicRevision: 3, confirm: 12 });
     expect(screen.queryByText("有未發布的變更")).toBeNull();
     expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
   });

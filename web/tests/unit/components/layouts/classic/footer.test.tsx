@@ -66,5 +66,8 @@ describe("Footer", () => {
     render(await Footer());
 
     expect(screen.queryByText(/^分類：/)).toBeNull();
+    const link = screen.getByRole("link", { name: "隱私權說明" });
+    expect(link).toHaveAttribute("href", "/privacy");
+    expect(link).not.toHaveAttribute("tabindex", "-1");
   });
 });

@@ -79,35 +79,11 @@ describe("Posts Import API", () => {
       expect(postsUseCases.importPosts).not.toHaveBeenCalled();
     });
 
-    it("should import posts successfully", async () => {
+    it.each(["skip", "overwrite"] as const)("依 %s 模式匯入文章", async (mode) => {
       (requirePermission as any).mockResolvedValue(null);
       (postsUseCases.importPosts as any).mockResolvedValue({
-        created: 2,
-        updated: 0,
-        skipped: 0,
-        errors: [], publicationChanges: [],
-      });
-
-      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
-        method: "POST",
-        body: JSON.stringify({
-          posts: [
-            { slug: "p1", title: "t1", excerpt: "e1", content: "c1" },
-            { slug: "p2", title: "t2", excerpt: "e2", content: "c2" },
-          ],
-          mode: "skip",
-        }),
-      });
-
-      const res = await POST(req);
-      expect(res.status).toBe(200);
-    });
-
-    it("should handle overwrite mode", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.importPosts as any).mockResolvedValue({
-        created: 0,
-        updated: 1,
+        created: mode === "skip" ? 1 : 0,
+        updated: mode === "overwrite" ? 1 : 0,
         skipped: 0,
         errors: [], publicationChanges: [],
       });
@@ -116,13 +92,14 @@ describe("Posts Import API", () => {
         method: "POST",
         body: JSON.stringify({
           posts: [{ slug: "p1", title: "t1", excerpt: "e1", content: "c1" }],
-          mode: "overwrite",
+          mode,
         }),
       });
 
-      await POST(req);
+      const res = await POST(req);
+      expect(res.status).toBe(200);
       expect(postsUseCases.importPosts).toHaveBeenCalledWith(
-        expect.objectContaining({ mode: "overwrite" })
+        expect.objectContaining({ mode })
       );
     });
 
@@ -166,14 +143,6 @@ describe("Search API", () => {
       expect(jsonOk).toHaveBeenCalledWith({ items: [], total: 0, page: 1, pageSize: 10 });
     });
 
-    it("returns an empty bounded result for a whitespace query", async () => {
-      (discoveryQueries.searchPublicPosts as any).mockResolvedValue({ kind: "empty-query", query: "" });
-      const req = new NextRequest("http://localhost/api/search?q=   ");
-      await GET(req);
-
-      expect(jsonOk).toHaveBeenCalledWith({ items: [], total: 0, page: 1, pageSize: 10 });
-    });
-
     it("wires the search to discoveryQueries.searchPublicPosts, passing the page, and returns the bounded envelope", async () => {
       (discoveryQueries.searchPublicPosts as any).mockResolvedValue({
         kind: "results",
@@ -196,25 +165,14 @@ describe("Search API", () => {
       });
     });
 
-    it("defaults to page 1 when no page param is provided", async () => {
-      (discoveryQueries.searchPublicPosts as any).mockResolvedValue({
-        kind: "results",
-        query: "test",
-        page: 1,
-        pageSize: 10,
-        total: 0,
-        items: [],
-      });
-
-      const req = new NextRequest("http://localhost/api/search?q=test");
-      await GET(req);
-
-      expect(discoveryQueries.searchPublicPosts).toHaveBeenCalledWith({ query: "test", page: 1 });
-    });
-
-    it.each(["2junk", "2.9", "1e2"])(
-      "defaults malformed page %s to page 1",
-      async (page) => {
+    it.each([
+      ["未提供", ""],
+      ["2junk", "&page=2junk"],
+      ["2.9", "&page=2.9"],
+      ["1e2", "&page=1e2"],
+    ])(
+      "頁碼無效或未提供（%s）時退回第 1 頁",
+      async (_label, suffix) => {
         (discoveryQueries.searchPublicPosts as any).mockResolvedValue({
           kind: "results",
           query: "test",
@@ -224,7 +182,7 @@ describe("Search API", () => {
           items: [],
         });
 
-        const req = new NextRequest(`http://localhost/api/search?q=test&page=${page}`);
+        const req = new NextRequest(`http://localhost/api/search?q=test${suffix}`);
         await GET(req);
 
         expect(discoveryQueries.searchPublicPosts).toHaveBeenCalledWith({ query: "test", page: 1 });

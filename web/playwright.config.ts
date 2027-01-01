@@ -39,6 +39,7 @@ const AUTHED_SPECS = [
   "notebook-inner.spec.ts",
   "services-page.spec.ts",
   "settings-locations.spec.ts",
+  "tools-admin.spec.ts",
   "unpublished-changes.spec.ts",
   "upload-content.spec.ts",
 ];

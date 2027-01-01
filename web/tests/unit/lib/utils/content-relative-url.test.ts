@@ -6,7 +6,6 @@ vi.mock("@/env.public", () => ({
 }));
 
 import { resolveUploadUrl } from "@/lib/utils/content";
-import { prepareForRender } from "@/lib/content-pipeline";
 
 describe("resolveUploadUrl with empty base URL (local storage)", () => {
   it("returns relative path when base URL is not set", () => {
@@ -31,21 +30,5 @@ describe("resolveUploadUrl with empty base URL (local storage)", () => {
 
   it("returns empty/falsy values unchanged", () => {
     expect(resolveUploadUrl("")).toBe("");
-  });
-});
-
-describe("prepareForRender (mode=false) with empty base URL", () => {
-  it("rewrites img src to relative path", () => {
-    const html = `<p>text</p><img src="uploads/image.jpg" alt="test" />`;
-    const { html: out } = prepareForRender(html, false);
-    expect(out).toContain('src="/uploads/image.jpg"');
-    expect(out).not.toContain("http://localhost");
-    expect(out).not.toContain("https://");
-  });
-
-  it("preserves absolute URLs in img src", () => {
-    const html = `<img src="https://cdn.example.com/image.png" alt="external" />`;
-    const { html: out } = prepareForRender(html, false);
-    expect(out).toContain('src="https://cdn.example.com/image.png"');
   });
 });

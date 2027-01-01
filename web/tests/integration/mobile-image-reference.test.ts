@@ -45,3 +45,29 @@ describe("手機版圖片算使用中（資料庫）", () => {
       .rejects.toThrow(DeletedMediaReferenceError);
   });
 });
+
+describe("工具圖片引用（資料庫）", () => {
+  beforeEach(() => truncateAll(prisma));
+  afterAll(() => prisma.$disconnect());
+
+  it("工具與草稿的內文、手機版及分享圖片都擋下刪除，包含已刪除工具", async () => {
+    const images = await Promise.all(["tool-d.png", "tool-m.png", "tool-og.png", "draft-d.png", "draft-m.png", "draft-og.png"].map(upload));
+    const src = (index: number) => `/api/files/${images[index].id}`;
+    const tool = await prisma.tool.create({ data: {
+      slug: "tool", kind: "ARTICLE", deletedAt: new Date(),
+      content: { name: "工具名稱", html: content(images[0].id, images[1].id), ogImage: src(2) },
+    } });
+    await prisma.toolDraft.create({ data: {
+      toolId: tool.id, baseRevision: 0,
+      content: { slug: "tool", content: { name: "草稿名稱", html: content(images[3].id, images[4].id), ogImage: src(5) } },
+    } });
+    for (const [index, image] of images.entries()) {
+      expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(image.id)).toMatchObject({ ok: false, reason: "referenced" });
+      // 草稿引用的圖片顯示草稿的工具名稱
+      expect((await mediaReferenceRepositoryPrisma.listStructuredReferences(image.id)).map(({ label }) => label).join())
+        .toContain(index < 3 ? "工具名稱" : "草稿名稱");
+    }
+    expect((await mediaReferenceRepositoryPrisma.listStructuredReferences(images[1].id))[0].label).toContain("手機版圖片");
+    expect((await mediaReferenceRepositoryPrisma.listStructuredReferences(images[4].id))[0].label).toContain("手機版圖片");
+  });
+});

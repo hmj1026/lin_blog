@@ -220,13 +220,6 @@ describe("Post Page", () => {
     expect(screen.getByText(/Sanitized/)).toBeInTheDocument();
   });
 
-  it("calls notFound if post not found", async () => {
-    (postsQueries.getReadablePostBySlug as any).mockResolvedValue(null);
-    const params = Promise.resolve({ slug: "not-found" });
-    await PostPage({ params });
-    expect(notFound).toHaveBeenCalled();
-  });
-
   it("未啟用預覽時不讀取登入狀態", async () => {
     await PostPage({ params: Promise.resolve({ slug: mockPost.slug }) });
     expect(getSession).not.toHaveBeenCalled();

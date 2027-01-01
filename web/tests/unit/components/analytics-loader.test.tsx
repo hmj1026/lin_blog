@@ -45,16 +45,10 @@ describe("AnalyticsLoader", () => {
     },
   );
 
-  it.each(["/administrator-guide", "/contact/thanks", "/contacts", "/blog/contact", "/login-guide", "/blog/login"])("路徑相近的公開頁 %s 照常追蹤", (pathname) => {
+  it.each(["/administrator-guide", "/contact/thanks", "/contacts", "/blog/contact", "/login-guide", "/blog/login", "/blog/newsletter"])("路徑相近的公開頁 %s 照常追蹤", (pathname) => {
     usePathname.mockReturnValue(pathname);
     render(<AnalyticsLoader><p>公開內容</p></AnalyticsLoader>);
     expect(screen.getByTestId("analytics")).toBeInTheDocument();
     expect(screen.getByText("公開內容")).toBeVisible();
-  });
-
-  it("keeps tracking on ordinary pages", () => {
-    usePathname.mockReturnValue("/blog/newsletter");
-    render(<AnalyticsLoader />);
-    expect(screen.getByTestId("analytics")).toBeInTheDocument();
   });
 });

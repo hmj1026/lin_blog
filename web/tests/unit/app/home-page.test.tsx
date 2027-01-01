@@ -105,22 +105,18 @@ describe("Home Page", () => {
     await expect(Home()).rejects.toThrow("db down");
   });
 
-  it("renders hero section and content", async () => {
+  it("renders hero, featured and latest posts, and categories", async () => {
     const ui = await Home();
     render(ui);
 
     expect(screen.getByText("Hero Title")).toBeInTheDocument();
     expect(screen.getByText("Hero Subtitle")).toBeInTheDocument();
-  });
-
-  it("renders featured and latest posts", async () => {
-    const ui = await Home();
-    render(ui);
-
     expect(screen.getByText("Featured")).toBeInTheDocument();
     expect(screen.getByText("Latest")).toBeInTheDocument();
     // PostCard mock renders title
     expect(screen.getAllByText("Post One").length).toBeGreaterThan(0);
+    expect(screen.getByText("Categories")).toBeInTheDocument();
+    expect(screen.getByText("Tech")).toBeInTheDocument();
   });
 
   it("編輯風使用自己的首頁，不讀取經典版的資料", async () => {
@@ -129,21 +125,6 @@ describe("Home Page", () => {
     render(await Home());
     expect(screen.getByRole("heading", { level: 1, name: "行銷靈感誌" })).toBeInTheDocument();
     expect(postsQueries.listPublishedPosts).not.toHaveBeenCalled();
-  });
-
-  it("renders categories", async () => {
-    const ui = await Home();
-    render(ui);
-
-    expect(screen.getByText("Categories")).toBeInTheDocument();
-    expect(screen.getByText("Tech")).toBeInTheDocument();
-  });
-
-  it("delegates newsletter visibility and availability to the global acquisition boundary", async () => {
-    const ui = await Home();
-    render(ui);
-
-    expect(screen.getByText("NewsletterAcquisition")).toBeInTheDocument();
   });
 
   it("首頁區塊的訂閱表單以固定位置代號送出", async () => {

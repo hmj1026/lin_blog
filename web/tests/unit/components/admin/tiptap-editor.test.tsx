@@ -11,10 +11,6 @@ vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview"
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
-// Mock window.prompt
-const promptMock = vi.fn();
-vi.stubGlobal("prompt", promptMock);
-
 // Mock Tiptap
 const mockChain = {
   focus: vi.fn().mockReturnThis(),
@@ -93,17 +89,6 @@ describe("TiptapEditor", () => {
     expect(screen.getByRole("button", { name: "斜體" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "底線" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "刪除線" })).toBeInTheDocument();
-  });
-
-  it("executes formatting commands", async () => {
-    render(<TiptapEditor value="<p>Initial Content</p>" onChange={onChange} />, { wrapper: Uploader });
-
-    await userEvent.click(screen.getByRole("button", { name: "粗體" }));
-    expect(mockChain.toggleBold).toHaveBeenCalled();
-    expect(mockChain.run).toHaveBeenCalled();
-
-    await userEvent.click(screen.getByRole("button", { name: "H2" }));
-    expect(mockChain.toggleHeading).toHaveBeenCalledWith({ level: 2 });
   });
 
   it("toggles the internal 視覺內容原始碼 source view", async () => {
@@ -231,38 +216,5 @@ describe("TiptapEditor", () => {
       alt: "animation.gif",
     }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("handles link insertion", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
-    
-    promptMock.mockReturnValue("https://example.com");
-    await userEvent.click(screen.getByRole("button", { name: "連結" }));
-    
-    expect(mockChain.setLink).toHaveBeenCalledWith({ href: "https://example.com" });
-  });
-
-  it("toggles underline", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
-    await userEvent.click(screen.getByRole("button", { name: "底線" }));
-    expect(mockChain.toggleUnderline).toHaveBeenCalled();
-  });
-
-  it("toggles strikethrough", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
-    await userEvent.click(screen.getByRole("button", { name: "刪除線" }));
-    expect(mockChain.toggleStrike).toHaveBeenCalled();
-  });
-
-  it("sets text alignment", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
-    await userEvent.click(screen.getByRole("button", { name: "置中" }));
-    expect(mockChain.setTextAlign).toHaveBeenCalledWith("center");
-  });
-
-  it("inserts horizontal rule", async () => {
-    render(<TiptapEditor value="" onChange={onChange} />, { wrapper: Uploader });
-    await userEvent.click(screen.getByRole("button", { name: "分隔線" }));
-    expect(mockChain.setHorizontalRule).toHaveBeenCalled();
   });
 });

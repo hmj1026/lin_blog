@@ -22,33 +22,6 @@ describe("postSchema", () => {
         const result = postSchema.safeParse(invalidPost);
         expect(result.success).toBe(false);
     });
-
-    it("接受布林值 showRawHtmlToc 並保留其值", () => {
-        const validPost = {
-            slug: "test-slug",
-            title: "Test Title",
-            excerpt: "Test Excerpt",
-            content: "Test Content",
-            status: PostStatus.DRAFT,
-            showRawHtmlToc: true,
-        };
-        const result = postSchema.safeParse(validPost);
-        expect(result.success).toBe(true);
-        expect(result.data?.showRawHtmlToc).toBe(true);
-    });
-
-    it("拒絕非布林值的 showRawHtmlToc", () => {
-        const invalidPost = {
-            slug: "test-slug",
-            title: "Test Title",
-            excerpt: "Test Excerpt",
-            content: "Test Content",
-            status: PostStatus.DRAFT,
-            showRawHtmlToc: "yes",
-        };
-        const result = postSchema.safeParse(invalidPost);
-        expect(result.success).toBe(false);
-    });
 });
 
 describe("postApiSchema", () => {
@@ -87,30 +60,25 @@ describe("postApiSchema", () => {
         const result = postApiSchema.safeParse(invalidApiInput);
         expect(result.success).toBe(false);
     });
+});
 
-    it("接受布林值 showRawHtmlToc 並保留其值", () => {
-        const validApiInput = {
-            slug: "test-slug",
-            title: "Test Title",
-            excerpt: "Test Excerpt",
-            content: "Test Content",
-            showRawHtmlToc: true,
-        };
-        const result = postApiSchema.safeParse(validApiInput);
-        expect(result.success).toBe(true);
-        expect(result.data?.showRawHtmlToc).toBe(true);
-    });
+describe("showRawHtmlToc", () => {
+    const basePost = {
+        slug: "test-slug",
+        title: "Test Title",
+        excerpt: "Test Excerpt",
+        content: "Test Content",
+    };
 
-    it("拒絕非布林值的 showRawHtmlToc", () => {
-        const invalidApiInput = {
-            slug: "test-slug",
-            title: "Test Title",
-            excerpt: "Test Excerpt",
-            content: "Test Content",
-            showRawHtmlToc: 1,
-        };
-        const result = postApiSchema.safeParse(invalidApiInput);
-        expect(result.success).toBe(false);
+    it.each([
+        { name: "postSchema 接受布林值並保留其值", schema: postSchema, extra: { status: PostStatus.DRAFT }, value: true, valid: true },
+        { name: "postSchema 拒絕字串 yes", schema: postSchema, extra: { status: PostStatus.DRAFT }, value: "yes", valid: false },
+        { name: "postApiSchema 接受布林值並保留其值", schema: postApiSchema, extra: {}, value: true, valid: true },
+        { name: "postApiSchema 拒絕數字 1", schema: postApiSchema, extra: {}, value: 1, valid: false },
+    ])("$name", ({ schema, extra, value, valid }) => {
+        const result = schema.safeParse({ ...basePost, ...extra, showRawHtmlToc: value });
+        expect(result.success).toBe(valid);
+        if (valid) expect(result.data?.showRawHtmlToc).toBe(value);
     });
 });
 

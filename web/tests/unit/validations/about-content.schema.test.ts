@@ -29,43 +29,16 @@ describe("aboutContentSchema", () => {
     expect(omittedResult.success).toBe(true);
   });
 
-  it("aboutAllowRawHtml 缺少時驗證失敗", () => {
+  it.each([
+    { name: "aboutAllowRawHtml 缺少", input: { aboutShowRawHtmlToc: false } },
+    { name: "aboutShowRawHtmlToc 缺少", input: { aboutAllowRawHtml: false } },
+    { name: "aboutAllowRawHtml 非 boolean", input: { aboutAllowRawHtml: "yes", aboutShowRawHtmlToc: false } },
+    { name: "aboutShowRawHtmlToc 非 boolean", input: { aboutAllowRawHtml: false, aboutShowRawHtmlToc: "no" } },
+  ])("$name 時驗證失敗", ({ input }) => {
     const result = aboutContentSchema.safeParse({
       aboutTitle: "關於我",
       aboutContent: "<p>hi</p>",
-      aboutShowRawHtmlToc: false,
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("aboutShowRawHtmlToc 缺少時驗證失敗", () => {
-    const result = aboutContentSchema.safeParse({
-      aboutTitle: "關於我",
-      aboutContent: "<p>hi</p>",
-      aboutAllowRawHtml: false,
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("aboutAllowRawHtml 非 boolean 時驗證失敗", () => {
-    const result = aboutContentSchema.safeParse({
-      aboutTitle: "關於我",
-      aboutContent: "<p>hi</p>",
-      aboutAllowRawHtml: "yes",
-      aboutShowRawHtmlToc: false,
-    });
-
-    expect(result.success).toBe(false);
-  });
-
-  it("aboutShowRawHtmlToc 非 boolean 時驗證失敗", () => {
-    const result = aboutContentSchema.safeParse({
-      aboutTitle: "關於我",
-      aboutContent: "<p>hi</p>",
-      aboutAllowRawHtml: false,
-      aboutShowRawHtmlToc: "no",
+      ...input,
     });
 
     expect(result.success).toBe(false);

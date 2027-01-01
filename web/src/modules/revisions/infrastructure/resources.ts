@@ -11,7 +11,7 @@ import {
   publicPageSwitches, type Homepage,
 } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
-import { describeToolContent, toolDraftUseCases, toolsUseCases } from "@/modules/tools";
+import { describeToolContent, listToolNames, toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
 import type { RevisionResource, Snapshot } from "../domain/revision";
@@ -36,11 +36,9 @@ async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
   });
 }
 
-/** 首頁挑選的工具名稱；沒有文章權限時不透露未上架工具的名稱。 */
+/** 首頁挑選的工具名稱。 */
 async function toolNames(canReadUnpublishedPosts: boolean) {
-  return (await toolsUseCases.listAdmin()).map(({ id, published, content }): [string, string] => (
-    [id, published || canReadUnpublishedPosts ? String((content as { name?: unknown }).name ?? "") : "未公開的工具"]
-  ));
+  return (await listToolNames(canReadUnpublishedPosts)).map(({ id, name }): [string, string] => [id, name]);
 }
 
 /** 版面圖片網址對應的檔名；變更紀錄不顯示儲存路徑。 */
@@ -105,9 +103,10 @@ const directAdapters: Record<Exclude<RevisionResource, DraftPage>, ResourceAdapt
     },
     update: (id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
       toolDraftUseCases.restore(id, data as { slug: string; content: unknown }, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
-    describe(field, previous, current) {
+    names: async (ids) => new Map(await postNames(ids, true)),
+    describe(field, previous, current, names) {
       if (field !== "content") return null;
-      return [{ label: "工具內容", revision: describeToolContent(previous.content), current: describeToolContent(current.content) }];
+      return [{ label: "工具內容", revision: describeToolContent(previous.content, names), current: describeToolContent(current.content, names) }];
     },
   },
   "site-settings": {

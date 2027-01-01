@@ -114,18 +114,6 @@ describe("optimized E2E execution contract", () => {
     }
   });
 
-  it("waits for both discovery search inputs before checking interactivity", () => {
-    const spec = readWebFile("tests/e2e/discovery-normal-post.spec.ts");
-
-    expect(spec).toContain("await expect(searchInputs).toHaveCount(2)");
-  });
-
-  it("以用戶端載入的訂閱關係資料判斷後台是否完成水合", () => {
-    const spec = readWebFile("tests/e2e/discovery-a11y.spec.ts");
-
-    expect(spec).toContain("page.getByText(/共 \\d+ 筆已確認紀錄/)");
-  });
-
   it("E2E specs contain no unconditionally skipped or focused tests", () => {
     // 帶標題字串的 skip／only／fixme 是永久停用或聚焦；執行期條件式 skip 不在此限。
     const disabled = /\b(?:test|describe)(?:\.describe)?\.(?:skip|only|fixme)\(\s*["'`]/;

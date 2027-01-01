@@ -162,18 +162,6 @@ describe("關於我的 SEO 與標題區欄位", () => {
     expect(screen.getByRole("button", { name: "發布" })).toBeDisabled();
   });
 
-  it("草稿儲存後可以發布", async () => {
-    const { send, user } = setup();
-    await user.click(screen.getByRole("checkbox", { name: "隱藏頁面標題區" }));
-    expect(await screen.findByText("草稿已儲存", {}, AUTOSAVE)).toBeVisible();
-    send.mockImplementation(async () => Response.json({ success: true, data: { publicRevision: 3 } }));
-
-    await user.click(screen.getByRole("button", { name: "發布" }));
-
-    await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
-    expect(send.mock.calls.at(-1)![0]).toBe("/api/page-drafts/about/publish");
-  });
-
   it("搜尋文字改變時，發布前列出舊值與新值", async () => {
     const { send, user } = setup({ initial: { ...noSeo, ...seoPublished }, draft: { ...seoPublished, aboutSeoTitle: "新 SEO" } as never });
     await user.click(screen.getByRole("button", { name: "發布" }));
@@ -245,6 +233,8 @@ describe("關於我的摘要與人物圖片", () => {
     send.mockImplementation(async () => Response.json({ success: true, data: { publicRevision: 3 } }));
     await user.click(screen.getByRole("button", { name: "發布" }));
     expect(await screen.findByText("已發布")).toBeVisible();
+    await waitFor(() => expect(screen.getByText("已發布")).toHaveFocus());
+    expect(send.mock.calls.at(-1)![0]).toBe("/api/page-drafts/about/publish");
   });
 
   it("較早的草稿沒有這三個欄位時顯示公開的值，儲存時不清空", async () => {
