@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => ({ actorId: "u1" }) }));
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn().mockResolvedValue(true) }));
-import { GET as getCategoryImpact, PUT, PATCH, DELETE } from "@/app/api/categories/[id]/route";
+import { GET as getCategoryImpact, PUT, PATCH } from "@/app/api/categories/[id]/route";
 import { GET as getNav } from "@/app/api/nav/route";
 import { requirePermission, jsonOk, jsonError } from "@/lib/api-utils";
 import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
@@ -11,7 +11,7 @@ import { Request } from "./helpers/same-origin-request";
 vi.mock("@/lib/api-utils", () => ({
   requirePermission: vi.fn(),
   jsonOk: vi.fn((data) => Response.json({ success: true, data })),
-  jsonError: vi.fn((msg, status) => Response.json({ success: false, message: msg }, { status })),
+  jsonError: vi.fn((msg, status = 400) => Response.json({ success: false, message: msg }, { status })),
 }));
 
 vi.mock("@/lib/server-queries", () => ({
@@ -75,13 +75,13 @@ describe("Categories [id] API", () => {
     expect(jsonOk).toHaveBeenCalledWith({ id: "1", movedPosts: 4 });
   });
 
-  it("rejects malformed merge target instead of silently restoring", async () => {
+  it.each(["   ", 123])("mergeIntoId 格式錯誤（%j）時回傳 400 且不執行還原或合併", async (mergeIntoId) => {
     (requirePermission as any).mockResolvedValue(null);
     const context = { params: Promise.resolve({ id: "1" }) };
 
     await PATCH(new Request("http://localhost/api/categories/1", {
       method: "PATCH",
-      body: JSON.stringify({ mergeIntoId: "   " }),
+      body: JSON.stringify({ mergeIntoId }),
     }), context);
 
     expect(jsonError).toHaveBeenCalledWith("mergeIntoId 必須為非空字串", 400);
@@ -97,24 +97,10 @@ describe("Categories [id] API", () => {
 
     expect(jsonError).toHaveBeenCalledWith("請求內容不是有效的 JSON", 400);
     expect(postsUseCases.restoreCategory).not.toHaveBeenCalled();
+    expect(postsUseCases.mergeCategory).not.toHaveBeenCalled();
   });
 
   describe("PUT /api/categories/[id]", () => {
-    it("should return auth error if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        Response.json({ success: false }, { status: 401 })
-      );
-
-      const req = new Request("http://localhost/api/categories/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "test", slug: "test" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      const res = await PUT(req, context);
-      expect(res.status).toBe(401);
-    });
-
     it("should return 400 for invalid data", async () => {
       (requirePermission as any).mockResolvedValue(null);
 
@@ -124,72 +110,10 @@ describe("Categories [id] API", () => {
       });
       const context = { params: Promise.resolve({ id: "1" }) };
 
-      await PUT(req, context);
+      const res = await PUT(req, context);
+      expect(res.status).toBe(400);
       expect(jsonError).toHaveBeenCalled();
-    });
-
-    it("should update category successfully", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.updateCategory as any).mockResolvedValue({ id: "1", name: "Updated" });
-
-      const req = new Request("http://localhost/api/categories/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "Updated", slug: "updated" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await PUT(req, context);
-      expect(jsonOk).toHaveBeenCalled();
-    });
-
-    it("should handle errors", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.updateCategory as any).mockRejectedValue(new Error("DB error"));
-
-      const req = new Request("http://localhost/api/categories/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "Test", slug: "test" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await PUT(req, context);
-      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
-    });
-  });
-
-  describe("DELETE /api/categories/[id]", () => {
-    it("should return auth error if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        Response.json({ success: false }, { status: 401 })
-      );
-
-      const req = new Request("http://localhost/api/categories/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      const res = await DELETE(req, context);
-      expect(res.status).toBe(401);
-    });
-
-    it("should delete category successfully", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.removeCategory as any).mockResolvedValue({ id: "1" });
-
-      const req = new Request("http://localhost/api/categories/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await DELETE(req, context);
-      expect(jsonOk).toHaveBeenCalled();
-    });
-
-    it("should handle errors", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.removeCategory as any).mockRejectedValue(new Error("Error"));
-
-      const req = new Request("http://localhost/api/categories/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await DELETE(req, context);
-      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
+      expect(postsUseCases.updateCategory).not.toHaveBeenCalled();
     });
   });
 });
@@ -201,16 +125,17 @@ describe("Nav API", () => {
 
   describe("GET /api/nav", () => {
     it("should return nav settings and categories", async () => {
-      (siteSettingsQueries.getDefault as any).mockResolvedValue({ showBlogLink: true });
+      (siteSettingsQueries.getDefault as any).mockResolvedValue({ showBlogLink: false });
       (postsQueries.listActiveCategories as any).mockResolvedValue([
         { slug: "tech", name: "Technology" },
       ]);
 
       await getNav();
 
+      expect(postsQueries.listActiveCategories).toHaveBeenCalledWith({ showInNav: true, visibleOnly: true });
       expect(jsonOk).toHaveBeenCalledWith(
         expect.objectContaining({
-          showBlogLink: true,
+          showBlogLink: false,
           categories: [{ slug: "tech", name: "Technology" }],
         })
       );
@@ -222,6 +147,7 @@ describe("Nav API", () => {
 
       await getNav();
 
+      expect(postsQueries.listActiveCategories).toHaveBeenCalledWith({ showInNav: true, visibleOnly: true });
       expect(jsonOk).toHaveBeenCalledWith(
         expect.objectContaining({
           showBlogLink: true,

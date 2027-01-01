@@ -65,7 +65,8 @@ describe("NewsletterForm", () => {
     expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
     await fillValidFormAndVerify(grecaptcha);
     fireEvent.click(screen.getByRole("button", { name: "訂閱電子報" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時/));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時會安排確認連結/));
+    expect(screen.getByRole("status")).not.toHaveTextContent(/已訂閱|訂閱成功/);
   });
 
   it.each([
@@ -99,14 +100,6 @@ describe("NewsletterForm", () => {
     render(<NewsletterForm placement="HOME" siteName="晴天" />);
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.queryByLabelText("姓名")).not.toBeInTheDocument();
-  });
-
-  it("renders the reCAPTCHA widget via window.grecaptcha.render with the public site key", async () => {
-    const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-
-    await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
-    expect(grecaptcha.render.mock.calls[0][1]).toMatchObject({ sitekey: "test-site-key" });
   });
 
   it("does not initialize the CAPTCHA while the form instance is not visible (e.g. CSS-hidden breakpoint duplicate)", async () => {
@@ -233,26 +226,6 @@ describe("NewsletterForm", () => {
       headers: new Headers(),
       json: async () => ({ success: true, data: { accepted: true } }),
     });
-  });
-
-  it("shows a generic conditional confirmation message without claiming the address was subscribed", async () => {
-    const grecaptcha = installGrecaptchaStub();
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      status: 202,
-      headers: new Headers(),
-      json: async () => ({ success: true, data: { accepted: true } }),
-    });
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-    await fillValidFormAndVerify(grecaptcha);
-
-    fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
-
-    // findByRole 一找到 status 元素就 resolve，抓到的會是「訂閱送出中」的暫態
-    // live region，而 toHaveTextContent 不會重試；CI 較慢時該暫態尚未被成功訊息
-    // 取代就會誤判失敗。改用 waitFor 輪詢文字內容，與本檔其他狀態斷言一致。
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時會安排確認連結/));
-    expect(screen.getByRole("status")).not.toHaveTextContent(/已訂閱|訂閱成功/);
   });
 
   // 只有收到成功結果才顯示成功；HTTP 2xx 但內容為錯誤或無法解析時也算失敗

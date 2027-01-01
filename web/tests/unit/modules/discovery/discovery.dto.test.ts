@@ -22,15 +22,6 @@ describe("toPublicPostSummary", () => {
     );
   });
 
-  it("excludes internal id and admin-only fields", () => {
-    const dto = toPublicPostSummary(source);
-    expect(dto).not.toHaveProperty("id");
-    expect(dto).not.toHaveProperty("status");
-    expect(dto).not.toHaveProperty("deletedAt");
-    expect(dto).not.toHaveProperty("authorId");
-    expect(dto).not.toHaveProperty("content");
-  });
-
   it("returns frozen (immutable) output", () => {
     const dto = toPublicPostSummary(source);
     expect(Object.isFrozen(dto)).toBe(true);

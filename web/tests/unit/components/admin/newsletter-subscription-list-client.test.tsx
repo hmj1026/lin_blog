@@ -117,6 +117,7 @@ describe("NewsletterSubscriptionListClient", () => {
   it("不提供人工確認、復訂、取消、刪除、匯出、批次或寄信操作", () => {
     render(<NewsletterSubscriptionListClient {...commonProps} />);
 
-    expect(screen.queryByText(/人工確認|復訂|取消訂閱|批次複製|匯出|刪除|群發|寄信/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/人工確認|復訂|恢復|重新訂閱|取消訂閱|批次複製|匯出|刪除|群發|寄信/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /匯出|刪除|恢復|重新訂閱/ })).toBeNull();
   });
 });

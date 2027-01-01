@@ -143,72 +143,22 @@ describe("posts use cases", () => {
     expect(update.content).toContain("hi");
   });
 
-  it("createPost() passes showRawHtmlToc through to the repository", async () => {
+  it.each([
+    { op: "create", label: "allowRawHtml 為 true 時保留 showRawHtmlToc", flags: { allowRawHtml: true, showRawHtmlToc: true }, expected: true },
+    { op: "create", label: "allowRawHtml 為 false 時將 showRawHtmlToc 歸為 false", flags: { allowRawHtml: false, showRawHtmlToc: true }, expected: false },
+    { op: "create", label: "未提供 showRawHtmlToc 時預設 false", flags: {}, expected: false },
+    { op: "update", label: "allowRawHtml 為 true 時保留 showRawHtmlToc", flags: { allowRawHtml: true, showRawHtmlToc: true }, expected: true },
+    { op: "update", label: "未提供 showRawHtmlToc 時預設 false", flags: {}, expected: false },
+  ] as const)("$op：$label", async ({ op, flags, expected }) => {
     posts.create.mockResolvedValue({ id: "1" });
-    await useCases.createPost({
-      slug: "toc-1", title: "T", excerpt: "E",
-      content: `<p>hi</p>`,
-      allowRawHtml: true,
-      showRawHtmlToc: true, status: "DRAFT", categoryIds: [], tagIds: [],
-    });
-    const call = posts.create.mock.calls[0]?.[0];
-    expect(call?.showRawHtmlToc).toBe(true);
-  });
-
-  it("createPost() normalizes showRawHtmlToc to false when allowRawHtml is false", async () => {
-    posts.create.mockResolvedValue({ id: "1" });
-    await useCases.createPost({
-      slug: "toc-norm-1", title: "T", excerpt: "E",
-      content: `<p>hi</p>`,
-      allowRawHtml: false,
-      showRawHtmlToc: true, status: "DRAFT", categoryIds: [], tagIds: [],
-    });
-    const call = posts.create.mock.calls[0]?.[0];
-    expect(call?.showRawHtmlToc).toBe(false);
-  });
-
-  it("createPost() keeps showRawHtmlToc true when allowRawHtml is true", async () => {
-    posts.create.mockResolvedValue({ id: "1" });
-    await useCases.createPost({
-      slug: "toc-norm-2", title: "T", excerpt: "E",
-      content: `<p>hi</p>`,
-      allowRawHtml: true,
-      showRawHtmlToc: true, status: "DRAFT", categoryIds: [], tagIds: [],
-    });
-    const call = posts.create.mock.calls[0]?.[0];
-    expect(call?.showRawHtmlToc).toBe(true);
-  });
-
-  it("createPost() defaults showRawHtmlToc to false when omitted", async () => {
-    posts.create.mockResolvedValue({ id: "1" });
-    await useCases.createPost({
-      slug: "toc-2", title: "T", excerpt: "E",
-      content: `<p>hi</p>`,
-      status: "DRAFT", categoryIds: [], tagIds: [],
-    });
-    const call = posts.create.mock.calls[0]?.[0];
-    expect(call?.showRawHtmlToc).toBe(false);
-  });
-
-  it("updatePostWithVersion() passes showRawHtmlToc through to the repository", async () => {
-    await useCases.updatePostWithVersion("1", {
-      slug: "s", title: "T", excerpt: "E",
-      content: `<p>hi</p>`,
-      allowRawHtml: true,
-      showRawHtmlToc: true, status: "DRAFT", categoryIds: [], tagIds: [],
-    });
-    const { update } = posts.updateWithVersion.mock.calls[0][0];
-    expect(update.showRawHtmlToc).toBe(true);
-  });
-
-  it("updatePostWithVersion() defaults showRawHtmlToc to false when omitted", async () => {
-    await useCases.updatePostWithVersion("1", {
-      slug: "s", title: "T", excerpt: "E",
-      content: `<p>hi</p>`,
-      status: "DRAFT", categoryIds: [], tagIds: [],
-    });
-    const { update } = posts.updateWithVersion.mock.calls[0][0];
-    expect(update.showRawHtmlToc).toBe(false);
+    const input = { slug: "toc", title: "T", excerpt: "E", content: `<p>hi</p>`, ...flags, status: "DRAFT" as const, categoryIds: [], tagIds: [] };
+    if (op === "create") {
+      await useCases.createPost(input);
+      expect(posts.create.mock.calls[0]?.[0]?.showRawHtmlToc).toBe(expected);
+    } else {
+      await useCases.updatePostWithVersion("1", input);
+      expect(posts.updateWithVersion.mock.calls[0][0].update.showRawHtmlToc).toBe(expected);
+    }
   });
 
   it("publishScheduledPosts() calls repo with date", async () => {

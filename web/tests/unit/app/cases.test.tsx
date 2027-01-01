@@ -74,18 +74,6 @@ it("案例頁關閉時回應 404", async () => {
   await expect(CasesPage(open())).rejects.toThrow("找不到");
 });
 
-it("卡片顯示產業與公開指標的名稱與數值，不顯示期間與口徑", async () => {
-  await show();
-
-  const card = screen.getByRole("link", { name: /案例標題/ });
-  expect(card).toHaveAttribute("href", "/cases/demo");
-  expect(card).toHaveTextContent("醫療服務");
-  expect(card).toHaveTextContent("+804");
-  expect(card).toHaveTextContent("觸及");
-  expect(card).not.toHaveTextContent("平台後台");
-  expect(card).not.toHaveTextContent("2026 上半年");
-});
-
 it("沒有公開指標時不顯示指標區", async () => {
   state.cases = [{ ...demo, caseInfo: { ...demo.caseInfo, metrics: [] } }];
 
@@ -144,8 +132,11 @@ it("列表卡片只顯示指標名稱與數值；沒有公開客戶名稱時標�
   await show();
 
   const card = screen.getByRole("link", { name: /案例標題/ });
+  expect(card).toHaveAttribute("href", "/cases/demo");
+  expect(card).toHaveTextContent("醫療服務");
   expect(card).toHaveTextContent("客戶名稱已匿名");
   expect(card).toHaveTextContent("+804");
+  expect(card).toHaveTextContent("觸及");
   expect(card).not.toHaveTextContent(/2026 上半年|平台後台/);
   expect(within(card).queryByRole("img")).toBeNull();
 });

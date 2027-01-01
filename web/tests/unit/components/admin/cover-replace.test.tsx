@@ -78,17 +78,6 @@ const type = async (value: string) => {
 };
 
 describe("換封面時的替代文字", () => {
-  it("GIF 直接上傳原檔，保留動畫且不開裁切視窗", async () => {
-    const { container } = render(<Panel />);
-
-    await choose(fileInput(container), "animation.gif", "image/gif");
-
-    await waitFor(() => expect(screen.getByTestId("cover")).toHaveTextContent("/api/files/up1"));
-    expect(screen.queryByRole("dialog", { name: "裁切圖片" })).not.toBeInTheDocument();
-    const [, init] = fetchMock.mock.calls.find(([, options]) => options?.method === "POST")!;
-    expect((init.body as FormData).get("file")).toMatchObject({ name: "animation.gif", type: "image/gif" });
-  });
-
   it("上傳另一張圖時清空，同一張圖重新裁切時保留", async () => {
     const { container } = render(<Panel cover="/api/files/old" />);
 

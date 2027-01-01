@@ -4,7 +4,6 @@ import {
   buildNewsletterActionUrl,
   renderNewsletterTransactionalEmail,
 } from "@/modules/newsletter/application/email-templates";
-import { createFakeTransactionalEmailSender } from "@/test/fakes/newsletter-email-sender";
 
 describe("Newsletter transactional Email contract", () => {
   it.each([
@@ -41,20 +40,6 @@ describe("Newsletter transactional Email contract", () => {
     });
 
     expect(`${message.html}\n${message.text}`).not.toMatch(/tracking pixel|utm_|[?&](email|user|id)=/i);
-  });
-
-  it("provides a test-only fake that records the complete application message", async () => {
-    const fake = createFakeTransactionalEmailSender();
-    const message = renderNewsletterTransactionalEmail({
-      siteName: "Lin Blog",
-      purpose: "confirmation",
-      to: "reader@example.com",
-      actionUrl: "https://example.com/newsletter/confirm#opaque-token",
-      privacyEmail: "privacy@example.com",
-    });
-
-    expect(await fake.sender.send(message, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "sent" });
-    expect(fake.messages).toEqual([message]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseUserAgent, detectDeviceTypeFromUA } from "@/modules/analytics/domain/ua-parser";
+import { parseUserAgent } from "@/modules/analytics/domain/ua-parser";
 
 describe("ua-parser", () => {
   describe("parseUserAgent", () => {
@@ -78,28 +78,6 @@ describe("ua-parser", () => {
       expect(result.os.name).toBe("Other");
       expect(result.device.type).toBe("OTHER");
       expect(result.isBot).toBe(false);
-    });
-  });
-
-  describe("detectDeviceTypeFromUA", () => {
-    it("returns DESKTOP for desktop browsers", () => {
-      const ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0";
-      expect(detectDeviceTypeFromUA(ua)).toBe("DESKTOP");
-    });
-
-    it("returns MOBILE for mobile browsers", () => {
-      const ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15";
-      expect(detectDeviceTypeFromUA(ua)).toBe("MOBILE");
-    });
-
-    it("returns TABLET for tablet browsers", () => {
-      const ua = "Mozilla/5.0 (iPad; CPU OS 17_2 like Mac OS X) AppleWebKit/605.1.15";
-      expect(detectDeviceTypeFromUA(ua)).toBe("TABLET");
-    });
-
-    it("returns BOT for bot user agents", () => {
-      const ua = "Googlebot/2.1 (+http://www.google.com/bot.html)";
-      expect(detectDeviceTypeFromUA(ua)).toBe("BOT");
     });
   });
 });

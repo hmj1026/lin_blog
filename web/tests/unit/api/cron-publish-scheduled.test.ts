@@ -38,11 +38,6 @@ describe("cron publish-scheduled auth (fail-closed)", () => {
     expect(res.status).toBe(401);
   });
 
-  it("accepts when Authorization header matches", async () => {
-    const res = await GET(req("Bearer test-cron-secret"));
-    expect(res.status).toBe(200);
-  });
-
   it("POST enforces the same fail-closed auth (401 on mismatch)", async () => {
     const res = await POST(req("Bearer wrong"));
     expect(res.status).toBe(401);

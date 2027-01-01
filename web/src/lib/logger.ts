@@ -117,29 +117,3 @@ export const logger = {
       log("error", message, { ...defaultContext, ...context }),
   }),
 };
-
-/**
- * API 請求/回應日誌裝飾器
- */
-export function withApiLogging<T>(
-  name: string,
-  fn: () => Promise<T>
-): Promise<T> {
-  const start = Date.now();
-  const requestLogger = logger.child({ api: name });
-
-  requestLogger.debug("API request started");
-
-  return fn()
-    .then((result) => {
-      requestLogger.info("API request completed", { duration: Date.now() - start });
-      return result;
-    })
-    .catch((error) => {
-      requestLogger.error("API request failed", {
-        duration: Date.now() - start,
-        error: error instanceof Error ? error.message : "Unknown error",
-      });
-      throw error;
-    });
-}

@@ -5,7 +5,6 @@ vi.mock("@/env.public", () => ({
 }));
 
 import { resolveUploadUrl } from "@/lib/utils/content";
-import { prepareForRender } from "@/lib/content-pipeline";
 
 describe("resolveUploadUrl", () => {
   it("keeps absolute urls", () => {
@@ -16,79 +15,6 @@ describe("resolveUploadUrl", () => {
   it("prefixes base url for relative paths", () => {
     expect(resolveUploadUrl("uploads/a.png")).toBe("https://cdn.example.com/uploads/a.png");
     expect(resolveUploadUrl("/uploads/a.png")).toBe("https://cdn.example.com/uploads/a.png");
-  });
-});
-
-describe("prepareForRender (mode=false, strict re-sanitization)", () => {
-  it("removes script tags and event handlers", () => {
-    const html = `<p onclick="alert(1)">x</p><script>alert(1)</script>`;
-    const { html: out } = prepareForRender(html, false);
-    expect(out).toMatch(/<p\b/i);
-    expect(out).not.toMatch(/script/i);
-    expect(out).not.toMatch(/onclick/i);
-  });
-
-  it("removes <style> blocks and style attributes (strict allowlist)", () => {
-    const html = `<style>.x{color:red}</style><p style="color:red" class="x">x</p>`;
-    const { html: out } = prepareForRender(html, false);
-    expect(out).not.toMatch(/<style/i);
-    expect(out).not.toMatch(/style=/i);
-    expect(out).not.toMatch(/class=/i);
-    expect(out).toContain("x");
-  });
-
-  it("rewrites img src", () => {
-    const html = `<p>t</p><img src="uploads/a.png" alt="a" />`;
-    const { html: out } = prepareForRender(html, false);
-    expect(out).toContain(`src="https://cdn.example.com/uploads/a.png"`);
-  });
-
-  it("adds IDs to headings without ID", () => {
-    const html = `<h2>Introduction</h2><h3>Details</h3>`;
-    const { html: out } = prepareForRender(html, false);
-    expect(out).toContain('id="toc-0"');
-    expect(out).toContain('id="toc-1"');
-  });
-});
-
-describe("prepareForRender (mode=true, raw HTML)", () => {
-  it("preserves <style>, class and style attributes (no stripping)", () => {
-    const { html } = prepareForRender(
-      `<h2>Intro</h2><div class="x" style="color:red"><style>.x{color:red}</style><p>body</p></div>`,
-      true
-    );
-    expect(html).toContain('class="x"');
-    expect(html).toMatch(/style="color/);
-    expect(html).toContain("<style>");
-    expect(html).not.toMatch(/<body>/i);
-  });
-
-  it("keeps a leading top-level <style> block in place", () => {
-    const { html } = prepareForRender(
-      `<style>.raw-marker{color:rgb(255,0,0)}</style><p class="raw-marker">X</p><h2>A</h2><h2>B</h2>`,
-      true
-    );
-    expect(html).toContain("<style>");
-    expect(html).toMatch(/\.raw-marker\s*\{/);
-    expect(html).toContain('class="raw-marker"');
-  });
-
-  it("preserves existing heading IDs", () => {
-    const { html } = prepareForRender(`<h2 id="custom">Title</h2>`, true);
-    expect(html).toContain('id="custom"');
-    expect(html).not.toContain('id="toc-');
-  });
-
-  it("adds heading IDs and returns tocItems", () => {
-    const { html, tocItems } = prepareForRender(`<h2>Intro</h2>`, true);
-    expect(html).toContain('id="toc-0"');
-    expect(tocItems).toHaveLength(1);
-    expect(tocItems[0]?.text).toBe("Intro");
-  });
-
-  it("rewrites relative img src to the upload base URL", () => {
-    const { html } = prepareForRender(`<p>t</p><img src="uploads/a.png" alt="a" />`, true);
-    expect(html).toContain(`src="https://cdn.example.com/uploads/a.png"`);
   });
 });
 

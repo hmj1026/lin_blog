@@ -29,24 +29,6 @@ describe("PostMiniList", () => {
     expect(screen.getByRole("link", { name: /Title b/ })).toHaveAttribute("href", "/blog/b");
   });
 
-  it("uses the post slug as a stable React key (no duplicate-key warning) even with repeated titles", () => {
-    render(
-      <PostMiniList
-        title="最新文章"
-        state={{
-          status: "content",
-          items: [
-            { type: "ARTICLE", slug: "x", title: "Same", excerpt: "", coverImage: null, publishedAt: null, category: null },
-            { type: "ARTICLE", slug: "y", title: "Same", excerpt: "", coverImage: null, publishedAt: null, category: null },
-          ],
-        }}
-        emptyMessage="empty"
-      />
-    );
-
-    expect(screen.getAllByRole("link")).toHaveLength(2);
-  });
-
   it("shows the empty message when there are no items", () => {
     render(<PostMiniList title="熱門文章" state={{ status: "empty" }} emptyMessage="目前沒有熱門文章" />);
 

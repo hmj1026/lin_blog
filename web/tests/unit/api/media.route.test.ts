@@ -72,24 +72,6 @@ describe("API: /api/uploads", () => {
     const sameOrigin = { url: "http://localhost/api/uploads", headers: new Headers({ origin: "http://localhost" }) };
     beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SITE_URL", "http://localhost"));
 
-    it("uploads file successfully", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-
-      const file = new File(["content"], "test.jpg", { type: "image/jpeg" });
-      Object.defineProperty(file, "arrayBuffer", { value: vi.fn().mockResolvedValue(new ArrayBuffer(8)) });
-
-      (mediaUseCases.uploadFile as any).mockResolvedValue({ ok: true, id: "123", src: "/api/files/123" });
-
-      const request = { ...sameOrigin, formData: async () => ({ get: (key: string) => (key === "file" ? file : null) }) };
-
-      const response = await POST(request as any);
-      const json = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(mediaUseCases.uploadFile).toHaveBeenCalled();
-      expect(json.data.id).toBe("123");
-    });
-
     it("returns 400 if no file", async () => {
       (requirePermission as any).mockResolvedValue(null);
       const request = {

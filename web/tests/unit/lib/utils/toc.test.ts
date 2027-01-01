@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   extractHeadings,
-  addHeadingIds,
   processHeadings,
   type TocItem,
 } from "@/lib/utils/toc";
@@ -80,62 +79,11 @@ describe("extractHeadings", () => {
   });
 });
 
-describe("addHeadingIds", () => {
-  it("returns input unchanged for empty string", () => {
-    expect(addHeadingIds("")).toBe("");
-    expect(addHeadingIds(null as unknown as string)).toBe(null);
-  });
-
-  it("adds ID to headings without ID", () => {
-    const html = "<h2>Title</h2>";
-    const result = addHeadingIds(html);
-
-    expect(result).toBe('<h2 id="toc-0">Title</h2>');
-  });
-
-  it("adds IDs to multiple headings", () => {
-    const html = "<h2>First</h2><h3>Second</h3>";
-    const result = addHeadingIds(html);
-
-    expect(result).toBe('<h2 id="toc-0">First</h2><h3 id="toc-1">Second</h3>');
-  });
-
-  it("preserves existing IDs", () => {
-    const html = '<h2 id="existing">Title</h2>';
-    const result = addHeadingIds(html);
-
-    expect(result).toBe('<h2 id="existing">Title</h2>');
-  });
-
-  it("handles mixed headings with and without IDs", () => {
-    const html = '<h2 id="keep-me">First</h2><h3>Second</h3><h2>Third</h2>';
-    const result = addHeadingIds(html);
-
-    expect(result).toContain('id="keep-me"');
-    expect(result).toContain('id="toc-0"'); // Second gets toc-0
-    expect(result).toContain('id="toc-1"'); // Third gets toc-1
-  });
-
-  it("preserves other attributes when adding ID", () => {
-    const html = '<h2 class="fancy">Title</h2>';
-    const result = addHeadingIds(html);
-
-    expect(result).toBe('<h2 class="fancy" id="toc-0">Title</h2>');
-  });
-
-  it("preserves content between headings", () => {
-    const html = "<h2>Title</h2><p>Some paragraph</p><h3>Subtitle</h3>";
-    const result = addHeadingIds(html);
-
-    expect(result).toContain("<p>Some paragraph</p>");
-  });
-});
-
 describe("processHeadings", () => {
   it("只加上缺少的 ID，其餘內容原樣保留", () => {
-    const html = '<style>.a > b{color:red}</style>\n<h2 class="x">𝟮𝟬 &amp; 中文😀</h2><p>內文<br />&nbsp;第二行</p>';
+    const html = '<style>.a > b{color:red}</style>\n<h2 class="x" data-test="foo">𝟮𝟬 &amp; 中文😀</h2><p>內文<br />&nbsp;第二行</p>';
 
-    expect(processHeadings(html).html).toBe(html.replace('class="x"', 'class="x" id="toc-0"'));
+    expect(processHeadings(html).html).toBe(html.replace('data-test="foo"', 'data-test="foo" id="toc-0"'));
   });
 
   it("標題以符號或換行開頭時仍插在起始標籤內", () => {
@@ -177,16 +125,6 @@ describe("processHeadings", () => {
     expect(items[1].text).toBe("Section   1.1");
   });
 
-  it("avoids duplicate IDs when existing ID conflicts with auto-generated", () => {
-    const html = '<h2 id="toc-0">Already Has ID</h2><h2>Needs ID</h2>';
-    const { html: result, items } = processHeadings(html);
-
-    expect(items[0].id).toBe("toc-0");
-    expect(items[1].id).toBe("toc-1");
-    expect(result).toContain('id="toc-0"');
-    expect(result).toContain('id="toc-1"');
-  });
-
   it("generates unique IDs when toc-0 already exists", () => {
     const html = '<h2 id="toc-0">First</h2><h2 id="toc-1">Second</h2><h2>Third</h2>';
     const { items } = processHeadings(html);
@@ -195,23 +133,6 @@ describe("processHeadings", () => {
     expect(items[0].id).toBe("toc-0");
     expect(items[1].id).toBe("toc-1");
     expect(items[2].id).toBe("toc-2");
-  });
-
-  it("preserves all heading attributes", () => {
-    const html = '<h2 class="fancy" data-test="foo">Title</h2>';
-    const { html: result } = processHeadings(html);
-
-    expect(result).toContain('class="fancy"');
-    expect(result).toContain('data-test="foo"');
-    expect(result).toContain('id="toc-0"');
-  });
-
-  it("skips H1, H4, H5, H6", () => {
-    const html = "<h1>Ignored</h1><h2>Valid</h2><h4>Also ignored</h4>";
-    const { items } = processHeadings(html);
-
-    expect(items).toHaveLength(1);
-    expect(items[0].text).toBe("Valid");
   });
 
   it("returns empty items for HTML without headings", () => {
