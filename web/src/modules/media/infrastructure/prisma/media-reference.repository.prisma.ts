@@ -52,6 +52,11 @@ function placementReferences(placements: unknown, src: string): MediaReference[]
     }));
 }
 
+/** 內文把它當手機版圖片時，在引用說明上標示；草稿的內容是 JSON 字串，引號經過跳脫。 */
+function mobileNote(content: string, src: string) {
+  return new RegExp(`data-mobile-src=\\\\?"${src}\\\\?"`).test(content) ? "（手機版圖片）" : "";
+}
+
 /**
  * 收集某上傳在文章結構化欄位、內容與站點 Hero 的引用。
  *
@@ -113,7 +118,7 @@ async function collectReferences(
         field: "content",
         certainty: exact ? "exact" : "manual-review",
         label: exact
-          ? `文章內文：${post.title}`
+          ? `文章內文：${post.title}${mobileNote(post.content, src)}`
           : `${post.allowRawHtml ? "Raw HTML" : "文章內文"} 可能引用：${post.title}（需人工檢查）`,
       });
     }
@@ -131,7 +136,7 @@ async function collectReferences(
         resourceId: setting.key,
         field: "aboutContent",
         certainty: exact ? "exact" : "manual-review",
-        label: exact ? "關於頁面內容" : "關於頁面內容可能引用（需人工檢查）",
+        label: exact ? `關於頁面內容${mobileNote(setting.aboutContent, src)}` :"關於頁面內容可能引用（需人工檢查）",
       });
     }
   }
@@ -147,7 +152,7 @@ async function collectReferences(
       resourceId: page.key,
       field: "content",
       certainty: exact ? "exact" : "manual-review",
-      label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
+      label: exact ? `${name}內容${mobileNote(page.content, src)}` : `${name}內容可能引用（需人工檢查）`,
     });
   }
   references.push(...homepageReferences(appearance?.homeSections, src), ...placementReferences(appearance?.placements, src));
@@ -161,7 +166,7 @@ async function collectReferences(
       // 只有版面圖片用到時，刪除提示連到版面圖片頁籤
       resourceType: "page-draft", resourceId: draft.page, field: onlyPlacements(draft.content, uploadId) ? "placements" : "draftContent",
       certainty: exact ? "exact" : "manual-review",
-      label: exact ? `${name}內容` : `${name}內容可能引用（需人工檢查）`,
+      label: exact ? `${name}內容${mobileNote(content, src)}` : `${name}內容可能引用（需人工檢查）`,
     });
   }
   // 以公開中的標題指出文章，變更中的標題尚未公開
@@ -171,7 +176,7 @@ async function collectReferences(
     if (coverImage === src) reference("coverImage", "exact", `未發布的變更封面：${post.title}`);
     if (caseCoverImage === src) reference("caseCoverImage", "exact", `未發布的變更案例封面：${post.title}`);
     if (ogImage === src) reference("ogImage", "exact", `未發布的變更分享圖片：${post.title}`);
-    if (content.includes(src)) reference("content", "exact", `未發布的變更內文：${post.title}`);
+    if (content.includes(src)) reference("content", "exact", `未發布的變更內文：${post.title}${mobileNote(content, src)}`);
     else if (content.includes(uploadId)) reference("content", "manual-review", `未發布的變更內文可能引用：${post.title}（需人工檢查）`);
   }
   for (const { postId, post } of versions) {

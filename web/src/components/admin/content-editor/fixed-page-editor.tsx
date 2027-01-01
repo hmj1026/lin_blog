@@ -13,7 +13,7 @@ import { useAuthoringContent } from "../use-authoring-content";
 import { useDraft, type DraftState } from "../use-draft";
 import { STRIPPED_WARNING, useStripSaveConfirmation } from "../use-strip-save-confirmation";
 import { CONTENT_FIELDS, type FixedPage } from "./fields";
-import { describeSearchChanges, FixedPageFrame } from "./fixed-page-frame";
+import { describeAllChanges, describeSearchChanges, FixedPageFrame } from "./fixed-page-frame";
 import { PageSearchFields } from "./page-search-fields";
 import { PortraitFields } from "./portrait-fields";
 
@@ -121,10 +121,16 @@ const COLLABORATION: PageConfig<SitePageRecord> = {
   }),
 };
 
-/** 發布會改變的前台啟用狀態與搜尋文字，每項一行；都沒變時為空字串。 */
+/** 發布確認中只列名稱的欄位；前台啟用狀態與搜尋文字另外逐項說明。 */
+const OTHER_FIELDS = ([
+  ["title", "標題"], ["excerpt", "摘要"], ["content", "內文"], ["portrait", "人物圖片"], ["portraitAlt", "人物圖片替代文字"],
+  ["hideTitle", "隱藏頁面標題區"], ["allowRawHtml", "內容編輯模式"], ["showRawHtmlToc", "目錄顯示"],
+] as const).map(([key, label]) => [label, (values: PageValues) => values[key]] as const);
+
+/** 發布會改變的項目；前台啟用狀態與搜尋文字都沒變時為空字串。 */
 function describePublish(before: PageValues, after: PageValues, effects: PageConfig<unknown>["visibilityEffects"]) {
   const visibility = effects && before.published !== after.published ? [after.published ? effects.opened : effects.closed] : [];
-  return [...visibility, ...describeSearchChanges(before, after)].join("\n");
+  return describeAllChanges([...visibility, ...describeSearchChanges(before, after)], before, after, OTHER_FIELDS);
 }
 
 function usePageForm(initial: PageValues) {

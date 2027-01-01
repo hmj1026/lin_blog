@@ -23,6 +23,8 @@
   --v9-brand-hover: #2b3329;
   --v9-mist: #e9ece4;
   --v9-cream: #f1ece3;
+  /* 關於我頁首（有人物圖時）的米色底，依定案預覽比 --v9-cream 深 */
+  --v9-abh: #e3dace;
   --v9-deep: #2b3329;
   --v9-shadow: rgb(43 51 41 / 0.25);
   /* 疊在照片上的漸層與文字：以全白與全黑的照片驗證，見 tests/unit/ci/v9-contrast.test.ts */
@@ -60,6 +62,7 @@
     --v9-brand-hover: #cbd6be;
     --v9-mist: #252c23;
     --v9-cream: #2a2620;
+    --v9-abh: #2a2620;
     --v9-deep: #12150f;
     --v9-shadow: rgb(0 0 0 / 0.5);
     --v9-hero-veil: 26 29 24;

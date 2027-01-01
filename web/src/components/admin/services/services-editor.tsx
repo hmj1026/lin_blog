@@ -10,7 +10,7 @@ import {
   findServicesProblems, keepPublishedServices, SERVICES_LIMITS, type ServicesPage,
 } from "@/modules/site-pages/client";
 import { AdminFeedback } from "../admin-feedback";
-import { describeSearchChanges, FixedPageFrame } from "../content-editor/fixed-page-frame";
+import { describeAllChanges, describeSearchChanges, FixedPageFrame } from "../content-editor/fixed-page-frame";
 import { CaseChoice, type Choices } from "../homepage/section-fields";
 import { useDraft, type DraftState } from "../use-draft";
 import { ConcernRow, ListSection, ServiceRow, ServicesSettings, StepRow, TextField, type Concern, type Step } from "./services-fields";
@@ -22,7 +22,19 @@ const focusField = (id: string) => document.getElementById(id)?.focus();
 // 平板觸控也會用到，按鈕至少 44px 高
 const TOUCH = "min-w-0 space-y-6 [&_.ui-button]:min-h-11 [&_.ui-button]:min-w-11";
 
-/** 發布會改變的公開狀態、上下架與搜尋文字，每項一行。他人剛發布的服務會照伺服器的規則保留並下架，也列入。 */
+/** 發布確認中只列名稱的項目。 */
+const OTHER_FIELDS: ReadonlyArray<readonly [string, (page: ServicesPage) => unknown]> = [
+  ["標題", ({ title }) => title],
+  ["說明", ({ intro }) => intro],
+  ["困擾", ({ concerns }) => concerns],
+  // 上下架另外列出服務名稱
+  ["服務內容", ({ services }) => services.map(({ id, name, summary, items }) => ({ id, name, summary, items }))],
+  ["案例", ({ caseId }) => caseId],
+  ["合作流程", ({ steps }) => steps],
+  ["分享圖片", ({ ogImage }) => ogImage],
+];
+
+/** 發布會改變的項目；公開狀態、上下架與搜尋文字逐項說明，都沒變時為空字串。他人剛發布的服務會照伺服器的規則保留並下架，也列入。 */
 function describePublish(before: ServicesPage, content: ServicesPage): string {
   const after = keepPublishedServices(content, before);
   const online = ({ services }: ServicesPage) => new Set(services.filter(({ enabled }) => enabled).map(({ id }) => id));
@@ -30,14 +42,14 @@ function describePublish(before: ServicesPage, content: ServicesPage): string {
   const names = (ids: Set<string>, others: Set<string>) =>
     after.services.filter(({ id }) => ids.has(id) && !others.has(id)).map(({ name }) => name).join("、");
   const [opened, closed] = [names(is, was), names(was, is)];
-  return [
+  return describeAllChanges([
     ...(before.published === after.published ? [] : [after.published
       ? "前台啟用狀態：服務項目（/services）會公開。"
       : "前台啟用狀態：服務項目（/services）會下架並回應 404，導覽與網站地圖不再列出。"]),
     ...(opened ? [`上架服務：${opened}`] : []),
     ...(closed ? [`下架服務：${closed}`] : []),
     ...describeSearchChanges(before, after),
-  ].join("\n");
+  ], before, after, OTHER_FIELDS);
 }
 
 async function requestServiceId(): Promise<string> {

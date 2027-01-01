@@ -327,6 +327,12 @@
   object-fit: contain;
 }
 
+/* 搜尋結果的案例：封面多為 16:9，方框會上下留大片空白。
+   :where 壓低權重，手機版圖片的比例（globals.css 的 data-mobile-frame）才蓋得過 */
+.v9-cover:where(.is-wide) {
+  aspect-ratio: 16 / 9;
+}
+
 .v9-cover.is-text {
   padding: 12%;
   background: var(--v9-mist);
@@ -1395,9 +1401,10 @@
   font-size: 12px;
 }
 
+/* 底色與圖表的固定底色相同（同 .v9-chart），深色模式才不會看出方框 */
 .v9-case-figure {
   padding: 56px var(--v9-pad) 40px;
-  background: var(--v9-deep);
+  background: #2b3329;
   color: #eef0e9;
   overflow-wrap: anywhere;
 }
@@ -1735,11 +1742,15 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   padding: 0;
-  background: var(--v9-cream);
+  background: var(--v9-abh);
 }
 
 .v9-abh.is-pic > div:first-child {
   padding: 80px 60px 80px var(--v9-pad);
+}
+
+.v9-abh.is-pic .v9-text {
+  color: var(--color-neutral-600);
 }
 
 .v9-portrait {
@@ -1768,5 +1779,6 @@
   .v9-abh { padding: 44px 20px 8px; }
   .v9-abh.is-pic { grid-template-columns: minmax(0, 1fr); padding: 0; }
   .v9-abh.is-pic > div:first-child { padding: 36px 20px; }
-  .v9-portrait { height: auto; aspect-ratio: 4 / 5; }
+  /* 照片排在上方；只改畫面順序，朗讀仍是標題在前 */
+  .v9-portrait { order: -1; height: auto; aspect-ratio: 4 / 5; }
 }

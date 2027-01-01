@@ -179,6 +179,9 @@ export function HomepageEditor({
   const layoutChange = layout !== publicLayoutKey && edits.layout !== undefined
     ? `版型將由「${layoutLabel(publicLayoutKey)}」改為「${layoutLabel(layout)}」。` : "";
   const pageChanges = describePageChanges(publicPageSwitches(initial), switches);
+  // 需要確認時列出全部變更；覆寫確認的說明已列過，不重複
+  const publishWarning = [pageChanges, layoutChange].filter(Boolean);
+  if (publishWarning.length && changes.length && !state.overwrite) publishWarning.push(`本次發布的全部變更：${changes.join("、")}`);
 
   function selectTab(next: AppearanceTab) {
     setTab(next);
@@ -299,7 +302,7 @@ export function HomepageEditor({
       <DraftToolbar draft={toolbarDraft} canPublish={canPublish} validate={validate}
         unchanged={changes.length === 0 && state.conflict === null && outdated !== publicLayout}
         overwriteDetail={overwriteDetail} reloadPublic={publicStale ? () => router.refresh() : undefined}
-        publishWarning={[pageChanges, layoutChange].filter(Boolean).join("\n")}
+        publishWarning={publishWarning.join("\n")}
         publishWarningTitle={pageChanges ? undefined : "發布會改變版型"} />
       <DraftWorkspace ref={workspace}
         preview={<DraftPreview ref={preview} page="homepage" version={state.version} stale={state.dirty || state.busy === "save"}

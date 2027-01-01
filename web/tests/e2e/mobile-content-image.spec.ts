@@ -150,8 +150,7 @@ test("案例頁滿版圖表與案例列表卡片在 375px 使用手機版", asyn
   try {
     for (const layout of ["CLASSIC", "EDITORIAL", "NOTEBOOK", "V9"]) {
       await page.request.post("/api/preview/layout", { form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0 });
-      // V9 的搜尋卡片沿用文章的方形封面
-      const pages = [["case", `/cases/${slug}`], ["case-list", "/cases"], ...(layout === "V9" ? [] : [["search", `/search?q=${key}`]])];
+      const pages = [["case", `/cases/${slug}`], ["case-list", "/cases"], ["search", `/search?q=${key}`]];
       for (const [width, expected] of [[375, mobile], [1280, desktop]] as const) {
         await page.setViewportSize({ width, height: 900 });
         for (const [name, path] of pages) {
@@ -165,8 +164,8 @@ test("案例頁滿版圖表與案例列表卡片在 375px 使用手機版", asyn
             await image.evaluate((node) => node.scrollIntoView({ block: "center" }));
             await expect.poll(() => image.evaluate((node: HTMLImageElement) =>
               (node.complete && node.currentSrc ? new URL(node.currentSrc).pathname : "")), label).toBe(expected);
-            // 實際顯示的寬高比：手機上依手機版比例；非 V9 的桌機圖框仍是 16:9
-            if (width === 375 || layout !== "V9") {
+            // 實際顯示的寬高比：手機上依手機版比例；非 V9 與 V9 搜尋結果的桌機圖框是 16:9
+            if (width === 375 || layout !== "V9" || name === "search") {
               const { box } = await readBoxes({ box: image });
               expect(box.width / box.height, label).toBeCloseTo(width === 375 ? 750 / 1000 : 16 / 9, 1);
             }

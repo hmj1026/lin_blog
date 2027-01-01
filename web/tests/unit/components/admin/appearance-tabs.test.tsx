@@ -111,6 +111,7 @@ describe("版型頁籤", () => {
 
     await user.click(screen.getByRole("button", { name: "發布" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("版型將由「經典」改為「編輯風」");
+    expect(screen.getByRole("dialog")).toHaveTextContent("本次發布的全部變更：版型");
     await user.click(screen.getByRole("button", { name: "確認發布" }));
     await screen.findByText("已發布");
     expect(screen.getByRole("radio", { name: /^編輯風/ })).toBeChecked();

@@ -66,6 +66,35 @@ function readSelectedImage(editor: Editor): SelectedImage | null {
   return { pos: selection.from, src, caption: title ?? "", mobileSrc: mobileSrc ?? "" };
 }
 
+/** 插入圖片並把游標放到圖片後方可輸入的段落：套件插入後整張圖仍被選取，直接打字會蓋掉它。 */
+function insertImage(editor: Editor, image: { src: string; alt: string }) {
+  let atEnd = false;
+  editor.chain().focus()
+    .command(({ tr, commands }) => {
+      // 已選取的圖片不被新圖取代：先在它後面開一個段落
+      if ("node" in tr.selection) {
+        const end = tr.selection.to;
+        commands.insertContentAt(end, { type: "paragraph" });
+        commands.setTextSelection(end + 1);
+      }
+      const { $to } = tr.selection;
+      atEnd = $to.parentOffset === $to.parent.content.size;
+      return true;
+    })
+    .setImage(image)
+    .command(({ tr, commands }) => {
+      if (!("node" in tr.selection)) return true;
+      const end = tr.selection.to;
+      const next = tr.doc.resolve(end).nodeAfter;
+      // 後面已有空段落就用它；原本在段落結尾時另開一段，打的字才不會併進下一段
+      const blank = next?.type.name === "paragraph" && !next.content.size;
+      if (!blank && (atEnd || !next?.isTextblock)) commands.insertContentAt(end, { type: "paragraph" });
+      return commands.setTextSelection(end + 1);
+    })
+    .scrollIntoView()
+    .run();
+}
+
 // 工具欄按鈕包裝元件（含 Tooltip）
 type ToolbarButtonProps = {
   icon: React.ReactNode;
@@ -184,7 +213,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
     setUploading(true);
     try {
       const result = await send();
-      editor.chain().focus().setImage({ src: result.src, alt: fileName }).run();
+      insertImage(editor, { src: result.src, alt: fileName });
       setCropFile(null);
     } catch (error) {
       setUploadError(requestErrorMessage(error, "圖片上傳失敗"));
@@ -373,7 +402,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       {picked && (
         <PickedImagePanel key={picked.src} image={picked} disabled={mode === "html"} onCancel={() => setPicked(null)}
           onInsert={({ src, alt }) => {
-            editor.chain().focus().setImage({ src, alt }).run();
+            insertImage(editor, { src, alt });
             setPicked(null);
           }} />
       )}
@@ -414,7 +443,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
       )}
       {touched && selected && mode === "visual" && (
         <ImageSettingsPanel key={`${selected.pos}:${selected.src}`} pos={selected.pos} src={selected.src} caption={selected.caption}
-          mobileSrc={selected.mobileSrc} onChange={updateImage} />
+          mobileSrc={selected.mobileSrc} onChange={updateImage} imageElement={() => editor.view.nodeDOM(selected.pos)} />
       )}
     </div>
   );

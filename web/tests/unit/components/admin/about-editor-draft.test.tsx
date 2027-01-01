@@ -177,7 +177,18 @@ describe("關於我的 SEO 與標題區欄位", () => {
     const { send, user } = setup({ initial: { ...noSeo, ...seoPublished }, draft: { ...seoPublished, aboutSeoTitle: "新 SEO" } as never });
     await user.click(screen.getByRole("button", { name: "發布" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("SEO 標題：「公開 SEO」改為「新 SEO」");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("其他修改");
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("確認框同時列出其他會變更的欄位", async () => {
+    const changed = {
+      ...seoPublished, aboutSeoTitle: "新 SEO", aboutTitle: "新標題", aboutContent: "<p>新</p>", aboutExcerpt: "摘要",
+      aboutPortrait: "/api/files/new", aboutPortraitAlt: "站長", aboutHideTitle: true,
+    };
+    const { user } = setup({ initial: { ...noSeo, ...seoPublished }, draft: changed as never });
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("其他修改：標題、摘要、內文、人物圖片、人物圖片替代文字、隱藏頁面標題區");
   });
 });
 

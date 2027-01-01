@@ -90,7 +90,8 @@ export function V9PostList(props: PostListProps) {
                 <li key={post.slug}>
                   <Link className="v9-post" href={contentPath(post.slug, post.type)}>
                     {(post.image || post.type !== "CASE") && <Cover post={post} sizes="(max-width: 640px) 100vw, (max-width: 1240px) 33vw, 366px"
-                      priority={index === 0 && !(props.kind === "blog" && props.headerImage?.image)} />}
+                      priority={index === 0 && !(props.kind === "blog" && props.headerImage?.image)}
+                      wide={props.kind === "search" && post.type === "CASE"} />}
                     <span className="v9-tag">{[post.type === "CASE" && "實戰案例", post.category, post.date].filter(Boolean).join("　")}</span>
                     <h2>{post.title}</h2>
                     {post.excerpt && <p className="v9-text">{post.excerpt}</p>}
