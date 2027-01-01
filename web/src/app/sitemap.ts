@@ -2,7 +2,8 @@ import { MetadataRoute } from "next";
 import { publicEnv } from "@/env.public";
 import { postsQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { logger } from "@/lib/logger";
-import { contentPath } from "@/lib/utils/url";
+import { contentPath, toolPath } from "@/lib/utils/url";
+import { listPublicTools } from "@/lib/server/tools-page";
 
 // DB-backed metadata route：比照專案「DB-backed 頁面不在 build 連 DB」慣例改為請求時
 // 產生，避免 build 時被靜態化（docker build 期間 DB 不可達）而把僅含基本頁面的清單
@@ -53,6 +54,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if ((await sitePagesQueries.getServices()).published) base.push({ url: `${baseUrl}/services` });
   } catch {
     logger.error("sitemap.generate.error", { code: "SERVICES_QUERY_FAILED" });
+  }
+
+  try {
+    const tools = await listPublicTools();
+    if (tools.length) base.push({ url: `${baseUrl}/tools` });
+    for (const tool of tools) {
+      base.push({ url: `${baseUrl}${toolPath(tool.slug)}`, lastModified: tool.updatedAt.toISOString() });
+    }
+  } catch {
+    logger.error("sitemap.generate.error", { code: "TOOLS_QUERY_FAILED" });
   }
 
   try {

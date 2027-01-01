@@ -1,7 +1,9 @@
 // proxy 使用，不可匯入 "server-only"
 import { NextResponse, type NextRequest } from "next/server";
 import { logger } from "@/lib/logger";
-import { readCachedRedirects } from "@/lib/slug-redirect-cache";
+import { readCachedRedirects, readCachedToolRedirects } from "@/lib/slug-redirect-cache";
+import { toolQueriesPrisma } from "@/modules/tools/infrastructure/prisma/tool-queries.prisma";
+import { buildToolSlugRedirects } from "@/modules/tools/domain/slug-redirects";
 import { buildSlugRedirects, loadSlugRedirectSources, resolveSlugRedirect, toRedirectLookup } from "@/modules/posts";
 
 /**
@@ -10,6 +12,23 @@ import { buildSlugRedirects, loadSlugRedirectSources, resolveSlugRedirect, toRed
  */
 export async function redirectRenamedSlug(request: NextRequest): Promise<NextResponse | null> {
   const { pathname, searchParams } = request.nextUrl;
+  if (pathname.startsWith("/tools/")) {
+    const match = /^\/tools\/([^/]+)$/.exec(pathname);
+    if (!match) return null;
+    let slug: string;
+    try {
+      slug = decodeURIComponent(match[1]);
+    } catch (error) {
+      logger.warn("slug_redirect.decode_failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
+      return null;
+    }
+    const table = await readCachedToolRedirects(async () => buildToolSlugRedirects(await toolQueriesPrisma.listFormerSlugs()));
+    const destination = table?.get(slug);
+    if (!destination) return null;
+    const url = new URL(destination, request.url);
+    url.search = request.nextUrl.search;
+    return NextResponse.redirect(url, { status: 301, headers: { "Cache-Control": "no-store" } });
+  }
   let lookup: ReturnType<typeof toRedirectLookup>;
   try {
     lookup = toRedirectLookup(pathname, searchParams);
