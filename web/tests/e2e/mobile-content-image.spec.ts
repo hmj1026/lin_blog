@@ -19,6 +19,14 @@ async function upload(page: Page, name: string, buffer: Buffer) {
   return (await response.json()).data.src as string;
 }
 
+async function firstIndustryId(page: Page) {
+  const industries = async () => (await (await page.request.get("/api/admin/industries")).json()).data as Array<{ id: string }>;
+  if (!(await industries()).length) {
+    await page.request.post("/api/admin/industries", { headers: SAME_ORIGIN, data: { name: "醫療服務", slug: "medical", enabled: true } });
+  }
+  return (await industries())[0].id;
+}
+
 async function pickFromLibrary(page: Page, button: string, fileName: string) {
   await page.getByRole("button", { name: button }).click();
   const dialog = page.getByRole("dialog");
@@ -135,13 +143,10 @@ test("案例頁滿版圖表與案例列表卡片在 375px 使用手機版", asyn
   const key = Date.now();
   const desktop = await upload(page, `case-desktop-${key}.png`, await chart(1600, 900, "DESKTOP", "#235347"));
   const mobile = await upload(page, `case-mobile-${key}.png`, await chart(750, 1000, "MOBILE", "#7a3b1d"));
-  const industries = async () => (await (await page.request.get("/api/admin/industries")).json()).data as Array<{ id: string }>;
-  if (!(await industries()).length) {
-    await page.request.post("/api/admin/industries", { headers: SAME_ORIGIN, data: { name: "醫療服務", slug: "medical", enabled: true } });
-  }
+  const industryId = await firstIndustryId(page);
   const slug = `case-mobile-${key}`;
   const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
-    slug, title: `手機版案例 ${key}`, excerpt: "摘要", type: "CASE", status: "PUBLISHED", industryId: (await industries())[0].id,
+    slug, title: `手機版案例 ${key}`, excerpt: "摘要", type: "CASE", status: "PUBLISHED", industryId,
     content: `<h2>成長</h2><img src="${desktop}" alt="成長趨勢圖" title="案例圖說" data-mobile-src="${mobile}" data-mobile-width="750" data-mobile-height="1000"><h2>意義</h2><p>內容</p>`,
   } });
   expect(created.ok()).toBeTruthy();
@@ -178,4 +183,70 @@ test("案例頁滿版圖表與案例列表卡片在 375px 使用手機版", asyn
   } finally {
     await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
   }
+});
+
+test.describe("V9 案例圖片尺寸", () => {
+  test.use({ deviceScaleFactor: 1 });
+
+  test("sizes 符合滿版、前言與右欄圖片寬度，手機版使用對應圖片", async ({ page }) => {
+    test.setTimeout(180_000);
+    await loginAsAdmin(page);
+    const key = Date.now();
+    const desktop = await Promise.all([0, 1, 2].map(async (index) => upload(page, `sizes-desktop-${key}-${index}.png`,
+      await chart(2400, 1200, `DESKTOP ${index}`, "#235347"))));
+    const mobile = await Promise.all([0, 1, 2].map(async (index) => upload(page, `sizes-mobile-${key}-${index}.png`,
+      await chart(750, 1000, `MOBILE ${index}`, "#7a3b1d"))));
+    const industryId = await firstIndustryId(page);
+    const slug = `case-sizes-${key}`;
+    const image = (index: number) => `<img src="${desktop[index]}" alt="圖片 ${index}" data-mobile-src="${mobile[index]}" data-mobile-width="750" data-mobile-height="1000">`;
+    const created = await page.request.post("/api/posts", { headers: SAME_ORIGIN, data: {
+      slug, title: `圖片尺寸案例 ${key}`, excerpt: "摘要", type: "CASE", status: "PUBLISHED", industryId,
+      content: `${image(0)}${image(1)}<h2>右欄</h2>${image(2)}`,
+    } });
+    expect(created.ok()).toBeTruthy();
+    const { id } = (await created.json()).data;
+
+    try {
+      await page.request.post("/api/preview/layout", { form: { layout: "V9" }, headers: SAME_ORIGIN, maxRedirects: 0 });
+      for (const width of [1280, 1000, 750, 375]) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoSettled(page, `/cases/${slug}`);
+        for (let index = 0; index < 3; index++) {
+          const img = page.locator(`article img[alt="圖片 ${index}"]`);
+          await expect(img).toHaveCount(1);
+          await img.scrollIntoViewIfNeeded();
+          if (width !== 375) {
+            const difference = await img.evaluate((node: HTMLImageElement) => {
+              const entries = node.sizes.split(/,(?![^()]*\))/).map((entry) => entry.trim());
+              let length = entries[entries.length - 1];
+              for (const entry of entries.slice(0, -1)) {
+                const match = /^(\([^)]*\))\s+(.+)$/.exec(entry);
+                if (match && window.matchMedia(match[1]).matches) {
+                  length = match[2];
+                  break;
+                }
+              }
+              const probe = document.createElement("div");
+              probe.style.cssText = "position:absolute; visibility:hidden; width:" + length;
+              document.body.appendChild(probe);
+              const measured = probe.getBoundingClientRect().width;
+              probe.remove();
+              return Math.abs(measured - node.getBoundingClientRect().width);
+            });
+            expect(difference, `${width}px 圖片 ${index}`).toBeLessThanOrEqual(4);
+          }
+          if (width === 1280 || width === 375) {
+            await expect.poll(() => img.evaluate((node: HTMLImageElement, { mobilePath, desktopPath, narrow }) => {
+              if (!node.complete || !node.currentSrc) return false;
+              const url = new URL(node.currentSrc);
+              return narrow ? url.pathname === mobilePath :
+                url.pathname === desktopPath && Number(url.searchParams.get("w")) >= node.getBoundingClientRect().width;
+            }, { mobilePath: mobile[index], desktopPath: desktop[index], narrow: width === 375 })).toBe(true);
+          }
+        }
+      }
+    } finally {
+      await page.request.delete(`/api/posts/${id}`, { headers: SAME_ORIGIN });
+    }
+  });
 });

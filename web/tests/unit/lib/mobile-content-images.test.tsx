@@ -113,6 +113,17 @@ describe("顯示內文圖片", () => {
     expect(plain.figure?.html).toMatch(/^<picture><source [^>]*><img [^>]*><\/picture>$/);
     expect(plain.lead).not.toContain("picture");
   });
+
+  it("分段只改桌機圖片的 sizes，手機版 source 與一般文章輸出不變", () => {
+    const html = rendered(`${image}<h2>段落</h2>${image}`);
+    const before = tags(html, "source");
+    const { figure, sections } = splitContent(html, { extractFigure: true });
+    expect(tags(figure!.html, "source")).toEqual([before[0]]);
+    expect(tags(sections[0].bodyHtml, "source")).toEqual([before[1]]);
+    expect(tags(figure!.html, "img")[0].sizes).toContain("1160px");
+    expect(tags(sections[0].bodyHtml, "img")[0].sizes).toContain("796px");
+    expect(tags(html, "img")[0].sizes).toBe("(min-width: 1024px) 680px, calc(100vw - 48px)");
+  });
 });
 
 describe("案例卡片封面", () => {

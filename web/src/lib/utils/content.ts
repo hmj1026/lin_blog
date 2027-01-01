@@ -1,6 +1,6 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import { publicEnv } from "@/env.public";
-import { isUploadSrc, MOBILE_IMAGE_MEDIA, readMobileImage, uploadSrcSet } from "@/lib/media/image-widths";
+import { hasImageWidth, isUploadSrc, MOBILE_IMAGE_MEDIA, readMobileImage, uploadSrcSet } from "@/lib/media/image-widths";
 import { processHeadings, type TocItem } from "@/lib/utils/toc";
 
 function isAbsoluteUrl(value: string) {
@@ -49,7 +49,7 @@ export function addImageSizes(html: string, {
     const mobile = readMobileImage(attribs);
     const upload = src.startsWith(base) && isUploadSrc(src.slice(base.length));
     if (startIndex === null || endIndex === null || (!upload && !mobile)) return;
-    const shown = /^\d+(\.\d+)?$/.test(width) ? `(max-width: ${width}px) 100vw, ${width}px` : sizes;
+    const shown = hasImageWidth(width) ? `(max-width: ${width}px) 100vw, ${width}px` : sizes;
     let tag = html.slice(startIndex, endIndex + 1);
     if (upload) {
       const loading = index > 0 || lazyFirstImage ? ' loading="lazy"' : "";
