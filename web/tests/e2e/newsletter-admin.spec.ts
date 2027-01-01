@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createPrismaClient } from "../../src/lib/prisma-client";
+import { DEV_SERVER } from "./helpers/tags";
 import { loadDatabaseUrl } from "./helpers/db";
 import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
@@ -9,7 +10,8 @@ import { gotoSettled } from "./helpers/streaming";
 /** E2E：電子報頁的文案、訂閱位置、匯出與永久刪除。 */
 test.describe.configure({ mode: "serial" });
 
-test.describe("newsletter admin", () => {
+// 匯出與刪除使用第一案以 CAPTCHA 替身送出的申請，整組一起執行
+test.describe("newsletter admin", { tag: DEV_SERVER }, () => {
   const prisma = createPrismaClient(loadDatabaseUrl());
   const email = `newsletter-admin-${randomUUID()}@example.test`;
   const title = `E2E 週報 ${randomUUID().slice(0, 8)}`;

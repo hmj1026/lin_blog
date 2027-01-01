@@ -70,7 +70,7 @@ function rateLimit(key: string, max: number) {
 
 /**
  * E2E 的所有測試共用一個伺服器與 IP，額度會被前面的測試用完，讓後面不相干的測試逾時。
- * 旗標只設定在 playwright.config.ts，正式建置一律忽略；限流本身由單元測試驗證。
+ * 旗標只設定在 playwright.dev.config.ts，正式建置一律忽略；限流本身由單元測試驗證。
  */
 const rateLimitDisabled = () => process.env.NODE_ENV !== "production" && process.env.E2E_DISABLE_API_RATE_LIMIT === "1";
 

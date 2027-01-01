@@ -22,9 +22,10 @@ async function loadPlaywrightConfigs() {
   // 設定檔會改寫 DATABASE_URL；先 stub，測試結束時才會還原。
   vi.stubEnv("DATABASE_URL", "postgresql://contract:contract@localhost:5432/contract");
   const base = (await import("../../../playwright.config")).default;
+  const dev = (await import("../../../playwright.dev.config")).default;
   const noEmail = (await import("../../../playwright.newsletter-no-email.config")).default;
   const server = (config: typeof base) => [config.webServer].flat()[0]!;
-  return { base, baseServer: server(base), noEmailServer: server(noEmail) };
+  return { base, dev, baseServer: server(base), devServer: server(dev), noEmailServer: server(noEmail) };
 }
 
 /** 依指定的 E2E_HIDE_DEV_INDICATOR 值重新載入 Next.js 設定。 */
@@ -63,9 +64,9 @@ describe("optimized E2E execution contract", () => {
   });
 
   it("hides the Next.js dev indicator only in E2E runs", async () => {
-    const { baseServer } = await loadPlaywrightConfigs();
+    const { devServer } = await loadPlaywrightConfigs();
 
-    expect(baseServer.env?.E2E_HIDE_DEV_INDICATOR).toBe("1");
+    expect(devServer.env?.E2E_HIDE_DEV_INDICATOR).toBe("1");
     expect((await loadNextConfig("1")).devIndicators).toBe(false);
     expect((await loadNextConfig("")).devIndicators).toBeUndefined();
   });
@@ -84,12 +85,33 @@ describe("optimized E2E execution contract", () => {
   });
 
   it("always starts isolated E2E servers with the shared database seed command", async () => {
-    const { baseServer, noEmailServer } = await loadPlaywrightConfigs();
+    const { baseServer, devServer, noEmailServer } = await loadPlaywrightConfigs();
 
     expect(baseServer.reuseExistingServer).toBe(false);
     expect(noEmailServer.reuseExistingServer).toBe(false);
     expect(baseServer.command).toContain("npm run db:seed");
-    expect(noEmailServer.command).toBe(baseServer.command);
+    expect(devServer.command).toContain("npm run db:seed");
+    expect(noEmailServer.command).toBe(devServer.command);
+  });
+
+  it("正式建置與開發模式的案例互補，不漏跑也不重複", async () => {
+    const { base, dev, baseServer, devServer } = await loadPlaywrightConfigs();
+
+    expect(baseServer.command).toContain("npm run build && npm run start");
+    expect(devServer.command).toContain("npm run dev");
+    expect(base.grep).toBeUndefined();
+    expect(dev.grepInvert).toBeUndefined();
+    expect(dev.grep).toEqual(base.grepInvert);
+    expect(dev.projects).toEqual(base.projects);
+  });
+
+  it("測試替身只出現在開發模式的設定", async () => {
+    const { baseServer, devServer } = await loadPlaywrightConfigs();
+
+    for (const flag of ["NEWSLETTER_CAPTCHA_TEST_DOUBLE", "DISCOVERY_FAULT_INJECTION", "E2E_DISABLE_API_RATE_LIMIT"]) {
+      expect(baseServer.env).not.toHaveProperty(flag);
+      expect(devServer.env).toHaveProperty(flag, "1");
+    }
   });
 
   it("waits for both discovery search inputs before checking interactivity", () => {
@@ -116,6 +138,17 @@ describe("optimized E2E execution contract", () => {
 });
 
 describe("E2E 必要檢查", () => {
+  it("每個指令的分片從 1 到分母都有，沒有漏跑的案例", () => {
+    const shards = [...readRepoFile(".github/workflows/e2e.yml").matchAll(/script: "([^"]+)", shard: (\d+)\/(\d+) \}/g)];
+    const scripts = Map.groupBy(shards, ([, script]) => script);
+
+    expect([...scripts.keys()].sort()).toEqual(["test:e2e", "test:e2e:dev"]);
+    for (const entries of scripts.values()) {
+      expect(entries.map(([, , index, total]) => `${index}/${total}`))
+        .toEqual(entries.map((_, index) => `${index + 1}/${entries.length}`));
+    }
+  });
+
   const merge = readRepoFile(".github/workflows/e2e.yml").split("\n  merge-reports:")[1];
 
   it("合併報告使用與分片相同的鎖定版 Playwright", () => {

@@ -1,3 +1,4 @@
+import { DEV_SERVER } from "./helpers/tags";
 import { capturedNewsletterToken } from "./helpers/newsletter-mail";
 import { expect, test } from "@playwright/test";
 import { createPrismaClient } from "../../src/lib/prisma-client";
@@ -16,7 +17,7 @@ function expectTokenAbsentFromRequests(requestedUrls: string[], token: string) {
   expect(redactedMatches).toEqual([]);
 }
 
-test.describe("newsletter consent lifecycle", () => {
+test.describe("newsletter consent lifecycle", { tag: DEV_SERVER }, () => {
   const runId = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
   const slug = `newsletter-lifecycle-host-${runId}`;
   const lifecycleEmail = `e2e-newsletter-lifecycle-${runId}@example.com`;

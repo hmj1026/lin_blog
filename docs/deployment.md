@@ -681,7 +681,7 @@ docker exec blog_app node node_modules/prisma/build/index.js migrate status
 完整範例見：[.env.example](../.env.example)
 
 > [!WARNING]
-> `NEWSLETTER_CAPTCHA_TEST_DOUBLE` 與 `NEXT_PUBLIC_RECAPTCHA_SITE_KEY=e2e-test` 僅供 Playwright E2E（`playwright.config.ts` 的 `webServer.env`）使用，絕對不可設定於任何正式或 Staging 部署環境；`NODE_ENV=production` 執行時會強制忽略此測試雙身旗標。
+> `NEWSLETTER_CAPTCHA_TEST_DOUBLE` 與 `NEXT_PUBLIC_RECAPTCHA_SITE_KEY=e2e-test` 僅供 Playwright E2E（`playwright.dev.config.ts` 的 `webServer.env`）使用，絕對不可設定於任何正式或 Staging 部署環境；`NODE_ENV=production` 執行時會強制忽略此測試雙身旗標。
 
 ---
 

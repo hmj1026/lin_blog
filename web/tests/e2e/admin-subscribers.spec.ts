@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { createPrismaClient } from "../../src/lib/prisma-client";
+import { DEV_SERVER } from "./helpers/tags";
 import { loginAsAdmin, login, SAME_ORIGIN } from "./helpers/auth";
 import { loadDatabaseUrl } from "./helpers/db";
 import { capturedNewsletterToken } from "./helpers/newsletter-mail";
@@ -100,7 +101,7 @@ test.describe("admin-subscribers", () => {
   test.describe("ADMIN", () => {
     // 這支 spec 屬於 chromium-authed project，page fixture 已帶共用 admin
     // storageState，不需要再各自呼叫 loginAsAdmin()。
-    test("延後收集經管理者測試與批次補寄後，由讀者明確確認及取消", async ({ page }) => {
+    test("延後收集經管理者測試與批次補寄後，由讀者明確確認及取消", { tag: DEV_SERVER }, async ({ page }) => {
       const email = `e2e-batch-${runId}@example.test`;
       const original = await prisma.siteSetting.findUniqueOrThrow({ where: { key: "default" }, select: { showNewsletter: true, newsletterEmailEnabled: true } });
       let batchId: string | undefined;
@@ -152,7 +153,7 @@ test.describe("admin-subscribers", () => {
       }
     });
 
-    test("延後確認預覽固定候選且不產生寄送工作", async ({ page }) => {
+    test("延後確認預覽固定候選且不產生寄送工作", { tag: DEV_SERVER }, async ({ page }) => {
       const id = `e2e-preview-${runId}`;
       const now = new Date();
       await prisma.newsletterSubscription.create({ data: { id, email: `${id}@example.test`, status: "PENDING", requestedAt: now,
@@ -178,7 +179,7 @@ test.describe("admin-subscribers", () => {
       }
     });
 
-    test("結果不明工作須核對後結案，不宣稱送達", async ({ page }) => {
+    test("結果不明工作須核對後結案，不宣稱送達", { tag: DEV_SERVER }, async ({ page }) => {
       const id = `e2e-review-${runId}`;
       await prisma.newsletterDeliveryJob.create({ data: { id, purpose: "test", idempotencyKey: `newsletter/${id}`, status: "UNKNOWN", uncertain: true, attempts: 1,
         requestedAt: new Date(Date.now() - 86_400_000), firstAttemptAt: new Date(Date.now() - 86_400_000), nextAttemptAt: null, errorCode: "RETRY_WINDOW_EXPIRED",
@@ -199,7 +200,7 @@ test.describe("admin-subscribers", () => {
       } finally { await prisma.newsletterDeliveryJob.deleteMany({ where: { id } }); }
     });
 
-    test("固定管理者測試由背景工作接受，畫面不提前宣告收件", async ({ page }) => {
+    test("固定管理者測試由背景工作接受，畫面不提前宣告收件", { tag: DEV_SERVER }, async ({ page }) => {
       const before = await page.request.get("/api/admin/subscribers/settings");
       const settings = (await before.json()).data;
       let jobId: string | undefined;

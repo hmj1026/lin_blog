@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { DEV_SERVER } from "./helpers/tags";
 import { focusWhenHydrated } from "./helpers/hydration";
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
@@ -149,7 +150,7 @@ test.describe("discovery-a11y", () => {
     await expect(page.getByLabel("搜尋關鍵字")).toHaveValue("中文 查詢+plus");
   });
 
-  test("鍵盤 Tab 順序會經過同意說明連結再到 Email，且每一步具備可見焦點樣式", async ({ page }) => {
+  test("鍵盤 Tab 順序會經過同意說明連結再到 Email，且每一步具備可見焦點樣式", { tag: DEV_SERVER }, async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
 
     const searchInput = page.getByLabel("站內搜尋");
@@ -182,7 +183,7 @@ test.describe("discovery-a11y", () => {
     expect(await hasVisibleFocusStyle(emailInput)).toBe(true);
   });
 
-  test("CAPTCHA 測試替身重設後鍵盤焦點不受困，仍可 Tab 離開表單", async ({ page }) => {
+  test("CAPTCHA 測試替身重設後鍵盤焦點不受困，仍可 Tab 離開表單", { tag: DEV_SERVER }, async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
     await page.getByLabel("Email").fill(`e2e-a11y-${runId}@example.com`);
     await page.getByTestId("recaptcha-stub-token-e2e-expired").click();
