@@ -35,6 +35,9 @@ const FORMATS: Record<string, [html: string, output: string, outcome: Outcome]> 
   "imageResize.title": ['<img src="/a.png" title="題">', 'title="題"', "保留"],
   "imageResize.width": ['<img src="/a.png" width="200">', 'width="200"', "保留"],
   "imageResize.height": ['<img src="/a.png" height="100">', 'height="100"', "保留"],
+  "imageResize.data-mobile-src": ['<img src="/a.png" data-mobile-src="/api/files/m">', 'data-mobile-src="/api/files/m"', "保留"],
+  "imageResize.data-mobile-width": ['<img src="/a.png" data-mobile-src="/api/files/m" data-mobile-width="750">', 'data-mobile-width="750"', "保留"],
+  "imageResize.data-mobile-height": ['<img src="/a.png" data-mobile-src="/api/files/m" data-mobile-height="1000">', 'data-mobile-height="1000"', "保留"],
   // 編輯器內部的版面；對齊控制已隱藏，寬度另存於 width
   "imageResize.containerStyle": ['<img src="/a.png" width="200">', "containerstyle=", "保留"],
   "imageResize.wrapperStyle": ['<img src="/a.png">', "wrapperstyle=", "保留"],

@@ -1,3 +1,4 @@
+import type { MobileImage } from "@/lib/media/image-widths";
 import type { PostType } from "@/modules/posts";
 /**
  * 探索模組（搜尋／訂閱／熱門／最新）共用的展示層 view model。
@@ -14,6 +15,7 @@ export type DiscoveryPostSummary = {
   excerpt: string;
   coverImage: string | null;
   coverImageAlt?: string | null;
+  coverImageMobile?: MobileImage;
   publishedAt: string | null;
   category: string | null;
 };

@@ -47,6 +47,8 @@
 
 文章的新增、更新、匯出與匯入包含 `coverImageAlt`（120 字內，空字串視為未填，前台改用標題）。更新時省略此欄位保留原值；沒有此欄位的舊匯出檔仍可匯入。以覆寫模式匯入沒有此欄位的檔案時，封面沒換就保留原文字，封面換過則清空（與還原版本一致）。控制字元一律拒絕。
 
+內文 `content` 的 `<img>` 可帶 `data-mobile-src`（640px 以下改用的圖片）與正整數的 `data-mobile-width`、`data-mobile-height`。`data-mobile-src` 只接受 `/api/files/<id>`，其他值清理時連同尺寸移除，圖片保留；引用的檔案與一般內文圖片一樣不能刪除。`title` 在前台顯示為圖說。
+
 `publishedAt` 為 `null` 或沒有時間的內容成為 `PUBLISHED` 時，寫入當下時間（取到秒）；新增、更新、發布變更、批次 `publish` 與匯入相同。`DRAFT` 與 `SCHEDULED` 不填，已有時間的不變。更新時省略此欄位保留原值，`null` 才是清空；覆寫匯入沒有時間的檔案（含 `null`）也保留原值。兩者的狀態為 `SCHEDULED` 時，只保留未來的原值，過去的改存 `null`，避免下次排程檢查就公開。
 
 ### 未發布的變更
@@ -93,7 +95,7 @@
 - 發布與排程的案例須有產業、標題不含「【範例】」，公開指標須填寫名稱、數值，並有 `casePeriod` 或自己的 `period`；`basis` 與 `sourceNote` 選填。不符回 400。匯入與版本還原套用同一規則。
 - `POST /api/posts/batch` 的 `publish` 逐篇檢查，不符者在 `results` 回 `{ok:false,error:"blocked",reason}`。
 - 排程時間到了仍不符者維持排程中，原因記在文章上，不影響其他文章。
-- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，已公開的 `brandName`、`cover`、`ownCover`、`period`），文章為 `null`。指標的 `period` 是實際顯示的期間；`caseInfo.period` 是案例的資料期間，沒有公開指標時為 `null`。`ownCover` 表示 `cover` 是專用的案例封面。`cover` 為 `{image,alt}`，依序取案例封面、文章封面、內文第一張看得見的站內或 http(s) 圖片（略過隱藏與 1px 以下的圖），都沒有時為 `null`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
+- 公開回應只有 `caseInfo`（`industry`、公開指標的 `name`、`value`、`period`、`basis`，已公開的 `brandName`、`cover`、`ownCover`、`period`），文章為 `null`。指標的 `period` 是實際顯示的期間；`caseInfo.period` 是案例的資料期間，沒有公開指標時為 `null`。`ownCover` 表示 `cover` 是專用的案例封面。`cover` 為 `{image,alt}`，依序取案例封面、文章封面、內文第一張看得見的站內或 http(s) 圖片（略過隱藏與 1px 以下的圖），都沒有時為 `null`；取自帶手機版的內文圖時另有 `mobile`（`{src,width?,height?}`），搜尋與熱門、最新清單對應的欄位是 `coverImageMobile`。`GET /api/posts/[id]` 只有具 `posts:write` 者取得 `caseData`（完整內容）。案例頁關閉時，訪客讀取案例回 404。
 - 匯出入以 `industry`（產業代稱）、`metrics`、`casePeriod`、`caseCoverImage`、`caseCoverImageAlt`、`brandName`、`brandPublic` 表示；匯出檔含未公開資料。匯入時產業代稱等於該篇目前的產業（含已刪除）就沿用；其他情況產業不存在或已刪除時該篇回報錯誤，不自動建立。
 - 覆寫匯入不會把目前不公開的品牌名稱或指標改為公開：該項維持不公開，列在回應的 `notices`。新建案例照匯出檔保留公開狀態。`notices` 另列出沒有公開品牌名稱的已發布或排程案例，文字與批次發布的 `warning` 相同；草稿只在內容含未公開品牌名稱時列出（不阻擋）。
 - `POST /api/posts/batch` 發布沒有公開品牌名稱的案例時，該筆結果帶 `warning`，提醒檢查並列出名稱出現的位置。

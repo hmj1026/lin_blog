@@ -1,4 +1,5 @@
 import "server-only";
+import type { MobileImage } from "@/lib/media/image-widths";
 import { cache } from "react";
 import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
@@ -82,6 +83,7 @@ export type FeaturedCaseView = {
   href: string; title: string; excerpt: string;
   /** 沒有封面時為 null，卡片只呈現文字。 */
   image: string | null; imageAlt: string;
+  imageMobile?: MobileImage;
   /** 已過濾的公開案例資料。 */
   info: PublicCaseInfo | null;
 };
@@ -93,7 +95,7 @@ export async function readFeaturedCase(caseId: string, showCases: boolean): Prom
   if (!post || !isEligibleFeaturedCase(post, isReadablePost)) return null;
   return {
     href: casePath(post.slug), title: post.title, excerpt: post.excerpt,
-    image: post.caseInfo?.cover?.image ?? null, imageAlt: post.caseInfo?.cover?.alt ?? "", info: post.caseInfo ?? null,
+    image: post.caseInfo?.cover?.image ?? null, imageMobile: post.caseInfo?.cover?.mobile, imageAlt: post.caseInfo?.cover?.alt ?? "", info: post.caseInfo ?? null,
   };
 }
 

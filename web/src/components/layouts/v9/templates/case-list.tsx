@@ -20,7 +20,7 @@ export function V9CaseList({ cases, industries, activeSlug, pagination, headerIm
         {cases.map(({ post, info }, index) => (
           <CaseCard key={post.slug} priority={!headerImage?.image && index === 0} item={{
             href: casePath(post.slug), title: post.title, excerpt: post.excerpt,
-            image: post.showHero ? post.hero : null, imageAlt: post.heroAlt, info,
+            image: post.showHero ? post.hero : null, imageMobile: post.heroMobile, imageAlt: post.heroAlt, info,
           }} />
         ))}
         {!pagination.total && <p>案例整理中，敬請期待。</p>}

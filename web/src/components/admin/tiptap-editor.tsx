@@ -1,6 +1,6 @@
 "use client";
 
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import ImageResize from "tiptap-extension-resize-image";
 import TextAlign from "@tiptap/extension-text-align";
@@ -12,6 +12,7 @@ import { ImageCropperModal } from "@/components/admin/image-cropper-modal";
 import { needsCrop, uploadCroppedImage, uploadImageBlob } from "@/lib/media/upload-image";
 import { MediaPicker, type PickedImage } from "@/components/admin/media-picker";
 import { PickedImagePanel } from "@/components/admin/picked-image-panel";
+import { ImageSettingsPanel, type ImageSettings } from "@/components/admin/image-settings-panel";
 import { useCanUpload } from "@/components/admin/upload-permission";
 import {
   Bold,
@@ -41,6 +42,29 @@ type Props = {
   invalid?: boolean;
   describedBy?: string;
 };
+
+/** 套件的圖片節點只保留既有屬性；加上手機版屬性，重新開啟與複製貼上才不會遺失。 */
+const ContentImageNode = ImageResize.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      "data-mobile-src": { default: null },
+      "data-mobile-width": { default: null },
+      "data-mobile-height": { default: null },
+    };
+  },
+});
+
+type SelectedImage = { pos: number; src: string; caption: string; mobileSrc: string };
+
+function readSelectedImage(editor: Editor): SelectedImage | null {
+  const { selection } = editor.state;
+  // 只有整個節點的選取帶 node
+  const node = "node" in selection ? (selection.node as { attrs: Record<string, string | null> }) : null;
+  if (!node?.attrs.src) return null;
+  const { src, title, "data-mobile-src": mobileSrc } = node.attrs;
+  return { pos: selection.from, src, caption: title ?? "", mobileSrc: mobileSrc ?? "" };
+}
 
 // 工具欄按鈕包裝元件（含 Tooltip）
 type ToolbarButtonProps = {
@@ -78,6 +102,9 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
   const [uploadError, setUploadError] = useState<string | null>(null);
   // 媒體庫選出、尚未插入的圖片
   const [picked, setPicked] = useState<PickedImage | null>(null);
+  const [selected, setSelected] = useState<SelectedImage | null>(null);
+  // 載入內文時編輯器會自行選取節點；編輯者碰過編輯區才顯示圖片設定
+  const [touched, setTouched] = useState(false);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -91,7 +118,7 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
           linkOnPaste: true,
         },
       }),
-      ImageResize.configure({
+      ContentImageNode.configure({
         allowBase64: true,
         // 圖片對齊不會儲存，控制項由 globals.css 隱藏；關閉行內樣式才蓋得過
         unstyledControls: true,
@@ -112,6 +139,14 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
     },
     onUpdate({ editor }) {
       onChange(editor.getHTML());
+    },
+    // 載入內文後圖片可能已是選取中的節點，再點一次不會有新的交易
+    onFocus({ editor }) {
+      setTouched(true);
+      setSelected(readSelectedImage(editor));
+    },
+    onTransaction({ editor }) {
+      setSelected(readSelectedImage(editor));
     },
   });
 
@@ -162,6 +197,17 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
     setUploadError(null);
     if (needsCrop(file)) setCropFile(file);
     else void uploadAndInsert(() => uploadImageBlob(file, file.name), file.name);
+  }
+
+  function updateImage(target: { pos: number; src: string }, settings: ImageSettings) {
+    if (!editor) return;
+    const current = readSelectedImage(editor);
+    if (current?.pos !== target.pos || current.src !== target.src) return;
+    // 不移動焦點，圖說才能連續輸入
+    editor.chain().setNodeSelection(current.pos).command(({ tr }) => {
+      for (const [name, value] of Object.entries(settings)) tr.setNodeAttribute(current.pos, name, value);
+      return true;
+    }).setNodeSelection(current.pos).run();
   }
 
   function toggleLink() {
@@ -365,6 +411,10 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
         </div>
       ) : (
         <EditorContent editor={editor} />
+      )}
+      {touched && selected && mode === "visual" && (
+        <ImageSettingsPanel key={`${selected.pos}:${selected.src}`} pos={selected.pos} src={selected.src} caption={selected.caption}
+          mobileSrc={selected.mobileSrc} onChange={updateImage} />
       )}
     </div>
   );

@@ -167,6 +167,9 @@
   .wysiwyg img:not([width]) {
     @apply w-full;
   }
+  .wysiwyg figcaption {
+    @apply -mt-2 mb-4 text-sm text-base-300;
+  }
   /* Image resize styles */
   .wysiwyg img.ProseMirror-selectednode {
     outline: 2px solid var(--color-accent);
@@ -187,6 +190,13 @@
   }
   .wysiwyg a {
     @apply font-semibold text-accent-600 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-500;
+  }
+}
+
+/* 手機版圖表的圖框改用它的比例；不放進 layer，且要蓋過版型自己的圖框比例（見 mobile-frame.ts） */
+@media (max-width: 640px) {
+  html [data-mobile-frame] {
+    aspect-ratio: var(--mobile-ratio);
   }
 }
 

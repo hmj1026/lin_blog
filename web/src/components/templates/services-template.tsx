@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ContentImage } from "@/components/content-image";
 import { HomeCaseText } from "@/components/home-case-text";
+import { mobileFrame } from "@/components/mobile-frame";
 import { buttonStyles } from "@/components/ui/button-styles";
 import type { FeaturedCaseView } from "@/lib/server/storefront";
 import { serviceAnchor, serviceInquiryPath } from "@/lib/utils/url";
@@ -72,8 +73,8 @@ function FeaturedCase({ item }: { item: FeaturedCaseView }) {
       <h2 id="services-case" className={HEADING}>精選案例</h2>
       <Link href={item.href as never} className={`group grid gap-6 p-6 ${item.image ? "md:grid-cols-2" : ""} ${CARD}`}>
         {item.image && (
-          <span className="relative block aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-            <ContentImage src={item.image} alt={item.imageAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw" />
+          <span {...mobileFrame(item.imageMobile)} className="relative block aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
+            <ContentImage src={item.image} mobile={item.imageMobile} alt={item.imageAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw" />
           </span>
         )}
         <HomeCaseText item={item} titleClass="font-display text-xl" />

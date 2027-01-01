@@ -1,8 +1,10 @@
 import { Parser } from "htmlparser2";
+import { readMobileImage, type MobileImage } from "@/lib/media/image-widths";
 
 /** 本檔不依賴資料庫，後台預覽與伺服器共用同一套順序。 */
 
-export type CaseCover = { image: string; alt: string };
+/** `mobile` 只有封面取自帶手機版的內文圖時才有。 */
+export type CaseCover = { image: string; alt: string; mobile?: MobileImage };
 
 /** 解碼後的網址只接受站內絕對路徑與 http(s)。 */
 function isReadableImage(url: string) {
@@ -32,7 +34,9 @@ export function firstContentImage(html: string): CaseCover | null {
       hidden.push(Boolean(hidden.at(-1)) || isHidden(name, attributes));
       if (found || name !== "img" || hidden.at(-1) || isTiny(attributes)) return;
       const image = (attributes.src ?? "").trim();
-      if (isReadableImage(image)) found = { image, alt: (attributes.alt ?? "").trim() };
+      if (!isReadableImage(image)) return;
+      const mobile = readMobileImage(attributes);
+      found = { image, alt: (attributes.alt ?? "").trim(), ...(mobile && { mobile }) };
     },
     onclosetag() {
       hidden.pop();

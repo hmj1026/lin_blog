@@ -8,7 +8,7 @@ const linked = '<p> <a href="/x">' + img + '</a> </p>';
 const nested = "<blockquote><h2>引文</h2></blockquote><div><h2>內</h2></div><table><tr><td><h2>表</h2></td></tr></table>";
 const media = '<iframe src="/x"></iframe><video controls src="/v"></video>';
 const heading = '<h2 id="one">A <em>&amp; B</em></h2>';
-const serialize = (html: string) => DomUtils.getOuterHTML(parseDocument(html));
+const serialize = (html: string) => DomUtils.getOuterHTML(parseDocument(html), { encodeEntities: "utf8" });
 const extract = (html: string) => splitContent(html, { extractFigure: true });
 
 it("只在頂層二級標題切段，保留錨點、行內標記和空段", () => {

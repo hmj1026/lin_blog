@@ -38,6 +38,7 @@ export function toPostSourceRecord(row: PrismaPostSourceRow): PostSourceRecord {
     excerpt: row.excerpt,
     coverImage: cover?.image ?? row.coverImage,
     coverImageAlt: cover ? cover.alt || null : row.coverImageAlt,
+    ...(cover?.mobile && { coverImageMobile: cover.mobile }),
     publishedAt: row.publishedAt,
     category,
   };
@@ -49,7 +50,9 @@ export async function toPostSourceRecords(rows: PrismaPostSourceRow[]): Promise<
   const covers = await readContentCovers(records.filter(({ type, coverImage }) => type === "CASE" && !coverImage).map(({ id }) => id));
   return records.map((record) => {
     const cover = covers.get(record.id);
-    return cover ? { ...record, coverImage: cover.image, coverImageAlt: cover.alt || null } : record;
+    return cover
+      ? { ...record, coverImage: cover.image, coverImageAlt: cover.alt || null, ...(cover.mobile && { coverImageMobile: cover.mobile }) }
+      : record;
   });
 }
 
