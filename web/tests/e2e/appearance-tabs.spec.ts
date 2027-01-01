@@ -1,5 +1,5 @@
 /** 外觀與首頁的三個頁籤：共用草稿、精選更換、版型發布與捨棄、版面圖片、看位置、權限與版面寬度。 */
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type Response, type TestInfo } from "@playwright/test";
 import sharp from "sharp";
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { suggestV9Homepage } from "../../src/modules/site-appearance/client";
@@ -252,14 +252,20 @@ test("看位置的圖片避開固定頁首並暫時標示，訪客頁面沒有�
     }
 
     const reader = await visitor.newPage();
-    const sources: Array<Promise<string>> = [];
-    reader.on("response", (response) => {
-      if (["document", "stylesheet", "script"].includes(response.request().resourceType())) sources.push(response.text());
-    });
+    const sources: Array<{ type: string; text: Promise<string> }> = [];
+    const collect = (response: Response) => {
+      const type = response.request().resourceType();
+      if (["document", "stylesheet", "script"].includes(type)) sources.push({ type, text: response.text() });
+    };
+    reader.on("response", collect);
     await reader.goto("/");
+    // 載入後才到的回應沒有人等，頁面關閉時讀取會變成未處理的拒絕
+    reader.off("response", collect);
+    const texts = await Promise.all(sources.map(({ text }) => text));
+    expect(sources.map(({ type }) => type)).toEqual(expect.arrayContaining(["document", "script"]));
     await expect(reader.locator("[data-placement='life']")).toBeAttached();
     await expect(reader.locator("[data-located]")).toHaveCount(0);
-    expect((await Promise.all(sources)).filter((source) => source.includes("data-located"))).toEqual([]);
+    expect(texts.filter((source) => source.includes("data-located"))).toEqual([]);
   } finally {
     await visitor.close();
     await prisma.post.deleteMany({ where: { slug: run } });

@@ -34,7 +34,7 @@ const LOCATED = "homepage-preview:located";
 const READY = "homepage-preview:ready";
 
 /** 版面圖片所在的預覽頁面。 */
-export const PREVIEW_VIEWS = { home: "首頁", blog: "文章總覽", services: "服務項目", cases: "實戰案例", contact: "合作聯絡" } as const;
+export const PREVIEW_VIEWS = { home: "首頁", blog: "文章總覽", services: "服務項目", cases: "實戰案例", tools: "行銷工具箱", contact: "合作聯絡" } as const;
 export type PreviewView = keyof typeof PREVIEW_VIEWS;
 export const isPreviewView = (value: unknown): value is PreviewView => typeof value === "string" && Object.hasOwn(PREVIEW_VIEWS, value);
 

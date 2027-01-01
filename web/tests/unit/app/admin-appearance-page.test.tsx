@@ -3,12 +3,13 @@ import { render, screen } from "@testing-library/react";
 import AdminAppearancePage from "@/app/(admin)/admin/appearance/page";
 import { getSession } from "@/lib/auth";
 import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
-import { pageDraftQueries, postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { adminToolQueries, pageDraftQueries, postsQueries,siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
 
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/rbac", () => ({ roleHasPermission: vi.fn(), roleHasAnyPermission: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
+  adminToolQueries: { listNames: vi.fn(async () => []) },
   pageDraftQueries: { get: vi.fn(async () => null), publicRevision: vi.fn(async () => 0) },
   siteAppearanceQueries: {
     getLayoutContent: vi.fn(async () => ({ layout: "CLASSIC", arrangements: {}, sectionExtras: {}, placements: {} })),
@@ -69,6 +70,15 @@ describe("外觀與首頁頁面", () => {
     grant("settings:manage", "posts:write");
     render(await AdminAppearancePage());
     expect(screen.getByText("可發布：公開文章、未公開的機密標題")).toBeInTheDocument();
+  });
+
+  it.each([[["pages:draft"], false], [["pages:draft", "posts:write"], true]])("權限 %j 時以 %s 讀取可挑選的工具名稱", async (permissions, canReadUnpublished) => {
+    grant(...permissions);
+    const tools = [{ id: "a", published: true, name: "公開名稱" }];
+    vi.mocked(adminToolQueries.listNames).mockResolvedValueOnce(tools);
+    render(await AdminAppearancePage());
+    expect(adminToolQueries.listNames).toHaveBeenCalledWith(canReadUnpublished);
+    expect(editorProps.last).toMatchObject({ tools });
   });
 
   it("依網址開啟頁籤，並標出草稿中媒體庫已刪除的版面圖片", async () => {

@@ -12,6 +12,9 @@ const NAV_SWITCHES: Partial<Record<NavItemKey, Switch>> = {
   cases: { key: "showCases", label: "實戰案例：公開案例頁" },
 };
 
+/** 開啟了導覽仍不會顯示的原因。 */
+const HIDDEN_WHEN: Partial<Record<NavItemKey, string>> = { tools: "沒有上架工具時不會顯示" };
+
 function SwitchBox({ item, switches, onSwitch }: SwitchState & { item: Switch }) {
   return (
     <label><input type="checkbox" checked={switches[item.key]}
@@ -46,7 +49,7 @@ export function NavigationFields({ navItems, onChange, ...state }: SwitchState &
             </label>
             {pageSwitch && <SwitchBox item={pageSwitch} {...state} />}
             {item.key !== "blog" && item.key !== "about" && <label><input type="checkbox" aria-label={"顯示" + path} checked={item.enabled}
-              onChange={(e) => update({ enabled: e.target.checked })} /> 顯示在導覽（頁面未發布時不會顯示）</label>}
+              onChange={(e) => update({ enabled: e.target.checked })} /> 顯示在導覽（{HIDDEN_WHEN[item.key] ?? "頁面未發布時不會顯示"}）</label>}
             <MoveButtons name={item.label || path} items={navItems} index={index} onChange={onChange} />
           </div>
         );

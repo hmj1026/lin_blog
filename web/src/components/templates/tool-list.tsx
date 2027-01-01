@@ -1,7 +1,11 @@
 import { ToolCardList } from "@/components/tools/tool-card-list";
 import type { PublicTool } from "@/modules/tools/client";
 
-export type ToolListProps = { tools: PublicTool[] };
+export type ToolListProps = {
+  tools: PublicTool[];
+  /** 共用範本不顯示版面圖片。 */
+  headerImage?: import("@/modules/site-appearance/client").Placement;
+};
 
 export function ToolList({ tools }: ToolListProps) {
   return (

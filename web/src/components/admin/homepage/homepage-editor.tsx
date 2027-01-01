@@ -18,7 +18,7 @@ import { RevisionHistory } from "../revision-history";
 import { useDraft, type DraftState } from "../use-draft";
 import type { AppearanceTab } from "./appearance-tab-keys";
 import { AppearanceTabs } from "./appearance-tabs";
-import { ArrangedHome } from "./arranged-home";
+import { ArrangedHome, type ToolChoice } from "./arranged-home";
 import { isArranged, LayoutFields, layoutLabel, supportedLayoutNames } from "./layout-fields";
 import { MoveButtons } from "./move-buttons";
 import { FooterFields, NavigationFields } from "./navigation-fields";
@@ -71,7 +71,7 @@ function unsentEdits(edits: LayoutEdits, sent: LayoutEdits): LayoutEdits {
  * 外觀與首頁的三個頁籤，共用一份草稿、自動儲存與發布；停止編輯後自動儲存，發布後才公開。
  */
 export function HomepageEditor({
-  initial, draft, publicRevision, canPublish, publicLayout = NO_PUBLIC_LAYOUT, initialTab = "home", services = [], unpublishedServices = [],
+  initial, draft, publicRevision, canPublish, publicLayout = NO_PUBLIC_LAYOUT, initialTab = "home", services = [], unpublishedServices = [], tools = [],
   missingImages = [], classic, newsletterClosed = false, ...choices
 }: Omit<Choices, "casesClosed"> & {
   initial: Homepage;
@@ -85,6 +85,8 @@ export function HomepageEditor({
   services?: Service[];
   /** 只在服務項目草稿裡、尚未公開的服務名稱。 */
   unpublishedServices?: string[];
+  /** 未刪除的工具；首頁只能挑選已上架的。 */
+  tools?: ToolChoice[];
   /** 草稿引用但媒體庫已沒有的版面圖片網址。 */
   missingImages?: string[];
   /** 經典版專用文案；放在首頁頁籤。 */
@@ -318,7 +320,7 @@ export function HomepageEditor({
               {arranged ? <>
                 <ArrangedHome {...choices} casesClosed={!switches.showCases} layout={arranged} arrangement={arrangement!}
                   onArrangement={editArrangement} sections={sections} updateSection={updateSection} extras={extras} onExtras={editExtras}
-                  services={services} openKey={openKey} toggle={toggle} />
+                  services={services} tools={tools} openKey={openKey} toggle={toggle} />
                 {sharedSections(sections.filter(({ key }) => revealed.includes(key)))}
               </> : sharedSections(sections)}
               <NavigationFields navItems={navItems} onChange={setNavItems} switches={switches} onSwitch={setSwitches} />

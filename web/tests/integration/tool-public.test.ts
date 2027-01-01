@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, it } from "vitest";
-import { toolPublicQueries } from "@/modules/tools";
+import { listToolNames, toolPublicQueries } from "@/modules/tools";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
 const db = createTestPrismaClient();
@@ -30,6 +30,27 @@ it("公開列表與單筆只讀公開內容，不含未發布草稿", async () =
   expect(detail).toMatchObject({ slug: "public", content: { name: "公開內容" } });
   expect(JSON.stringify([list, detail])).not.toContain("草稿秘密");
   expect(await toolPublicQueries.getBySlug("private")).toBeNull();
+});
+
+it("是否有上架工具：下架與已刪除的不算", async () => {
+  await db.tool.create({ data: { slug: "draft", kind: "CHECKLIST", content: content("下架"), published: false } });
+  await db.tool.create({ data: { slug: "deleted", kind: "CHECKLIST", content: content("刪除"), published: true, deletedAt: new Date() } });
+  expect(await toolPublicQueries.hasPublished()).toBe(false);
+  await db.tool.create({ data: { slug: "live", kind: "CHECKLIST", content: content("上架"), published: true } });
+  expect(await toolPublicQueries.hasPublished()).toBe(true);
+});
+
+it("挑選器與變更紀錄的名稱：上架工具用公開名稱，不帶未發布的改名", async () => {
+  const add = (slug: string, name: string, published: boolean) =>
+    db.tool.create({ data: { slug, kind: "CHECKLIST", content: content(name), published } });
+  const live = await add("live", "公開名稱", true);
+  await db.toolDraft.create({ data: { toolId: live.id, content: { slug: "live", content: content("草稿改名") }, baseRevision: 0 } });
+  const hidden = await add("hidden", "籌備中", false);
+
+  const names = async (canReadUnpublished: boolean) =>
+    Object.fromEntries((await listToolNames(canReadUnpublished)).map(({ id, name }) => [id, name]));
+  expect(await names(true)).toEqual({ [live.id]: "公開名稱", [hidden.id]: "籌備中" });
+  expect(await names(false)).toEqual({ [live.id]: "公開名稱", [hidden.id]: "未公開的工具" });
 });
 
 it("轉址對照只包含目前公開的工具", async () => {

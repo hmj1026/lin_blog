@@ -26,6 +26,10 @@ const extraFields = (names: ReadonlyMap<string, string>): Record<string, [string
     const ids = (value ?? []) as string[];
     return ids.length ? ids.map((id) => names.get(id) ?? "已刪除的服務").join("、") : "依服務頁順序";
   }],
+  toolIds: ["顯示的工具", (value) => {
+    const ids = (value ?? []) as string[];
+    return ids.length ? ids.map((id) => names.get(id) ?? "已刪除的工具").join("、") : "最新上架的工具";
+  }],
 });
 const ARRANGEMENT_FIELDS: Record<string, [string, Format]> = {
   blocks: ["區塊", (value) => text((value as Array<{ key: LayoutBlockKey; enabled: boolean }> | undefined)
