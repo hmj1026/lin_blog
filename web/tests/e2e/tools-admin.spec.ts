@@ -79,6 +79,14 @@ test("新增一份檢查清單到上架", async ({ page }) => {
   const stored = await row();
   expect(stored.published).toBe(true);
   expect(stored.draft).toBeNull();
+
+  // 上架後前台可以直接使用
+  await gotoSettled(page, `/tools/${prefix}-new`);
+  await expect(page.getByRole("heading", { level: 1, name: "上架前檢查" })).toBeVisible();
+  const item = page.getByRole("checkbox", { name: "確認追蹤碼" });
+  await waitForHydrated(item);
+  await item.check();
+  await expect(page.getByText("完成度 100%，全部檢查完了")).toBeAttached();
 });
 
 test("修改已上架的工具，發布前公開內容不變", async ({ page, context }) => {
