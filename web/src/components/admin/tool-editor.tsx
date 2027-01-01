@@ -63,11 +63,13 @@ export function ToolEditor({ id, initial, draft, publicRevision, published, publ
   const preview = useDeferredPreview(state, `/admin/tools/${encodeURIComponent(id)}/preview`, setError);
   /** 上架、下架或刪除進行中，輸入會被結果蓋掉。 */
   const locked = !state.hydrated || busy || state.busy === "publish";
-  const firstErrorField = state.problems[0]?.field ?? state.actionErrorField ?? state.failureField;
+  // 只有上架被擋才移動焦點；儲存失敗只標紅，不打斷正在輸入的欄位
+  const blockedField = state.problems[0]?.field ?? state.actionErrorField;
+  const publishing = state.busy === "publish";
   useEffect(() => {
-    // 鎖住的欄位無法取得焦點
-    if (firstErrorField && !locked) focus(firstErrorField);
-  }, [firstErrorField, locked]);
+    // 發布中欄位鎖住，無法取得焦點
+    if (blockedField && !publishing) focus(blockedField);
+  }, [blockedField, publishing]);
   const invalidFields = new Set(problems.map(({ field }) => field));
 
   function validate() {

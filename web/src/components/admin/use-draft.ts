@@ -112,10 +112,9 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   async function write(revision: number, report?: (message: string) => void): Promise<boolean> {
     setFailure(null);
     const body = `{"content":${json},"revision":${revision},"publicRevision":${base}}`;
-    const result = await request<DraftMeta & { publicRevision?: number }>(url, `${noun}儲存失敗`, "PUT", body);
+    const result = await request<DraftMeta>(url, `${noun}儲存失敗`, "PUT", body);
     if ("data" in result) {
       setSaved({ json, ...result.data });
-      if (result.data.publicRevision !== undefined) setBase(result.data.publicRevision);
       setConflict(null);
       setActionError(null);
       setPublished(false);

@@ -115,6 +115,17 @@ test("修改已上架的工具，發布前公開內容不變", async ({ page, co
   expect(redirect.headers().location).toContain(`/tools/${prefix}-renamed`);
 });
 
+test("草稿格式損壞時可在編輯頁捨棄", async ({ page }) => {
+  const { id } = await createTool("CHECKLIST", "broken");
+  await prisma.toolDraft.create({ data: { toolId: id, baseRevision: 0, content: { slug: "x" } } });
+  await gotoSettled(page, `/admin/tools/${id}`);
+  await waitForHydrated(button(page, "捨棄草稿"));
+  await button(page, "捨棄草稿").click();
+  await button(page, "確認捨棄").click();
+  await expect(page.getByLabel("名稱", { exact: true })).toHaveValue("測試工具 broken");
+  expect((await readTool(id)).draft).toBeNull();
+});
+
 test("別的分頁下架後，舊分頁按發布更新不會重新上架", async ({ page, context }) => {
   const { id } = await createTool("CHECKLIST", "stale", { published: true });
   await openEditor(page, id);

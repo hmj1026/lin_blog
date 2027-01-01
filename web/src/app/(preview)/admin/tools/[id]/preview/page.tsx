@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "工具預覽", robots: { index: fals
 function Unreadable({ id, field }: { id: string; field: string }) {
   return (
     <main className="section-shell space-y-4 py-12">
-      <p role="alert">草稿內容無法解析（{field}），無法預覽。請回編輯頁修正後儲存。</p>
+      <p role="alert">草稿內容無法解析（{field}），無法預覽。請回編輯頁捨棄草稿後重新編輯。</p>
       <Link className="inline-flex min-h-11 items-center underline" href={`/admin/tools/${encodeURIComponent(id)}`}>回編輯頁</Link>
     </main>
   );
@@ -34,7 +34,11 @@ export default async function ToolPreviewPage({ params }: { params: Promise<{ id
   if (!stored) notFound();
   const source = (draft?.content ?? stored) as { slug?: unknown };
   const parsed = toolContentSchema.safeParse(source);
-  if (!parsed.success) return <Unreadable id={id} field={parsed.error.issues[0].path.join(".") || "整份內容"} />;
+  if (!parsed.success) {
+    // 沒有草稿時編輯頁同樣開不了，沒有可捨棄的東西
+    if (!draft) notFound();
+    return <Unreadable id={id} field={parsed.error.issues[0].path.join(".") || "整份內容"} />;
+  }
 
   const tool = { ...parsed.data, slug: String(source.slug ?? stored.slug) } as Tool;
   // 無效的下載連結不做成連結（可能是 javascript: 之類的內容）

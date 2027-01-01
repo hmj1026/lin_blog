@@ -330,6 +330,22 @@ it("未上架儲存和沒有草稿的發布必須提供公開版本", async () =
   expect(await row(id)).toMatchObject({ published: false, content: checklist });
 });
 
+it("沒有草稿且公開版本過期時拒絕上架，確認版本號也不能略過", async () => {
+  const { id } = await create();
+  const seen = await toolDraftUseCases.publicRevision(id);
+  const draft = await save(id);
+  await publish(id, draft.revision);
+  await toolsUseCases.unpublish(id);
+  const latest = await toolDraftUseCases.publicRevision(id);
+  expect(latest).not.toBe(seen);
+  // 舊分頁沒看過目前的內容：只能載入最新，不可直接上架
+  await expect(toolDraftUseCases.publish(id, { revision: 0, publicRevision: seen, confirm: latest }, null))
+    .rejects.toMatchObject({ status: 412, message: expect.stringContaining("載入最新") });
+  expect((await row(id)).published).toBe(false);
+  await toolDraftUseCases.publish(id, { revision: 0, publicRevision: latest }, null);
+  expect((await row(id)).published).toBe(true);
+});
+
 it("編輯期間他人發布後，以舊公開版本儲存的草稿發布時須確認", async () => {
   const id = await listed();
   const seen = await toolDraftUseCases.publicRevision(id);

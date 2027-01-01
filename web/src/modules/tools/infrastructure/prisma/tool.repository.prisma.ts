@@ -171,8 +171,13 @@ export const toolRepositoryPrisma: ToolRepository = {
         throw new ToolPublishError(owner && owner.id !== id ? toolPublishProblems(value, slugTaken(value.slug)) : problems);
       }
       const latest = await latestRevisionId(tx, target(id));
-      if (!draft && input.publicRevision === undefined) throw badRequest("請提供公開版本");
-      if ((draft ? draft.baseRevision : input.publicRevision) !== latest && input.confirm !== latest) throw new PublicContentChanged(latest);
+      if (draft) {
+        if (draft.baseRevision !== latest && input.confirm !== latest) throw new PublicContentChanged(latest);
+      } else {
+        if (input.publicRevision === undefined) throw badRequest("請提供公開版本");
+        // 沒有草稿時上架的是工具資料：版本過期代表畫面上不是它，確認版本號也不能略過
+        if (input.publicRevision !== latest) throw new ApiException("公開內容已更新，請載入最新後再上架", 412);
+      }
       await writePublic(tx, row, value, actorId, draft?.restored ? "RESTORE" : "UPDATE");
       if (draft) await tx.toolDraft.delete({ where: { toolId: id } });
       return { publicRevision: await latestRevisionId(tx, target(id)) };

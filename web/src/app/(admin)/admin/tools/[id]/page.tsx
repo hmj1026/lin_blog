@@ -1,12 +1,16 @@
 import { notFound } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { ToolEditor } from "@/components/admin/tool-editor";
+import { UnreadableToolDraft } from "@/components/admin/unreadable-tool-draft";
 import { requireAdminPage } from "@/lib/server/require-admin-page";
 import { postsQueries, toolsQueries } from "@/lib/server-queries";
 import { isReadablePost } from "@/modules/posts";
 import { parseToolContent, type Tool } from "@/modules/tools/client";
 
 export const dynamic = "force-dynamic";
+
+const isReadableDraft = (content: unknown) =>
+  parseToolContent(content) !== null && typeof (content as { slug?: unknown }).slug === "string";
 
 export default async function AdminToolEditPage({ params }: { params: Promise<{ id: string }> }) {
   const permission = await requireAdminPage("posts:write");
@@ -20,6 +24,7 @@ export default async function AdminToolEditPage({ params }: { params: Promise<{ 
     postsQueries.listPublishedPosts({ type: "ARTICLE" }),
   ]);
   if (!tool) notFound();
+  if (draft && !isReadableDraft(draft.content)) return <UnreadableToolDraft id={id} revision={draft.revision} />;
   const parsed = parseToolContent(tool);
   if (!parsed) notFound();
   const initial: Tool = { ...parsed, slug: tool.slug };

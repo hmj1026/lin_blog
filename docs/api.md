@@ -65,7 +65,7 @@
 | POST | `/api/tools/[id]/draft/publish` | 上架或發布；body `{revision,publicRevision?,confirm?,published?}`；有草稿用草稿，沒有草稿（未上架）用工具資料且公開版本必填；代稱重複在上架條件中指出；`published` 是畫面以為的上架狀態，與實際不同回 412（`PUBLISH_STATE_CHANGED`） | `posts:write` |
 | POST | `/api/tools/[id]/unpublish` | 下架；只改公開狀態，保留草稿 | `posts:write` |
 
-工具草稿修訂號不符回 412，公開版本衝突回 428 並以 `X-Public-Revision` 回傳最新版本；確認覆蓋時將該值放入 `confirm`。上架條件不符回 400，`problems` 列出欄位與原因。工具類型不可變更。
+工具草稿修訂號不符回 412，公開版本衝突回 428 並以 `X-Public-Revision` 回傳最新版本；確認覆蓋時將該值放入 `confirm`。沒有草稿時公開版本過期回 412，須載入最新後再上架，`confirm` 不能略過。上架條件不符回 400，`problems` 列出欄位與原因。工具類型不可變更。
 
 
 ### 未發布的變更

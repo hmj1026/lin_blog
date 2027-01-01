@@ -67,6 +67,17 @@ describe("工具編輯頁", () => {
     expect(screen.queryByRole("button", { name: "下架" })).not.toBeInTheDocument();
     vi.restoreAllMocks();
   });
+  it("儲存失敗只標紅欄位，不移走正在輸入的焦點", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ success: false, message: "代稱格式或長度不正確", field: "slug" }, { status: 400 }));
+    show(cases[0]);
+    const name = screen.getByLabelText("名稱");
+    name.focus();
+    fireEvent.change(name, { target: { value: "改名" } });
+    fireEvent.click(screen.getByRole("button", { name: "儲存" }));
+    await waitFor(() => expect(screen.getByLabelText("代稱")).toHaveAttribute("aria-invalid", "true"));
+    expect(name).toHaveFocus();
+    vi.restoreAllMocks();
+  });
   it("下架後可直接繼續編輯，按鈕改為上架", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ success: true, data: null }));
     show(cases[0], true);
