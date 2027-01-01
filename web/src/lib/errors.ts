@@ -50,7 +50,3 @@ export class PublicContentChanged extends ApiException {
     super("草稿建立後公開內容已經更新，發布會取代較新的公開內容", 428);
   }
 }
-
-export function internalError(message = "Internal error") {
-  return new ApiException(message, 500);
-}

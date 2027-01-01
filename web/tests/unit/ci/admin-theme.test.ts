@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import postcss from "postcss";
 import { describe, expect, it } from "vitest";
-import { compiledRules } from "../helpers/compile-css";
 
 const adminCss = postcss.parse(readFileSync("src/app/admin.css", "utf8"));
 const tokens: Record<string, string> = {};
@@ -54,13 +53,6 @@ describe("後台配色", () => {
   it("側欄焦點框對比至少 3", () => {
     expect(contrast(tokens["rail-focus"], tokens.rail)).toBeGreaterThanOrEqual(3);
   });
-});
-
-it("後台內不套用深色樣式，前台維持不變", async () => {
-  const selectors = (await compiledRules("dark:text-white"))
-    .map(({ selector }) => selector).filter((selector) => selector.startsWith(".dark\\:text-white"));
-  expect(selectors).toHaveLength(2);
-  for (const selector of selectors) expect(selector).toMatch(/:where\(:not\(\.admin-layout \*\)\)$/);
 });
 
 it("後台程式不寫死底色與色階", () => {

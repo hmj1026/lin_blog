@@ -29,6 +29,7 @@ describe("getRateLimitSource", () => {
 
   it("無法解析的內容照原值使用，不會中斷請求", () => {
     expect(source("not:an:ip")).toBe("not:an:ip");
+    expect(getRateLimitSource(new Headers({ "x-forwarded-for": "1.2.3.4," }))).toBe("1.2.3.4");
     expect(getRateLimitSource(new Headers())).toBe("unknown");
   });
 });

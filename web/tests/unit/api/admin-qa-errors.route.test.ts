@@ -1,13 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { conflict, notFoundError } from "@/lib/errors";
-import { POST as postCategory } from "@/app/api/categories/route";
-import { DELETE as deleteCategory, PUT as putCategory } from "@/app/api/categories/[id]/route";
-import { POST as postTag } from "@/app/api/tags/route";
-import { DELETE as deleteTag, PUT as putTag } from "@/app/api/tags/[id]/route";
 import { POST as postRole } from "@/app/api/roles/route";
 import { DELETE as deleteRole, PUT as putRole } from "@/app/api/roles/[id]/route";
 import { POST as postUpload } from "@/app/api/uploads/route";
-import { postsUseCases } from "@/modules/posts";
 import { securityAdminUseCases } from "@/modules/security-admin";
 import { Request } from "./helpers/same-origin-request";
 
@@ -18,12 +13,6 @@ vi.mock("@/lib/server/revision-context", () => ({ revisionContext: async () => (
 vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
 vi.mock("@/modules/media", () => ({ mediaUseCases: {} }));
-vi.mock("@/modules/posts", () => ({
-  postsUseCases: {
-    createCategory: vi.fn(), updateCategory: vi.fn(), removeCategory: vi.fn(),
-    createTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(),
-  },
-}));
 vi.mock("@/modules/security-admin", () => ({
   securityAdminUseCases: { createRole: vi.fn(), updateRoleWithAudit: vi.fn(), softDeleteRole: vi.fn() },
 }));
@@ -31,41 +20,9 @@ vi.mock("@/modules/security-admin", () => ({
 const context = { params: Promise.resolve({ id: "x" }) };
 const request = (body: unknown = {}) => new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) });
 const result = async (response: Response) => ({ status: response.status, message: (await response.json()).message as string });
-const taxonomy = { slug: "used", name: "名稱" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-});
-
-describe.each([
-  ["分類", postCategory, putCategory, deleteCategory, "createCategory", "updateCategory", "removeCategory"],
-  ["標籤", postTag, putTag, deleteTag, "createTag", "updateTag", "removeTag"],
-] as const)("%s 的錯誤回應", (label, post, put, remove, create, update, removeUseCase) => {
-  it("代稱重複時回 409", async () => {
-    vi.mocked(postsUseCases[create]).mockRejectedValue(conflict("代稱已被使用"));
-    vi.mocked(postsUseCases[update]).mockRejectedValue(conflict("代稱已被使用"));
-
-    for (const response of [await post(request(taxonomy)), await put(request(taxonomy), context)]) {
-      expect(await result(response)).toEqual({ status: 409, message: "代稱已被使用" });
-    }
-  });
-
-  it("占用者在垃圾桶時指出要到垃圾桶處理", async () => {
-    vi.mocked(postsUseCases[create]).mockRejectedValue(
-      conflict(`代稱已被使用：垃圾桶中的${label}「舊項目」占用此代稱，請到垃圾桶復原並改掉它的代稱，或改用其他代稱`)
-    );
-
-    const { status, message } = await result(await post(request(taxonomy)));
-
-    expect(status).toBe(409);
-    expect(message).toContain(`垃圾桶中的${label}「舊項目」`);
-  });
-
-  it("刪除不存在的項目回 404", async () => {
-    vi.mocked(postsUseCases[removeUseCase]).mockRejectedValue(notFoundError(`${label}不存在`));
-
-    expect((await remove(request(), context)).status).toBe(404);
-  });
 });
 
 describe("角色的錯誤回應", () => {

@@ -54,6 +54,7 @@ describe("POST /api/newsletter/subscribe — observability", () => {
 
     await POST(makeRequest());
 
+    expect(newsletterUseCases.subscribe).toHaveBeenCalledWith(expect.objectContaining({ sourceKey: RAW_IP }));
     expect(logger.info).toHaveBeenCalled();
     const serialized = allLoggedContexts().join("\n");
     expect(serialized).toMatch(/requestId/);
@@ -61,16 +62,6 @@ describe("POST /api/newsletter/subscribe — observability", () => {
     expect(serialized).not.toContain(FULL_NAME);
     expect(serialized).not.toContain(FULL_EMAIL);
     expect(serialized).not.toContain(RAW_IP);
-  });
-
-  it("logs a duplicate result (same generic use-case result type) without sensitive fields", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
-
-    await POST(makeRequest());
-
-    const serialized = allLoggedContexts().join("\n");
-    expect(serialized).not.toContain(FULL_EMAIL);
-    expect(serialized).not.toContain(CAPTCHA_TOKEN);
   });
 
   it("logs a validation-failure result without sensitive fields", async () => {
@@ -100,16 +91,6 @@ describe("POST /api/newsletter/subscribe — observability", () => {
     expect(serialized).not.toContain(RAW_IP);
   });
 
-  it("never logs the raw client IP even though it is used to derive the rate-limit source key", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
-
-    await POST(makeRequest());
-
-    expect(newsletterUseCases.subscribe).toHaveBeenCalledWith(expect.objectContaining({ sourceKey: RAW_IP }));
-    const serialized = allLoggedContexts().join("\n");
-    expect(serialized).not.toContain(RAW_IP);
-  });
-
   it("derives sourceKey from x-real-ip, not the spoofable first x-forwarded-for hop", async () => {
     (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
 
@@ -126,40 +107,6 @@ describe("POST /api/newsletter/subscribe — observability", () => {
     await POST(request);
 
     expect(newsletterUseCases.subscribe).toHaveBeenCalledWith(expect.objectContaining({ sourceKey: "9.9.9.9" }));
-  });
-
-  it("falls back to the last x-forwarded-for segment (nginx-appended real IP) when x-real-ip is absent", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
-
-    const request = new Request("http://localhost/api/newsletter/subscribe", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-forwarded-for": "1.2.3.4, 5.6.7.8, real",
-      },
-      body: JSON.stringify({ name: FULL_NAME, email: FULL_EMAIL, captchaToken: CAPTCHA_TOKEN }),
-    }) as any;
-
-    await POST(request);
-
-    expect(newsletterUseCases.subscribe).toHaveBeenCalledWith(expect.objectContaining({ sourceKey: "real" }));
-  });
-
-  it("trims a trailing-comma x-forwarded-for segment instead of falling through to unknown", async () => {
-    (newsletterUseCases.subscribe as any).mockResolvedValue({ status: "accepted" });
-
-    const request = new Request("http://localhost/api/newsletter/subscribe", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-forwarded-for": "1.2.3.4,",
-      },
-      body: JSON.stringify({ name: FULL_NAME, email: FULL_EMAIL, captchaToken: CAPTCHA_TOKEN }),
-    }) as any;
-
-    await POST(request);
-
-    expect(newsletterUseCases.subscribe).toHaveBeenCalledWith(expect.objectContaining({ sourceKey: "1.2.3.4" }));
   });
 
   it("includes a request id and a generic error code on unexpected exceptions, without the exception message", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { logger, withApiLogging } from "@/lib/logger";
+import { logger } from "@/lib/logger";
 
 describe("logger", () => {
   beforeEach(() => {
@@ -13,74 +13,44 @@ describe("logger", () => {
   });
 
   describe("logger methods", () => {
-    it("should log debug messages", () => {
-      logger.debug("Debug message");
-      expect(console.log).toHaveBeenCalled();
+    it.each([
+      ["debug", "log", "[DEBUG]", "Debug message"],
+      ["info", "log", "[INFO]", "Info message"],
+      ["warn", "warn", "[WARN]", "Warning message"],
+      ["error", "error", "[ERROR]", "Error message"],
+    ] as const)("輸出 %s 等級與訊息", (level, consoleMethod, tag, message) => {
+      logger[level](message);
+      expect(console[consoleMethod]).toHaveBeenCalledWith(expect.stringContaining(tag));
+      expect(console[consoleMethod]).toHaveBeenCalledWith(expect.stringContaining(message));
     });
 
-    it("should log info messages", () => {
-      logger.info("Info message");
-      expect(console.log).toHaveBeenCalled();
-    });
-
-    it("should log warn messages", () => {
-      logger.warn("Warning message");
-      expect(console.warn).toHaveBeenCalled();
-    });
-
-    it("should log error messages", () => {
-      logger.error("Error message");
-      expect(console.error).toHaveBeenCalled();
-    });
-
-    it("should log with context", () => {
+    it("輸出包含 context 的訊息", () => {
       logger.info("Message with context", { userId: "123" });
-      expect(console.log).toHaveBeenCalled();
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining("Message with context"));
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('"userId":"123"'));
     });
   });
 
   describe("logger.child", () => {
-    it("should create child logger with default context", () => {
+    it("建立帶有預設 context 的 child logger", () => {
       const childLogger = logger.child({ service: "test-service" });
       childLogger.info("Child logger message");
-      expect(console.log).toHaveBeenCalled();
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining("Child logger message"));
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('"service":"test-service"'));
     });
 
-    it("should merge child context with additional context", () => {
+    it("合併預設 context 與呼叫端額外 context", () => {
       const childLogger = logger.child({ service: "test-service" });
       childLogger.debug("Debug", { extra: "data" });
       childLogger.warn("Warn", { extra: "data" });
       childLogger.error("Error", { extra: "data" });
-      expect(console.log).toHaveBeenCalled();
-      expect(console.warn).toHaveBeenCalled();
-      expect(console.error).toHaveBeenCalled();
-    });
-  });
-
-  describe("withApiLogging", () => {
-    it("should log successful API calls", async () => {
-      const result = await withApiLogging("testApi", async () => "success");
-      expect(result).toBe("success");
-      expect(console.log).toHaveBeenCalled();
-    });
-
-    it("should log failed API calls and rethrow", async () => {
-      const error = new Error("API failed");
-      await expect(
-        withApiLogging("testApi", async () => {
-          throw error;
-        })
-      ).rejects.toThrow("API failed");
-      expect(console.error).toHaveBeenCalled();
-    });
-
-    it("should log unknown errors", async () => {
-      await expect(
-        withApiLogging("testApi", async () => {
-          throw "string error";
-        })
-      ).rejects.toBe("string error");
-      expect(console.error).toHaveBeenCalled();
+      const merged = JSON.stringify({ service: "test-service", extra: "data" });
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining("Debug"));
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining(merged));
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("Warn"));
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(merged));
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining("Error"));
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining(merged));
     });
   });
 });

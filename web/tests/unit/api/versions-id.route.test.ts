@@ -40,22 +40,6 @@ describe("/api/posts/[id]/versions/[versionId]", () => {
     vi.clearAllMocks();
   });
 
-  it("returns a single version", async () => {
-    (requirePermission as any).mockResolvedValue(null);
-    (postsQueries.getPostVersion as any).mockResolvedValue({
-      id: "v1",
-      title: "T",
-      excerpt: "E",
-      content: "C",
-      editor: { name: "Ed", email: "e@x.com" },
-      createdAt: new Date("2024-01-01"),
-    });
-
-    const res = await GET(new Request("http://localhost/api/posts/1/versions/v1"), ctx);
-    expect(res.status).toBe(200);
-    expect(jsonOk).toHaveBeenCalled();
-  });
-
   it("includes both allowRawHtml and showRawHtmlToc in the version detail response", async () => {
     (requirePermission as any).mockResolvedValue(null);
     (postsQueries.getPostVersion as any).mockResolvedValue({
@@ -69,7 +53,9 @@ describe("/api/posts/[id]/versions/[versionId]", () => {
       createdAt: new Date("2024-01-01"),
     });
 
-    await GET(new Request("http://localhost/api/posts/1/versions/v1"), ctx);
+    const res = await GET(new Request("http://localhost/api/posts/1/versions/v1"), ctx);
+    expect(res.status).toBe(200);
+    expect(jsonOk).toHaveBeenCalled();
 
     const call = (jsonOk as any).mock.calls[0]?.[0];
     expect(call?.allowRawHtml).toBe(true);
@@ -130,30 +116,16 @@ describe("/api/posts/[id]/versions/[versionId]", () => {
     expect(postsUseCases.restorePostVersion).not.toHaveBeenCalled();
   });
 
-  it("returns 404 when restore reports post-not-found", async () => {
+  it.each([
+    ["post-not-found", "文章不存在", 404],
+    ["conflict", "文章已被其他人更新，請重新整理後再試", 409],
+    ["version-not-found", "版本不存在", 404],
+  ] as const)("還原失敗（%s）時回傳 %i", async (error, message, status) => {
     (requirePermission as any).mockResolvedValue(null);
     (getSession as any).mockResolvedValue({ user: { id: "u1" } });
-    (postsUseCases.restorePostVersion as any).mockResolvedValue({ ok: false, error: "post-not-found" });
+    (postsUseCases.restorePostVersion as any).mockResolvedValue({ ok: false, error });
 
     await POST(new Request("http://localhost/api/posts/1/versions/v1", { method: "POST" }), ctx);
-    expect(jsonError).toHaveBeenCalledWith("文章不存在", 404);
-  });
-
-  it("returns 409 when restore conflicts with a concurrent edit", async () => {
-    (requirePermission as any).mockResolvedValue(null);
-    (getSession as any).mockResolvedValue({ user: { id: "u1" } });
-    (postsUseCases.restorePostVersion as any).mockResolvedValue({ ok: false, error: "conflict" });
-
-    await POST(new Request("http://localhost/api/posts/1/versions/v1", { method: "POST" }), ctx);
-    expect(jsonError).toHaveBeenCalledWith("文章已被其他人更新，請重新整理後再試", 409);
-  });
-
-  it("returns 404 when restore reports version-not-found", async () => {
-    (requirePermission as any).mockResolvedValue(null);
-    (getSession as any).mockResolvedValue({ user: { id: "u1" } });
-    (postsUseCases.restorePostVersion as any).mockResolvedValue({ ok: false, error: "version-not-found" });
-
-    await POST(new Request("http://localhost/api/posts/1/versions/v1", { method: "POST" }), ctx);
-    expect(jsonError).toHaveBeenCalledWith("版本不存在", 404);
+    expect(jsonError).toHaveBeenCalledWith(message, status);
   });
 });

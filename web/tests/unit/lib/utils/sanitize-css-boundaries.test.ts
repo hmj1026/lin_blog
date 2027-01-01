@@ -148,8 +148,8 @@ describe("原始 HTML 消毒", () => {
   });
 
   it("移除樣式中的危險構造並保留連結的 rel", () => {
-    const out = sanitizeRawPostHtml('<style>@import url(x.css); a{-moz-binding:url(x);behavior:url(y)}</style><a href="https://x.test" style="behavior:url(z);color:red">l</a>');
-    expect(out).not.toMatch(/@import|-moz-binding|behavior/);
+    const out = sanitizeRawPostHtml('<style>@import url(x.css); a{background:expression(alert(1));-moz-binding:url(x);behavior:url(y)}</style><a href="https://x.test" style="behavior:url(z);color:red">l</a>');
+    expect(out).not.toMatch(/@import|expression\s*\(|-moz-binding|behavior/i);
     expect(out).toContain('rel="noopener noreferrer"');
     expect(out).toContain("color:red");
   });
