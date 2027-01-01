@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, expect, it } from "vitest";
 import { toolPublicQueries } from "@/modules/tools";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 
@@ -32,22 +32,11 @@ it("公開列表與單筆只讀公開內容，不含未發布草稿", async () =
   expect(await toolPublicQueries.getBySlug("private")).toBeNull();
 });
 
-describe("舊代稱查詢", () => {
-  it("指向目前代稱，目標下架或軟刪除後不轉址", async () => {
-    const tool = await db.tool.create({ data: { slug: "current", kind: "CHECKLIST", content: content("公開"), published: true } });
-    await db.toolSlugHistory.create({ data: { slug: "old", toolId: tool.id } });
-    expect(await toolPublicQueries.resolveFormerSlug("old")).toBe("current");
-    expect(await toolPublicQueries.resolveFormerSlug("missing")).toBeNull();
-    await db.tool.update({ where: { id: tool.id }, data: { published: false } });
-    expect(await toolPublicQueries.resolveFormerSlug("old")).toBeNull();
-    await db.tool.update({ where: { id: tool.id }, data: { published: true, deletedAt: new Date() } });
-    expect(await toolPublicQueries.resolveFormerSlug("old")).toBeNull();
-  });
-});
-
 it("轉址對照只包含目前公開的工具", async () => {
   const published = await db.tool.create({ data: { slug: "visible", kind: "CHECKLIST", content: content("公開"), published: true } });
   const draft = await db.tool.create({ data: { slug: "hidden", kind: "CHECKLIST", content: content("未公開"), published: false } });
   await db.toolSlugHistory.createMany({ data: [{ slug: "old-visible", toolId: published.id }, { slug: "old-hidden", toolId: draft.id }] });
   expect(await toolPublicQueries.listFormerSlugs()).toEqual([{ slug: "old-visible", tool: { slug: "visible" } }]);
+  await db.tool.update({ where: { id: published.id }, data: { deletedAt: new Date() } });
+  expect(await toolPublicQueries.listFormerSlugs()).toEqual([]);
 });

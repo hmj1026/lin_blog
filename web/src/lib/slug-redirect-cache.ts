@@ -6,9 +6,8 @@ const MAX_AGE_MS = 60_000;
 const LOAD_TIMEOUT_MS = 2_000;
 const STALE_QUERY_MS = 30_000;
 
-type CacheState<T> = {
-  version: number;
-  value?: T;
+type CacheState = {
+  value?: unknown;
   loadedVersion?: number;
   loadedAt: number;
   inflight?: { version: number; startedAt: number; done: Promise<void> };
@@ -18,12 +17,17 @@ type CacheState<T> = {
 
 // proxy 與 route handler 分屬不同的打包結果，放在 globalThis 才能讓異動後立即失效。
 // 僅限單一行程；多個實例時其他實例最多延遲 MAX_AGE_MS。
-const globalWithState = globalThis as { __slugRedirectState?: CacheState<unknown> };
-const state: CacheState<unknown> = (globalWithState.__slugRedirectState ??= { version: 0, loadedAt: 0, sequence: 0 });
+const shared = globalThis as {
+  __slugRedirectVersion?: { current: number };
+  __slugRedirectState?: CacheState;
+  __toolSlugRedirectState?: CacheState;
+};
+// 文章與工具各有一份對照表，任一邊異動都讓兩邊重讀
+const latest = (shared.__slugRedirectVersion ??= { current: 0 });
 
 /** 代稱或公開狀態異動後呼叫，下一次查詢會重新讀取。 */
 export function invalidateSlugRedirects(): void {
-  state.version += 1;
+  latest.current += 1;
 }
 
 async function withTimeout<T>(task: Promise<T>): Promise<T> {
@@ -38,7 +42,7 @@ async function withTimeout<T>(task: Promise<T>): Promise<T> {
   }
 }
 
-function createCache(cache: CacheState<unknown>) {
+function createCache(cache: CacheState) {
   const isFresh = (version: number) => cache.loadedVersion === version && Date.now() - cache.loadedAt < MAX_AGE_MS;
 
   /** 失敗與逾時也記錄時間，資料庫中斷時不會每個請求都重試或等待。 */
@@ -82,13 +86,13 @@ function createCache(cache: CacheState<unknown>) {
       query = runningQuery();
     }
     // 一律讀目前版本：已放行的舊請求接手發查詢時，不必再為舊版本多讀一次
-    if (isFresh(state.version)) return;
-    await (query ?? startQuery(load, state.version)).done;
+    if (isFresh(latest.current)) return;
+    await (query ?? startQuery(load, latest.current)).done;
   }
 
   /** 取得快取的對照表；尚未成功讀取過時回傳 undefined。 */
   async function read<T>(load: () => Promise<T>): Promise<T | undefined> {
-    const { version } = state;
+    const version = latest.current;
     if (!isFresh(version)) {
       try {
         // 逾時只放行這次請求，查詢仍繼續，完成後更新對照表
@@ -104,7 +108,5 @@ function createCache(cache: CacheState<unknown>) {
   return read;
 }
 
-const globalTools = globalThis as { __toolSlugRedirectState?: CacheState<unknown> };
-const toolState = (globalTools.__toolSlugRedirectState ??= { version: 0, loadedAt: 0, sequence: 0 });
-export const readCachedRedirects = createCache(state);
-export const readCachedToolRedirects = createCache(toolState);
+export const readCachedRedirects = createCache((shared.__slugRedirectState ??= { loadedAt: 0, sequence: 0 }));
+export const readCachedToolRedirects = createCache((shared.__toolSlugRedirectState ??= { loadedAt: 0, sequence: 0 }));

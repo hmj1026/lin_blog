@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { Prisma, type Tool } from "@prisma/client";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { SITE_LAYOUTS } from "../../src/modules/site-appearance/domain";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
@@ -25,9 +23,11 @@ const rows = [
   { name: "download", kind: "DOWNLOAD", calculatorKey: null, content: { ...base("行銷計畫模板"), text: "下載模板。\n填入每月目標。", url: "https://example.com/template" } },
   { name: "hidden", kind: "DOWNLOAD", calculatorKey: null, content: { ...base("尚未上架的模板"), text: "尚未公開", url: "https://example.com/template" } },
 ];
+const draftPostId = `${prefix}-draft-post`;
 let saved: Tool[] = [];
 
 test.beforeAll(async () => {
+  await prisma.post.create({ data: { id: draftPostId, slug: slug("draft-post"), title: "尚未公開的下一步", excerpt: "摘要", content: "內文" } });
   saved = await prisma.tool.findMany({ where: { calculatorKey: { in: ["ad-budget", "ad-performance"] } } });
   for (const row of rows) {
     const data = { slug: slug(row.name), kind: row.kind, calculatorKey: row.calculatorKey, content: row.content as Prisma.InputJsonValue, published: row.name !== "hidden", publishedAt: new Date(), deletedAt: null };
@@ -37,6 +37,7 @@ test.beforeAll(async () => {
       await prisma.tool.create({ data });
     }
   }
+  await prisma.tool.update({ where: { slug: slug("article") }, data: { content: { ...base("行銷入門指南"), next: { type: "post", postId: draftPostId }, html: "<p>從認識讀者開始規劃。</p>" } } });
   const target = await prisma.tool.findUniqueOrThrow({ where: { slug: slug("checklist") } });
   await prisma.toolSlugHistory.create({ data: { slug: slug("old"), toolId: target.id } });
 });
@@ -48,6 +49,7 @@ test.afterAll(async () => {
     for (const row of saved) {
       await prisma.tool.update({ where: { id: row.id }, data: { ...row, content: row.content as Prisma.InputJsonValue } });
     }
+    await prisma.post.deleteMany({ where: { id: draftPostId } });
   } finally {
     await prisma.$disconnect();
   }
@@ -62,19 +64,26 @@ test("試算、檢查清單與指令複製", async ({ page, context }) => {
   await input.fill("0");
   await expect(page.getByText("32,000 元")).toHaveCount(0);
   await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("無法計算，請修正標示的欄位。")).toBeVisible();
+  await input.fill("20");
+  await page.getByLabel("每筆成交毛利（元，選填）").fill("-1");
+  await expect(page.getByText("32,000 元", { exact: true })).toBeVisible();
+  await expect(page.locator(".tool-verdict")).toHaveCount(0);
   await gotoSettled(page, `/tools/${slug("performance")}`);
   for (const value of ["24,000 元", "4.00", "2.22"]) {
     await expect(page.getByText(value, { exact: true })).toBeVisible();
   }
   await gotoSettled(page, `/tools/${slug("checklist")}`);
-  await waitForHydrated(page.getByRole("checkbox", { name: "重要：重要項目1" }));
-  await page.getByRole("checkbox", { name: "重要：重要項目1" }).check();
-  await page.getByRole("checkbox", { name: "重要：重要項目2" }).check();
-  await expect(page.getByText("完成度 33%")).toBeVisible();
-  await expect(page.locator(".tool-checklist [aria-live] li")).toHaveText(["重要：重要項目3", "重要：重要項目4", "一般項目5", "一般項目6", "一般項目7", "一般項目8"]);
+  const first = page.getByRole("checkbox", { name: "重要 重要項目1" });
+  await waitForHydrated(first);
+  await first.check();
+  await page.getByRole("checkbox", { name: "重要 重要項目2" }).check();
+  await expect(page.getByText("完成度 33%，尚餘 6 項")).toBeVisible();
+  await expect(page.locator(".tool-reminders li")).toHaveText(["重要 重要項目3", "重要 重要項目4", "一般項目5", "一般項目6", "一般項目7", "一般項目8"]);
   await gotoSettled(page, `/tools/${slug("prompts")}`);
-  await waitForHydrated(page.getByRole("button", { name: "複製指令" }));
-  await page.getByRole("button", { name: "複製指令" }).click();
+  const copy = page.getByRole("button", { name: "複製指令：規劃活動" });
+  await waitForHydrated(copy);
+  await copy.click();
   await expect(page.getByText("已複製指令。")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(prompt);
 });
@@ -88,14 +97,35 @@ test("停用 JavaScript 仍輸出內容並停用互動", async ({ browser, baseU
     await expect(page.getByLabel("每月想成交幾筆（筆）")).toBeDisabled();
     await expect(page.getByRole("button", { name: "恢復預設" })).toBeDisabled();
     await page.goto(`/tools/${slug("checklist")}`);
-    await expect(page.getByText("重要：重要項目1").first()).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "重要 重要項目1" })).toBeVisible();
     await expect(page.getByRole("checkbox").first()).toBeDisabled();
     await page.goto(`/tools/${slug("prompts")}`);
     await expect(page.getByText(prompt)).toBeVisible();
-    await expect(page.getByRole("button", { name: "複製指令" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "複製指令：規劃活動" })).toBeDisabled();
   } finally {
     await context.close();
   }
+});
+
+test("未公開的下一步文章，其 id 不在頁面回應中", async ({ request }) => {
+  const url = `/tools/${slug("article")}`;
+  for (const headers of [{}, { RSC: "1" }] as Array<Record<string, string>>) {
+    const body = await (await request.get(url, { headers })).text();
+    expect(body).toContain("從認識讀者開始規劃。");
+    expect(body).not.toContain(draftPostId);
+  }
+});
+
+test("沒有上架工具時列表回 404", async ({ request }) => {
+  const published = await prisma.tool.findMany({ where: { published: true, deletedAt: null }, select: { id: true } });
+  const ids = published.map((tool) => tool.id);
+  await prisma.tool.updateMany({ where: { id: { in: ids } }, data: { published: false } });
+  try {
+    expect((await request.get("/tools")).status()).toBe(404);
+  } finally {
+    await prisma.tool.updateMany({ where: { id: { in: ids } }, data: { published: true } });
+  }
+  expect((await request.get("/tools")).status()).toBe(200);
 });
 
 test("公開狀態、舊網址與網站地圖", async ({ request }) => {
@@ -116,31 +146,22 @@ for (const layout of SITE_LAYOUTS) {
     await loginAsAdmin(page);
     expect((await page.request.post("/api/preview/layout", { form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0 })).status()).toBe(303);
     const pages = layout === "V9" ? ["list", "budget", "performance", "checklist", "prompts", "article", "download"] : ["list", "budget", "checklist", "prompts"];
-    const shots = process.env.TOOLS_SHOTS_DIR;
-    if (shots) {
-      await mkdir(shots, { recursive: true });
-    }
     for (const name of pages) {
-      const widths = shots && layout === "V9" ? [375, 768, 1280] : [375, 1280];
-      for (const width of widths) {
+      for (const [width, colorScheme] of [[375, "light"], [1280, "light"], [1280, "dark"]] as const) {
         await page.setViewportSize({ width, height: 900 });
-        for (const colorScheme of (width === 1280 && (layout === "V9" || layout === "CLASSIC") ? ["light", "dark"] : ["light"]) as ("light" | "dark")[]) {
-          await page.emulateMedia({ colorScheme });
-          await gotoSettled(page, name === "list" ? "/tools" : `/tools/${slug(name)}`);
-          if (name === "list") {
-            expect(await page.locator(".tool-card").count()).toBeGreaterThanOrEqual(3);
-          }
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-          await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
-          const violations = await page.evaluate(async () => {
-            const axe = (window as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe;
-            return (await axe.run()).violations;
-          });
-          expect(violations).toEqual([]);
-          if (shots) {
-            await page.screenshot({ path: path.join(shots, `${layout.toLowerCase()}-${name}-${width}-${colorScheme}.png`), fullPage: true });
-          }
+        // 關掉動態效果，axe 不會量到滑過或轉場中的顏色
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await gotoSettled(page, name === "list" ? "/tools" : `/tools/${slug(name)}`);
+        if (name === "list") {
+          expect(await page.locator(".tool-card").count()).toBeGreaterThanOrEqual(3);
         }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+        const violations = await page.evaluate(async () => {
+          const axe = (window as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe;
+          return (await axe.run()).violations;
+        });
+        expect(violations).toEqual([]);
       }
     }
   });

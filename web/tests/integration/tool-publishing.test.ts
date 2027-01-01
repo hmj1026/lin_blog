@@ -219,7 +219,7 @@ it("下架後修改代稱再上架，原網址仍轉向新代稱", async () => {
   await toolsUseCases.unpublish(id, null);
   await save(id, "b");
   await publish(id);
-  expect(await toolsModule.toolPublicQueries.resolveFormerSlug("a")).toBe("b");
+  expect(await toolsModule.toolPublicQueries.listFormerSlugs()).toEqual([{ slug: "a", tool: { slug: "b" } }]);
 });
 
 it.each(["建立", "儲存", "發布"] as const)("%s時代稱重複的訊息不要求還原", async (operation) => {

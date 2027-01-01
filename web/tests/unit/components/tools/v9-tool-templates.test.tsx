@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { V9ToolList } from "@/components/layouts/v9/templates/tool-list";
 import { V9ToolDetail } from "@/components/layouts/v9/templates/tool-detail";
 import { toPublicTool } from "@/modules/tools/client";
+
+vi.mock("@/components/tools/interactive-loaders", () => ({ Calculator: () => null, Checklist: () => null, PromptLibrary: () => null }));
 
 const tool = toPublicTool({
   slug: "budget", kind: "CALCULATOR", calculatorKey: "ad-budget",
@@ -19,8 +21,8 @@ describe("V9 工具範本", () => {
   it("工具頁顯示各區塊與返回連結", () => {
     const html = renderToStaticMarkup(<V9ToolDetail tool={tool} html={null} next={{ href: "/services", label: "服務項目" }} />);
     expect(html).toContain("什麼時候用");
-    expect(html).toContain("用完之後看什麼");
-    expect(html).toContain("回到全部工具");
+    expect(html).toContain("下一步：");
+    expect(html).toContain("← 全部工具");
     expect(html).not.toContain("<main");
   });
 });

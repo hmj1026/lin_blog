@@ -1,112 +1,68 @@
-.tool-calculator-fields {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: minmax(0, 1fr);
-}
-.tool-calculator-field input {
-  display: block;
-  font-size: 1rem;
-  max-width: 100%;
-}
-.tool-preserve-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 641px) {
-  .tool-calculator-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+.tool-page { min-width: 0; padding-block: var(--tool-page-block, 2rem 4rem); padding-inline: var(--tool-page-inline, 0); overflow-wrap: anywhere; }
+.tool-page-head { margin-bottom: 1.5rem; }
+.tool-page-head p { margin-top: 0.75rem; }
+.tool-preserve-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-when { margin-bottom: 1.25rem; }
+.tool-next { margin-top: 1.75rem; }
+.tool-next a, .tool-back-link { text-decoration: underline; text-underline-offset: 0.2em; }
+.tool-back-link { display: inline-flex; min-height: 44px; align-items: center; margin-top: 1rem; }
 
-.tool-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; list-style: none; padding: 0; }
+/* 列表卡片 */
+.tool-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
 .tool-grid > li { min-width: 0; }
-.tool-card { display: block; height: 100%; overflow: hidden; border: 1px solid var(--color-line); border-radius: 1rem; background: var(--color-card, #fff); color: inherit; text-decoration: none; }
-.tool-preview { min-height: 11rem; padding: 1.5rem; background: var(--color-neutral-100, #f5f1eb); overflow-wrap: anywhere; }
-.tool-preview strong { display: block; font-size: 2rem; }
-.tool-preview ul { padding-left: 1.5rem; }
-.tool-card-copy { padding: 1.5rem; overflow-wrap: anywhere; }
-.tool-card-copy h2 { font-size: 1.3rem; }
-.tool-card-copy p { margin: 0.75rem 0; white-space: pre-line; }
-.tool-card-copy > span { text-decoration: underline; }
-.tool-detail { min-width: 0; overflow-wrap: anywhere; }
-.tool-detail > section { margin: 2rem 0; }
-.tool-detail h2 { margin-bottom: 0.75rem; font-size: 1.4rem; }
-.tool-detail :is(.tool-calculator, .tool-checklist, .tool-prompt, .tool-download) { padding: 1.5rem; border: 1px solid #76695e; border-radius: 1rem; background: var(--color-neutral-100); color: var(--color-primary); overflow-wrap: anywhere; }
-.tool-detail .tool-calculator-field input { width: 100%; padding: 0.625rem; border: 1px solid #76695e; border-radius: 0.375rem; background: var(--color-card); color: var(--color-primary); }
-.tool-detail :is(.tool-calculator-results, .tool-checklist > div) { margin-top: 1.25rem; padding: 1.25rem; border: 1px solid #a0958b; border-radius: 0.625rem; background: var(--color-card); }
-.tool-detail .tool-calculator-results dd { margin-bottom: 0.75rem; font-size: 1.25rem; }
-.tool-detail .tool-checklist label { display: flex; gap: 0.625rem; padding: 0.5rem 0; }
-.tool-detail .tool-prompt + .tool-prompt { margin-top: 1rem; }
-.tool-detail :is(button, .tool-download a) { display: inline-block; margin-top: 1rem; padding: 0.625rem 1rem; border: 1px solid #40352c; border-radius: 0.375rem; background: #40352c; color: #fff; text-decoration: none; cursor: pointer; }
-.tool-detail button:disabled { opacity: 0.55; cursor: not-allowed; }
-@media (min-width: 641px) { .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-
-.tool-detail:not(.v9-section) :is(.tool-calculator, .tool-checklist, .tool-prompt, .tool-download, .tool-calculator-field input, .tool-calculator-results, .tool-checklist > div) {
-  border-color: var(--color-control);
-}
-.tool-detail:not(.v9-section) :is(button, .tool-download a) {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-bg);
+.tool-card { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: var(--tool-card-radius, 12px); background: var(--color-card); color: inherit; box-shadow: var(--tool-shadow, 0 1px 0 var(--color-line), 0 18px 44px -28px rgb(0 0 0 / 0.35)); }
+.tool-preview { height: 12.25rem; padding: 1.5rem 1.5rem 0; overflow: hidden; background: var(--tool-preview-bg, var(--color-neutral-100)); font-size: 0.875rem; line-height: 1.5; }
+.tool-preview-sheet { height: 100%; overflow: hidden; padding: 1rem 1.25rem; border-radius: 10px 10px 0 0; background: var(--color-card); }
+.tool-preview strong { display: block; font-family: var(--font-display); font-size: 2rem; line-height: 1.25; white-space: nowrap; }
+.tool-preview small { margin-left: 0.25rem; font-size: 1rem; }
+.tool-preview-row { display: flex; justify-content: space-between; gap: 0.5rem; padding-top: 0.4rem; margin-top: 0.4rem; border-top: 1px solid var(--color-line); }
+.tool-preview-row > span { color: var(--color-text-muted); }
+.tool-preview-check, .tool-preview-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0.375rem 0; }
+.tool-preview-check::before { content: ""; display: inline-block; width: 1.125rem; height: 1.125rem; margin-right: 0.6rem; border: 1.5px solid var(--color-control); border-radius: 5px; vertical-align: -0.2rem; }
+.tool-preview-check:nth-child(-n + 2)::before { content: "✓"; border-color: var(--color-brand-bg); background: var(--color-brand-bg); color: var(--tool-on-brand, #fff); font-size: 0.8rem; line-height: 1rem; text-align: center; }
+.tool-preview-line + .tool-preview-line { border-top: 1px solid var(--color-line); }
+.tool-preview-line:first-child { font-weight: 700; }
+.tool-card-copy { display: flex; flex: 1; flex-direction: column; padding: 1.25rem 1.5rem 1.5rem; }
+.tool-card-copy h2 { font-family: var(--font-display); font-size: 1.35rem; }
+.tool-card-copy p { flex: 1; margin: 0.5rem 0 1rem; color: var(--color-text-muted); white-space: pre-line; }
+.tool-card-copy > span { font-weight: 600; color: var(--color-purple); }
+@media (prefers-reduced-motion: no-preference) {
+  .tool-card { transition: transform 0.25s; }
+  .tool-card:hover { transform: translateY(-3px); }
 }
 
-.tool-detail .tool-calculator-hint {
-  margin-bottom: 1rem;
-}
-.tool-detail .tool-calculator-inputs {
-  min-width: 0;
-}
-.tool-detail .tool-result-primary p,
-.tool-detail .tool-checklist-progress span {
-  display: block;
-  margin: 0.25rem 0 1rem;
-  font-size: 2.25rem;
-  line-height: 1.2;
-}
-.tool-detail .tool-calculator-results dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.45rem 0;
-  border-top: 1px solid var(--color-line);
-}
-.tool-detail .tool-calculator-results dl dd {
-  margin: 0;
-  font-size: 1rem;
-}
-.tool-detail .tool-result-verdict {
-  margin-top: 1rem;
-}
-.tool-detail .tool-checklist-reminders {
-  margin: 1rem 0 0.5rem;
-}
-.tool-detail .tool-checklist [aria-live] ul {
-  padding-left: 1.5rem;
-}
-.tool-detail .tool-prompt h3 {
-  margin: 0 0 0.75rem;
-  font-size: 1.25rem;
-}
-.tool-detail .tool-prompt-text {
-  margin: 1rem 0 0;
-  padding: 1rem;
-  border: 1px solid var(--color-line);
-  border-radius: 0.5rem;
-  background: var(--color-card);
-  user-select: text;
-}
-.tool-detail .tool-back-link {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-@media (min-width: 900px) {
-  .tool-detail .tool-calculator {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 1.5rem;
-    align-items: start;
-  }
-  .tool-detail .tool-calculator-results {
-    margin-top: 0;
-  }
+/* 工具本體 */
+.tool-split, .tool-panel { border-radius: var(--tool-card-radius, 12px); background: var(--color-card); box-shadow: var(--tool-shadow, 0 1px 0 var(--color-line), 0 18px 44px -28px rgb(0 0 0 / 0.35)); }
+.tool-split { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.tool-split-main, .tool-result { min-width: 0; padding: var(--tool-panel-padding, 1.5rem); }
+.tool-split-main { margin: 0; list-style: none; }
+.tool-result { background: var(--tool-result-bg, var(--color-brand-bg)); color: var(--tool-result-text, #fff); }
+.tool-result-primary p { margin: 0.25rem 0 1rem; font-family: var(--font-display); font-size: 2.75rem; font-weight: 700; line-height: 1.2; }
+.tool-result dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0; border-top: 1px solid var(--tool-result-line, rgb(255 255 255 / 0.3)); }
+.tool-result dd { font-weight: 700; text-align: right; }
+.tool-verdict { margin-top: 1rem; padding: 0.75rem 0.875rem; border-radius: 8px; background: var(--color-card); color: var(--color-primary); }
+.tool-field { margin-bottom: 0.875rem; }
+.tool-field label { display: block; font-weight: 600; }
+.tool-field input { display: block; width: 100%; margin-top: 0.25rem; padding: 0.75rem 1rem; border: 1px solid var(--color-control); border-radius: var(--tool-input-radius, 8px); background: var(--color-card); color: var(--color-primary); font-size: 1rem; }
+.tool-field-error { margin-top: 0.25rem; color: var(--color-danger); font-size: 0.875rem; }
+.tool-hint { margin-top: 0.75rem; color: var(--color-text-muted); font-size: 0.875rem; }
+.tool-checklist label { display: flex; gap: 0.75rem; align-items: flex-start; min-height: 44px; padding: 0.7rem 0; border-bottom: 1px solid var(--color-line); cursor: pointer; }
+.tool-checklist input { flex: none; width: 1.375rem; height: 1.375rem; margin-top: 0.1rem; accent-color: var(--color-brand-bg); }
+.tool-tag { display: inline-block; margin-right: 0.25rem; padding: 0 0.5rem; border: 1px solid currentColor; border-radius: 99px; font-size: 0.75rem; font-weight: 700; vertical-align: 0.1em; white-space: nowrap; }
+.tool-reminders-title { margin-bottom: 0.25rem; font-weight: 700; }
+.tool-reminders li { padding: 0.45rem 0; border-top: 1px solid var(--tool-result-line, rgb(255 255 255 / 0.3)); }
+.tool-panel { padding: var(--tool-panel-padding, 1.5rem); }
+.tool-prompt + .tool-prompt { margin-top: 1.125rem; }
+.tool-prompt h3 { margin-bottom: 0.25rem; font-family: var(--font-display); font-size: 1.35rem; }
+.tool-prompt-when { color: var(--color-text-muted); font-size: 0.9375rem; }
+.tool-prompt-text { margin: 0.75rem 0 1rem; padding: 1.25rem; border: 1px solid var(--color-line); border-radius: 8px; background: var(--color-bg); user-select: text; }
+.tool-copy-result:not(:empty) { margin-top: 0.5rem; }
+.tool-download > p { margin-bottom: 1rem; }
+/* 內文樣式沿用版型的文章，只拿掉置中與上下留白 */
+.tool-page .tool-article { width: 100%; max-width: 45rem; margin-inline: 0; padding-block: 0; }
+
+@media (min-width: 641px) {
+  .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tool-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tool-split-main, .tool-result { padding: var(--tool-panel-padding, 2rem); }
 }

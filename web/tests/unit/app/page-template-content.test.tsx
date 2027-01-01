@@ -173,10 +173,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ToolDetail } from "@/components/templates/tool-detail";
 import { toPublicTool } from "@/modules/tools/client";
 
-vi.mock("@/components/tools/tool-body-loader", async () => {
-  const { ToolBody } = await import("@/components/tools/tool-body");
-  return { ToolBodyLoader: ToolBody };
-});
+vi.mock("@/components/tools/interactive-loaders", async () => ({
+  Calculator: (await import("@/components/tools/calculator")).Calculator,
+  Checklist: () => null,
+  PromptLibrary: () => null,
+}));
 
 it("停用 JavaScript 時仍輸出試算器預設數字與結果", () => {
   const tool = toPublicTool({
@@ -196,6 +197,7 @@ it("停用 JavaScript 時仍輸出試算器預設數字與結果", () => {
   });
   expect(tool).not.toBeNull();
   const html = renderToStaticMarkup(<ToolDetail tool={tool!} next={null} html={null} />);
-  expect(html).toContain("32,000");
-  expect(html).toContain("20");
+  const dom = new DOMParser().parseFromString(html, "text/html");
+  expect(dom.querySelector(".tool-result-primary")?.textContent).toContain("32,000 元");
+  expect(dom.querySelector("input")?.getAttribute("value")).toBe("20");
 });
