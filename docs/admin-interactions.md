@@ -106,7 +106,7 @@
 
 ## 行銷工具箱
 
-依據欄的 E2E 為 `web/tests/e2e/tools-admin.spec.ts`。
+依據欄的 E2E 為 `web/tests/e2e/tools-admin.spec.ts`，首頁與導覽為 `web/tests/e2e/tools-home.spec.ts`。
 
 | 項目 | 操作結果 | 權限 | 空資料 | 依據 |
 |---|---|---|---|---|

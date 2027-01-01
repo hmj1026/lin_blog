@@ -147,9 +147,8 @@ for (const layout of SITE_LAYOUTS) {
     test.setTimeout(180_000);
     await loginAsAdmin(page);
     expect((await page.request.post("/api/preview/layout", { form: { layout }, headers: SAME_ORIGIN, maxRedirects: 0 })).status()).toBe(303);
-    const pages = layout === "V9" ? ["list", "budget", "performance", "checklist", "prompts", "article", "download"] : ["list", "budget", "checklist", "prompts"];
-    for (const name of pages) {
-      for (const [width, colorScheme] of [[375, "light"], [1280, "light"], [1280, "dark"]] as const) {
+    for (const name of ["list", "budget", "performance", "checklist", "prompts", "article", "download"]) {
+      for (const [width, colorScheme] of [[375, "light"], [768, "light"], [1024, "light"], [1280, "light"], [1280, "dark"]] as const) {
         await page.setViewportSize({ width, height: 900 });
         // 關掉動態效果，axe 不會量到滑過或轉場中的顏色
         await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
