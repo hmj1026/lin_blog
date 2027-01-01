@@ -1,10 +1,10 @@
 /** 版型選用、編排、區塊補充內容與版面圖片：驗證、預設值，以及讀取已儲存內容的規則。 */
 import { z } from "zod";
 import { isSiteImage } from "@/lib/frontend/site-identity";
-import { flag, hasUniqueValues, integer, isRecord } from "@/lib/validations/fields";
+import { cuid, flag, hasUniqueValues, integer, isRecord } from "@/lib/validations/fields";
 import { serviceId, SERVICES_LIMITS } from "@/modules/site-pages/client";
 import {
-  ARRANGEMENT_DECLARATIONS, isPlacementKey, LAYOUT_BLOCK_KEYS, LAYOUT_BLOCK_LABELS, LEGACY_LAYOUTS, PALETTE_KEYS, PLACEMENTS,
+  ARRANGEMENT_DECLARATIONS, isPlacementKey, LAYOUT_BLOCK_KEYS, LEGACY_LAYOUTS, PALETTE_KEYS, PLACEMENTS,
   SECTION_EXTRA_LABELS, type ArrangedLayout,
 } from "./declarations";
 import { DEFAULT_SITE_LAYOUT, isSiteLayout, SITE_LAYOUTS } from "./index";
@@ -29,7 +29,8 @@ const placement = draftPlacement.superRefine(({ image, alt }, context) => {
 const MAX_PLACEMENTS = Object.keys(PLACEMENTS).length + SERVICES_LIMITS.services;
 /** 首頁最多列出的服務數。 */
 const MAX_HOME_SERVICES = 5;
-const CLOSED_PLACEMENTS = Object.values(ARRANGEMENT_DECLARATIONS).flatMap(({ closedPlacements }) => closedPlacements);
+/** 首頁最多挑選的工具數。 */
+const MAX_HOME_TOOLS = 3;
 const placementsOf = <T extends z.ZodType>(item: T) => z.record(z.string(), item)
   .refine((items) => Object.keys(items).every(isPlacementKey), "不認得的圖片位置")
   .refine((items) => Object.keys(items).length <= MAX_PLACEMENTS, `版面圖片最多 ${MAX_PLACEMENTS} 張`);
@@ -48,25 +49,14 @@ const arrangementSchema = z.object({
   options: optionsSchema,
 });
 const arrangementsSchema = z.object({ V9: arrangementSchema.optional() }).strict();
-const publishArrangements = arrangementsSchema.superRefine((arrangements, context) => {
-  for (const [layout, arrangement] of Object.entries(arrangements)) {
-    const { closedBlocks } = ARRANGEMENT_DECLARATIONS[layout as ArrangedLayout];
-    for (const { key, enabled } of arrangement.blocks) {
-      if (!enabled || !closedBlocks.includes(key)) continue;
-      context.addIssue({
-        code: "custom", path: [layout, "blocks"],
-        message: `版型「${layout}」的「${LAYOUT_BLOCK_LABELS[key]}」區塊還不能使用，請關閉後再發布`,
-      });
-    }
-  }
-});
 
 export type LayoutArrangement = z.infer<typeof arrangementSchema>;
 
 export function defaultArrangement(layout: ArrangedLayout): LayoutArrangement {
-  const { blocks, options, closedBlocks } = ARRANGEMENT_DECLARATIONS[layout];
+  const { blocks, options } = ARRANGEMENT_DECLARATIONS[layout];
   return {
-    blocks: blocks.map((key) => ({ key, enabled: !closedBlocks.includes(key) })),
+    // 工具箱預設不開啟：升級時首頁維持原樣，填好標題再由管理者開啟
+    blocks: blocks.map((key) => ({ key, enabled: key !== "tools" })),
     palette: PALETTE_KEYS[0],
     options: { ...options },
   };
@@ -86,11 +76,17 @@ const serviceIdsSchema = z.array(serviceId)
   .max(MAX_HOME_SERVICES, `最多指定 ${MAX_HOME_SERVICES} 個服務`)
   .refine(hasUniqueValues, "指定的服務重複")
   .default([]);
+/** 首頁工具箱要列出的工具；空陣列代表最新上架的 3 個。 */
+const toolIdsSchema = z.array(cuid)
+  .max(MAX_HOME_TOOLS, `最多指定 ${MAX_HOME_TOOLS} 個工具`)
+  .refine(hasUniqueValues, "指定的工具重複")
+  .default([]);
 const extrasSchema = (link: Parameters<typeof blockCopy>[0]) => {
   const content = blockCopy(link);
   return z.object({
     hero: focusOnly.optional(), about: focusOnly.optional(),
-    services: content.extend({ serviceIds: serviceIdsSchema }).optional(), tools: content.optional(), cta: content.optional(),
+    services: content.extend({ serviceIds: serviceIdsSchema }).optional(),
+    tools: content.extend({ toolIds: toolIdsSchema }).optional(), cta: content.optional(),
   }).strict();
 };
 const storedExtras = extrasSchema(linkSchema);
@@ -107,15 +103,9 @@ export type LayoutContent = {
 
 export const publishLayoutFields = {
   layout: z.enum(SITE_LAYOUTS, "請選擇內建的版型").optional(),
-  arrangements: publishArrangements.optional(),
+  arrangements: arrangementsSchema.optional(),
   sectionExtras: storedExtras.optional(),
-  placements: placementsOf(placement).superRefine((placements, context) => {
-    for (const key of CLOSED_PLACEMENTS) {
-      if (placements[key]?.image) {
-        context.addIssue({ code: "custom", path: [key], message: "這個位置還不能使用，請移除圖片後再發布" });
-      }
-    }
-  }).optional(),
+  placements: placementsOf(placement).optional(),
 };
 export const draftLayoutFields = {
   layout: copy(40).optional(),
@@ -309,6 +299,7 @@ function readEntries(
       ...value,
       ...("links" in shape && { links: readList(value.links, linkSchema, 2, invalid) }),
       ...("serviceIds" in shape && { serviceIds: readList(value.serviceIds, serviceId, MAX_HOME_SERVICES, invalid) }),
+      ...("toolIds" in shape && { toolIds: readList(value.toolIds, cuid, MAX_HOME_TOOLS, invalid) }),
     };
     return [[key, readFields(shape, record, invalid)]];
   }));

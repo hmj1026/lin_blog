@@ -5,6 +5,8 @@ import {
   getHeaderNavigation, getPublishedPages, isUnpublishedPage, listSectionPosts, readFeaturedCase, readPageSwitches, withCover,
   type Article, type FeaturedCaseView,
 } from "@/lib/server/storefront";
+import { listPublicTools } from "@/lib/server/tools-page";
+import type { PublicTool } from "@/modules/tools/client";
 import { postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { lifePath, servicePath } from "@/lib/utils/url";
@@ -23,12 +25,14 @@ export type V9Block =
   | ({ key: "about"; image: Placement | null } & Copy)
   | ({ key: "content"; lead: V9Card[]; latest: V9Card[] } & Copy)
   | ({ key: "services"; items: V9Service[] } & Copy)
+  | ({ key: "tools"; items: PublicTool[] } & Copy)
   | ({ key: "cases"; item: FeaturedCaseView } & Copy)
   | ({ key: "life"; image: Placement | null; posts: V9Card[] } & Copy);
 
 const FEATURED_COUNT = 3;
 const LATEST_COUNT = 4;
 const HOME_SERVICES = 5;
+const HOME_TOOLS = 3;
 const CENTER = { x: 50, y: 50 };
 
 const toCard = (post: Article): V9Card => ({
@@ -86,8 +90,20 @@ export async function getV9Home(homepage?: Homepage): Promise<{ siteName: string
   const loaders: Record<LayoutBlockKey, () => V9Block | null | Promise<V9Block | null>> = {
     hero: () => picture("hero"),
     about: () => picture("about"),
-    // 工具箱尚未開放
-    tools: () => null,
+    async tools() {
+      const tools = await listPublicTools();
+      const { toolIds = [], ...copy } = extras.tools ?? {};
+      // 挑選的工具下架或刪除時略過，不補其他工具
+      const chosen = toolIds.length
+        ? toolIds.flatMap((id) => tools.find((tool) => tool.id === id) ?? [])
+        : tools.toSorted((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0)).slice(0, HOME_TOOLS);
+      if (!chosen.length) return null;
+      const { links, ...head } = { eyebrow: "", title: "", description: "", links: [], ...copy };
+      return {
+        key: "tools", ...copyOf({ ...head, links: links.length ? links : [{ label: "全部工具", href: "" }] }, "/tools"),
+        items: chosen,
+      };
+    },
 
     async content() {
       const section = sectionOf("featured");
@@ -139,10 +155,11 @@ export async function getV9Home(homepage?: Homepage): Promise<{ siteName: string
 
 /** 頁尾與每頁底部的合作區塊；標題空白時沒有合作區塊。 */
 export async function getV9Shell(homepage?: Homepage) {
-  const [{ siteName, navItems }, { extras, placed }, settings, pages, switches] = await Promise.all([
-    getHeaderNavigation(homepage), readLayout(homepage), siteSettingsQueries.getDefault(), getPublishedPages(homepage), readPageSwitches(homepage),
+  const [{ siteName, navItems }, { extras, placed }, settings, switches] = await Promise.all([
+    getHeaderNavigation(homepage), readLayout(homepage), siteSettingsQueries.getDefault(), readPageSwitches(homepage),
   ]);
   const { cta } = extras;
+  const pages = await getPublishedPages(homepage, cta?.links.some(({ href }) => href === "/tools") ?? false);
   return {
     settings, siteName, navItems, switches,
     cta: cta?.title.trim() ? { ...cta, links: usableLinks(cta.links, "/contact", pages), image: placed("cta") } : null,

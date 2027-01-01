@@ -11,7 +11,7 @@ import {
   publicPageSwitches, type Homepage,
 } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
-import { describeToolContent, toolDraftUseCases, toolsUseCases } from "@/modules/tools";
+import { describeToolContent, listToolNames, toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
 import type { RevisionResource, Snapshot } from "../domain/revision";
@@ -36,6 +36,11 @@ async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
   });
 }
 
+/** 首頁挑選的工具名稱。 */
+async function toolNames(canReadUnpublishedPosts: boolean) {
+  return (await listToolNames(canReadUnpublishedPosts)).map(({ id, name }): [string, string] => [id, name]);
+}
+
 /** 版面圖片網址對應的檔名；變更紀錄不顯示儲存路徑。 */
 async function uploadNames(images: string[]) {
   return Promise.all(images.map(async (image): Promise<[string, string]> => {
@@ -57,12 +62,12 @@ const pages: Record<DraftPage, PageSource> = {
     fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     async names(ids, canReadUnpublishedPosts, images = []) {
-      const [categories, posts, { services }, files] = await Promise.all([
+      const [categories, posts, { services }, files, tools] = await Promise.all([
         postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts), sitePagesUseCases.getServices(),
-        uploadNames(images),
+        uploadNames(images), toolNames(canReadUnpublishedPosts),
       ]);
       return new Map([
-        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...files,
+        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...tools, ...files,
       ]);
     },
   },

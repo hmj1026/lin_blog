@@ -2,6 +2,7 @@ import { Cover } from "./cover";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { CaseCard } from "./case-card";
+import { ToolCardList } from "@/components/tools/tool-card-list";
 import { Actions, LayoutImage, SmartLink } from "@/components/layouts/v9/parts";
 import type { V9Block, V9Card } from "@/lib/server/storefront-v9";
 import { LAYOUT_BLOCK_LABELS } from "@/modules/site-appearance/client";
@@ -117,6 +118,15 @@ function Services({ block, priority }: Props<"services">) {
   );
 }
 
+function Tools({ block }: Props<"tools">) {
+  return (
+    <Section block={block} tone="is-cream">
+      <Head block={block} />
+      <ToolCardList tools={block.items} heading="h3" />
+    </Section>
+  );
+}
+
 function Cases({ block, priority }: Props<"cases">) {
   return (
     <Section block={block}>
@@ -164,6 +174,7 @@ function render(block: V9Block, priority: boolean) {
     case "hero": return <Hero block={block} priority={priority} />;
     case "content": return <Content block={block} priority={priority} />;
     case "services": return <Services block={block} priority={priority} />;
+    case "tools": return <Tools block={block} priority={priority} />;
     case "cases": return <Cases block={block} priority={priority} />;
     case "about": return <About block={block} priority={priority} />;
     case "life": return <Life block={block} priority={priority} />;

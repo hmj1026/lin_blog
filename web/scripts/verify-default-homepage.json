@@ -13,6 +13,7 @@
     { "key": "services", "label": "服務項目", "enabled": false },
     { "key": "about", "label": "關於我", "enabled": true },
     { "key": "cases", "label": "實戰案例", "enabled": true },
+    { "key": "tools", "label": "工具箱", "enabled": false },
     { "key": "contact", "label": "合作聯絡", "enabled": true },
     { "key": "collaboration", "label": "合作邀約", "enabled": false }
   ]

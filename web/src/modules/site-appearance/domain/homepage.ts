@@ -32,10 +32,11 @@ export const HOME_SECTION_FIELDS: Record<HomeSectionKey, {
   life: { description: true, links: 1, count: true, categories: true },
 };
 
-export const NAV_ITEM_KEYS = ["blog", "about", "cases", "collaboration", "contact", "services"] as const;
+export const NAV_ITEM_KEYS = ["blog", "about", "cases", "collaboration", "contact", "services", "tools"] as const;
 export type NavItemKey = (typeof NAV_ITEM_KEYS)[number];
 export const NAV_ITEM_PATHS: Record<NavItemKey, string> = {
   blog: "/blog", about: "/about", cases: "/cases", collaboration: "/collaboration", contact: "/contact", services: "/services",
+  tools: "/tools",
 };
 
 /** 隨首頁草稿發布的頁面開關；公開值存在站點設定的同名欄位，適用所有版型。 */
@@ -203,7 +204,11 @@ export function applyV9Switches(sections: HomeSection[], arrangement = defaultAr
   return sections.map((section) => ({ ...section, enabled: shown.has(section.key) }));
 }
 
-const SERVICES_TITLE_PROBLEM = `區塊「${SECTION_EXTRA_LABELS.services}」標題：請填寫標題`;
+/** 標題存在版型補充內容、不在共用首頁的區塊。 */
+const EXTRA_TITLE_BLOCKS = ["services", "tools"] as const;
+const extraTitleProblem = (key: (typeof EXTRA_TITLE_BLOCKS)[number]) => `區塊「${SECTION_EXTRA_LABELS[key]}」標題：請填寫標題`;
+const isExtraTitleBlock = (key: LayoutBlockKey): key is (typeof EXTRA_TITLE_BLOCKS)[number] =>
+  (EXTRA_TITLE_BLOCKS as readonly string[]).includes(key);
 
 /**
  * V9 開啟的區塊必須有標題；主視覺與關於全部留空時不顯示，照舊可以發布。
@@ -214,7 +219,7 @@ export function findBlankV9Titles({ layout, arrangements, sectionExtras, section
   const { blocks } = arrangements?.V9 ?? defaultArrangement("V9");
   return blocks.flatMap(({ key, enabled }) => {
     if (!enabled) return [];
-    if (key === "services") return sectionExtras?.services?.title.trim() ? [] : [SERVICES_TITLE_PROBLEM];
+    if (isExtraTitleBlock(key)) return sectionExtras?.[key]?.title.trim() ? [] : [extraTitleProblem(key)];
     const section = sections.find((item) => item.key === sectionKeyOf(key));
     return !section || section.title.trim() || isBlankSection(section) ? [] : [`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`];
   });
@@ -228,9 +233,9 @@ export function parsePublishableHomepage(draft: Homepage): Homepage {
   for (const section of content.sections) {
     if (requiresTitle(section) && !section.title.trim()) problems.push(`首頁區塊「${HOME_SECTION_LABELS[section.key]}」標題：請填寫標題`);
   }
-  // 草稿沒有帶專業服務時會沿用公開的值，這裡無從判斷，由併入後的檢查負責
-  problems.push(...findBlankV9Titles(content).filter((problem) => !problems.includes(problem)
-    && (problem !== SERVICES_TITLE_PROBLEM || content.sectionExtras?.services)));
+  // 草稿沒有帶專業服務或工具箱時會沿用公開的值，這裡無從判斷，由併入後的檢查負責
+  const inherited = EXTRA_TITLE_BLOCKS.filter((key) => !content.sectionExtras?.[key]).map(extraTitleProblem);
+  problems.push(...findBlankV9Titles(content).filter((problem) => !problems.includes(problem) && !inherited.includes(problem)));
   for (const item of content.navItems) {
     if (!item.label.trim()) problems.push(`導覽項目 ${NAV_ITEM_PATHS[item.key]}：請填寫名稱`);
   }
@@ -355,6 +360,7 @@ export const DEFAULT_HOMEPAGE: Homepage = {
     { key: "services", label: "服務項目", enabled: false },
     { key: "about", label: "關於我", enabled: true },
     { key: "cases", label: "實戰案例", enabled: true },
+    { key: "tools", label: "工具箱", enabled: false },
     { key: "contact", label: "合作聯絡", enabled: true },
     { key: "collaboration", label: "合作邀約", enabled: false },
   ],

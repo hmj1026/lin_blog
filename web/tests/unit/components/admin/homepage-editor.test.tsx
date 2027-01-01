@@ -83,7 +83,7 @@ describe("首頁草稿編輯", () => {
     const user = setup();
     await user.click(screen.getByLabelText("上移服務項目"));
     expect(screen.getByLabelText("下移服務項目")).toHaveFocus();
-    expect(screen.getByText("服務項目已移至第 1 位，共 6 位")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByText("服務項目已移至第 1 位，共 7 位")).toHaveAttribute("aria-live", "polite");
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     expect(bodyOf(send, 0).content.navItems.map(({ key }: { key: string }) => key).slice(0, 2)).toEqual(["services", "blog"]);
   });

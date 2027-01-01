@@ -3,52 +3,47 @@ import { Button } from "@/components/ui/button";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import { recommendedSize, type ImagePurpose } from "@/lib/media/image-purposes";
 import type { PreviewView } from "@/lib/preview-selection";
-import {
-  ARRANGEMENT_DECLARATIONS, placementLabel, PLACEMENTS, type Placement,
-} from "@/modules/site-appearance/client";
+import { placementLabel, PLACEMENTS, type Placement } from "@/modules/site-appearance/client";
 import { CoverUploader } from "../post-form/cover-uploader";
 import { CENTER, FocusPicker } from "./focus-picker";
 
 export type Service = { id: string; name: string };
 
-type Position = { key: string; name: string; hint: string; purpose: ImagePurpose; view?: PreviewView; closed?: boolean };
+type Position = { key: string; name: string; hint: string; purpose: ImagePurpose; view?: PreviewView };
 
 const header = (hint: string, view: PreviewView) => ({ hint, view, purpose: "placementHeader" as const });
 const DETAILS: Record<keyof typeof PLACEMENTS, Omit<Position, "key" | "name">> = {
   "blog-header": header("閱讀或整理筆記，左側留白放標題", "blog"),
   "services-header": header("工作情境，左側留白放標題", "services"),
   "cases-header": header("和客戶合作的現場，左側留白放標題", "cases"),
-  "tools-header": { hint: "桌面或工具情境，左側留白放標題", purpose: "placementHeader" },
+  "tools-header": header("桌面或工具情境，左側留白放標題", "tools"),
   "contact-header": header("看向鏡頭的照片，左側留白放標題", "contact"),
   life: { hint: "日常照片", view: "home", purpose: "placementCard" },
   cta: { hint: "人物照，左側留白放文字", view: "home", purpose: "placementHeader" },
 };
-const CLOSED = new Set(Object.values(ARRANGEMENT_DECLARATIONS).flatMap(({ closedPlacements }) => closedPlacements));
 const SERVICE = { hint: "這項服務的工作畫面", view: "services" as const, purpose: "placementCard" as const };
 
 const EMPTY: Placement = { image: "", alt: "", focus: CENTER };
 
 /**
- * 開放中的固定位置與公開的服務；另外列出看不到卻會擋住發布的圖片（已刪除、缺替代文字或位置未開放），讓人可以移除。
+ * 固定位置與公開的服務；另外列出看不到卻會擋住發布的圖片（已刪除或缺替代文字），讓人可以移除。
  * 補列過的位置（kept）在圖片移除前持續列出，否則填完替代文字欄位就消失。
  */
 function positionsOf(
   placements: Record<string, Placement>, services: Service[], missing: Set<string>, kept: ReadonlySet<string>,
 ): Position[] {
   const listed: Position[] = [
-    ...(Object.keys(PLACEMENTS) as Array<keyof typeof PLACEMENTS>).filter((key) => !CLOSED.has(key))
-      .map((key) => ({ key, name: PLACEMENTS[key], ...DETAILS[key] })),
+    ...(Object.keys(PLACEMENTS) as Array<keyof typeof PLACEMENTS>).map((key) => ({ key, name: PLACEMENTS[key], ...DETAILS[key] })),
     ...services.map(({ id, name }) => ({ key: `service:${id}`, name: `服務圖片：${name}`, ...SERVICE })),
   ];
   const known = new Set(listed.map(({ key }) => key));
   const blocking = Object.entries(placements)
-    .filter(([key, { image, alt }]) => !known.has(key) && image && (kept.has(key) || missing.has(image) || !alt || CLOSED.has(key)))
+    .filter(([key, { image, alt }]) => !known.has(key) && image && (kept.has(key) || missing.has(image) || !alt))
     .map(([key], index): Position => ({
       key,
       name: key.startsWith("service:") ? `服務圖片（已下架的服務）${index ? ` ${index + 1}` : ""}` : placementLabel(key),
       hint: "前台不顯示這個位置，圖片有問題時仍會擋住發布。",
       purpose: key.startsWith("service:") ? "placementCard" : "placementHeader",
-      closed: CLOSED.has(key),
     }));
   return [...listed, ...blocking];
 }
@@ -60,11 +55,11 @@ function PlacementCard({ position, placement, missing, onChange, onLocate }: {
   onChange: (placement: Placement) => void;
   onLocate: (view: PreviewView) => void;
 }) {
-  const { key, name, hint, purpose, view, closed } = position;
+  const { key, name, hint, purpose, view } = position;
   const { image, alt, focus } = placement;
   const [error, setError] = useState("");
   const altInput = useRef<HTMLInputElement>(null);
-  const problem = !image ? "" : closed ? "這個位置還不能使用，請移除圖片" : missing ? "圖片已不存在，請重新選圖或移除" : "";
+  const problem = image && missing ? "圖片已不存在，請重新選圖或移除" : "";
 
   // 瀏覽器預設訊息看不出問題是空白
   const invalid = problem || (image && !alt.trim() ? "請填寫替代文字（不能只有空白）" : "");
@@ -77,7 +72,7 @@ function PlacementCard({ position, placement, missing, onChange, onLocate }: {
     <div role="group" aria-label={name} data-placement-card={key} className="space-y-3 admin-card p-4">
       <h3 className="text-base font-semibold">{name}</h3>
       <p className="text-base-300">{hint.replace(/。$/, "")}。{recommendedSize(purpose)}。</p>
-      {problem && <p className="text-danger">{problem}{missing ? "（可能已從媒體庫刪除）。" : "。"}</p>}
+      {problem && <p className="text-danger">{problem}（可能已從媒體庫刪除）。</p>}
       {!image && <p className="rounded-lg border border-dashed border-control p-4 text-base-300">還沒放圖，前台改用不含圖片的版面。</p>}
       <CoverUploader compact purpose={purpose} label={name} coverImage={image} showPreview={false} onError={setError}
         onCoverChange={(next, change) => (change?.sameImage ? onChange({ ...placement, image: next }) : pick(next, ""))}

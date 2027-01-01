@@ -138,11 +138,11 @@ describe("版型頁籤", () => {
 describe("有自己編排的版型的首頁頁籤", () => {
   const v9 = () => ({ content: { layout: "V9" as never } });
 
-  it("只列出開放的區塊，開關與排序寫入編排，既有區塊設定不變", async () => {
+  it("列出全部區塊，開關與排序寫入編排，既有區塊設定不變", async () => {
     const send = server();
     const user = setup(v9());
     const headings = within(panel("首頁")).getAllByRole("heading", { level: 3 }).map((item) => item.textContent);
-    expect(headings).toEqual(["主視覺", "文章內容", "專業服務", "實戰案例", "關於", "生活靈感"]);
+    expect(headings).toEqual(["主視覺", "文章內容", "專業服務", "實戰案例", "行銷工具箱", "關於", "生活靈感"]);
     await user.click(screen.getByLabelText("顯示專業服務"));
     await user.click(screen.getByLabelText("上移文章內容"));
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
@@ -238,10 +238,9 @@ describe("版面圖片頁籤", () => {
   it("列出每個開放的位置與公開服務，版型不支援時說明內容仍保留", () => {
     setup(images);
     expect(panel("版面圖片")).toHaveTextContent("已放的圖片仍會保留");
-    for (const name of ["文章總覽頁首", "服務項目頁首", "實戰案例頁首", "合作聯絡頁首", "生活靈感區塊", "合作區塊", "服務圖片：服務1"]) {
+    for (const name of ["文章總覽頁首", "服務項目頁首", "實戰案例頁首", "行銷工具箱頁首", "合作聯絡頁首", "生活靈感區塊", "合作區塊", "服務圖片：服務1"]) {
       expect(card(name)).toBeInTheDocument();
     }
-    expect(screen.queryByRole("group", { name: "行銷工具箱頁首" })).toBeNull();
     expect(card("文章總覽頁首")).toHaveTextContent("建議尺寸 1600×920");
     expect(card("服務圖片：服務1")).toHaveTextContent("建議尺寸 1200×900");
   });
