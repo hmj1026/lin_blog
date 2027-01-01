@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createPrismaClient } from "../../src/lib/prisma-client";
+import { DEV_SERVER } from "./helpers/tags";
 import { loadDatabaseUrl } from "./helpers/db";
 import { pressWhenHydrated } from "./helpers/hydration";
 import { gotoSettled } from "./helpers/streaming";
@@ -33,7 +34,7 @@ test.describe("newsletter admin", () => {
     await prisma.$disconnect();
   });
 
-  test("電子報頁儲存的文案顯示在首頁，首頁申請記下訂閱位置", async ({ page }) => {
+  test("電子報頁儲存的文案顯示在首頁，首頁申請記下訂閱位置", { tag: DEV_SERVER }, async ({ page }) => {
     await gotoSettled(page, "/admin/subscribers");
     await expect(page.getByRole("heading", { level: 1, name: "電子報" })).toBeVisible();
     const panel = page.getByRole("region", { name: "訂閱服務設定" });

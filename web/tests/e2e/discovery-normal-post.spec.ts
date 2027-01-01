@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { DEV_SERVER } from "./helpers/tags";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
@@ -224,7 +225,7 @@ test.describe("discovery-normal-post", () => {
       await expect(sidebar.getByText("暫時無法載入，請稍後再試。")).toHaveCount(0);
     });
 
-    test("Discovery failure isolation（fault injection）：查詢層拋出例外時，文章主內容仍可讀、探索模組顯示泛化錯誤", async ({ page, context }) => {
+    test("Discovery failure isolation（fault injection）：查詢層拋出例外時，文章主內容仍可讀、探索模組顯示泛化錯誤", { tag: DEV_SERVER }, async ({ page, context }) => {
       // 透過 server-only fault injection（src/lib/server/discovery-fault-injection.ts，
       // 由 playwright.config.ts webServer.env 的 DISCOVERY_FAULT_INJECTION=1 啟用）
       // 讓熱門／最新查詢在本請求真正拋出例外，證明 design.md D5 的 failure isolation：
