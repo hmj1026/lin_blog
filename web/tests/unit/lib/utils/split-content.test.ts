@@ -43,6 +43,23 @@ it("跳過同網址的隱藏圖、追蹤像素，取出完整圖說並移除空�
 const rendered = (html: string) => prepareForRender(html, false).html;
 const titled = (title: string) => `<p><img src="/c.png" alt="趨勢圖" title="${title}"></p>`;
 
+it("依滿版、前言與右欄的顯示寬度設定圖片 sizes，保留指定寬度及標題圖片", () => {
+  const input = '<img src="/api/files/figure"><img src="/api/files/lead">'
+    + '<img src="/api/files/fixed" width="320.5"><img src="https://example.com/a.png">'
+    + '<h2>標題<img src="/api/files/heading"></h2><img src="/api/files/body">';
+  const original = rendered(input);
+  const result = extract(original);
+  const images = (html: string) => DomUtils.getElementsByTagName("img", parseDocument(html));
+  expect(images(result.figure!.html)[0].attribs.sizes).toBe("(min-width: 1208px) 1160px, (min-width: 641px) calc(100vw - 48px), calc(100vw - 28px)");
+  const lead = images(result.lead);
+  expect(lead[0].attribs.sizes).toBe("(min-width: 768px) 720px, (min-width: 641px) calc(100vw - 48px), calc(100vw - 40px)");
+  expect(lead[1].attribs.sizes).toBe("(max-width: 320.5px) 100vw, 320.5px");
+  expect(lead[2].attribs.sizes).toBeUndefined();
+  expect(images(result.sections[0].headingHtml)[0].attribs.sizes).toBe(images(original)[4].attribs.sizes);
+  expect(images(result.sections[0].bodyHtml)[0].attribs.sizes).toBe("(min-width: 1208px) 796px, (min-width: 861px) calc(100vw - 412px), (min-width: 641px) calc(100vw - 280px), calc(100vw - 40px)");
+  expect(images(original)[0].attribs.sizes).toBe("(min-width: 1024px) 680px, calc(100vw - 48px)");
+});
+
 it("取圖後分段只剩空白時，標題併到圖表區並保留原錨點", () => {
   const { figure, sections } = extract(rendered(`<h2>成長</h2><p><img src="/c.png" alt="趨勢圖"></p><h2>意義</h2><p>內容</p>`));
   expect(figure?.headingHtml).toMatch(/^<h2 [^>]*id="[^"]+"[^>]*>/);
