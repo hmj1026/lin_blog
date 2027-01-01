@@ -11,6 +11,7 @@ import {
   publicPageSwitches, type Homepage,
 } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
+import { describeToolContent, toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
 import type { RevisionResource, Snapshot } from "../domain/revision";
@@ -88,6 +89,20 @@ function draftAdapter(page: DraftPage): ResourceAdapter {
 
 /** 還原時直接更新的項目；型別排除有草稿流程的頁面，避免還原略過草稿。 */
 const directAdapters: Record<Exclude<RevisionResource, DraftPage>, ResourceAdapter> = {
+  tool: {
+    async current(id) {
+      const tool = await toolsUseCases.getAdmin(id);
+      if (!tool) return undefined;
+      const draft = await toolDraftUseCases.get(id);
+      return draft ? draft.content as object : { slug: tool.slug, content: tool.content };
+    },
+    update: (id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
+      toolDraftUseCases.restore(id, data as { slug: string; content: unknown }, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
+    describe(field, previous, current) {
+      if (field !== "content") return null;
+      return [{ label: "工具內容", revision: describeToolContent(previous.content), current: describeToolContent(current.content) }];
+    },
+  },
   "site-settings": {
     current: () => siteSettingsUseCases.getOrCreateDefault(),
     update: (_id, data, by) => siteSettingsUseCases.updateDefault(data, by),

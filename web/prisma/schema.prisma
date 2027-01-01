@@ -727,3 +727,40 @@ model InquiryRetentionState {
   id           String   @id
   lastPurgedAt DateTime
 }
+
+model Tool {
+  id            String            @id @default(cuid())
+  slug          String            @unique
+  kind          String
+  calculatorKey String?           @unique
+  published     Boolean           @default(false)
+  content       Json
+  publishedAt   DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  deletedAt     DateTime?
+  draft         ToolDraft?
+  slugHistory   ToolSlugHistory[]
+
+  @@index([deletedAt])
+}
+
+model ToolDraft {
+  tool         Tool     @relation(fields: [toolId], references: [id], onDelete: Cascade)
+  toolId       String   @id
+  content      Json
+  revision     Int      @default(autoincrement())
+  baseRevision Int
+  restored     Boolean  @default(false)
+  editorId     String?
+  updatedAt    DateTime @updatedAt
+}
+
+model ToolSlugHistory {
+  slug      String   @id
+  toolId    String
+  tool      Tool     @relation(fields: [toolId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([toolId])
+}

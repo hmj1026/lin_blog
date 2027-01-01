@@ -109,3 +109,13 @@ describe("比較與還原變更紀錄", () => {
     expect(update).toHaveBeenCalledWith("u1", { roleId: "舊", email: "a@example.com" }, { ...by, kind: "RESTORE" }, {});
   });
 });
+
+describe("工具變更紀錄的權限", () => {
+  it("工具使用文章寫入權限", async () => {
+    const { getResourcePolicy } = setup({}, {});
+    const { isRevisionResource } = await import("@/modules/revisions/domain/revision");
+    expect(isRevisionResource("tool")).toBe(true);
+    if (!isRevisionResource("tool")) throw new Error("工具尚未登錄");
+    expect(getResourcePolicy("tool")).toMatchObject({ permission: "posts:write" });
+  });
+});

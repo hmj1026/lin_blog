@@ -86,9 +86,10 @@ target() {
 copied=(
   _prisma_migrations Role Permission RolePermission PermissionVersion SlugHistory Post Industry
   Category SiteAppearance SiteSetting Tag Upload SitePage InquiryType _PostCategories _PostTags
+  Tool ToolSlugHistory
 )
 excluded=(
-  User AuditEvent ContentRevision PageDraft PostDraft PostVersion PostViewEvent Subscriber
+  User AuditEvent ContentRevision PageDraft PostDraft ToolDraft PostVersion PostViewEvent Subscriber
   NewsletterDeliveryJob NewsletterQuotaPeriod NewsletterWorkerState NewsletterBackfillPreview
   NewsletterBackfillPreviewMember NewsletterBackfillBatch ContactInquiry InquiryRetentionState
 )
