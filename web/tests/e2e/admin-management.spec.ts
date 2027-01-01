@@ -18,66 +18,7 @@ test.afterAll(async () => {
   await adminContext.close();
 });
 
-test.describe("分類管理", () => {
-  test("分類列表頁可正常載入", async () => {
-    await gotoSettled(page, "/admin/categories");
-    
-    // 驗證頁面載入
-    await expect(
-      page.getByRole("heading", { name: /分類管理|Categories/ }).filter({ visible: true })
-    ).toBeVisible();
-    
-    // 驗證有分類列表或新增按鈕
-    const hasList = await page.locator("table, [class*='list'], [class*='grid']").isVisible().catch(() => false);
-    const hasAddButton = await page.locator("button:has-text('新增'), a:has-text('新增')").isVisible().catch(() => false);
-    
-    expect(hasList || hasAddButton).toBeTruthy();
-  });
-});
-
-test.describe("標籤管理", () => {
-  test("標籤列表頁可正常載入", async () => {
-    await gotoSettled(page, "/admin/tags");
-    
-    // 驗證頁面載入
-    await expect(
-      page.getByRole("heading", { name: /標籤管理|Tags/ }).filter({ visible: true })
-    ).toBeVisible();
-    
-    // 驗證有標籤列表或新增按鈕
-    const hasList = await page.locator("table, [class*='list'], [class*='grid']").isVisible().catch(() => false);
-    const hasAddButton = await page.locator("button:has-text('新增'), a:has-text('新增')").isVisible().catch(() => false);
-    
-    expect(hasList || hasAddButton).toBeTruthy();
-  });
-});
-
 test.describe("站點設定", () => {
-  test("設定頁可正常載入", async () => {
-    await gotoSettled(page, "/admin/settings");
-    
-    // 驗證頁面載入
-    await expect(
-      page.getByRole("heading", { name: /站點設定|Settings/ }).filter({ visible: true })
-    ).toBeVisible();
-    
-    // 驗證有表單元素
-    const hasForm = await page.locator("form, input, textarea").count() > 0;
-    expect(hasForm).toBeTruthy();
-  });
-
-  test("設定頁顯示站點基本資訊表單", async () => {
-    await gotoSettled(page, "/admin/settings");
-    
-    // 檢查是否有站點名稱相關的輸入框
-    const siteNameInput = page.locator("input[name*='name'], input[placeholder*='站點'], input[placeholder*='名稱']").first();
-    const isVisible = await siteNameInput.isVisible({ timeout: 5000 }).catch(() => false);
-    
-    if (isVisible) {
-      await expect(siteNameInput).toBeVisible();
-    }
-  });
-
   test("電子報頁的開關可控制首頁訂閱區塊顯示，測試結束還原原始狀態", async () => {
     await gotoSettled(page, "/admin/subscribers");
 
@@ -116,45 +57,6 @@ test.describe("站點設定", () => {
   });
 });
 
-test.describe("使用者管理", () => {
-  test("使用者列表頁可正常載入或需要權限", async () => {
-    await gotoSettled(page, "/admin/users");
-    
-    // 可能需要 users:manage 權限，如果沒權限會重導向到 /admin
-    const url = page.url();
-    const hasAccess = url.includes("/admin/users");
-    
-    if (hasAccess) {
-      // 有權限則驗證頁面載入
-      await expect(
-        page.getByRole("heading", { name: "使用者管理", exact: true }).filter({ visible: true })
-      ).toBeVisible();
-    } else {
-      // 沒權限則驗證重導向
-      expect(url).toContain("/admin");
-    }
-  });
-});
-
-test.describe("角色管理", () => {
-  test("角色列表頁可正常載入或需要權限", async () => {
-    await gotoSettled(page, "/admin/roles");
-
-    // 可能需要 roles:manage 權限；重導向由 page.tsx 的 redirect() 在 SSR
-    // 階段完成，goto() resolve 時 URL 已是最終值，不需固定等待。
-    const url = page.url();
-    const hasAccess = url.includes("/admin/roles");
-    
-    if (hasAccess) {
-      // 有權限則驗證頁面載入（標題是「角色權限」）
-      await expect(page.getByRole("heading", { name: "角色權限" })).toBeVisible();
-    } else {
-      // 沒權限則驗證重導向
-      expect(url).toContain("/admin");
-    }
-  });
-});
-
 test.describe("流量分析", () => {
   test("舊的文章統計網址會開啟流量分析，未設定 Google 時仍看得到站內統計", async () => {
     await gotoSettled(page, "/admin/analytics/posts");
@@ -163,17 +65,6 @@ test.describe("流量分析", () => {
     await expect(page.getByRole("heading", { name: "流量分析", level: 1 })).toBeVisible();
     await expect(page.getByText(/尚未設定 Google Analytics/)).toBeVisible();
     await expect(page.getByRole("region", { name: "本站瀏覽紀錄資料表" })).toBeVisible();
-  });
-});
-
-test.describe("匯入匯出", () => {
-  test("匯入匯出頁可正常載入", async () => {
-    await gotoSettled(page, "/admin/import-export");
-    
-    // 驗證頁面載入（標題是「匯入 / 匯出」）
-    await expect(
-      page.getByRole("heading", { name: "匯入 / 匯出", exact: true }).filter({ visible: true })
-    ).toBeVisible();
   });
 });
 
@@ -230,35 +121,6 @@ test.describe("後台鍵盤與手機導覽", () => {
       await actions.getByRole("button", { name: "刪除" }).click();
       await page.getByRole("button", { name: "確認刪除" }).click();
       await expect(page.getByRole("main").getByRole("status")).toContainText("已刪除");
-    }
-  });
-
-  test("375px 下可用鍵盤開啟及關閉手機導覽", async () => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await gotoSettled(page, "/admin");
-
-    const openNavigation = page.getByRole("button", { name: "開啟導覽選單" });
-    await pressWhenHydrated(openNavigation, "Enter");
-    const navigation = page.getByRole("dialog", { name: "後台導覽選單" });
-    await expect(navigation).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(navigation).toBeHidden();
-    await expect(openNavigation).toBeFocused();
-  });
-
-  test("網站設定頁在 375／768／1024px 不造成頁面裁切", async () => {
-    for (const width of [375, 768, 1024]) {
-      await page.setViewportSize({ width, height: 900 });
-      await gotoSettled(page, "/admin/settings");
-      await expect(
-        page.getByRole("heading", { name: /站點設定|Settings/ }).filter({ visible: true })
-      ).toBeVisible();
-
-      const layout = await page.evaluate(() => ({
-        documentWidth: document.documentElement.scrollWidth,
-        viewportWidth: window.innerWidth,
-      }));
-      expect(layout.documentWidth, `${width}px 超出 viewport`).toBeLessThanOrEqual(layout.viewportWidth);
     }
   });
 

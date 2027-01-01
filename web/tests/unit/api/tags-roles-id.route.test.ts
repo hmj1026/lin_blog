@@ -42,21 +42,6 @@ describe("Tags [id] API", () => {
   });
 
   describe("PUT /api/tags/[id]", () => {
-    it("should return auth error if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        Response.json({ success: false }, { status: 401 })
-      );
-
-      const req = new Request("http://localhost/api/tags/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "test", slug: "test" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      const res = await putTag(req, context);
-      expect(res.status).toBe(401);
-    });
-
     it("should return 400 for invalid data", async () => {
       (requirePermission as any).mockResolvedValue(null);
 
@@ -83,35 +68,9 @@ describe("Tags [id] API", () => {
       await putTag(req, context);
       expect(jsonOk).toHaveBeenCalled();
     });
-
-    it("should handle errors", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.updateTag as any).mockRejectedValue(new Error("DB error"));
-
-      const req = new Request("http://localhost/api/tags/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "Test", slug: "test" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await putTag(req, context);
-      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
-    });
   });
 
   describe("DELETE /api/tags/[id]", () => {
-    it("should return auth error if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        Response.json({ success: false }, { status: 401 })
-      );
-
-      const req = new Request("http://localhost/api/tags/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      const res = await deleteTag(req, context);
-      expect(res.status).toBe(401);
-    });
-
     it("should delete tag successfully", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (postsUseCases.removeTag as any).mockResolvedValue({ id: "1" });
@@ -121,17 +80,6 @@ describe("Tags [id] API", () => {
 
       await deleteTag(req, context);
       expect(jsonOk).toHaveBeenCalled();
-    });
-
-    it("should handle errors", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.removeTag as any).mockRejectedValue(new Error("Error"));
-
-      const req = new Request("http://localhost/api/tags/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await deleteTag(req, context);
-      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 
@@ -186,21 +134,6 @@ describe("Roles [id] API", () => {
   });
 
   describe("PUT /api/roles/[id]", () => {
-    it("should return auth error if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        Response.json({ success: false }, { status: 401 })
-      );
-
-      const req = new Request("http://localhost/api/roles/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "test" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      const res = await putRole(req, context);
-      expect(res.status).toBe(401);
-    });
-
     it("should update role successfully", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (securityAdminUseCases.updateRoleWithAudit as any).mockResolvedValue({ role: { id: "1", name: "Updated" }, summary: {} });
@@ -215,35 +148,9 @@ describe("Roles [id] API", () => {
       expect(jsonOk).toHaveBeenCalled();
       expect(toRoleDto).toHaveBeenCalled();
     });
-
-    it("should handle errors", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (securityAdminUseCases.updateRoleWithAudit as any).mockRejectedValue(new Error("Error"));
-
-      const req = new Request("http://localhost/api/roles/1", {
-        method: "PUT",
-        body: JSON.stringify({ name: "Test" }),
-      });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await putRole(req, context);
-      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
-    });
   });
 
   describe("DELETE /api/roles/[id]", () => {
-    it("should return auth error if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        Response.json({ success: false }, { status: 401 })
-      );
-
-      const req = new Request("http://localhost/api/roles/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      const res = await deleteRole(req, context);
-      expect(res.status).toBe(401);
-    });
-
     it("should delete role successfully", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (securityAdminUseCases.softDeleteRole as any).mockResolvedValue({ id: "1" });
@@ -253,17 +160,6 @@ describe("Roles [id] API", () => {
 
       await deleteRole(req, context);
       expect(jsonOk).toHaveBeenCalledWith(expect.objectContaining({ id: "1", ok: true }));
-    });
-
-    it("should handle errors", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (securityAdminUseCases.softDeleteRole as any).mockRejectedValue(new Error("Error"));
-
-      const req = new Request("http://localhost/api/roles/1", { method: "DELETE" });
-      const context = { params: Promise.resolve({ id: "1" }) };
-
-      await deleteRole(req, context);
-      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 });

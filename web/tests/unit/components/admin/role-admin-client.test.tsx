@@ -158,10 +158,6 @@ describe("RoleAdminClient", () => {
 });
 
 describe("uniqueRoleKey", () => {
-  it("base 未被占用時直接回傳", () => {
-    expect(uniqueRoleKey(["ROLE_ONE"], "ROLE_ONE_COPY")).toBe("ROLE_ONE_COPY");
-  });
-
   it("連續複製同一角色時產生遞增且不衝突的 key", () => {
     // 第一個複本 ROLE_ONE_COPY，第二個應避開已存在者改為 ROLE_ONE_COPY_2、再來 _3。
     expect(uniqueRoleKey(["ROLE_ONE"], "ROLE_ONE_COPY")).toBe("ROLE_ONE_COPY");

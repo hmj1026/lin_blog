@@ -1,6 +1,7 @@
 /** 四種內容共用編輯頁：操作位置與名稱、各類型顯示的欄位、衝突狀態。 */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useAutosaveClock } from "../../helpers/autosave-clock";
 import { AboutEditor, CollaborationEditor } from "@/components/admin/content-editor/fixed-page-editor";
 import { AdminPostForm } from "@/components/admin/post-form";
 import type { SitePageRecord } from "@/modules/site-pages";
@@ -47,6 +48,7 @@ const FIELDS: Record<string, Kind[]> = {
 const kinds = Object.keys(EDITORS) as Kind[];
 
 beforeAll(preloadEditor);
+useAutosaveClock();
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();

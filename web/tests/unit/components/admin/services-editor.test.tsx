@@ -1,7 +1,7 @@
 /** 服務項目頁草稿：固定識別碼、排序、下架、困擾對應與發布前檢查。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { FEATURED_CASE_CODE } from "@/lib/errors";
 import { ServicesEditor } from "@/components/admin/services/services-editor";
 import { servicesPageSchema, type ServicesPage } from "@/modules/site-pages/client";
@@ -25,7 +25,7 @@ function setup({ published = page(), draft }: { published?: ServicesPage; draft?
   );
   const { rerender } = render(editor(published));
   /** 模擬重新讀取後公開內容已更新。 */
-  return Object.assign(userEvent.setup(), { publicChanged: (next: ServicesPage) => rerender(editor(next)) });
+  return Object.assign(setupUser(), { publicChanged: (next: ServicesPage) => rerender(editor(next)) });
 }
 /** 最後一次自動儲存送出的內容。 */
 async function saved(): Promise<ServicesPage> {
@@ -36,6 +36,7 @@ async function saved(): Promise<ServicesPage> {
 const publishes = () => send.mock.calls.filter(([url]) => url === `${DRAFT}/publish`);
 const card = (name: string) => within(screen.getByRole("group", { name: new RegExp(name) }));
 
+useAutosaveClock();
 beforeEach(() => {
   vi.clearAllMocks();
   send.mockImplementation(async (url: string) => Response.json({

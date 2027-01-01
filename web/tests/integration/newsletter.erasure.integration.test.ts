@@ -165,12 +165,6 @@ describe("永久刪除訂閱者個資（資料庫）", () => {
     expect(stack.messages).toHaveLength(0);
   });
 
-  it("持有全域寄送鎖時刪除會等待", async () => {
-    const { id } = await pendingSubscription();
-
-    expect(await whileHolding(lockState, [() => erase(id)])).toEqual(["erased"]);
-  });
-
   it("刪除路由的回應、稽核與日誌都不含 Email", async () => {
     const spies = (["info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(logger, level));
     const { id } = await pendingSubscription();

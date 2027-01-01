@@ -20,8 +20,10 @@ describe("posts use cases", () => {
 
     it("updateCategory calls repo with parsed data", async () => {
       categories.update.mockResolvedValue({ status: "saved", record: { id: "c1" } });
-      await useCases.updateCategory("c1", { name: "Updated", slug: "updated-name" });
+      await useCases.updateCategory("c1", { name: "Updated", slug: "updated-name", showInNav: false, navOrder: 10 });
       expect(categories.update).toHaveBeenCalledWith("c1", expect.objectContaining({
+        showInNav: false,
+        navOrder: 10,
         name: "Updated",
         slug: "updated-name",
       }), { actorId: null });

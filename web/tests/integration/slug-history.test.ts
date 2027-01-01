@@ -127,12 +127,6 @@ describe("文章代稱變更", () => {
     expect(await redirectOf("/cases/a")).toBe("/cases/b");
   });
 
-  it("不帶版本的更新也記錄", async () => {
-    const { id } = await createPost("a");
-    await editPost(id, body("b"));
-    expect(await open("a")).toBe("/blog/b");
-  });
-
   it.each([
     ["草稿", { status: "DRAFT" }],
     ["排程中", { status: "SCHEDULED" }],

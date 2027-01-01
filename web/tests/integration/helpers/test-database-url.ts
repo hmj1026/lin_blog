@@ -11,6 +11,9 @@
  */
 export const TEST_DATABASE_NAME = "lin_blog_test";
 
+/** 整合測試同時執行的 worker 數，每個 worker 使用自己的資料庫。 */
+export const INTEGRATION_WORKERS = 4;
+
 export function resolveTestDatabaseUrl(): string {
   const explicit = process.env.TEST_DATABASE_URL;
   if (explicit) return explicit;
@@ -25,6 +28,13 @@ export function resolveTestDatabaseUrl(): string {
   const url = new URL(devUrl);
   url.pathname = `/${TEST_DATABASE_NAME}`;
   url.searchParams.set("connection_limit", "5");
+  return url.toString();
+}
+
+/** 換成同一個伺服器上、名稱加上後綴的資料庫；已有後綴時不重複加。 */
+export function withDatabaseSuffix(databaseUrl: string, suffix: string): string {
+  const url = new URL(databaseUrl);
+  if (!url.pathname.endsWith(suffix)) url.pathname += suffix;
   return url.toString();
 }
 

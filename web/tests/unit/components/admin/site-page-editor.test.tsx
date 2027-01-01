@@ -1,7 +1,7 @@
 /** 合作邀約草稿：儲存格式、前台啟用狀態與發布前的說明。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { CollaborationEditor } from "@/components/admin/content-editor/fixed-page-editor";
 import type { SitePageRecord } from "@/modules/site-pages";
 import { sitePageSchema } from "@/modules/site-pages/schema";
@@ -19,10 +19,11 @@ const page = (values: object) => sitePageSchema.parse({ title: "標題", content
 function setup({ published = {}, draft, canPublish = true }: { published?: object; draft?: object; canPublish?: boolean } = {}) {
   render(<CollaborationEditor initial={page(published)} canPublish={canPublish} publicRevision={2}
     draft={draft ? { ...meta, content: page({ ...published, ...draft }) } : null} />);
-  return userEvent.setup();
+  return setupUser();
 }
 const publishes = () => send.mock.calls.filter(([url]) => url === `${DRAFT}/publish`);
 
+useAutosaveClock();
 beforeEach(() => {
   vi.clearAllMocks();
   send.mockImplementation(async (url: string) =>

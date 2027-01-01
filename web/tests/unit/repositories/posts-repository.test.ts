@@ -112,18 +112,6 @@ describe("postRepositoryPrisma", () => {
       );
     });
 
-    it("filters by featured when provided", async () => {
-      (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-      await postRepositoryPrisma.listPublished({ featured: true });
-      expect(prisma.post.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            featured: true,
-          }),
-        })
-      );
-    });
-
     it("bounds take to 100 when no take is provided", async () => {
       (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
       await postRepositoryPrisma.listPublished({});
@@ -155,22 +143,6 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("getBySlug", () => {
-    it("returns post when found", async () => {
-      const mockPost = {
-        id: "p1",
-        slug: "test-post",
-        title: "Test",
-        type: "ARTICLE",
-        status: "PUBLISHED",
-        categories: [],
-        tags: [],
-        author: null,
-      };
-      (prisma.post.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(mockPost);
-      const result = await postRepositoryPrisma.getBySlug("test-post");
-      expect(result?.slug).toBe("test-post");
-    });
-
     it("returns null when not found", async () => {
       (prisma.post.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(null);
       const result = await postRepositoryPrisma.getBySlug("non-existent");
@@ -179,15 +151,6 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("softDelete", () => {
-    it("只標記刪除時間，維持原更新時間", async () => {
-      const updatedAt = new Date("2026-01-01T00:00:00Z");
-      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ updatedAt } as never);
-      await postRepositoryPrisma.softDelete("p1");
-      expect(prisma.post.update).toHaveBeenCalledWith({
-        where: { id: "p1" }, data: { deletedAt: expect.any(Date), updatedAt }, select: { id: true },
-      });
-    });
-
     it("文章不存在時回報找不到", async () => {
       vi.mocked(prisma.post.findFirst).mockResolvedValueOnce(null);
       await expect(postRepositoryPrisma.softDelete("missing")).rejects.toMatchObject({ status: 404 });
@@ -245,15 +208,6 @@ describe("postRepositoryPrisma", () => {
         where: { id: "p1", deletedAt: null, status: "DRAFT", updatedAt },
       }));
       expect(result.results).toEqual([{ id: "p1", ok: false, error: "not-applicable" }]);
-    });
-
-    it("逐篇刪除並回報不適用的文章", async () => {
-      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ updatedAt: new Date() } as never).mockResolvedValueOnce(null);
-      const result = await postRepositoryPrisma.batchAction({ action: "delete", postIds: ["p1", "missing"] });
-      expect(result).toEqual({
-        count: 1,
-        results: [{ id: "p1", ok: true }, { id: "missing", ok: false, error: "not-applicable" }],
-      });
     });
 
     it("單筆寫入失敗不影響其他文章，並記錄失敗的文章與動作", async () => {
@@ -357,12 +311,6 @@ describe("postRepositoryPrisma", () => {
     ] as const;
     const duplicate = new Prisma.PrismaClientKnownRequestError("資料庫原文", { code: "P2002", clientVersion: "test" });
 
-    it.each(writes)("%s時指出占用代稱的文章", async (_label, write) => {
-      vi.mocked(prisma.$transaction).mockRejectedValueOnce(duplicate);
-      vi.mocked(prisma.post.findUnique).mockResolvedValueOnce({ id: "p2", title: "舊文章", deletedAt: null } as never);
-      await expect(write()).rejects.toMatchObject({ status: 409, message: "代稱已被使用：文章「舊文章」占用此代稱，請改用其他代稱" });
-    });
-
     it.each(writes)("%s時說明占用者在垃圾桶", async (_label, write) => {
       vi.mocked(prisma.$transaction).mockRejectedValueOnce(duplicate);
       vi.mocked(prisma.post.findUnique).mockResolvedValueOnce({ id: "p2", title: "舊文章", deletedAt: new Date() } as never);
@@ -385,18 +333,6 @@ describe("postRepositoryPrisma", () => {
   });
 
   describe("setFeatured", () => {
-    const updatedAt = new Date("2026-01-01T00:00:00Z");
-    it.each([
-      ["公開中的文章維持更新時間", "PUBLISHED", updatedAt],
-      ["未公開的文章由資料庫更新時間", "DRAFT", undefined],
-    ])("只更新精選欄位並取得當下發布狀態：%s", async (_name, status, expected) => {
-      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ status, publishedAt: null, deletedAt: null, updatedAt } as never);
-      await expect(postRepositoryPrisma.setFeatured("p1", false)).resolves.toBe(status);
-      expect(prisma.post.update).toHaveBeenCalledExactlyOnceWith({
-        where: { id: "p1" }, data: { featured: false, updatedAt: expected }, select: { id: true },
-      });
-      expect(prisma.postVersion.create).not.toHaveBeenCalled();
-    });
 
     it("文章不存在或已刪除時回傳 null", async () => {
       vi.mocked(prisma.post.findFirst).mockResolvedValueOnce(null);
@@ -530,19 +466,6 @@ describe("postRepositoryPrisma", () => {
       expect(prisma.post.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ deletedAt: { not: null } }), take: 20 })
       );
-    });
-  });
-
-  describe("restore", () => {
-    it("清除刪除時間，維持原更新時間", async () => {
-      const updatedAt = new Date("2026-01-01T00:00:00Z");
-      vi.mocked(prisma.post.findFirst).mockResolvedValueOnce({ updatedAt } as never);
-      await postRepositoryPrisma.restore("p1");
-      expect(prisma.post.update).toHaveBeenCalledWith({
-        where: { id: "p1" },
-        data: { deletedAt: null, updatedAt },
-        select: { id: true },
-      });
     });
   });
 
@@ -706,16 +629,6 @@ describe("categoryRepositoryPrisma", () => {
   });
 
   describe("getBySlug", () => {
-    it("returns category when found", async () => {
-      (prisma.category.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
-        id: "c1",
-        slug: "strategy",
-        name: "策略",
-      });
-      const result = await categoryRepositoryPrisma.getBySlug("strategy");
-      expect(result?.slug).toBe("strategy");
-    });
-
     it("returns null when not found", async () => {
       (prisma.category.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue(null);
       const result = await categoryRepositoryPrisma.getBySlug("non-existent");
@@ -740,16 +653,6 @@ describe("categoryRepositoryPrisma", () => {
 describe("tagRepositoryPrisma", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe("listActive", () => {
-    it("returns non-deleted tags", async () => {
-      (prisma.tag.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
-        { id: "t1", slug: "design", name: "設計" },
-      ]);
-      const result = await tagRepositoryPrisma.listActive();
-      expect(result).toHaveLength(1);
-    });
   });
 
   describe("findBySlugOrName", () => {

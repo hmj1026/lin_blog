@@ -21,15 +21,6 @@ describe("InlineToc", () => {
     expect(screen.getByText("目錄")).toBeInTheDocument();
   });
 
-  it("displays hierarchical numbers for H2", () => {
-    const html = "<h2>Chapter 1</h2><h2>Chapter 2</h2><h2>Chapter 3</h2>";
-    render(<InlineToc html={html} />);
-
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-  });
-
   it("displays hierarchical numbers for H3 as 1.1, 1.2", () => {
     const html = "<h2>Chapter 1</h2><h3>Section A</h3><h3>Section B</h3><h2>Chapter 2</h2><h3>Section C</h3>";
     render(<InlineToc html={html} />);

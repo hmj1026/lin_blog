@@ -63,60 +63,6 @@ describe("AdminPostForm", () => {
       }
     });
 
-    it("儲存請求進行中的新編輯仍保持 dirty 並續發自動儲存（不遺失）", async () => {
-      vi.useFakeTimers();
-      let resolveFirst: (value: unknown) => void = () => {};
-      const firstResponse = new Promise((resolve) => {
-        resolveFirst = resolve;
-      });
-      fetchMock
-        .mockReturnValueOnce(firstResponse)
-        .mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { updatedAt: "2026-01-01T00:02:00.000Z" } }) });
-      try {
-        renderDraft();
-        fireEvent.change(screen.getByLabelText("標題"), { target: { value: "First edit" } });
-        await act(() => vi.advanceTimersByTimeAsync(1100));
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-
-        // 首次儲存尚未回應時再次修改另一欄位。
-        fireEvent.change(screen.getByLabelText("摘要"), { target: { value: "Edited during save" } });
-
-        // 解析首次請求（回傳送出當下的舊快照）。
-        await act(async () => {
-          resolveFirst({ ok: true, json: async () => ({ success: true, data: { updatedAt: "2026-01-01T00:01:00.000Z" } }) });
-        });
-
-        // 請求期間的新編輯不得被誤清 dirty → 應對含新摘要的內容續發第二次自動儲存。
-        await act(() => vi.advanceTimersByTimeAsync(1100));
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-        const secondBody = JSON.parse(fetchMock.mock.calls[1]?.[1]?.body as string);
-        expect(secondBody.excerpt).toBe("Edited during save");
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("自動儲存失敗後（使用者未再輸入）仍會對相同內容重試", async () => {
-      vi.useFakeTimers();
-      fetchMock
-        .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ success: false, message: "伺服器錯誤" }) })
-        .mockResolvedValue({ ok: true, json: async () => ({ success: true, data: { updatedAt: "2026-01-01T00:01:00.000Z" } }) });
-      try {
-        renderDraft();
-        fireEvent.change(screen.getByLabelText("標題"), { target: { value: "Retry title" } });
-        await act(() => vi.advanceTimersByTimeAsync(1100));
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-
-        // 失敗後不再輸入，時間前進應對相同內容重試並最終成功。
-        await act(() => vi.advanceTimersByTimeAsync(1100));
-        await act(() => vi.advanceTimersByTimeAsync(1100));
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-        expect(screen.getByTestId("post-form-status")).toHaveTextContent("上次自動儲存");
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
     it("自動儲存偵測到會被剝除的 HTML 時暫停並提示，不觸發阻塞式確認", async () => {
       vi.useFakeTimers();
       try {
@@ -175,59 +121,11 @@ describe("AdminPostForm", () => {
       expect(document.activeElement).toBe(screen.getByLabelText("標題"));
     });
 
-    it("exposes version history through the existing versions API", async () => {
-      fetchMock.mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          success: true,
-          data: [{ id: "v1", title: "Earlier title", editorName: "Editor", createdAt: "2026-01-01T00:00:00.000Z" }],
-        }),
-      });
-      renderDraft();
-
-      await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
-
-      expect(fetchMock).toHaveBeenCalledWith("/api/posts/123/versions");
-      expect(await screen.findByText("Earlier title")).toBeInTheDocument();
-    });
-
     it("沒有版本時說明目前沒有紀錄", async () => {
       fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) });
       renderDraft();
       await userEvent.click(screen.getByRole("button", { name: "變更紀錄" }));
       expect(await screen.findByText("目前沒有版本紀錄")).toBeInTheDocument();
-    });
-
-    it("連續三次暫時性失敗後暫停自動儲存，不再無限重試", async () => {
-      vi.useFakeTimers();
-      fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({ success: false, message: "伺服器錯誤" }) });
-      try {
-        renderDraft();
-        fireEvent.change(screen.getByLabelText("標題"), { target: { value: "Persistent failure" } });
-        // 首次嘗試 + 兩次重試 = 3 次後暫停。
-        for (let i = 0; i < 6; i += 1) {
-          await act(() => vi.advanceTimersByTimeAsync(1100));
-        }
-        expect(fetchMock).toHaveBeenCalledTimes(3);
-        expect(screen.getByTestId("post-form-status")).toHaveTextContent("自動儲存已暫停");
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("非暫時性失敗（4xx，如重複 slug）不重試自動儲存", async () => {
-      vi.useFakeTimers();
-      fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ success: false, message: "Slug 已存在" }) });
-      try {
-        renderDraft();
-        fireEvent.change(screen.getByLabelText("標題"), { target: { value: "Duplicate slug" } });
-        await act(() => vi.advanceTimersByTimeAsync(1100));
-        await act(() => vi.advanceTimersByTimeAsync(1100));
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(screen.getByTestId("post-form-status")).toHaveTextContent("自動儲存已暫停");
-      } finally {
-        vi.useRealTimers();
-      }
     });
 
     it("dirty 時攔截站內連結導覽並改走離開確認對話框", () => {

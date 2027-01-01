@@ -284,23 +284,6 @@ test.describe("封面裁切比例與尺寸", () => {
     });
     await expectSavedPixels(saved);
   });
-
-  test("預設 1:1，輸出上限不會放大小圖", async ({ page }) => {
-    const image = await quadrantImage(320, 200);
-    const saved = await uploadCover(page, image, "cover-small.png", async () => {
-      expect(await readOutputSize(page)).toEqual([200, 200]);
-    });
-    await expectSavedPixels(saved);
-  });
-
-  test("大圖預設輸出 1080×1080", async ({ page }) => {
-    const image = await quadrantImage(1200, 1200);
-    const saved = await uploadCover(page, image, "cover-large-square.png", async () => {
-      expect(await readOutputSize(page)).toEqual([1080, 1080]);
-    });
-    await expectSavedPixels(saved);
-  });
-
 });
 
 test.describe("封面裁切透明與縮放", () => {

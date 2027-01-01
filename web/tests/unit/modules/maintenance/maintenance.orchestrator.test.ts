@@ -39,6 +39,15 @@ describe("maintenance orchestrator", () => {
     expect(JSON.stringify([result, warn.mock.calls])).not.toContain("visitor@example.test");
   });
 
+  it("未確認訂閱清除失敗不影響排程發布", async () => {
+    purgeExpiredPending.mockRejectedValueOnce(new Error("database unavailable"));
+    const result = await createMaintenanceOrchestrator({
+      ...newsletterJobs, publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials, now: () => now, warn,
+    }).run();
+    expect(result.counts.published).toBe(2);
+    expect(result.failedJobs).toEqual(["newsletter-pending-retention"]);
+  });
+
   it("isolates preview cleanup failures from publishing", async () => {
     const result = await createMaintenanceOrchestrator({ ...newsletterJobs, publishScheduledPosts, purgeExpiredAuditEvents, purgeExpiredPending, clearExpiredCredentials,
       purgeNewsletterPreviews: async () => { throw new Error("preview cleanup failure"); }, now: () => now, warn,

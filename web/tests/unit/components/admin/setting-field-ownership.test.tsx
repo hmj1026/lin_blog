@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { Prisma } from "@prisma/client";
 import { ClassicCopyForm } from "@/components/admin/classic-copy-form";
 import { AboutEditor } from "@/components/admin/content-editor/fixed-page-editor";
@@ -41,7 +41,7 @@ function touchAll() {
 }
 
 async function sentKeys(button: string): Promise<string[]> {
-  await userEvent.click(screen.getByRole("button", { name: button }));
+  await setupUser().click(screen.getByRole("button", { name: button }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   return Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body as string));
 }
@@ -51,7 +51,7 @@ const forms: Array<[string, () => Promise<string[]>]> = [
   ["站點設定", async () => {
     render(<SiteSettingsForm initialSettings={site} canUpload />);
     for (const tab of ["作者與品牌", "社群平台", "一般設定"]) {
-      await userEvent.click(screen.getByRole("button", { name: tab }));
+      await setupUser().click(screen.getByRole("button", { name: tab }));
       touchAll();
     }
     return sentKeys("儲存變更");
@@ -136,6 +136,7 @@ const OWNERS: Record<string, string[]> = {
   ],
 };
 
+useAutosaveClock();
 describe("每個站點設定欄位只有一個編輯位置", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);

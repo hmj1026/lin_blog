@@ -1,42 +1,45 @@
 import { execSync } from "node:child_process";
 import { createPrismaClient } from "../../src/lib/prisma-client";
-import { resolveTestDatabaseUrl, toMaintenanceDatabaseUrl } from "./helpers/test-database-url";
+import { INTEGRATION_WORKERS, resolveTestDatabaseUrl, toMaintenanceDatabaseUrl, withDatabaseSuffix } from "./helpers/test-database-url";
 
 /**
  * Vitest globalSetup：整個整合測試執行只跑一次，且在獨立的 process 中執行
  * （因此這裡對 `process.env` 的修改不會傳遞到各測試檔案的 process；每個
  * 測試檔仍須自行在 `setupFiles` 內設定 `DATABASE_URL`）。
  *
- * 1. 若 `lin_blog_test` 資料庫不存在則建立。
- * 2. 對該資料庫執行 `prisma migrate deploy`，套用與開發庫相同的 schema。
+ * 1. 重建範本資料庫並執行 `prisma migrate deploy`，套用與開發庫相同的 schema。
+ * 2. 由範本複製出每個 worker 的資料庫，只需執行一次 migration。
+ *
+ * 範本與 E2E 使用的 `lin_blog_test` 分開，E2E 的連線不會使複製失敗。
  */
 export default async function globalSetup() {
-  const testDatabaseUrl = resolveTestDatabaseUrl();
-  await ensureTestDatabaseExists(testDatabaseUrl);
-  runMigrations(testDatabaseUrl);
-}
-
-async function ensureTestDatabaseExists(testDatabaseUrl: string): Promise<void> {
-  const maintenanceUrl = toMaintenanceDatabaseUrl(testDatabaseUrl);
-  const databaseName = new URL(testDatabaseUrl).pathname.replace(/^\//, "");
-
-  const maintenanceClient = createPrismaClient(maintenanceUrl);
+  const baseUrl = resolveTestDatabaseUrl();
+  const templateUrl = withDatabaseSuffix(baseUrl, "_template");
+  const nameOf = (url: string) => new URL(url).pathname.slice(1);
+  const maintenance = createPrismaClient(toMaintenanceDatabaseUrl(baseUrl));
+  const recreate = async (name: string, options = "") => {
+    await maintenance.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await maintenance.$executeRawUnsafe(`CREATE DATABASE "${name}" ${options}`);
+  };
 
   try {
-    await maintenanceClient.$executeRawUnsafe(`CREATE DATABASE "${databaseName}"`);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const alreadyExists = message.includes("already exists");
-    if (!alreadyExists) throw error;
+    await recreate(nameOf(templateUrl));
+    runMigrations(templateUrl);
+    for (let worker = 1; worker <= INTEGRATION_WORKERS; worker++) {
+      const name = nameOf(withDatabaseSuffix(baseUrl, `_w${worker}`));
+      await recreate(name, `TEMPLATE "${nameOf(templateUrl)}"`);
+      // 測試資料不需要在當機後保留，提交時不等寫入磁碟；鎖定與交易行為不變
+      await maintenance.$executeRawUnsafe(`ALTER DATABASE "${name}" SET synchronous_commit = off`);
+    }
   } finally {
-    await maintenanceClient.$disconnect();
+    await maintenance.$disconnect();
   }
 }
 
-function runMigrations(testDatabaseUrl: string): void {
+function runMigrations(databaseUrl: string): void {
   execSync("npx prisma migrate deploy", {
     cwd: process.cwd(),
-    env: { ...process.env, DATABASE_URL: testDatabaseUrl },
+    env: { ...process.env, DATABASE_URL: databaseUrl },
     stdio: "inherit",
   });
 }
