@@ -5,6 +5,7 @@ import { Readable } from "stream";
 // Hoist mocks for vi.mock factory
 const mocks = vi.hoisted(() => ({
   send: vi.fn(),
+  s3ClientConstructor: vi.fn(),
 }));
 
 // Mock @aws-sdk/client-s3
@@ -14,6 +15,7 @@ vi.mock("@aws-sdk/client-s3", () => {
       config: unknown;
       constructor(config?: unknown) {
         this.config = config;
+        mocks.s3ClientConstructor(config);
       }
       send = mocks.send;
     },
@@ -31,7 +33,6 @@ vi.mock("@aws-sdk/client-s3", () => {
 
 // Import after mock
 import { S3CompatibleStorageAdapter } from "@/modules/media/infrastructure/storage/s3-compatible.adapter";
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 
 describe("S3CompatibleStorageAdapter", () => {
   const config = {
@@ -60,26 +61,44 @@ describe("S3CompatibleStorageAdapter", () => {
       expect(r2Adapter.provider).toBe("r2");
     });
 
-    it("should configure S3Client with endpoint for R2", () => {
-      // Verifies adapter is created without error when endpoint is provided
+    it("設定 R2 endpoint 時會傳入 endpoint 與 forcePathStyle", () => {
       const r2Adapter = new S3CompatibleStorageAdapter({
         ...config,
         endpoint: "https://test.r2.cloudflarestorage.com",
         providerName: "r2",
       });
       expect(r2Adapter.provider).toBe("r2");
+      expect(mocks.s3ClientConstructor).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          endpoint: "https://test.r2.cloudflarestorage.com",
+          forcePathStyle: true,
+          region: "auto",
+          credentials: {
+            accessKeyId: "test-key",
+            secretAccessKey: "test-secret",
+          },
+        })
+      );
     });
 
-    it("should use default region 'auto' when not provided", () => {
-      // Adapter should be created without explicit region
+    it("未指定 region 時預設使用 auto", () => {
       const defaultAdapter = new S3CompatibleStorageAdapter(config);
       expect(defaultAdapter.provider).toBe("s3");
+      expect(mocks.s3ClientConstructor).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          region: "auto",
+        })
+      );
     });
 
-    it("should use provided region", () => {
-      // Adapter should accept custom region
+    it("會將指定的 region 傳給 S3Client", () => {
       const customAdapter = new S3CompatibleStorageAdapter({ ...config, region: "us-west-2" });
       expect(customAdapter.provider).toBe("s3");
+      expect(mocks.s3ClientConstructor).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          region: "us-west-2",
+        })
+      );
     });
   });
 
@@ -116,11 +135,34 @@ describe("S3CompatibleStorageAdapter", () => {
       expect(result.size).toBe(14);
     });
 
-    it("should throw PERMISSION error on 403", async () => {
-      mocks.send.mockRejectedValue({
-        $metadata: { httpStatusCode: 403 },
-        message: "Forbidden",
-      });
+    it.each([
+      {
+        label: "403",
+        error: { $metadata: { httpStatusCode: 403 }, message: "Forbidden" },
+        expectedCode: "PERMISSION",
+      },
+      {
+        label: "AccessDenied",
+        error: { name: "AccessDenied", message: "Access Denied" },
+        expectedCode: "PERMISSION",
+      },
+      {
+        label: "503（500+）",
+        error: { $metadata: { httpStatusCode: 503 }, message: "Service Unavailable" },
+        expectedCode: "TEMPORARY",
+      },
+      {
+        label: "TimeoutError",
+        error: { name: "TimeoutError", message: "Request timeout" },
+        expectedCode: "TEMPORARY",
+      },
+      {
+        label: "其他未知錯誤",
+        error: new Error("Unknown error"),
+        expectedCode: "UNKNOWN",
+      },
+    ])("將 $label 轉為 $expectedCode", async ({ error, expectedCode }) => {
+      mocks.send.mockRejectedValue(error);
 
       try {
         await adapter.putObject({
@@ -131,80 +173,7 @@ describe("S3CompatibleStorageAdapter", () => {
         expect.fail("Should throw");
       } catch (e) {
         expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("PERMISSION");
-      }
-    });
-
-    it("should throw PERMISSION error on AccessDenied", async () => {
-      mocks.send.mockRejectedValue({
-        name: "AccessDenied",
-        message: "Access Denied",
-      });
-
-      try {
-        await adapter.putObject({
-          key: "test.txt",
-          body: Buffer.from("test"),
-          contentType: "text/plain",
-        });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("PERMISSION");
-      }
-    });
-
-    it("should throw TEMPORARY error on 500+", async () => {
-      mocks.send.mockRejectedValue({
-        $metadata: { httpStatusCode: 503 },
-        message: "Service Unavailable",
-      });
-
-      try {
-        await adapter.putObject({
-          key: "test.txt",
-          body: Buffer.from("test"),
-          contentType: "text/plain",
-        });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("TEMPORARY");
-      }
-    });
-
-    it("should throw TEMPORARY error on TimeoutError", async () => {
-      mocks.send.mockRejectedValue({
-        name: "TimeoutError",
-        message: "Request timeout",
-      });
-
-      try {
-        await adapter.putObject({
-          key: "test.txt",
-          body: Buffer.from("test"),
-          contentType: "text/plain",
-        });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("TEMPORARY");
-      }
-    });
-
-    it("should throw UNKNOWN error for other cases", async () => {
-      mocks.send.mockRejectedValue(new Error("Unknown error"));
-
-      try {
-        await adapter.putObject({
-          key: "test.txt",
-          body: Buffer.from("test"),
-          contentType: "text/plain",
-        });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("UNKNOWN");
+        expect((e as StorageError).code).toBe(expectedCode);
       }
     });
 
@@ -260,26 +229,17 @@ describe("S3CompatibleStorageAdapter", () => {
       }
     });
 
-    it("should throw NOT_FOUND error on 404", async () => {
-      mocks.send.mockRejectedValue({
-        $metadata: { httpStatusCode: 404 },
-        message: "Not Found",
-      });
-
-      try {
-        await adapter.getObjectStream({ key: "nonexistent.txt" });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("NOT_FOUND");
-      }
-    });
-
-    it("should throw NOT_FOUND error on NoSuchKey", async () => {
-      mocks.send.mockRejectedValue({
-        name: "NoSuchKey",
-        message: "The specified key does not exist",
-      });
+    it.each([
+      {
+        label: "404",
+        error: { $metadata: { httpStatusCode: 404 }, message: "Not Found" },
+      },
+      {
+        label: "NoSuchKey",
+        error: { name: "NoSuchKey", message: "The specified key does not exist" },
+      },
+    ])("將 $label 轉為 NOT_FOUND", async ({ error }) => {
+      mocks.send.mockRejectedValue(error);
 
       try {
         await adapter.getObjectStream({ key: "nonexistent.txt" });

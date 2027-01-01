@@ -56,46 +56,18 @@ describe("discovery use cases", () => {
       expect(call.query).toBe("hello");
     });
 
-    it("clamps page to a minimum of 1", async () => {
+    it.each([
+      { name: "page 小於 1 時夾限為 1", input: { page: 0 }, field: "page" as const, expected: 1 },
+      { name: "page 過大時夾限為防禦上限 10000", input: { page: 999999 }, field: "page" as const, expected: 10000 },
+      { name: "pageSize 過大時夾限為 20", input: { pageSize: 999 }, field: "pageSize" as const, expected: 20 },
+      { name: "page 非有限數時退回 1", input: { page: Number.NaN }, field: "page" as const, expected: 1 },
+      { name: "pageSize 無限大時退回 1", input: { pageSize: Number.POSITIVE_INFINITY }, field: "pageSize" as const, expected: 1 },
+      { name: "未提供 pageSize 時預設為 10", input: {}, field: "pageSize" as const, expected: 10 },
+    ])("$name", async ({ input, field, expected }) => {
       (posts.searchPublished as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [], total: 0 });
-      await useCases.searchPublicPosts({ query: "a", page: 0 });
+      await useCases.searchPublicPosts({ query: "a", ...input });
       const call = (posts.searchPublished as ReturnType<typeof vi.fn>).mock.calls[0][0];
-      expect(call.page).toBe(1);
-    });
-
-    it("clamps page to a defensive maximum to bound the resulting skip", async () => {
-      (posts.searchPublished as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [], total: 0 });
-      await useCases.searchPublicPosts({ query: "a", page: 999999 });
-      const call = (posts.searchPublished as ReturnType<typeof vi.fn>).mock.calls[0][0];
-      expect(call.page).toBe(10000);
-    });
-
-    it("clamps pageSize to a maximum of 20", async () => {
-      (posts.searchPublished as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [], total: 0 });
-      await useCases.searchPublicPosts({ query: "a", pageSize: 999 });
-      const call = (posts.searchPublished as ReturnType<typeof vi.fn>).mock.calls[0][0];
-      expect(call.pageSize).toBe(20);
-    });
-
-    it("falls back to the minimum page when page is not a finite number", async () => {
-      (posts.searchPublished as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [], total: 0 });
-      await useCases.searchPublicPosts({ query: "a", page: Number.NaN });
-      const call = (posts.searchPublished as ReturnType<typeof vi.fn>).mock.calls[0][0];
-      expect(call.page).toBe(1);
-    });
-
-    it("falls back to the minimum pageSize when pageSize is infinite", async () => {
-      (posts.searchPublished as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [], total: 0 });
-      await useCases.searchPublicPosts({ query: "a", pageSize: Number.POSITIVE_INFINITY });
-      const call = (posts.searchPublished as ReturnType<typeof vi.fn>).mock.calls[0][0];
-      expect(call.pageSize).toBe(1);
-    });
-
-    it("defaults pageSize to 10 when not provided", async () => {
-      (posts.searchPublished as ReturnType<typeof vi.fn>).mockResolvedValue({ items: [], total: 0 });
-      await useCases.searchPublicPosts({ query: "a" });
-      const call = (posts.searchPublished as ReturnType<typeof vi.fn>).mock.calls[0][0];
-      expect(call.pageSize).toBe(10);
+      expect(call[field]).toBe(expected);
     });
 
     it("maps results to public DTOs and preserves total/query", async () => {

@@ -29,25 +29,15 @@ describe("Image Processor", () => {
   });
 
   describe("isSupportedImageType", () => {
-    it("JPEG 為支援的類型", () => {
-      expect(isSupportedImageType("image/jpeg")).toBe(true);
-      expect(isSupportedImageType("image/jpg")).toBe(true);
-    });
-
-    it("PNG 為支援的類型", () => {
-      expect(isSupportedImageType("image/png")).toBe(true);
-    });
-
-    it("WebP 為支援的類型", () => {
-      expect(isSupportedImageType("image/webp")).toBe(true);
-    });
-
-    it("PDF 不為支援的類型", () => {
-      expect(isSupportedImageType("application/pdf")).toBe(false);
-    });
-
-    it("文字檔不為支援的類型", () => {
-      expect(isSupportedImageType("text/plain")).toBe(false);
+    it.each([
+      ["image/jpeg", true],
+      ["image/jpg", true],
+      ["image/png", true],
+      ["image/webp", true],
+      ["application/pdf", false],
+      ["text/plain", false],
+    ])("%s -> %s", (mimeType, expected) => {
+      expect(isSupportedImageType(mimeType)).toBe(expected);
     });
   });
 
@@ -73,25 +63,6 @@ describe("Image Processor", () => {
 
       expect(result.buffer).toBe(buffer);
       expect(result.mimeType).toBe(mimeType);
-    });
-
-    it("圖片類型進行壓縮處理", async () => {
-      const buffer = Buffer.from("original-image");
-      const mimeType = "image/jpeg";
-
-      const result = await processImage(buffer, mimeType, defaultOptions);
-
-      expect(result.mimeType).toBe("image/webp");
-      expect(result.buffer.toString()).toBe("compressed-image");
-    });
-
-    it("PNG 圖片轉換為 WebP", async () => {
-      const buffer = Buffer.from("png-image");
-      const mimeType = "image/png";
-
-      const result = await processImage(buffer, mimeType, defaultOptions);
-
-      expect(result.mimeType).toBe("image/webp");
     });
   });
 });

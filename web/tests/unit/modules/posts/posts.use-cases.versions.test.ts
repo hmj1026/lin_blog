@@ -31,6 +31,7 @@ describe("posts use cases", () => {
       coverImage: null,
       readingTime: null,
       featured: false,
+      showRawHtmlToc: true,
       status: "DRAFT",
       publishedAt: null,
       seoTitle: null,
@@ -63,7 +64,7 @@ describe("posts use cases", () => {
     expect(posts.updateWithVersion).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "1",
-        version: expect.objectContaining({ title: "old", editorId: "editor-1" }),
+        version: expect.objectContaining({ title: "old", editorId: "editor-1", showRawHtmlToc: true }),
         update: expect.objectContaining({ title: "new" }),
       })
     );
@@ -151,23 +152,13 @@ describe("posts use cases", () => {
     expect(posts.updateWithVersion).not.toHaveBeenCalled();
   });
 
-  it("restorePostVersion() writes the version's allowRawHtml back to the post", async () => {
-    versions.getById.mockResolvedValue({ id: "v1", postId: "p1", title: "t", content: "c", excerpt: "e", allowRawHtml: true, createdAt: new Date() });
-    posts.getById.mockResolvedValue({ id: "p1", slug: "s", title: "cur", excerpt: "e", content: "cur", coverImage: null, readingTime: null, featured: false, allowRawHtml: false, status: "DRAFT", publishedAt: null, seoTitle: null, seoDescription: null, ogImage: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null, author: null, categories: [], tags: [] });
-    posts.updateWithVersion.mockResolvedValue({ ok: true, id: "p1", updatedAt: new Date() });
-    await useCases.restorePostVersion("p1", "v1", "editor-1");
-    expect(posts.updateWithVersion).toHaveBeenCalledWith(
-      expect.objectContaining({ update: expect.objectContaining({ allowRawHtml: true }) })
-    );
-  });
-
   it("restorePostVersion() writes the version's showRawHtmlToc back to the post", async () => {
     versions.getById.mockResolvedValue({ id: "v1", postId: "p1", title: "t", content: "c", excerpt: "e", allowRawHtml: true, showRawHtmlToc: true, createdAt: new Date() });
     posts.getById.mockResolvedValue({ id: "p1", slug: "s", title: "cur", excerpt: "e", content: "cur", coverImage: null, readingTime: null, featured: false, allowRawHtml: false, showRawHtmlToc: false, status: "DRAFT", publishedAt: null, seoTitle: null, seoDescription: null, ogImage: null, createdAt: new Date(), updatedAt: new Date(), deletedAt: null, author: null, categories: [], tags: [] });
     posts.updateWithVersion.mockResolvedValue({ ok: true, id: "p1", updatedAt: new Date() });
     await useCases.restorePostVersion("p1", "v1", "editor-1");
     expect(posts.updateWithVersion).toHaveBeenCalledWith(
-      expect.objectContaining({ update: expect.objectContaining({ showRawHtmlToc: true }) })
+      expect.objectContaining({ update: expect.objectContaining({ allowRawHtml: true, showRawHtmlToc: true }) })
     );
   });
 
@@ -198,52 +189,6 @@ describe("posts use cases", () => {
     posts.updateWithVersion.mockResolvedValue({ ok: false, reason: "conflict" });
     const result = await useCases.restorePostVersion("p1", "v1", "editor-1");
     expect(result).toEqual({ ok: false, error: "conflict" });
-  });
-
-  it("updatePostWithVersion() captures the current post's showRawHtmlToc in the pre-update version snapshot", async () => {
-    posts.getById.mockResolvedValue({
-      id: "1",
-      slug: "s",
-      title: "old",
-      excerpt: "e",
-      content: "<p>old</p>",
-      coverImage: null,
-      readingTime: null,
-      featured: false,
-      allowRawHtml: false,
-      showRawHtmlToc: true,
-      status: "DRAFT",
-      publishedAt: null,
-      seoTitle: null,
-      seoDescription: null,
-      ogImage: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      deletedAt: null,
-      author: null,
-      categories: [],
-      tags: [],
-    });
-    posts.updateWithVersion.mockResolvedValue({ ok: true, id: "1", updatedAt: new Date() });
-
-    await useCases.updatePostWithVersion(
-      "1",
-      {
-        slug: "s",
-        title: "new",
-        excerpt: "e2",
-        content: `<p>new</p>`,
-        status: "DRAFT",
-        categoryIds: [],
-        tagIds: [],
-      },
-      "editor-1"
-    );
-
-    // 當前文章的 showRawHtmlToc: true 進入同一 transaction 的 version 快照。
-    expect(posts.updateWithVersion).toHaveBeenCalledWith(
-      expect.objectContaining({ version: expect.objectContaining({ showRawHtmlToc: true }) })
-    );
   });
 
   it("restorePostVersion() updates post with version content", async () => {

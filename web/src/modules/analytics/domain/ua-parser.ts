@@ -107,12 +107,3 @@ export function parseUserAgent(ua: string): ParsedUserAgent {
     isBot,
   };
 }
-
-/**
- * 從 User-Agent 偵測裝置類型
- * @param ua User-Agent 字串
- * @returns DeviceType
- */
-export function detectDeviceTypeFromUA(ua: string): DeviceType {
-  return parseUserAgent(ua).device.type;
-}
