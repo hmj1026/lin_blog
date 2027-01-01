@@ -1,4 +1,5 @@
 import { ContentImage } from "@/components/content-image";
+import { mobileFrame } from "@/components/mobile-frame";
 import Link from "next/link";
 import type { TemplatePost } from "@/lib/frontend/template-post";
 import { casePath } from "@/lib/utils/url";
@@ -11,8 +12,8 @@ export function CaseCard({ post, info }: { post: TemplatePost; info: PublicCaseI
       href={casePath(post.slug)}
       className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
-      {post.showHero ? <div className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
-        <ContentImage src={post.hero} alt={post.heroAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw" />
+      {post.showHero ? <div {...mobileFrame(post.heroMobile)} className="relative aspect-video overflow-hidden rounded-xl bg-base-50 dark:bg-base-200">
+        <ContentImage src={post.hero} mobile={post.heroMobile} alt={post.heroAlt} fill className="object-contain" sizes="(max-width: 768px) 100vw, 50vw" />
       </div> : null}
       <p className="flex flex-wrap gap-2 text-xs font-semibold text-accent-600">
         {info?.industry ? <span>{info.industry.name}</span> : null}

@@ -8,7 +8,7 @@ const linked = '<p> <a href="/x">' + img + '</a> </p>';
 const nested = "<blockquote><h2>引文</h2></blockquote><div><h2>內</h2></div><table><tr><td><h2>表</h2></td></tr></table>";
 const media = '<iframe src="/x"></iframe><video controls src="/v"></video>';
 const heading = '<h2 id="one">A <em>&amp; B</em></h2>';
-const serialize = (html: string) => DomUtils.getOuterHTML(parseDocument(html));
+const serialize = (html: string) => DomUtils.getOuterHTML(parseDocument(html), { encodeEntities: "utf8" });
 const extract = (html: string) => splitContent(html, { extractFigure: true });
 
 it("只在頂層二級標題切段，保留錨點、行內標記和空段", () => {
@@ -53,6 +53,19 @@ it("取圖後分段只剩空白時，標題併到圖表區並保留原錨點", (
   const kept = extract(rendered(`<h2>成長</h2><p><img src="/c.png" alt="趨勢圖"></p><p>說明</p>`));
   expect(kept.figure?.headingHtml).toBeUndefined();
   expect(kept.sections).toHaveLength(1);
+});
+
+it.each([
+  ["空段落", "<p></p>"], ["只有換行", "<p><br></p>"], ["只有空白", "<p>   </p>"], ["只有不換行空白", "<p>&nbsp;</p>"],
+  ["多個空段落", "<p></p>\n<p><br /></p>"],
+])("取圖後只剩%s時，標題同樣併到圖表區，不留下孤立標題", (_name, blank) => {
+  const image = '<p><img src="/c.png" alt="趨勢圖"></p>';
+  const { lead, figure, sections } = extract(`<h2>成長</h2>${image}${blank}<h2>意義</h2><p>內容</p>`);
+  expect(figure?.headingHtml).toContain("成長");
+  expect(sections).toHaveLength(1);
+  expect(lead).toBe("");
+  // 沒有下一個標題時也一樣
+  expect(extract(`<h2>成長</h2>${image}${blank}`)).toMatchObject({ lead: "", sections: [] });
 });
 
 it("一般模式的圖片 title 轉成圖說，圖片本身不再帶 title，也不退回替代文字", () => {

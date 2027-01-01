@@ -25,6 +25,18 @@ export function describeSearchChanges(before: SearchText, after: SearchText): st
   });
 }
 
+/**
+ * 發布確認的內容。headline 是需要確認的改變；有才跳確認框，跳出時把其他會變更的欄位一併列出，
+ * 讀者才不會以為只改了上面幾項。
+ */
+export function describeAllChanges<Values>(headline: string[], before: Values, after: Values,
+  others: ReadonlyArray<readonly [string, (values: Values) => unknown]>): string {
+  if (!headline.length) return "";
+  const comparable = (value: unknown) => JSON.stringify(typeof value === "string" ? value.trim() : value);
+  const changed = others.filter(([, pick]) => comparable(pick(before)) !== comparable(pick(after))).map(([label]) => label);
+  return [...headline, ...(changed.length ? [`其他修改：${changed.join("、")}`] : [])].join("\n");
+}
+
 /** 固定頁面共用的編輯畫面：儲存、預覽、變更紀錄與發布。 */
 export function FixedPageFrame({ page, heading, draft, confirmed = (send) => send(), canPublish, validate, publishWarning, onRejected, main, settings, children }: {
   page: DraftPage;

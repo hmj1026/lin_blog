@@ -11,7 +11,7 @@ export const VISUAL_ALIGNMENTS = ["left", "center", "right"];
 /** 各標籤可保留的屬性；`style` 只留對齊，`start` 只留整數。 */
 export const VISUAL_ATTRIBUTES: Record<string, string[]> = {
   a: ["href", "title", "target", "rel"],
-  img: ["src", "alt", "title", "width", "height"],
+  img: ["src", "alt", "title", "width", "height", "data-mobile-src", "data-mobile-width", "data-mobile-height"],
   ol: ["start"],
   ...Object.fromEntries(VISUAL_ALIGNABLE_TAGS.map((tag) => [tag, ["style"]])),
 };

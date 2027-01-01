@@ -63,6 +63,13 @@ describe.each(["light", "dark"] as const)("V9 %s 對比", (mode) => {
     }
   });
 
+  // 關於我頁首只放標題與介紹，介紹在這個底色改用 --color-neutral-600；次要文字色與控制項外框不放在上面
+  it("關於我頁首底色上的文字至少 4.5:1", () => {
+    for (const text of ["--color-primary", "--color-neutral-600", "--color-purple"]) {
+      expect(contrast(hex(vars[text]), hex(vars["--v9-abh"])), text).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("主要按鈕文字至少 4.5:1，控制項外框在每個底色上至少 3:1", () => {
     expect(contrast(hex(vars["--v9-on-brand"]), hex(vars["--color-brand-bg"]))).toBeGreaterThanOrEqual(4.5);
     for (const background of ["--color-bg", "--color-card", "--v9-mist", "--v9-cream"]) {

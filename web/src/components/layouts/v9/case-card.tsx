@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { mobileFrame } from "@/components/mobile-frame";
 import type { FeaturedCaseView } from "@/lib/server/storefront";
 import { ANONYMOUS_CASE_LABEL } from "@/modules/posts/client";
 import { ContentImage } from "./image-loader";
 
 /** 首頁與列表共用，沒有封面或內文圖片時只顯示文字。 */
 export function CaseCard({ item, priority }: { item: FeaturedCaseView; priority: boolean }) {
-  const { href, title, excerpt, image, imageAlt, info } = item;
+  const { href, title, excerpt, image, imageMobile, imageAlt, info } = item;
   return (
     <Link href={href as never} className={`v9-case ${image ? "is-pic" : ""}`}>
       <div>
@@ -21,7 +22,7 @@ export function CaseCard({ item, priority }: { item: FeaturedCaseView; priority:
           </ul>
         )}
       </div>
-      {image && <div className="v9-chart"><ContentImage src={image} alt={imageAlt} fill priority={priority} sizes="(max-width: 860px) 100vw, 624px" /></div>}
+      {image && <div {...mobileFrame(imageMobile)} className="v9-chart"><ContentImage src={image} mobile={imageMobile} alt={imageAlt} fill priority={priority} sizes="(max-width: 860px) 100vw, 624px" /></div>}
     </Link>
   );
 }

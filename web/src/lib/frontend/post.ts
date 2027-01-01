@@ -1,3 +1,4 @@
+import type { MobileImage } from "@/lib/media/image-widths";
 import { resolveSearchSharing } from "./search-sharing";
 import type { PublicCaseInfo } from "@/modules/posts/domain/case-study";
 import { publicAuthor } from "./site-identity";
@@ -40,6 +41,8 @@ export type FrontendPost = {
   readingTime: string;
   author: { name: string; avatar?: string | null; title?: string | null; initials?: string | null; tone?: "amber" | "teal" | "blue" | "rose" | null };
   hero: string;
+  /** 案例封面取自帶手機版的內文圖時才有。 */
+  heroMobile?: MobileImage;
   heroAlt: string;
   /** 案例沒有任何圖片時為 false，畫面不留圖框；文章沒有封面時顯示預設圖。 */
   showHero: boolean;
@@ -66,7 +69,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
   const tags = Array.from(new Set(post.tags.map((tag) => tag.name)));
   const category = post.categories.find(isVisibleCategory)?.name ?? "未分類";
   // 案例封面的順序在讀取時決定，見 `resolveCaseCover`
-  const cover = post.type === "CASE" && post.caseInfo ? post.caseInfo.cover
+  const cover: { image: string; alt: string; mobile?: MobileImage } | null = post.type === "CASE" && post.caseInfo ? post.caseInfo.cover
     : post.coverImage ? { image: post.coverImage, alt: coverAltText(post) } : null;
 
   return {
@@ -80,6 +83,7 @@ export function toFrontendPost(post: PostWithRelations, settings?: Parameters<ty
     readingTime: post.readingTime ?? "",
     author: publicAuthor(settings),
     hero: cover?.image ?? DEFAULT_COVER,
+    ...(cover?.mobile && { heroMobile: cover.mobile }),
     heroAlt: cover?.alt || post.title,
     showHero: post.type !== "CASE" || cover !== null,
     featured: post.featured,

@@ -1,3 +1,4 @@
+import type { MobileImage } from "@/lib/media/image-widths";
 import type { PostType } from "@/modules/posts";
 /**
  * discovery 模組讀取用的文章來源紀錄。
@@ -14,6 +15,7 @@ export type PostSourceRecord = {
   excerpt: string;
   coverImage: string | null;
   coverImageAlt: string | null;
+  coverImageMobile?: MobileImage;
   publishedAt: Date | null;
   category: string | null;
 };

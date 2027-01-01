@@ -23,7 +23,7 @@ export function V9Post({ post, content, related, discovery, shareUrl }: PostTemp
             {post.excerpt && <p className="v9-text">{post.excerpt}</p>}
             <AuthorChip author={post.author} />
           </div>
-          {cover && <Cover post={{ title: post.title, image: cover, imageAlt: post.heroAlt }}
+          {cover && <Cover post={{ title: post.title, image: cover, imageMobile: post.heroMobile, imageAlt: post.heroAlt }}
             sizes="(max-width: 640px) 100vw, 460px" priority />}
         </header>
 

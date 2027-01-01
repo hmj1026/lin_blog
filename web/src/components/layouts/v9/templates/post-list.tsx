@@ -53,7 +53,7 @@ function listing(props: PostListProps) {
       <Link className="v9-more" href={`/search?q=${encodeURIComponent(query)}&page=1`}>回到第一頁</Link></p>;
     return {
       posts: result.items.map(post => ({
-        ...post, image: post.coverImage, imageAlt: post.coverImageAlt ?? "",
+        ...post, image: post.coverImage, imageMobile: post.coverImageMobile, imageAlt: post.coverImageAlt ?? "",
         date: post.publishedAt ? formatTaipeiDate(new Date(post.publishedAt)) : "",
       })),
       pager: <Pagination currentPage={result.page} totalPages={computeTotalPages(result.total, result.pageSize)}
@@ -61,7 +61,7 @@ function listing(props: PostListProps) {
     };
   }
   return {
-    posts: props.posts.map(post => ({ ...post, image: post.hero === DEFAULT_COVER ? null : post.hero, imageAlt: post.heroAlt })),
+    posts: props.posts.map(post => ({ ...post, image: post.hero === DEFAULT_COVER ? null : post.hero, imageMobile: post.heroMobile, imageAlt: post.heroAlt })),
     pager: "pagination" in props && <Pagination currentPage={props.pagination.page} totalPages={props.pagination.totalPages}
       baseUrl={props.kind === "life" ? lifePath(props.category?.slug) : "/blog"}
       queryParams={props.kind === "blog" ? props.paginationQueryParams : undefined} />,
@@ -90,7 +90,8 @@ export function V9PostList(props: PostListProps) {
                 <li key={post.slug}>
                   <Link className="v9-post" href={contentPath(post.slug, post.type)}>
                     {(post.image || post.type !== "CASE") && <Cover post={post} sizes="(max-width: 640px) 100vw, (max-width: 1240px) 33vw, 366px"
-                      priority={index === 0 && !(props.kind === "blog" && props.headerImage?.image)} />}
+                      priority={index === 0 && !(props.kind === "blog" && props.headerImage?.image)}
+                      wide={props.kind === "search" && post.type === "CASE"} />}
                     <span className="v9-tag">{[post.type === "CASE" && "實戰案例", post.category, post.date].filter(Boolean).join("　")}</span>
                     <h2>{post.title}</h2>
                     {post.excerpt && <p className="v9-text">{post.excerpt}</p>}

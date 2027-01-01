@@ -22,3 +22,19 @@ export function canResize(original: { width: number; height: number }, width: nu
 export const isUploadSrc = (src: string) => /^\/api\/files\/[\w-]+$/.test(src);
 
 export const uploadSrcSet = (src: string) => IMAGE_WIDTHS.map((width) => `${src}?w=${width} ${width}w`).join(", ");
+
+/** 手機版圖片在這個寬度以下取代內文圖片。 */
+export const MOBILE_IMAGE_MEDIA = "(max-width: 640px)";
+
+/** 手機版圖片；比例和桌機版不同，尺寸用來在載入前保留版面。 */
+export type MobileImage = { src: string; width?: number; height?: number };
+
+export const isImageDimension = (value = "") => /^[1-9]\d*$/.test(value);
+
+/** 讀取 `<img>` 的手機版屬性；只接受本站上傳檔。 */
+export function readMobileImage(attribs: Record<string, string>): MobileImage | null {
+  const src = attribs["data-mobile-src"] ?? "";
+  if (!isUploadSrc(src)) return null;
+  const { "data-mobile-width": width, "data-mobile-height": height } = attribs;
+  return isImageDimension(width) && isImageDimension(height) ? { src, width: Number(width), height: Number(height) } : { src };
+}

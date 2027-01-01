@@ -1,4 +1,5 @@
 import { ContentImage } from "@/components/content-image";
+import { mobileFrame } from "@/components/mobile-frame";
 import Link from "next/link";
 import { AuthorChip } from "@/components/author-chip";
 import { Badge } from "@/components/ui/badge";
@@ -42,9 +43,10 @@ export function PostDetail({ post, content, related, discovery, shareUrl, caseSt
               <p className="text-lg text-base-300 dark:text-amber-200/60">{post.excerpt}</p>
               <AuthorChip author={post.author} />
             </div>
-            {post.showHero ? <div className={`overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg ${isCase ? "aspect-video" : ""}`}>
+            {post.showHero ? <div {...mobileFrame(post.heroMobile)} className={`overflow-hidden rounded-3xl border border-line shadow-card dark:border-[#4a403a] dark:shadow-lg ${isCase ? "aspect-video" : ""}`}>
               <ContentImage
                 src={post.hero}
+                mobile={post.heroMobile}
                 alt={post.heroAlt}
                 width={900}
                 height={520}
