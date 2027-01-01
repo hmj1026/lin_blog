@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
-import { POST_NOT_PUBLIC_CODE } from "@/lib/errors";
+import { POST_NOT_PUBLIC_CODE, PUBLISH_STATE_CHANGED_CODE } from "@/lib/errors";
 import { leaveReloadNotice } from "./reload-notice";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
@@ -16,12 +16,16 @@ export type DraftMeta = { revision: number; editorName: string | null; updatedAt
 export type DraftState<Content> = (DraftMeta & { content: Content }) | null;
 
 /** publicRevision 只有發布回 428 時有意義。 */
-type Result<T> = { data: T } | { status: number; message: string; code?: string; publicRevision?: number };
+type Problem = { field: string; message: string };
+/** 欄位與問題清單只有部分端點會回傳。 */
+type Failure = { code?: string; field?: string; problems?: Problem[] };
+type Result<T> = { data: T } | Failure & { status: number; message: string; publicRevision?: number };
 
 async function request<T>(url: string, fallback: string, method: string, body?: string): Promise<Result<T>> {
   try {
     const response = await fetch(url, { method, cache: "no-store", headers: { "Content-Type": "application/json" }, body });
     const json = await parseApiResponse<T>(response);
+    const details = json as { field?: string; problems?: Problem[] };
     return isApiSuccess(response, json)
       ? { data: json.data }
       // 限流訊息來自 proxy，是英文
@@ -29,6 +33,8 @@ async function request<T>(url: string, fallback: string, method: string, body?: 
         status: response.status,
         message: response.status === 429 ? "操作次數過多，請稍後再試" : getApiErrorMessage(json, fallback),
         code: json.success ? undefined : json.code,
+        field: details.field,
+        problems: details.problems,
         publicRevision: Number(response.headers.get("x-public-revision")),
       };
   } catch (error) {
@@ -48,7 +54,7 @@ function fillPublishedAt(json: string, publishedAt?: string | null): string {
  *
  * content 為目前畫面要儲存的內容；第一次 render 的值視為已儲存。
  */
-export function useDraft({ url, noun = "草稿", content, draft, publicRevision, paused = null, onPublicChanged }: {
+export function useDraft({ url, noun = "草稿", content, draft, publicRevision, expectedPublished, paused = null, onPublicChanged }: {
   /** 草稿端點；發布為其下的 `/publish`。 */
   url: string;
   /** 錯誤訊息中的稱呼，與 `DraftToolbar` 相同。 */
@@ -56,6 +62,8 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   content: object;
   draft: DraftMeta | null;
   publicRevision: number;
+  /** 有給時發布會帶上畫面以為的公開狀態，伺服器發現不同就拒絕。 */
+  expectedPublished?: boolean;
   /** 內容會移除格式而暫停自動儲存時的說明；手動儲存不受影響。 */
   paused?: string | null;
   /** 自己發布成功（`published`），或發布時得知公開內容已被其他人更新。文章發布成功時帶上公開的發布時間。 */
@@ -68,11 +76,11 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   }));
   const [base, setBase] = useState(publicRevision);
   const [busy, setBusy] = useState<"save" | "publish" | "discard" | null>(null);
-  const [failure, setFailure] = useState<{ json: string; message: string; throttled?: boolean } | null>(null);
+  const [failure, setFailure] = useState<{ json: string; message: string; throttled?: boolean; field?: string } | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   /** 文章已不公開，無法再儲存或發布變更的說明。 */
   const [unavailable, setUnavailable] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<{ message: string; code?: string } | null>(null);
+  const [actionError, setActionError] = useState<Failure & { message: string } | null>(null);
   const [overwrite, setOverwrite] = useState<{ message: string; publicRevision: number } | null>(null);
   const [published, setPublished] = useState(false);
   /** 「以我的內容取代」的進度與失敗原因；顯示在衝突提示裡，和有沒有未存內容無關。 */
@@ -120,7 +128,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
       report?.(result.message);
     } else if (report) report(result.message);
     else if (result.status === 429) setFailure({ json, message: paused ? "儲存次數過多，請稍後再試。" : "儲存次數過多，稍後會自動重試。", throttled: true });
-    else setFailure({ json, message: result.message });
+    else setFailure({ json, message: result.message, field: result.field });
     return "data" in result;
   }
 
@@ -154,6 +162,9 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     actionError: actionError?.message ?? null,
     /** 發布被拒的原因代碼，供畫面移到要處理的欄位。 */
     actionErrorCode: actionError?.code ?? null,
+    actionErrorField: actionError?.field ?? null,
+    problems: actionError?.problems ?? [],
+    failureField: failure?.field ?? null,
     overwrite,
     published,
     skipped,
@@ -202,7 +213,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     publish: (confirm?: number) => exclusively("publish", async () => {
       setActionError(null);
       const result = await request<{ publicRevision: number; publishedAt?: string | null; skippedCategories?: string[]; skippedTags?: string[] }>(
-        `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, confirm }),
+        `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, publicRevision: base, confirm, published: expectedPublished }),
       );
       setOverwrite(null);
       if ("data" in result) {
@@ -217,7 +228,10 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
         setOverwrite({ message: result.message, publicRevision: result.publicRevision! });
         onPublicChanged?.(false);
       }
-      else if (result.status === 412) setConflict(result.message);
+      else if (result.status === 412) {
+        setConflict(result.message);
+        if (result.code === PUBLISH_STATE_CHANGED_CODE) onPublicChanged?.(false);
+      }
       else if (result.code === POST_NOT_PUBLIC_CODE) setUnavailable(result.message);
       else setActionError(result);
     }),

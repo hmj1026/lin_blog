@@ -12,6 +12,8 @@ vi.mock("@/lib/db", () => {
     pageDraft: { findMany: vi.fn().mockResolvedValue([]) },
     postDraft: { findMany: vi.fn().mockResolvedValue([]) },
     postVersion: { findMany: vi.fn().mockResolvedValue([]) },
+    tool: { findMany: vi.fn().mockResolvedValue([]) },
+    toolDraft: { findMany: vi.fn().mockResolvedValue([]) },
     upload: { updateMany: vi.fn() },
     $executeRaw: vi.fn(),
   };
@@ -40,6 +42,29 @@ describe("mediaReferenceRepositoryPrisma", () => {
     expect(prisma.post.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ OR: expect.arrayContaining([{ content: { contains: "up-1" } }]) }),
     }));
+  });
+
+  it("工具草稿的引用顯示草稿名稱，下載連結指向本站檔案也算引用", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://site.test");
+    vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.tool.findMany).mockResolvedValue([
+      { id: "tool-1", content: { name: "公開名稱", url: "https://elsewhere.test/api/files/up-1" } },
+      { id: "tool-2", content: { name: "下載工具", url: "https://site.test/api/files/up-1" } },
+    ] as never);
+    vi.mocked(prisma.toolDraft.findMany).mockResolvedValue([
+      { toolId: "tool-1", content: { content: { name: "草稿名稱", url: "/api/files/up-1" } }, tool: { content: { name: "公開名稱" } } },
+    ] as never);
+
+    const result = await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1");
+
+    expect(result.map(({ resourceId, label }) => [resourceId, label])).toEqual([
+      ["tool-2", "工具下載連結：下載工具"],
+      ["tool-1", "工具未發布的變更下載連結：草稿名稱"],
+    ]);
+    vi.mocked(prisma.tool.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.toolDraft.findMany).mockResolvedValue([]);
+    vi.unstubAllEnvs();
   });
 
   it("將只含媒體 ID 的 Raw HTML 候選標示為需人工檢查", async () => {

@@ -1,11 +1,11 @@
 import type { Route } from "next";
 import Link from "next/link";
-import type { PublicTool } from "@/modules/tools/client";
+import type { Tool } from "@/modules/tools/client";
 import { ToolBody } from "./tool-body";
 import "./tools.css";
 
 export type ToolPageContentProps = {
-  tool: PublicTool;
+  tool: Tool;
   next: { href: string; label: string } | null;
   html: string | null;
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import { PlainButton } from "@/components/ui/button";
-import { FileText, Images, Inbox, LayoutDashboard, Palette, Settings, type LucideIcon } from "lucide-react";
+import { FileText, Images, Inbox, LayoutDashboard, Palette, Settings, Wrench, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +16,7 @@ const ICONS: Record<AdminNavigationIcon, LucideIcon> = {
   appearance: Palette,
   contacts: Inbox,
   settings: Settings,
+  tools: Wrench,
 };
 
 function SidebarNav({

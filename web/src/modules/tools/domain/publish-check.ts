@@ -16,6 +16,9 @@ export function toolPublishProblems(input: unknown, slugProblem: string | null =
   if (content.ogImage && !isSiteImage(content.ogImage)) problems.push({ field: "ogImage", message: "請輸入有效的站內圖片網址" });
   if (!content.name.trim()) problems.push({ field: "name", message: "請輸入名稱" });
   if (!content.summary.trim()) problems.push({ field: "summary", message: "請輸入解決什麼問題" });
+  if (content.next.type === "post" && !content.next.postId) {
+    problems.push({ field: "next.postId", message: "請選擇「用完之後看什麼」的文章" });
+  }
   function checkText(value: unknown, field: string): void {
     if (typeof value === "string" && containsPlaceholder(value)) problems.push({ field, message: "內容仍含「【待補】」，請先補完內容" });
     else if (Array.isArray(value)) value.forEach((entry, index) => checkText(entry, `${field}.${index}`));

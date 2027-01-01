@@ -15,7 +15,7 @@ vi.mock("@/lib/server/audit-safe", () => ({ recordAuditEventSafely: vi.fn() }));
 vi.mock("@/lib/server/public-cache", () => ({ revalidatePublicContent: vi.fn() }));
 
 const PERMISSIONS = {
-  homepage: "settings:manage", "site-settings": "settings:manage", about: "settings:manage", collaboration: "settings:manage",
+  tool: "posts:write", homepage: "settings:manage", "site-settings": "settings:manage", about: "settings:manage", collaboration: "settings:manage",
   industry: "settings:manage", category: "categories:manage", tag: "tags:manage", role: "roles:manage", user: "users:manage",
 };
 const signIn = (...permissions: string[]) =>
@@ -143,6 +143,14 @@ describe("變更紀錄 API", () => {
     const userSummary = { changedFields: ["roleId"], scope: "user", referenceIds: ["7"], fromRoleId: "editor", toRoleId: "admin" };
     expect(recordAuditEventSafely).toHaveBeenLastCalledWith(expect.objectContaining({ action: "user.reverted", summary: userSummary }));
     expect(sanitizeAuditSummary(userSummary, "user.reverted")).toEqual(userSummary);
+  });
+
+  it("還原工具記錄工具與欄位", async () => {
+    signIn("posts:write");
+    vi.mocked(revisionsUseCases.restoreRevision).mockResolvedValue({ fields: ["slug", "content"], audit: {} });
+    expect((await restore(request(), params("tool"))).status).toBe(200);
+    expect(recordAuditEventSafely).toHaveBeenCalledWith({ action: "revision.restored", resourceType: "tool", resourceId: "default", summary: { changedFields: ["slug", "content"], scope: "tool", referenceIds: ["7"] } });
+    expect(revalidatePublicContent).not.toHaveBeenCalled();
   });
 
   it("一次還原大量欄位時，稽核列出全部欄位", () => {

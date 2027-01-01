@@ -98,9 +98,10 @@ const directAdapters: Record<Exclude<RevisionResource, DraftPage>, ResourceAdapt
     },
     update: (id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
       toolDraftUseCases.restore(id, data as { slug: string; content: unknown }, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
-    describe(field, previous, current) {
+    names: async (ids) => new Map(await postNames(ids, true)),
+    describe(field, previous, current, names) {
       if (field !== "content") return null;
-      return [{ label: "工具內容", revision: describeToolContent(previous.content), current: describeToolContent(current.content) }];
+      return [{ label: "工具內容", revision: describeToolContent(previous.content, names), current: describeToolContent(current.content, names) }];
     },
   },
   "site-settings": {
