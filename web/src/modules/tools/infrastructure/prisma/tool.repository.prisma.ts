@@ -75,6 +75,13 @@ async function write(
 function assertIdentity(row: Awaited<ReturnType<typeof read>>, value: Tool) {
   if (row.kind !== value.kind || row.calculatorKey !== value.calculatorKey) throw badRequest("工具類型與試算器代號不可更改");
 }
+async function editorName(client: Prisma.TransactionClient, editorId: string | null) {
+  if (!editorId) return null;
+  // 含已刪除：仍顯示最後編輯者的名稱。
+  const editor = await client.user.findUnique({ where: { id: editorId }, select: { name: true, email: true } });
+  return editor?.name || editor?.email || null;
+}
+
 export const toolRepositoryPrisma: ToolRepository = {
   async create(input: unknown, calculator: boolean) {
     const value = parseTool(input);
@@ -98,7 +105,10 @@ export const toolRepositoryPrisma: ToolRepository = {
   getAdmin: (id: string) => prisma.tool.findFirst({
     where: { id, deletedAt: null }, include: { draft: { select: { toolId: true } } },
   }).then((row) => row ? { ...row, hasPendingChanges: !!row.draft } : null),
-  get: (id: string) => prisma.toolDraft.findFirst({ where: { toolId: id, tool: { deletedAt: null } } }),
+  async get(id: string) {
+    const draft = await prisma.toolDraft.findFirst({ where: { toolId: id, tool: { deletedAt: null } } });
+    return draft ? { ...draft, editorName: await editorName(prisma, draft.editorId) } : null;
+  },
   publicRevision: (id: string) => latestRevisionId(prisma, target(id)),
   async save(id: string, input: { content: unknown; revision: number; publicRevision?: number }, actorId: string | null) {
     const value = parseTool(input.content);
@@ -111,7 +121,7 @@ export const toolRepositoryPrisma: ToolRepository = {
         if (input.publicRevision === undefined) throw badRequest("請提供公開版本");
         if (input.publicRevision !== latest) throw new PublicContentChanged(latest);
         await write(tx, id, row, value, actorId);
-        return { content: value, revision: 0, baseRevision: await latestRevisionId(tx, target(id)), restored: false };
+        return { content: value, revision: 0, baseRevision: await latestRevisionId(tx, target(id)), restored: false, editorName: await editorName(tx, actorId), updatedAt: (await read(tx, id)).updatedAt };
       }
       await assertToolMedia(tx, value);
       const baseRevision = draft ? Math.min(draft.baseRevision, input.publicRevision ?? draft.baseRevision) : input.publicRevision ?? latest;
@@ -121,7 +131,8 @@ export const toolRepositoryPrisma: ToolRepository = {
         update: { content: json(value), baseRevision, editorId: actorId },
       });
       await tx.$executeRaw`UPDATE "ToolDraft" SET "revision" = nextval(pg_get_serial_sequence('"ToolDraft"', 'revision')) WHERE "toolId" = ${id}`;
-      return tx.toolDraft.findUniqueOrThrow({ where: { toolId: id } });
+      const saved = await tx.toolDraft.findUniqueOrThrow({ where: { toolId: id } });
+      return { ...saved, editorName: await editorName(tx, saved.editorId) };
     });
   },
   async discard(id: string, input: { revision: number }) {

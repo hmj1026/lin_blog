@@ -1,3 +1,4 @@
+import { visibleContent } from "@/modules/shared/publishable-content";
 import { calculatorDefinitions } from "./calculators";
 
 const fields = Object.values(calculatorDefinitions).flatMap((definition) => definition.fields);
@@ -5,7 +6,7 @@ const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const display = (value: unknown) => value == null || value === "" ? "（空白）" : String(value);
 
-export function describeToolContent(value: unknown): string {
+export function describeToolContent(value: unknown, names: ReadonlyMap<string, string> = new Map()): string {
   const content = record(value);
   const lines: string[] = [];
   const add = (label: string, value: unknown) => lines.push(`${label}：${display(value)}`);
@@ -14,7 +15,7 @@ export function describeToolContent(value: unknown): string {
   }
   if ("next" in content) {
     const next = record(content.next);
-    add("下一步", next.type === "services" ? "服務項目" : next.type === "post" ? `文章：${display(next.postId)}` : "無");
+    add("下一步", next.type === "services" ? "服務項目" : next.type === "post" ? `文章：${names.get(String(next.postId)) ?? "已刪除的文章"}` : "無");
   }
   if (Array.isArray(content.items)) content.items.forEach((entry, index) => {
     const item = record(entry);
@@ -31,4 +32,33 @@ export function describeToolContent(value: unknown): string {
     for (const field of fields) if (field.key in defaults) add(`預設${field.label}`, defaults[field.key]);
   }
   return lines.join("\n") || "（空白）";
+}
+
+/** 工具內容裡的名稱；內容格式不明時用固定稱呼。 */
+export const toolName = (content: unknown): string => String(record(content).name || "未命名工具");
+
+/** 後台列表用的一行內容摘要。 */
+export function summarizeToolContent(kind: string, value: unknown): string {
+  const content = record(value);
+  const count = (list: unknown) => Array.isArray(list) ? list.length : 0;
+  switch (kind) {
+    case "CHECKLIST":
+      return `${count(content.items)} 個項目`;
+    case "PROMPTS":
+      return `${count(content.prompts)} 組指令`;
+    case "ARTICLE": {
+      const { text, hasImage } = visibleContent(String(content.html ?? ""));
+      const line = [...text.replace(/\s+/g, " ").trim()];
+      if (line.length) return line.length > 40 ? `${line.slice(0, 40).join("")}…` : line.join("");
+      return hasImage ? "只有圖片" : "尚無內容";
+    }
+    case "DOWNLOAD":
+      return content.url ? describeToolContent({ url: content.url }) : "尚未設定下載連結";
+    case "CALCULATOR":
+      return Object.keys(record(content.defaults)).length
+        ? describeToolContent({ defaults: content.defaults }).split("\n").join("、")
+        : "尚無預設數字";
+    default:
+      return "未知類型";
+  }
 }

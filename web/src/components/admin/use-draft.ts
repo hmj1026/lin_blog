@@ -16,12 +16,16 @@ export type DraftMeta = { revision: number; editorName: string | null; updatedAt
 export type DraftState<Content> = (DraftMeta & { content: Content }) | null;
 
 /** publicRevision 只有發布回 428 時有意義。 */
-type Result<T> = { data: T } | { status: number; message: string; code?: string; publicRevision?: number };
+type Problem = { field: string; message: string };
+/** 欄位與問題清單只有部分端點會回傳。 */
+type Failure = { code?: string; field?: string; problems?: Problem[] };
+type Result<T> = { data: T } | Failure & { status: number; message: string; publicRevision?: number };
 
 async function request<T>(url: string, fallback: string, method: string, body?: string): Promise<Result<T>> {
   try {
     const response = await fetch(url, { method, cache: "no-store", headers: { "Content-Type": "application/json" }, body });
     const json = await parseApiResponse<T>(response);
+    const details = json as { field?: string; problems?: Problem[] };
     return isApiSuccess(response, json)
       ? { data: json.data }
       // 限流訊息來自 proxy，是英文
@@ -29,6 +33,8 @@ async function request<T>(url: string, fallback: string, method: string, body?: 
         status: response.status,
         message: response.status === 429 ? "操作次數過多，請稍後再試" : getApiErrorMessage(json, fallback),
         code: json.success ? undefined : json.code,
+        field: details.field,
+        problems: details.problems,
         publicRevision: Number(response.headers.get("x-public-revision")),
       };
   } catch (error) {
@@ -68,11 +74,11 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   }));
   const [base, setBase] = useState(publicRevision);
   const [busy, setBusy] = useState<"save" | "publish" | "discard" | null>(null);
-  const [failure, setFailure] = useState<{ json: string; message: string; throttled?: boolean } | null>(null);
+  const [failure, setFailure] = useState<{ json: string; message: string; throttled?: boolean; field?: string } | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
   /** 文章已不公開，無法再儲存或發布變更的說明。 */
   const [unavailable, setUnavailable] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<{ message: string; code?: string } | null>(null);
+  const [actionError, setActionError] = useState<Failure & { message: string } | null>(null);
   const [overwrite, setOverwrite] = useState<{ message: string; publicRevision: number } | null>(null);
   const [published, setPublished] = useState(false);
   /** 「以我的內容取代」的進度與失敗原因；顯示在衝突提示裡，和有沒有未存內容無關。 */
@@ -104,9 +110,10 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   async function write(revision: number, report?: (message: string) => void): Promise<boolean> {
     setFailure(null);
     const body = `{"content":${json},"revision":${revision},"publicRevision":${base}}`;
-    const result = await request<DraftMeta>(url, `${noun}儲存失敗`, "PUT", body);
+    const result = await request<DraftMeta & { publicRevision?: number }>(url, `${noun}儲存失敗`, "PUT", body);
     if ("data" in result) {
       setSaved({ json, ...result.data });
+      if (result.data.publicRevision !== undefined) setBase(result.data.publicRevision);
       setConflict(null);
       setActionError(null);
       setPublished(false);
@@ -120,7 +127,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
       report?.(result.message);
     } else if (report) report(result.message);
     else if (result.status === 429) setFailure({ json, message: paused ? "儲存次數過多，請稍後再試。" : "儲存次數過多，稍後會自動重試。", throttled: true });
-    else setFailure({ json, message: result.message });
+    else setFailure({ json, message: result.message, field: result.field });
     return "data" in result;
   }
 
@@ -154,6 +161,9 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     actionError: actionError?.message ?? null,
     /** 發布被拒的原因代碼，供畫面移到要處理的欄位。 */
     actionErrorCode: actionError?.code ?? null,
+    actionErrorField: actionError?.field ?? null,
+    problems: actionError?.problems ?? [],
+    failureField: failure?.field ?? null,
     overwrite,
     published,
     skipped,
@@ -202,7 +212,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     publish: (confirm?: number) => exclusively("publish", async () => {
       setActionError(null);
       const result = await request<{ publicRevision: number; publishedAt?: string | null; skippedCategories?: string[]; skippedTags?: string[] }>(
-        `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, confirm }),
+        `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, publicRevision: base, confirm }),
       );
       setOverwrite(null);
       if ("data" in result) {

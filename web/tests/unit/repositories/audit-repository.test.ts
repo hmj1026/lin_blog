@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 vi.mock("@/lib/db", () => ({
   prisma: {
     auditEvent: { create: vi.fn(), deleteMany: vi.fn(), count: vi.fn(), findMany: vi.fn() },
-    ...Object.fromEntries(["post", "upload", "contactInquiry", "category", "tag", "industry", "inquiryType", "role"]
+    ...Object.fromEntries(["tool", "post", "upload", "contactInquiry", "category", "tag", "industry", "inquiryType", "role"]
       .map((model) => [model, { findMany: vi.fn() }])),
   },
 }));
@@ -44,6 +44,7 @@ describe("auditRepositoryPrisma", () => {
   });
 
   it.each([
+    ["tool", "tool", { content: { name: "名稱" } }, { name: "名稱" }],
     ["post", "post", { title: "名稱", type: "CASE" }, { name: "名稱", kind: "CASE" }],
     ["upload", "upload", { originalName: "名稱" }, { name: "名稱" }],
     ["contact-inquiry", "contactInquiry", {}, {}],

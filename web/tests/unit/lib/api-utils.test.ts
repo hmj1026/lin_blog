@@ -173,3 +173,9 @@ describe("api-utils", () => {
     });
 });
 
+
+it("錯誤信封可帶欄位與上架問題", async () => {
+  const { jsonError } = await import("@/lib/api-utils");
+  const response = jsonError("不完整", 400, undefined, undefined, { field: "name", problems: [{ field: "name", message: "請填寫" }] });
+  expect(await response.json()).toEqual({ success: false, message: "不完整", field: "name", problems: [{ field: "name", message: "請填寫" }] });
+});

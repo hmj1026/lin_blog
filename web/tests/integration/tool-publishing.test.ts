@@ -374,3 +374,13 @@ it("改名與建立同時取用同一舊代稱，只有一方成功且不殘留�
   expect(await db.tool.count({ where: { slug: "race-old" } })).toBe(1);
   expect(await db.toolSlugHistory.findUnique({ where: { slug: "race-old" } })).toBeNull();
 });
+
+it("儲存與讀取回傳最後編輯者名稱與更新時間", async () => {
+  const role = await db.role.create({ data: { key: "editor", name: "編輯" } });
+  const editor = await db.user.create({ data: { email: "editor@example.com", password: "test", name: "小編", roleId: role.id } });
+  const id = await listed();
+  const saved = await toolDraftUseCases.save(id, { content: payload("original"), revision: 0, publicRevision: await toolDraftUseCases.publicRevision(id) }, editor.id);
+  expect(saved).toMatchObject({ editorName: "小編", updatedAt: expect.any(Date) });
+  await db.user.update({ where: { id: editor.id }, data: { deletedAt: new Date() } });
+  expect(await toolDraftUseCases.get(id)).toMatchObject({ editorName: "小編", updatedAt: saved.updatedAt });
+});

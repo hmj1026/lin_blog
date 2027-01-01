@@ -88,3 +88,16 @@ describe("變更紀錄的資源介接", () => {
     });
   });
 });
+
+it("工具變更紀錄顯示文章標題，找不到時顯示已刪除", async () => {
+  const adapter = revisionResources.getResource("tool");
+  vi.spyOn(postsUseCases, "listActiveFeaturedPostMetadata").mockResolvedValue([
+    { id: "p1", title: "文章標題", type: "ARTICLE", status: "PUBLISHED", publishedAt: null, deletedAt: null },
+  ] as never);
+  const names = await adapter.names!(["p1", "gone"], true);
+  const content = (postId: string) => ({ content: { next: { type: "post", postId } } });
+  expect(adapter.describe!("content", content("p1"), content("gone"), names)).toEqual([{
+    label: "工具內容", revision: "下一步：文章：文章標題", current: "下一步：文章：已刪除的文章",
+  }]);
+  vi.restoreAllMocks();
+});

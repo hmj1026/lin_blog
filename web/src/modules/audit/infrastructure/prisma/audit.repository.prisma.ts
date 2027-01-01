@@ -1,3 +1,4 @@
+import { toolName } from "@/modules/tools/client";
 import { Prisma, type AuditEvent } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AuditFilter, AuditRepository } from "../../application/ports";
@@ -36,6 +37,10 @@ async function readTargets(db: Prisma.TransactionClient, type: string, ids: stri
       // 含已刪除：垃圾桶中的文章與案例仍要看得出是哪一篇
       return flag(await db.post.findMany({ where, select: { id: true, title: true, type: true, deletedAt: true } }))
         .map(({ id, title, type: kind, deleted }) => ({ id, name: title, kind, deleted }));
+    case "tool":
+      // 含已刪除：已刪除的工具仍要顯示名稱
+      return flag(await db.tool.findMany({ where, select: { id: true, content: true, deletedAt: true } }))
+        .map(({ id, content, deleted }) => ({ id, name: toolName(content), deleted }));
     case "upload":
       // 含已刪除：已刪除的媒體仍要看得出是哪個檔案
       return flag(await db.upload.findMany({ where, select: { id: true, originalName: true, deletedAt: true } }))

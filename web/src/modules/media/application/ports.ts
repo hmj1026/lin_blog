@@ -51,7 +51,7 @@ export interface UploadRepository {
 }
 
 export type MediaReference = {
-  resourceType: "post" | "site-setting" | "site-page" | "site-appearance" | "page-draft" | "post-draft" | "post-version";
+  resourceType: "post" | "site-setting" | "site-page" | "site-appearance" | "page-draft" | "post-draft" | "post-version" | "tool" | "tool-draft";
   resourceId: string;
   field: "coverImage" | "caseCoverImage" | "ogImage" | "heroImage" | "authorAvatar" | "brandLogo" | "content" | "aboutContent" | "aboutPortrait" |"homeSections" | "placements" | "draftContent";
   certainty: "exact" | "manual-review";

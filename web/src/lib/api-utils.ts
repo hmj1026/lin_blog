@@ -27,8 +27,14 @@ export function jsonOk<T>(data: T, init?: ResponseInit) {
  * @param code - 選填的錯誤代碼，供畫面分辨同一狀態碼的不同原因
  * @returns Next.js 的 JSON 回應物件
  */
-export function jsonError(message: string, status = 400, headers?: HeadersInit, code?: string) {
-  const body: ApiResponse<null> = { success: false, message, ...(code ? { code } : {}) };
+export function jsonError(
+  message: string,
+  status = 400,
+  headers?: HeadersInit,
+  code?: string,
+  details?: { field?: string; problems?: { field: string; message: string }[] },
+) {
+  const body: ApiResponse<null> = { success: false, message, ...(code ? { code } : {}), ...details };
   return NextResponse.json(body, { status, headers });
 }
 

@@ -119,3 +119,11 @@ describe("工具變更紀錄的權限", () => {
     expect(getResourcePolicy("tool")).toMatchObject({ permission: "posts:write" });
   });
 });
+
+it("工具比較會查詢新舊版本指定的文章", async () => {
+  const content = (postId: string) => ({ content: { next: { type: "post", postId } } });
+  const { adapter, describeRevision } = setup(content("old"), content("new"));
+  adapter.names = vi.fn(async () => new Map());
+  await describeRevision("tool", "tool", 7);
+  expect(adapter.names).toHaveBeenCalledWith(["old", "new"], false, []);
+});

@@ -22,8 +22,10 @@ const lines = (...texts: Array<string | undefined>) =>
   <span className="whitespace-pre-line break-words">{texts.filter(Boolean).join("\n")}</span>;
 
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
-export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開", onRejected, unchanged = false, overwriteDetail, reloadPublic }: {
+export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開", onRejected, unchanged = false, overwriteDetail, reloadPublic, publishLabel = "發布", allowPublishWithoutDraft = false }: {
   draft: Draft; canPublish: boolean;
+  publishLabel?: string;
+  allowPublishWithoutDraft?: boolean;
   /** 畫面上的內容和公開的相同；有草稿也不標示未發布的變更。 */
   unchanged?: boolean;
   /** 公開內容已更新時的說明，指出哪些項目會被取代；沒給時用伺服器的訊息。 */
@@ -68,7 +70,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
     };
   }, [notice]);
   const loadLatest = `載入最新${noun}`;
-  const blocked = !draft.hasDraft || draft.dirty || draft.busy !== null || draft.conflict !== null || draft.unavailable !== null;
+  const blocked = (!draft.hasDraft && !allowPublishWithoutDraft) || draft.dirty || draft.busy !== null || draft.conflict !== null || draft.unavailable !== null;
 
   // 發布後按鈕停用，焦點會掉到頁面開頭；等確認視窗關閉再移到狀態文字。使用者已在編輯其他欄位時不搶焦點
   const settled = draft.published && !warning && draft.overwrite === null;
@@ -118,7 +120,7 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
             if (publishWarning) setWarning(true);
             else void draft.publish();
           }}>
-            {draft.busy === "publish" ? "發布中…" : "發布"}
+            {draft.busy === "publish" ? "發布中…" : publishLabel}
           </Button>
         )}
       </div>

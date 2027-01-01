@@ -79,6 +79,11 @@ const SECTIONS: Array<{ label: string; icon: AdminNavigationIcon; tabs: TabDefin
     tabs: [{ href: "/admin/appearance", label: "外觀與首頁", permission: PAGE_DRAFT_PERMISSIONS }],
   },
   {
+    label: "行銷工具箱",
+    icon: "content",
+    tabs: [{ href: "/admin/tools", label: "行銷工具箱", permission: "posts:write" }],
+  },
+  {
     label: "聯絡與名單",
     icon: "contacts",
     tabs: [

@@ -6,11 +6,11 @@ type ToolRow = {
 };
 type ToolDraft = {
   toolId: string; content: unknown; revision: number; baseRevision: number; restored: boolean;
-  editorId: string | null; updatedAt: Date;
+  editorId: string | null; editorName: string | null; updatedAt: Date;
 };
 type AdminTool = ToolRow & { hasPendingChanges: boolean };
 type AdminToolDetail = AdminTool & { draft: { toolId: string } | null };
-type SavedTool = ToolDraft | { content: Tool; revision: number; baseRevision: number; restored: boolean };
+type SavedTool = ToolDraft | { content: Tool; revision: number; baseRevision: number; restored: boolean; editorName: string | null; updatedAt: Date };
 
 export interface ToolRepository {
   create(input: unknown, calculator: boolean): Promise<ToolRow>;

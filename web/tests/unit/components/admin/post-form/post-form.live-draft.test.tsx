@@ -116,7 +116,7 @@ describe("公開中文章的編輯頁", () => {
 
     expect(await screen.findByText("已發布")).toBeVisible();
     expect(calls("POST")[0]![0]).toBe(`${URL}/publish`);
-    expect(bodyOf(calls("POST")[0]!)).toEqual({ revision: 4 });
+    expect(bodyOf(calls("POST")[0]!)).toEqual({ revision: 4, publicRevision: 100 });
     expect(screen.getByText(/已刪除.*舊分類、舊標籤/)).toBeVisible();
 
     edit("標題", "再改");
@@ -161,7 +161,7 @@ describe("公開中文章的編輯頁", () => {
     fetchMock.mockImplementation(async () => reply({ publicRevision: 200, skippedCategories: [], skippedTags: [] }));
     await user.click(within(dialog).getByRole("button", { name: "仍要發布" }));
     expect(await screen.findByText("已發布")).toBeVisible();
-    expect(bodyOf(calls("POST")[1]!)).toEqual({ revision: 4, confirm: 150 });
+    expect(bodyOf(calls("POST")[1]!)).toEqual({ revision: 4, publicRevision: 100, confirm: 150 });
   });
 
   it("他人已儲存時保留輸入，可以我的內容取代對方版本", async () => {

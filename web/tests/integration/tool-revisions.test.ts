@@ -140,3 +140,31 @@ describe("工具變更紀錄與還原（資料庫）", () => {
   expect(shown).not.toMatch(/[{}]|"(?:name|items|prompts|defaults|deals|title|when|text|important|id)"\s*:/);
 });
 });
+
+describe("工具後台寫入限制（資料庫）", () => {
+  beforeEach(() => truncateAll(db));
+  afterAll(() => db.$disconnect());
+
+it("互動工具不可從後台建立或刪除，類型不可變更", async () => {
+  const common = content("互動工具");
+  const calculator = { slug: "calculator", kind: "CALCULATOR" as const, calculatorKey: "ad-budget", content: { ...common, defaults: {} } };
+  await expect(toolsUseCases.create(calculator)).rejects.toMatchObject({ status: 400 });
+  const created = await toolsUseCases.createCalculatorForImport(calculator);
+  await expect(toolsUseCases.remove(created.id)).rejects.toMatchObject({ status: 400 });
+  await expect(toolDraftUseCases.save(created.id, { content: payload("calculator", "清單"), revision: 0, publicRevision: 0 }, null)).rejects.toMatchObject({ status: 400 });
+});
+
+it("儲存與發布的修訂號和公開版本衝突", async () => {
+  const tool = await create("conflict");
+  const initial = await toolDraftUseCases.publicRevision(tool.id);
+  await save(tool.id, "conflict", "新版", 0, initial);
+  const latest = await toolDraftUseCases.publicRevision(tool.id);
+  await expect(toolDraftUseCases.publish(tool.id, { revision: 0, publicRevision: initial }, null)).rejects.toMatchObject({ status: 428, publicRevision: latest });
+  await expect(toolDraftUseCases.publish(tool.id, { revision: 1, publicRevision: latest }, null)).rejects.toMatchObject({ status: 412 });
+  await toolDraftUseCases.publish(tool.id, { revision: 0, publicRevision: initial, confirm: latest }, null);
+  const draft = await save(tool.id, "conflict", "草稿");
+  await expect(toolDraftUseCases.save(tool.id, { content: payload("conflict", "過期草稿"), revision: 0, publicRevision: latest }, null)).rejects.toMatchObject({ status: 412 });
+  expect(draft.revision).toBeGreaterThan(0);
+});
+
+});
