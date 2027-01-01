@@ -5,10 +5,10 @@ import { DEFAULT_HOMEPAGE, type Homepage, type HomeSection } from "@/modules/sit
 import { defaultArrangement, type LayoutContent } from "@/modules/site-appearance/domain/layout-content";
 import type { LayoutBlockKey } from "@/modules/site-appearance/client";
 import { servicesPageSchema } from "@/modules/site-pages/client";
-import { listPublicTools } from "@/lib/server/tools-page";
+import { hasPublishedTools, listPublicTools } from "@/lib/server/tools-page";
 
 vi.mock("@/lib/server/draft-preview", () => ({ getPreviewLayout: vi.fn() }));
-vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: vi.fn() }));
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: vi.fn(), hasPublishedTools: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
   inquiryQueries: {},
   postsQueries: { listPublishedPosts: vi.fn(), listPublishedPostsByIds: vi.fn(), listPublishedPostsPaginated: vi.fn() },
@@ -75,6 +75,7 @@ function given({ published = homepage(), layout = {}, services = {}, settings = 
   vi.mocked(postsQueries.listPublishedPostsByIds).mockResolvedValue([]);
   vi.mocked(postsQueries.listPublishedPosts).mockResolvedValue([]);
   vi.mocked(listPublicTools).mockResolvedValue([]);
+  vi.mocked(hasPublishedTools).mockResolvedValue(false);
 }
 const service = (id: string, enabled = true) => ({ id, name: `服務 ${id}`, summary: "說明", items: ["項目"], enabled });
 const block = <K extends V9Block["key"]>(blocks: V9Block[], key: K) =>
@@ -194,6 +195,7 @@ describe("V9 首頁資料", () => {
     const show = (content: Partial<LayoutContent>, list = tools) => {
       given({ layout: content });
       vi.mocked(listPublicTools).mockResolvedValue(list as never);
+      vi.mocked(hasPublishedTools).mockResolvedValue(list.length > 0);
     };
 
     it("沒有挑選時顯示最新上架的 3 個，預設連到工具箱", async () => {
@@ -227,10 +229,31 @@ describe("V9 首頁資料", () => {
     it("開啟且有上架工具才列出；預設關閉", async () => {
       given({ published: enabled });
       expect(await labels()).not.toContain("/tools");
-      vi.mocked(listPublicTools).mockResolvedValue([{}] as never);
+      vi.mocked(hasPublishedTools).mockResolvedValue(true);
       expect(await labels()).toContain("/tools");
       vi.mocked(siteAppearanceQueries.getHomepage).mockResolvedValue(DEFAULT_HOMEPAGE);
       expect(await labels()).not.toContain("/tools");
+    });
+
+    it("導覽關閉且合作區塊沒有連到工具箱時，頁首頁尾不查詢工具", async () => {
+      given();
+      await getV9Shell();
+      expect(hasPublishedTools).not.toHaveBeenCalled();
+    });
+
+    it("合作區塊連到工具箱的按鈕，沒有上架工具時不顯示", async () => {
+      const cta = { eyebrow: "", title: "合作", description: "", links: [{ label: "看工具", href: "/tools" }] };
+      given({ layout: { sectionExtras: { cta } } });
+      expect((await getV9Shell()).cta?.links).toEqual([]);
+      vi.mocked(hasPublishedTools).mockResolvedValue(true);
+      expect((await getV9Shell()).cta?.links).toEqual(cta.links);
+    });
+
+    it("首頁工具區塊與導覽都關閉時，不讀取工具內容", async () => {
+      given();
+      await getV9Home();
+      await getV9Shell();
+      expect(listPublicTools).not.toHaveBeenCalled();
     });
   });
 

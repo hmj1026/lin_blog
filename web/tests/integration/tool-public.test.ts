@@ -32,6 +32,14 @@ it("公開列表與單筆只讀公開內容，不含未發布草稿", async () =
   expect(await toolPublicQueries.getBySlug("private")).toBeNull();
 });
 
+it("是否有上架工具：下架與已刪除的不算", async () => {
+  await db.tool.create({ data: { slug: "draft", kind: "CHECKLIST", content: content("下架"), published: false } });
+  await db.tool.create({ data: { slug: "deleted", kind: "CHECKLIST", content: content("刪除"), published: true, deletedAt: new Date() } });
+  expect(await toolPublicQueries.hasPublished()).toBe(false);
+  await db.tool.create({ data: { slug: "live", kind: "CHECKLIST", content: content("上架"), published: true } });
+  expect(await toolPublicQueries.hasPublished()).toBe(true);
+});
+
 it("轉址對照只包含目前公開的工具", async () => {
   const published = await db.tool.create({ data: { slug: "visible", kind: "CHECKLIST", content: content("公開"), published: true } });
   const draft = await db.tool.create({ data: { slug: "hidden", kind: "CHECKLIST", content: content("未公開"), published: false } });

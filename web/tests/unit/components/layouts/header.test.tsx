@@ -17,7 +17,7 @@ vi.mock("@/lib/server-queries", () => ({
   siteAppearanceQueries: { getHomepage: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
-vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [] }));
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [], hasPublishedTools: async () => false }));
 
 const navLabels = () => within(screen.getByRole("navigation", { name: "主要導覽" })).getAllByRole("link").map((link) => link.textContent);
 const [blog, services, about, cases, , contact, collaboration] = DEFAULT_HOMEPAGE.navItems;

@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
   listActiveCategories: vi.fn(),
   getHomepage: vi.fn(),
-  listTools: vi.fn(),
+  hasTools: vi.fn(),
 }));
 
 vi.mock("@/lib/server-queries", () => ({
@@ -14,7 +14,7 @@ vi.mock("@/lib/server-queries", () => ({
   siteSettingsQueries: { getDefault: mocks.getSettings },
   siteAppearanceQueries: { getHomepage: mocks.getHomepage },
 }));
-vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: mocks.listTools }));
+vi.mock("@/lib/server/tools-page", () => ({ hasPublishedTools: mocks.hasTools }));
 vi.mock("@/components/logo", () => ({ Logo: () => <div>Logo</div> }));
 vi.mock("@/components/social-links", () => ({ SocialLinks: () => null }));
 
@@ -24,7 +24,12 @@ describe("Footer", () => {
     mocks.getSettings.mockResolvedValue(null);
     mocks.listActiveCategories.mockResolvedValue([]);
     mocks.getHomepage.mockResolvedValue({ navItems: [] });
-    mocks.listTools.mockResolvedValue([]);
+    mocks.hasTools.mockResolvedValue(false);
+  });
+
+  it("工具箱導覽關閉時不查詢工具", async () => {
+    await Footer();
+    expect(mocks.hasTools).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -33,7 +38,7 @@ describe("Footer", () => {
     [false, 1, false],
   ])("工具箱的導覽開關為 %s、上架工具 %i 個時，快速導覽列出為 %s", async (enabled, count, listed) => {
     mocks.getHomepage.mockResolvedValue({ navItems: [{ key: "tools", label: "我的工具", enabled }] });
-    mocks.listTools.mockResolvedValue(Array.from({ length: count }, () => ({})));
+    mocks.hasTools.mockResolvedValue(count > 0);
     render(await Footer());
     expect(screen.queryByRole("link", { name: "我的工具" }) !== null).toBe(listed);
   });

@@ -155,10 +155,11 @@ export async function getV9Home(homepage?: Homepage): Promise<{ siteName: string
 
 /** 頁尾與每頁底部的合作區塊；標題空白時沒有合作區塊。 */
 export async function getV9Shell(homepage?: Homepage) {
-  const [{ siteName, navItems }, { extras, placed }, settings, pages, switches] = await Promise.all([
-    getHeaderNavigation(homepage), readLayout(homepage), siteSettingsQueries.getDefault(), getPublishedPages(homepage), readPageSwitches(homepage),
+  const [{ siteName, navItems }, { extras, placed }, settings, switches] = await Promise.all([
+    getHeaderNavigation(homepage), readLayout(homepage), siteSettingsQueries.getDefault(), readPageSwitches(homepage),
   ]);
   const { cta } = extras;
+  const pages = await getPublishedPages(homepage, cta?.links.some(({ href }) => href === "/tools") ?? false);
   return {
     settings, siteName, navItems, switches,
     cta: cta?.title.trim() ? { ...cta, links: usableLinks(cta.links, "/contact", pages), image: placed("cta") } : null,

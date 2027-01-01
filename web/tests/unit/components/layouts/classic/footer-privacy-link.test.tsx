@@ -7,7 +7,7 @@ vi.mock("@/lib/server-queries", () => ({
   siteSettingsQueries: { getDefault: vi.fn(async () => null) },
   siteAppearanceQueries: { getHomepage: vi.fn(async () => ({ navItems: [] })) },
 }));
-vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [] }));
+vi.mock("@/lib/server/tools-page", () => ({ hasPublishedTools: async () => false }));
 
 vi.mock("@/components/logo", () => ({ Logo: () => <div>Lin Blog</div> }));
 vi.mock("@/components/social-links", () => ({ SocialLinks: () => null }));

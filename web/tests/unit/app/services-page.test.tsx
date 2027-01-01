@@ -13,7 +13,7 @@ vi.mock("@/lib/server-queries", () => ({
   sitePagesQueries: { getServices: vi.fn(), getCollaboration: vi.fn(async () => ({ published: false })) },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
-vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [] }));
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [], hasPublishedTools: async () => false }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("404"); } }));
 
 const service = (id: string, patch: object = {}) => ({ id, name: `服務 ${id}`, summary: "說明", items: ["項目"], enabled: true, ...patch });

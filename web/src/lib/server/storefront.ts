@@ -3,7 +3,7 @@ import type { MobileImage } from "@/lib/media/image-widths";
 import { cache } from "react";
 import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
-import { listPublicTools } from "@/lib/server/tools-page";
+import { hasPublishedTools } from "@/lib/server/tools-page";
 import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { casePath, categoryPath, lifePath, publicCategoryPath } from "@/lib/utils/url";
@@ -34,28 +34,27 @@ export async function readPageSwitches(homepage?: Homepage): Promise<PageSwitche
 
 /** 頁面開關以外，決定頁面能否開啟的狀態。 */
 const readPageStates = cache(async () => {
-  const [settings, cases, collaboration, services, tools] = await Promise.all([
+  const [settings, cases, collaboration, services] = await Promise.all([
     siteSettingsQueries.getDefault(),
     postsQueries.listPublishedPostsPaginated({ page: 1, pageSize: 1, type: "CASE" }),
     sitePagesQueries.getCollaboration(),
     sitePagesQueries.getServices(),
-    listPublicTools(),
   ]);
   return {
     hasCases: cases.pagination.total > 0,
     collaboration: collaboration.published, services: services.published, contact: settings?.showContact ?? false,
-    // 與 /tools 回 404 的條件相同
-    tools: tools.length > 0,
   };
 });
 
 /**
  * 導覽可以指向的頁面。`blog` 為 false 只表示不列入導覽，文章總覽本身永遠可以開啟。
- * homepage 只由草稿預覽傳入。
+ * homepage 只由草稿預覽傳入。呼叫端用不到工具箱時傳 `askTools: false`，不查詢工具。
  */
-export async function getPublishedPages(homepage?: Homepage): Promise<Record<NavItemKey, boolean>> {
-  const [{ hasCases, ...pages }, switches] = await Promise.all([readPageStates(), readPageSwitches(homepage)]);
-  return { blog: switches.showBlogLink, about: switches.showAbout, cases: switches.showCases && hasCases, ...pages };
+export async function getPublishedPages(homepage?: Homepage, askTools = true): Promise<Record<NavItemKey, boolean>> {
+  const [{ hasCases, ...pages }, switches, tools] = await Promise.all([
+    readPageStates(), readPageSwitches(homepage), askTools && hasPublishedTools(),
+  ]);
+  return { blog: switches.showBlogLink, about: switches.showAbout, cases: switches.showCases && hasCases, tools, ...pages };
 }
 
 /** 連結是否指向尚未發布、會回應 404 的內建頁面。 */
@@ -68,10 +67,11 @@ export function isUnpublishedPage(href: string, pages: Record<NavItemKey, boolea
  * homepage 只由草稿預覽傳入。
  */
 export async function getHeaderNavigation(homepage?: Homepage) {
+  const content = Promise.resolve(homepage ?? siteAppearanceQueries.getHomepage());
   const [settings, { navItems }, pages] = await Promise.all([
     siteSettingsQueries.getDefault(),
-    homepage ?? siteAppearanceQueries.getHomepage(),
-    getPublishedPages(homepage),
+    content,
+    content.then(({ navItems }) => getPublishedPages(homepage, navItems.some(({ key, enabled }) => key === "tools" && enabled))),
   ]);
   const visible = navItems.filter(({ key, enabled }) => pages[key] && (enabled || key === "blog" || key === "about"));
 

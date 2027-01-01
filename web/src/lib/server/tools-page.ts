@@ -29,6 +29,8 @@ export const listPublicTools = cache(async () => (await toolPublicQueries.list()
   const tool = parse(row);
   return tool ? [{ ...tool, id: row.id, publishedAt: row.publishedAt, updatedAt: row.updatedAt }] : [];
 }));
+/** 導覽與按鈕只需要知道 /tools 能不能開啟，不讀取工具內容。 */
+export const hasPublishedTools = cache(() => toolPublicQueries.hasPublished());
 export const getPublicTool = cache(async (slug: string) => {
   const row = await toolPublicQueries.getBySlug(slug);
   if (!row) return null;
