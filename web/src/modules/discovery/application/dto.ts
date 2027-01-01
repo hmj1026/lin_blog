@@ -1,3 +1,4 @@
+import type { MobileImage } from "@/lib/media/image-widths";
 import type { PostType } from "@/modules/posts";
 import type { PostSourceRecord } from "./ports";
 
@@ -14,6 +15,7 @@ export type PublicPostSummary = Readonly<{
   excerpt: string;
   coverImage: string | null;
   coverImageAlt: string | null;
+  coverImageMobile?: MobileImage;
   publishedAt: string | null;
   category: string | null;
 }>;
@@ -31,6 +33,7 @@ export function toPublicPostSummary(record: PostSourceRecord): PublicPostSummary
     excerpt: record.excerpt,
     coverImage: record.coverImage,
     coverImageAlt: record.coverImageAlt,
+    ...(record.coverImageMobile && { coverImageMobile: record.coverImageMobile }),
     publishedAt: record.publishedAt ? record.publishedAt.toISOString() : null,
     category: record.category,
   });

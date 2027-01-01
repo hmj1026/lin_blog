@@ -1,4 +1,5 @@
 import { ContentImage } from "@/components/content-image";
+import { mobileFrame } from "@/components/mobile-frame";
 import Link from "next/link";
 import { formatTaipeiDate } from "@/lib/format";
 import { coverAltText, DEFAULT_COVER } from "@/lib/frontend/post";
@@ -26,9 +27,10 @@ export function SearchResultCard({ post }: SearchResultCardProps) {
       href={contentPath(post.slug, post.type)}
       className="group flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:-translate-y-1 hover:shadow-soft dark:bg-base-100 dark:border-base-200"
     >
-      {hero ? <div className={`relative ${post.type === "CASE" ? "aspect-video" : "aspect-square"} overflow-hidden rounded-xl bg-base-50 dark:bg-base-200`}>
+      {hero ? <div {...mobileFrame(post.coverImageMobile)} className={`relative ${post.type === "CASE" ? "aspect-video" : "aspect-square"} overflow-hidden rounded-xl bg-base-50 dark:bg-base-200`}>
         <ContentImage
           src={hero}
+          mobile={post.coverImageMobile}
           alt={coverAltText(post) || post.title}
           fill
           className="object-contain transition duration-500 group-hover:scale-105"

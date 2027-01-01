@@ -53,7 +53,7 @@ function listing(props: PostListProps) {
       <Link className="v9-more" href={`/search?q=${encodeURIComponent(query)}&page=1`}>回到第一頁</Link></p>;
     return {
       posts: result.items.map(post => ({
-        ...post, image: post.coverImage, imageAlt: post.coverImageAlt ?? "",
+        ...post, image: post.coverImage, imageMobile: post.coverImageMobile, imageAlt: post.coverImageAlt ?? "",
         date: post.publishedAt ? formatTaipeiDate(new Date(post.publishedAt)) : "",
       })),
       pager: <Pagination currentPage={result.page} totalPages={computeTotalPages(result.total, result.pageSize)}
@@ -61,7 +61,7 @@ function listing(props: PostListProps) {
     };
   }
   return {
-    posts: props.posts.map(post => ({ ...post, image: post.hero === DEFAULT_COVER ? null : post.hero, imageAlt: post.heroAlt })),
+    posts: props.posts.map(post => ({ ...post, image: post.hero === DEFAULT_COVER ? null : post.hero, imageMobile: post.heroMobile, imageAlt: post.heroAlt })),
     pager: "pagination" in props && <Pagination currentPage={props.pagination.page} totalPages={props.pagination.totalPages}
       baseUrl={props.kind === "life" ? lifePath(props.category?.slug) : "/blog"}
       queryParams={props.kind === "blog" ? props.paginationQueryParams : undefined} />,

@@ -52,7 +52,7 @@ vi.mock("@tiptap/react", () => ({
 }));
 
 vi.mock("@tiptap/starter-kit", () => ({ default: { configure: vi.fn() } }));
-vi.mock("tiptap-extension-resize-image", () => ({ default: { configure: vi.fn() } }));
+vi.mock("tiptap-extension-resize-image", () => ({ default: { extend: () => ({ configure: vi.fn() }) } }));
 vi.mock("@tiptap/extension-text-align", () => ({ default: { configure: vi.fn() } }));
 
 // Mock ImageCropperModal，以 Blob 代表元件已完成裁切輸出。

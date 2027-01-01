@@ -1,5 +1,6 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import sanitizeHtml from "sanitize-html";
+import { isImageDimension, isUploadSrc } from "@/lib/media/image-widths";
 import {
   hasControlCharacterInContact, LIST_START_PATTERN, VISUAL_ALIGNABLE_TAGS, VISUAL_ALIGNMENTS, VISUAL_ATTRIBUTES, VISUAL_LINK_SCHEMES,
   VISUAL_SCHEMES, VISUAL_TAGS,
@@ -22,6 +23,17 @@ const transformOrderedList: sanitizeHtml.Transformer = (tagName, attribs) => {
   return { tagName, attribs: next };
 };
 
+/** 手機版只接受本站上傳檔；沒有合法網址時，尺寸一併移除。圖片本身保留。 */
+const transformImage: sanitizeHtml.Transformer = (tagName, attribs) => {
+  const next = { ...attribs };
+  const mobile = isUploadSrc(next["data-mobile-src"] ?? "");
+  if (!mobile) delete next["data-mobile-src"];
+  for (const name of ["data-mobile-width", "data-mobile-height"]) {
+    if (!mobile || !isImageDimension(next[name])) delete next[name];
+  }
+  return { tagName, attribs: next };
+};
+
 /** 為每個可對齊的標籤產生相同的設定。 */
 const forAlignableTags = <T>(value: T) => Object.fromEntries(VISUAL_ALIGNABLE_TAGS.map((tag) => [tag, value]));
 const ALIGNMENT_VALUE = new RegExp(`^(?:${VISUAL_ALIGNMENTS.join("|")})$`);
@@ -39,6 +51,7 @@ export function sanitizePostHtml(html: string) {
     transformTags: {
       a: transformLink,
       ol: transformOrderedList,
+      img: transformImage,
       // allowedStyles 只比對值，會保留 !important；含驚嘆號的樣式整段捨棄
       ...forAlignableTags((tagName: string, { style, ...attribs }: sanitizeHtml.Attributes) => ({
         tagName, attribs: style && !style.includes("!") ? { ...attribs, style } : attribs,
@@ -128,6 +141,7 @@ export function sanitizeRawPostHtml(html: string): string {
     transformTags: {
       a: transformLink,
       ol: transformOrderedList,
+      img: transformImage,
       // 清理解析後的屬性值，跳脫交給函式庫
       "*": (tagName, attribs) => ({
         tagName,
