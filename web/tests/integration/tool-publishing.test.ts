@@ -273,6 +273,57 @@ it("未上架內容被他人儲存後，發布須確認最新公開版本", asyn
   expect((await row(id)).published).toBe(true);
 });
 
+it("編輯期間他人發布後，以舊公開版本儲存的草稿發布時須確認", async () => {
+  const id = await listed();
+  const seen = await toolDraftUseCases.publicRevision(id);
+  const otherDraft = await save(id, "other", 0, seen);
+  await publish(id, otherDraft.revision);
+  const latest = await toolDraftUseCases.publicRevision(id);
+  expect(latest).not.toBe(seen);
+
+  const draft = await save(id, "mine", 0, seen);
+  expect(draft.baseRevision).toBe(seen);
+  await expect(publish(id, draft.revision)).rejects.toMatchObject({ status: 428, publicRevision: latest });
+  expect(await row(id)).toMatchObject({ published: true, slug: "other" });
+  expect(await toolDraftUseCases.get(id)).toMatchObject({ content: { slug: "mine" } });
+});
+
+it("已上架且沒有草稿時儲存必須提供公開版本", async () => {
+  const id = await listed();
+  const before = await row(id);
+  await expect(toolDraftUseCases.save(id, { content: payload("original"), revision: 0 }, null)).rejects.toMatchObject({ status: 400 });
+  expect(await toolDraftUseCases.get(id)).toBeNull();
+  expect(await row(id)).toEqual(before);
+});
+
+it("下架回傳最後使用的代稱，已下架時回傳目前代稱", async () => {
+  const id = await listed();
+  await save(id, "draft-slug");
+  expect(await toolsUseCases.unpublish(id, null)).toEqual({ slug: "draft-slug" });
+  expect(await toolsUseCases.unpublish(id, null)).toEqual({ slug: "draft-slug" });
+});
+
+it("下架時草稿代稱已被占用，回傳保留的代稱", async () => {
+  const id = await listed();
+  await save(id, "occupied");
+  await create("occupied");
+  expect(await toolsUseCases.unpublish(id, null)).toEqual({ slug: "original" });
+});
+
+it("下架查詢代稱後遭其他交易占用，衝突訊息指出實際代稱", async () => {
+  const id = await listed();
+  await save(id, "race-slug");
+  let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
+  await db.$transaction(async (tx) => {
+    await tx.tool.create({ data: { slug: "race-slug", kind: "CHECKLIST", content: checklist } });
+    pending = Promise.allSettled([toolsUseCases.unpublish(id, null)]);
+    await waitUntilBlocked(tx);
+  });
+  expect((await pending!)[0]).toMatchObject({ status: "rejected", reason: { status: 409, message: expect.stringContaining("網址代稱「race-slug」") } });
+  expect(await row(id)).toMatchObject({ published: true, slug: "original" });
+  expect(await toolDraftUseCases.get(id)).toMatchObject({ content: { slug: "race-slug" } });
+});
+
 it.each([false, true])("下架時草稿代稱被其他工具占用（已刪除：%s）仍保留內容", async (deleted) => {
   const id = await listed();
   await save(id, "occupied");

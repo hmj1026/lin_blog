@@ -106,9 +106,9 @@ export const toolRepositoryPrisma: ToolRepository = {
       assertIdentity(row, value);
       const draft = await tx.toolDraft.findUnique({ where: { toolId: id } });
       if ((draft?.revision ?? 0) !== input.revision) throw stale();
+      if (!draft && input.publicRevision === undefined) throw badRequest("請提供公開版本");
       const latest = await latestRevisionId(tx, target(id));
       if (!row.published) {
-        if (input.publicRevision === undefined) throw badRequest("請提供公開版本");
         if (input.publicRevision !== latest) throw new PublicContentChanged(latest);
         await write(tx, id, row, value, actorId);
         return { content: value, revision: 0, baseRevision: await latestRevisionId(tx, target(id)), restored: false };
@@ -151,7 +151,7 @@ export const toolRepositoryPrisma: ToolRepository = {
   },
   async unpublish(id: string, actorId: string | null) {
     return locked(id, "", async (tx, row) => {
-      if (!row.published) return;
+      if (!row.published) return { slug: row.slug };
       const draft = await tx.toolDraft.findUnique({ where: { toolId: id } });
       const latestBefore = await latestRevisionId(tx, target(id));
       const draftValue = draft?.content;
@@ -162,7 +162,11 @@ export const toolRepositoryPrisma: ToolRepository = {
       const slug = occupied ? row.slug : candidate;
       const content = draftObject && "content" in draftObject ? draftObject.content : row.content;
       await withRevision(tx, { ...target(id), actorId, kind: "UPDATE" }, async () => snapshot(await read(tx, id)), async () => {
-        await tx.tool.update({ where: { id }, data: { slug, content: content as Prisma.InputJsonValue, published: false } });
+        try {
+          await tx.tool.update({ where: { id }, data: { slug, content: content as Prisma.InputJsonValue, published: false } });
+        } catch (error) {
+          throw convert(error, slug);
+        }
         await tx.toolSlugHistory.deleteMany({ where: { slug } });
         if (slug !== row.slug && row.publishedAt) {
           await tx.toolSlugHistory.upsert({ where: { slug: row.slug }, create: { slug: row.slug, toolId: id }, update: { toolId: id } });
@@ -170,6 +174,7 @@ export const toolRepositoryPrisma: ToolRepository = {
       });
       if (await latestRevisionId(tx, target(id)) === latestBefore) await recordToolVersion(tx, id, snapshot(row), actorId, "UPDATE");
       if (draft) await tx.toolDraft.delete({ where: { toolId: id } });
+      return { slug };
     });
   },
   async remove(id: string) {

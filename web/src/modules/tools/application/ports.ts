@@ -21,7 +21,7 @@ export interface ToolRepository {
   save(id: string, input: { content: unknown; revision: number; publicRevision?: number }, actorId: string | null): Promise<SavedTool>;
   discard(id: string, input: { revision: number }): Promise<void>;
   publish(id: string, input: { revision: number; confirm?: number; publicRevision?: number }, actorId: string | null): Promise<{ publicRevision: number }>;
-  unpublish(id: string, actorId: string | null): Promise<void>;
+  unpublish(id: string, actorId: string | null): Promise<{ slug: string }>;
   remove(id: string): Promise<void>;
   restore(id: string, payload: { slug: string; content: unknown }, options: { revision: number; replace: boolean; editorId: string | null }): Promise<void>;
 }
