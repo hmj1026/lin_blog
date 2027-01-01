@@ -29,7 +29,7 @@ function ProblemList({ problems }: { problems: ToolPublishProblem[] }) {
 }
 
 export function ToolActions({ problems, notice, error, publicSlug, canDelete, busy, canUnpublish,
-  reload, unpublish, deleteTool }: {
+  unpublish, deleteTool }: {
   problems: ToolPublishProblem[];
   notice: string | null;
   error: string | null;
@@ -37,21 +37,15 @@ export function ToolActions({ problems, notice, error, publicSlug, canDelete, bu
   publicSlug: string | null;
   canDelete: boolean;
   busy: boolean;
-  /** 有尚未儲存的輸入時不可下架，避免下架後遺失。 */
+  /** 儲存進行中不下架，兩個請求才不會交錯。 */
   canUnpublish: boolean;
-  reload: () => void;
   unpublish: () => void;
   deleteTool: () => void;
 }) {
   return (
     <>
       <ProblemList problems={problems} />
-      {notice && (
-        <>
-          <AdminFeedback tone="info" message={notice} />
-          <Button type="button" variant="secondary" onClick={reload}>重新載入</Button>
-        </>
-      )}
+      {notice && <AdminFeedback tone="info" message={notice} />}
       {error && <AdminFeedback tone="error" message={error} />}
       <div className="flex flex-wrap gap-2">
         {publicSlug !== null && (

@@ -42,6 +42,8 @@ type Props = {
   id?: string;
   invalid?: boolean;
   describedBy?: string;
+  /** 鎖住內文；工具列按鈕由外層的 fieldset 停用。 */
+  disabled?: boolean;
 };
 
 /** 套件的圖片節點只保留既有屬性；加上手機版屬性，重新開啟與複製貼上才不會遺失。 */
@@ -125,7 +127,7 @@ function ToolbarButton({ icon, label, onClick, disabled, active }: ToolbarButton
   );
 }
 
-export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Props) {
+export function TiptapEditor({ value, onChange, id, invalid, describedBy, disabled = false }: Props) {
   const canUpload = useCanUpload();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -188,6 +190,11 @@ export function TiptapEditor({ value, onChange, id, invalid, describedBy }: Prop
     if (editor.getHTML() === value) return;
     editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
+
+  useEffect(() => {
+    // 不觸發 onUpdate：切換鎖定不是編輯
+    if (editor && editor.isEditable === disabled) editor.setEditable(!disabled, false);
+  }, [editor, disabled]);
 
   // editorProps 只在建立時決定屬性，驗證狀態要直接寫到 contenteditable 元素上。
   useEffect(() => {

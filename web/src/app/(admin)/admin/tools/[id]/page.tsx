@@ -36,6 +36,7 @@ export default async function AdminToolEditPage({ params }: { params: Promise<{ 
       } : null}
       publicRevision={publicRevision}
       published={tool.published}
+      publicSlug={tool.publicSlug}
       posts={posts.filter((post) => isReadablePost(post, { allowDraft: false }))
         .map(({ id: postId, title }) => ({ id: postId, title }))}
     />

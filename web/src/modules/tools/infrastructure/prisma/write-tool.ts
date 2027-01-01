@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { sanitizeContentByMode } from "@/lib/content-pipeline";
-import { assertReferencedMediaUsable } from "@/lib/media-reference-lock";
+import { assertReferencedMediaUsable, DeletedMediaReferenceError } from "@/lib/media-reference-lock";
 import { ToolValidationError } from "../../domain/errors";
 import { toolContentSchema } from "../../domain/content";
 import type { Tool } from "../../domain/tool";
@@ -19,5 +19,12 @@ export function parseTool(value: unknown): Tool {
 }
 
 export async function assertToolMedia(tx: Prisma.TransactionClient, tool: Tool) {
-  await assertReferencedMediaUsable(tx, [tool.content.ogImage, tool.kind === "ARTICLE" ? tool.content.html : null]);
+  const fields = [["ogImage", tool.content.ogImage], ["html", tool.kind === "ARTICLE" ? tool.content.html : null]] as const;
+  for (const [field, value] of fields) {
+    // 逐欄檢查，畫面才能指出是哪一欄引用了已刪除的媒體
+    await assertReferencedMediaUsable(tx, [value]).catch((error: unknown) => {
+      if (!(error instanceof DeletedMediaReferenceError)) throw error;
+      throw new ToolValidationError(field, error.message, error.status, error.code);
+    });
+  }
 }

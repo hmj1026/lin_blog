@@ -1,6 +1,6 @@
 import { PAGE_DRAFT_PERMISSIONS } from "@/modules/page-drafts/client";
 
-export type AdminNavigationIcon = "dashboard" | "content" | "media" | "appearance" | "contacts" | "settings";
+export type AdminNavigationIcon = "dashboard" | "content" | "media" | "appearance" | "contacts" | "settings" | "tools";
 
 export type AdminNavigationTab = {
   href: string;
@@ -80,7 +80,7 @@ const SECTIONS: Array<{ label: string; icon: AdminNavigationIcon; tabs: TabDefin
   },
   {
     label: "行銷工具箱",
-    icon: "content",
+    icon: "tools",
     tabs: [{ href: "/admin/tools", label: "行銷工具箱", permission: "posts:write" }],
   },
   {

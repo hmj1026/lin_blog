@@ -20,9 +20,11 @@ describe("工具變更紀錄與還原（資料庫）", () => {
   beforeEach(() => truncateAll(db));
   afterAll(() => db.$disconnect());
 
-  it("未上架直接儲存時保存原版本，列出並比較後可直接還原", async () => {
+  it("上架時保存原版本，列出並比較後還原到草稿", async () => {
     const { id } = await create();
-    await save(id, "changed", "新內容");
+    const draft = await save(id, "changed", "新內容");
+    expect(await revisionsUseCases.listRevisions("tool", id)).toEqual([]);
+    await publish(id, draft.revision);
     const versions = await revisionsUseCases.listRevisions("tool", id);
     expect(versions).toHaveLength(1);
     expect(await db.contentRevision.findUniqueOrThrow({ where: { id: versions[0].id } })).toMatchObject({
@@ -33,22 +35,11 @@ describe("工具變更紀錄與還原（資料庫）", () => {
       expect.objectContaining({ label: "網址代稱", revision: "original", current: "changed" }),
       expect.objectContaining({ label: expect.stringMatching(/[\u4e00-\u9fff]/), revision: expect.stringContaining("原內容"), current: expect.stringContaining("新內容") }),
     ]));
-    await restore(id, versions[0].id);
-    expect(await row(id)).toMatchObject({ slug: "original", published: false, content: content("原內容") });
-    expect(await db.toolDraft.findUnique({ where: { toolId: id } })).toBeNull();
-  });
-
-  it("未上架儲存帶入過期公開版本時要求確認，不覆蓋他人修改", async () => {
-    const { id } = await create();
-    const seen = await toolDraftUseCases.publicRevision(id);
-    await save(id, "original", "他人修改", 0, seen);
-    const latest = await toolDraftUseCases.publicRevision(id);
-    expect(latest).not.toBe(seen);
+    await toolsUseCases.unpublish(id);
     const before = await row(id);
-    const versions = await revisionsUseCases.listRevisions("tool", id);
-    await expect(save(id, "original", "過期修改", 0, seen)).rejects.toMatchObject({ status: 428, publicRevision: latest });
+    await restore(id, versions[0].id);
     expect(await row(id)).toEqual(before);
-    expect(await revisionsUseCases.listRevisions("tool", id)).toEqual(versions);
+    expect(await toolDraftUseCases.get(id)).toMatchObject({ content: payload("original", "原內容") });
   });
 
   it("已上架還原只進草稿，發布後才變更公開內容並保存還原種類", async () => {
@@ -87,19 +78,25 @@ describe("工具變更紀錄與還原（資料庫）", () => {
     expect(await row(id)).toEqual(before);
   });
 
-  it("還原的代稱已被其他工具使用時顯示衝突且不改變工具", async () => {
+  it("還原的代稱已被其他工具使用時，上架時指出代稱欄位", async () => {
     const { id } = await create();
-    await save(id, "changed", "新內容");
+    const changed = await save(id, "changed", "新內容");
+    await publish(id, changed.revision);
     const version = await newest(id);
     await create("original", "其他工具");
     const before = await row(id);
-    await expect(restore(id, version.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("網址代稱「original」已被其他項目") });
+    await restore(id, version.id);
+    const restored = await toolDraftUseCases.get(id);
+    await expect(publish(id, restored!.revision)).rejects.toMatchObject({
+      status: 400, problems: [{ field: "slug", message: expect.stringContaining("網址代稱「original」已被其他項目") }],
+    });
     expect(await row(id)).toEqual(before);
   });
 
   it("已刪除的工具不可還原", async () => {
     const { id } = await create();
-    await save(id, "changed", "新內容");
+    const changed = await save(id, "changed", "新內容");
+    await publish(id, changed.revision);
     const version = await newest(id);
     await toolsUseCases.remove(id);
     const before = await row(id);
@@ -132,6 +129,9 @@ describe("工具變更紀錄與還原（資料庫）", () => {
   await toolDraftUseCases.save(tool.id, {
     content: { ...input, content: after }, revision: 0, publicRevision: await toolDraftUseCases.publicRevision(tool.id),
   }, null);
+  await db.contentRevision.create({
+    data: { resourceType: "tool", resourceId: tool.id, kind: "UPDATE", snapshot: { slug: "readable", content: before } },
+  });
   const version = await newest(tool.id);
   const detail = await revisionsUseCases.describeRevision("tool", tool.id, version.id);
   const shown = detail.changes.map(({ label, revision, current }) => `${label}：${revision} ${current}`).join("\n");
@@ -152,19 +152,6 @@ it("互動工具不可從後台建立或刪除，類型不可變更", async () =
   const created = await toolsUseCases.createCalculatorForImport(calculator);
   await expect(toolsUseCases.remove(created.id)).rejects.toMatchObject({ status: 400 });
   await expect(toolDraftUseCases.save(created.id, { content: payload("calculator", "清單"), revision: 0, publicRevision: 0 }, null)).rejects.toMatchObject({ status: 400 });
-});
-
-it("儲存與發布的修訂號和公開版本衝突", async () => {
-  const tool = await create("conflict");
-  const initial = await toolDraftUseCases.publicRevision(tool.id);
-  await save(tool.id, "conflict", "新版", 0, initial);
-  const latest = await toolDraftUseCases.publicRevision(tool.id);
-  await expect(toolDraftUseCases.publish(tool.id, { revision: 0, publicRevision: initial }, null)).rejects.toMatchObject({ status: 428, publicRevision: latest });
-  await expect(toolDraftUseCases.publish(tool.id, { revision: 1, publicRevision: latest }, null)).rejects.toMatchObject({ status: 412 });
-  await toolDraftUseCases.publish(tool.id, { revision: 0, publicRevision: initial, confirm: latest }, null);
-  const draft = await save(tool.id, "conflict", "草稿");
-  await expect(toolDraftUseCases.save(tool.id, { content: payload("conflict", "過期草稿"), revision: 0, publicRevision: latest }, null)).rejects.toMatchObject({ status: 412 });
-  expect(draft.revision).toBeGreaterThan(0);
 });
 
 });

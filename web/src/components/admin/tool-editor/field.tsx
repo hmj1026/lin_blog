@@ -20,9 +20,10 @@ export function focus(field: string) {
   document.getElementById(`tool-${target}`)?.focus();
 }
 
-export function ToolField({ name, label, value, onChange, multiline = false, maxLength, inputMode }: {
+export function ToolField({ name, label, value, onChange, multiline = false, maxLength, inputMode, hint }: {
   name: string;
   label: string;
+  hint?: string;
   value: string;
   onChange: (value: string) => void;
   multiline?: boolean;
@@ -36,12 +37,13 @@ export function ToolField({ name, label, value, onChange, multiline = false, max
     value,
     maxLength,
     "aria-invalid": invalid || undefined,
-    "aria-describedby": describedBy,
+    "aria-describedby": [hint && `tool-${name}-hint`, describedBy].filter(Boolean).join(" ") || undefined,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value),
   };
   return (
     <Field label={label} htmlFor={props.id}>
       {multiline ? <textarea {...props} rows={3} /> : <input {...props} inputMode={inputMode} />}
+      {hint && <p id={`tool-${name}-hint`} className="text-sm text-base-300">{hint}</p>}
     </Field>
   );
 }

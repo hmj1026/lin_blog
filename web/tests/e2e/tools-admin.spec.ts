@@ -61,35 +61,38 @@ test("新增一份檢查清單到上架", async ({ page }) => {
   await page.getByLabel("名稱", { exact: true }).fill("上架前檢查");
   await page.getByLabel("英文代稱").fill(`${prefix}-new`);
   await button(page, "建立工具").click();
-  // dev server 第一次呼叫端點與開啟編輯頁要即時編譯
-  await expect(page).toHaveURL(/\/admin\/tools\/[a-z0-9]+$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/admin\/tools\/[a-z0-9]+$/);
 
   await waitForHydrated(page.getByLabel("名稱", { exact: true }));
+  await expect(page.getByText("尚未上架", { exact: true })).toBeVisible();
   await page.getByLabel("解決什麼問題").fill("避免漏掉上架前的設定");
   await button(page, "新增項目").click();
-  await expect(page.getByLabel("第 1 項項目文字")).toBeFocused();
-  await page.getByLabel("第 1 項項目文字").fill("確認追蹤碼");
-  const row = () => prisma.tool.findUniqueOrThrow({ where: { slug: `${prefix}-new` } });
-  await expect.poll(async () => JSON.stringify((await row()).content)).toContain("確認追蹤碼");
+  await expect(page.getByLabel("第 1 項", { exact: true })).toBeFocused();
+  await page.getByLabel("第 1 項", { exact: true }).fill("確認追蹤碼");
+  const row = () => prisma.tool.findUniqueOrThrow({ where: { slug: `${prefix}-new` }, include: { draft: true } });
+  await expect.poll(async () => JSON.stringify((await row()).draft?.content)).toContain("確認追蹤碼");
+  await expect(page.getByText("草稿已儲存")).toBeVisible();
   expect((await row()).published).toBe(false);
 
   await button(page, "上架").click();
   await expect(button(page, "下架")).toBeVisible();
-  expect((await row()).published).toBe(true);
+  const stored = await row();
+  expect(stored.published).toBe(true);
+  expect(stored.draft).toBeNull();
 });
 
 test("修改已上架的工具，發布前公開內容不變", async ({ page, context }) => {
   const { id } = await createTool("CHECKLIST", "live", { published: true });
   await openEditor(page, id);
   await page.getByLabel("名稱", { exact: true }).fill("尚未公開的新名稱");
+  // 自動儲存還沒送出就按預覽
+  const popup = context.waitForEvent("page");
+  await button(page, "預覽").click();
+  await expect((await popup).getByRole("heading", { level: 1, name: "尚未公開的新名稱" })).toBeVisible();
   await expect(page.getByText("草稿已儲存")).toBeVisible();
   let stored = await readTool(id);
   expect(nameOf(stored.content)).toBe("測試工具 live");
   expect(JSON.stringify(stored.draft?.content)).toContain("尚未公開的新名稱");
-
-  const popup = context.waitForEvent("page");
-  await button(page, "預覽").click();
-  await expect((await popup).getByRole("heading", { level: 1, name: "尚未公開的新名稱" })).toBeVisible();
 
   await button(page, "發布更新").click();
   await expect(page.getByText("已發布", { exact: true })).toBeVisible();
@@ -98,8 +101,16 @@ test("修改已上架的工具，發布前公開內容不變", async ({ page, co
   expect(stored.draft).toBeNull();
 
   await button(page, "下架").click();
-  await expect(page.getByText("工具已下架，請重新載入以繼續編輯。")).toBeVisible();
+  await expect(page.getByText("工具已下架，訪客看不到了。")).toBeVisible();
   expect((await readTool(id)).published).toBe(false);
+
+  // 下架後不必重新載入即可繼續編輯，改代稱再上架
+  await page.getByLabel("代稱").fill(`${prefix}-renamed`);
+  await expect(page.getByText("草稿已儲存")).toBeVisible();
+  await button(page, "上架").click();
+  await expect(button(page, "下架")).toBeVisible();
+  expect((await readTool(id)).slug).toBe(`${prefix}-renamed`);
+  expect(await prisma.toolSlugHistory.findUnique({ where: { slug: `${prefix}-live` } })).toMatchObject({ toolId: id });
 });
 
 test("上架被擋時列出全部問題、標出欄位並移到第一欄", async ({ page }) => {
@@ -111,23 +122,28 @@ test("上架被擋時列出全部問題、標出欄位並移到第一欄", async
   await expect(page.getByRole("link", { name: "請輸入解決什麼問題" })).toBeVisible();
   await expect(page.getByRole("link", { name: /【待補】/ })).toBeVisible();
   await expect(page.getByLabel("解決什麼問題")).toBeFocused();
-  await expect(page.getByLabel("第 2 項項目文字")).toHaveAttribute("aria-invalid", "true");
-  await expect(page.getByLabel("第 1 項項目文字")).not.toHaveAttribute("aria-invalid");
+  await expect(page.getByLabel("第 2 項", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("第 1 項", { exact: true })).not.toHaveAttribute("aria-invalid");
+  await page.getByLabel("解決什麼問題").fill("補上說明");
+  await expect(page.getByLabel("解決什麼問題")).not.toHaveAttribute("aria-invalid");
+  await expect(page.getByRole("link", { name: "請輸入解決什麼問題" })).toHaveCount(0);
   expect((await readTool(id)).published).toBe(false);
 });
 
-test("兩個分頁同時編輯時不覆蓋對方，輸入留在畫面上", async ({ page, context }) => {
-  const { id } = await createTool("CHECKLIST", "conflict", { published: true });
-  const other = await context.newPage();
-  await openEditor(page, id);
-  await openEditor(other, id);
-  await page.getByLabel("名稱", { exact: true }).fill("第一個分頁");
-  await expect(page.getByText("草稿已儲存")).toBeVisible();
-  await other.getByLabel("名稱", { exact: true }).fill("第二個分頁");
-  await expect(button(other, "以我的內容取代")).toBeVisible();
-  await expect(other.getByLabel("名稱", { exact: true })).toHaveValue("第二個分頁");
-  expect(JSON.stringify((await readTool(id)).draft?.content)).toContain("第一個分頁");
-});
+for (const published of [true, false]) {
+  test(`兩個分頁同時編輯時不覆蓋對方，輸入留在畫面上（已上架：${published}）`, async ({ page, context }) => {
+    const { id } = await createTool("CHECKLIST", `conflict-${published}`, { published });
+    const other = await context.newPage();
+    await openEditor(page, id);
+    await openEditor(other, id);
+    await page.getByLabel("名稱", { exact: true }).fill("第一個分頁");
+    await expect(page.getByText("草稿已儲存")).toBeVisible();
+    await other.getByLabel("名稱", { exact: true }).fill("第二個分頁");
+    await expect(button(other, "以我的內容取代")).toBeVisible();
+    await expect(other.getByLabel("名稱", { exact: true })).toHaveValue("第二個分頁");
+    expect(JSON.stringify((await readTool(id)).draft?.content)).toContain("第一個分頁");
+  });
+}
 
 test.describe("角色權限", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -193,11 +209,11 @@ test("375px 可新增、排序與移除項目", async ({ page }) => {
   await openEditor(page, id);
   await button(page, "下移第 1 項").click();
   await expect(button(page, "上移第 2 項")).toBeFocused();
-  await expect(page.getByLabel("第 2 項項目文字")).toHaveValue(contents.CHECKLIST.items[0].text);
+  await expect(page.getByLabel("第 2 項", { exact: true })).toHaveValue(contents.CHECKLIST.items[0].text);
   await button(page, "移除第 1 項").click();
-  await expect(page.getByLabel("第 1 項項目文字")).toBeFocused();
+  await expect(page.getByLabel("第 1 項", { exact: true })).toBeFocused();
   await button(page, "新增項目").click();
-  await expect(page.getByLabel("第 2 項項目文字")).toBeFocused();
+  await expect(page.getByLabel("第 2 項", { exact: true })).toBeFocused();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 

@@ -5,7 +5,7 @@ const string = () => z.string({ error: "請輸入文字" });
 const copy = (max: number, name: string) => string().max(max, `${name}最多 ${max} 個字`);
 const common = {
   name: copy(80, "名稱"), summary: copy(300, "說明"), whenToUse: copy(300, "使用時機"),
-  next: z.discriminatedUnion("type", [z.object({ type: z.literal("none") }), z.object({ type: z.literal("services") }), z.object({ type: z.literal("post"), postId: copy(100, "文章識別碼").min(1, "請選擇文章") })]),
+  next: z.discriminatedUnion("type", [z.object({ type: z.literal("none") }), z.object({ type: z.literal("services") }), z.object({ type: z.literal("post"), postId: copy(100, "文章識別碼") })]),
   seoTitle: copy(100, "搜尋標題"), seoDescription: copy(300, "搜尋描述"), ogImage: copy(2000, "圖片"),
 };
 const item = z.object({ id: copy(100, "識別碼").min(1, "請提供識別碼"), text: copy(160, "清單項目"), important: z.boolean({ error: "請指定是否重要" }) });

@@ -9,9 +9,10 @@ import { takeReloadNotice } from "./reload-notice";
 import { StatusBadge } from "./status-badge";
 import type { Draft } from "./use-draft";
 
-function statusText(draft: Draft, noun: string, unchanged: boolean) {
+function statusText(draft: Draft, noun: string, unchanged: boolean, unpublished: boolean) {
   if (draft.busy === "save") return "儲存中…";
   if (draft.dirty) return "尚未儲存";
+  if (unpublished && !draft.hasDraft) return "尚未上架";
   if (draft.published) return "已發布";
   if (draft.hasDraft && unchanged) return `${noun}與公開內容相同`;
   return draft.hasDraft ? `${noun}已儲存` : "沒有未發布的變更";
@@ -22,9 +23,11 @@ const lines = (...texts: Array<string | undefined>) =>
   <span className="whitespace-pre-line break-words">{texts.filter(Boolean).join("\n")}</span>;
 
 /** 草稿狀態、發布與捨棄、儲存失敗與衝突的處理。 */
-export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開", onRejected, unchanged = false, overwriteDetail, reloadPublic, publishLabel = "發布", allowPublishWithoutDraft = false }: {
+export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = () => true, publishWarning, publishWarningTitle = "發布會改變頁面是否公開", onRejected, unchanged = false, overwriteDetail, reloadPublic, publishLabel = "發布", allowPublishWithoutDraft = false, unpublished = false }: {
   draft: Draft; canPublish: boolean;
   publishLabel?: string;
+  /** 內容目前沒有公開：不提公開版本的差異。 */
+  unpublished?: boolean;
   allowPublishWithoutDraft?: boolean;
   /** 畫面上的內容和公開的相同；有草稿也不標示未發布的變更。 */
   unchanged?: boolean;
@@ -95,8 +98,8 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 admin-card p-4">
         <div className="mr-auto space-y-1 text-sm">
           {/* 不用 role="status"：同頁另有操作結果訊息，狀態列只需朗讀變化 */}
-          <p ref={status} tabIndex={-1} aria-live="polite" className="font-semibold text-primary">{statusText(draft, noun, unchanged)}</p>
-          {draft.hasDraft && (draft.dirty || !unchanged) && (
+          <p ref={status} tabIndex={-1} aria-live="polite" className="font-semibold text-primary">{statusText(draft, noun, unchanged, unpublished)}</p>
+          {!unpublished && draft.hasDraft && (draft.dirty || !unchanged) && (
             <p className="flex flex-wrap items-center gap-2 text-base-300">
               <StatusBadge tone="warning">有未發布的變更</StatusBadge>
               <span>
@@ -171,7 +174,9 @@ export function DraftToolbar({ draft, noun = "草稿", canPublish, validate = ()
       <ConfirmationDialog
         open={discarding}
         title={`捨棄${noun}`}
-        description={`捨棄後編輯畫面回到目前公開的內容，${noun}無法復原。`}
+        description={unpublished
+          ? `捨棄後編輯畫面回到上次上架時的內容（從未上架則是剛建立時），${noun}無法復原。`
+          : `捨棄後編輯畫面回到目前公開的內容，${noun}無法復原。`}
         confirmLabel="確認捨棄"
         // 儲存進行中時捨棄會被略過，須等它完成
         pending={draft.busy !== null}

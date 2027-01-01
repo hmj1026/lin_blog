@@ -2,8 +2,7 @@ import { guardedRoute } from "@/lib/server/guarded-route";
 import { jsonOk } from "@/lib/api-utils";
 import { readJsonObject } from "@/lib/server/read-json";
 import { revisionContext } from "@/lib/server/revision-context";
-import { recordAuditEventSafely } from "@/lib/server/audit-safe";
-import { toolDraftUseCases, toolsUseCases } from "@/modules/tools";
+import { toolDraftUseCases } from "@/modules/tools";
 import { toolErrors } from "../../errors";
 
 type Context = { params: Promise<{ id: string }> };
@@ -21,24 +20,9 @@ export async function PUT(request: Request, context: Context) {
     const { id } = await context.params;
     const payload = await readJsonObject(request);
     const { actorId } = await revisionContext();
-    // 公開快取不受影響：未上架工具不可公開，已上架工具只儲存草稿。
-    const saved = await toolDraftUseCases.save(id, payload, actorId);
-    const tool = await toolsUseCases.getAdmin(id);
-    if (tool && !tool.published) {
-      await recordAuditEventSafely({
-        action: "tool.updated",
-        resourceType: "tool",
-        resourceId: id,
-        summary: { scope: tool.kind },
-      });
-    }
-    return jsonOk({
-      revision: saved.revision,
-      baseRevision: saved.baseRevision,
-      ...(!tool?.published ? { publicRevision: saved.baseRevision } : {}),
-      editorName: saved.editorName,
-      updatedAt: saved.updatedAt,
-    });
+    // 公開快取不受影響：只儲存草稿（也不記活動），公開資料僅由上架與發布寫入
+    const { revision, baseRevision, editorName, updatedAt } = await toolDraftUseCases.save(id, payload, actorId);
+    return jsonOk({ revision, baseRevision, editorName, updatedAt });
   }, toolErrors);
 }
 

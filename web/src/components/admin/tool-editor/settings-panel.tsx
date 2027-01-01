@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { Tool } from "@/modules/tools/client";
+import { SLUG_HINT, type Tool } from "@/modules/tools/client";
 import { Field } from "../field";
 import { MediaPicker } from "../media-picker";
 import { inputClass, ToolField, useProblem } from "./field";
@@ -41,9 +41,10 @@ export function SettingsPanel({ tool, posts, updateSlug, updateContent }: {
   updateContent: (patch: Record<string, unknown>) => void;
 }) {
   const { next, seoTitle, seoDescription, ogImage } = tool.content;
+  const image = useProblem("ogImage");
   return (
     <>
-      <ToolField name="slug" label="代稱" value={tool.slug} maxLength={80} onChange={updateSlug} />
+      <ToolField name="slug" label="代稱" value={tool.slug} maxLength={80} onChange={updateSlug} hint={SLUG_HINT} />
       <Field label="用完之後看什麼" htmlFor="tool-next">
         <select
           id="tool-next"
@@ -51,7 +52,7 @@ export function SettingsPanel({ tool, posts, updateSlug, updateContent }: {
           value={next.type}
           onChange={(event) => {
             const type = event.target.value;
-            updateContent({ next: type === "post" ? { type, postId: posts[0]?.id ?? "" } : { type } });
+            updateContent({ next: type === "post" ? { type, postId: "" } : { type } });
           }}
         >
           <option value="none">不指定</option>
@@ -67,8 +68,10 @@ export function SettingsPanel({ tool, posts, updateSlug, updateContent }: {
         onChange={(value) => updateContent({ seoTitle: value })} />
       <ToolField name="seoDescription" label="搜尋描述" value={seoDescription} maxLength={300} multiline
         onChange={(value) => updateContent({ seoDescription: value })} />
-      <div id="tool-ogImage" tabIndex={-1} className="flex flex-wrap items-center gap-2">
-        <p className="w-full text-sm font-semibold text-primary">分享圖</p>
+      <div id="tool-ogImage" tabIndex={-1} role="group" aria-labelledby="tool-ogImage-label"
+        aria-describedby={image.describedBy}
+        className={`flex flex-wrap items-center gap-2 ${image.invalid ? "rounded-lg border border-danger p-2" : ""}`}>
+        <p id="tool-ogImage-label" className="w-full text-sm font-semibold text-primary">分享圖</p>
         <MediaPicker purpose="sharing" onSelect={({ src }) => updateContent({ ogImage: src })} />
         {ogImage && (
           <>

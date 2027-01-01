@@ -43,12 +43,15 @@ describe("工具後台 API", () => {
   });
 });
 
-it("儲存後回傳草稿資訊與新的基準版本", async () => {
-  vi.spyOn(toolDraftUseCases, "get").mockResolvedValue(null);
-  vi.spyOn(toolDraftUseCases, "save").mockResolvedValue({ revision: 0, baseRevision: 8, updatedAt: new Date("2027-01-01"), editorName: null } as never);
+it("儲存草稿不記活動紀錄，也不更新公開快取", async () => {
+  vi.mocked(recordAuditEventSafely).mockClear();
+  vi.mocked(revalidatePublicContent).mockClear();
+  vi.spyOn(toolDraftUseCases, "save").mockResolvedValue({ revision: 1, baseRevision: 7, updatedAt: new Date("2027-01-01"), editorName: null } as never);
   vi.spyOn(toolsUseCases, "getAdmin").mockResolvedValue({ published: false } as never);
   const response = await PUT(request("PUT", { content: {}, revision: 0, publicRevision: 7 }), context);
-  expect((await response.json()).data).toMatchObject({ revision: 0, baseRevision: 8, publicRevision: 8, editorName: null, updatedAt: "2027-01-01T00:00:00.000Z" });
+  expect((await response.json()).data).toEqual({ revision: 1, baseRevision: 7, editorName: null, updatedAt: "2027-01-01T00:00:00.000Z" });
+  expect(recordAuditEventSafely).not.toHaveBeenCalled();
+  expect(revalidatePublicContent).not.toHaveBeenCalled();
 });
 
 it("沒有文章編輯權限時拒絕寫入", async () => {
@@ -68,10 +71,10 @@ it("公開版本衝突回傳最新版本標頭", async () => {
 it("發布、下架與刪除更新快取並記錄活動", async () => {
   vi.mocked(getSession).mockResolvedValue({ user: { id: "u1", roleId: "r1", permissions: ["admin:access", "posts:write"] } } as never);
   vi.spyOn(toolDraftUseCases, "publish").mockResolvedValue({ publicRevision: 2 });
-  vi.spyOn(toolsUseCases, "unpublish").mockResolvedValue({ slug: "actual" } as never);
+  vi.spyOn(toolsUseCases, "unpublish").mockResolvedValue(undefined);
   vi.spyOn(toolsUseCases, "remove").mockResolvedValue(undefined);
   expect((await publish(request("POST", { revision: 0, publicRevision: 1 }), context)).status).toBe(200);
-  expect((await (await unpublish(request("POST"), context)).json()).data).toEqual({ slug: "actual" });
+  expect((await unpublish(request("POST"), context)).status).toBe(200);
   expect((await remove(request("DELETE"), context)).status).toBe(200);
   for (const action of ["tool.published", "tool.unpublished", "tool.deleted"]) {
     expect(revalidatePublicContent).toHaveBeenCalledWith(action);
@@ -85,17 +88,6 @@ it("草稿版本衝突回 412", async () => {
   vi.spyOn(toolDraftUseCases, "get").mockResolvedValue(null);
   vi.spyOn(toolDraftUseCases, "save").mockRejectedValue(new ApiException("草稿已變更", 412));
   expect((await PUT(request("PUT", { content: {}, revision: 0, publicRevision: 1 }), context)).status).toBe(412);
-});
-
-it("已上架工具儲存草稿不回傳新的公開版本，也不更新公開快取", async () => {
-  vi.mocked(getSession).mockResolvedValue({ user: { id: "u1", roleId: "r1", permissions: ["admin:access", "posts:write"] } } as never);
-  vi.mocked(revalidatePublicContent).mockClear();
-  vi.spyOn(toolDraftUseCases, "get").mockResolvedValue(null);
-  vi.spyOn(toolDraftUseCases, "save").mockResolvedValue({ revision: 2, baseRevision: 7, updatedAt: new Date(), editorName: null } as never);
-  vi.spyOn(toolsUseCases, "getAdmin").mockResolvedValue({ published: true } as never);
-  const response = await PUT(request("PUT", { content: {}, revision: 0, publicRevision: 7 }), context);
-  expect((await response.json()).data).not.toHaveProperty("publicRevision");
-  expect(revalidatePublicContent).not.toHaveBeenCalled();
 });
 
 it("儲存公開版本衝突時回傳最新版本", async () => {

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse, requestErrorMessage } from "@/lib/api-client";
-import type { EditableToolKind, ToolKind } from "@/modules/tools/client";
+import { SLUG_HINT, type EditableToolKind, type ToolKind } from "@/modules/tools/client";
 
 const kinds: Record<ToolKind, string> = {
   CHECKLIST: "檢查清單",
@@ -94,7 +94,7 @@ function CreateTool({ onCancel }: { onCancel: () => void }) {
             <Input className="text-base" value={slug} onChange={(event) => setSlug(event.target.value)}
               maxLength={80} required pattern="[a-z0-9]+(-[a-z0-9]+)*" title="只能使用小寫英數字與連字號" />
           </label>
-          <p className="text-sm text-base-300">代稱用在網址，只能使用小寫英數字與連字號。</p>
+          <p className="text-sm text-base-300">代稱是{SLUG_HINT}。</p>
           {error && <AdminFeedback tone="error" message={error} />}
           <Button type="submit" disabled={pending}>建立工具</Button>
         </form>

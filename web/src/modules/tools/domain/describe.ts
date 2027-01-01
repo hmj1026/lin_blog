@@ -15,7 +15,8 @@ export function describeToolContent(value: unknown, names: ReadonlyMap<string, s
   }
   if ("next" in content) {
     const next = record(content.next);
-    add("下一步", next.type === "services" ? "服務項目" : next.type === "post" ? `文章：${names.get(String(next.postId)) ?? "已刪除的文章"}` : "無");
+    const title = next.postId ? names.get(String(next.postId)) ?? "已刪除的文章" : "（尚未選擇）";
+    add("下一步", next.type === "services" ? "服務項目" : next.type === "post" ? `文章：${title}` : "無");
   }
   if (Array.isArray(content.items)) content.items.forEach((entry, index) => {
     const item = record(entry);
@@ -37,6 +38,15 @@ export function describeToolContent(value: unknown, names: ReadonlyMap<string, s
 /** 工具內容裡的名稱；內容格式不明時用固定稱呼。 */
 export const toolName = (content: unknown): string => String(record(content).name || "未命名工具");
 
+/** 草稿中要覆蓋到工具資料上的欄位；格式不明的部分沿用原值。 */
+export function draftFields(draft: unknown): { slug?: string; content?: object } {
+  const { slug, content } = record(draft);
+  return {
+    ...(typeof slug === "string" ? { slug } : {}),
+    ...(content && typeof content === "object" ? { content } : {}),
+  };
+}
+
 /** 後台列表用的一行內容摘要。 */
 export function summarizeToolContent(kind: string, value: unknown): string {
   const content = record(value);
@@ -54,10 +64,10 @@ export function summarizeToolContent(kind: string, value: unknown): string {
     }
     case "DOWNLOAD":
       return content.url ? describeToolContent({ url: content.url }) : "尚未設定下載連結";
-    case "CALCULATOR":
-      return Object.keys(record(content.defaults)).length
-        ? describeToolContent({ defaults: content.defaults }).split("\n").join("、")
-        : "尚無預設數字";
+    case "CALCULATOR": {
+      const filled = Object.values(record(content.defaults)).filter((entry) => entry !== "" && entry != null).length;
+      return filled ? `預設數字 ${filled} 項` : "尚無預設數字";
+    }
     default:
       return "未知類型";
   }

@@ -99,7 +99,6 @@ export const AUDIT_ACTIONS = {
   "tag.merged": medium("合併標籤", true),
   "tag.restored": medium("還原標籤"),
   "tool.created": medium("新增工具"),
-  "tool.updated": medium("修改工具"),
   "tool.published": medium("上架工具"),
   "tool.unpublished": medium("下架工具"),
   "tool.deleted": medium("刪除工具"),

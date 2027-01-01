@@ -60,10 +60,10 @@
 | GET | `/api/tools/[id]` | 工具、草稿與公開版本 | `posts:write` |
 | DELETE | `/api/tools/[id]` | 刪除工具；互動工具不可刪除 | `posts:write` |
 | GET | `/api/tools/[id]/draft` | 草稿修訂資訊，沒有草稿時為 `null` | `posts:write` |
-| PUT | `/api/tools/[id]/draft` | 儲存 `{content,revision,publicRevision}`；無草稿時公開版本必填，回傳 `revision` 與 `baseRevision`；未上架時另回傳最新的 `publicRevision` | `posts:write` |
+| PUT | `/api/tools/[id]/draft` | 儲存 `{content,revision,publicRevision}`；不論是否上架都只寫草稿，不建立版本、不記活動；無草稿時公開版本必填；回傳 `revision`、`baseRevision`、`editorName`、`updatedAt` | `posts:write` |
 | DELETE | `/api/tools/[id]/draft` | 捨棄草稿，body `{revision}` | `posts:write` |
-| POST | `/api/tools/[id]/draft/publish` | 上架或發布；body `{revision,publicRevision?,confirm?}`，未上架時公開版本必填 | `posts:write` |
-| POST | `/api/tools/[id]/unpublish` | 下架並回傳最後使用的代稱 | `posts:write` |
+| POST | `/api/tools/[id]/draft/publish` | 上架或發布；body `{revision,publicRevision?,confirm?}`；有草稿用草稿，沒有草稿（未上架）用工具資料且公開版本必填；代稱重複在上架條件中指出 | `posts:write` |
+| POST | `/api/tools/[id]/unpublish` | 下架；只改公開狀態，保留草稿 | `posts:write` |
 
 工具草稿修訂號不符回 412，公開版本衝突回 428 並以 `X-Public-Revision` 回傳最新版本；確認覆蓋時將該值放入 `confirm`。上架條件不符回 400，`problems` 列出欄位與原因。工具類型不可變更。
 

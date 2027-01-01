@@ -12,18 +12,20 @@ const promptFields = [
 const replaceAt = <T,>(list: T[], index: number, change: Partial<T>) =>
   list.map((entry, i) => i === index ? { ...entry, ...change } : entry);
 
-function ArticleSection({ html, onChange }: { html: string; onChange: (html: string) => void }) {
+function ArticleSection({ html, onChange, disabled }: { html: string; onChange: (html: string) => void; disabled: boolean }) {
   const { invalid, describedBy } = useProblem("html");
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold text-primary">圖文說明</h2>
-      <TiptapEditor id="tool-html" value={html} onChange={onChange} invalid={invalid} describedBy={describedBy} />
+      <TiptapEditor id="tool-html" value={html} onChange={onChange} invalid={invalid} describedBy={describedBy}
+        disabled={disabled} />
     </section>
   );
 }
 
-export function ContentSections({ tool, updateContent }: {
+export function ContentSections({ tool, updateContent, disabled }: {
   tool: Tool;
+  disabled: boolean;
   updateContent: (patch: Record<string, unknown>) => void;
 }) {
   if (tool.kind === "CHECKLIST") {
@@ -41,7 +43,7 @@ export function ContentSections({ tool, updateContent }: {
         onChange={(next) => updateContent({ items: next })}
         renderItem={(item, index) => (
           <>
-            <ToolField name={`items.${index}.text`} label={`第 ${index + 1} 項項目文字`} value={item.text}
+            <ToolField name={`items.${index}.text`} label={`第 ${index + 1} 項`} value={item.text}
               maxLength={160} onChange={(text) => updateContent({ items: replaceAt(items, index, { text }) })} />
             <label className="inline-flex min-h-11 min-w-11 items-center gap-2">
               <input type="checkbox" className="h-5 w-5" checked={item.important}
@@ -87,7 +89,7 @@ export function ContentSections({ tool, updateContent }: {
     );
   }
   if (tool.kind === "ARTICLE") {
-    return <ArticleSection html={tool.content.html} onChange={(html) => updateContent({ html })} />;
+    return <ArticleSection html={tool.content.html} onChange={(html) => updateContent({ html })} disabled={disabled} />;
   }
   if (tool.kind === "CALCULATOR" && isCalculatorKey(tool.calculatorKey)) {
     const { defaults } = tool.content;

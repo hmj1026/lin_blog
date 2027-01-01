@@ -34,7 +34,7 @@ const MEDIUM = [
   "posts.batch_draft", "posts.batch_publish",
   "revision.restored", "settings.about_updated", "settings.updated",
   "tag.deleted", "tag.merge_undone", "tag.merged", "tag.restored",
-  "tool.created", "tool.updated", "tool.published", "tool.unpublished", "tool.deleted",
+  "tool.created","tool.published", "tool.unpublished", "tool.deleted",
 ];
 
 const SRC = path.resolve(__dirname, "../../../../src");
