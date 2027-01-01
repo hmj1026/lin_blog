@@ -63,23 +63,43 @@ describe("略過沒改的鍵", () => {
 });
 
 describe("版型宣告", () => {
-  it("V9 可以選用，工具箱尚未開放", () => {
+  it("V9 可以選用，支援工具箱區塊與頁首位置", () => {
     expect(SITE_LAYOUTS).toContain("V9");
     expect(ARRANGEMENT_DECLARATIONS.V9).toMatchObject({
       blocks: ["hero", "content", "services", "cases", "tools", "about", "life"],
       palettes: { forest: "森林" },
-      closedBlocks: ["tools"],
-      closedPlacements: ["tools-header"],
     });
     expect(Object.keys(PLACEMENTS)).toEqual([
       "blog-header", "services-header", "cases-header", "tools-header", "contact-header", "life", "cta",
     ]);
   });
 
-  it("預設編排關閉尚未開放的區塊", () => {
+  it("預設編排不開啟工具箱，升級後首頁維持原樣", () => {
     const { blocks, palette, options } = defaultArrangement("V9");
     expect(blocks.filter(({ enabled }) => !enabled).map(({ key }) => key)).toEqual(["tools"]);
     expect({ palette, options }).toEqual({ palette: "forest", options: { showLatest: true } });
+  });
+});
+
+describe("工具箱區塊的補充內容", () => {
+  const toolId = (n: number) => `ctool0000000${n}`;
+  const copy = { eyebrow: "", title: "工具", description: "", links: [] };
+  const publish = (toolIds: unknown) => parsePublishableHomepage(draft({ sectionExtras: { tools: { ...copy, toolIds } } }));
+
+  it("最多挑選 3 個不重複的工具，沒有欄位時是空清單", () => {
+    expect(publish([toolId(1), toolId(2), toolId(3)]).sectionExtras?.tools?.toolIds).toHaveLength(3);
+    expect(publish(undefined).sectionExtras?.tools?.toolIds).toEqual([]);
+    expect(() => publish([1, 2, 3, 4].map(toolId))).toThrow("最多指定 3 個工具");
+    expect(() => publish([toolId(1), toolId(1)])).toThrow("指定的工具重複");
+  });
+
+  it("舊內容沒有 toolIds 仍可讀取；壞掉的項目略過並回報", () => {
+    const report = vi.fn();
+    expect(readLayoutContent({ sectionExtras: { tools: copy } }, report).sectionExtras.tools).toEqual({ ...copy, toolIds: [] });
+    expect(report).not.toHaveBeenCalled();
+    const stored = { sectionExtras: { tools: { ...copy, toolIds: ["壞的", toolId(1), 5] } } };
+    expect(readLayoutContent(stored, report).sectionExtras.tools?.toolIds).toEqual([toolId(1)]);
+    expect(report).toHaveBeenCalledWith({ part: "sectionExtras", key: "tools", reason: "invalid" });
   });
 });
 
@@ -288,18 +308,19 @@ describe("首頁草稿的版型欄位", () => {
     ]);
   });
 
-  it("尚未開放的區塊與位置：草稿可儲存，發布時以白話拒絕", () => {
+  it("工具箱區塊與頁首位置可以發布；開啟區塊時標題必填", () => {
     const arrangement = defaultArrangement("V9");
     const enabled = {
-      arrangements: { V9: { ...arrangement, blocks: arrangement.blocks.map((block) => ({ ...block, enabled: true })) } },
+      layout: "V9",
+      arrangements: { V9: { ...arrangement, blocks: arrangement.blocks.map((block) => ({ ...block, enabled: block.key === "tools" })) } },
     };
+    const extras = (title: string) => ({ sectionExtras: { tools: { eyebrow: "", title, description: "", links: [], toolIds: [] } } });
     const placed = { placements: { "tools-header": image } };
     expect(() => homepageDraftSchema.parse(draft({ ...enabled, ...placed }))).not.toThrow();
-    expect(() => parsePublishableHomepage(draft(enabled))).toThrow("「行銷工具箱」區塊還不能使用，請關閉後再發布");
-    expect(() => parsePublishableHomepage(draft(placed)))
-      .toThrow("版面圖片「行銷工具箱頁首」：這個位置還不能使用，請移除圖片後再發布");
-    const empty = { placements: { "tools-header": { ...image, image: "" } } };
-    expect(() => parsePublishableHomepage(draft(empty))).not.toThrow();
+    expect(parsePublishableHomepage(draft({ ...enabled, ...extras("工具"), ...placed })).placements).toEqual(placed.placements);
+    expect(() => parsePublishableHomepage(draft({ ...enabled, ...extras(" ") }))).toThrow("區塊「行銷工具箱」標題：請填寫標題");
+    // 併入公開值後仍沒有標題也要擋
+    expect(findBlankV9Titles(draft(enabled) as Homepage)).toEqual(["區塊「行銷工具箱」標題：請填寫標題"]);
   });
 
   it("預覽略過不安全的版面圖片", () => {

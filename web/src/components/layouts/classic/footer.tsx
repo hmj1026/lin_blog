@@ -3,9 +3,10 @@ import { formatTaipeiYear } from "@/lib/format";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { SocialLinks } from "@/components/social-links";
-import { postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { postsQueries, siteAppearanceQueries, siteSettingsQueries } from "@/lib/server-queries";
+import { listPublicTools } from "@/lib/server/tools-page";
 import { publicCategoryPath } from "@/lib/utils/url";
-import { publicPageSwitches } from "@/modules/site-appearance/client";
+import { NAV_ITEM_PATHS, publicPageSwitches } from "@/modules/site-appearance/client";
 
 /**
  * 公開頁頁尾。
@@ -13,10 +14,13 @@ import { publicPageSwitches } from "@/modules/site-appearance/client";
  * 輸出會進共用快取：讀取失敗直接拋錯；只有設定欄位留空時才用預設文案。
  */
 export async function Footer() {
-  const [settings, categories] = await Promise.all([
+  const [settings, categories, homepage, publicTools] = await Promise.all([
     siteSettingsQueries.getDefault(),
     postsQueries.listActiveCategories({ showInNav: true, visibleOnly: true }),
+    siteAppearanceQueries.getHomepage(),
+    listPublicTools(),
   ]);
+  const tools = homepage.navItems.find(({ key }) => key === "tools");
 
   const siteName = siteDisplayName(settings?.siteName);
   const siteTagline = settings?.siteTagline || "";
@@ -27,6 +31,7 @@ export async function Footer() {
 
   const quickLinks: Array<{ label: string; href: string }> = [];
   if (settings?.showBlogLink ?? true) quickLinks.push({ label: "部落格", href: "/blog" });
+  if (tools?.enabled && publicTools.length) quickLinks.push({ label: tools.label, href: NAV_ITEM_PATHS.tools });
   quickLinks.push(
     ...categories.map((c) => ({
       label: `分類：${c.name}`,

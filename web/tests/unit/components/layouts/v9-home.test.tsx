@@ -76,6 +76,18 @@ describe("V9 首頁", () => {
     expect(region.querySelectorAll("[data-cover-text][aria-hidden=true]")).toHaveLength(1);
   });
 
+  it("工具箱區塊以卡片列出工具，卡片標題低一層", () => {
+    const tool = {
+      id: "t1", slug: "budget", publishedAt: null, kind: "DOWNLOAD", calculatorKey: null, preview: { lines: ["模板"] },
+      content: { name: "行銷模板", summary: "整理方向" },
+    };
+    show({ key: "tools", ...copy("直接拿去用"), links: [{ label: "全部工具", href: "/tools" }], items: [tool as never] });
+    const region = screen.getByRole("region", { name: "直接拿去用" });
+    expect(within(region).getByRole("heading", { level: 3, name: "行銷模板" })).toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: /行銷模板/ })).toHaveAttribute("href", "/tools/budget");
+    expect(within(region).getByRole("link", { name: /全部工具/ })).toHaveAttribute("href", "/tools");
+  });
+
   it("案例顯示產業、匿名標示與公開指標；沒有圖片時只有文字", () => {
     const item = {
       href: "/cases/x", title: "案例標題", excerpt: "案例摘要", imageAlt: "",

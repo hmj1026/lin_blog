@@ -8,8 +8,10 @@ const mocks = vi.hoisted(() => ({
   listActiveCategories: vi.fn(),
   getHomepage: vi.fn(),
   getServices: vi.fn(),
+  listTools: vi.fn(),
 }));
 
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: mocks.listTools }));
 vi.mock("@/lib/auth", () => ({
   getSession: mocks.getSession,
 }));
@@ -39,6 +41,18 @@ describe("Navbar", () => {
     mocks.listActiveCategories.mockResolvedValue([]);
     mocks.getHomepage.mockResolvedValue({ navItems: [{ key: "services", label: "我的服務", enabled: false }] });
     mocks.getServices.mockResolvedValue({ published: true });
+    mocks.listTools.mockResolvedValue([]);
+  });
+
+  it.each([
+    [true, 1, true],
+    [true, 0, false],
+    [false, 1, false],
+  ])("工具箱的導覽開關為 %s、上架工具 %i 個時，列出為 %s", async (enabled, count, listed) => {
+    mocks.getHomepage.mockResolvedValue({ navItems: [{ key: "tools", label: "我的工具", enabled }] });
+    mocks.listTools.mockResolvedValue(Array.from({ length: count }, () => ({})));
+    render(await Navbar());
+    expect(screen.queryByText("我的工具") !== null).toBe(listed);
   });
 
   it.each([

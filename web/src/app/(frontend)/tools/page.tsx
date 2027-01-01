@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTemplate } from "@/components/templates";
 import { ToolList } from "@/components/templates/tool-list";
+import { getPageImage } from "@/lib/server/page-image";
 import { listPublicTools } from "@/lib/server/tools-page";
 
 export const dynamic = "force-dynamic";
@@ -32,5 +33,5 @@ export default async function ToolsPage() {
   const tools = await listPublicTools();
   if (!tools.length) return notFound();
   const Template = await getTemplate("toolList", ToolList);
-  return <Template tools={tools} />;
+  return <Template tools={tools} headerImage={await getPageImage("tools-header")} />;
 }

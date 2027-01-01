@@ -48,6 +48,7 @@ vi.mock("@/lib/server-queries", () => ({
     getServices: async () => (await import("@/modules/site-pages/client")).servicesPageSchema.parse({}),
   },
 }));
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [] }));
 vi.mock("@/components/layouts", () => ({
   LAYOUT_COMPONENTS: { EDITORIAL: { Header: () => null, Footer: () => null, Home: () => <h1>首頁</h1> } },
 }));

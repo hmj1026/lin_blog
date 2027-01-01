@@ -3,6 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import BlogPage from "@/app/(frontend)/blog/page";
 import CasesPage from "@/app/(frontend)/cases/page";
 import ContactPage from "@/app/(frontend)/contact/page";
+import ToolsPage from "@/app/(frontend)/tools/page";
+import { ToolList } from "@/components/templates/tool-list";
+import { listPublicTools } from "@/lib/server/tools-page";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
 import { LAYOUT_COMPONENTS } from "@/components/layouts";
 import { PreviewFrame } from "@/components/preview-frame";
@@ -105,6 +108,10 @@ const VIEWS: Record<Exclude<PreviewView, "home">, (layout: SiteLayout, homepage:
     if (!open) return closed("實戰案例");
     return withTemplate(layout, "caseList", CaseListTemplate, CasesPage({ searchParams: Promise.resolve({}) }),
       homepage.placements?.["cases-header"]);
+  },
+  async tools(layout, homepage) {
+    if (!(await listPublicTools()).length) return closed("行銷工具箱");
+    return withTemplate(layout, "toolList", ToolList, ToolsPage(), homepage.placements?.["tools-header"]);
   },
   async contact(layout, homepage) {
     const settings = await siteSettingsQueries.getDefault();

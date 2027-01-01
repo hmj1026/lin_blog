@@ -66,6 +66,16 @@ it("聯絡表單關閉時仍保留聯絡方式和自訂標題", () => {
   expect(document.querySelector("form")).toBeNull();
 });
 
+import { V9ToolList } from "@/components/layouts/v9/templates/tool-list";
+
+it("工具箱頁首有圖片時顯示圖片，未設定時是純文字頁首", () => {
+  const { container, rerender } = render(<V9ToolList tools={[]} />);
+  expect(container.querySelector(".v9-slot")).toBeNull();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("行銷工具箱");
+  rerender(<V9ToolList tools={[]} headerImage={image} />);
+  expect(container.querySelector('[data-placement="tools-header"]')).toBeInTheDocument();
+});
+
 import { V9Case } from "@/components/layouts/v9/templates/case";
 import { V9ContentPage } from "@/components/layouts/v9/templates/content-page";
 import { V9Services } from "@/components/layouts/v9/templates/services";

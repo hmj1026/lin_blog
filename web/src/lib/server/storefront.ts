@@ -3,6 +3,7 @@ import type { MobileImage } from "@/lib/media/image-widths";
 import { cache } from "react";
 import { toPostTile, type PostTile } from "@/lib/frontend/post";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
+import { listPublicTools } from "@/lib/server/tools-page";
 import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { siteDisplayName } from "@/lib/utils/site-display-name";
 import { casePath, categoryPath, lifePath, publicCategoryPath } from "@/lib/utils/url";
@@ -33,15 +34,18 @@ export async function readPageSwitches(homepage?: Homepage): Promise<PageSwitche
 
 /** 頁面開關以外，決定頁面能否開啟的狀態。 */
 const readPageStates = cache(async () => {
-  const [settings, cases, collaboration, services] = await Promise.all([
+  const [settings, cases, collaboration, services, tools] = await Promise.all([
     siteSettingsQueries.getDefault(),
     postsQueries.listPublishedPostsPaginated({ page: 1, pageSize: 1, type: "CASE" }),
     sitePagesQueries.getCollaboration(),
     sitePagesQueries.getServices(),
+    listPublicTools(),
   ]);
   return {
     hasCases: cases.pagination.total > 0,
     collaboration: collaboration.published, services: services.published, contact: settings?.showContact ?? false,
+    // 與 /tools 回 404 的條件相同
+    tools: tools.length > 0,
   };
 });
 

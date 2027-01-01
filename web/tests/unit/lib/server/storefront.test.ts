@@ -18,6 +18,8 @@ vi.mock("@/lib/server-queries", () => ({
   sitePagesQueries: { getCollaboration: vi.fn(), getServices: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
+// resetAllMocks 會清掉 vi.fn 的實作，這裡用一般函式
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [] }));
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -62,12 +64,16 @@ describe("已發布的獨立頁面", () => {
 
   it("尚未建立設定時只有文章總覽", async () => {
     given(null, 0, false);
-    expect(await getPublishedPages()).toEqual({ blog: true, about: false, cases: false, collaboration: false, contact: false, services: false });
+    expect(await getPublishedPages()).toEqual({
+      blog: true, about: false, cases: false, collaboration: false, contact: false, services: false, tools: false,
+    });
   });
 
   it("依各頁的發布狀態回報", async () => {
     given({ showBlogLink: false, showAbout: true, showContact: true }, 1, true, true);
-    expect(await getPublishedPages()).toEqual({ blog: false, about: true, cases: true, collaboration: true, contact: true, services: true });
+    expect(await getPublishedPages()).toEqual({
+      blog: false, about: true, cases: true, collaboration: true, contact: true, services: true, tools: false,
+    });
   });
 
   it("草稿預覽以草稿的開關取代公開的值，沒有的欄位沿用公開值", async () => {

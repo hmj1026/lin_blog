@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { conflict } from "@/lib/errors";
 import { pageDraftUseCases } from "@/modules/page-drafts";
 import { DuplicateTaxonomySlug, postsUseCases } from "@/modules/posts";
@@ -9,10 +9,28 @@ import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { DEFAULT_HOMEPAGE } from "@/modules/site-appearance/domain/homepage";
 import { sitePagesUseCases } from "@/modules/site-pages";
 import { siteSettingsUseCases } from "@/modules/site-settings";
+import { toolsUseCases } from "@/modules/tools";
 import { uniqueConflict } from "../../helpers/unique-conflict";
 
 describe("變更紀錄的資源介接", () => {
+  beforeEach(() => { vi.spyOn(toolsUseCases, "listAdmin").mockResolvedValue([]); });
   afterEach(() => vi.restoreAllMocks());
+
+  it("首頁指定的工具以名稱比較；沒有文章權限時不透露未上架工具的名稱", async () => {
+    vi.spyOn(postsUseCases, "listActiveCategories").mockResolvedValue([]);
+    vi.spyOn(postsUseCases, "listActiveFeaturedPostMetadata").mockResolvedValue([]);
+    vi.spyOn(sitePagesUseCases, "getServices").mockResolvedValue({ services: [] } as never);
+    vi.spyOn(toolsUseCases, "listAdmin").mockResolvedValue([
+      { id: "a", published: true, content: { name: "試算器" } }, { id: "b", published: false, content: { name: "籌備中" } },
+    ] as never);
+    const { names, describe } = revisionResources.getResource("homepage");
+    const extras = (toolIds: string[]) => ({ sectionExtras: { tools: { toolIds } } });
+
+    expect(describe!("sectionExtras", extras(["a", "b", "gone"]), extras([]), await names!([], false))).toEqual([{
+      label: "區塊「行銷工具箱」：顯示的工具", revision: "試算器、未公開的工具、已刪除的工具", current: "最新上架的工具",
+    }]);
+    expect((await names!([], true)).get("b")).toBe("籌備中");
+  });
 
   it("沒有文章權限時遮蔽草稿與未到發布時間的標題", async () => {
     const base = { type: "ARTICLE", status: "PUBLISHED", publishedAt: null, deletedAt: null } as const;

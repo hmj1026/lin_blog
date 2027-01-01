@@ -24,8 +24,7 @@ export const PALETTE_LABELS: Record<(typeof PALETTE_KEYS)[number], string> = { f
 export const LAYOUT_OPTION_LABELS = { showLatest: "顯示最新文章" } as const;
 
 /**
- * 有自己編排的版型。`closed` 開頭的項目在功能完成前尚未開放（工具箱）。
- * 版型要能被選用，須在 SITE_LAYOUT_REGISTRY 與版型元件對照表註冊畫面。
+ * 有自己編排的版型。版型要能被選用，須在 SITE_LAYOUT_REGISTRY 與版型元件對照表註冊畫面。
  */
 export const ARRANGEMENT_DECLARATIONS = {
   V9: {
@@ -33,8 +32,6 @@ export const ARRANGEMENT_DECLARATIONS = {
     blocks: LAYOUT_BLOCK_KEYS,
     palettes: PALETTE_LABELS,
     options: { showLatest: true },
-    closedBlocks: ["tools"] as readonly LayoutBlockKey[],
-    closedPlacements: ["tools-header"] as readonly string[],
   },
 } as const;
 export type ArrangedLayout = keyof typeof ARRANGEMENT_DECLARATIONS;

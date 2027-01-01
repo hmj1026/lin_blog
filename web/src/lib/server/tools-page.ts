@@ -27,7 +27,7 @@ async function nextLink(next: PublicTool["content"]["next"]): Promise<{ href: st
 
 export const listPublicTools = cache(async () => (await toolPublicQueries.list()).flatMap((row) => {
   const tool = parse(row);
-  return tool ? [{ ...tool, updatedAt: row.updatedAt }] : [];
+  return tool ? [{ ...tool, id: row.id, publishedAt: row.publishedAt, updatedAt: row.updatedAt }] : [];
 }));
 export const getPublicTool = cache(async (slug: string) => {
   const row = await toolPublicQueries.getBySlug(slug);

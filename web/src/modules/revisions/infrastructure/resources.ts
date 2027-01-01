@@ -36,6 +36,13 @@ async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
   });
 }
 
+/** 首頁挑選的工具名稱；沒有文章權限時不透露未上架工具的名稱。 */
+async function toolNames(canReadUnpublishedPosts: boolean) {
+  return (await toolsUseCases.listAdmin()).map(({ id, published, content }): [string, string] => (
+    [id, published || canReadUnpublishedPosts ? String((content as { name?: unknown }).name ?? "") : "未公開的工具"]
+  ));
+}
+
 /** 版面圖片網址對應的檔名；變更紀錄不顯示儲存路徑。 */
 async function uploadNames(images: string[]) {
   return Promise.all(images.map(async (image): Promise<[string, string]> => {
@@ -57,12 +64,12 @@ const pages: Record<DraftPage, PageSource> = {
     fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     async names(ids, canReadUnpublishedPosts, images = []) {
-      const [categories, posts, { services }, files] = await Promise.all([
+      const [categories, posts, { services }, files, tools] = await Promise.all([
         postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts), sitePagesUseCases.getServices(),
-        uploadNames(images),
+        uploadNames(images), toolNames(canReadUnpublishedPosts),
       ]);
       return new Map([
-        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...files,
+        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...tools, ...files,
       ]);
     },
   },

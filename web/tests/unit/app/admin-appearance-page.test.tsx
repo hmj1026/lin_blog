@@ -9,6 +9,7 @@ import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domai
 vi.mock("@/lib/auth", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/rbac", () => ({ roleHasPermission: vi.fn(), roleHasAnyPermission: vi.fn() }));
 vi.mock("@/lib/server-queries", () => ({
+  adminToolQueries: { list: vi.fn(async () => []) },
   pageDraftQueries: { get: vi.fn(async () => null), publicRevision: vi.fn(async () => 0) },
   siteAppearanceQueries: {
     getLayoutContent: vi.fn(async () => ({ layout: "CLASSIC", arrangements: {}, sectionExtras: {}, placements: {} })),

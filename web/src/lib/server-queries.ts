@@ -3,6 +3,7 @@ import "server-only";
 import { cache as reactCache } from "react";
 import { industriesUseCases, postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { sitePagesUseCases } from "@/modules/site-pages";
+import { toolsUseCases } from "@/modules/tools";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { pageDraftUseCases } from "@/modules/page-drafts";
@@ -189,6 +190,11 @@ export const postsQueries = {
 /** 產業清單只供後台，公開頁用 `postsQueries.listPublicIndustries`。 */
 export const industryQueries = {
   list: cacheFn(() => industriesUseCases.list()),
+};
+
+/** 含未上架的工具，只供後台；公開頁用 `@/lib/server/tools-page`。 */
+export const adminToolQueries = {
+  list: cacheFn(() => toolsUseCases.listAdmin()),
 };
 
 export const sitePagesQueries = {
