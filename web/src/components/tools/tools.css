@@ -17,8 +17,11 @@
 .tool-preview small { margin-left: 0.25rem; font-size: 1rem; }
 .tool-preview-row { display: flex; justify-content: space-between; gap: 0.5rem; padding-top: 0.4rem; margin-top: 0.4rem; border-top: 1px solid var(--color-line); }
 .tool-preview-row > span { color: var(--color-text-muted); }
-.tool-preview-check, .tool-preview-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0.375rem 0; }
-.tool-preview-check::before { content: ""; display: inline-block; width: 1.125rem; height: 1.125rem; margin-right: 0.6rem; border: 1.5px solid var(--color-control); border-radius: 5px; vertical-align: -0.2rem; }
+.tool-preview-check, .tool-preview-line { padding: 0.375rem 0; }
+.tool-preview-check > span, .tool-preview-line { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* 方塊與文字用 flex 置中：行內方塊有沒有勾勾會改變基線，兩種狀態會差幾個像素 */
+.tool-preview-check { display: flex; gap: 0.6rem; align-items: center; }
+.tool-preview-check::before { content: ""; flex: none; width: 1.125rem; height: 1.125rem; border: 1.5px solid var(--color-control); border-radius: 5px; }
 .tool-preview-check:nth-child(-n + 2)::before { content: "✓"; border-color: var(--color-brand-bg); background: var(--color-brand-bg); color: var(--tool-on-brand, #fff); font-size: 0.8rem; line-height: 1rem; text-align: center; }
 .tool-preview-line + .tool-preview-line { border-top: 1px solid var(--color-line); }
 .tool-preview-line:first-child { font-weight: 700; }
@@ -65,4 +68,16 @@
   .tool-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tool-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .tool-split-main, .tool-result { padding: var(--tool-panel-padding, 2rem); }
+}
+/* 三欄剛出現時卡片很窄：縮小圖樣，清單與指令最多折兩行 */
+@media (min-width: 641px) and (max-width: 860px) {
+  .tool-preview { padding: 0.75rem 0.75rem 0; font-size: 0.75rem; }
+  .tool-preview-sheet { padding: 0.75rem 0.625rem; }
+  .tool-preview strong { font-size: 1.5rem; }
+  .tool-preview small { font-size: 0.875rem; }
+  .tool-preview-check, .tool-preview-line { padding: 0.25rem 0; line-height: 1.35; }
+  .tool-preview-check { gap: 0.4rem; }
+  .tool-preview-check::before { width: 0.875rem; height: 0.875rem; border-radius: 4px; }
+  .tool-preview-check:nth-child(-n + 2)::before { font-size: 0.625rem; line-height: 0.75rem; }
+  .tool-preview-check > span, .tool-preview-line { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }

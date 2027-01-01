@@ -37,7 +37,7 @@ test.beforeAll(async () => {
       await prisma.tool.create({ data });
     }
   }
-  await prisma.tool.update({ where: { slug: slug("article") }, data: { content: { ...base("行銷入門指南"), next: { type: "post", postId: draftPostId }, html: "<p>從認識讀者開始規劃。</p>" } } });
+  await prisma.tool.update({ where: { slug: slug("article") }, data: { content: { ...base("行銷入門指南"), next: { type: "post", postId: draftPostId }, html: '<p onclick="unsanitized()">從認識讀者開始規劃。</p>' } } });
   const target = await prisma.tool.findUniqueOrThrow({ where: { slug: slug("checklist") } });
   await prisma.toolSlugHistory.create({ data: { slug: slug("old"), toolId: target.id } });
 });
@@ -113,6 +113,8 @@ test("未公開的下一步文章，其 id 不在頁面回應中", async ({ requ
     const body = await (await request.get(url, { headers })).text();
     expect(body).toContain("從認識讀者開始規劃。");
     expect(body).not.toContain(draftPostId);
+    // 未清理的原始內文同樣只留在伺服器
+    expect(body).not.toContain("unsanitized");
   }
 });
 

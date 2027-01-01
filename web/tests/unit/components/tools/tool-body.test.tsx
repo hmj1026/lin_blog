@@ -154,6 +154,22 @@ it("試算器的 live 區只有一句摘要，停止輸入後才更新", () => {
   }
 });
 
+it("只改每筆毛利時也播報，內容含判讀句", () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<ToolBody tool={budgetTool({ ...budget, grossProfitPerDeal: 3000 })} html={null} />);
+    const gross = screen.getByLabelText(/每筆成交毛利/);
+    fireEvent.change(gross, { target: { value: "2000" } });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(liveRegion(container).textContent).toBe("預估每月廣告費 32,000 元。每筆成交扣掉廣告費後，還剩約 400 元毛利。");
+    fireEvent.change(gross, { target: { value: "1000" } });
+    act(() => vi.advanceTimersByTime(1000));
+    expect(liveRegion(container).textContent).toBe("預估每月廣告費 32,000 元。廣告費比每筆毛利多 600 元。先提高詢問率或成交率，再加預算。");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("清單的 live 區只報完成度與剩餘項數", () => {
   vi.useFakeTimers();
   try {

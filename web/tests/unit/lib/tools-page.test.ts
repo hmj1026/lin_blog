@@ -36,17 +36,10 @@ describe("下一步與回應內容", () => {
   const linked = (next: object) => getBySlug.mockResolvedValue({ ...row, content: { ...content, next } });
   const published = { status: "PUBLISHED", deletedAt: null, publishedAt: new Date("2026-01-01"), title: "下一篇", slug: "next" };
 
-  it("公開的文章產生連結，回傳資料不含文章 id", async () => {
-    linked({ type: "post", postId: "secret-post-id" });
+  it("公開的文章產生連結", async () => {
+    linked({ type: "post", postId: "p" });
     getPostById.mockResolvedValue({ ...published, type: "ARTICLE" });
-    const view = await getPublicTool("list");
-    expect(view?.next).toEqual({ href: "/blog/next", label: "下一篇" });
-    expect(JSON.stringify(view)).not.toContain("secret-post-id");
-  });
-  it("未公開的文章 id 也不在回傳資料中", async () => {
-    linked({ type: "post", postId: "secret-post-id" });
-    getPostById.mockResolvedValue({ ...published, status: "DRAFT", type: "ARTICLE" });
-    expect(JSON.stringify(await getPublicTool("list"))).not.toContain("secret-post-id");
+    expect((await getPublicTool("list"))?.next).toEqual({ href: "/blog/next", label: "下一篇" });
   });
   it.each([[true, { href: "/cases/next", label: "下一篇" }], [false, null]])("案例在 showCases=%s 時的連結", async (showCases, expected) => {
     linked({ type: "post", postId: "p" });
@@ -59,10 +52,8 @@ describe("下一步與回應內容", () => {
     getServices.mockResolvedValue({ published: isPublished });
     expect((await getPublicTool("list"))?.next).toEqual(expected);
   });
-  it("圖文內容只回傳一份", async () => {
-    getBySlug.mockResolvedValue({ ...row, kind: "ARTICLE", content: { ...content, html: "<p>唯一段落</p>" } });
-    const view = await getPublicTool("list");
-    expect(view?.html).toContain("唯一段落");
-    expect(JSON.stringify(view).split("唯一段落").length - 1).toBe(2);
+  it("圖文說明回傳清理後的內文", async () => {
+    getBySlug.mockResolvedValue({ ...row, kind: "ARTICLE", content: { ...content, html: '<p onclick="run()">唯一段落</p>' } });
+    expect((await getPublicTool("list"))?.html).toBe("<p>唯一段落</p>");
   });
 });

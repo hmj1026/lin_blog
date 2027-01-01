@@ -67,7 +67,7 @@ export function Calculator({ calculatorKey, defaults }: { calculatorKey: Calcula
   const errors = [...usable.ignored, ...outcome.fields];
   const summary = !result
     ? "無法計算，請修正標示的欄位。"
-    : `${result.label} ${result.value}${usable.ignored.length ? "；有欄位未列入計算，請修正標示的欄位。" : ""}`;
+    : `${result.label} ${result.value}${result.verdict ? `。${result.verdict}` : ""}${usable.ignored.length ? "；有欄位未列入計算，請修正標示的欄位。" : ""}`;
   const announcement = useDelayedText(edited ? summary : "");
   const change = (next: CalculatorInput) => {
     setValues(next);

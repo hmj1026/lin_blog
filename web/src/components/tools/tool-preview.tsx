@@ -12,7 +12,7 @@ export function ToolPreview({ preview }: { preview: PublicTool["preview"] }) {
             {preview.rows.map((row) => <p className="tool-preview-row" key={row.label}><span>{row.label}</span><b>{row.value}</b></p>)}
           </>
         ) : "items" in preview
-          ? preview.items.map((item, index) => <p className="tool-preview-check" key={index}>{item}</p>)
+          ? preview.items.map((item, index) => <p className="tool-preview-check" key={index}><span>{item}</span></p>)
           : preview.lines.map((line, index) => <p className="tool-preview-line" key={index}>{line}</p>)}
       </div>
     </div>

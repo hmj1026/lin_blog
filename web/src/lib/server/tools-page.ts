@@ -25,13 +25,6 @@ async function nextLink(next: PublicTool["content"]["next"]): Promise<{ href: st
   return { href: contentPath(post.slug, post.type), label: post.title };
 }
 
-/** 頁面只需要 `next` 的解析結果與清理後的內文：不帶出未公開文章的 id，也不讓內文重複一份。 */
-function forPage(tool: PublicTool): PublicTool {
-  const next = { type: "none" as const };
-  if (tool.kind === "ARTICLE") return { ...tool, content: { ...tool.content, next, html: "" } };
-  return { ...tool, content: { ...tool.content, next } } as PublicTool;
-}
-
 export const listPublicTools = cache(async () => (await toolPublicQueries.list()).flatMap((row) => {
   const tool = parse(row);
   return tool ? [{ ...tool, updatedAt: row.updatedAt }] : [];
@@ -43,5 +36,5 @@ export const getPublicTool = cache(async (slug: string) => {
   if (!tool) return null;
   const next = await nextLink(tool.content.next);
   const html = tool.kind === "ARTICLE" ? prepareForRender(tool.content.html, false).html : null;
-  return { tool: forPage(tool), next, html };
+  return { tool, next, html };
 });
