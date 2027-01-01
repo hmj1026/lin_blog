@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { AboutEditor } from "@/components/admin/content-editor/fixed-page-editor";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -21,6 +21,7 @@ vi.mock("@/components/admin/media-picker", () => ({
   ),
 }));
 
+useAutosaveClock();
 afterEach(() => vi.unstubAllGlobals());
 
 const AUTOSAVE = { timeout: 3000 };
@@ -35,7 +36,7 @@ function setup({ initial = { ...published, ...noSeo } as object, draft = null as
   vi.stubGlobal("fetch", send);
   render(<AboutEditor initial={initial as never} canPublish={canPublish} publicRevision={2}
     draft={draft && { content: draft as never, revision: 4, editorName: "阿明", updatedAt: new Date() }} />);
-  return { send, user: userEvent.setup() };
+  return { send, user: setupUser() };
 }
 const contentOf = (send: ReturnType<typeof setup>["send"], call = 0) => JSON.parse(send.mock.calls[call][1].body).content;
 

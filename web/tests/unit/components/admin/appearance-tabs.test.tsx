@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { PlacementFields } from "@/components/admin/homepage/placement-fields";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }
 // jsdom 沒有捲動
 Element.prototype.scrollIntoView = () => {};
 
+useAutosaveClock();
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
@@ -46,7 +47,7 @@ function setup({ content, ...props }: Props = {}) {
     <HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} canPublish publicRevision={3} draft={draft ?? null}
       categories={[]} posts={posts} services={services} {...props} />
   </UploadPermissionProvider>);
-  return userEvent.setup();
+  return setupUser();
 }
 
 const tab = (name: string) => screen.getByRole("tab", { name });
@@ -243,12 +244,6 @@ describe("版面圖片頁籤", () => {
     expect(screen.queryByRole("group", { name: "行銷工具箱頁首" })).toBeNull();
     expect(card("文章總覽頁首")).toHaveTextContent("建議尺寸 1600×920");
     expect(card("服務圖片：服務1")).toHaveTextContent("建議尺寸 1200×900");
-  });
-
-  it("支援的版型不顯示說明；尚未公開的服務提示先發布", () => {
-    setup({ ...images, content: { layout: "V9" as never }, unpublishedServices: ["新服務"] });
-    expect(panel("版面圖片")).not.toHaveTextContent("目前版型不使用");
-    expect(panel("版面圖片")).toHaveTextContent("「新服務」尚未公開，發布服務項目後才能放圖");
   });
 
   it("替代文字、焦點可用數字、點選與方向鍵設定，不放圖片後清空", async () => {
@@ -457,9 +452,10 @@ describe("測試站驗收的修正", () => {
     expect(screen.getByText(/目前沒有任何版型會顯示版面圖片/)).toBeInTheDocument();
   });
 
-  it("草稿選用支援的版型時說明會顯示", () => {
+  it("草稿選用支援的版型時說明會顯示；尚未公開的服務提示先發布", () => {
     server();
-    setup({ initialTab: "images", content: { layout: "V9" as never } });
+    setup({ initialTab: "images", content: { layout: "V9" as never }, unpublishedServices: ["新服務"] });
+    expect(panel("版面圖片")).toHaveTextContent("「新服務」尚未公開，發布服務項目後才能放圖");
     expect(within(panel("版面圖片")).getByText("目前版型「V9」會顯示這些圖片。")).toBeInTheDocument();
   });
 
@@ -613,7 +609,7 @@ describe("他人同時發布", () => {
   it("草稿只帶自己改過的鍵；他人發布的內容顯示在畫面上，不隨草稿送出", async () => {
     const { send } = conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
 
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
@@ -642,7 +638,7 @@ describe("他人同時發布", () => {
   it("輸入再改回原值，草稿不帶該鍵；清掉公開圖片的空值照樣保留", async () => {
     const { send } = conflicted();
     render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
 
     fireEvent.change(alt("合作區塊"), { target: { value: "改一下" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
@@ -656,7 +652,7 @@ describe("他人同時發布", () => {
   it("新的公開內容讀回來前不列清單、不能確認，可重新讀取", async () => {
     conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     refresh.mockClear();
@@ -681,7 +677,7 @@ describe("他人同時發布", () => {
   it("「公開內容已更新」的服務圖片帶服務名稱", async () => {
     conflicted();
     const { rerender } = render(element({ layout: "CLASSIC", placements: { "service:s1": placed("舊"), "service:s2": placed("舊") } }));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("服務圖片：服務1"), { target: { value: "甲" } });
     fireEvent.change(alt("服務圖片：服務2"), { target: { value: "乙" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
@@ -695,7 +691,7 @@ describe("他人同時發布", () => {
   it("「公開內容已更新」只列出會改成自己版本的項目，沒改的版面圖片保留", async () => {
     conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     await user.click(screen.getByRole("button", { name: "發布" }));
@@ -714,7 +710,7 @@ describe("他人同時發布", () => {
   ])("儲存回「$message」時不能按「仍要發布」，仍可取消", async (failure) => {
     const { state } = conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     await user.click(screen.getByRole("button", { name: "發布" }));

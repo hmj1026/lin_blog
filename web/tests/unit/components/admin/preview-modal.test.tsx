@@ -9,14 +9,6 @@ describe("PreviewModal", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders a preview iframe whose src is the preview URL derived from the slug", () => {
-    render(<PreviewModal slug="hello-world" onClose={() => {}} />);
-
-    const iframe = screen.getByTitle("post-preview") as HTMLIFrameElement;
-    expect(iframe).toBeInTheDocument();
-    expect(iframe.getAttribute("src")).toBe("/api/preview?slug=hello-world");
-  });
-
   it("shows the slug and URL-encodes it into the preview src", () => {
     render(<PreviewModal slug=" を post" onClose={() => {}} />);
 

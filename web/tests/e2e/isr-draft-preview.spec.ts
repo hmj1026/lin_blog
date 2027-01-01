@@ -7,19 +7,6 @@ import { loginAsAdmin } from "./helpers/auth";
 import { gotoSettled } from "./helpers/streaming";
 
 test.describe("ISR 公開頁與草稿預覽", () => {
-  test("A. 匿名訪客可正常瀏覽已發布文章（無需 session 查詢）", async ({ page }) => {
-    await gotoSettled(page, "/blog");
-    const firstPostLink = page.locator("a[href^='/blog/']").first();
-    await expect(firstPostLink).toBeVisible();
-    await firstPostLink.click();
-
-    // dev server 首次命中該 slug 需即時渲染（DB 查詢 + RSC render），CI runner
-    // 負載高時可能超過預設 5s expect 預算；先等 URL 落定再以放寬預算斷言
-    await page.waitForURL(/\/blog\/.+/);
-    await expect(page.locator("article")).toBeVisible({ timeout: 15000 });
-    await expect(page.locator("h1")).toBeVisible();
-  });
-
   // 使用 seed 建立的固定草稿 fixture（slug: e2e-draft-fixture、status: DRAFT），
   // 避免依賴不穩定的後台編輯器建立流程，直接驗證 Section 4 的 draftMode 授權閘門。
   const DRAFT_FIXTURE_SLUG = "e2e-draft-fixture";

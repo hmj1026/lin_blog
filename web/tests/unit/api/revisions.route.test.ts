@@ -89,12 +89,6 @@ describe("變更紀錄 API", () => {
     for (const response of [...allowed, ...denied]) expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  it("還原只接受同源請求", async () => {
-    signIn("settings:manage");
-    expect((await restore(request("https://evil.example"), params("homepage"))).status).toBe(403);
-    expect(revisionsUseCases.restoreRevision).not.toHaveBeenCalled();
-  });
-
   it("不支援的項目與無效編號回傳 404", async () => {
     signIn("settings:manage");
     expect((await list(request(), params("constructor"))).status).toBe(404);

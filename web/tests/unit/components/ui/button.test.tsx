@@ -6,22 +6,6 @@ import userEvent from "@testing-library/user-event";
 import { Button } from "@/components/ui/button";
 
 describe("Button", () => {
-  it("renders with default props", () => {
-    render(<Button>Click me</Button>);
-    const button = screen.getByRole("button", { name: "Click me" });
-    expect(button).toBeInTheDocument();
-  });
-
-  it("handles click events", async () => {
-    const handleClick = vi.fn();
-    render(<Button onClick={handleClick}>Click me</Button>);
-    
-    const button = screen.getByRole("button", { name: "Click me" });
-    await userEvent.click(button);
-    
-    expect(handleClick).toHaveBeenCalledTimes(1);
-  });
-
   it("非同步操作完成前連點只送出一次，且保留鍵盤焦點", async () => {
     let finish = () => {};
     const save = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));

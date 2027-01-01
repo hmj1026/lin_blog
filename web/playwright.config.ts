@@ -86,15 +86,15 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // CI 在 workflow 已 migrate/seed shard DB；本機先對獨立測試 DB 做冪等 seed。
-    command: process.env.CI ? "npm run dev" : "npm run db:seed && npm run dev",
+    // CI 在 workflow 已 migrate/seed shard DB；本機先對獨立測試 DB 套用 migration 與冪等 seed。
+    command: process.env.CI ? "npm run dev" : "npm run db:migrate:deploy && npm run db:seed && npm run dev",
     url: "http://localhost:3000",
     // 既有開發伺服器可能連到開發 DB 且沒有 provider test double；占用連接埠時
     // 必須 fail fast，不能讓瀏覽器流量與測試程序落到不同資料庫。
     reuseExistingServer: false,
     timeout: 120 * 1000,
     env: {
-      // 本機與 integration 共用獨立測試 DB；CI 保留 workflow 已 migration 的 shard DB。
+      // 本機使用獨立測試 DB；CI 保留 workflow 已 migration 的 shard DB。
       DATABASE_URL: PLAYWRIGHT_DATABASE_URL,
       ADMIN_EMAIL: E2E_ADMIN_EMAIL,
       ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,

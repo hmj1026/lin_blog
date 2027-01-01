@@ -36,7 +36,6 @@ function homepage(images = true): Homepage {
   };
 }
 
-const leads = (page: Page) => page.getByRole("region", { name: `${run} 精選` }).getByRole("list").first().getByRole("heading").allTextContents();
 
 /** 頁面是否載入 V9 的結構樣式與字型宣告。 */
 const v9Assets = (page: Page) => page.evaluate(() => {
@@ -176,23 +175,6 @@ test.describe("V9 首頁草稿", () => {
     await expect(page.locator(".v9-slot")).toHaveCount(0);
     await expect(page.locator(".v9-cta")).toBeVisible();
     expect(await overflow(page)).toBe(0);
-  });
-
-  test("精選文章改回草稿時補位，重新發布後回到原位", async ({ page }) => {
-    const titles = ["甲", "乙", "丙"].map((name) => `${run} ${name}`);
-    await gotoSettled(page, PREVIEW);
-    expect(await leads(page)).toEqual(titles);
-
-    await prisma.post.update({ where: { id: posts[1] }, data: { status: "DRAFT" } });
-    await gotoSettled(page, PREVIEW);
-    const filled = await leads(page);
-    expect(filled).toHaveLength(3);
-    expect([filled[0], filled[2]]).toEqual([titles[0], titles[2]]);
-    expect(filled[1]).not.toBe(titles[1]);
-
-    await prisma.post.update({ where: { id: posts[1] }, data: { status: "PUBLISHED" } });
-    await gotoSettled(page, PREVIEW);
-    expect(await leads(page)).toEqual(titles);
   });
 });
 

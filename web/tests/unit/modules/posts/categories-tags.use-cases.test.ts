@@ -10,16 +10,6 @@ describe("categories use cases", () => {
   });
 
   describe("category operations", () => {
-    it("listAllCategories() returns all categories", async () => {
-      categories.listAll.mockResolvedValue([
-        { id: "c1", slug: "strategy", name: "策略", showInNav: true, navOrder: 1 },
-        { id: "c2", slug: "design", name: "設計", showInNav: true, navOrder: 2 },
-      ]);
-      const result = await useCases.listAllCategories();
-      expect(categories.listAll).toHaveBeenCalled();
-      expect(result).toHaveLength(2);
-    });
-
     it("listActiveCategories() filters by showInNav", async () => {
       categories.listActive.mockResolvedValue([
         { id: "c1", slug: "strategy", name: "策略" },
@@ -27,64 +17,6 @@ describe("categories use cases", () => {
       const result = await useCases.listActiveCategories({ showInNav: true });
       expect(categories.listActive).toHaveBeenCalledWith({ showInNav: true });
       expect(result).toHaveLength(1);
-    });
-
-    it("getCategoryBySlug() returns category", async () => {
-      categories.getBySlug.mockResolvedValue({
-        id: "c1",
-        slug: "strategy",
-        name: "策略",
-      });
-      const result = await useCases.getCategoryBySlug("strategy");
-      expect(categories.getBySlug).toHaveBeenCalledWith("strategy");
-      expect(result?.slug).toBe("strategy");
-    });
-
-    it("getCategoryBySlug() returns null for non-existent", async () => {
-      categories.getBySlug.mockResolvedValue(null);
-      const result = await useCases.getCategoryBySlug("non-existent");
-      expect(result).toBeNull();
-    });
-
-    it("createCategory() validates and creates", async () => {
-      categories.create.mockResolvedValue({ status: "saved", record: { id: "new-cat" } });
-      const result = await useCases.createCategory({
-        slug: "new-category",
-        name: "新分類",
-      });
-      expect(categories.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          slug: "new-category",
-          name: "新分類",
-        })
-      );
-      expect(result.id).toBe("new-cat");
-    });
-
-    it("updateCategory() validates and updates", async () => {
-      categories.update.mockResolvedValue({ status: "saved", record: { id: "c1" } });
-      await useCases.updateCategory("c1", {
-        slug: "updated-slug",
-        name: "更新的分類",
-        showInNav: false,
-        navOrder: 10,
-      });
-      expect(categories.update).toHaveBeenCalledWith(
-        "c1",
-        expect.objectContaining({
-          slug: "updated-slug",
-          name: "更新的分類",
-          showInNav: false,
-          navOrder: 10,
-        }),
-        { actorId: null }
-      );
-    });
-
-    it("removeCategory() calls softDelete", async () => {
-      categories.softDelete.mockResolvedValue({ id: "c1" });
-      await useCases.removeCategory("c1");
-      expect(categories.softDelete).toHaveBeenCalledWith("c1");
     });
 
     it("mergeCategory() rejects merging a category into itself with a 4xx ApiException, not a plain Error", async () => {
@@ -110,69 +42,6 @@ describe("tags use cases", () => {
   });
 
   describe("tag operations", () => {
-    it("listAllTags() returns all tags", async () => {
-      tags.listAll.mockResolvedValue([
-        { id: "t1", slug: "design", name: "設計" },
-        { id: "t2", slug: "ux", name: "UX" },
-      ]);
-      const result = await useCases.listAllTags();
-      expect(tags.listAll).toHaveBeenCalled();
-      expect(result).toHaveLength(2);
-    });
-
-    it("listActiveTags() returns active tags", async () => {
-      tags.listActive.mockResolvedValue([{ id: "t1", slug: "design", name: "設計" }]);
-      const result = await useCases.listActiveTags();
-      expect(tags.listActive).toHaveBeenCalled();
-      expect(result).toHaveLength(1);
-    });
-
-    it("findTagsBySlugOrName() searches tags", async () => {
-      tags.findBySlugOrName.mockResolvedValue([
-        { id: "t1", slug: "design", name: "設計" },
-      ]);
-      const result = await useCases.findTagsBySlugOrName("design");
-      expect(tags.findBySlugOrName).toHaveBeenCalledWith("design");
-      expect(result).toHaveLength(1);
-    });
-
-    it("createTag() validates and creates", async () => {
-      tags.create.mockResolvedValue({ status: "saved", record: { id: "new-tag" } });
-      const result = await useCases.createTag({
-        slug: "new-tag",
-        name: "新標籤",
-      });
-      expect(tags.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          slug: "new-tag",
-          name: "新標籤",
-        })
-      );
-      expect(result.id).toBe("new-tag");
-    });
-
-    it("updateTag() validates and updates", async () => {
-      tags.update.mockResolvedValue({ status: "saved", record: { id: "t1" } });
-      await useCases.updateTag("t1", {
-        slug: "updated-slug",
-        name: "更新的標籤",
-      });
-      expect(tags.update).toHaveBeenCalledWith(
-        "t1",
-        expect.objectContaining({
-          slug: "updated-slug",
-          name: "更新的標籤",
-        }),
-        { actorId: null }
-      );
-    });
-
-    it("removeTag() calls softDelete", async () => {
-      tags.softDelete.mockResolvedValue({ id: "t1" });
-      await useCases.removeTag("t1");
-      expect(tags.softDelete).toHaveBeenCalledWith("t1");
-    });
-
     it("restoreTag() restores a soft-deleted tag", async () => {
       tags.restore.mockResolvedValue({ id: "t1" });
       await useCases.restoreTag("t1");

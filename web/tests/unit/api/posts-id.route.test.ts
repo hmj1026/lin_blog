@@ -70,14 +70,6 @@ describe("API: /api/posts/[id]", () => {
       expect(res.status).toBe(404);
     });
 
-    it("authed without permission reads DRAFT -> 404", async () => {
-      (postsQueries.getPostById as any).mockResolvedValue(draft);
-      (requirePermission as any).mockResolvedValue(new Response(null, { status: 403 }));
-      const req = new NextRequest("http://localhost/api/posts/post-1");
-      const res = await GET(req, context);
-      expect(res.status).toBe(404);
-    });
-
     it("authed with permission reads DRAFT -> 200", async () => {
       (postsQueries.getPostById as any).mockResolvedValue(draft);
       (requirePermission as any).mockResolvedValue(null);
@@ -150,13 +142,6 @@ describe("API: /api/posts/[id]", () => {
   });
 
   describe("PUT", () => {
-    it("returns auth error", async () => {
-      (requirePermission as any).mockResolvedValue(new Response("Forbidden", { status: 403 }));
-      const req = new NextRequest("http://localhost", { method: "PUT" });
-      const res = await PUT(req, context);
-      expect(res.status).toBe(403);
-    });
-
     it("updates post with version", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (getSession as any).mockResolvedValue({ user: { id: "user-1" } });

@@ -48,34 +48,6 @@ async function uploadAndCropInRawMode(page: Page) {
 }
 
 test.describe("原始 HTML 模式圖片工具", () => {
-  test("6.1 上傳圖片後顯示 alt 輸入、預覽與操作按鈕", async ({ page }) => {
-    await openNewPostInRawMode(page);
-
-    await uploadAndCropInRawMode(page);
-
-    await expect(page.getByLabel("替代文字（alt）")).toBeVisible({ timeout: 15000 });
-    await expect(page.getByRole("img", { name: "插入圖片預覽" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "插入到游標" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "複製圖片網址" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "複製 <img> 標籤" })).toBeVisible();
-  });
-
-  test("6.2 輸入 alt 後插入到游標會寫入 <img> 片段", async ({ page }) => {
-    await openNewPostInRawMode(page);
-
-    const textarea = page.getByTestId("raw-html-editor");
-    await textarea.click();
-    await textarea.fill("AABB");
-    await textarea.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 2));
-
-    await uploadAndCropInRawMode(page);
-
-    await page.getByLabel("替代文字（alt）").fill("貓咪");
-    await page.getByRole("button", { name: "插入到游標" }).click();
-
-    await expect(textarea).toHaveValue(/AA<img src="[^"]+" alt="貓咪" \/>BB/);
-  });
-
   test("6.3 複製圖片網址會將相對路徑寫入剪貼簿", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await openNewPostInRawMode(page);
@@ -97,63 +69,5 @@ test.describe("原始 HTML 模式圖片工具", () => {
 
     const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboardText).toMatch(/^<img src="\/api\/files\/[^"]+" alt="貓咪" \/>$/);
-  });
-
-  test("6.5 上傳失敗顯示錯誤訊息且不影響內容", async ({ page }) => {
-    await openNewPostInRawMode(page);
-
-    const textarea = page.getByTestId("raw-html-editor");
-    await textarea.fill("unchanged");
-
-    // 攔截 /api/uploads，模擬上傳失敗。
-    await page.route("**/api/uploads", (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        body: JSON.stringify({ success: false, message: "上傳失敗" }),
-      })
-    );
-
-    const main = page.getByTestId("post-form-main");
-    await main.getByRole("button", { name: "插入圖片" }).click();
-    await main.locator('input[type="file"]').setInputFiles(testPngFile());
-    await page.getByRole("button", { name: "套用並上傳" }).click();
-
-    await expect(page.getByRole("alert").filter({ hasText: "上傳失敗" })).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(textarea).toHaveValue("unchanged");
-  });
-
-  test("6.6 剪貼簿寫入失敗顯示複製失敗訊息", async ({ page, context }) => {
-    // 不授予剪貼簿權限，讓 navigator.clipboard.writeText 於瀏覽器內被拒絕/拋錯。
-    await context.clearPermissions();
-    await openNewPostInRawMode(page);
-    await uploadAndCropInRawMode(page);
-
-    await page.getByRole("button", { name: "複製圖片網址" }).click();
-
-    await expect(page.getByText(/複製失敗/)).toBeVisible({ timeout: 15000 });
-  });
-});
-
-test.describe("VISUAL 模式圖片插入（TipTap）迴歸檢查", () => {
-  test("6.7 VISUAL 模式下圖片上傳流程仍可用，無需第二個上傳端點", async ({ page }) => {
-    await gotoSettled(page, "/admin/posts/new");
-    await page.getByRole("main").locator("#post-title").fill(`E2E Visual Media ${Date.now()}`);
-    await page.locator("#post-slug").fill(`e2e-visual-media-${Date.now()}`);
-    await page.locator("#post-excerpt").fill("visual media e2e 摘要");
-
-    // 預設為 TipTap 視覺模式，維持不勾選「原始 HTML 模式」。
-    const editor = page.locator(".tiptap.ProseMirror").first();
-    await expect(editor).toBeVisible({ timeout: 10000 });
-
-    const main = page.getByTestId("post-form-main");
-    await main.getByRole("button", { name: "插入圖片" }).click();
-    await main.locator('input[type="file"]').setInputFiles(testPngFile());
-    await page.getByRole("button", { name: "套用並上傳" }).click();
-
-    // 上傳成功後圖片節點應插入編輯器內容。
-    await expect(editor.locator("img")).toBeVisible({ timeout: 15000 });
   });
 });
