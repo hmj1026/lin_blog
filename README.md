@@ -125,7 +125,8 @@ docker compose exec blog node scripts/init-admin.js                             
 ```bash
 cd web
 npm run test        # 單元測試
-npm run test:e2e    # E2E 測試
+npm run test:e2e    # E2E 測試（正式建置）
+npm run test:e2e:dev # 需要測試替身的 E2E 測試
 ```
 
 ---

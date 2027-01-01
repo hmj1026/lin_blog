@@ -10,7 +10,8 @@ import { gotoSettled } from "./helpers/streaming";
 /** E2E：電子報頁的文案、訂閱位置、匯出與永久刪除。 */
 test.describe.configure({ mode: "serial" });
 
-test.describe("newsletter admin", () => {
+// 匯出與刪除使用第一案以 CAPTCHA 替身送出的申請，整組一起執行
+test.describe("newsletter admin", { tag: DEV_SERVER }, () => {
   const prisma = createPrismaClient(loadDatabaseUrl());
   const email = `newsletter-admin-${randomUUID()}@example.test`;
   const title = `E2E 週報 ${randomUUID().slice(0, 8)}`;
@@ -34,7 +35,7 @@ test.describe("newsletter admin", () => {
     await prisma.$disconnect();
   });
 
-  test("電子報頁儲存的文案顯示在首頁，首頁申請記下訂閱位置", { tag: DEV_SERVER }, async ({ page }) => {
+  test("電子報頁儲存的文案顯示在首頁，首頁申請記下訂閱位置", async ({ page }) => {
     await gotoSettled(page, "/admin/subscribers");
     await expect(page.getByRole("heading", { level: 1, name: "電子報" })).toBeVisible();
     const panel = page.getByRole("region", { name: "訂閱服務設定" });
