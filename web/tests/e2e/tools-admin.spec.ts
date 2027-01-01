@@ -110,7 +110,26 @@ test("修改已上架的工具，發布前公開內容不變", async ({ page, co
   await button(page, "上架").click();
   await expect(button(page, "下架")).toBeVisible();
   expect((await readTool(id)).slug).toBe(`${prefix}-renamed`);
-  expect(await prisma.toolSlugHistory.findUnique({ where: { slug: `${prefix}-live` } })).toMatchObject({ toolId: id });
+  const redirect = await page.request.get(`/tools/${prefix}-live`, { maxRedirects: 0 });
+  expect(redirect.status()).toBe(301);
+  expect(redirect.headers().location).toContain(`/tools/${prefix}-renamed`);
+});
+
+test("別的分頁下架後，舊分頁按發布更新不會重新上架", async ({ page, context }) => {
+  const { id } = await createTool("CHECKLIST", "stale", { published: true });
+  await openEditor(page, id);
+  await page.getByLabel("名稱", { exact: true }).fill("舊分頁的修改");
+  await expect(page.getByText("草稿已儲存")).toBeVisible();
+  const other = await context.newPage();
+  await openEditor(other, id);
+  await button(other, "下架").click();
+  await expect(other.getByText("工具已下架，訪客看不到了。")).toBeVisible();
+
+  await button(page, "發布更新").click();
+  await expect(page.getByText(/工具已被下架，這次沒有發布/)).toBeVisible();
+  await expect(button(page, "下架")).toHaveCount(0);
+  await expect(button(page, "上架")).toBeVisible();
+  expect((await readTool(id)).published).toBe(false);
 });
 
 test("上架被擋時列出全部問題、標出欄位並移到第一欄", async ({ page }) => {
@@ -247,6 +266,17 @@ test("列表與各類型編輯頁在 375 與 1280px 沒有水平捲動，可點�
         expect(await overflow(page)).toBeLessThanOrEqual(0);
         if (directory) await page.screenshot({ path: path.join(directory, `${name}-${width}.png`), fullPage: true });
         expect.soft(await undersized(page), `${width}px ${name}`).toEqual([]);
+      });
+      if (name === "list") continue;
+      await test.step(`${width}px ${name} 預覽`, async () => {
+        const response = await page.goto(`${url}/preview`);
+        expect(response?.headers()["cache-control"]).toContain("no-store");
+        await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+        // 掛載完成前整頁停用
+        await expect(page.locator("[data-site-layout]:not([inert])")).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        if (directory) await page.screenshot({ path: path.join(directory, `preview-${name}-${width}.png`), fullPage: true });
       });
     }
   }

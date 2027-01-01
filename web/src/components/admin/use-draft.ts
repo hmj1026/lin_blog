@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { getApiErrorMessage, isApiSuccess, parseApiResponse } from "@/lib/api-client";
-import { POST_NOT_PUBLIC_CODE } from "@/lib/errors";
+import { POST_NOT_PUBLIC_CODE, PUBLISH_STATE_CHANGED_CODE } from "@/lib/errors";
 import { leaveReloadNotice } from "./reload-notice";
 import { useUnsavedChanges } from "./use-unsaved-changes";
 
@@ -54,7 +54,7 @@ function fillPublishedAt(json: string, publishedAt?: string | null): string {
  *
  * content 為目前畫面要儲存的內容；第一次 render 的值視為已儲存。
  */
-export function useDraft({ url, noun = "草稿", content, draft, publicRevision, paused = null, onPublicChanged }: {
+export function useDraft({ url, noun = "草稿", content, draft, publicRevision, expectedPublished, paused = null, onPublicChanged }: {
   /** 草稿端點；發布為其下的 `/publish`。 */
   url: string;
   /** 錯誤訊息中的稱呼，與 `DraftToolbar` 相同。 */
@@ -62,6 +62,8 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
   content: object;
   draft: DraftMeta | null;
   publicRevision: number;
+  /** 有給時發布會帶上畫面以為的公開狀態，伺服器發現不同就拒絕。 */
+  expectedPublished?: boolean;
   /** 內容會移除格式而暫停自動儲存時的說明；手動儲存不受影響。 */
   paused?: string | null;
   /** 自己發布成功（`published`），或發布時得知公開內容已被其他人更新。文章發布成功時帶上公開的發布時間。 */
@@ -212,7 +214,7 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
     publish: (confirm?: number) => exclusively("publish", async () => {
       setActionError(null);
       const result = await request<{ publicRevision: number; publishedAt?: string | null; skippedCategories?: string[]; skippedTags?: string[] }>(
-        `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, publicRevision: base, confirm }),
+        `${url}/publish`, "發布失敗", "POST", JSON.stringify({ revision: saved.revision, publicRevision: base, confirm, published: expectedPublished }),
       );
       setOverwrite(null);
       if ("data" in result) {
@@ -227,7 +229,10 @@ export function useDraft({ url, noun = "草稿", content, draft, publicRevision,
         setOverwrite({ message: result.message, publicRevision: result.publicRevision! });
         onPublicChanged?.(false);
       }
-      else if (result.status === 412) setConflict(result.message);
+      else if (result.status === 412) {
+        setConflict(result.message);
+        if (result.code === PUBLISH_STATE_CHANGED_CODE) onPublicChanged?.(false);
+      }
       else if (result.code === POST_NOT_PUBLIC_CODE) setUnavailable(result.message);
       else setActionError(result);
     }),

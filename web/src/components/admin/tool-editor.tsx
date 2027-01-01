@@ -32,6 +32,12 @@ export function ToolEditor({ id, initial, draft, publicRevision, published, publ
   const router = useRouter();
   const [tool, setTool] = useState<Tool>(() => draft?.content ?? initial);
   const [listed, setListed] = useState(published);
+  // 重新整理帶回不同的上架狀態（別人上架或下架）時跟著更新
+  const [seen, setSeen] = useState(published);
+  if (seen !== published) {
+    setSeen(published);
+    setListed(published);
+  }
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -41,6 +47,7 @@ export function ToolEditor({ id, initial, draft, publicRevision, published, publ
     content: tool,
     draft,
     publicRevision,
+    expectedPublished: listed,
     onPublicChanged: (success) => {
       if (success) {
         setListed(true);

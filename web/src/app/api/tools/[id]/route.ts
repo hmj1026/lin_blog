@@ -11,10 +11,11 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, context: Context) {
   return guardedRoute(request, "posts:write", "admin.tools.detail_failed", async () => {
     const { id } = await context.params;
+    // 版本號先讀：讀取期間有人發布時，之後的發布會被衝突擋下
+    const publicRevision = await toolDraftUseCases.publicRevision(id);
     const tool = await toolsUseCases.getAdmin(id);
     if (!tool) return jsonError("工具不存在", 404);
     const draft = await toolDraftUseCases.get(id);
-    const publicRevision = await toolDraftUseCases.publicRevision(id);
     return jsonOk({ ...tool, draft, publicRevision });
   }, toolErrors);
 }

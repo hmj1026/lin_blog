@@ -51,6 +51,22 @@ describe("工具編輯頁", () => {
     expect(screen.getByText(/請填寫第 1 項內容/)).toBeVisible();
     expect(screen.getByText(/請輸入解決什麼問題/)).toBeVisible();
   });
+  it("發布帶上畫面預期的上架狀態；別人已下架時不發布，按鈕改為上架", async () => {
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      Response.json({ success: false, message: "工具已被下架，這次沒有發布", code: "PUBLISH_STATE_CHANGED" }, { status: 412 }),
+    );
+    const saved = { content: cases[0], revision: 2, editorName: null, updatedAt: "2027-01-01T00:00:00Z" };
+    const editor = (published: boolean) => <ToolEditor id="1" initial={cases[0]} draft={saved} publicRevision={4} published={published} posts={[]} />;
+    const view = render(editor(true));
+    fireEvent.click(screen.getByRole("button", { name: "發布更新" }));
+    await waitFor(() => expect(screen.getByText(/工具已被下架，這次沒有發布/)).toBeVisible());
+    expect(JSON.parse(fetcher.mock.calls[0][1]!.body as string)).toMatchObject({ revision: 2, published: true });
+    // 重新整理帶回目前的狀態
+    view.rerender(editor(false));
+    expect(screen.getByRole("button", { name: "上架" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "下架" })).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
   it("下架後可直接繼續編輯，按鈕改為上架", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ success: true, data: null }));
     show(cases[0], true);

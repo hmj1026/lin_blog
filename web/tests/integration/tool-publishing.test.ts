@@ -2,6 +2,7 @@ import { afterAll, beforeEach, expect, it } from "vitest";
 import { ApiException } from "@/lib/errors";
 import * as toolsModule from "@/modules/tools";
 import { lockMediaReferencesExclusive } from "@/lib/media-reference-lock";
+import { getSiteUrl } from "@/lib/utils/url";
 import { toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
 
@@ -83,7 +84,7 @@ it("未上架工具儲存不影響別人的舊代稱", async () => {
   await publish(owner, moved.revision);
   const { id } = await create("second");
   await save(id, "old");
-  expect(await toolsModule.toolPublicQueries.resolveFormerSlug("old")).toBe("current");
+  expect(await toolsModule.toolPublicQueries.listFormerSlugs()).toEqual([{ slug: "old", tool: { slug: "current" } }]);
 });
 
 it("兩個分頁編輯未上架工具，後儲存的收到 412", async () => {
@@ -179,7 +180,43 @@ it("代稱重複與競爭只允許一筆成功", async () => {
   await expect(create("shared")).rejects.toMatchObject({ status: 409 });
 });
 
-it("改回自己的舊代稱不自轉，新工具取用別人的舊代稱會移除舊紀錄", async () => {
+it("建立取用別人的舊代稱不移除轉址，上架時才移除", async () => {
+  const owner = await listed("old");
+  const moved = await save(owner, "current");
+  await publish(owner, moved.revision);
+  const { id } = await create("old");
+  expect(await db.toolSlugHistory.findUnique({ where: { slug: "old" } })).toMatchObject({ toolId: owner });
+  await publish(id);
+  expect(await db.toolSlugHistory.findUnique({ where: { slug: "old" } })).toBeNull();
+});
+
+it.each([
+  [true, "工具已被下架"],
+  [false, "工具已被上架"],
+])("畫面以為上架狀態是 %s 而實際相反時拒絕發布", async (expected, message) => {
+  const id = await listed();
+  const draft = await save(id);
+  if (expected) await toolsUseCases.unpublish(id);
+  const before = await row(id);
+  const publicRevision = await toolDraftUseCases.publicRevision(id);
+  await expect(toolDraftUseCases.publish(id, { revision: draft.revision, publicRevision, published: expected === before.published ? !expected : expected }, null))
+    .rejects.toMatchObject({ status: 412, code: "PUBLISH_STATE_CHANGED", message: expect.stringContaining(message) });
+  expect(await row(id)).toEqual(before);
+  expect(await toolDraftUseCases.get(id)).not.toBeNull();
+});
+
+it.each(["相對路徑", "完整網址"])("下載連結以%s指向已刪除的本站檔案時拒絕儲存", async (form) => {
+  const image = await db.upload.create({ data: { originalName: "表.png", storageKey: "download.png", mimeType: "image/png", size: 1, deletedAt: new Date() } });
+  const path = `/api/files/${image.id}`;
+  const content = { ...common, text: "說明", url: form === "相對路徑" ? path : `${getSiteUrl()}${path}` };
+  const download = { slug: "download", kind: "DOWNLOAD" as const, calculatorKey: null, content: { ...content, url: "" } };
+  const { id } = await toolsUseCases.create(download);
+  await expect(toolDraftUseCases.save(id, {
+    content: { ...download, content }, revision: 0, publicRevision: await toolDraftUseCases.publicRevision(id),
+  }, null)).rejects.toMatchObject({ status: 409, code: "MEDIA_DELETED", field: "url" });
+});
+
+it("改回自己的舊代稱不自轉，新工具上架取用別人的舊代稱會移除舊紀錄", async () => {
   const id = await listed("a");
   let draft = await save(id, "b");
   await publish(id, draft.revision);
@@ -187,7 +224,7 @@ it("改回自己的舊代稱不自轉，新工具取用別人的舊代稱會移�
   await publish(id, draft.revision);
   expect(await db.toolSlugHistory.findUnique({ where: { slug: "a" } })).toBeNull();
   expect(await db.toolSlugHistory.findUnique({ where: { slug: "b" } })).toMatchObject({ toolId: id });
-  await create("b");
+  await publish((await create("b")).id);
   expect(await db.toolSlugHistory.findUnique({ where: { slug: "b" } })).toBeNull();
 });
 
@@ -243,10 +280,11 @@ it("下架後改代稱再上架，只有曾公開的代稱轉向新代稱", asyn
   const id = await listed("a");
   await toolsUseCases.unpublish(id);
   expect(await toolsModule.toolPublicQueries.getBySlug("a")).toBeNull();
+  expect(await toolsModule.toolPublicQueries.listFormerSlugs()).toEqual([]);
   const typing = await save(id, "typing");
   const draft = await save(id, "b", typing.revision);
   await publish(id, draft.revision);
-  expect(await toolsModule.toolPublicQueries.resolveFormerSlug("a")).toBe("b");
+  expect(await toolsModule.toolPublicQueries.listFormerSlugs()).toEqual([{ slug: "a", tool: { slug: "b" } }]);
   expect(await db.toolSlugHistory.findMany()).toMatchObject([{ slug: "a", toolId: id }]);
 });
 
@@ -391,7 +429,7 @@ it("改名提交前另一工具取用原代稱，不留下現行代稱的舊紀�
   expect(await db.toolSlugHistory.findUnique({ where: { slug: "race-x" } })).toBeNull();
 });
 
-it("改名與建立同時取用同一舊代稱，只有一方成功且不殘留轉址", async () => {
+it("上架與建立同時取用同一舊代稱，只有一方成功且不殘留轉址", async () => {
   const owner = await listed("race-old");
   const moved = await save(owner, "race-new");
   await publish(owner, moved.revision);
@@ -400,15 +438,13 @@ it("改名與建立同時取用同一舊代稱，只有一方成功且不殘留�
   let pending: Promise<PromiseSettledResult<unknown>[]> | undefined;
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "slug" FROM "ToolSlugHistory" WHERE "slug" = ${"race-old"} FOR UPDATE`;
-    pending = Promise.allSettled([publish(claimant, draft.revision), create("race-old")]);
+    // 上架已改了代稱、卡在清舊紀錄；此時建立同一代稱只能等唯一限制
+    const publishing = publish(claimant, draft.revision);
+    await waitUntilBlocked(tx);
+    pending = Promise.allSettled([publishing, create("race-old")]);
     await waitUntilBlocked(tx, 2);
   });
-  const results = await pending!;
-  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-  // 建立輸掉是 409；上架輸掉會指出代稱欄位
-  expect(results.filter((result) => result.status === "rejected")).toMatchObject([
-    { reason: { status: expect.toBeOneOf([400, 409]) } },
-  ]);
+  expect(await pending!).toMatchObject([{ status: "fulfilled" }, { status: "rejected", reason: { status: 409 } }]);
   expect(await db.tool.count({ where: { slug: "race-old" } })).toBe(1);
   expect(await db.toolSlugHistory.findUnique({ where: { slug: "race-old" } })).toBeNull();
 });

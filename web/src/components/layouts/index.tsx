@@ -19,6 +19,8 @@ import { V9Services } from "./v9/templates/services";
 import { V9CaseList } from "./v9/templates/case-list";
 import { V9Contact } from "./v9/templates/contact";
 import { V9PostList } from "./v9/templates/post-list";
+import { V9ToolList } from "./v9/templates/tool-list";
+import { V9ToolDetail } from "./v9/templates/tool-detail";
 import type { PageTemplates } from "@/components/templates/types";
 import { getEditorialHome } from "@/lib/server/storefront";
 import { getV9Home } from "@/lib/server/storefront-v9";
@@ -53,6 +55,7 @@ export const LAYOUT_COMPONENTS: Record<SiteLayout, LayoutComponents> = {
     templates: {
       postList: V9PostList, post: V9Post, caseList: V9CaseList, case: V9Case, services: V9Services,
       contentPage: V9ContentPage, contact: V9Contact,
+      toolList: V9ToolList, toolDetail: V9ToolDetail,
     },
     Footer: V9Footer,
     Home: async ({ homepage }) => <V9Home {...await getV9Home(homepage)} />,

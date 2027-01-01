@@ -17,7 +17,7 @@ export interface ToolRepository {
   publicRevision(id: string): Promise<number>;
   save(id: string, input: { content: unknown; revision: number; publicRevision?: number }, actorId: string | null): Promise<ToolDraft>;
   discard(id: string, input: { revision: number }): Promise<void>;
-  publish(id: string, input: { revision: number; confirm?: number; publicRevision?: number }, actorId: string | null): Promise<{ publicRevision: number }>;
+  publish(id: string, input: { revision: number; confirm?: number; publicRevision?: number; published?: boolean }, actorId: string | null): Promise<{ publicRevision: number }>;
   unpublish(id: string): Promise<void>;
   remove(id: string): Promise<void>;
   restore(id: string, payload: { slug: string; content: unknown }, options: { revision: number; replace: boolean; editorId: string | null }): Promise<void>;

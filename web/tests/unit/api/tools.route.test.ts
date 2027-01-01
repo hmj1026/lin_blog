@@ -4,7 +4,7 @@ import { toolsUseCases, toolDraftUseCases, ToolPublishError, ToolValidationError
 import { GET, POST } from "@/app/api/tools/route";
 import { recordAuditEventSafely } from "@/lib/server/audit-safe";
 import { revalidatePublicContent } from "@/lib/server/public-cache";
-import { DELETE as remove } from "@/app/api/tools/[id]/route";
+import { DELETE as remove, GET as detail } from "@/app/api/tools/[id]/route";
 import { POST as unpublish } from "@/app/api/tools/[id]/unpublish/route";
 import { PUT } from "@/app/api/tools/[id]/draft/route";
 import { POST as publish } from "@/app/api/tools/[id]/draft/publish/route";
@@ -33,6 +33,15 @@ describe("工具後台 API", () => {
     const create = vi.spyOn(toolsUseCases, "create");
     expect((await POST(request("POST", { kind: "CHECKLIST", slug: "", content: { name: "" } }))).status).toBe(400);
     expect(create).not.toHaveBeenCalled();
+  });
+  it("單筆先讀公開版本再讀內容與草稿，期間的發布才會被衝突擋下", async () => {
+    const order: string[] = [];
+    const record = (name: string, value: unknown) => async () => { order.push(name); return value as never; };
+    vi.spyOn(toolDraftUseCases, "publicRevision").mockImplementation(record("publicRevision", 3));
+    vi.spyOn(toolsUseCases, "getAdmin").mockImplementation(record("tool", { id: "t1" }));
+    vi.spyOn(toolDraftUseCases, "get").mockImplementation(record("draft", null));
+    expect((await detail(request("GET"), context)).status).toBe(200);
+    expect(order).toEqual(["publicRevision", "tool", "draft"]);
   });
   it("欄位與上架問題保留在錯誤回應", async () => {
     vi.spyOn(toolDraftUseCases, "get").mockResolvedValue(null);

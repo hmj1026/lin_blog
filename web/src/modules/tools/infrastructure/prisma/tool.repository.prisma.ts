@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { uniqueConflictFields } from "@/lib/prisma-errors";
-import { ApiException, PublicContentChanged, badRequest, conflict, notFoundError } from "@/lib/errors";
+import { ApiException, PUBLISH_STATE_CHANGED_CODE, PublicContentChanged, badRequest, conflict, notFoundError } from "@/lib/errors";
 import { lockMediaReferencesShared } from "@/lib/media-reference-lock";
 import { latestRevisionId, lockRevisions, recordToolVersion, withRevision } from "@/modules/revisions/record";
 import type { ToolRepository } from "../../application/ports";
@@ -115,9 +115,8 @@ export const toolRepositoryPrisma: ToolRepository = {
       return await prisma.$transaction(async (tx) => {
         await lockMediaReferencesShared(tx);
         await assertToolMedia(tx, value);
-        const row = await tx.tool.create({ data: { ...value, content: json(value.content) } });
-        await tx.toolSlugHistory.deleteMany({ where: { slug: value.slug } });
-        return row;
+        // 建立時不動舊代稱紀錄：尚未公開，原本的轉址要留到上架
+        return tx.tool.create({ data: { ...value, content: json(value.content) } });
       });
     } catch (error) {
       const fields = conflictFields(error);
@@ -154,8 +153,12 @@ export const toolRepositoryPrisma: ToolRepository = {
       await tx.toolDraft.delete({ where: { toolId: id } });
     });
   },
-  async publish(id: string, input: { revision: number; confirm?: number; publicRevision?: number }, actorId: string | null) {
+  async publish(id: string, input: { revision: number; confirm?: number; publicRevision?: number; published?: boolean }, actorId: string | null) {
     return locked(id, async (tx, row) => {
+      // 舊分頁按「發布更新」不可把別人剛下架的工具重新上架
+      if (input.published !== undefined && input.published !== row.published) {
+        throw new ApiException(`工具已被${row.published ? "上架" : "下架"}，這次沒有發布`, 412, PUBLISH_STATE_CHANGED_CODE);
+      }
       const draft = await tx.toolDraft.findUnique({ where: { toolId: id } });
       if ((draft?.revision ?? 0) !== input.revision) throw stale();
       if (row.published && !draft) throw notFoundError("沒有未發布的草稿");

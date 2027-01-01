@@ -26,6 +26,9 @@
   /* 關於我頁首（有人物圖時）的米色底，依定案預覽比 --v9-cream 深 */
   --v9-abh: #e3dace;
   --v9-deep: #2b3329;
+  /* 深綠區塊上的文字與分隔線，深淺色模式相同 */
+  --v9-deep-text: #eef0e9;
+  --v9-deep-line: #4d5748;
   --v9-shadow: rgb(43 51 41 / 0.25);
   /* 疊在照片上的漸層與文字：以全白與全黑的照片驗證，見 tests/unit/ci/v9-contrast.test.ts */
   --v9-hero-veil: 239 231 219;

@@ -6,6 +6,8 @@ export const VERSION_CONFLICT_CODE = "VERSION_CONFLICT";
 export const POST_PUBLIC_CODE = "POST_PUBLIC";
 /** 儲存或發布變更時文章已不公開；須重新載入後直接儲存。 */
 export const POST_NOT_PUBLIC_CODE = "POST_NOT_PUBLIC";
+/** 發布時上架狀態和畫面以為的不同；須讓使用者看到目前狀態再決定。 */
+export const PUBLISH_STATE_CHANGED_CODE = "PUBLISH_STATE_CHANGED";
 export const MEDIA_DELETED_CODE = "MEDIA_DELETED";
 /** 新指定的精選案例不是已公開的案例；畫面須移到案例欄位。 */
 export const FEATURED_CASE_CODE = "FEATURED_CASE_UNAVAILABLE";

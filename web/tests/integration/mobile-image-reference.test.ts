@@ -61,9 +61,11 @@ describe("工具圖片引用（資料庫）", () => {
       toolId: tool.id, baseRevision: 0,
       content: { slug: "tool", content: { name: "草稿名稱", html: content(images[3].id, images[4].id), ogImage: src(5) } },
     } });
-    for (const image of images) {
+    for (const [index, image] of images.entries()) {
       expect(await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced(image.id)).toMatchObject({ ok: false, reason: "referenced" });
-      expect((await mediaReferenceRepositoryPrisma.listStructuredReferences(image.id)).map(({ label }) => label).join()).toContain("工具名稱");
+      // 草稿引用的圖片顯示草稿的工具名稱
+      expect((await mediaReferenceRepositoryPrisma.listStructuredReferences(image.id)).map(({ label }) => label).join())
+        .toContain(index < 3 ? "工具名稱" : "草稿名稱");
     }
     expect((await mediaReferenceRepositoryPrisma.listStructuredReferences(images[1].id))[0].label).toContain("手機版圖片");
     expect((await mediaReferenceRepositoryPrisma.listStructuredReferences(images[4].id))[0].label).toContain("手機版圖片");

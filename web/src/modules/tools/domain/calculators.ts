@@ -27,6 +27,12 @@ export function invalidCalculatorFields(key: CalculatorKey, input: CalculatorInp
     return !Number.isFinite(number) || number <= 0 || number > field.max;
   }).map((field) => field.key);
 }
+/** 前台用：選填欄位填錯時不拿來計算，其他結果照常；`ignored` 供該欄提示。 */
+export function omitInvalidOptional(key: CalculatorKey, input: CalculatorInput) {
+  const invalid = invalidCalculatorFields(key, input);
+  const ignored = calculatorDefinitions[key].fields.filter((field) => field.optional && invalid.includes(field.key)).map((field) => field.key);
+  return { input: Object.fromEntries(Object.entries(input).filter(([name]) => !ignored.includes(name))), ignored };
+}
 type Result<T> = { ok: true; value: T } | { ok: false; fields: string[] };
 export function calculateAdBudget(input: CalculatorInput): Result<{ inquiries: number; clicks: number; monthlyAdSpend: number; adCostPerDeal: number; profitAfterAdCostPerDeal?: number }> {
   const fields = invalidCalculatorFields("ad-budget", input);

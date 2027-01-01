@@ -4,7 +4,8 @@ import type { ToolRepository } from "./ports";
 
 const revision = z.number({ error: "修訂號不正確" }).int("修訂號不正確").min(0, "修訂號不正確");
 const save = z.object({ content: z.unknown(), revision, publicRevision: revision.optional() });
-const publish = z.object({ revision, confirm: revision.optional(), publicRevision: revision.optional() });
+/** `published` 是畫面以為的上架狀態。 */
+const publish = z.object({ revision, confirm: revision.optional(), publicRevision: revision.optional(), published: z.boolean().optional() });
 const discard = z.object({ revision });
 
 function parse<T>(schema: z.ZodType<T>, payload: unknown): T {

@@ -1782,3 +1782,20 @@
   /* 照片排在上方；只改畫面順序，朗讀仍是標題在前 */
   .v9-portrait { order: -1; height: auto; aspect-ratio: 4 / 5; }
 }
+
+/* 行銷工具箱：結構在 components/tools/tools.css，這裡只調變數 */
+[data-site-layout="v9"] {
+  --tool-page-block: 24px 92px;
+  --tool-page-inline: var(--v9-pad);
+  --tool-card-radius: 14px;
+  --tool-shadow: 0 1px 0 var(--color-line), 0 24px 60px -30px var(--v9-shadow);
+  --tool-preview-bg: var(--v9-mist);
+  --tool-on-brand: var(--v9-on-brand);
+  --tool-result-bg: var(--v9-deep);
+  --tool-result-text: var(--v9-deep-text);
+  --tool-result-line: var(--v9-deep-line);
+}
+
+@media (max-width: 640px) {
+  [data-site-layout="v9"] { --tool-page-block: 20px 52px; }
+}

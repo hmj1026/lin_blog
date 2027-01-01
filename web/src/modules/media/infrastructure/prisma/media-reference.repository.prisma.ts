@@ -1,3 +1,4 @@
+import { siteFilePath } from "@/lib/media/site-file";
 import { toolName } from "@/modules/tools/client";
 import type { DraftPage } from "@/modules/page-drafts/client";
 import { HOME_SECTION_LABELS, placementLabel } from "@/modules/site-appearance/client";
@@ -69,6 +70,9 @@ function toolReferences({ type, id, content, name, uploadId }: {
   const found: MediaReference[] = [];
   if (content.ogImage === src) {
     found.push({ ...base, field: "ogImage", certainty: "exact", label: `${owner}分享圖片：${name}` });
+  }
+  if (siteFilePath(content.url) === src) {
+    found.push({ ...base, field: "url", certainty: "exact", label: `${owner}下載連結：${name}` });
   }
   const html = typeof content.html === "string" ? content.html : "";
   if (html.includes(src)) {
@@ -210,7 +214,7 @@ async function collectReferences(
   for (const { toolId, content, tool } of toolDrafts) {
     // 草稿內容含代稱與類型，實際欄位在下一層
     const inner = isRecord(content) ? content.content : null;
-    references.push(...toolReferences({ type: "tool-draft", id: toolId, content: inner, name: toolName(tool.content), uploadId }));
+    references.push(...toolReferences({ type: "tool-draft", id: toolId, content: inner, name: toolName(inner ?? tool.content), uploadId }));
   }
   for (const { postId, post } of versions) {
     references.push({ resourceType: "post-version", resourceId: postId, field: "caseCoverImage", certainty: "exact", label: `變更紀錄的案例封面：${post.title}` });
