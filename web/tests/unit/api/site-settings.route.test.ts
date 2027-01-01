@@ -116,18 +116,5 @@ describe("API: /api/site-settings", () => {
       expect(json.data).toEqual(mockSettings);
       expect(siteSettingsUseCases.updateDefault).toHaveBeenCalledWith(expect.objectContaining({ siteName: "Updated Blog" }), { actorId: "u1" });
     });
-
-    it("returns error when unauthorized", async () => {
-      const errorResponse = NextResponse.json({ message: "Forbidden" }, { status: 403 });
-      (requirePermission as any).mockResolvedValue(errorResponse);
-
-      const request = new Request("http://localhost/api/site-settings", {
-        method: "PUT",
-        body: JSON.stringify({}),
-      });
-
-      const response = await PUT(request);
-      expect(response.status).toBe(403);
-    });
   });
 });

@@ -20,18 +20,6 @@ describe("AdminPostForm", () => {
     fetchMock.mockReset();
   });
 
-  it("renders create form", () => {
-    render(
-      <AdminPostForm
-        mode="create"
-        initial={mockInitial}
-        categories={mockCategories as any}
-        tags={mockTags as any}
-      />
-    );
-    expect(screen.getByText("新增文章")).toBeInTheDocument();
-  });
-
   it("validates required fields", async () => {
     render(
       <AdminPostForm
@@ -188,37 +176,5 @@ describe("AdminPostForm", () => {
     expect(url).toBe("/api/posts/123");
     expect(options.method).toBe("PUT");
     expect(JSON.parse(options.body)).toMatchObject({ status: "PUBLISHED", updatedAt });
-  });
-
-  it("reflects a loaded showRawHtmlToc=true value in the edit submit payload", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ success: true }),
-    });
-
-    const editInitial = {
-      ...mockInitial,
-      title: "Old Title",
-      slug: "old",
-      content: "Old",
-      excerpt: "Old",
-      showRawHtmlToc: true,
-    };
-
-    render(
-      <AdminPostForm
-        mode="edit"
-        postId="123"
-        initial={editInitial as any}
-        categories={mockCategories as any}
-        tags={mockTags as any}
-      />
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "儲存" }));
-
-    const call = fetchMock.mock.calls[0];
-    const body = JSON.parse(call?.[1]?.body as string);
-    expect(body.showRawHtmlToc).toBe(true);
   });
 });

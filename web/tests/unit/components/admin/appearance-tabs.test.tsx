@@ -246,12 +246,6 @@ describe("版面圖片頁籤", () => {
     expect(card("服務圖片：服務1")).toHaveTextContent("建議尺寸 1200×900");
   });
 
-  it("支援的版型不顯示說明；尚未公開的服務提示先發布", () => {
-    setup({ ...images, content: { layout: "V9" as never }, unpublishedServices: ["新服務"] });
-    expect(panel("版面圖片")).not.toHaveTextContent("目前版型不使用");
-    expect(panel("版面圖片")).toHaveTextContent("「新服務」尚未公開，發布服務項目後才能放圖");
-  });
-
   it("替代文字、焦點可用數字、點選與方向鍵設定，不放圖片後清空", async () => {
     const send = server();
     const user = setup({ ...images, content: { placements: { life: placed("/api/files/a") } } });
@@ -458,9 +452,10 @@ describe("測試站驗收的修正", () => {
     expect(screen.getByText(/目前沒有任何版型會顯示版面圖片/)).toBeInTheDocument();
   });
 
-  it("草稿選用支援的版型時說明會顯示", () => {
+  it("草稿選用支援的版型時說明會顯示；尚未公開的服務提示先發布", () => {
     server();
-    setup({ initialTab: "images", content: { layout: "V9" as never } });
+    setup({ initialTab: "images", content: { layout: "V9" as never }, unpublishedServices: ["新服務"] });
+    expect(panel("版面圖片")).toHaveTextContent("「新服務」尚未公開，發布服務項目後才能放圖");
     expect(within(panel("版面圖片")).getByText("目前版型「V9」會顯示這些圖片。")).toBeInTheDocument();
   });
 

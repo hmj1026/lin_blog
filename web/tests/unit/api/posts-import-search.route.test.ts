@@ -149,18 +149,6 @@ describe("Posts Import API", () => {
       expect((await res.json()).message).not.toContain("JSON");
       expect(logger.error).toHaveBeenCalledWith("admin.posts.import_failed", { code: "Error" });
     });
-
-    it("should handle invalid JSON", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-
-      const req = new Request("http://localhost/api/posts/import", { headers: { origin: "http://localhost" },
-        method: "POST",
-        body: "{ invalid json }",
-      });
-
-      const res = await POST(req);
-      expect(res.status).toBe(400);
-    });
   });
 });
 

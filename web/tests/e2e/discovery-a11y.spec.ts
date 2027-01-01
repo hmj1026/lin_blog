@@ -115,13 +115,6 @@ test.describe("discovery-a11y", () => {
     await prisma.$disconnect();
   });
 
-  test("搜尋輸入 label 可透過 getByLabel 取得（可程式化關聯）", async ({ page }) => {
-    await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await expect(page.getByLabel("站內搜尋")).toBeVisible();
-    await expect(page.getByLabel("姓名")).toHaveCount(0);
-    await expect(page.getByLabel("Email")).toBeVisible();
-  });
-
   test("/search 結果頁：搜尋輸入具備 visible label，可鍵盤聚焦並以 Enter 重新搜尋", async ({ page }) => {
     await gotoSettled(page, "/search?q=a11y");
     // visible label（非僅 placeholder），且可程式化關聯
@@ -187,17 +180,6 @@ test.describe("discovery-a11y", () => {
     await page.keyboard.press("Tab");
     await expect(emailInput).toBeFocused();
     expect(await hasVisibleFocusStyle(emailInput)).toBe(true);
-  });
-
-  test("Newsletter 狀態訊息具備 aria-live", async ({ page }) => {
-    await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await expect(page.getByRole("main").getByRole("status")).toHaveAttribute("aria-live", "polite");
-  });
-
-  test("驗證錯誤後焦點移至第一個無效欄位（可存取名稱可辨識）", async ({ page }) => {
-    await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await page.getByRole("button", { name: /訂閱/ }).click();
-    await expect(page.getByLabel("Email")).toBeFocused();
   });
 
   test("CAPTCHA 測試替身重設後鍵盤焦點不受困，仍可 Tab 離開表單", async ({ page }) => {

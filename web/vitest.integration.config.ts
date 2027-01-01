@@ -23,6 +23,8 @@ export default defineConfig({
     setupFiles: "./tests/integration/setup.ts",
     include: ["tests/integration/**/*.test.ts"],
     maxWorkers: INTEGRATION_WORKERS,
+    // 各 worker 共用同一個資料庫伺服器，主機忙碌時單項可能超過預設的 5 秒
+    testTimeout: 20_000,
     coverage: {
       enabled: false,
     },

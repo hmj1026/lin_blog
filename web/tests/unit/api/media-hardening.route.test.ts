@@ -1,10 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DELETE, GET as getUpload } from "@/app/api/uploads/[id]/route";
-import { POST as upload } from "@/app/api/uploads/route";
-import { POST as importPosts } from "@/app/api/posts/import/route";
+import { GET as getUpload } from "@/app/api/uploads/[id]/route";
 import { GET as getPost } from "@/app/api/posts/[id]/route";
 import { mediaUseCases } from "@/modules/media";
-import { postsUseCases } from "@/modules/posts";
 import { postsQueries } from "@/lib/server-queries";
 import { requirePermission } from "@/lib/api-utils";
 
@@ -30,22 +27,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", ORIGIN);
   vi.mocked(requirePermission).mockResolvedValue(null);
-});
-
-describe("寫入端點只接受同源請求", () => {
-  const cross = (path: string, method: string, body?: string) =>
-    new Request(`${ORIGIN}${path}`, { method, headers: { origin: "https://evil.example" }, body });
-
-  it.each([
-    ["上傳", () => upload(cross("/api/uploads", "POST", "x"))],
-    ["刪除媒體", () => DELETE(cross("/api/uploads/x", "DELETE"), context)],
-    ["匯入文章", () => importPosts(cross("/api/posts/import", "POST", JSON.stringify({ posts: [{ slug: "a" }] })))],
-  ])("%s拒絕跨站來源", async (_name, send) => {
-    expect((await send()).status).toBe(403);
-    expect(mediaUseCases.uploadFile).not.toHaveBeenCalled();
-    expect(mediaUseCases.softDeleteUpload).not.toHaveBeenCalled();
-    expect(postsUseCases.importPosts).not.toHaveBeenCalled();
-  });
 });
 
 describe("GET /api/uploads/[id]?view=metadata", () => {

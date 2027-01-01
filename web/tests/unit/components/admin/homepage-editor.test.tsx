@@ -58,6 +58,7 @@ describe("首頁草稿編輯", () => {
     screen.getByLabelText("上移編輯精選").focus();
     await user.keyboard("{Enter}");
     expect(screen.getByLabelText("下移編輯精選")).toHaveFocus();
+    expect(screen.getByText("編輯精選已移至第 1 位，共 7 位")).toHaveAttribute("aria-live", "polite");
     await user.click(screen.getByLabelText("顯示編輯精選"));
     openSection("編輯精選");
     await user.clear(screen.getByLabelText("編輯精選標題"));
@@ -124,13 +125,6 @@ describe("首頁草稿編輯", () => {
     type("改過的標題");
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     for (const key of Object.keys(layoutContent)) expect(bodyOf(send, 0).content).not.toHaveProperty(key);
-  });
-
-  it("區塊排序後以即時訊息告知位置", async () => {
-    server(saved(1));
-    const user = setup();
-    await user.click(screen.getByLabelText("上移編輯精選"));
-    expect(screen.getByText("編輯精選已移至第 1 位，共 7 位")).toHaveAttribute("aria-live", "polite");
   });
 
   it("儲存進行中即使改回原內容，離開前仍提醒", async () => {

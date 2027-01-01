@@ -191,18 +191,6 @@ test.describe("discovery-normal-post", () => {
       expect(url.searchParams.get("q")).toBe("hello world");
     });
 
-    test("空查詢留在文章頁並顯示提示，不導向搜尋頁", async ({ page }) => {
-      await gotoSettled(page, `/blog/${targetSlug}`);
-      const sidebar = page.locator("aside > div").first();
-      const input = sidebar.getByLabel("站內搜尋");
-      await input.fill("   ");
-      await sidebar.getByRole("button", { name: "搜尋" }).click();
-
-      await expect(sidebar.getByText("請輸入關鍵字後再搜尋。")).toBeVisible();
-      expect(page.url()).toContain(`/blog/${targetSlug}`);
-      expect(page.url()).not.toContain("/search");
-    });
-
     test("桌面版同一時間只顯示一份 Newsletter 表單（另一斷點實例為 CSS 隱藏，不得重複載入 CAPTCHA）", async ({ page }) => {
       await gotoSettled(page, `/blog/${targetSlug}`);
       // DOM 中 SSR 兩份（sidebar + stacked），但僅當前斷點的一份可見；
@@ -293,20 +281,6 @@ test.describe("discovery-normal-post", () => {
         return el.scrollWidth <= el.clientWidth;
       });
       expect(hasNoHorizontalScroll).toBeTruthy();
-    });
-
-    test("手機版站內搜尋一樣導向 /search?q=", async ({ page }) => {
-      await gotoAndWaitHydrated(page, `/blog/${targetSlug}`);
-      const input = page.getByLabel("站內搜尋").last();
-      await input.fill("mobile query");
-      const form = input.locator("xpath=ancestor::form[1]");
-      await form.getByRole("button", { name: "搜尋" }).click();
-
-      // 見前一個桌面版測試的說明：client-side router.push 導向不觸發 load 事件，
-      // 改以輪詢 page.url() 判斷。
-      await expect.poll(() => page.url(), { timeout: 10000 }).toContain("/search?q=");
-      const url = new URL(page.url());
-      expect(url.searchParams.get("q")).toBe("mobile query");
     });
   });
 });

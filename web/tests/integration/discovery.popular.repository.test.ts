@@ -130,7 +130,8 @@ describe("discoveryAnalyticsRepositoryPrisma.listPopularPublishedSince", () => {
     }
     await createViewEvent(publishedPost.id, publishedPost.slug, new Date("2026-01-20T00:00:00.000Z"));
 
-    const result = await discoveryAnalyticsRepositoryPrisma.listPopularPublishedSince({ since: SINCE, until: NOW, take: 5 });
+    // 只取一筆：不公開的文章若佔用名額，公開文章就不會出現
+    const result = await discoveryAnalyticsRepositoryPrisma.listPopularPublishedSince({ since: SINCE, until: NOW, take: 1 });
 
     expect(result.map((r) => r.slug)).toEqual(["published-post"]);
   });
@@ -145,7 +146,8 @@ describe("discoveryAnalyticsRepositoryPrisma.listPopularPublishedSince", () => {
     }
     await createViewEvent(livePost.id, livePost.slug, new Date("2026-01-20T00:00:00.000Z"));
 
-    const result = await discoveryAnalyticsRepositoryPrisma.listPopularPublishedSince({ since: SINCE, until: NOW, take: 5 });
+    // 只取一筆：不公開的文章若佔用名額，公開文章就不會出現
+    const result = await discoveryAnalyticsRepositoryPrisma.listPopularPublishedSince({ since: SINCE, until: NOW, take: 1 });
 
     expect(result.map((r) => r.slug)).toEqual(["live-published"]);
   });
