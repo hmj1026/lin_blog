@@ -151,15 +151,17 @@ test("缺少新欄位的舊設定仍可讀取、預覽與發布", async ({ page 
   const current = homepage("V9", []);
   const arrangement = current.arrangements!.V9!;
   const { tools: extra, ...extras } = current.sectionExtras!;
-  // 舊版格式：導覽與版面排列沒有工具箱，工具區塊沒有挑選欄位
+  // 舊版格式：導覽沒有工具箱、工具區塊沒有挑選欄位；版面排列原本就有工具區塊但一律關閉
   const old = {
     ...current,
     navItems: current.navItems.filter(({ key }) => key !== "tools"),
-    arrangements: { V9: { ...arrangement, blocks: arrangement.blocks.filter(({ key }) => key !== "tools") } },
+    arrangements: {
+      V9: { ...arrangement, blocks: arrangement.blocks.map((item) => (item.key === "tools" ? { ...item, enabled: false } : item)) },
+    },
     sectionExtras: { ...extras, tools: { eyebrow: extra!.eyebrow, title: extra!.title, description: extra!.description, links: extra!.links } },
   };
-  // 儲存 API 會補上缺少的欄位，直接改寫草稿才留得住舊格式
-  await savePageDraft(page, "homepage", old);
+  // 儲存 API 要求每個導覽項目都在，舊格式只會是資料庫裡既有的資料：先建草稿再改寫
+  await savePageDraft(page, "homepage", current);
   await prisma.pageDraft.update({ where: { page: "homepage" }, data: { content: old } });
   try {
     await gotoSettled(page, "/admin/appearance");
