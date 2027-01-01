@@ -210,7 +210,7 @@ jobs:
           --health-retries 5
 
     env:
-      # global-setup 會以此為基底建立 lin_blog_test 資料庫並套用 prisma migrate deploy
+      # global-setup 會以此為基底，為每個 worker 建立套用 migration 的資料庫
       DATABASE_URL: postgresql://test_user:test_password@localhost:5432/postgres
 
     steps:

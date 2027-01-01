@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { DEFAULT_HOMEPAGE, type Homepage } from "@/modules/site-appearance/domain/homepage";
@@ -12,9 +12,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }
 // jsdom 沒有捲動
 Element.prototype.scrollIntoView = () => {};
 
+useAutosaveClock();
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 const posts = ["甲", "乙", "丙", "丁"].map(title => ({ id: title, title }));
@@ -42,7 +42,7 @@ function setup({ initial = structuredClone(DEFAULT_HOMEPAGE), draft = null as nu
     draft={draft && { content: draft, revision: 5, editorName: "阿明", updatedAt: new Date() }}
     categories={categories} posts={[{ id: "draft", title: "草稿標題", readable: false }]} />
   </UploadPermissionProvider>);
-  return userEvent.setup();
+  return setupUser();
 }
 
 /** 展開一個區塊；同時只有一個區塊展開。 */
@@ -58,6 +58,7 @@ describe("首頁草稿編輯", () => {
     screen.getByLabelText("上移編輯精選").focus();
     await user.keyboard("{Enter}");
     expect(screen.getByLabelText("下移編輯精選")).toHaveFocus();
+    expect(screen.getByText("編輯精選已移至第 1 位，共 7 位")).toHaveAttribute("aria-live", "polite");
     await user.click(screen.getByLabelText("顯示編輯精選"));
     openSection("編輯精選");
     await user.clear(screen.getByLabelText("編輯精選標題"));
@@ -126,13 +127,6 @@ describe("首頁草稿編輯", () => {
     for (const key of Object.keys(layoutContent)) expect(bodyOf(send, 0).content).not.toHaveProperty(key);
   });
 
-  it("區塊排序後以即時訊息告知位置", async () => {
-    server(saved(1));
-    const user = setup();
-    await user.click(screen.getByLabelText("上移編輯精選"));
-    expect(screen.getByText("編輯精選已移至第 1 位，共 7 位")).toHaveAttribute("aria-live", "polite");
-  });
-
   it("儲存進行中即使改回原內容，離開前仍提醒", async () => {
     let finish!: (response: Response) => void;
     server(new Promise<Response>(resolve => { finish = resolve; }), saved(2));
@@ -182,13 +176,11 @@ describe("首頁草稿編輯", () => {
   });
 
   it("沒有變更時不建立草稿", async () => {
-    vi.useFakeTimers();
     const send = server();
     render(<HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} draft={null} publicRevision={0} canPublish categories={[]} posts={[]} />);
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(send).not.toHaveBeenCalled();
     expect(screen.queryByText("有未發布的變更")).toBeNull();
-    vi.useRealTimers();
   });
 
   it("載入既有草稿並標示最後編輯者", () => {
@@ -216,7 +208,6 @@ describe("首頁草稿編輯", () => {
   });
 
   it("超過限流時以中文說明並延後自動重試，期間的編輯不觸發重送", async () => {
-    vi.useFakeTimers();
     const send = server(fail(429, "Too many requests"), saved(1));
     render(<HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} draft={null} publicRevision={0} canPublish categories={[]} posts={[]} />);
     const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -233,7 +224,6 @@ describe("首頁草稿編輯", () => {
     expect(send).toHaveBeenCalledTimes(2);
     expect(bodyOf(send, 1).content.sections[0].title).toBe("第二版");
     expect(screen.getByText("草稿已儲存")).toBeInTheDocument();
-    vi.useRealTimers();
   });
 
   it("同時只送出一個請求，期間的輸入不遺失並接著儲存", async () => {
@@ -243,7 +233,7 @@ describe("首頁草稿編輯", () => {
     type("第一版");
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1), AUTOSAVE);
     type("第二版");
-    await new Promise(resolve => setTimeout(resolve, 1200));
+    await act(() => vi.advanceTimersByTimeAsync(1200));
     expect(send).toHaveBeenCalledTimes(1);
     expect(heroTitle()).toBeEnabled();
     await act(async () => finish(saved(1)));
@@ -260,7 +250,7 @@ describe("首頁草稿編輯", () => {
     expect(await screen.findByText(/草稿已被其他人修改/, {}, AUTOSAVE)).toBeVisible();
     expect(screen.getByRole("button", { name: "載入最新草稿" })).toBeVisible();
     type("我的版本二");
-    await new Promise(resolve => setTimeout(resolve, 1200));
+    await act(() => vi.advanceTimersByTimeAsync(1200));
     expect(send).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: "以我的內容取代" }));
@@ -286,9 +276,11 @@ describe("首頁草稿編輯", () => {
   });
 
   it("發布草稿；公開內容已更新時先確認", async () => {
+    // 不等自動儲存；替身會在請求途中重新渲染，用真實時鐘才會走完
+    vi.useRealTimers();
     const changed = Response.json({ success: false, message: "發布會取代較新的公開內容" }, { status: 428, headers: { "X-Public-Revision": "12" } });
     const send = server(changed, ok({ publicRevision: 13 }));
-    const user = userEvent.setup();
+    const user = setupUser();
     const props = {
       initial: structuredClone(DEFAULT_HOMEPAGE), canPublish: true, publicRevision: 3, categories: [], posts: [],
       draft: { content: structuredClone(DEFAULT_HOMEPAGE), revision: 5, editorName: "阿明", updatedAt: new Date() },
@@ -361,7 +353,7 @@ describe("首頁草稿編輯", () => {
       };
       const { rerender } = render(<HomepageEditor {...props} initial={closed} />);
       refresh.mockImplementationOnce(() => rerender(<HomepageEditor {...props} initial={open} publicRevision={9} />));
-      await userEvent.click(publish());
+      await setupUser().click(publish());
 
       expect(await screen.findByRole("dialog", { name: "公開內容已更新" })).toHaveTextContent("「關於我」（/about）會回應 404");
     });
@@ -427,7 +419,7 @@ describe("首頁草稿編輯", () => {
   it("電子報總開關關閉時，說明開啟頁尾訂閱也不會顯示", async () => {
     render(<HomepageEditor initial={DEFAULT_HOMEPAGE} canPublish publicRevision={0} draft={null} categories={[]} posts={[]} newsletterClosed />);
     expect(screen.getByText(/總開關目前關閉/)).toBeVisible();
-    await userEvent.click(screen.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" }));
+    await setupUser().click(screen.getByRole("checkbox", { name: "電子報訂閱：顯示在頁尾" }));
     expect(screen.queryByText(/總開關目前關閉/)).toBeNull();
   });
 
@@ -522,7 +514,7 @@ describe("首頁草稿編輯", () => {
         const [, init] = send.mock.calls.find(([url]) => url.startsWith("/api/page-drafts"))!;
         return JSON.parse(init.body).content.sections[1];
       };
-      return { user: userEvent.setup(), send, featured };
+      return { user: setupUser(), send, featured };
     }
 
     it("滿三篇時可直接更換第二篇，其他位置不變並清除舊的專用封面", async () => {
@@ -537,6 +529,8 @@ describe("首頁草稿編輯", () => {
       expect(send).toHaveBeenCalledWith("/api/site-appearance/featured-posts?query=&page=1");
       await user.type(picker.getByLabelText("文章關鍵字"), "測試{Enter}");
       expect(send).toHaveBeenCalledWith("/api/site-appearance/featured-posts?query=%E6%B8%AC%E8%A9%A6&page=1");
+      // 等搜尋結果取代原本的清單，否則會點到即將被換掉的按鈕
+      await act(() => vi.advanceTimersByTimeAsync(0));
       await user.click(await picker.findByRole("button", { name: "選擇丁" }));
 
       expect(screen.queryByRole("group", { name: "更換乙" })).toBeNull();
@@ -747,7 +741,6 @@ describe("首頁草稿編輯", () => {
     });
 
     it("舊草稿缺少新欄位仍可開啟，且不會自動改寫", async () => {
-      vi.useFakeTimers();
       const send = server();
       const draft = structuredClone(DEFAULT_HOMEPAGE);
       for (const section of draft.sections) {

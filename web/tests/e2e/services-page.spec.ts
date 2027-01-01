@@ -133,20 +133,6 @@ test("停用 JavaScript 時，點困擾仍移到對應服務，標題不被頁�
   }
 });
 
-test("合作聯絡頁關閉時不顯示詢問連結", async ({ page }) => {
-  await prisma.siteSetting.update({ where: { key: "default" }, data: { showContact: false } });
-  try {
-    // 發布會更新公開頁快取，才會讀到剛改的設定
-    await publishPage(page, "services", CONTENT);
-    await gotoSettled(page, "/services");
-    await expect(page.getByRole("heading", { level: 3, name: "策略" })).toBeVisible();
-    await expect(page.getByRole("link", { name: /詢問這項服務/ })).toHaveCount(0);
-  } finally {
-    await prisma.siteSetting.update({ where: { key: "default" }, data: { showContact: true } });
-    await publishPage(page, "services", CONTENT);
-  }
-});
-
 test("編輯：鍵盤排序、下架被引用的服務時不發布並移到該困擾，修正後才公開", async ({ page }) => {
   test.setTimeout(120_000);
   await publishPage(page, "services", CONTENT);

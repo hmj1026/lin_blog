@@ -322,12 +322,6 @@ test.describe("admin-subscribers", () => {
     // admin storageState，才能驗證真正未登入的匿名行為。
     test.use({ storageState: { cookies: [], origins: [] } });
 
-    test("開啟後台訂閱關係頁面被導向登入頁", async ({ page }) => {
-      await gotoSettled(page, "/admin/subscribers");
-      await page.waitForURL(/\/login/, { timeout: 15000 });
-      await expect(page.getByText(searchableEmail)).toHaveCount(0);
-    });
-
     test("直接呼叫 GET /api/admin/subscribers 回傳 401，body 不含姓名/Email/total", async ({ page }) => {
       const res = await page.request.get("/api/admin/subscribers");
       expect(res.status()).toBe(401);

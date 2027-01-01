@@ -63,6 +63,8 @@ describe("訪客瀏覽明細（資料庫）", () => {
 
   it.each([
     ["不限條件", {}, 4],
+    // 期間外的兩筆也算入；已刪除與其他文章的仍排除
+    ["不限期間", { since: undefined, until: undefined }, 6],
     ["來源", { source: "google" }, 1],
     ["未記錄來源", { source: null }, 2],
     ["裝置", { deviceType: "MOBILE" as const }, 1],

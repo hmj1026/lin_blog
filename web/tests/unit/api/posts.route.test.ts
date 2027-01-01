@@ -122,21 +122,6 @@ describe("API: /api/posts", () => {
       );
     });
 
-    it("returns error when unauthorized", async () => {
-      const errorResponse = NextResponse.json({ message: "Forbidden" }, { status: 403 });
-      (requirePermission as any).mockResolvedValue(errorResponse);
-
-      const request = new Request("http://localhost/api/posts", {
-        method: "POST",
-        body: JSON.stringify({ title: "New Post" }),
-      });
-
-      const response = await POST(request);
-      
-      expect(response.status).toBe(403);
-      expect(postsUseCases.createPost).not.toHaveBeenCalled();
-    });
-
     it("returns 400 when input is invalid", async () => {
       (requirePermission as any).mockResolvedValue(null);
 

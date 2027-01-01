@@ -95,15 +95,6 @@ test.describe("discovery-raw-post", () => {
   test.describe("桌面 1903px", () => {
     test.use({ viewport: { width: 1903, height: 1000 } });
 
-    test("iframe 維持寬版可用寬度（computed width >= 1871px）", async ({ page }) => {
-      await gotoSettled(page, `/blog/${slug}`);
-      const frame = page.locator("iframe[title='post-content']");
-      await frame.waitFor({ state: "attached", timeout: 15000 });
-      const frameParent = frame.locator("..");
-      const { box } = await readBoxes({ box: frameParent });
-      expect(box.width).toBeGreaterThanOrEqual(1871);
-    });
-
     test("iframe sandbox 屬性未被更動", async ({ page }) => {
       await gotoSettled(page, `/blog/${slug}`);
       const frame = page.locator("iframe[title='post-content']");

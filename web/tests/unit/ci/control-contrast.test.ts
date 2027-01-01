@@ -208,6 +208,7 @@ function controlClasses() {
   return results;
 }
 
+// 解析所有元件的原始碼，主機忙碌時會超過預設的 5 秒
 it("input、select、textarea 與編輯區都不使用 border-line", () => {
   const controls = controlClasses();
   expect(controls.length).toBeGreaterThan(50);
@@ -215,7 +216,7 @@ it("input、select、textarea 與編輯區都不使用 border-line", () => {
     .filter(({ classes }) => /(?<![\w-])border-line(?![\w-])/.test(classes))
     .map(({ where }) => where);
   expect(offenders).toEqual([]);
-});
+}, 20_000);
 
 it("控制項的深色樣式不以裝飾色覆寫邊框", () => {
   const offenders = controlClasses()

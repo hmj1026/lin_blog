@@ -37,7 +37,7 @@ describe("Logo", () => {
 
   describe("compact 模式", () => {
     it("compact 模式下隱藏 siteName 和 tagline", () => {
-      render(<Logo compact />);
+      render(<Logo compact siteName="Lin Blog" tagline="內容．社群．設計" />);
       expect(screen.queryByText("Lin Blog")).not.toBeInTheDocument();
       expect(screen.queryByText("內容．社群．設計")).not.toBeInTheDocument();
     });

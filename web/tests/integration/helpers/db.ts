@@ -35,14 +35,22 @@ export async function waitUntilBlocked(tx: Prisma.TransactionClient, connections
 /**
  * 清空測試資料庫所有 public schema 資料表（`_prisma_migrations` 除外），
  * 並重設自增序號，讓每個測試檔案都從乾淨狀態開始。
+ *
+ * 只清有資料的表：清空表的成本與是否有資料無關，而每個測試只用到少數幾張。
  */
 export async function truncateAll(client: PrismaClient): Promise<void> {
-  const tables = await client.$queryRawUnsafe<{ tablename: string }[]>(
-    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename != '_prisma_migrations'`
-  );
-
-  if (tables.length === 0) return;
-
-  const tableList = tables.map((t) => `"${t.tablename}"`).join(", ");
-  await client.$executeRawUnsafe(`TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`);
+  await client.$executeRawUnsafe(`DO $$
+    DECLARE
+      name text;
+      used boolean;
+      tables text[] := '{}';
+    BEGIN
+      FOR name IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' LOOP
+        EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I)', name) INTO used;
+        IF used THEN tables := tables || format('public.%I', name); END IF;
+      END LOOP;
+      IF cardinality(tables) > 0 THEN
+        EXECUTE 'TRUNCATE TABLE ' || array_to_string(tables, ', ') || ' RESTART IDENTITY CASCADE';
+      END IF;
+    END $$`);
 }

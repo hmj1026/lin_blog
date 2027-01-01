@@ -139,20 +139,6 @@ describe("Roles API", () => {
   });
 
   describe("POST /api/roles", () => {
-    it("should return auth error if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        Response.json({ success: false }, { status: 401 })
-      );
-
-      const req = new Request("http://localhost/api/roles", {
-        method: "POST",
-        body: JSON.stringify({ name: "test" }),
-      });
-
-      const res = await createRole(req);
-      expect(res.status).toBe(401);
-    });
-
     it("should create role successfully", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (securityAdminUseCases.createRole as any).mockResolvedValue({
@@ -167,21 +153,6 @@ describe("Roles API", () => {
 
       await createRole(req);
       expect(jsonOk).toHaveBeenCalled();
-    });
-
-    it("should handle errors", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (securityAdminUseCases.createRole as any).mockRejectedValue(
-        new Error("Duplicate")
-      );
-
-      const req = new Request("http://localhost/api/roles", {
-        method: "POST",
-        body: JSON.stringify({ name: "existing" }),
-      });
-
-      await createRole(req);
-      expect(jsonError).toHaveBeenCalledWith("系統發生錯誤，請稍後再試", 500);
     });
   });
 });

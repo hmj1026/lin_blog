@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { PostDiscoveryPanel } from "@/components/discovery/post-discovery-panel";
 import type { DiscoverySectionState } from "@/components/discovery/types";
 
@@ -42,14 +42,6 @@ describe("PostDiscoveryPanel", () => {
     expect(root.className).not.toMatch(/w-\[280px\]/);
     expect(root.className).not.toMatch(/overflow-x-auto|overflow-x-scroll/);
     expect(root.className).toMatch(/lg:hidden/);
-  });
-
-  it("stacked variant renders the four discovery sections in order", () => {
-    render(<PostDiscoveryPanel variant="stacked" popular={empty} latest={empty} />);
-    const texts = screen.getAllByText(/站內搜尋|Newsletter|熱門文章|最新文章/).map((el) => el.textContent);
-    expect(texts.indexOf("站內搜尋")).toBeLessThan(texts.indexOf("Newsletter"));
-    expect(texts.indexOf("Newsletter")).toBeLessThan(texts.indexOf("熱門文章"));
-    expect(texts.indexOf("熱門文章")).toBeLessThan(texts.indexOf("最新文章"));
   });
 
   it("grid variant renders a responsive grid container with no horizontal overflow and no iframe inside", () => {

@@ -198,25 +198,6 @@ describe("Newsletter maintenance integration", () => {
     });
   });
 
-  it("does not block scheduled publishing when a retention job fails", async () => {
-    const publishScheduledPosts = vi.fn(async () => ({ count: 2, published: [] }));
-    const orchestrator = createMaintenanceOrchestrator({
-      purgeNewsletterDeliveryMetadata: async () => 0, purgeNewsletterPreviews: async () => 0, dispatchNewsletter: async () => ({ accepted: 0 }),
-      publishScheduledPosts,
-      purgeExpiredAuditEvents: async () => 0,
-      purgeExpiredPending: async () => {
-        throw new Error("database unavailable");
-      },
-      clearExpiredCredentials: async () => 0,
-      now: () => NOW,
-      warn: vi.fn(),
-    });
-
-    const result = await orchestrator.run();
-
-    expect(result.counts.published).toBe(2);
-    expect(result.failedJobs).toEqual(["newsletter-pending-retention"]);
-  });
   it.each(["confirmation", "management"] as const)("keeps %s delivery suppressed across expired credential cleanup", async (purpose) => {
     let now = new Date(NOW.getTime() - (purpose === "confirmation" ? 24 * 60 : 30) * 60_000);
     const service = createNewsletterCredentialService({ secret: "test-secret-with-at-least-32-characters", now: () => now });

@@ -53,7 +53,7 @@ docker run -d --name postgres \
 | `npm run build` | 建置正式版本 |
 | `npm run check` | ESLint、型別檢查與文件檢查 |
 | `npm run test` | 單元測試 |
-| `npm run test:integration` | 整合測試（真實 PostgreSQL，自動建立 `lin_blog_test`） |
+| `npm run test:integration` | 整合測試（真實 PostgreSQL，自動為每個 worker 建立資料庫） |
 | `npm run test:e2e` | E2E 測試 |
 
 測試類型與位置見 [測試規範](../web/tests/AGENTS.md)。

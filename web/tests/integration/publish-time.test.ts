@@ -48,18 +48,13 @@ describe("沒有填發布時間時，公開當下自動填入", () => {
     const filled = await expectFilled(async () => {
       const result = await update(id, { publishedAt: null });
       expect(result).toMatchObject({ ok: true, isPublic: true, changes: [{ action: "post.published" }] });
+      expect(result).toMatchObject({ publishedAt: (await stored(id)).publishedAt });
       return id;
     });
     // 之後以同一份內容為準：清單、RSS 與 sitemap 都使用這個時間
     expect((await postsUseCases.listPublishedPosts())[0]!.publishedAt).toEqual(filled);
     expect(await (await feed()).text()).toContain(`<pubDate>${filled.toUTCString()}</pubDate>`);
     expect((await sitemap()).find(({ url }) => url.endsWith("/blog/post"))!.lastModified).toBe(filled.toISOString());
-  });
-
-  it("更新的回傳值就是資料庫中的時間", async () => {
-    const { id } = await seed();
-    const result = await update(id, { publishedAt: null });
-    expect(result).toMatchObject({ publishedAt: (await stored(id)).publishedAt });
   });
 
   it("批次發布", async () => {

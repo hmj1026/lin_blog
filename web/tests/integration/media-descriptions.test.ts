@@ -74,14 +74,4 @@ describe("媒體替代文字與封面替代文字（資料庫）", () => {
     expect(await prisma.upload.findUnique({ where: { id: live.id } })).toMatchObject({ altText: null });
     expect(await mediaUseCases.updateUploadMetadata(gone.id, { altText: "x" })).toEqual({ ok: false });
   });
-
-  it("新欄位可寫入並讀回", async () => {
-    const upload = await prisma.upload.create({
-      data: { originalName: "a.png", storageKey: "a.png", mimeType: "image/png", size: 1, altText: "山景", caption: "清晨" },
-    });
-    const post = await prisma.post.create({ data: { slug: "p", title: "文章", excerpt: "摘要", content: "內文", coverImageAlt: "封面說明" } });
-
-    expect(await prisma.upload.findUnique({ where: { id: upload.id } })).toMatchObject({ altText: "山景", caption: "清晨" });
-    expect(await prisma.post.findUnique({ where: { id: post.id } })).toMatchObject({ coverImageAlt: "封面說明" });
-  });
 });

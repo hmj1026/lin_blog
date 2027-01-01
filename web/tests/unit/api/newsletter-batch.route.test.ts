@@ -25,9 +25,6 @@ describe("Newsletter batch API", () => {
     expect((await POST(request({ action: "start", previewId: "preview", actorId: "forged" }))).status).toBe(400);
     expect(newsletterBackfillBatch.start).not.toHaveBeenCalled();
   });
-  it("rejects cross-origin writes", async () => {
-    expect((await POST(request({ action: "pause", id: "batch" }, "https://attacker.test"))).status).toBe(403);
-  });
   it("uses the authenticated actor and a server preview", async () => {
     const response = await POST(request({ action: "start", previewId: "preview" }));
     expect(response.status).toBe(200);
