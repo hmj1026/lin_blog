@@ -10,7 +10,7 @@ type ToolDraft = {
 type AdminTool = ToolRow & { publicSlug: string; hasPendingChanges: boolean };
 
 export interface ToolRepository {
-  create(input: unknown, calculator: boolean): Promise<ToolRow>;
+  create(input: unknown): Promise<ToolRow>;
   listAdmin(): Promise<AdminTool[]>;
   getAdmin(id: string): Promise<AdminTool | null>;
   get(id: string): Promise<ToolDraft | null>;
