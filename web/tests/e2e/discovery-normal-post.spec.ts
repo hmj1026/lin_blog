@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { DEV_SERVER } from "./helpers/tags";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
 import { readBoxes } from "./helpers/layout";
 import { gotoSettled } from "./helpers/streaming";
@@ -40,14 +41,14 @@ async function gotoAndWaitHydrated(page: Page, path: string) {
   }
 }
 
-async function createPublishedPost(page: Page, params: { slug: string; title: string }) {
+async function createPublishedPost(page: Page, params: { slug: string; title: string; paragraphs?: number }) {
   const res = await page.request.post("/api/posts", {
     headers: SAME_ORIGIN,
     data: {
       slug: params.slug,
       title: params.title,
       excerpt: `${params.title} 摘要`,
-      content: `<p>${params.title} 內容。</p>`,
+      content: `<p>${params.title} 內容。</p>`.repeat(params.paragraphs ?? 1),
       allowRawHtml: false,
       status: "PUBLISHED",
       categoryIds: [],
@@ -84,7 +85,8 @@ test.describe("discovery-normal-post", () => {
     // fallback-to-latest 斷言不是 vacuous（見 design.md D2）。
     await createPublishedPost(page, { slug: fillerSlugA, title: "Discovery Normal E2E Filler A" });
     await createPublishedPost(page, { slug: fillerSlugB, title: "Discovery Normal E2E Filler B" });
-    await createPublishedPost(page, { slug: targetSlug, title: "Discovery Normal E2E Target" });
+    // 內文須比側欄長，側欄才有可以固定的範圍
+    await createPublishedPost(page, { slug: targetSlug, title: "Discovery Normal E2E Target", paragraphs: 60 });
 
     // 預熱路由：dev server 對新路由的第一次命中會即時編譯，可能讓後續測試的第一次
     // 互動在頁面完成 hydration 前就送出，造成間歇性失敗（例如 client-side 搜尋表單
@@ -224,9 +226,9 @@ test.describe("discovery-normal-post", () => {
       await expect(sidebar.getByText("暫時無法載入，請稍後再試。")).toHaveCount(0);
     });
 
-    test("Discovery failure isolation（fault injection）：查詢層拋出例外時，文章主內容仍可讀、探索模組顯示泛化錯誤", async ({ page, context }) => {
+    test("Discovery failure isolation（fault injection）：查詢層拋出例外時，文章主內容仍可讀、探索模組顯示泛化錯誤", { tag: DEV_SERVER }, async ({ page, context }) => {
       // 透過 server-only fault injection（src/lib/server/discovery-fault-injection.ts，
-      // 由 playwright.config.ts webServer.env 的 DISCOVERY_FAULT_INJECTION=1 啟用）
+      // 由 playwright.dev.config.ts webServer.env 的 DISCOVERY_FAULT_INJECTION=1 啟用）
       // 讓熱門／最新查詢在本請求真正拋出例外，證明 design.md D5 的 failure isolation：
       // 探索查詢失敗只影響對應模組，不讓文章頁 500。
       await context.addCookies([

@@ -23,7 +23,7 @@ Next.js 部落格。程式都在 `web/`，`npm` 與 `npx` 指令也在那裡執�
 | 按鈕在 hydration 完成前停用 | `Button`、`PlainButton` 內建；原生按鈕由 ESLint 擋下 |
 | 個資與憑證頁不載入第三方追蹤，站內換頁自動重載 | `web/src/lib/tracking-marker.ts`（`isNoTrackingPath`）與根版面 `AnalyticsLoader` |
 | E2E 等 hydration 完成才移動焦點或按鍵 | ESLint |
-| E2E 不因限流互相影響 | `web/playwright.config.ts` 關閉一般 API 限流 |
+| E2E 不因限流互相影響 | `web/tests/e2e/helpers/production-server.cjs` 讓每個請求使用不同來源；開發模式由 `web/playwright.dev.config.ts` 關閉一般 API 限流 |
 | 後台寫入端點一律經 `guardedRoute`（含同源與 `no-store`） | `web/tests/unit/ci/api-write-guard.test.ts`、`web/tests/unit/ci/api-write-behavior.test.ts` |
 | 寫入後更新公開頁快取與文件路徑同步 | `npm run check:repo` |
 | 讀取時排除 `deletedAt` | 文章的分類與標籤由型別保證；所有軟刪除模型讀取由 `web/tests/unit/ci/soft-delete-queries.test.ts` 檢查 |

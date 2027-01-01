@@ -57,7 +57,8 @@ cd web
 npx prisma generate    # 確保 Prisma Client 型別為最新
 npm run check           # lint（ESLint）+ typecheck（tsc --noEmit）+ 文件與 TODO 檢查（scripts/repo-check.mjs）
 npm run test            # Vitest 單元測試
-npm run test:e2e        # Playwright 端對端測試（會自動啟動 dev server）
+npm run test:e2e        # Playwright 端對端測試（會自動建置並啟動）
+npm run test:e2e:dev    # 需要測試替身的端對端測試（會自動啟動 dev server）
 ```
 
 單一檔案／單一測試可分別使用：

@@ -78,6 +78,7 @@ npm run test -- --coverage
 npm run test:integration
 npm run build
 npm run test:e2e
+npm run test:e2e:dev
 ```
 
 若變更涉及 GitHub Actions，另執行 `actionlint`。若變更包含 Prisma migration，必須在可丟棄資料庫上執行 `npm run db:migrate:deploy`，並確認空資料庫與既有 schema 演進情境都能完成。
@@ -194,6 +195,7 @@ npm run test -- --coverage
 npm run test:integration
 npm run build
 npm run test:e2e
+npm run test:e2e:dev
 cd ..
 
 git diff --check
