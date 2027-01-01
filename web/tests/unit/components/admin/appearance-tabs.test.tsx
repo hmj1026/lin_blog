@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { PlacementFields } from "@/components/admin/homepage/placement-fields";
 import { UploadPermissionProvider } from "@/components/admin/upload-permission";
@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }
 // jsdom 沒有捲動
 Element.prototype.scrollIntoView = () => {};
 
+useAutosaveClock();
 afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
@@ -46,7 +47,7 @@ function setup({ content, ...props }: Props = {}) {
     <HomepageEditor initial={structuredClone(DEFAULT_HOMEPAGE)} canPublish publicRevision={3} draft={draft ?? null}
       categories={[]} posts={posts} services={services} {...props} />
   </UploadPermissionProvider>);
-  return userEvent.setup();
+  return setupUser();
 }
 
 const tab = (name: string) => screen.getByRole("tab", { name });
@@ -613,7 +614,7 @@ describe("他人同時發布", () => {
   it("草稿只帶自己改過的鍵；他人發布的內容顯示在畫面上，不隨草稿送出", async () => {
     const { send } = conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
 
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
@@ -642,7 +643,7 @@ describe("他人同時發布", () => {
   it("輸入再改回原值，草稿不帶該鍵；清掉公開圖片的空值照樣保留", async () => {
     const { send } = conflicted();
     render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
 
     fireEvent.change(alt("合作區塊"), { target: { value: "改一下" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
@@ -656,7 +657,7 @@ describe("他人同時發布", () => {
   it("新的公開內容讀回來前不列清單、不能確認，可重新讀取", async () => {
     conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     refresh.mockClear();
@@ -681,7 +682,7 @@ describe("他人同時發布", () => {
   it("「公開內容已更新」的服務圖片帶服務名稱", async () => {
     conflicted();
     const { rerender } = render(element({ layout: "CLASSIC", placements: { "service:s1": placed("舊"), "service:s2": placed("舊") } }));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("服務圖片：服務1"), { target: { value: "甲" } });
     fireEvent.change(alt("服務圖片：服務2"), { target: { value: "乙" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
@@ -695,7 +696,7 @@ describe("他人同時發布", () => {
   it("「公開內容已更新」只列出會改成自己版本的項目，沒改的版面圖片保留", async () => {
     conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     await user.click(screen.getByRole("button", { name: "發布" }));
@@ -714,7 +715,7 @@ describe("他人同時發布", () => {
   ])("儲存回「$message」時不能按「仍要發布」，仍可取消", async (failure) => {
     const { state } = conflicted();
     const { rerender } = render(element(publicBefore));
-    const user = userEvent.setup();
+    const user = setupUser();
     fireEvent.change(alt("生活靈感區塊"), { target: { value: "我改的" } });
     await screen.findByText("草稿已儲存", {}, AUTOSAVE);
     await user.click(screen.getByRole("button", { name: "發布" }));
