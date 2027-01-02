@@ -94,11 +94,12 @@ export function NavbarClient({
   const adminUser = useAdminEntry();
   const navGap = adminUser ? "gap-6" : "gap-8";
   const actionGap = adminUser ? "gap-2" : "gap-3";
+  const homeLabel = [siteInfo?.siteName?.trim(), siteInfo?.tagline?.trim()].filter(Boolean).join(" ");
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-card backdrop-blur-sm dark:bg-base-50">
       <div className="section-shell flex items-center justify-between py-4">
-        <Link href="/" aria-label="返回首頁">
+        <Link href="/" aria-label={homeLabel ? `${homeLabel}，返回首頁` : "返回首頁"}>
           <Logo brandLogo={siteInfo?.brandLogo} siteName={siteInfo?.siteName} tagline={siteInfo?.tagline} />
         </Link>
         <nav aria-label="主要導覽" className={`hidden items-center ${navGap} lg:flex`}>
