@@ -11,6 +11,7 @@ import {
   publicPageSwitches, type Homepage,
 } from "@/modules/site-appearance/client";
 import { sitePagesUseCases } from "@/modules/site-pages";
+import { describeToolContent, listToolNames, toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import type { ResourceAdapter, RevisionDependencies } from "../application/ports";
 import type { RevisionResource, Snapshot } from "../domain/revision";
@@ -35,6 +36,11 @@ async function postNames(ids: string[], canReadUnpublishedPosts: boolean) {
   });
 }
 
+/** 首頁挑選的工具名稱。 */
+async function toolNames(canReadUnpublishedPosts: boolean) {
+  return (await listToolNames(canReadUnpublishedPosts)).map(({ id, name }): [string, string] => [id, name]);
+}
+
 /** 版面圖片網址對應的檔名；變更紀錄不顯示儲存路徑。 */
 async function uploadNames(images: string[]) {
   return Promise.all(images.map(async (image): Promise<[string, string]> => {
@@ -56,12 +62,12 @@ const pages: Record<DraftPage, PageSource> = {
     fill: (content) => fillAddedFields(content as Homepage),
     upgrade: (snapshot) => siteAppearanceUseCases.upgradeHomepage(snapshot),
     async names(ids, canReadUnpublishedPosts, images = []) {
-      const [categories, posts, { services }, files] = await Promise.all([
+      const [categories, posts, { services }, files, tools] = await Promise.all([
         postsUseCases.listActiveCategories(), postNames(ids, canReadUnpublishedPosts), sitePagesUseCases.getServices(),
-        uploadNames(images),
+        uploadNames(images), toolNames(canReadUnpublishedPosts),
       ]);
       return new Map([
-        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...files,
+        ...[...categories, ...services].map(({ id, name }): [string, string] => [id, name]), ...posts, ...tools, ...files,
       ]);
     },
   },
@@ -88,6 +94,21 @@ function draftAdapter(page: DraftPage): ResourceAdapter {
 
 /** 還原時直接更新的項目；型別排除有草稿流程的頁面，避免還原略過草稿。 */
 const directAdapters: Record<Exclude<RevisionResource, DraftPage>, ResourceAdapter> = {
+  tool: {
+    async current(id) {
+      const tool = await toolsUseCases.getAdmin(id);
+      if (!tool) return undefined;
+      const draft = await toolDraftUseCases.get(id);
+      return draft ? draft.content as object : { slug: tool.slug, content: tool.content };
+    },
+    update: (id, data, by, { replaceDraft = false, draftRevision = 0 }) =>
+      toolDraftUseCases.restore(id, data as { slug: string; content: unknown }, { revision: draftRevision, replace: replaceDraft, editorId: by.actorId }),
+    names: async (ids) => new Map(await postNames(ids, true)),
+    describe(field, previous, current, names) {
+      if (field !== "content") return null;
+      return [{ label: "工具內容", revision: describeToolContent(previous.content, names), current: describeToolContent(current.content, names) }];
+    },
+  },
   "site-settings": {
     current: () => siteSettingsUseCases.getOrCreateDefault(),
     update: (_id, data, by) => siteSettingsUseCases.updateDefault(data, by),

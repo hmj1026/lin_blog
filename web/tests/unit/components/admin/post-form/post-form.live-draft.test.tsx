@@ -1,6 +1,6 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setupUser, useAutosaveClock } from "../../../helpers/autosave-clock";
 import { AdminPostForm } from "@/components/admin/post-form";
 import { leaveReloadNotice, takeReloadNotice } from "@/components/admin/reload-notice";
 import { fetchMock, mockCategories, mockInitial, mockTags } from "./fixtures";
@@ -24,7 +24,7 @@ function setup({ initial = {}, draft = null as typeof meta | null, type = "ARTIC
   const values = { ...base, type, ...initial };
   render(<AdminPostForm mode="edit" postId="p1" initial={values} categories={mockCategories} tags={mockTags}
     live={{ slug: "public-slug", type, publicRevision: 100, draft, disclosure: { metrics: [], casePeriod: null, brandName: null, brandPublic: false } }} />);
-  return userEvent.setup();
+  return setupUser();
 }
 const calls = (method: string) => fetchMock.mock.calls.filter(([, options]) => options.method === method);
 const bodyOf = (call: (typeof fetchMock.mock.calls)[number]) => JSON.parse(call[1].body);
@@ -36,10 +36,11 @@ const FILLED_INPUT = "2026-12-31T10:03:04";
 /** 超過自動儲存的等待時間仍沒有送出新的請求。 */
 async function expectNoAutosave() {
   const sent = fetchMock.mock.calls.length;
-  await new Promise((resolve) => setTimeout(resolve, 1300));
+  await act(() => vi.advanceTimersByTimeAsync(1300));
   expect(fetchMock).toHaveBeenCalledTimes(sent);
 }
 
+useAutosaveClock();
 describe("公開中文章的編輯頁", () => {
   beforeAll(preloadEditor);
   beforeEach(() => {
@@ -47,7 +48,6 @@ describe("公開中文章的編輯頁", () => {
     fetchMock.mockReset().mockImplementation(async () => reply());
     sessionStorage.clear();
   });
-  afterEach(() => vi.useRealTimers());
 
   it("停止輸入後自動存成未發布的變更，不碰公開內容的端點，也不離開頁面", async () => {
     setup();
@@ -94,7 +94,6 @@ describe("公開中文章的編輯頁", () => {
   });
 
   it("會移除格式的內容暫停自動儲存，確認後才以手動儲存送出", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = setup();
     fireEvent.change(screen.getByTestId("tiptap-editor"), { target: { value: '<section style="color:red"><p>樣式</p></section>' } });
     await vi.advanceTimersByTimeAsync(5000);
@@ -116,7 +115,7 @@ describe("公開中文章的編輯頁", () => {
 
     expect(await screen.findByText("已發布")).toBeVisible();
     expect(calls("POST")[0]![0]).toBe(`${URL}/publish`);
-    expect(bodyOf(calls("POST")[0]!)).toEqual({ revision: 4 });
+    expect(bodyOf(calls("POST")[0]!)).toEqual({ revision: 4, publicRevision: 100 });
     expect(screen.getByText(/已刪除.*舊分類、舊標籤/)).toBeVisible();
 
     edit("標題", "再改");
@@ -161,7 +160,7 @@ describe("公開中文章的編輯頁", () => {
     fetchMock.mockImplementation(async () => reply({ publicRevision: 200, skippedCategories: [], skippedTags: [] }));
     await user.click(within(dialog).getByRole("button", { name: "仍要發布" }));
     expect(await screen.findByText("已發布")).toBeVisible();
-    expect(bodyOf(calls("POST")[1]!)).toEqual({ revision: 4, confirm: 150 });
+    expect(bodyOf(calls("POST")[1]!)).toEqual({ revision: 4, publicRevision: 100, confirm: 150 });
   });
 
   it("他人已儲存時保留輸入，可以我的內容取代對方版本", async () => {
@@ -339,7 +338,7 @@ describe("尚未公開的文章", () => {
   const updatedAt = "2026-12-31T00:00:00.000Z";
   function setupDirect(initial = {}, props = {}) {
     render(<AdminPostForm mode="edit" postId="p1" initial={{ ...base, updatedAt, ...initial }} categories={mockCategories} tags={mockTags} {...props} />);
-    return userEvent.setup();
+    return setupUser();
   }
 
   it("儲存並預覽後已公開，改為編輯未發布的變更，儲存期間輸入的內容保留並自動存成變更", async () => {

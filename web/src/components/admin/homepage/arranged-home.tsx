@@ -2,16 +2,18 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { isSiteImage } from "@/lib/frontend/site-identity";
 import {
-  ARRANGEMENT_DECLARATIONS, HOME_SECTION_LABELS, LAYOUT_BLOCK_LABELS, LAYOUT_OPTION_LABELS, requiresTitle,
+  HOME_SECTION_LABELS, LAYOUT_BLOCK_LABELS, LAYOUT_OPTION_LABELS, requiresTitle,
   type ArrangedLayout, type HomeSection, type HomeSectionKey, type LayoutArrangement, type LayoutBlockKey, type SectionExtras,
 } from "@/modules/site-appearance/client";
 import { CENTER, FocusPicker } from "./focus-picker";
 import { MoveButtons } from "./move-buttons";
+import { PickedList } from "./picked-list";
 import type { Service } from "./placement-fields";
 import { hasInvalidLinks, LinkFields, SectionFields, type Choices } from "./section-fields";
 import { Featured } from "./selection";
 
 const MAX_SERVICES = 5;
+const MAX_TOOLS = 3;
 
 /** 沿用共用首頁區塊內容的版型區塊。 */
 const SHARED: Partial<Record<LayoutBlockKey, HomeSectionKey>> = {
@@ -19,52 +21,61 @@ const SHARED: Partial<Record<LayoutBlockKey, HomeSectionKey>> = {
 };
 
 type ServicesExtra = NonNullable<SectionExtras["services"]>;
+type ToolsExtra = NonNullable<SectionExtras["tools"]>;
 const EMPTY_SERVICES: ServicesExtra = { eyebrow: "", title: "", description: "", links: [], serviceIds: [] };
+const EMPTY_TOOLS: ToolsExtra = { eyebrow: "", title: "", description: "", links: [], toolIds: [] };
 
-function ServicesBlock({ value = EMPTY_SERVICES, services, onChange }: {
-  value?: ServicesExtra; services: Service[]; onChange: (value: ServicesExtra) => void;
+export type ToolChoice = { id: string; name: string; published: boolean };
+
+/** 版型補充內容的區塊文字；`label` 用來區分各區塊的同名欄位。 */
+function ExtraCopy<V extends { eyebrow: string; title: string; description: string }>({ label, value, required, onChange }: {
+  label: string; value: V; required: boolean; onChange: (value: V) => void;
 }) {
-  const ids = value.serviceIds;
-  const names = new Map(services.map(({ id, name }) => [id, name]));
-  const update = (patch: Partial<ServicesExtra>) => onChange({ ...value, ...patch });
   return (
     <>
-      <label>眉標<input maxLength={60} value={value.eyebrow} onChange={(e) => update({ eyebrow: e.target.value })} /></label>
-      <label>標題<input aria-label="專業服務標題" maxLength={80} value={value.title} onChange={(e) => update({ title: e.target.value })} /></label>
-      <label>說明<textarea aria-label="專業服務說明" rows={3} maxLength={400} value={value.description}
-        onChange={(e) => update({ description: e.target.value })} /></label>
-      <fieldset className="space-y-2">
-        <legend>要列出的服務（最多 {MAX_SERVICES} 項）</legend>
-        {!ids.length && <p className="text-base-300">沒有指定時，依服務項目頁的順序顯示前 {MAX_SERVICES} 項上架服務。</p>}
-        <ol className="space-y-2">
-          {ids.map((id, index) => {
-            const name = names.get(id) ?? "已下架或不存在的服務";
-            return (
-              <li key={id} className="flex flex-wrap items-center gap-2 rounded-lg bg-base-50 p-2">
-                <span className="mr-auto break-all">{name}</span>
-                <MoveButtons name={name} items={ids} index={index} onChange={(serviceIds) => update({ serviceIds })} />
-                <Button type="button" size="sm" variant="ghost" aria-label={`移除${name}`}
-                  onClick={() => update({ serviceIds: ids.filter((item) => item !== id) })}>移除</Button>
-              </li>
-            );
-          })}
-        </ol>
-        {services.map(({ id, name }) => (
-          <label key={id}>
-            <input type="checkbox" checked={ids.includes(id)} disabled={!ids.includes(id) && ids.length >= MAX_SERVICES}
-              onChange={(e) => update({ serviceIds: e.target.checked ? [...ids, id] : ids.filter((item) => item !== id) })} />
-            <span>{name}</span>
-          </label>
-        ))}
-        {!services.length && <p className="text-base-300">目前沒有公開的服務。</p>}
-      </fieldset>
+      <label>眉標<input maxLength={60} value={value.eyebrow} onChange={(e) => onChange({ ...value, eyebrow: e.target.value })} /></label>
+      <label>標題{required && "（必填）"}<input aria-label={`${label}標題`} maxLength={80} value={value.title} required={required}
+        pattern={required ? ".*\\S.*" : undefined} aria-invalid={required && !value.title.trim()}
+        onChange={(e) => onChange({ ...value, title: e.target.value })} /></label>
+      <label>說明<textarea aria-label={`${label}說明`} rows={3} maxLength={400} value={value.description}
+        onChange={(e) => onChange({ ...value, description: e.target.value })} /></label>
+    </>
+  );
+}
+
+function ServicesBlock({ value = EMPTY_SERVICES, services, required, onChange }: {
+  value?: ServicesExtra; services: Service[]; required: boolean; onChange: (value: ServicesExtra) => void;
+}) {
+  return (
+    <>
+      <ExtraCopy label={LAYOUT_BLOCK_LABELS.services} value={value} required={required} onChange={onChange} />
+      <PickedList legend="要列出的服務" ids={value.serviceIds} max={MAX_SERVICES}
+        choices={services.map(({ id, name }) => ({ id, name, open: true }))}
+        emptyHint={`沒有指定時，依服務項目頁的順序顯示前 ${MAX_SERVICES} 項上架服務。`}
+        missingName="已下架或不存在的服務" noneText="目前沒有公開的服務。"
+        onChange={(serviceIds) => onChange({ ...value, serviceIds })} />
+    </>
+  );
+}
+
+function ToolsBlock({ value = EMPTY_TOOLS, tools, required, onChange }: {
+  value?: ToolsExtra; tools: ToolChoice[]; required: boolean; onChange: (value: ToolsExtra) => void;
+}) {
+  return (
+    <>
+      <ExtraCopy label={LAYOUT_BLOCK_LABELS.tools} value={value} required={required} onChange={onChange} />
+      <PickedList legend="要列出的工具" ids={value.toolIds} max={MAX_TOOLS}
+        choices={tools.map(({ id, name, published }) => ({ id, name: published ? name : `${name}（已下架）`, open: published }))}
+        emptyHint={`沒有指定時，顯示最新上架的 ${MAX_TOOLS} 個工具。下架或刪除的工具不會顯示，也不補其他工具。`}
+        missingName="已刪除或不存在的工具" noneText="目前沒有上架的工具。"
+        onChange={(toolIds) => onChange({ ...value, toolIds })} />
     </>
   );
 }
 
 /** 有自己編排的版型：區塊的開關與順序寫入編排，內容沿用共用首頁區塊與版型的補充內容。 */
 export function ArrangedHome({
-  layout, arrangement, onArrangement, sections, updateSection, extras, onExtras, services, openKey, toggle, ...choices
+  arrangement, onArrangement, sections, updateSection, extras, onExtras, services, tools, openKey, toggle, ...choices
 }: Choices & {
   layout: ArrangedLayout;
   arrangement: LayoutArrangement;
@@ -74,33 +85,23 @@ export function ArrangedHome({
   extras: SectionExtras;
   onExtras: (patch: SectionExtras) => void;
   services: Service[];
+  tools: ToolChoice[];
   openKey: string | null;
   toggle: (key: string, element: HTMLElement | null) => void;
 }) {
-  const { closedBlocks } = ARRANGEMENT_DECLARATIONS[layout];
-  const open = arrangement.blocks.filter(({ key }) => !closedBlocks.includes(key));
+  const { blocks } = arrangement;
   const featured = sections.find((section) => section.key === "featured");
   // 修到一半不收起
   const [linksShown, setLinksShown] = useState(false);
   if (!linksShown && featured && hasInvalidLinks(featured)) setLinksShown(true);
 
-  /** 未開放的區塊不顯示，寫入時留在原位並關閉，移動後移回去能還原順序；編排裡沒有的排在最後。 */
-  function write(blocks: LayoutArrangement["blocks"]) {
-    const rest = [...blocks];
-    const absent = closedBlocks.filter((key) => !arrangement.blocks.some((block) => block.key === key));
-    onArrangement({
-      ...arrangement,
-      blocks: [
-        ...arrangement.blocks.map(({ key }) => (closedBlocks.includes(key) ? { key, enabled: false } : rest.shift()!)),
-        ...absent.map((key) => ({ key, enabled: false })),
-      ],
-    });
-  }
+  const write = (next: LayoutArrangement["blocks"]) => onArrangement({ ...arrangement, blocks: next });
 
-  function fields(key: LayoutBlockKey): ReactNode {
+  function fields(key: LayoutBlockKey, required: boolean): ReactNode {
     if (key === "services") {
-      return <ServicesBlock value={extras.services} services={services} onChange={(value) => onExtras({ services: value })} />;
+      return <ServicesBlock value={extras.services} services={services} required={required} onChange={(value) => onExtras({ services: value })} />;
     }
+    if (key === "tools") return <ToolsBlock value={extras.tools} tools={tools} required={required} onChange={(value) => onExtras({ tools: value })} />;
     const section = sections.find((item) => item.key === SHARED[key]);
     if (!section) return null;
     const update = (patch: Partial<HomeSection>) => updateSection(section.key, patch);
@@ -140,7 +141,7 @@ export function ArrangedHome({
 
   return (
     <>
-      {open.map((block, index) => {
+      {blocks.map((block, index) => {
         const name = LAYOUT_BLOCK_LABELS[block.key];
         const id = SHARED[block.key] ?? block.key;
         const expanded = openKey === id;
@@ -150,17 +151,17 @@ export function ArrangedHome({
               <h3 className="mr-auto text-lg font-semibold">{name}</h3>
               <label>
                 <input type="checkbox" aria-label={"顯示" + name} checked={block.enabled}
-                  onChange={(e) => write(open.map((item) => (item.key === block.key ? { ...item, enabled: e.target.checked } : item)))} />
+                  onChange={(e) => write(blocks.map((item) => (item.key === block.key ? { ...item, enabled: e.target.checked } : item)))} />
                 <span>顯示</span>
               </label>
-              <MoveButtons name={name} items={open} index={index} onChange={write} />
+              <MoveButtons name={name} items={blocks} index={index} onChange={write} />
               <Button type="button" size="sm" variant="secondary" aria-label={`${expanded ? "收合" : "編輯"}${name}`} aria-expanded={expanded}
                 aria-controls={`section-${id}`} onClick={(event) => toggle(id, event.currentTarget.closest("section"))}>
                 {expanded ? "收合" : "編輯"}
               </Button>
             </div>
             {/* 收合時仍保留欄位，發布檢查才找得到 */}
-            <div id={`section-${id}`} hidden={!expanded} className={expanded ? "space-y-4" : ""}>{fields(block.key)}</div>
+            <div id={`section-${id}`} hidden={!expanded} className={expanded ? "space-y-4" : ""}>{fields(block.key, block.enabled)}</div>
           </section>
         );
       })}

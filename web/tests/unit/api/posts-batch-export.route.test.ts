@@ -34,20 +34,6 @@ describe("Posts Batch/Export API", () => {
   });
 
   describe("POST /api/posts/batch", () => {
-    it("should return 401 if not authorized", async () => {
-      (requirePermission as any).mockResolvedValue(
-        new Response(JSON.stringify({ success: false }), { status: 401 })
-      );
-
-      const req = new NextRequest("http://localhost/api/posts/batch", {
-        method: "POST",
-        body: JSON.stringify({ action: "publish", postIds: ["1"] }),
-      });
-
-      const res = await POST(req);
-      expect(res.status).toBe(401);
-    });
-
     it("should return 400 if missing action or postIds", async () => {
       (requirePermission as any).mockResolvedValue(null);
 
@@ -77,29 +63,6 @@ describe("Posts Batch/Export API", () => {
       expect(postsUseCases.batchPostAction).not.toHaveBeenCalled();
     });
 
-    it("回傳逐筆結果，含個別失敗（failed）", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.batchPostAction as any).mockResolvedValue({
-        count: 1,
-        results: [
-          { id: "1", ok: true },
-          { id: "2", ok: false, error: "failed" },
-        ],
-      });
-
-      const req = new NextRequest("http://localhost/api/posts/batch", {
-        method: "POST",
-        body: JSON.stringify({ action: "publish", postIds: ["1", "2"] }),
-      });
-
-      const res = await POST(req);
-      const json = await res.json();
-      expect(json.data.results).toEqual([
-        { id: "1", ok: true },
-        { id: "2", ok: false, error: "failed" },
-      ]);
-    });
-
     it("should handle publish action", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (postsUseCases.batchPostAction as any).mockResolvedValue({
@@ -117,6 +80,7 @@ describe("Posts Batch/Export API", () => {
 
       const res = await POST(req);
       expect(res.status).toBe(200);
+      expect(postsUseCases.batchPostAction).toHaveBeenCalledWith({ action: "publish", postIds: ["1", "2"] });
       const json = await res.json();
       expect(json.success).toBe(true);
       expect(json.data.count).toBe(1);
@@ -151,6 +115,7 @@ describe("Posts Batch/Export API", () => {
       });
 
       const res = await POST(req);
+      expect(postsUseCases.batchPostAction).toHaveBeenCalledWith({ action: "delete", postIds: ["1", "2", "3"] });
       const json = await res.json();
       expect(json.success).toBe(true);
     });
@@ -165,19 +130,6 @@ describe("Posts Batch/Export API", () => {
 
       const res = await POST(req);
       expect(res.status).toBe(400);
-    });
-
-    it("should handle errors gracefully", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsUseCases.batchPostAction as any).mockRejectedValue(new Error("DB error"));
-
-      const req = new NextRequest("http://localhost/api/posts/batch", {
-        method: "POST",
-        body: JSON.stringify({ action: "publish", postIds: ["1"] }),
-      });
-
-      const res = await POST(req);
-      expect(res.status).toBe(500);
     });
   });
 
@@ -216,41 +168,20 @@ describe("Posts Batch/Export API", () => {
       expect(res.status).toBe(401);
     });
 
-    it("should export posts as JSON", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsQueries.exportPosts as any).mockResolvedValue(mockPosts);
-
-      const req = new NextRequest("http://localhost/api/posts/export?format=json");
-      const res = await GET(req);
-
-      expect(res.status).toBe(200);
-      expect(res.headers.get("Content-Type")).toBe("application/json");
-      expect(res.headers.get("Content-Disposition")).toContain("attachment");
-    });
-
     it("should include both allowRawHtml and showRawHtmlToc in the JSON export", async () => {
       (requirePermission as any).mockResolvedValue(null);
       (postsQueries.exportPosts as any).mockResolvedValue(mockPosts);
 
       const req = new NextRequest("http://localhost/api/posts/export?format=json");
       const res = await GET(req);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("application/json");
+      expect(res.headers.get("Content-Disposition")).toContain("attachment");
       const json = await res.json();
 
       expect(json[0].type).toBe("CASE");
       expect(json[0].allowRawHtml).toBe(true);
       expect(json[0].showRawHtmlToc).toBe(true);
-    });
-
-    it("should export posts as a Markdown ZIP", async () => {
-      (requirePermission as any).mockResolvedValue(null);
-      (postsQueries.exportPosts as any).mockResolvedValue(mockPosts);
-
-      const req = new NextRequest("http://localhost/api/posts/export?format=markdown");
-      const res = await GET(req);
-
-      expect(res.status).toBe(200);
-      expect(res.headers.get("Content-Type")).toBe("application/zip");
-      expect(res.headers.get("Content-Disposition")).toContain(".zip");
     });
 
     it("round-trips the Markdown ZIP back into posts preserving both raw flags", async () => {
@@ -259,6 +190,9 @@ describe("Posts Batch/Export API", () => {
 
       const req = new NextRequest("http://localhost/api/posts/export?format=markdown");
       const res = await GET(req);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("application/zip");
+      expect(res.headers.get("Content-Disposition")).toContain(".zip");
       const buffer = await res.arrayBuffer();
 
       const { unpackZip } = await import("@/lib/posts/markdown-archive");

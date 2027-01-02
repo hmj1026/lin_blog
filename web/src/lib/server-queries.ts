@@ -3,6 +3,7 @@ import "server-only";
 import { cache as reactCache } from "react";
 import { industriesUseCases, postDraftUseCases, postsUseCases } from "@/modules/posts";
 import { sitePagesUseCases } from "@/modules/site-pages";
+import { listToolNames, toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { siteSettingsUseCases } from "@/modules/site-settings";
 import { siteAppearanceUseCases } from "@/modules/site-appearance";
 import { pageDraftUseCases } from "@/modules/page-drafts";
@@ -27,6 +28,13 @@ import { auditUseCases, type AuditQuery } from "@/modules/audit";
 import { inquiryHandling, inquiryNotification, inquirySettings, inquirySubmission, inquiryTypes } from "@/modules/inquiries";
 import { logger } from "@/lib/logger";
 import { throwIfDiscoveryFaultInjected } from "@/lib/server/discovery-fault-injection";
+
+export const toolsQueries = {
+  listAdmin: toolsUseCases.listAdmin,
+  getAdmin: reactCache(toolsUseCases.getAdmin),
+  draft: reactCache(toolDraftUseCases.get),
+  publicRevision: reactCache(toolDraftUseCases.publicRevision),
+};
 
 const NO_PARAMS_KEY = "__no-params__";
 
@@ -189,6 +197,11 @@ export const postsQueries = {
 /** 產業清單只供後台，公開頁用 `postsQueries.listPublicIndustries`。 */
 export const industryQueries = {
   list: cacheFn(() => industriesUseCases.list()),
+};
+
+/** 含未上架的工具，只供後台；公開頁用 `@/lib/server/tools-page`。 */
+export const adminToolQueries = {
+  listNames: cacheFn((canReadUnpublished: boolean) => listToolNames(canReadUnpublished)),
 };
 
 export const sitePagesQueries = {

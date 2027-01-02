@@ -26,12 +26,6 @@ describe("AdminSidebar", () => {
     vi.clearAllMocks();
   });
 
-  it("renders the desktop sidebar navigation", () => {
-    render(<AdminSidebar {...defaultProps} />);
-    // 桌面側邊欄與抽屜共用導覽項目，桌面版預設即渲染
-    expect(screen.getAllByRole("link", { name: "儀表板" }).length).toBeGreaterThan(0);
-  });
-
   it("opens the drawer when the hamburger button is clicked", async () => {
     render(<AdminSidebar {...defaultProps} />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

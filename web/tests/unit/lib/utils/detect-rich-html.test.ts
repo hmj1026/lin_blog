@@ -13,42 +13,20 @@ describe("腳本標籤偵測", () => {
 });
 
 describe("detectStrippedRichHtml", () => {
-  it("returns true for content containing a <div> block", () => {
-    expect(detectStrippedRichHtml("<div>content</div>")).toBe(true);
-  });
-
-  it("returns true for content containing a <section> block", () => {
-    expect(detectStrippedRichHtml("<section>content</section>")).toBe(true);
-  });
-
-  it("returns true for content containing a <table> block", () => {
-    expect(detectStrippedRichHtml("<table><tr><td>1</td></tr></table>")).toBe(true);
-  });
-
-  it("returns true when content has an inline style attribute", () => {
-    expect(detectStrippedRichHtml('<p style="color:red">x</p>')).toBe(true);
-  });
-
-  it("returns true when content contains a <style> block", () => {
-    expect(detectStrippedRichHtml("<p>x</p><style>.a{color:red}</style>")).toBe(true);
-  });
-
-  it("returns true for <h1> (not in the strict allowlist, so stripped)", () => {
-    expect(detectStrippedRichHtml('<h1 id="hero">T</h1>')).toBe(true);
-  });
-
-  it("returns true for <h4>/<h5>/<h6> (stripped by the strict sanitizer)", () => {
-    expect(detectStrippedRichHtml("<h4>T</h4>")).toBe(true);
-    expect(detectStrippedRichHtml("<h5>T</h5>")).toBe(true);
-    expect(detectStrippedRichHtml("<h6>T</h6>")).toBe(true);
-  });
-
-  it("returns true when content carries an id attribute (stripped by strict sanitizer)", () => {
-    expect(detectStrippedRichHtml('<p id="anchor">x</p>')).toBe(true);
-  });
-
-  it("returns true when content carries a class attribute (stripped by strict sanitizer)", () => {
-    expect(detectStrippedRichHtml('<p class="lead">x</p>')).toBe(true);
+  it.each([
+    ["<div> 區塊", "<div>content</div>"],
+    ["<section> 區塊", "<section>content</section>"],
+    ["<table> 區塊", "<table><tr><td>1</td></tr></table>"],
+    ["inline style 屬性", '<p style="color:red">x</p>'],
+    ["<style> 區塊", "<p>x</p><style>.a{color:red}</style>"],
+    ["<h1> 標籤", '<h1 id="hero">T</h1>'],
+    ["<h4> 標籤", "<h4>T</h4>"],
+    ["<h5> 標籤", "<h5>T</h5>"],
+    ["<h6> 標籤", "<h6>T</h6>"],
+    ["id 屬性", '<p id="anchor">x</p>'],
+    ["class 屬性", '<p class="lead">x</p>'],
+  ])("偵測到會被移除的內容：%s", (_name, html) => {
+    expect(detectStrippedRichHtml(html)).toBe(true);
   });
 
   it("returns false for pure WYSIWYG content using only strict-allowlist tags", () => {

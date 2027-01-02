@@ -1,10 +1,23 @@
 import { DomUtils, parseDocument } from "htmlparser2";
+import { hasImageWidth } from "@/lib/media/image-widths";
 import { resolveCaseCover } from "@/modules/posts/client";
 import { captionImages, figcaptionOf, imageBlock, isWhitespace, serializeHtml, type Image } from "./image-captions";
 
 type Document = ReturnType<typeof parseDocument>;
 type Node = Document["children"][number];
 type Section = { id: string; headingHtml: string; bodyHtml: string };
+
+const figureSizes = "(min-width: 1208px) 1160px, (min-width: 641px) calc(100vw - 48px), calc(100vw - 28px)";
+const bodySizes = "(min-width: 1208px) 796px, (min-width: 861px) calc(100vw - 412px), (min-width: 641px) calc(100vw - 280px), calc(100vw - 40px)";
+const leadSizes = "(min-width: 768px) 720px, (min-width: 641px) calc(100vw - 48px), calc(100vw - 40px)";
+
+function setImageSizes(node: Node, sizes: string) {
+  for (const image of DomUtils.getElementsByTagName("img", node)) {
+    if (image.attribs.sizes !== undefined && !hasImageWidth(image.attribs.width)) {
+      image.attribs.sizes = sizes;
+    }
+  }
+}
 
 function firstVisibleImage(document: Document) {
   const images = DomUtils.getElementsByTagName("img", document);
@@ -53,6 +66,7 @@ function extractFirstFigure(document: Document) {
   const heading = headingBefore(top);
 
   const caption = figcaptionOf(target);
+  setImageSizes(target, figureSizes);
   const figure: { html: string; caption: string; headingHtml?: string } = {
     html: serializeHtml(target),
     caption: caption ? DomUtils.textContent(caption).trim() : "",
@@ -81,6 +95,7 @@ export function splitContent(html: string, { extractFigure = false } = {}) {
   const sections: Section[] = [];
   let lead = "";
   for (const node of document.children) {
+    if (!(node.type === "tag" && node.name === "h2")) setImageSizes(node, sections.length ? bodySizes : leadSizes);
     const serialized = serializeHtml(node);
     if (node.type === "tag" && node.name === "h2") {
       sections.push({ id: node.attribs.id ?? "", headingHtml: serialized, bodyHtml: "" });

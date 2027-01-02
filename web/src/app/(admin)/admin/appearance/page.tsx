@@ -8,7 +8,7 @@ import { roleHasAnyPermission, roleHasPermission } from "@/lib/rbac";
 import { HomepageEditor } from "@/components/admin/homepage/homepage-editor";
 import { isAppearanceTab } from "@/components/admin/homepage/appearance-tab-keys";
 import {
-  mediaQueries, pageDraftQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries,
+  adminToolQueries, mediaQueries, pageDraftQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries,
 } from "@/lib/server-queries";
 import { describeFeaturedCaseProblem, hideUnreadableTitles } from "@/lib/server/storefront";
 import { isReadablePost } from "@/modules/posts";
@@ -58,8 +58,9 @@ export default async function AdminAppearancePage({ searchParams }: { searchPara
 
   // 先讀公開版本號再讀內容：中途有人發布時，基準只會偏舊而多一次確認
   const publicRevision = await pageDraftQueries.publicRevision("homepage");
-  const [canPublish, publicLayout, homepage, draft, categories, serviceChoices, params] = await Promise.all([
+  const [canPublish, canWritePosts, publicLayout, homepage, draft, categories, serviceChoices, params] = await Promise.all([
     roleHasPermission(roleId, PAGE_PUBLISH_PERMISSION),
+    roleHasPermission(roleId, "posts:write"),
     siteAppearanceQueries.getLayoutContent(),
     siteAppearanceQueries.getHomepage(),
     pageDraftQueries.get("homepage"),
@@ -69,8 +70,8 @@ export default async function AdminAppearancePage({ searchParams }: { searchPara
   ]);
   const content = (draft?.content ?? homepage) as Homepage;
   const ids = content.sections.find((section) => section.key === "featured")?.postIds ?? [];
-  const [choices, canWritePosts] = await Promise.all([
-    postsQueries.listFeaturedPostChoices(ids), roleHasPermission(roleId, "posts:write"),
+  const [choices, tools] = await Promise.all([
+    postsQueries.listFeaturedPostChoices(ids), adminToolQueries.listNames(canWritePosts),
   ]);
   const posts = hideUnreadableTitles(choices, canWritePosts);
   const caseId = content.sections.find((section) => section.key === "cases")?.caseId ?? "";
@@ -99,7 +100,7 @@ export default async function AdminAppearancePage({ searchParams }: { searchPara
         posts={posts}
         cases={publicCases.filter((post) => isEligibleFeaturedCase(post, isReadablePost)).map(({ id, title }) => ({ id, title }))}
         caseProblem={problem ? { id: caseId, reason: problem } : null}
-        {...serviceChoices} missingImages={missingImages} classic={classic}
+        {...serviceChoices} tools={tools} missingImages={missingImages} classic={classic}
         newsletterClosed={!settings?.showNewsletter} />
     </div>
   );

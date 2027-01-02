@@ -12,8 +12,6 @@ type RoleKey = "ADMIN" | "EDITOR" | "ANALYTICS_VIEWER" | "NO_PERMISSIONS";
 
 type PermissionFixture = {
   permission: string;
-  routes: string[];
-  apis: string[];
   allowedRoles: RoleKey[];
 };
 
@@ -39,62 +37,42 @@ const rolePermissions: Record<RoleKey, string[]> = {
 const permissionMatrix: PermissionFixture[] = [
   {
     permission: "posts:write",
-    routes: ["/admin/posts", "/admin/import-export"],
-    apis: ["/api/posts", "/api/posts/batch", "/api/posts/import", "/api/posts/export"],
     allowedRoles: ["ADMIN", "EDITOR"],
   },
   {
     permission: "analytics:view",
-    routes: ["/admin/analytics"],
-    apis: ["/api/admin/analytics/posts"],
     allowedRoles: ["ADMIN", "ANALYTICS_VIEWER"],
   },
   {
     permission: "analytics:view_sensitive",
-    routes: ["/admin/analytics/posts/:postId"],
-    apis: ["/api/admin/analytics/posts/:postId/events"],
     allowedRoles: ["ADMIN"],
   },
   {
     permission: "subscribers:view",
-    routes: ["/admin/subscribers"],
-    apis: ["/api/admin/subscribers"],
     allowedRoles: ["ADMIN"],
   },
   {
     permission: "categories:manage",
-    routes: ["/admin/categories"],
-    apis: ["/api/categories"],
     allowedRoles: ["ADMIN", "EDITOR"],
   },
   {
     permission: "tags:manage",
-    routes: ["/admin/tags"],
-    apis: ["/api/tags"],
     allowedRoles: ["ADMIN", "EDITOR"],
   },
   {
     permission: "uploads:write",
-    routes: ["/admin/media"],
-    apis: ["/api/uploads", "/api/uploads/:id"],
     allowedRoles: ["ADMIN", "EDITOR"],
   },
   {
     permission: "users:manage",
-    routes: ["/admin/users"],
-    apis: ["/api/users", "/api/users/:id"],
     allowedRoles: ["ADMIN"],
   },
   {
     permission: "roles:manage",
-    routes: ["/admin/roles"],
-    apis: ["/api/roles", "/api/roles/:id"],
     allowedRoles: ["ADMIN"],
   },
   {
     permission: "settings:manage",
-    routes: ["/admin/settings", "/admin/about"],
-    apis: ["/api/site-settings", "/api/site-settings/about"],
     allowedRoles: ["ADMIN"],
   },
 ];
@@ -116,11 +94,8 @@ describe("admin permission matrix", () => {
   });
 
   it.each(permissionMatrix)(
-    "$permission keeps route and API authorization aligned",
-    async ({ permission, routes, apis, allowedRoles }) => {
-      expect(routes.length).toBeGreaterThan(0);
-      expect(apis.length).toBeGreaterThan(0);
-
+    "$permission 只有指定角色能通過",
+    async ({ permission, allowedRoles }) => {
       for (const role of Object.keys(rolePermissions) as RoleKey[]) {
         const session = sessionFor(role);
         const expected = allowedRoles.includes(role);

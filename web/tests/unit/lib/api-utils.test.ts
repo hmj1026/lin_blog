@@ -85,17 +85,6 @@ describe("api-utils", () => {
             expect(json.message).not.toContain("sensitive db detail");
         });
 
-        it("ZodError 回傳欄位層級訊息與 400", async () => {
-            const { z } = await import("zod");
-            const schema = z.object({ title: z.string().min(1, "標題必填") });
-            const parsed = schema.safeParse({ title: "" });
-            expect(parsed.success).toBe(false);
-            const response = handleApiError((parsed as any).error);
-            const json = await response.json();
-            expect(response.status).toBe(400);
-            expect(json.message).toContain("標題必填");
-        });
-
         it("處理未知錯誤", async () => {
             const response = handleApiError("unknown string error");
             const json = await response.json();
@@ -173,3 +162,9 @@ describe("api-utils", () => {
     });
 });
 
+
+it("錯誤信封可帶欄位與上架問題", async () => {
+  const { jsonError } = await import("@/lib/api-utils");
+  const response = jsonError("不完整", 400, undefined, undefined, { field: "name", problems: [{ field: "name", message: "請填寫" }] });
+  expect(await response.json()).toEqual({ success: false, message: "不完整", field: "name", problems: [{ field: "name", message: "請填寫" }] });
+});

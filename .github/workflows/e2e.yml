@@ -20,18 +20,26 @@ permissions:
 
 jobs:
   e2e:
-    name: Playwright E2E Tests (shard ${{ matrix.shard }}/${{ matrix.shardTotal }})
+    name: Playwright E2E Tests (${{ matrix.name }})
     # 固定版本：ubuntu-latest 已指向 26.04，目前鎖定的 Playwright 尚不支援；升級 Playwright 後再一起調整。
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     strategy:
       fail-fast: false
-      # 固定 3 片（optimize-e2e-test-suite design D3/D0）；shard 與
-      # shardTotal 需一起改，四片只在三片實測未達 critical-path 門檻時才評估。
+      # 大部分案例測試正式建置；需要 CAPTCHA、寄信替身或故障注入的案例以 next dev 執行。
+      # 調整片數時，--shard 的分母要一起改，否則會漏跑案例。
       matrix:
-        shard: [1, 2, 3]
-        shardTotal: [3]
+        include:
+          - { name: production-1, script: "test:e2e", shard: 1/8 }
+          - { name: production-2, script: "test:e2e", shard: 2/8 }
+          - { name: production-3, script: "test:e2e", shard: 3/8 }
+          - { name: production-4, script: "test:e2e", shard: 4/8 }
+          - { name: production-5, script: "test:e2e", shard: 5/8 }
+          - { name: production-6, script: "test:e2e", shard: 6/8 }
+          - { name: production-7, script: "test:e2e", shard: 7/8 }
+          - { name: production-8, script: "test:e2e", shard: 8/8 }
+          - { name: dev-server, script: "test:e2e:dev", shard: 1/1 }
 
     services:
       postgres:
@@ -74,18 +82,63 @@ jobs:
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
-        working-directory: ./web
-
       - name: Resolve installed Playwright version
         id: playwright-version
-        # 用實際安裝到 node_modules 的版本（而非 package.json 裡的 range）建立
-        # cache key，避免 semver range 命中錯誤版本的快取（design D4）。
+        # 用 package-lock.json 鎖定的版本（而非 package.json 裡的 range）建立
+        # cache key 與安裝系統套件，避免 semver range 命中錯誤版本的快取（design D4）。
         run: |
-          version=$(node -e "console.log(require('./node_modules/@playwright/test/package.json').version)")
+          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
         working-directory: ./web
+
+      - name: Install dependencies and prepare database
+        # 安裝 Chromium 系統套件（約 16–30 秒）與 npm ci／準備資料庫互不相依，並行執行可縮短總時間。
+        working-directory: ./web
+        env:
+          ADMIN_EMAIL: ${{ env.E2E_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
+          PLAYWRIGHT_VERSION: ${{ steps.playwright-version.outputs.version }}
+        run: |
+          install_os_dependencies() {
+            # 每片都要準備，即使 browser binary cache hit 也不能省略，否則會有
+            # binary 但缺系統套件（design D4 風險）。不可用 --dry-run 判斷是否已安裝：
+            # 它只列印安裝命令並一律回報成功。hosted runner 的 apt 偶爾會無輸出
+            # 卡住，因此限制單次 180 秒並重試一次，避免耗盡 job timeout。
+            # timeout 必須以 root 執行：否則逾時只停掉 npx，root 的 apt-get 仍握著安裝鎖，重試必定失敗。
+            # 缺中文字型時中文會變成空白方框，視覺基準失去意義，故安裝後另行確認。
+            for attempt in 1 2; do
+              if sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx --yes --ignore-scripts playwright@"$PLAYWRIGHT_VERSION" install-deps chromium; then
+                if [ -z "$(fc-list :lang=zh)" ]; then
+                  echo "::error::Chinese fonts are missing after installing Chromium OS dependencies"
+                  return 1
+                fi
+                # 記錄實際選用的字型，視覺基準改變時可據此判斷是否為字型不同
+                fc-match -f '%{family}\n' 'sans-serif:lang=zh-tw'
+                return 0
+              fi
+              if [ "$attempt" -eq 2 ]; then
+                echo "::error::Chromium OS dependencies installation failed after 2 attempts"
+                return 1
+              fi
+              echo "::warning::Chromium OS dependencies installation timed out; retrying once"
+              # 中斷在安裝途中時，先完成未設定的套件
+              sudo dpkg --configure -a
+              sleep 5
+            done
+          }
+
+          install_os_dependencies > "$RUNNER_TEMP/os-dependencies.log" 2>&1 &
+          os_deps_pid=$!
+
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run db:seed
+
+          os_deps_status=0
+          wait "$os_deps_pid" || os_deps_status=$?
+          cat "$RUNNER_TEMP/os-dependencies.log"
+          exit "$os_deps_status"
 
       - name: Cache Playwright browser binaries
         id: playwright-cache
@@ -94,70 +147,26 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-browsers-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
-      - name: Install Chromium OS dependencies
-        # 每片都要準備，即使 browser binary cache hit 也不能省略，否則會有
-        # binary 但缺系統套件（design D4 風險）。不可用 --dry-run 判斷是否已安裝：
-        # 它只列印安裝命令並一律回報成功。hosted runner 的 apt 偶爾會無輸出
-        # 卡住，因此限制單次 180 秒並重試一次，避免耗盡 job timeout。
-        # timeout 必須以 root 執行：否則逾時只停掉 npx，root 的 apt-get 仍握著安裝鎖，重試必定失敗。
-        # 缺中文字型時中文會變成空白方框，視覺基準失去意義，故安裝後另行確認。
-        run: |
-          for attempt in 1 2; do
-            if sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx playwright install-deps chromium; then
-              if [ -z "$(fc-list :lang=zh)" ]; then
-                echo "::error::Chinese fonts are missing after installing Chromium OS dependencies"
-                exit 1
-              fi
-              # 記錄實際選用的字型，視覺基準改變時可據此判斷是否為字型不同
-              fc-match -f '%{family}\n' 'sans-serif:lang=zh-tw'
-              exit 0
-            fi
-            if [ "$attempt" -eq 2 ]; then
-              echo "::error::Chromium OS dependencies installation failed after 2 attempts"
-              exit 1
-            fi
-            echo "::warning::Chromium OS dependencies installation timed out; retrying once"
-            # 中斷在安裝途中時，先完成未設定的套件
-            sudo dpkg --configure -a
-            sleep 5
-          done
-        working-directory: ./web
-
       - name: Install Chromium browser binary
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
         working-directory: ./web
 
-      - name: Generate Prisma Client
-        run: npx prisma generate
-        working-directory: ./web
-
-      - name: Run database migrations
-        run: npx prisma migrate deploy
-        working-directory: ./web
-
-      - name: Seed test database
-        run: npm run db:seed
-        working-directory: ./web
-        env:
-          ADMIN_EMAIL: ${{ env.E2E_ADMIN_EMAIL }}
-          ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
-
-      # 不執行 `npm run build`：E2E 直接對 `next dev` 測試（`npm run dev`
-      # 不需要 `.next` production 產物），PR 的 production build 由 ci.yml
-      # 的 build job 覆蓋，兩者責任不重疊（design D4）。
+      # 正式建置由 Playwright 的 webServer 執行，與 E2E 專用的公開環境變數一起編譯。
 
       - name: Run Playwright tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ matrix.shardTotal }}
+        run: npm run ${{ matrix.script }} -- --shard=${{ matrix.shard }}
         working-directory: ./web
         env:
           CI: true
+          # 合併報告時所有檔案放在同一個目錄，預設只用片號命名會互相覆蓋
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.name }}.zip
 
       - name: Upload blob report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: blob-report-${{ matrix.shard }}
+          name: blob-report-${{ matrix.name }}
           path: web/blob-report/
           retention-days: 7
 
@@ -165,7 +174,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: test-results-${{ matrix.shard }}
+          name: test-results-${{ matrix.name }}
           path: web/test-results/
           retention-days: 7
 

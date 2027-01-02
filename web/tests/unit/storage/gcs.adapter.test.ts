@@ -19,10 +19,15 @@ const mockStorage = {
   bucket: vi.fn(() => mockBucket),
 };
 
+const mocks = vi.hoisted(() => ({
+  storageConstructor: vi.fn(),
+}));
+
 // Mock @google-cloud/storage
 vi.mock("@google-cloud/storage", () => ({
   Storage: class MockStorage {
-    constructor() {
+    constructor(options?: unknown) {
+      mocks.storageConstructor(options);
       return mockStorage;
     }
   },
@@ -51,12 +56,20 @@ describe("GcsStorageAdapter", () => {
       expect(adapter.provider).toBe("gcs");
     });
 
-    it("should handle private key with escaped newlines", () => {
-      const adapterWithNewlines = new GcsStorageAdapter({
+    it("會將私鑰中的跳脫換行轉換為實際換行", () => {
+      new GcsStorageAdapter({
         ...config,
         privateKey: "key\\nwith\\nnewlines",
       });
-      expect(adapterWithNewlines.provider).toBe("gcs");
+      expect(mocks.storageConstructor).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          projectId: "test-project",
+          credentials: {
+            client_email: "test@project.iam.gserviceaccount.com",
+            private_key: "key\nwith\nnewlines",
+          },
+        })
+      );
     });
   });
 
@@ -99,8 +112,13 @@ describe("GcsStorageAdapter", () => {
       ).rejects.toThrow(StorageError);
     });
 
-    it("should handle permission errors (403)", async () => {
-      mockFile.save.mockRejectedValue({ code: 403, message: "Forbidden" });
+    it.each([
+      { label: "403 權限錯誤", error: { code: 403, message: "Forbidden" }, expectedCode: "PERMISSION" },
+      { label: "401 權限錯誤", error: { code: 401, message: "Unauthorized" }, expectedCode: "PERMISSION" },
+      { label: "404 找不到錯誤", error: { code: 404, message: "Not found" }, expectedCode: "NOT_FOUND" },
+      { label: "ENOENT 錯誤", error: { code: "ENOENT", message: "Not found" }, expectedCode: "NOT_FOUND" },
+    ])("將 $label 轉為 $expectedCode", async ({ error, expectedCode }) => {
+      mockFile.save.mockRejectedValue(error);
 
       try {
         await adapter.putObject({
@@ -111,55 +129,7 @@ describe("GcsStorageAdapter", () => {
         expect.fail("Should throw");
       } catch (e) {
         expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("PERMISSION");
-      }
-    });
-
-    it("should handle permission errors (401)", async () => {
-      mockFile.save.mockRejectedValue({ code: 401, message: "Unauthorized" });
-
-      try {
-        await adapter.putObject({
-          key: "test/file.txt",
-          body: Buffer.from("test"),
-          contentType: "text/plain",
-        });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("PERMISSION");
-      }
-    });
-
-    it("should handle not found errors (404)", async () => {
-      mockFile.save.mockRejectedValue({ code: 404, message: "Not found" });
-
-      try {
-        await adapter.putObject({
-          key: "test/file.txt",
-          body: Buffer.from("test"),
-          contentType: "text/plain",
-        });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("NOT_FOUND");
-      }
-    });
-
-    it("should handle ENOENT errors", async () => {
-      mockFile.save.mockRejectedValue({ code: "ENOENT", message: "Not found" });
-
-      try {
-        await adapter.putObject({
-          key: "test/file.txt",
-          body: Buffer.from("test"),
-          contentType: "text/plain",
-        });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("NOT_FOUND");
+        expect((e as StorageError).code).toBe(expectedCode);
       }
     });
   });
@@ -201,44 +171,13 @@ describe("GcsStorageAdapter", () => {
       }
     });
 
-    it("should handle temporary errors (503)", async () => {
-      mockFile.exists.mockRejectedValue({ code: 503, message: "Service unavailable" });
-
-      try {
-        await adapter.getObjectStream({ key: "test.txt" });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("TEMPORARY");
-      }
-    });
-
-    it("should handle temporary errors (500)", async () => {
-      mockFile.exists.mockRejectedValue({ code: 500, message: "Internal error" });
-
-      try {
-        await adapter.getObjectStream({ key: "test.txt" });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("TEMPORARY");
-      }
-    });
-
-    it("should handle ETIMEDOUT errors", async () => {
-      mockFile.exists.mockRejectedValue({ code: "ETIMEDOUT", message: "Timeout" });
-
-      try {
-        await adapter.getObjectStream({ key: "test.txt" });
-        expect.fail("Should throw");
-      } catch (e) {
-        expect(e).toBeInstanceOf(StorageError);
-        expect((e as StorageError).code).toBe("TEMPORARY");
-      }
-    });
-
-    it("should handle ECONNRESET errors", async () => {
-      mockFile.exists.mockRejectedValue({ code: "ECONNRESET", message: "Connection reset" });
+    it.each([
+      { label: "503 錯誤", error: { code: 503, message: "Service unavailable" } },
+      { label: "500 錯誤", error: { code: 500, message: "Internal error" } },
+      { label: "ETIMEDOUT 錯誤", error: { code: "ETIMEDOUT", message: "Timeout" } },
+      { label: "ECONNRESET 錯誤", error: { code: "ECONNRESET", message: "Connection reset" } },
+    ])("將 $label 轉為 TEMPORARY", async ({ error }) => {
+      mockFile.exists.mockRejectedValue(error);
 
       try {
         await adapter.getObjectStream({ key: "test.txt" });

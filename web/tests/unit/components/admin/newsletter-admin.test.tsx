@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { NewsletterSettingsClient } from "@/components/admin/newsletter-settings-client";
 import { NewsletterSubscriptionListClient } from "@/components/admin/newsletter-subscription-list-client";
-import { buildAdminNavigation } from "@/lib/admin-navigation";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
@@ -36,11 +35,6 @@ const LIST = {
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe("電子報選單與區塊設定", () => {
-  it("選單名稱是電子報", () => {
-    const [{ tabs }] = buildAdminNavigation(["subscribers:view"]);
-    expect(tabs).toMatchObject([{ href: "/admin/subscribers", label: "電子報" }]);
-  });
-
   it("只送出這張表單變更的文案欄位", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => json({ success: true, data: { ...SETTINGS, newsletterDesc: "新的說明" } }));
     vi.stubGlobal("fetch", fetchMock);
@@ -81,12 +75,6 @@ describe("名單欄位、匯出與永久刪除", () => {
     expect(screen.getByRole("cell", { name: "文章頁" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "未記錄" })).toBeInTheDocument();
     expect(screen.getAllByText("2026-09-05-v1")).toHaveLength(2);
-  });
-
-  it("沒有權限時不顯示匯出與刪除，也沒有恢復訂閱的操作", () => {
-    render(<NewsletterSubscriptionListClient {...LIST} />);
-
-    expect(screen.queryByRole("button", { name: /匯出|刪除|恢復|重新訂閱/ })).toBeNull();
   });
 
   it("匯出前提醒無法收回，確認後依目前條件下載", async () => {

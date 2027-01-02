@@ -18,6 +18,7 @@ vi.mock("@/lib/server-queries", async () => ({
   },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [], hasPublishedTools: async () => false }));
 
 describe.each(HOMEPAGE_LAYOUTS)("%s 頁尾", (layout) => {
   /** 以指定設定與路徑顯示頁尾。 */

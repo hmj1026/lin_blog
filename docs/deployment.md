@@ -55,7 +55,7 @@ feature/fix → PR develop → release/vX.Y.Z → PR main → vX.Y.Z tag → CI/
 
 | Workflow | 檔案 | 觸發條件 | 功能 |
 |----------|------|----------|------|
-| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試、PostgreSQL 整合測試、Build（Node.js 版本讀自 `web/.nvmrc`） |
+| **CI** | `ci.yml` | PR to `main`·`develop`／`workflow_call`（**無** `push:[main]`，決策 C：main push 的驗證改由 `docker-build.yml` 呼叫本 workflow） | Lint、TypeScript、單元測試（分 3 片，合併後檢查涵蓋率）、PostgreSQL 整合測試、Build（Node.js 版本讀自 `web/.nvmrc`） |
 | **E2E** | `e2e.yml` | PR to `main`·`develop`／手動觸發（`workflow_dispatch`）（**無** `push:[main]`：release PR 已跑過 E2E，push→main 重跑屬冗餘） | Playwright 端對端測試（PR→develop 功能閘門、PR→main release 閘門） |
 | **Docker Build** | `docker-build.yml` | PR（依路徑驗證建置及啟動）／Push to `main`（paths 過濾：限 `web/**` 與相關 workflow 檔變更）／tag `v*.*.*`（tag push 不受 paths 過濾，release 必建置）／手動觸發（`workflow_dispatch`） | PR 僅驗證，其他事件須經 CI 通過才建置並推送映像 |
 | **測試站映像** | `staging-image.yml` | 推送到 `develop` 且變更 `web/**` 或該流程檔，或手動觸發 | 以測試網址建置，不帶追蹤編號。掃描通過後只推送 `staging-<完整提交 SHA>`，依[測試環境手冊](runbooks/staging-environment.md)手動啟動 |
@@ -450,6 +450,29 @@ BLOG_IMAGE_TAG=v1.2.0 /var/www/products/deploy.sh
 
 回滾只換應用程式版本，不回滾資料庫：新增的 table、欄位與權限保留。`AuditEvent` 是稽核證據，移除會永久刪除紀錄，需先備份、人工核准並另寫演練過的 migration；不得在正式環境手動 `DROP TABLE` 或刪除 Prisma migration history。
 
+### 退版到沒有行銷工具箱的版本（v1.20.0）
+
+工具的資料表保留即可，舊版不讀取，升回後工具與內建試算器照舊。退版期間 `/tools` 與工具頁回應 404，導覽、首頁與網站地圖不列出工具箱；其他公開頁不受影響。
+
+**換版本之前**，在「外觀與首頁」依序處理：
+
+1. 在「版面圖片」移除「行銷工具箱頁首」的圖片。舊版有這張圖片時不能發布首頁。
+2. 發布。之後不要留下未發布的首頁草稿：舊版對含工具箱導覽項目的草稿回「未知的導覽項目」，不能儲存也不能發布。
+
+首頁的工具區塊與選單項目不必先關閉。
+
+來不及處理就退版時，公開頁仍正常，在舊版後台處理：
+
+- 有首頁草稿：按「捨棄草稿」，草稿中的修改會遺失。
+- 按「發布」時畫面移到「版面圖片」並顯示「這個位置還不能使用，請移除圖片」：移除「行銷工具箱頁首」的圖片後再發布。
+
+退版期間與升回後：
+
+- **選單**：舊版發布過首頁後，工具箱導覽項目會移除；升回後到「導覽項目」重新勾選顯示並發布。
+- **首頁區塊**：舊版只改動既有首頁區塊文字時，工具區塊的開啟狀態與挑選的工具保留；但在舊版編輯「專業服務」／「合作區塊」文字或主視覺／關於我焦點，會清掉已挑選的工具（升回後退回顯示最新 3 個，需重新挑選）。在舊版改過 V9 區塊的顯示或順序後，工具區塊會變成關閉；若切換「最新文章」開關時被擋下並顯示「版型「V9」的「行銷工具箱」區塊還不能使用，請關閉後再發布」，先調整任一 V9 區塊的顯示或順序再發布，升回後重新開啟工具區塊並重選工具。
+- **頁首圖片**：移除過的圖片升回後重新設定。
+- **圖片**：舊版刪除圖片時不檢查工具的引用，退版期間不要刪除工具使用的圖片。
+
 ### 退版到沒有合作選填欄位的版本（v1.17.0 以前）
 
 新增的欄位保留即可，不需要轉換資料。舊版表單不收集、後台與匯出也不顯示選填欄位；已保存的內容不變，照常在 180 天到期時整筆清除，升回後恢復顯示。退版期間新增的邀約類型，升回後「表單欄位」為「無」，請到「邀約類型」選擇。
@@ -681,7 +704,7 @@ docker exec blog_app node node_modules/prisma/build/index.js migrate status
 完整範例見：[.env.example](../.env.example)
 
 > [!WARNING]
-> `NEWSLETTER_CAPTCHA_TEST_DOUBLE` 與 `NEXT_PUBLIC_RECAPTCHA_SITE_KEY=e2e-test` 僅供 Playwright E2E（`playwright.config.ts` 的 `webServer.env`）使用，絕對不可設定於任何正式或 Staging 部署環境；`NODE_ENV=production` 執行時會強制忽略此測試雙身旗標。
+> `NEWSLETTER_CAPTCHA_TEST_DOUBLE` 與 `NEXT_PUBLIC_RECAPTCHA_SITE_KEY=e2e-test` 僅供 Playwright E2E（`playwright.dev.config.ts` 的 `webServer.env`）使用，絕對不可設定於任何正式或 Staging 部署環境；`NODE_ENV=production` 執行時會強制忽略此測試雙身旗標。
 
 ---
 

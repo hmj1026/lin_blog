@@ -88,16 +88,3 @@ export function extractHeadings(html: string): TocItem[] {
     .map(({ id, text, level }, index) => ({ id: id || `toc-${index}`, text, level }))
     .filter((item) => item.text);
 }
-
-/**
- * 為 HTML 中無 ID 的 H2/H3 標題添加唯一 ID
- * 
- * @deprecated 建議使用 processHeadings() 以避免重複處理與 ID 不同步問題
- * @param html - 文章 HTML 內容
- * @returns 處理後的 HTML，所有 H2/H3 都有 ID 屬性
- */
-export function addHeadingIds(html: string): string {
-  if (!html) return html;
-
-  return processHeadings(html).html;
-}

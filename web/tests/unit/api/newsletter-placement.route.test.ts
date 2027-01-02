@@ -36,9 +36,4 @@ describe("POST /api/newsletter/subscribe 的訂閱位置", () => {
     expect(await response.json()).toEqual({ success: false, message: "輸入內容有誤，請確認後再試" });
     expect(subscribe).not.toHaveBeenCalled();
   });
-
-  it("沒有位置的申請照常受理", async () => {
-    expect((await post({})).status).toBe(202);
-    expect(subscribe.mock.calls[0][0]).not.toHaveProperty("placement");
-  });
 });

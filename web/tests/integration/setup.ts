@@ -1,4 +1,4 @@
-import { resolveTestDatabaseUrl } from "./helpers/test-database-url";
+import { resolveTestDatabaseUrl, withDatabaseSuffix } from "./helpers/test-database-url";
 
 /**
  * 每個整合測試檔案（同一個 process）執行前設定 `DATABASE_URL` 指向
@@ -9,7 +9,10 @@ import { resolveTestDatabaseUrl } from "./helpers/test-database-url";
  * 建庫與 migrate，這裡才是真正讓測試 process 內的 Prisma client 連到
  * 測試庫的地方。
  */
-process.env.DATABASE_URL = resolveTestDatabaseUrl();
+// 每個 worker 使用自己的資料庫；也設定 TEST_DATABASE_URL，測試直接解析時才會得到同一個
+const workerDatabaseUrl = withDatabaseSuffix(resolveTestDatabaseUrl(), `_w${process.env.VITEST_POOL_ID}`);
+process.env.TEST_DATABASE_URL = workerDatabaseUrl;
+process.env.DATABASE_URL = workerDatabaseUrl;
 
 // 載入頁面的測試會經過 src/env.ts 的必要變數檢查；CI 的整合測試沒有設定這些值
 process.env.NEXTAUTH_SECRET ??= "integration-test-secret-at-least-32-characters";

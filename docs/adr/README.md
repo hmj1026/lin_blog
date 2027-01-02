@@ -18,3 +18,4 @@
 | [0010](0010-site-layout-registry.md) | 以登錄方式管理多套內建版型 | ✅ 已採納；部分由 0011 取代 | 2026-12 |
 | [0011](0011-layout-content-arrangement-layers.md) | 版型分為內容、編排與版型三層，內頁可由版型自訂 | ✅ 已採納 | 2026-12 |
 | [0012](0012-separate-draft-for-published-posts.md) | 已發布內容的修改存放在獨立的草稿資料表 | ✅ 已採納 | 2026-12 |
+| [0013](0013-marketing-tools-storage.md) | 工具存放在獨立資料表，公式寫在程式 | ✅ 已採納 | 2027-01 |

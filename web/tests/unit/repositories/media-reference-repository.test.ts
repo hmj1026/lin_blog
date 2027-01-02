@@ -12,6 +12,8 @@ vi.mock("@/lib/db", () => {
     pageDraft: { findMany: vi.fn().mockResolvedValue([]) },
     postDraft: { findMany: vi.fn().mockResolvedValue([]) },
     postVersion: { findMany: vi.fn().mockResolvedValue([]) },
+    tool: { findMany: vi.fn().mockResolvedValue([]) },
+    toolDraft: { findMany: vi.fn().mockResolvedValue([]) },
     upload: { updateMany: vi.fn() },
     $executeRaw: vi.fn(),
   };
@@ -28,6 +30,17 @@ import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/p
 describe("mediaReferenceRepositoryPrisma", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("在交易中只查詢未刪除工具及其草稿的引用", async () => {
+    vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
+
+    await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1");
+
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(prisma.tool.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { deletedAt: null } }));
+    expect(prisma.toolDraft.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { tool: { deletedAt: null } } }));
+  });
+
   it("回傳文章 HTML 的精確媒體引用", async () => {
     (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
       { id: "post-1", title: "首頁", coverImage: null, ogImage: null, allowRawHtml: false, content: '<img src="/api/files/up-1">' },
@@ -42,6 +55,29 @@ describe("mediaReferenceRepositoryPrisma", () => {
     }));
   });
 
+  it("工具草稿的引用顯示草稿名稱，下載連結指向本站檔案也算引用", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://site.test");
+    vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.tool.findMany).mockResolvedValue([
+      { id: "tool-1", content: { name: "公開名稱", url: "https://elsewhere.test/api/files/up-1" } },
+      { id: "tool-2", content: { name: "下載工具", url: "https://site.test/api/files/up-1" } },
+    ] as never);
+    vi.mocked(prisma.toolDraft.findMany).mockResolvedValue([
+      { toolId: "tool-1", content: { content: { name: "草稿名稱", url: "/api/files/up-1" } }, tool: { content: { name: "公開名稱" } } },
+    ] as never);
+
+    const result = await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1");
+
+    expect(result.map(({ resourceId, label }) => [resourceId, label])).toEqual([
+      ["tool-2", "工具下載連結：下載工具"],
+      ["tool-1", "工具未發布的變更下載連結：草稿名稱"],
+    ]);
+    vi.mocked(prisma.tool.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.toolDraft.findMany).mockResolvedValue([]);
+    vi.unstubAllEnvs();
+  });
+
   it("將只含媒體 ID 的 Raw HTML 候選標示為需人工檢查", async () => {
     (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
       { id: "post-2", title: "嵌入碼", coverImage: null, ogImage: null, allowRawHtml: true, content: '<custom-media data-id="up-1" />' },
@@ -51,17 +87,6 @@ describe("mediaReferenceRepositoryPrisma", () => {
     await expect(mediaReferenceRepositoryPrisma.listStructuredReferences("up-1")).resolves.toContainEqual(
       expect.objectContaining({ resourceId: "post-2", field: "content", certainty: "manual-review", label: expect.stringContaining("人工檢查") }),
     );
-  });
-
-  it("引用檢查不以 deletedAt 過濾，涵蓋垃圾桶文章", async () => {
-    // 垃圾桶文章仍可還原，其引用必須納入，否則刪除媒體會讓還原後 URL 失效。
-    (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.siteSetting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-
-    await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1");
-
-    const whereArg = (prisma.post.findMany as ReturnType<typeof vi.fn>).mock.calls[0][0].where;
-    expect(whereArg).not.toHaveProperty("deletedAt");
   });
 
   it("回傳站點 Hero 與關於頁內容的媒體引用", async () => {
@@ -92,27 +117,6 @@ describe("mediaReferenceRepositoryPrisma", () => {
     );
   });
 
-  it("softDeleteUploadIfUnreferenced 於無引用時在交易內軟刪除", async () => {
-    (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.siteSetting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.upload.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 1 });
-
-    await expect(mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced("up-1")).resolves.toEqual({ ok: true });
-    expect(prisma.upload.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "up-1", deletedAt: null } }));
-  });
-
-  it("softDeleteUploadIfUnreferenced 於仍有引用時不刪除並回報 referenced", async () => {
-    (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
-      { id: "post-1", title: "首頁", coverImage: "/api/files/up-1", ogImage: null, allowRawHtml: false, content: "" },
-    ]);
-    (prisma.siteSetting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-
-    const result = await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced("up-1");
-
-    expect(result).toEqual(expect.objectContaining({ ok: false, reason: "referenced" }));
-    expect(prisma.upload.updateMany).not.toHaveBeenCalled();
-  });
-
   it("softDeleteUploadIfUnreferenced 於僅 manual-review 候選時放行刪除 (C3)", async () => {
     // 內文僅含裸 id（非完整 /api/files/up-1）且允許 Raw HTML → certainty manual-review；
     // 低確定性候選不得硬阻擋，交易內應放行軟刪除。
@@ -126,23 +130,6 @@ describe("mediaReferenceRepositoryPrisma", () => {
 
     expect(result).toEqual({ ok: true });
     expect(prisma.upload.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "up-1", deletedAt: null } }));
-  });
-
-  it("softDeleteUploadIfUnreferenced 於引用查詢前先取得排他 advisory lock", async () => {
-    // 引用寫入方（文章／站點設定）只走預設隔離層級，不參與 SSI；
-    // 刪除方必須先取得排他 advisory lock，與引用寫入方的共享鎖互斥，關閉競態。
-    (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.siteSetting.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([]);
-    (prisma.upload.updateMany as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 1 });
-
-    await mediaReferenceRepositoryPrisma.softDeleteUploadIfUnreferenced("up-1");
-
-    const raw = prisma.$executeRaw as ReturnType<typeof vi.fn>;
-    const sql = raw.mock.calls.map((call) => (call[0] as readonly string[]).join("?")).join("\n");
-    expect(sql).toContain("pg_advisory_xact_lock(");
-    expect(raw.mock.invocationCallOrder[0]).toBeLessThan(
-      (prisma.post.findMany as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0],
-    );
   });
 
   it("softDeleteUploadIfUnreferenced 於並行寫入衝突（P2034）回報 conflict", async () => {

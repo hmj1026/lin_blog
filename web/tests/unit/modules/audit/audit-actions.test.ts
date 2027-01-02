@@ -34,6 +34,7 @@ const MEDIUM = [
   "posts.batch_draft", "posts.batch_publish",
   "revision.restored", "settings.about_updated", "settings.updated",
   "tag.deleted", "tag.merge_undone", "tag.merged", "tag.restored",
+  "tool.created","tool.published", "tool.unpublished", "tool.deleted",
 ];
 
 const SRC = path.resolve(__dirname, "../../../../src");
@@ -90,6 +91,7 @@ describe("描述", () => {
     ["appearance.layout_changed", { fromLayout: "NOTEBOOK", toLayout: "EDITORIAL" }, "切換版型：筆記風 → 編輯風"],
     ["appearance.homepage_updated", { changedFields: ["placements"], placementKeys: ["life", "blog-header", "service:abc"] },
       "發布首頁設定：版面圖片（生活靈感區塊、文章總覽頁首、服務圖片）"],
+    ["revision.restored", { scope: "tool" }, "還原工具的變更紀錄"],
     ["revision.restored", { changedFields: ["placements"], placementKeys: ["cta"] }, "還原變更紀錄：版面圖片（合作區塊）"],
   ])("%s %j", (action, summary, expected) => {
     expect(describeAuditEvent({ action, summary })).toBe(expected);
@@ -127,6 +129,8 @@ describe("對象", () => {
     ({ action: "settings.updated", summary: {}, resourceType, resourceId, ...patch }) as Parameters<typeof auditTargetOf>[0];
 
   it.each([
+    ["工具", event("tool"), { name: "清單" }, { label: "工具「清單」", href: "/admin/tools/id-1" }],
+    ["已刪除的工具", event("tool"), { name: "清單", deleted: true }, { label: "工具「清單（已刪除）」" }],
     ["文章", event("post"), { name: "標題", kind: "ARTICLE" }, { label: "文章「標題」", href: "/admin/posts/id-1" }],
     ["案例", event("post"), { name: "標題", kind: "CASE" }, { label: "案例「標題」", href: "/admin/cases/id-1" }],
     ["永久刪除或查不到的文章", event("post"), undefined, { label: "文章與案例" }],

@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "private": true,
   "engines": {
     "node": ">=26 <27"
@@ -23,6 +23,7 @@
     "test:ui": "vitest",
     "test:integration": "vitest run -c vitest.integration.config.ts",
     "test:e2e": "playwright test",
+    "test:e2e:dev": "playwright test --config=playwright.dev.config.ts",
     "key:generate": "node scripts/generate-secret.js"
   },
   "dependencies": {

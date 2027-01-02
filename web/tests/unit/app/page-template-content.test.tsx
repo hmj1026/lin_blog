@@ -168,3 +168,36 @@ describe("範本型別", () => {
     expect(asyncTemplate).toBeTypeOf("function");
   });
 });
+
+import { renderToStaticMarkup } from "react-dom/server";
+import { ToolDetail } from "@/components/templates/tool-detail";
+import { toPublicTool } from "@/modules/tools/client";
+
+vi.mock("@/components/tools/interactive-loaders", async () => ({
+  Calculator: (await import("@/components/tools/calculator")).Calculator,
+  Checklist: () => null,
+  PromptLibrary: () => null,
+}));
+
+it("停用 JavaScript 時仍輸出試算器預設數字與結果", () => {
+  const tool = toPublicTool({
+    slug: "budget",
+    kind: "CALCULATOR",
+    calculatorKey: "ad-budget",
+    content: {
+      name: "預算",
+      summary: "估算費用",
+      whenToUse: "規劃時",
+      next: { type: "none" },
+      seoTitle: "",
+      seoDescription: "",
+      ogImage: "",
+      defaults: { deals: 20, closeRate: 25, inquiryRate: 3, costPerClick: 12 },
+    },
+  });
+  expect(tool).not.toBeNull();
+  const html = renderToStaticMarkup(<ToolDetail tool={tool!} next={null} html={null} />);
+  const dom = new DOMParser().parseFromString(html, "text/html");
+  expect(dom.querySelector(".tool-result-primary")?.textContent).toContain("32,000 元");
+  expect(dom.querySelector("input")?.getAttribute("value")).toBe("20");
+});

@@ -17,7 +17,7 @@ const readDraft = async (page: Page, name: DraftPage) =>
   data<{ revision: number } | null>(await page.request.get(draftUrl(name)), "讀取草稿");
 const readRevisions = async (page: Page) => data<Array<{ id: number }>>(await page.request.get(REVISIONS), "讀取變更紀錄");
 
-async function publishDraft(page: Page, name: DraftPage) {
+export async function publishDraft(page: Page, name: DraftPage) {
   const { revision } = (await readDraft(page, name))!;
   await data(await page.request.post(`${draftUrl(name)}/publish`, { data: { revision }, headers: SAME_ORIGIN }), "發布草稿");
 }

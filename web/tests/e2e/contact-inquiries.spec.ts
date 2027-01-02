@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, type Browser } from "@playwright/test";
+import { DEV_SERVER } from "./helpers/tags";
 import { publishPage, readCollaboration, savePageDraft } from "./helpers/page-drafts";
 import { gotoSettled } from "./helpers/streaming";
 
@@ -13,7 +14,7 @@ async function anonymousPage(browser: Browser) {
   return { page: await context.newPage(), close: () => context.close() };
 }
 
-test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關閉表單", async ({ page, browser }) => {
+test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關閉表單", { tag: DEV_SERVER }, async ({ page, browser }) => {
   test.setTimeout(180_000);
   const stamp = Date.now();
   const name = `E2E 訪客 ${stamp}`;
@@ -131,7 +132,7 @@ test("合作聯絡：送出、處理、封存、匯出、刪除、還原與關�
   }
 });
 
-test("儲存合作邀約草稿後，公開頁不變，合作聯絡表單照常可送出；發布後公開頁才更新", async ({ page, browser }) => {
+test("儲存合作邀約草稿後，公開頁不變，合作聯絡表單照常可送出；發布後公開頁才更新", { tag: DEV_SERVER }, async ({ page, browser }) => {
   test.setTimeout(90_000);
   const stamp = Date.now();
   const originalPage = await readCollaboration();

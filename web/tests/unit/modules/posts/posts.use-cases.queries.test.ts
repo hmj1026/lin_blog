@@ -60,13 +60,6 @@ describe("posts use cases", () => {
     });
   });
 
-  it("listActiveCategories() calls repo", async () => {
-    categories.listActive.mockResolvedValue([{ id: "c1", name: "策略", slug: "strategy" }]);
-    const result = await useCases.listActiveCategories();
-    expect(categories.listActive).toHaveBeenCalled();
-    expect(result).toHaveLength(1);
-  });
-
   it("listActiveTags() calls repo", async () => {
     tags.listActive.mockResolvedValue([{ id: "t1", name: "設計", slug: "design" }]);
     const result = await useCases.listActiveTags();

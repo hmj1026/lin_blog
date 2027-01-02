@@ -14,6 +14,7 @@ describe("sanitizeContentByMode", () => {
     expect(out).toContain('class="x"');
     expect(out).toMatch(/style="color/);
     expect(out).toContain("<style>");
+    expect(out).toMatch(/\.x\s*\{/);
   });
 
   it("uses the strict sanitizer in normal mode (drops div/style/class)", () => {
@@ -31,6 +32,7 @@ describe("sanitizeContentByMode", () => {
       const out = sanitizeContentByMode(html, mode);
       expect(out).not.toMatch(/script/i);
       expect(out).not.toMatch(/onclick/i);
+      expect(out).toContain("<p>x</p>");
     }
   });
 });
@@ -38,7 +40,7 @@ describe("sanitizeContentByMode", () => {
 describe("prepareForRender", () => {
   it("returns iframe strategy in raw mode and preserves class/style/<style>", () => {
     const { html, tocItems, strategy } = prepareForRender(
-      `<h2>Intro</h2><div class="x" style="color:red"><style>.x{color:red}</style><p>body</p></div>`,
+      `<h2>Intro</h2><div class="x" style="color:red"><style>.x{color:red}</style><p>body</p><img src="uploads/a.png" alt="a" /></div>`,
       true
     );
     expect(strategy).toBe("iframe");
@@ -46,6 +48,8 @@ describe("prepareForRender", () => {
     expect(html).toMatch(/style="color/);
     expect(html).toContain("<style>");
     expect(html).toContain('id="toc-0"');
+    expect(html).toContain(`src="https://cdn.example.com/uploads/a.png"`);
+    expect(html).not.toMatch(/<body>/i);
     expect(tocItems).toHaveLength(1);
   });
 
@@ -74,6 +78,7 @@ describe("prepareForRender", () => {
     expect(strategy).toBe("inline");
     expect(html).not.toMatch(/<style/i);
     expect(html).not.toMatch(/\sstyle\s*=/i);
+    expect(html).not.toMatch(/class=/i);
     expect(html).not.toMatch(/\son[a-z]+\s*=/i);
     expect(html).toContain("body");
   });
@@ -91,5 +96,16 @@ describe("prepareForRender", () => {
   it("handles empty content in both modes", () => {
     expect(prepareForRender("", true)).toEqual({ html: "", tocItems: [], strategy: "iframe" });
     expect(prepareForRender("", false)).toEqual({ html: "", tocItems: [], strategy: "inline" });
+  });
+
+  it("原始 HTML 模式保留位於最開頭的 <style> 區塊與 class 屬性", () => {
+    const { html, strategy } = prepareForRender(
+      `<style>.raw-marker{color:rgb(255,0,0)}</style><p class="raw-marker">X</p><h2>A</h2><h2>B</h2>`,
+      true
+    );
+    expect(strategy).toBe("iframe");
+    expect(html).toContain("<style>");
+    expect(html).toMatch(/\.raw-marker\s*\{/);
+    expect(html).toContain('class="raw-marker"');
   });
 });

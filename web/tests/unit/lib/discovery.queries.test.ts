@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { discoveryQueries } from "@/lib/server-queries";
+
+const cacheStores = vi.hoisted(() => new Set<Map<string, unknown>>());
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -6,6 +9,7 @@ vi.mock("react", async (importOriginal) => {
     ...actual,
     cache: (fn: (...args: unknown[]) => unknown) => {
       const store = new Map<string, unknown>();
+      cacheStores.add(store);
       return (...args: unknown[]) => {
         const key = args.length ? JSON.stringify(args) : "__no-args__";
         if (store.has(key)) return store.get(key);
@@ -20,11 +24,11 @@ vi.mock("react", async (importOriginal) => {
 const logError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/logger", () => ({ logger: { error: logError } }));
 
-const mockDiscoveryUseCases = {
+const mockDiscoveryUseCases = vi.hoisted(() => ({
   searchPublicPosts: vi.fn(),
   listPopularPosts: vi.fn(),
   listLatestPosts: vi.fn(),
-};
+}));
 
 vi.mock("@/modules/discovery", () => ({
   discoveryUseCases: mockDiscoveryUseCases,
@@ -42,7 +46,7 @@ const publicSummary = Object.freeze({
 
 describe("discoveryQueries", () => {
   beforeEach(() => {
-    vi.resetModules();
+    for (const store of cacheStores) store.clear();
     logError.mockReset();
     mockDiscoveryUseCases.searchPublicPosts.mockReset();
     mockDiscoveryUseCases.listPopularPosts.mockReset();
@@ -50,30 +54,8 @@ describe("discoveryQueries", () => {
   });
 
   describe("searchPublicPosts", () => {
-    it("returns only public DTO fields for a successful search", async () => {
-      mockDiscoveryUseCases.searchPublicPosts.mockResolvedValue({
-        kind: "results",
-        query: "hello",
-        page: 1,
-        pageSize: 10,
-        total: 1,
-        items: [publicSummary],
-      });
-      const { discoveryQueries } = await import("@/lib/server-queries");
-
-      const result = await discoveryQueries.searchPublicPosts({ query: "hello" });
-
-      if (result.kind !== "results") throw new Error("expected results");
-      expect(result.items).toHaveLength(1);
-      expect(Object.keys(result.items[0]).sort()).toEqual(
-        ["category", "coverImage", "excerpt", "publishedAt", "slug", "title", "type"].sort()
-      );
-      expect(result.items[0]).not.toHaveProperty("id");
-    });
-
     it("returns a generalized error result instead of throwing when the use case fails", async () => {
       mockDiscoveryUseCases.searchPublicPosts.mockRejectedValue(new Error("db unavailable"));
-      const { discoveryQueries } = await import("@/lib/server-queries");
 
       const result = await discoveryQueries.searchPublicPosts({ query: "hello" });
 
@@ -91,7 +73,6 @@ describe("discoveryQueries", () => {
         total: 0,
         items: [],
       });
-      const { discoveryQueries } = await import("@/lib/server-queries");
 
       await discoveryQueries.searchPublicPosts({ query: "hello", page: 1 });
       await discoveryQueries.searchPublicPosts({ page: 1, query: "hello" });
@@ -100,49 +81,25 @@ describe("discoveryQueries", () => {
     });
   });
 
-  describe("listPopularPosts", () => {
-    it("wraps a successful result as ok: true with public DTOs only", async () => {
-      mockDiscoveryUseCases.listPopularPosts.mockResolvedValue([publicSummary]);
-      const { discoveryQueries } = await import("@/lib/server-queries");
+  describe.each([
+    ["listPopularPosts", "discovery.popular_posts_failed"],
+    ["listLatestPosts", "discovery.latest_posts_failed"],
+  ] as const)("%s", (method, errorEvent) => {
+    it("成功時回傳 ok: true 與查詢結果", async () => {
+      mockDiscoveryUseCases[method].mockResolvedValue([publicSummary]);
 
-      const result = await discoveryQueries.listPopularPosts();
+      const result = await discoveryQueries[method]();
 
-      expect(result.ok).toBe(true);
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0]).not.toHaveProperty("id");
+      expect(result).toEqual({ ok: true, items: [publicSummary] });
     });
 
-    it("returns a generalized fallback instead of throwing when the use case fails", async () => {
-      mockDiscoveryUseCases.listPopularPosts.mockRejectedValue(new Error("db unavailable"));
-      const { discoveryQueries } = await import("@/lib/server-queries");
+    it("失敗時回傳泛化空結果並記錄錯誤事件", async () => {
+      mockDiscoveryUseCases[method].mockRejectedValue(new Error("db unavailable"));
 
-      const result = await discoveryQueries.listPopularPosts();
+      const result = await discoveryQueries[method]();
 
       expect(result).toEqual({ ok: false, items: [] });
-      expect(logError).toHaveBeenCalledWith("discovery.popular_posts_failed", { code: "QUERY_FAILED" });
-    });
-  });
-
-  describe("listLatestPosts", () => {
-    it("wraps a successful result as ok: true with public DTOs only", async () => {
-      mockDiscoveryUseCases.listLatestPosts.mockResolvedValue([publicSummary]);
-      const { discoveryQueries } = await import("@/lib/server-queries");
-
-      const result = await discoveryQueries.listLatestPosts();
-
-      expect(result.ok).toBe(true);
-      expect(result.items).toHaveLength(1);
-      expect(result.items[0]).not.toHaveProperty("id");
-    });
-
-    it("returns a generalized fallback instead of throwing when the use case fails", async () => {
-      mockDiscoveryUseCases.listLatestPosts.mockRejectedValue(new Error("db unavailable"));
-      const { discoveryQueries } = await import("@/lib/server-queries");
-
-      const result = await discoveryQueries.listLatestPosts();
-
-      expect(result).toEqual({ ok: false, items: [] });
-      expect(logError).toHaveBeenCalledWith("discovery.latest_posts_failed", { code: "QUERY_FAILED" });
+      expect(logError).toHaveBeenCalledWith(errorEvent, { code: "QUERY_FAILED" });
     });
   });
 });

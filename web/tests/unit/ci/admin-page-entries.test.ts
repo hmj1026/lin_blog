@@ -8,6 +8,7 @@ import { SRC } from "./api-routes";
 
 /** 不在選單與頁籤、由其他頁面進入的頁面，以及入口所在的頁面。新增項目前先確認入口確實存在。 */
 const LINKED_FROM: Record<string, string> = {
+  "/admin/tools/[id]": "/admin/tools",
   "/admin/posts/new": "/admin/posts",
   "/admin/posts/[id]": "/admin/posts",
   "/admin/cases/new": "/admin/cases",

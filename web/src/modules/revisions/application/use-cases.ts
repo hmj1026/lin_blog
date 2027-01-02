@@ -28,6 +28,12 @@ function referencedPostIds(contents: Snapshot[]) {
   return [...new Set(holders.flatMap(({ postIds = [], caseId }) => caseId ? [...postIds, caseId] : postIds))];
 }
 
+/** 工具「用完之後看什麼」指向的文章。 */
+const nextPostIds = (contents: Snapshot[]) => contents.flatMap(({ content }) => {
+  const next = (content as { next?: { postId?: unknown } } | undefined)?.next;
+  return typeof next?.postId === "string" ? [next.postId] : [];
+});
+
 export function createRevisionsUseCases(deps: RevisionDependencies) {
   const policies = resourcePolicies(deps.draftPermissions);
 
@@ -50,7 +56,8 @@ export function createRevisionsUseCases(deps: RevisionDependencies) {
     resource: RevisionResource, { names }: ResourceAdapter, contents: Snapshot[], options: DescribeOptions,
   ) {
     if (!names) return new Map<string, string>();
-    const ids = resource === "homepage" || resource === "services" ? referencedPostIds(contents) : [];
+    const ids = resource === "homepage" || resource === "services" ? referencedPostIds(contents)
+      : resource === "tool" ? nextPostIds(contents) : [];
     const images = contents.flatMap((content) => Object.values((content.placements ?? {}) as Record<string, { image?: string }>))
       .flatMap(({ image }) => (image ? [image] : []));
     return names(ids, options.canReadUnpublishedPosts === true, [...new Set(images)]);

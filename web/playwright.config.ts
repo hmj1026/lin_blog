@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnvConfig } from "@next/env";
 import path from "node:path";
-import { NEWSLETTER_CAPTURE_PATH } from "./tests/e2e/helpers/newsletter-mail";
 import { AUTH_FILE, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "./tests/e2e/helpers/auth";
+import { DEV_SERVER } from "./tests/e2e/helpers/tags";
 import { resolveTestDatabaseUrl } from "./tests/integration/helpers/test-database-url";
 
 loadEnvConfig(__dirname);
@@ -39,9 +39,17 @@ const AUTHED_SPECS = [
   "notebook-inner.spec.ts",
   "services-page.spec.ts",
   "settings-locations.spec.ts",
+  "tools-admin.spec.ts",
   "unpublished-changes.spec.ts",
   "upload-content.spec.ts",
 ];
+
+/** 本機先準備獨立測試 DB。 */
+export const PREPARE_DATABASE = process.env.CI ? "" : "npm run db:migrate:deploy && npm run db:seed && ";
+
+/** 伺服器啟動前載入 tests/e2e/helpers 的測試程式。 */
+export const preload = (file: string) =>
+  `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(path.resolve(__dirname, "tests/e2e/helpers", file))}`.trim();
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -55,11 +63,10 @@ export default defineConfig({
     timeout: 5 * 1000,
   },
   fullyParallel: true,
-  // Next.js dev server 會依首次請求即時編譯路由；固定單一 worker 避免多個
-  // E2E 檔案同時登入／觸發 cold compile。測試不得靠 retry 掩蓋不穩定失敗。
+  // 所有測試共用一個伺服器與資料庫，固定單一 worker 避免互相影響。測試不得靠 retry 掩蓋不穩定失敗。
   workers: 1,
   retries: 0,
-  // CI 跨 3 個 runner 分片執行（e2e.yml），每片各自產生 HTML 沒有意義；改用
+  // CI 跨多個 runner 分片執行（e2e.yml），每片各自產生 HTML 沒有意義；改用
   // blob + list，e2e.yml 的 merge-reports job 下載所有分片 blob 後合併成單一
   // HTML artifact（design D5）。本機單機執行仍用 list + html，方便
   // `npx playwright show-report` 直接看結果。retries: 0 下 on-first-retry
@@ -73,6 +80,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
     headless: true,
   },
+  // 需要開發專用替身的案例由 playwright.dev.config.ts 執行
+  grepInvert: new RegExp(DEV_SERVER),
   projects: [
     {
       name: "chromium-authed",
@@ -86,38 +95,24 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // CI 在 workflow 已 migrate/seed shard DB；本機先對獨立測試 DB 做冪等 seed。
-    command: process.env.CI ? "npm run dev" : "npm run db:seed && npm run dev",
+    // 測試正式建置，行為與正式站一致，也不必等路由即時編譯。CI 在 workflow 已 migrate/seed
+    // shard DB；本機先對獨立測試 DB 套用 migration 與冪等 seed。
+    command: `${PREPARE_DATABASE}npm run build && npm run start`,
     url: "http://localhost:3000",
     // 既有開發伺服器可能連到開發 DB 且沒有 provider test double；占用連接埠時
     // 必須 fail fast，不能讓瀏覽器流量與測試程序落到不同資料庫。
     reuseExistingServer: false,
-    timeout: 120 * 1000,
+    timeout: 300 * 1000,
     env: {
-      // 本機與 integration 共用獨立測試 DB；CI 保留 workflow 已 migration 的 shard DB。
+      // 本機使用獨立測試 DB；CI 保留 workflow 已 migration 的 shard DB。
       DATABASE_URL: PLAYWRIGHT_DATABASE_URL,
       ADMIN_EMAIL: E2E_ADMIN_EMAIL,
       ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,
-      // E2E 一律受控，不將測試申請送到外部寄信服務。
-      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(path.resolve(__dirname, "tests/e2e/helpers/newsletter-provider.cjs"))}`.trim(),
-      NEWSLETTER_E2E_CAPTURE_FILE: NEWSLETTER_CAPTURE_PATH,
+      NODE_OPTIONS: preload("production-server.cjs"),
       CRON_SECRET: "newsletter-e2e-controlled-cron-secret",
-      // 見 next.config.mjs：避免開發指示器進入視覺基準截圖
-      E2E_HIDE_DEV_INDICATOR: "1",
-      // 見 src/proxy.ts：測試共用同一個 IP，不讓前面的測試用完後面的 API 額度
-      E2E_DISABLE_API_RATE_LIMIT: "1",
       NEXT_PUBLIC_GA_ID: "G-TEST123",
       NEXT_PUBLIC_GTM_ID: "GTM-TEST123",
       NEXT_PUBLIC_FB_PIXEL_ID: "1234567890",
-      // 可控 CAPTCHA 測試替身（openspec add-reader-discovery-and-subscriptions
-      // tasks.md 9.5）：僅供 Playwright E2E 使用，兩者必須同時出現，且只能出現
-      // 在這個 webServer.env（絕不寫入 .env 檔案）。伺服器端 gate
-      // （NEWSLETTER_CAPTCHA_TEST_DOUBLE + 非 production NODE_ENV）見
-      // src/modules/newsletter/infrastructure/captcha/test-double.ts；客戶端
-      // stub widget gate（特殊 site key + 非 production）見
-      // src/components/newsletter-form.tsx。`npm run dev` 永遠是 development，
-      // 因此這裡設定的旗標不會出現在正式 production 建置。
-      NEWSLETTER_CAPTCHA_TEST_DOUBLE: "1",
       NEXT_PUBLIC_RECAPTCHA_SITE_KEY: "e2e-test",
       RECAPTCHA_SECRET_KEY: "e2e-server-captcha-secret",
       RECAPTCHA_ALLOWED_HOSTNAMES: "localhost,127.0.0.1",
@@ -134,10 +129,6 @@ export default defineConfig({
       NEWSLETTER_RATE_LIMIT_WINDOW_SECONDS: "5",
       NEWSLETTER_RATE_LIMIT_MAX: "5",
       CONTACT_RATE_LIMIT_WINDOW_SECONDS: "5",
-      // Discovery failure-isolation fault injection（server-only；見
-      // src/lib/server/discovery-fault-injection.ts）：僅啟用 hook，實際注入
-      // 仍須單一請求攜帶 e2e-discovery-fault=1 cookie 才觸發。
-      DISCOVERY_FAULT_INJECTION: "1",
     },
   },
 });

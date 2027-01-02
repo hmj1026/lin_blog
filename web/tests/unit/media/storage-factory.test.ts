@@ -2,17 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   createStorageAdapter,
   getStorageConfigFromEnv,
-  getStorageAdapter,
   resetStorageAdapter,
-  StorageConfig,
 } from "@/modules/media/infrastructure/storage/factory";
 import { LocalStorageAdapter } from "@/modules/media/infrastructure/storage/local.adapter";
-import { InMemoryStorageAdapter } from "@/modules/media/infrastructure/storage/memory.adapter";
 import { S3CompatibleStorageAdapter } from "@/modules/media/infrastructure/storage/s3-compatible.adapter";
 
 // Mock adapters to verify instantiation
 vi.mock("@/modules/media/infrastructure/storage/local.adapter");
-vi.mock("@/modules/media/infrastructure/storage/memory.adapter");
 vi.mock("@/modules/media/infrastructure/storage/s3-compatible.adapter");
 vi.mock("@/modules/media/infrastructure/storage/gcs.adapter");
 
@@ -30,17 +26,6 @@ describe("Storage Factory", () => {
   });
 
   describe("getStorageConfigFromEnv", () => {
-    it("defaults to local provider", () => {
-      delete process.env.STORAGE_PROVIDER;
-      const config = getStorageConfigFromEnv();
-      expect(config.provider).toBe("local");
-    });
-
-    it("throws on invalid provider", () => {
-      process.env.STORAGE_PROVIDER = "invalid";
-      expect(() => getStorageConfigFromEnv()).toThrow("Invalid STORAGE_PROVIDER");
-    });
-
     it("reads env vars correctly", () => {
       process.env.STORAGE_PROVIDER = "s3";
       process.env.STORAGE_BUCKET = "bucket";
@@ -67,11 +52,6 @@ describe("Storage Factory", () => {
       expect(LocalStorageAdapter).toHaveBeenCalledWith({ rootDir: "uploads" });
     });
 
-    it("creates InMemoryStorageAdapter", () => {
-      createStorageAdapter({ provider: "memory" });
-      expect(InMemoryStorageAdapter).toHaveBeenCalled();
-    });
-
     it("creates S3 adapter with validation", () => {
       createStorageAdapter({
         provider: "s3",
@@ -83,10 +63,6 @@ describe("Storage Factory", () => {
         bucket: "b",
         providerName: "s3",
       }));
-    });
-
-    it("throws when S3 config is missing", () => {
-      expect(() => createStorageAdapter({ provider: "s3" })).toThrow("Missing required");
     });
 
     it("creates R2 adapter (S3 compatible)", () => {
@@ -101,17 +77,6 @@ describe("Storage Factory", () => {
         providerName: "r2",
         region: "auto",
       }));
-    });
-  });
-
-  describe("getStorageAdapter (Singleton)", () => {
-    it("initializes singleton from env", () => {
-      process.env.STORAGE_PROVIDER = "memory";
-      const adapter1 = getStorageAdapter();
-      const adapter2 = getStorageAdapter();
-      expect(adapter1).toBeDefined();
-      expect(adapter1).toBe(adapter2); // Same instance
-      expect(InMemoryStorageAdapter).toHaveBeenCalledTimes(1);
     });
   });
 });

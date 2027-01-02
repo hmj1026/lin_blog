@@ -70,7 +70,7 @@ function rateLimit(key: string, max: number) {
 
 /**
  * E2E 的所有測試共用一個伺服器與 IP，額度會被前面的測試用完，讓後面不相干的測試逾時。
- * 旗標只設定在 playwright.config.ts，正式建置一律忽略；限流本身由單元測試驗證。
+ * 旗標只設定在 playwright.dev.config.ts，正式建置一律忽略；限流本身由單元測試驗證。
  */
 const rateLimitDisabled = () => process.env.NODE_ENV !== "production" && process.env.E2E_DISABLE_API_RATE_LIMIT === "1";
 
@@ -90,7 +90,7 @@ export async function proxy(req: NextRequest) {
   // Rate limiting for API routes
   if (pathname.startsWith("/api/")) {
     // 草稿自動儲存在每次停止輸入時送出，使用獨立且較高的額度
-    const autosave = req.method === "PUT" && (pageDraftPaths.has(pathname) || /^\/api\/posts\/[\w-]+\/draft$/.test(pathname));
+    const autosave = req.method === "PUT" && (pageDraftPaths.has(pathname) || /^\/api\/(?:posts|tools)\/[\w-]+\/draft$/.test(pathname));
     // 一個頁面就會讀多張圖：讀檔使用獨立額度，所有檔案合併計算。識別碼可用編碼寫成許多不同的網址，
     // 因此不看識別碼的格式，否則每種寫法各有一份額度。`..%2F` 不會轉到其他 API，不會藉此取得較高的額度
     const fileRead = (req.method === "GET" || req.method === "HEAD") && pathname.startsWith("/api/files/");
@@ -130,6 +130,7 @@ export const config = {
     "/api/:path*",
     "/home/:path*",
     "/blog/:slug",
+    "/tools/:slug",
     "/cases/:slug",
     "/category/:category",
     "/life/:category",

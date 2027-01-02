@@ -1,7 +1,7 @@
 /** 固定頁面在一般模式含會被剝除的格式時，送出前先確認；做法與文章一致。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { setupUser, useAutosaveClock } from "../../helpers/autosave-clock";
 import { AboutEditor, CollaborationEditor } from "@/components/admin/content-editor/fixed-page-editor";
 import { sitePageSchema } from "@/modules/site-pages/schema";
 import type { SitePageRecord } from "@/modules/site-pages";
@@ -35,12 +35,13 @@ const PAGES = [
   { name: "合作邀約", open: () => render(<CollaborationEditor initial={collaboration} draft={{ ...meta, content: collaboration }} canPublish publicRevision={2} />) },
 ];
 
-const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+const click = (name: string) => setupUser().click(screen.getByRole("button", { name }));
 const paste = (value = RICH) => fireEvent.change(screen.getByLabelText("內文"), { target: { value } });
-const waitPastAutosave = () => act(() => new Promise((resolve) => setTimeout(resolve, AUTOSAVE_PASSED)));
+const waitPastAutosave = () => act(() => vi.advanceTimersByTimeAsync(AUTOSAVE_PASSED));
 const confirmation = () => screen.queryByRole("dialog", { name: "移除格式並儲存？" });
-const answer = (name: "取消" | "移除格式並儲存") => userEvent.click(within(confirmation()!).getByRole("button", { name }));
+const answer = (name: "取消" | "移除格式並儲存") => setupUser().click(within(confirmation()!).getByRole("button", { name }));
 
+useAutosaveClock();
 beforeEach(() => {
   send.mockReset().mockImplementation(async (url: string) =>
     Response.json({ success: true, data: url.endsWith("/publish") ? { publicRevision: 3 } : { ...meta, revision: 5 } }));

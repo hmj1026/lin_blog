@@ -28,6 +28,11 @@ async function append(tx: Tx, target: Target, kind: ContentRevisionKind, snapsho
   if (oldestKept) await tx.contentRevision.deleteMany({ where: { ...where, id: { lt: oldestKept.id } } });
 }
 
+/** 呼叫端已鎖定項目；即使內容未改，狀態變更也須保留公開前版本。 */
+export async function recordToolVersion(tx: Tx, id: string, snapshot: object, actorId: string | null, kind: "UPDATE" | "RESTORE") {
+  await append(tx, { resource: "tool", id }, kind, snapshot, actorId);
+}
+
 /**
  * 在呼叫端的交易內執行變更，並保留變更前的內容；內容沒有變化就不留紀錄。
  * `read` 須以同一個交易讀取目前內容；項目不存在時回傳 null，由 `write` 決定如何處理。

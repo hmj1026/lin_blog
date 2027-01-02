@@ -40,27 +40,6 @@ describe("AdminPostForm", () => {
     expect(screen.getByText(/隔離 iframe/)).toBeInTheDocument();
   });
 
-  it("shows amber warning banner + switch button when normal mode content has rich HTML", async () => {
-    render(
-      <AdminPostForm
-        mode="create"
-        initial={mockInitial}
-        categories={mockCategories as any}
-        tags={mockTags as any}
-      />
-    );
-
-    await userEvent.type(
-      screen.getByTestId("tiptap-editor"),
-      '<div style="color:red">x</div>'
-    );
-
-    expect(screen.getByTestId("rich-html-warning")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "切換為原始 HTML 模式" })
-    ).toBeInTheDocument();
-  });
-
   it("does not show the banner for pure WYSIWYG content", async () => {
     render(
       <AdminPostForm
@@ -135,28 +114,6 @@ describe("AdminPostForm", () => {
   });
 
   describe("authoring mode selector (4.1)", () => {
-    it("renders mutually exclusive visual/raw options where selecting one deselects the other", async () => {
-      render(
-        <AdminPostForm
-          mode="create"
-          initial={mockInitial}
-          categories={mockCategories as any}
-          tags={mockTags as any}
-        />
-      );
-
-      const visualOption = screen.getByRole("radio", { name: "視覺編輯器" });
-      const rawOption = screen.getByRole("radio", { name: "原始 HTML" });
-
-      expect(visualOption).toBeChecked();
-      expect(rawOption).not.toBeChecked();
-
-      await userEvent.click(rawOption);
-
-      expect(rawOption).toBeChecked();
-      expect(visualOption).not.toBeChecked();
-    });
-
     it("each mode option has a visible text label and a hit target at least 44px tall", () => {
       render(
         <AdminPostForm
@@ -328,7 +285,7 @@ describe("AdminPostForm", () => {
       );
     });
 
-    it("switching raw -> visual with block/inline-style content shows a pre-switch warning and does not switch yet", async () => {
+    it("cancelling the pre-switch warning leaves mode and content unchanged", async () => {
       const editInitial = {
         ...mockInitial,
         content: '<div style="color:red">x</div>',
@@ -354,26 +311,6 @@ describe("AdminPostForm", () => {
         '<div style="color:red">x</div>'
       );
       expect(screen.getByRole("radio", { name: "原始 HTML" })).toBeChecked();
-    });
-
-    it("cancelling the pre-switch warning leaves mode and content unchanged", async () => {
-      const editInitial = {
-        ...mockInitial,
-        content: '<div style="color:red">x</div>',
-        allowRawHtml: true,
-      };
-
-      render(
-        <AdminPostForm
-          mode="create"
-          initial={editInitial as any}
-          categories={mockCategories as any}
-          tags={mockTags as any}
-        />
-      );
-
-      await userEvent.click(screen.getByRole("radio", { name: "視覺編輯器" }));
-      expect(screen.getByTestId("mode-switch-warning")).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "取消" }));
 

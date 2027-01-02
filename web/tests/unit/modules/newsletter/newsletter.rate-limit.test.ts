@@ -23,13 +23,6 @@ describe("hashSourceKey", () => {
     expect(hashSourceKey("a", secret)).not.toBe(hashSourceKey("b", secret));
   });
 
-  it("no longer matches an unsalted sha256 of the raw source (precomputation resistance)", () => {
-    const rawSource = "203.0.113.5";
-    const plainSha256 = crypto.createHash("sha256").update(rawSource).digest("hex");
-
-    expect(hashSourceKey(rawSource, "any-secret")).not.toBe(plainSha256);
-  });
-
   it("produces different hashes for the same input under different secrets", () => {
     expect(hashSourceKey("203.0.113.5", "secret-1")).not.toBe(hashSourceKey("203.0.113.5", "secret-2"));
   });
@@ -87,14 +80,6 @@ describe("createInMemoryNewsletterRateLimiter: behavior", () => {
     currentTime = Date.UTC(2026, 0, 1, 0, 0, 0);
   });
 
-  it("allows requests within the configured limit", async () => {
-    const limiter = createInMemoryNewsletterRateLimiter({ windowSeconds: 600, maxRequests: 5 }, { now });
-
-    const result = await limiter.check("source-a");
-
-    expect(result).toEqual({ allowed: true });
-  });
-
   it("never stores the raw source identifier as (part of) the store key", async () => {
     const store = new Map<string, number[]>();
     const rawSource = "reader@example.com";
@@ -105,43 +90,13 @@ describe("createInMemoryNewsletterRateLimiter: behavior", () => {
 
     await limiter.check(rawSource);
 
+    const plainSha256 = crypto.createHash("sha256").update(rawSource).digest("hex");
     const keys = [...store.keys()];
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) {
       expect(key).not.toContain(rawSource);
-    }
-  });
-
-  it("stores a key that is not a plain (unsalted) sha256 of the raw source", async () => {
-    const store = new Map<string, number[]>();
-    const rawSource = "203.0.113.5";
-    const limiter = createInMemoryNewsletterRateLimiter(
-      { windowSeconds: 600, maxRequests: 5 },
-      { now, store }
-    );
-
-    await limiter.check(rawSource);
-
-    const plainSha256 = crypto.createHash("sha256").update(rawSource).digest("hex");
-    const keys = [...store.keys()];
-    for (const key of keys) {
       expect(key).not.toContain(plainSha256);
     }
-  });
-
-  it("produces a deterministic store key for the same source within one limiter instance", async () => {
-    const store = new Map<string, number[]>();
-    const limiter = createInMemoryNewsletterRateLimiter(
-      { windowSeconds: 600, maxRequests: 5 },
-      { now, store }
-    );
-
-    await limiter.check("source-x");
-    const firstKeys = [...store.keys()];
-    await limiter.check("source-x");
-    const secondKeys = [...store.keys()];
-
-    expect(secondKeys).toEqual(firstKeys);
   });
 
   it("produces different store keys across limiter instances constructed with different secrets", async () => {

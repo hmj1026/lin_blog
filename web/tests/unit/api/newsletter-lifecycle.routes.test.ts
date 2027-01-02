@@ -101,41 +101,24 @@ describe("POST /api/newsletter/confirm", () => {
 describe("POST /api/newsletter/manage-request", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("returns generic 202 without starting response-lifetime management delivery", async () => {
+  it.each([
+    [
+      "有寄送工作",
+      "reader@example.com",
+      {
+        status: "accepted",
+        delivery: {
+          purpose: "management",
+          message: { to: "reader@example.com", subject: "管理", html: "管理", text: "管理" },
+        },
+      },
+    ],
+    ["無符合資格的 Email", "unknown@example.com", { status: "accepted" }],
+  ])("無論%s，皆回傳相同的 202 且不在回應生命週期內寄送", async (_case, email, result) => {
     const { POST } = await import("@/app/api/newsletter/manage-request/route");
-    const delivery = {
-      purpose: "management",
-      message: { to: "reader@example.com", subject: "管理", html: "管理", text: "管理" },
-    };
-    (newsletterUseCases.requestManagement as ReturnType<typeof vi.fn>).mockResolvedValue({
-      status: "accepted",
-      delivery,
-    });
+    (newsletterUseCases.requestManagement as ReturnType<typeof vi.fn>).mockResolvedValue(result);
 
-    const response = await POST(
-      request("/api/newsletter/manage-request", {
-        email: "reader@example.com",
-        captchaToken: "captcha",
-      })
-    );
-
-    expect(response.status).toBe(202);
-    expect(await response.json()).toEqual({ success: true, data: { accepted: true } });
-    expect(after).not.toHaveBeenCalled();
-  });
-
-  it("returns the byte-identical 202 without scheduling when no Email state is eligible", async () => {
-    const { POST } = await import("@/app/api/newsletter/manage-request/route");
-    (newsletterUseCases.requestManagement as ReturnType<typeof vi.fn>).mockResolvedValue({
-      status: "accepted",
-    });
-
-    const response = await POST(
-      request("/api/newsletter/manage-request", {
-        email: "unknown@example.com",
-        captchaToken: "captcha",
-      })
-    );
+    const response = await POST(request("/api/newsletter/manage-request", { email, captchaToken: "captcha" }));
 
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ success: true, data: { accepted: true } });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getPreviewLayout } from "@/lib/server/draft-preview";
 import {
-  describeFeaturedCaseProblem, findHomepageReferences, getActiveLayout, getEditorialHome, getPublishedPages, getServicesPageView, isUnpublishedPage,
+  describeFeaturedCaseProblem, findHomepageReferences, getActiveLayout, getEditorialHome, getHeaderNavigation, getPublishedPages, getServicesPageView, isUnpublishedPage,
 } from "@/lib/server/storefront";
 import { inquiryQueries, postsQueries, siteAppearanceQueries, sitePagesQueries, siteSettingsQueries } from "@/lib/server-queries";
 import { servicesPageSchema } from "@/modules/site-pages/client";
@@ -18,8 +18,37 @@ vi.mock("@/lib/server-queries", () => ({
   sitePagesQueries: { getCollaboration: vi.fn(), getServices: vi.fn() },
   siteSettingsQueries: { getDefault: vi.fn() },
 }));
+const tools = vi.hoisted(() => ({ list: vi.fn(), has: vi.fn() }));
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: tools.list, hasPublishedTools: tools.has }));
 
 beforeEach(() => vi.resetAllMocks());
+
+describe("頁首的工具箱", () => {
+  const header = (enabled: boolean) => {
+    given(null, 0, false);
+    tools.has.mockResolvedValue(true);
+    return getHeaderNavigation({
+      ...DEFAULT_HOMEPAGE, navItems: DEFAULT_HOMEPAGE.navItems.map((item) => (item.key === "tools" ? { ...item, enabled } : item)),
+    });
+  };
+
+  it("導覽關閉時不查詢工具", async () => {
+    expect((await header(false)).navItems.map(({ href }) => href)).not.toContain("/tools");
+    expect(tools.has).not.toHaveBeenCalled();
+    expect(tools.list).not.toHaveBeenCalled();
+  });
+
+  it("導覽開啟時只問有沒有上架工具", async () => {
+    expect((await header(true)).navItems.map(({ href }) => href)).toContain("/tools");
+    expect(tools.list).not.toHaveBeenCalled();
+  });
+
+  it("查詢失敗時拋錯", async () => {
+    given(null, 0, false);
+    tools.has.mockRejectedValue(new Error("db down"));
+    await expect(getPublishedPages()).rejects.toThrow("db down");
+  });
+});
 
 describe("目前要顯示的版型", () => {
   beforeEach(() => {
@@ -49,6 +78,7 @@ function given(settings: object | null, cases: number, collaboration: boolean, s
   vi.mocked(siteSettingsQueries.getDefault).mockResolvedValue(settings as never);
   vi.mocked(postsQueries.listPublishedPostsPaginated).mockResolvedValue({ data: [], pagination: { total: cases } } as never);
   vi.mocked(sitePagesQueries.getCollaboration).mockResolvedValue({ published: collaboration } as never);
+  tools.has.mockResolvedValue(false);
 }
 
 describe("已發布的獨立頁面", () => {
@@ -62,12 +92,16 @@ describe("已發布的獨立頁面", () => {
 
   it("尚未建立設定時只有文章總覽", async () => {
     given(null, 0, false);
-    expect(await getPublishedPages()).toEqual({ blog: true, about: false, cases: false, collaboration: false, contact: false, services: false });
+    expect(await getPublishedPages()).toEqual({
+      blog: true, about: false, cases: false, collaboration: false, contact: false, services: false, tools: false,
+    });
   });
 
   it("依各頁的發布狀態回報", async () => {
     given({ showBlogLink: false, showAbout: true, showContact: true }, 1, true, true);
-    expect(await getPublishedPages()).toEqual({ blog: false, about: true, cases: true, collaboration: true, contact: true, services: true });
+    expect(await getPublishedPages()).toEqual({
+      blog: false, about: true, cases: true, collaboration: true, contact: true, services: true, tools: false,
+    });
   });
 
   it("草稿預覽以草稿的開關取代公開的值，沒有的欄位沿用公開值", async () => {

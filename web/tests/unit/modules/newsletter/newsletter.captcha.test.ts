@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { resolveRecaptchaConfig } from "@/modules/newsletter/infrastructure/captcha/config";
-import {
-  createRecaptchaVerifier,
-  RECAPTCHA_VERIFY_TIMEOUT_MS,
-} from "@/modules/newsletter/infrastructure/captcha/recaptcha.adapter";
+import { createRecaptchaVerifier } from "@/modules/newsletter/infrastructure/captcha/recaptcha.adapter";
 import {
   createCaptchaTestDoubleVerifier,
   isCaptchaTestDoubleEnabled,
@@ -69,12 +66,6 @@ describe("resolveRecaptchaConfig", () => {
 
     expect(config).toBeNull();
   });
-
-  it("never lets the secret leak into a JSON-serialized failure result", () => {
-    const config = resolveRecaptchaConfig({ siteKey: "site-key", allowedHostnames: "example.com" });
-
-    expect(JSON.stringify(config)).not.toContain(SECRET);
-  });
 });
 
 describe("createRecaptchaVerifier", () => {
@@ -97,28 +88,14 @@ describe("createRecaptchaVerifier", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("fails closed with 'missing-token' and never calls fetch when token is null", async () => {
+  it.each([
+    ["null", null],
+    ["undefined", undefined],
+    ["empty string", ""],
+  ])("fails closed with 'missing-token' and never calls fetch when token is %s", async (_label, token) => {
     const verifier = createRecaptchaVerifier(config);
 
-    const result = await verifier.verify(null);
-
-    expect(result).toEqual({ ok: false, reason: "missing-token" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("fails closed with 'missing-token' and never calls fetch when token is undefined", async () => {
-    const verifier = createRecaptchaVerifier(config);
-
-    const result = await verifier.verify(undefined);
-
-    expect(result).toEqual({ ok: false, reason: "missing-token" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it("fails closed with 'missing-token' and never calls fetch when token is an empty string", async () => {
-    const verifier = createRecaptchaVerifier(config);
-
-    const result = await verifier.verify("");
+    const result = await verifier.verify(token);
 
     expect(result).toEqual({ ok: false, reason: "missing-token" });
     expect(fetch).not.toHaveBeenCalled();
@@ -134,15 +111,22 @@ describe("createRecaptchaVerifier", () => {
   });
 
   it("calls fetch with a bounded timeout signal", async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true, hostname: "example.com" }));
-    const verifier = createRecaptchaVerifier(config);
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+    try {
+      vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true, hostname: "example.com" }));
+      const verifier = createRecaptchaVerifier(config);
 
-    await verifier.verify("valid-token");
+      await verifier.verify("valid-token");
 
-    expect(fetch).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ signal: expect.anything() })
-    );
+      expect(timeoutSpy).toHaveBeenCalledWith(5000);
+      const signal = timeoutSpy.mock.results[0]?.value;
+      expect(fetch).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ signal })
+      );
+    } finally {
+      timeoutSpy.mockRestore();
+    }
   });
 
   it("fails closed with 'invalid-token' when Google reports success:false", async () => {
@@ -215,10 +199,6 @@ describe("createRecaptchaVerifier", () => {
     const result = await verifier.verify("valid-token");
 
     expect(result).toEqual({ ok: false, reason: "provider-error" });
-  });
-
-  it("exposes a bounded default timeout constant of 5 seconds", () => {
-    expect(RECAPTCHA_VERIFY_TIMEOUT_MS).toBe(5000);
   });
 
   it("never lets the secret appear in a JSON-serialized failure result", async () => {

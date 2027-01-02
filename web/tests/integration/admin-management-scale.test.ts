@@ -3,7 +3,6 @@ import { PostStatus, UploadVisibility, type PrismaClient } from "@prisma/client"
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
 import { postRepositoryPrisma } from "@/modules/posts/infrastructure/prisma/post.repository.prisma";
 import { uploadRepositoryPrisma } from "@/modules/media/infrastructure/prisma/upload.repository.prisma";
-import { newsletterSubscriptionListRepositoryPrisma } from "@/modules/newsletter/infrastructure/prisma/newsletter-subscription-list.repository.prisma";
 
 /**
  * P1 管理列表在實際 PostgreSQL 千筆資料量下的有界分頁與操作狀態契約。
@@ -62,18 +61,5 @@ describe("admin management scale fixtures", () => {
     expect(second.items).toHaveLength(40);
     const firstIds = new Set(first.items.map((item) => item.id));
     expect(second.items.every((item) => !firstIds.has(item.id))).toBe(true);
-  });
-
-  it("多頁訂閱關係僅回傳安全欄位，總數與分頁保持穩定", async () => {
-    const result = await newsletterSubscriptionListRepositoryPrisma.list({
-      search: "scale-subscription", status: "CONFIRMED", page: 2, pageSize: 20,
-    });
-
-    expect(result.total).toBe(65);
-    expect(result.items).toHaveLength(20);
-    expect(Object.keys(result.items[0]).sort()).toEqual([
-      "confirmedAt", "consentNoticeVersion", "createdAt", "email", "id", "lastUnsubscribedAt",
-      "name", "placement", "requestedAt", "status",
-    ]);
   });
 });

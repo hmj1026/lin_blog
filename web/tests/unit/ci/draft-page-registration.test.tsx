@@ -22,12 +22,11 @@ import { REVISION_FIELDS, REVISION_FIELD_LABELS } from "@/modules/revisions/fiel
 const db = vi.hoisted(() => ({ drafts: [] as object[], pages: [] as object[] }));
 vi.mock("@/lib/db", () => {
   const none = { findMany: async () => [], findUnique: async () => null, findFirst: async () => null };
-  return {
-    prisma: {
-      post: none, siteSetting: none, siteAppearance: none, contentRevision: none, postDraft: none, postVersion: none,
-      sitePage: { ...none, findMany: async () => db.pages }, pageDraft: { ...none, findMany: async () => db.drafts },
-    },
+  const client = {
+    post: none, siteSetting: none, siteAppearance: none, contentRevision: none, postDraft: none, postVersion: none, tool: none, toolDraft: none,
+    sitePage: { ...none, findMany: async () => db.pages }, pageDraft: { ...none, findMany: async () => db.drafts },
   };
+  return { prisma: { ...client, $transaction: async (fn: (tx: typeof client) => unknown) => fn(client) } };
 });
 vi.mock("@/lib/auth", () => ({
   getSession: async () => ({ user: { id: "u1", email: "a@example.test", roleId: "r1", permissions: ["admin:access", "settings:manage"] } }),
@@ -48,6 +47,7 @@ vi.mock("@/lib/server-queries", () => ({
     getServices: async () => (await import("@/modules/site-pages/client")).servicesPageSchema.parse({}),
   },
 }));
+vi.mock("@/lib/server/tools-page", () => ({ listPublicTools: async () => [], hasPublishedTools: async () => false }));
 vi.mock("@/components/layouts", () => ({
   LAYOUT_COMPONENTS: { EDITORIAL: { Header: () => null, Footer: () => null, Home: () => <h1>首頁</h1> } },
 }));

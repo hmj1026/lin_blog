@@ -6,7 +6,7 @@ type Props = {
   /** 標題上方的小字，例如案例的產業。 */
   eyebrow?: string;
   description?: string;
-  placement?: "blog-header" | "cases-header" | "contact-header" | "services-header";
+  placement?: "blog-header" | "cases-header" | "contact-header" | "services-header" | "tools-header";
   image?: Placement;
 };
 

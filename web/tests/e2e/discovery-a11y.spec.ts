@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { DEV_SERVER } from "./helpers/tags";
 import { focusWhenHydrated } from "./helpers/hydration";
 import { createPrismaClient } from "../../src/lib/prisma-client";
 import { loginAsAdmin, SAME_ORIGIN } from "./helpers/auth";
@@ -115,13 +116,6 @@ test.describe("discovery-a11y", () => {
     await prisma.$disconnect();
   });
 
-  test("搜尋輸入 label 可透過 getByLabel 取得（可程式化關聯）", async ({ page }) => {
-    await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await expect(page.getByLabel("站內搜尋")).toBeVisible();
-    await expect(page.getByLabel("姓名")).toHaveCount(0);
-    await expect(page.getByLabel("Email")).toBeVisible();
-  });
-
   test("/search 結果頁：搜尋輸入具備 visible label，可鍵盤聚焦並以 Enter 重新搜尋", async ({ page }) => {
     await gotoSettled(page, "/search?q=a11y");
     // visible label（非僅 placeholder），且可程式化關聯
@@ -156,7 +150,7 @@ test.describe("discovery-a11y", () => {
     await expect(page.getByLabel("搜尋關鍵字")).toHaveValue("中文 查詢+plus");
   });
 
-  test("鍵盤 Tab 順序會經過同意說明連結再到 Email，且每一步具備可見焦點樣式", async ({ page }) => {
+  test("鍵盤 Tab 順序會經過同意說明連結再到 Email，且每一步具備可見焦點樣式", { tag: DEV_SERVER }, async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
 
     const searchInput = page.getByLabel("站內搜尋");
@@ -189,18 +183,7 @@ test.describe("discovery-a11y", () => {
     expect(await hasVisibleFocusStyle(emailInput)).toBe(true);
   });
 
-  test("Newsletter 狀態訊息具備 aria-live", async ({ page }) => {
-    await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await expect(page.getByRole("main").getByRole("status")).toHaveAttribute("aria-live", "polite");
-  });
-
-  test("驗證錯誤後焦點移至第一個無效欄位（可存取名稱可辨識）", async ({ page }) => {
-    await gotoAndWaitHydrated(page, `/blog/${slug}`);
-    await page.getByRole("button", { name: /訂閱/ }).click();
-    await expect(page.getByLabel("Email")).toBeFocused();
-  });
-
-  test("CAPTCHA 測試替身重設後鍵盤焦點不受困，仍可 Tab 離開表單", async ({ page }) => {
+  test("CAPTCHA 測試替身重設後鍵盤焦點不受困，仍可 Tab 離開表單", { tag: DEV_SERVER }, async ({ page }) => {
     await gotoAndWaitHydrated(page, `/blog/${slug}`);
     await page.getByLabel("Email").fill(`e2e-a11y-${runId}@example.com`);
     await page.getByTestId("recaptcha-stub-token-e2e-expired").click();

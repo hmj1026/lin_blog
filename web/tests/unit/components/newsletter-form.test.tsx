@@ -65,7 +65,8 @@ describe("NewsletterForm", () => {
     expect(screen.getByText(/180 天/)).toHaveTextContent(/日後.*確認/);
     await fillValidFormAndVerify(grecaptcha);
     fireEvent.click(screen.getByRole("button", { name: "訂閱電子報" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時/));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時會安排確認連結/));
+    expect(screen.getByRole("status")).not.toHaveTextContent(/已訂閱|訂閱成功/);
   });
 
   it.each([
@@ -99,14 +100,6 @@ describe("NewsletterForm", () => {
     render(<NewsletterForm placement="HOME" siteName="晴天" />);
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.queryByLabelText("姓名")).not.toBeInTheDocument();
-  });
-
-  it("renders the reCAPTCHA widget via window.grecaptcha.render with the public site key", async () => {
-    const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-
-    await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
-    expect(grecaptcha.render.mock.calls[0][1]).toMatchObject({ sitekey: "test-site-key" });
   });
 
   it("does not initialize the CAPTCHA while the form instance is not visible (e.g. CSS-hidden breakpoint duplicate)", async () => {
@@ -155,27 +148,18 @@ describe("NewsletterForm", () => {
     await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
   });
 
-  it("shows field-level validation errors and moves focus to the first invalid field without submitting", async () => {
+  it.each([
+    ["留空", "", "Email 為必填欄位"],
+    ["格式不正確", "invalid", "Email 格式不正確"],
+  ])("Email %s時顯示錯誤並移動焦點，不送出", async (_name, email, message) => {
     const grecaptcha = installGrecaptchaStub();
     render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
 
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
     fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
 
-    expect(await screen.findByText("Email 為必填欄位")).toBeInTheDocument();
-    expect(screen.getByLabelText("Email")).toHaveFocus();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("shows a validation error and moves focus to the Email field for malformed input", async () => {
-    const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-    await waitFor(() => expect(grecaptcha.render).toHaveBeenCalled());
-
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "invalid" } });
-    fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
-
-    expect(await screen.findByText("Email 格式不正確")).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toHaveFocus();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -244,35 +228,14 @@ describe("NewsletterForm", () => {
     });
   });
 
-  it("shows a generic conditional confirmation message without claiming the address was subscribed", async () => {
+  // 只有收到成功結果才顯示成功；HTTP 2xx 但內容為錯誤或無法解析時也算失敗
+  it.each([
+    ["2xx 但內容為錯誤", 200, async () => ({ success: false, message: "internal error" })],
+    ["2xx 但內容不是 JSON", 200, async () => { throw new SyntaxError("Unexpected token"); }],
+    ["502", 502, async () => ({ success: false, message: "provider error" })],
+  ])("伺服器回應 %s時顯示可重試的錯誤並保留輸入", async (_name, status, json) => {
     const grecaptcha = installGrecaptchaStub();
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      status: 202,
-      headers: new Headers(),
-      json: async () => ({ success: true, data: { accepted: true } }),
-    });
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-    await fillValidFormAndVerify(grecaptcha);
-
-    fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
-
-    // findByRole 一找到 status 元素就 resolve，抓到的會是「訂閱送出中」的暫態
-    // live region，而 toHaveTextContent 不會重試；CI 較慢時該暫態尚未被成功訊息
-    // 取代就會誤判失敗。改用 waitFor 輪詢文字內容，與本檔其他狀態斷言一致。
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/寄信服務可用時會安排確認連結/));
-    expect(screen.getByRole("status")).not.toHaveTextContent(/已訂閱|訂閱成功/);
-  });
-
-  it("shows a generic error (not success) when a 2xx response body is not a success envelope", async () => {
-    // 規格要求：只有收到成功/已訂閱的泛化結果才顯示成功；HTTP 2xx 但 body 為錯誤時不得顯示成功
-    const grecaptcha = installGrecaptchaStub();
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      headers: new Headers(),
-      json: async () => ({ success: false, message: "internal error" }),
-    });
+    fetchMock.mockResolvedValueOnce({ ok: status < 400, status, headers: new Headers(), json });
     render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
@@ -280,41 +243,6 @@ describe("NewsletterForm", () => {
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
     expect(screen.getByRole("status")).not.toHaveTextContent(/寄信服務可用時會安排確認連結/);
-  });
-
-  it("shows a generic error (not success) when a 2xx response body is not valid JSON", async () => {
-    const grecaptcha = installGrecaptchaStub();
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      headers: new Headers(),
-      json: async () => {
-        throw new SyntaxError("Unexpected token");
-      },
-    });
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-    await fillValidFormAndVerify(grecaptcha);
-
-    fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
-
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
-    expect(screen.getByRole("status")).not.toHaveTextContent(/寄信服務可用時會安排確認連結/);
-  });
-
-  it("shows a generic recoverable error for a 400/500/502 server response and preserves input values", async () => {
-    const grecaptcha = installGrecaptchaStub();
-    fetchMock.mockResolvedValueOnce({
-      ok: false,
-      status: 502,
-      headers: new Headers(),
-      json: async () => ({ success: false, message: "provider error" }),
-    });
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-    await fillValidFormAndVerify(grecaptcha);
-
-    fireEvent.click(screen.getByRole("button", { name: /訂閱/ }));
-
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/稍後再試/));
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
   });
 
@@ -334,27 +262,12 @@ describe("NewsletterForm", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/120/));
   });
 
-  it("resets the captcha token and moves focus to a re-verify control after the reCAPTCHA widget expires, preserving inputs", async () => {
+  it.each(["expireToken", "errorToken"] as const)("驗證過期或失敗（%s）時焦點移到重新驗證，保留輸入", async (event) => {
     const grecaptcha = installGrecaptchaStub();
     render(<NewsletterForm placement="HOME" siteName="晴天" />);
     await fillValidFormAndVerify(grecaptcha);
 
-    grecaptcha.expireToken();
-
-    const reverify = await screen.findByRole("button", { name: /重新驗證/ });
-    await waitFor(() => expect(reverify).toHaveFocus());
-    expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com");
-
-    fireEvent.click(reverify);
-    expect(grecaptcha.reset).toHaveBeenCalled();
-  });
-
-  it("resets the captcha token and moves focus to a re-verify control after the reCAPTCHA widget errors out, preserving inputs", async () => {
-    const grecaptcha = installGrecaptchaStub();
-    render(<NewsletterForm placement="HOME" siteName="晴天" />);
-    await fillValidFormAndVerify(grecaptcha);
-
-    grecaptcha.errorToken();
+    grecaptcha[event]();
 
     const reverify = await screen.findByRole("button", { name: /重新驗證/ });
     await waitFor(() => expect(reverify).toHaveFocus());

@@ -1,3 +1,5 @@
+import { siteFilePath } from "@/lib/media/site-file";
+import { toolName } from "@/modules/tools/client";
 import type { DraftPage } from "@/modules/page-drafts/client";
 import { HOME_SECTION_LABELS, placementLabel } from "@/modules/site-appearance/client";
 import { Prisma } from "@prisma/client";
@@ -57,6 +59,30 @@ function mobileNote(content: string, src: string) {
   return new RegExp(`data-mobile-src=\\\\?"${src}\\\\?"`).test(content) ? "（手機版圖片）" : "";
 }
 
+/** 工具或其未發布變更引用圖片的位置：分享圖與圖文說明內文。 */
+function toolReferences({ type, id, content, name, uploadId }: {
+  type: "tool" | "tool-draft"; id: string; content: unknown; name: string; uploadId: string;
+}): MediaReference[] {
+  if (!isRecord(content)) return [];
+  const src = `/api/files/${uploadId}`;
+  const owner = type === "tool" ? "工具" : "工具未發布的變更";
+  const base = { resourceType: type, resourceId: id };
+  const found: MediaReference[] = [];
+  if (content.ogImage === src) {
+    found.push({ ...base, field: "ogImage", certainty: "exact", label: `${owner}分享圖片：${name}` });
+  }
+  if (siteFilePath(content.url) === src) {
+    found.push({ ...base, field: "url", certainty: "exact", label: `${owner}下載連結：${name}` });
+  }
+  const html = typeof content.html === "string" ? content.html : "";
+  if (html.includes(src)) {
+    found.push({ ...base, field: "content", certainty: "exact", label: `${owner}內文：${name}${mobileNote(html, src)}` });
+  } else if (html.includes(uploadId)) {
+    found.push({ ...base, field: "content", certainty: "manual-review", label: `${owner}內文可能引用：${name}（需人工檢查）` });
+  }
+  return found;
+}
+
 /**
  * 收集某上傳在文章結構化欄位、內容與站點 Hero 的引用。
  *
@@ -69,7 +95,7 @@ async function collectReferences(
   uploadId: string
 ): Promise<MediaReference[]> {
   const src = `/api/files/${uploadId}`;
-  const [posts, settings, appearance, pages, drafts, postDrafts, versions] = await Promise.all([
+  const [posts, settings, appearance, pages, drafts, postDrafts, tools, toolDrafts, versions] = await Promise.all([
     // 含已刪除：垃圾桶文章復原後仍需要原媒體引用，不可誤刪仍在引用中的媒體
     client.post.findMany({
       where: {
@@ -91,6 +117,9 @@ async function collectReferences(
       where: { OR: [{ coverImage: src }, { caseCoverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
       select: { postId: true, coverImage: true, caseCoverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
     }),
+    // 工具箱沒有垃圾桶／復原介面，已刪除工具不應阻擋媒體刪除
+    client.tool.findMany({ where: { deletedAt: null }, select: { id: true, content: true } }),
+    client.toolDraft.findMany({ where: { tool: { deletedAt: null } }, select: { toolId: true, content: true, tool: { select: { content: true } } } }),
     // 還原版本會重新使用當時的案例封面
     client.postVersion.findMany({
       where: { snapshot: { path: ["caseCoverImage"], equals: src } },
@@ -179,6 +208,14 @@ async function collectReferences(
     if (content.includes(src)) reference("content", "exact", `未發布的變更內文：${post.title}${mobileNote(content, src)}`);
     else if (content.includes(uploadId)) reference("content", "manual-review", `未發布的變更內文可能引用：${post.title}（需人工檢查）`);
   }
+  for (const tool of tools) {
+    references.push(...toolReferences({ type: "tool", id: tool.id, content: tool.content, name: toolName(tool.content), uploadId }));
+  }
+  for (const { toolId, content, tool } of toolDrafts) {
+    // 草稿內容含代稱與類型，實際欄位在下一層
+    const inner = isRecord(content) ? content.content : null;
+    references.push(...toolReferences({ type: "tool-draft", id: toolId, content: inner, name: toolName(inner ?? tool.content), uploadId }));
+  }
   for (const { postId, post } of versions) {
     references.push({ resourceType: "post-version", resourceId: postId, field: "caseCoverImage", certainty: "exact", label: `變更紀錄的案例封面：${post.title}` });
   }
@@ -188,7 +225,7 @@ async function collectReferences(
 /** 查詢精確欄位、文章內容與需人工確認的 Raw HTML 媒體候選。 */
 export const mediaReferenceRepositoryPrisma: MediaReferenceRepository = {
   listStructuredReferences(uploadId) {
-    return collectReferences(prisma, uploadId);
+    return prisma.$transaction((tx) => collectReferences(tx, uploadId));
   },
 
   async softDeleteUploadIfUnreferenced(uploadId) {

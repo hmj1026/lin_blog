@@ -389,9 +389,11 @@ describe("security-admin use cases", () => {
           email: "test@example.com",
           password: "short",
           name: "Test",
-          roleId: "role-1",
+          roleId: "clyxxxxxxxxxxxxxxxxxxxxxx1",
         })
-      ).rejects.toThrow();
+      ).rejects.toMatchObject({
+        issues: [{ path: ["password"], message: "String must contain at least 6 character(s)" }],
+      });
     });
   });
 });

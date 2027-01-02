@@ -33,18 +33,13 @@ describe("Resend 寄信", () => {
     expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "failed", code: "AUTHENTICATION" });
   });
 
-  it("uses a stable idempotency header and classifies transport interruption as unknown", async () => {
-    const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("timeout"));
-    const sender = createResendSender(CONFIG, IDENTITY, { fetch });
-    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/stable-id" })).toEqual({ status: "unknown", code: "TRANSPORT_ERROR" });
-    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: expect.objectContaining({ "Idempotency-Key": "newsletter/stable-id" }) }));
-  });
   it("sends the native REST payload with configured From and Reply-To", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200));
     const sender = createResendSender(CONFIG, IDENTITY, { fetch });
 
-    await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" });
+    const result = await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" });
 
+    expect(result).toEqual({ status: "sent" });
     expect(fetch).toHaveBeenCalledWith(
       "https://api.resend.com/emails",
       expect.objectContaining({
@@ -72,14 +67,6 @@ describe("Resend 寄信", () => {
 
     expect(timeoutSignal).toHaveBeenCalledWith(EMAIL_TIMEOUT_MS);
     expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal }));
-  });
-
-  it("maps a successful response to a fixed result without provider payload", async () => {
-    const sender = createResendSender(CONFIG, IDENTITY, {
-      fetch: vi.fn<typeof globalThis.fetch>().mockResolvedValue(response(true, 200)),
-    });
-
-    expect(await sender.send(MESSAGE, { idempotencyKey: "newsletter/test-id" })).toEqual({ status: "sent" });
   });
 
   it("maps non-2xx to failed and logs only a fixed code and status", async () => {

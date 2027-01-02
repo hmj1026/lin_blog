@@ -1,14 +1,15 @@
 // @vitest-environment node
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const tag = "staging-" + "abcdef0123".repeat(4);
 const script = path.resolve("../scripts/staging.sh");
-const stub = `#!/usr/bin/env bash
-call="$(basename "$0") $*"
+// 每次重建會呼叫上百次，因此不另外啟動 env 與 basename
+const stub = `#!/bin/bash
+call="\${0##*/} $*"
 echo "$call" >> "$HOME/calls"
 case "$call" in
   awk*MemAvailable*) echo "\${MEM:-300000}" ;;
@@ -37,41 +38,64 @@ case "$call" in
 esac
 `;
 
-// 每項都實際執行腳本並啟動多個程序，閒置時最久約 3 秒，電腦忙碌時會超過預設的 5 秒
-describe("測試環境操作", { timeout: 20_000 }, () => {
-  let home: string;
-  let initialOutput: string;
-  function run(args: string, env: Record<string, string | undefined> = {}, input = "") {
-    const result = spawnSync("bash", [script, ...args.split(" ")], {
-      encoding: "utf8", input, cwd: home,
-      env: { NODE_ENV: "test", HOME: home, PATH: home + ":" + process.env.PATH, ...env },
+// 每項都實際執行腳本並啟動多個程序，因此同時執行；閒置時最久約 3 秒，電腦忙碌時會超過預設的 5 秒
+describe.concurrent("測試環境操作", { timeout: 20_000 }, () => {
+  let root: string;
+  let bin: string;
+  let initialized: string;
+
+  /** 在指定的家目錄執行腳本；記錄檔會累積同一個家目錄的所有呼叫。 */
+  function execute(home: string, args: string, env: Record<string, string | undefined> = {}, input = "") {
+    return new Promise<{ status: number | null; output: string; log: string }>((resolve) => {
+      const child = execFile("bash", [script, ...args.split(" ")], {
+        encoding: "utf8", cwd: home,
+        env: { NODE_ENV: "test", HOME: home, PATH: bin + ":" + process.env.PATH, ...env },
+      }, (error, stdout, stderr) => resolve({
+        // 無法啟動或被中止時沒有結束代碼，以 null 表示，不當成成功
+        status: error ? (typeof error.code === "number" ? error.code : null) : 0,
+        output: stdout + stderr,
+        log: readFileSync(path.join(home, "calls"), "utf8"),
+      }));
+      // 腳本可能沒讀輸入就結束
+      child.stdin!.on("error", () => {});
+      child.stdin!.end(input);
     });
-    const log = readFileSync(path.join(home, "calls"), "utf8");
-    return { status: result.status, output: result.stdout + result.stderr, log };
+  }
+  const newHome = () => mkdtempSync(path.join(root, "home-"));
+  /** 每項使用自己的家目錄，內容是剛完成 init 的狀態。 */
+  function setup() {
+    const home = newHome();
+    cpSync(initialized, home, { recursive: true });
+    return { home, run: (args: string, env?: Record<string, string | undefined>, input?: string) => execute(home, args, env, input) };
   }
 
-  beforeEach(() => {
-    home = mkdtempSync(path.join(tmpdir(), "lin-staging-"));
+  beforeAll(async () => {
+    root = mkdtempSync(path.join(tmpdir(), "lin-staging-"));
+    bin = path.join(root, "bin");
+    mkdirSync(bin);
     for (const command of ["docker", "docker-compose", "awk", "df", "flock"]) {
-      writeFileSync(path.join(home, command), stub, { mode: 0o755 });
+      writeFileSync(path.join(bin, command), stub, { mode: 0o755 });
     }
-    const first = run("init");
-    expect(first.status).toBe(0);
-    initialOutput = first.output;
+    initialized = newHome();
+    expect((await execute(initialized, "init")).status).toBe(0);
   });
-  afterEach(() => rmSync(home, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it("設定只供本人讀寫，重跑保留原值，輸出與命令列不含密鑰", () => {
+  it("設定只供本人讀寫，重跑保留原值，輸出與命令列不含密鑰", async () => {
+    const home = newHome();
+    const run = (args: string) => execute(home, args);
+    const first = await run("init");
+    expect(first.status).toBe(0);
     const file = path.join(home, ".config/lin-blog/staging.env");
     const contents = readFileSync(file, "utf8");
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(statSync(path.dirname(file)).mode & 0o777).toBe(0o700);
-    const init = run("init");
+    const init = await run("init");
     expect(readFileSync(file, "utf8")).toBe(contents);
-    const refresh = run(`refresh ${tag}`);
+    const refresh = await run(`refresh ${tag}`);
     expect(refresh.status, refresh.output).toBe(0);
     for (const secret of contents.match(/[a-f0-9]{64}/g)!) {
-      expect(initialOutput + init.output + refresh.output + refresh.log).not.toContain(secret);
+      expect(first.output + init.output + refresh.output + refresh.log).not.toContain(secret);
     }
     const prod = refresh.log.split("\n").filter(line => line.includes(" blog_db "));
     expect(contents).not.toContain("RECAPTCHA");
@@ -87,30 +111,34 @@ describe("測試環境操作", { timeout: 20_000 }, () => {
     }
   });
 
-  it("正式站還沒有新表時可以重建，草稿內容不匯出", () => {
-    const result = run(`refresh ${tag}`, { MISSING: "PostDraft" });
+  it("正式站還沒有新表時可以重建，草稿內容不匯出", async () => {
+    const { run } = setup();
+    const result = await run(`refresh ${tag}`, { MISSING: "PostDraft" });
     expect(result.status, result.output).toBe(0);
     expect(result.log).toContain('--exclude-table-data=public."PostDraft"');
   });
 
-  it("遷移後仍缺少排除的表就中止", () => {
-    const result = run(`refresh ${tag}`, { MISSING: "PostDraft", NOT_MIGRATED: "1" });
+  it("遷移後仍缺少排除的表就中止", async () => {
+    const { run } = setup();
+    const result = await run(`refresh ${tag}`, { MISSING: "PostDraft", NOT_MIGRATED: "1" });
     expect(result.status).not.toBe(0);
     expect(result.log).toContain("migrate deploy");
     expect(result.log).not.toContain("up -d --no-deps app");
   });
 
-  it("未分類的表會列名並阻止匯出與重建", () => {
-    const result = run(`refresh ${tag}`, { UNKNOWN: "NewTable\nAnotherTable" });
+  it("未分類的表會列名並阻止匯出與重建", async () => {
+    const { run } = setup();
+    const result = await run(`refresh ${tag}`, { UNKNOWN: "NewTable\nAnotherTable" });
     expect(result.status).toBe(1);
     expect(result.output).toContain("NewTable\nAnotherTable");
     expect(result.log).not.toMatch(/pg_dump|dropdb/);
   });
 
-  it("取得鎖後清除中斷留下的暫存檔", () => {
+  it("取得鎖後清除中斷留下的暫存檔", async () => {
+    const { home, run } = setup();
     const dir = path.join(home, ".config/lin-blog");
     for (const file of ["dump.old", "init.old"]) writeFileSync(path.join(dir, file), "");
-    expect(run("status").status).toBe(0);
+    expect((await run("status")).status).toBe(0);
     expect(readdirSync(dir).sort()).toEqual(["lock", "staging.env"]);
   });
 
@@ -121,50 +149,56 @@ describe("測試環境操作", { timeout: 20_000 }, () => {
     { SWAP: "1048575" },
     { MEM: "255999" },
     { DISK: "3145727" },
-  ])("拒絕錯誤目標或不足的資源 %j", env => {
-    const result = run(`refresh ${tag}`, env);
+  ])("拒絕錯誤目標或不足的資源 %j", async env => {
+    const { run } = setup();
+    const result = await run(`refresh ${tag}`, env);
     expect(result.status).not.toBe(0);
     expect(result.log).not.toMatch(/dropdb|pg_restore|up -d --no-deps app/);
     if ("MEM" in env || "DISK" in env) expect(result.log).not.toContain("docker-compose");
   });
 
   it.each(["Subscriber", "User", "SiteSetting", "ContactInquiry", "NewsletterDeliveryJob"])(
-    "%s 核對失敗就中止", DIRTY => {
-      const result = run(`refresh ${tag}`, { DIRTY });
+    "%s 核對失敗就中止", async DIRTY => {
+      const { run } = setup();
+      const result = await run(`refresh ${tag}`, { DIRTY });
       expect(result.status).not.toBe(0);
       expect(result.output).toContain(DIRTY);
       expect(result.log).not.toMatch(/migrate deploy|up -d --no-deps app/);
     },
   );
 
-  it("還原失敗或尚未完成清理時不能啟動", () => {
-    expect(run(`refresh ${tag}`, { RESTORE_ERROR: "1" }).status).not.toBe(0);
-    const result = run(`start ${tag}`);
+  it("還原失敗或尚未完成清理時不能啟動", async () => {
+    const { run } = setup();
+    expect((await run(`refresh ${tag}`, { RESTORE_ERROR: "1" })).status).not.toBe(0);
+    const result = await run(`start ${tag}`);
     expect(result.status).not.toBe(0);
     expect(result.log).not.toMatch(/migrate deploy|up -d --no-deps app/);
   });
 
   it.each(["latest", "develop", "v1.2.3", "sha-abcdef0", "a".repeat(40),
     "staging-abc", tag.slice(0, -1), tag + "0", tag.replace("abc", "ABC"),
-  ])("啟動與重建均拒絕 %s", invalid => {
+  ])("啟動與重建均拒絕 %s", async invalid => {
+    const { run } = setup();
     for (const command of ["start", "refresh"]) {
-      const result = run(`${command} ${invalid}`);
+      const result = await run(`${command} ${invalid}`);
       expect(result.status).toBe(1);
       expect(result.output).toContain("同源檢查會阻擋測試站後台寫入");
       expect(result.log).not.toContain("docker-compose");
     }
   });
 
-  it("已完成清理才可直接啟動", () => {
-    const result = run(`start ${tag}`, { READY: "verified" });
+  it("已完成清理才可直接啟動", async () => {
+    const { run } = setup();
+    const result = await run(`start ${tag}`, { READY: "verified" });
     expect(result.status).toBe(0);
     expect(result.log).toContain("up -d --no-deps app");
     expect(result.log).not.toMatch(/pg_dump|dropdb/);
   });
 
-  it("移除前必須輸入完整專案名", () => {
-    expect(run("destroy", {}, "yes\n").log).not.toContain("down -v");
-    expect(run("destroy", {}, "lin_blog_staging\n").log).toMatch(/-p lin_blog_staging .* down -v/);
+  it("移除前必須輸入完整專案名", async () => {
+    const { run } = setup();
+    expect((await run("destroy", {}, "yes\n")).log).not.toContain("down -v");
+    expect((await run("destroy", {}, "lin_blog_staging\n")).log).toMatch(/-p lin_blog_staging .* down -v/);
   });
 });
 

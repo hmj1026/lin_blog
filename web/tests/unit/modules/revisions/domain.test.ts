@@ -49,3 +49,13 @@ describe("變更紀錄的欄位", () => {
     expect(isRevisionResource(resource)).toBe(expected);
   });
 });
+
+describe("工具的變更紀錄", () => {
+  it("登錄工具並只保存代稱與內容", () => {
+    expect(isRevisionResource("tool")).toBe(true);
+    if (!isRevisionResource("tool")) throw new Error("工具尚未登錄");
+    const content = { name: "工具", items: [{ id: "a", text: "項目", important: true }] };
+    expect(toSnapshot("tool", { slug: "tool", content, id: "id", kind: "CHECKLIST", published: true, deletedAt: null }))
+      .toEqual({ slug: "tool", content });
+  });
+});

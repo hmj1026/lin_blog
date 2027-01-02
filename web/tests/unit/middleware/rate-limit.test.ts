@@ -117,6 +117,7 @@ describe("API 限流", () => {
   it.each([
     ...DRAFT_PAGES.map((page) => [`/api/page-drafts/${page}`, `autosave-${page}`]),
     ["/api/posts/clv0abcd1234abcd5678efgh9/draft", "203.0.113.10"],
+    ["/api/tools/clv0abcd1234abcd5678efgh9/draft", "203.0.113.20"],
   ])("%s 的自動儲存有獨立的 300 次額度", async (path, ip) => {
     const headers = { "x-real-ip": ip };
     // 其他方法先用完一般額度，不影響自動儲存；反之亦然

@@ -109,3 +109,21 @@ describe("比較與還原變更紀錄", () => {
     expect(update).toHaveBeenCalledWith("u1", { roleId: "舊", email: "a@example.com" }, { ...by, kind: "RESTORE" }, {});
   });
 });
+
+describe("工具變更紀錄的權限", () => {
+  it("工具使用文章寫入權限", async () => {
+    const { getResourcePolicy } = setup({}, {});
+    const { isRevisionResource } = await import("@/modules/revisions/domain/revision");
+    expect(isRevisionResource("tool")).toBe(true);
+    if (!isRevisionResource("tool")) throw new Error("工具尚未登錄");
+    expect(getResourcePolicy("tool")).toMatchObject({ permission: "posts:write" });
+  });
+});
+
+it("工具比較會查詢新舊版本指定的文章", async () => {
+  const content = (postId: string) => ({ content: { next: { type: "post", postId } } });
+  const { adapter, describeRevision } = setup(content("old"), content("new"));
+  adapter.names = vi.fn(async () => new Map());
+  await describeRevision("tool", "tool", 7);
+  expect(adapter.names).toHaveBeenCalledWith(["old", "new"], false, []);
+});

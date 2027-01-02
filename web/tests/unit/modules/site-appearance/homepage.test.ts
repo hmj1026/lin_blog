@@ -31,6 +31,16 @@ describe("首頁設定", () => {
     expect(onInvalid).not.toHaveBeenCalled();
   });
 
+  it("舊導覽設定沒有工具箱時補在實戰案例之後，預設關閉", async () => {
+    const stored = DEFAULT_HOMEPAGE.navItems.filter(({ key }) => key !== "tools");
+    const { useCases, onInvalid } = setup({ sections: DEFAULT_HOMEPAGE.sections, navItems: stored });
+    const { navItems } = await useCases.getHomepage();
+    expect(navItems.map(({ key }) => key)).toEqual(["blog", "services", "about", "cases", "tools", "contact", "collaboration"]);
+    expect(navItems.find(({ key }) => key === "tools")).toEqual({ key: "tools", label: "工具箱", enabled: false });
+    expect(homepageSchema.parse({ ...DEFAULT_HOMEPAGE, navItems })).toBeTruthy();
+    expect(onInvalid).not.toHaveBeenCalled();
+  });
+
   describe("逐項讀取已儲存的內容", () => {
     const custom = DEFAULT_HOMEPAGE.sections.map((section) => ({ ...section, title: `自訂 ${section.key}` })).reverse();
     const customNav = DEFAULT_HOMEPAGE.navItems.map((item) => ({ ...item, label: `選單 ${item.key}` })).reverse();
@@ -45,7 +55,7 @@ describe("首頁設定", () => {
       expect(sections.map(({ key }) => key)).toEqual(["hero", "life", "about", "cases", "latest", "featured", "topics"]);
       expect(sections.filter(({ key }) => key !== "topics" && key !== "hero")).toEqual(custom.filter(({ key }) => key !== "topics" && key !== "hero"));
       expect(sections.at(-1)).toEqual(defaultSection("topics"));
-      expect(navItems.map(({ key }) => key)).toEqual(["collaboration", "contact", "about", "cases", "services", "blog"]);
+      expect(navItems.map(({ key }) => key)).toEqual(["collaboration", "contact", "tools", "about", "cases", "services", "blog"]);
       expect(navItems[0].label).toBe("選單 collaboration");
       expect(onInvalid).not.toHaveBeenCalled();
     });
@@ -190,7 +200,8 @@ describe("首頁設定", () => {
   it("已儲存的導覽名稱與順序保持不變", async () => {
     const navItems = [
       { key: "contact", label: "聯絡我", enabled: true }, { key: "collaboration", label: "合作邀約", enabled: true },
-      { key: "cases", label: "案例", enabled: false }, { key: "about", label: "關於", enabled: true }, { key: "blog", label: "文章", enabled: true },
+      { key: "cases", label: "案例", enabled: false }, { key: "tools", label: "小工具", enabled: true },
+      { key: "about", label: "關於", enabled: true }, { key: "blog", label: "文章", enabled: true },
       { key: "services", label: "我的服務", enabled: true },
     ];
     const { useCases } = setup({ sections: DEFAULT_HOMEPAGE.sections, navItems });

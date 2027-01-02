@@ -46,13 +46,14 @@ describe("POST /api/newsletter/subscribe", () => {
       status: "accepted",
     });
 
-    const response = await POST(makeRequest(VALID_BODY));
+    const response = await POST(makeRequest({ ...VALID_BODY, name: "x" }));
 
     expect(response.status).toBe(202);
     expect(newsletterUseCases.subscribe).toHaveBeenCalledWith(
       expect.objectContaining({ email: VALID_BODY.email, captchaToken: VALID_BODY.captchaToken })
     );
     expect(newsletterUseCases.subscribe).not.toHaveBeenCalledWith(expect.objectContaining({ name: expect.anything() }));
+    expect(vi.mocked(newsletterUseCases.subscribe).mock.calls[0][0]).not.toHaveProperty("placement");
   });
 
   it.each([
@@ -88,6 +89,7 @@ describe("POST /api/newsletter/subscribe", () => {
 
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("42");
+    expect(await response.json()).toEqual({ success: false, message: "請求過於頻繁，請稍後再試" });
   });
 
   it.each([
@@ -99,6 +101,7 @@ describe("POST /api/newsletter/subscribe", () => {
     const response = await POST(makeRequest(VALID_BODY));
 
     expect(response.status).toBe(400);
+    expect(response.headers.get("Retry-After")).toBeNull();
     expect(await response.json()).toEqual({ success: false, message: "輸入內容有誤，請確認後再試" });
   });
 
@@ -120,6 +123,7 @@ describe("POST /api/newsletter/subscribe", () => {
     const response = await POST(makeRequest(VALID_BODY));
 
     expect(response.status).toBe(202);
+    expect(response.headers.get("Retry-After")).toBeNull();
     expect(await response.json()).toEqual({ success: true, data: { accepted: true } });
     expect(after).not.toHaveBeenCalled();
   });
@@ -130,6 +134,8 @@ describe("POST /api/newsletter/subscribe", () => {
     const response = await POST(makeRequest(VALID_BODY));
 
     expect(response.status).toBe(500);
+    expect(response.headers.get("Retry-After")).toBeNull();
+    expect(await response.text()).not.toContain("database failed");
     expect(after).not.toHaveBeenCalled();
   });
 });

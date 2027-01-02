@@ -51,6 +51,23 @@
 
 `publishedAt` 為 `null` 或沒有時間的內容成為 `PUBLISHED` 時，寫入當下時間（取到秒）；新增、更新、發布變更、批次 `publish` 與匯入相同。`DRAFT` 與 `SCHEDULED` 不填，已有時間的不變。更新時省略此欄位保留原值，`null` 才是清空；覆寫匯入沒有時間的檔案（含 `null`）也保留原值。兩者的狀態為 `SCHEDULED` 時，只保留未來的原值，過去的改存 `null`，避免下次排程檢查就公開。
 
+### 行銷工具箱
+
+| 方法 | 端點 | 說明 | 權限 |
+|------|------|------|------|
+| GET | `/api/tools` | 列出後台工具 | `posts:write` |
+| POST | `/api/tools` | 建立未上架工具；名稱與代稱必填，互動工具不可建立 | `posts:write` |
+| GET | `/api/tools/[id]` | 工具、草稿與公開版本 | `posts:write` |
+| DELETE | `/api/tools/[id]` | 刪除工具；互動工具不可刪除 | `posts:write` |
+| GET | `/api/tools/[id]/draft` | 草稿修訂資訊，沒有草稿時為 `null` | `posts:write` |
+| PUT | `/api/tools/[id]/draft` | 儲存 `{content,revision,publicRevision}`；不論是否上架都只寫草稿，不建立版本、不記活動；無草稿時公開版本必填；回傳 `revision`、`baseRevision`、`editorName`、`updatedAt` | `posts:write` |
+| DELETE | `/api/tools/[id]/draft` | 捨棄草稿，body `{revision}` | `posts:write` |
+| POST | `/api/tools/[id]/draft/publish` | 上架或發布；body `{revision,publicRevision?,confirm?,published?}`；有草稿用草稿，沒有草稿（未上架）用工具資料且公開版本必填；代稱重複在上架條件中指出；`published` 是畫面以為的上架狀態，與實際不同回 412（`PUBLISH_STATE_CHANGED`） | `posts:write` |
+| POST | `/api/tools/[id]/unpublish` | 下架；只改公開狀態，保留草稿 | `posts:write` |
+
+工具草稿修訂號不符回 412，公開版本衝突回 428 並以 `X-Public-Revision` 回傳最新版本；確認覆蓋時將該值放入 `confirm`。沒有草稿時公開版本過期回 412，須載入最新後再上架，`confirm` 不能略過。上架條件不符回 400，`problems` 列出欄位與原因。工具類型不可變更。
+
+
 ### 未發布的變更
 
 公開中的文章與案例，修改先存成未發布的變更，每篇最多一份；發布前不影響公開頁、公開 API、搜尋、RSS 與 sitemap。草稿與排程中的文章不使用這些端點。修改型方法需同源；回應一律 `Cache-Control: private, no-store`，且不回傳變更的內容。
@@ -239,8 +256,8 @@
 - 409：引用的媒體已被刪除（`code` 為 `MEDIA_DELETED`）。
 - 400：內容未通過發布驗證（例如「關於我」有人物圖片但沒有替代文字），或「關於我」、合作邀約的草稿依目前的清理規則會改變（修改任一內容重新儲存、預覽後再發布）。
 - 429：`PUT` 各草稿端點有獨立的每 5 分鐘 300 次額度，一般端點仍是 100 次（讀取媒體檔案另計，見「錯誤碼」）。
-- 首頁、版型與版面圖片只能經由草稿發布。首頁的 `content` 為 `{sections,navItems}` 加下列選填鍵；`navItems` 須包含全部導覽項目（含 `services`），較早儲存的草稿在發布時自動補上。關於我的 `content` 與 `PUT /api/site-settings/about` 相同，該端點仍是儲存即公開。
-- 首頁草稿另有四個選填鍵：`layout`（版型代號）、`arrangements`（`{版型:{blocks,palette,options}}`）、`sectionExtras`（`hero`、`about` 的 `focus`，`services`、`tools`、`cta` 的 `eyebrow`、`title`、`description`、`links`；`services` 另有 `serviceIds`，最多 5 個不重複的服務 ID，空陣列代表依服務頁順序取前 5 項上架服務）、`placements`（`{位置:{image,alt,focus:{x,y}}}`，服務圖片的位置為 `service:<服務 ID>`）。有圖片時替代文字必填，焦點為 0–100、預設 50。發布時拒絕啟用尚未開放的區塊，以及放在尚未開放位置的圖片（目前為工具箱）；草稿可以儲存。
+- 首頁、版型與版面圖片只能經由草稿發布。首頁的 `content` 為 `{sections,navItems}` 加下列選填鍵；`navItems` 須包含全部導覽項目（含 `services`、`tools`），較早儲存的草稿在發布時自動補上。關於我的 `content` 與 `PUT /api/site-settings/about` 相同，該端點仍是儲存即公開。
+- 首頁草稿另有四個選填鍵：`layout`（版型代號）、`arrangements`（`{版型:{blocks,palette,options}}`）、`sectionExtras`（`hero`、`about` 的 `focus`，`services`、`tools`、`cta` 的 `eyebrow`、`title`、`description`、`links`；`services` 另有 `serviceIds`，最多 5 個不重複的服務 ID，空陣列代表依服務頁順序取前 5 項上架服務；`tools` 另有 `toolIds`，最多 3 個不重複的工具 ID，空陣列代表最新上架的 3 個）、`placements`（`{位置:{image,alt,focus:{x,y}}}`，服務圖片的位置為 `service:<服務 ID>`）。有圖片時替代文字必填，焦點為 0–100、預設 50。版型開啟專業服務或工具箱區塊時，發布需要該區塊的標題；工具箱區塊預設不開啟。
 - 缺少的鍵發布後沿用公開值。`arrangements`、`sectionExtras`、`placements` 再往下一層比照辦理：只需帶要改的版型、區塊或圖片位置，發布時在同一交易內併入當時的公開值；有帶的那一項整個取代（清空圖片送 `image: ""`，省略該位置代表不改）。發布驗證針對併入後的結果，問題出在沒帶到的公開內容時，訊息會註明。還原舊版本放進草稿時，該版本沒有、目前有的項目帶空值或預設值；沒有版型欄位的更舊版本沿用公開值。
 - 合作邀約的 `content` 為 `{title,content,seoTitle,seoDescription,allowRawHtml,showRawHtmlToc,published}`，未帶的欄位視為空白，沒有必填欄位；`published` 決定發布後 `/collaboration` 是否啟用。
 - 服務項目的 `content` 為 `{title,intro,concerns,services,caseId,steps,seoTitle,seoDescription,ogImage,published}`，全部是純文字。`concerns` 為 `{text,serviceId}`，`services` 為 `{id,name,summary,items,enabled}`，`steps` 為 `{title,description}`；服務的 `id` 不可重複。發布時，困擾指向不存在或已下架的服務、上架的服務缺少名稱、說明或內容，或公開頁面卻沒有上架的服務，都回 400。改選的 `caseId` 不是已公開的案例時也回 400（`code` 為 `FEATURED_CASE_UNAVAILABLE`）；沿用目前公開的案例不檢查。發布過的服務不能刪除：`content` 少了它時，發布後保留並標為下架。
@@ -390,7 +407,7 @@ client 讀取後立即清除，且只在使用者明確操作時以 POST body �
 限流以來源與路由樣式計算，每 5 分鐘：
 
 - 一般 API：100 次。
-- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/page-drafts/services`、`PUT /api/page-drafts/collaboration`、`PUT /api/posts/[id]/draft`：各自獨立的 300 次；最後一項所有文章合計。
+- `PUT /api/page-drafts/homepage`、`PUT /api/page-drafts/about`、`PUT /api/page-drafts/services`、`PUT /api/page-drafts/collaboration`、`PUT /api/posts/[id]/draft`、`PUT /api/tools/[id]/draft`：各自獨立的 300 次；文章與工具各自合計。
 - `GET`、`HEAD /api/files/[id]`：所有檔案與寬度合計 1000 次，與上列分開計算。
 
 ### Newsletter 管理者測試

@@ -1,4 +1,4 @@
-import { Parser } from "htmlparser2";
+import { containsPlaceholder, visibleContent } from "@/modules/shared/publishable-content";
 import { slugError } from "@/lib/validations/slug.schema";
 import { displayedPeriod, missingMetricField, SAMPLE_TITLE_MARKER, type CaseMetric } from "./case-study";
 import type { PostType } from "./post-type";
@@ -16,32 +16,11 @@ type PublishInput = {
   casePeriod?: string | null;
 };
 
-/** 逐段解析並解碼實體，跨行內標籤保留連續文字，略過註解與非顯示區塊。 */
-function visibleContent(html: string) {
-  const chunks: string[] = [];
-  let hidden = false;
-  let hasImage = false;
-  const parser = new Parser({
-    onopentag(name, attrs) {
-      if (name === "style" || name === "script") hidden = true;
-      if (!hidden && name === "img" && attrs.src?.trim()) hasImage = true;
-    },
-    onclosetag(name) {
-      if (name === "style" || name === "script") hidden = false;
-    },
-    ontext(text) {
-      if (!hidden) chunks.push(text);
-    },
-  });
-  parser.end(html);
-  return { text: chunks.join("").replace(/[\u200B-\u200D\u2060\uFEFF]/g, ""), hasImage };
-}
-
 /** 呼叫端須先依編輯模式清理內文。 */
 export function publishProblems(post: PublishInput, industryMessage = "案例需要選擇產業才能發布", slugProblem = slugError(post.slug)): PublishProblem[] {
   const problems: PublishProblem[] = [];
   function checkPlaceholder(field: PublishField, label: string, value: string) {
-    if (value.includes("【待補】")) problems.push({ field, message: `${label}仍含「【待補】」，請先補完內容` });
+    if (containsPlaceholder(value)) problems.push({ field, message: `${label}仍含「【待補】」，請先補完內容` });
   }
 
   if (!post.title.trim()) problems.push({ field: "title", message: "請輸入標題" });

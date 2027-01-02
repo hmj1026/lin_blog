@@ -57,6 +57,14 @@
   }
 }
 
+/* 工具箱與其他卡片同樣的小圓角 */
+[data-site-layout="notebook"] {
+  --tool-card-radius: 4px;
+  --tool-input-radius: 3px;
+  /* 卡片與紙張同色，以外框分界 */
+  --tool-shadow: 0 0 0 1px var(--color-line), 0 6px 18px rgb(48 43 39 / 0.06);
+}
+
 /* 內容放在一張紙上；首頁與內頁共用同一個寬度與底色 */
 [data-site-layout="notebook"] > main {
   width: calc(100% - 1rem);

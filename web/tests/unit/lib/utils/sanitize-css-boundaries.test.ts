@@ -41,17 +41,13 @@ function inSrcDoc(html: string): string[] {
   return [...extraScripts, ...dangers(document.body.querySelectorAll(":not(script)"))];
 }
 
-/** 連續清理三次：每次都安全，且第一次之後不再改變（草稿儲存與發布各清理一次）。 */
+/** 清理後安全，且再清理一次不再改變（草稿儲存與發布各清理一次）；不變之後再清理多少次都相同。 */
 function check(input: string): string | null {
   const first = sanitizeRawPostHtml(input);
-  let output = first;
-  for (let pass = 1; pass <= 3; pass++) {
-    const found = inBody(output);
-    if (found.length) return `第 ${pass} 次：${found.join(",")}`;
-    const next = sanitizeRawPostHtml(output);
-    if (next !== first) return `第 ${pass + 1} 次結果與第一次不同：${first} => ${next}`;
-    output = next;
-  }
+  const found = inBody(first);
+  if (found.length) return `頁面：${found.join(",")}`;
+  const next = sanitizeRawPostHtml(first);
+  if (next !== first) return `再清理一次的結果不同：${first} => ${next}`;
   const rendered = inSrcDoc(first);
   return rendered.length ? `srcDoc：${rendered.join(",")}` : null;
 }
@@ -152,8 +148,8 @@ describe("原始 HTML 消毒", () => {
   });
 
   it("移除樣式中的危險構造並保留連結的 rel", () => {
-    const out = sanitizeRawPostHtml('<style>@import url(x.css); a{-moz-binding:url(x);behavior:url(y)}</style><a href="https://x.test" style="behavior:url(z);color:red">l</a>');
-    expect(out).not.toMatch(/@import|-moz-binding|behavior/);
+    const out = sanitizeRawPostHtml('<style>@import url(x.css); a{background:expression(alert(1));-moz-binding:url(x);behavior:url(y)}</style><a href="https://x.test" style="behavior:url(z);color:red">l</a>');
+    expect(out).not.toMatch(/@import|expression\s*\(|-moz-binding|behavior/i);
     expect(out).toContain('rel="noopener noreferrer"');
     expect(out).toContain("color:red");
   });
