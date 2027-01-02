@@ -19,7 +19,7 @@ const FILE_NAME = /^[\w-]+(?:\.[\w-]+)*\.(?:tsx?|mjs)$/;
 const LOCAL_ONLY = /^docs\/private\//;
 
 /**
- * 找出文件裡指向不存在檔案的路徑、不存在的 npm script，以及與 package.json 不符的框架版本。
+ * 找出文件裡指向不存在檔案的路徑、不存在的 pnpm／npm script，以及與 package.json 不符的框架版本。
  * @param {string} file 文件相對 repo 根目錄的路徑
  * @param {string} text 文件內容
  * @param {{ files: string[], manifest: { scripts: object, dependencies: object } }} repo git 追蹤的檔案與 web/package.json
@@ -45,8 +45,8 @@ export function checkDocument(file, text, { files, manifest }) {
 
     if (/\bre_(?=\w*\d)\w{20,}/.test(content)) report("疑似 Resend API 金鑰；請移除並立即撤銷該金鑰");
 
-    for (const [, script] of content.matchAll(/\bnpm run ([\w:-]+)/g)) {
-      if (!(script in manifest.scripts)) report(`web/package.json 沒有「${script}」這個 script`);
+    for (const [, script] of content.matchAll(/\b(?:npm|pnpm) run ([\w:-]+)/g)) {
+      if (!Object.hasOwn(manifest.scripts, script)) report(`web/package.json 沒有「${script}」這個 script`);
     }
 
     for (const [name, dependency] of Object.entries(FRAMEWORKS)) {
