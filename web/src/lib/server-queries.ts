@@ -105,6 +105,7 @@ const listAdminPosts = cacheByObject((params: Parameters<typeof postsUseCases.li
 const countPublishedUncategorized = cacheFn(() => postsUseCases.countPublishedUncategorized());
 const listPublishedForSitemap = cacheFn(() => postsUseCases.listPublishedForSitemap());
 const listPublishedWithFormerSlugs = cacheFn(() => postsUseCases.listPublishedWithFormerSlugs());
+const listPublishedForAnalysis = cacheFn(() => postsUseCases.listPublishedForAnalysis());
 const listPublicIndustries = cacheFn(() => postsUseCases.listPublicIndustries());
 const getPostBySlug = cacheFn((slug: string) => postsUseCases.getPostBySlug(slug));
 const getPostById = cacheFn((id: string) => postsUseCases.getPostById(id));
@@ -171,6 +172,7 @@ export const postsQueries = {
   countPublishedUncategorized,
   listPublishedForSitemap,
   listPublishedWithFormerSlugs,
+  listPublishedForAnalysis,
   listPublicIndustries,
   getPostBySlug,
   getPostById,

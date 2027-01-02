@@ -510,6 +510,26 @@ export const postRepositoryPrisma: PostRepository = {
     const formerSlugs = Map.groupBy(history, (row) => row.resourceId);
     return posts.map((post) => ({ ...post, formerSlugs: (formerSlugs.get(post.id) ?? []).map((row) => row.slug) }));
   },
+  async listPublishedForAnalysis() {
+    const posts = await prisma.post.findMany({
+      where: publicPostWhere(new Date(), "ALL"),
+      orderBy: { publishedAt: { sort: "desc", nulls: "last" } },
+      select: {
+        id: true, type: true, slug: true, title: true, coverImage: true,
+        caseCoverImage: true, seoDescription: true, publishedAt: true, updatedAt: true,
+        categories: { where: { deletedAt: null }, select: { id: true, name: true, slug: true } },
+      },
+    });
+    const history = await prisma.slugHistory.findMany({
+      where: { resourceType: "POST", resourceId: { in: posts.map((post) => post.id) } },
+      select: { slug: true, resourceId: true },
+    });
+    const formerSlugs = Map.groupBy(history, (row) => row.resourceId);
+    return posts.map((post) => ({
+      ...post, type: mapPostTypeFromPrisma(post.type),
+      formerSlugs: (formerSlugs.get(post.id) ?? []).map((row) => row.slug),
+    }));
+  },
   async getBySlug(slug) {
     const post = await prisma.post.findUnique({
       where: { slug },
