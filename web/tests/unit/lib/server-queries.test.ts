@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { newsletterQueries, postsQueries, siteSettingsQueries } from "@/lib/server-queries";
+
+const cacheStores = vi.hoisted(() => new Set<Map<string, unknown>>());
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -6,6 +9,7 @@ vi.mock("react", async (importOriginal) => {
     ...actual,
     cache: (fn: (...args: unknown[]) => unknown) => {
       const store = new Map<string, unknown>();
+      cacheStores.add(store);
       return (...args: unknown[]) => {
         const key = args.length ? JSON.stringify(args) : "__no-args__";
         if (store.has(key)) return store.get(key);
@@ -17,29 +21,29 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
-const mockPostsUseCases = {
+const mockPostsUseCases = vi.hoisted(() => ({
   listSameCategoryPosts: vi.fn(),
   listPublishedPosts: vi.fn(),
-};
+}));
 
-const mockSiteSettingsUseCases = {
+const mockSiteSettingsUseCases = vi.hoisted(() => ({
   getDefault: vi.fn(),
   getNewsletterSettings: vi.fn(),
-};
+}));
 
-const mockNewsletterUseCases = {
+const mockNewsletterUseCases = vi.hoisted(() => ({
   listSubscriptions: vi.fn(),
   countSubscriptionsByStatus: vi.fn(),
   countSubscriberGrowth: vi.fn(),
-};
+}));
 
-const mockGetNewsletterAcquisitionState = vi.fn();
-const mockGetNewsletterManagementState = vi.fn();
-const mockNewsletterAdministration = { getStatus: vi.fn() };
-const mockNewsletterDeliveryUseCases = { getStatus: vi.fn() };
-const mockNewsletterRecovery = { list: vi.fn() };
-const mockNewsletterBackfillPreview = { get: vi.fn() };
-const mockNewsletterBackfillBatch = { get: vi.fn(), list: vi.fn() };
+const mockGetNewsletterAcquisitionState = vi.hoisted(() => vi.fn());
+const mockGetNewsletterManagementState = vi.hoisted(() => vi.fn());
+const mockNewsletterAdministration = vi.hoisted(() => ({ getStatus: vi.fn() }));
+const mockNewsletterDeliveryUseCases = vi.hoisted(() => ({ getStatus: vi.fn() }));
+const mockNewsletterRecovery = vi.hoisted(() => ({ list: vi.fn() }));
+const mockNewsletterBackfillPreview = vi.hoisted(() => ({ get: vi.fn() }));
+const mockNewsletterBackfillBatch = vi.hoisted(() => ({ get: vi.fn(), list: vi.fn() }));
 
 vi.mock("@/modules/posts", () => ({
   postsUseCases: mockPostsUseCases,
@@ -62,7 +66,6 @@ vi.mock("@/modules/newsletter", () => ({
 
 describe("server-queries", () => {
   it("同分類查詢忽略分類順序和文章內文，篇數不同時分開快取", async () => {
-    const { postsQueries } = await import("@/lib/server-queries");
     const post = { slug: "p", categories: [{ id: "b" }, { id: "a" }], content: "內文" };
     await postsQueries.listSameCategoryPosts({ post, take: 3 });
     await postsQueries.listSameCategoryPosts({ post: { slug: "p", categories: [...post.categories].reverse() }, take: 3 });
@@ -71,7 +74,8 @@ describe("server-queries", () => {
   });
 
   beforeEach(() => {
-    vi.resetModules();
+    for (const store of cacheStores) store.clear();
+    mockPostsUseCases.listSameCategoryPosts.mockReset();
     mockPostsUseCases.listPublishedPosts.mockReset();
     mockSiteSettingsUseCases.getDefault.mockReset();
     mockSiteSettingsUseCases.getNewsletterSettings.mockReset();
@@ -89,7 +93,6 @@ describe("server-queries", () => {
 
   it("deduplicates same parameters within a request", async () => {
     mockPostsUseCases.listPublishedPosts.mockResolvedValue([]);
-    const { postsQueries } = await import("@/lib/server-queries");
 
     await postsQueries.listPublishedPosts({ tag: "design", take: 6 });
     await postsQueries.listPublishedPosts({ take: 6, tag: "design" });
@@ -99,7 +102,6 @@ describe("server-queries", () => {
 
   it("does not reuse cache for different parameters", async () => {
     mockPostsUseCases.listPublishedPosts.mockResolvedValue([]);
-    const { postsQueries } = await import("@/lib/server-queries");
 
     await postsQueries.listPublishedPosts({ tag: "design" });
     await postsQueries.listPublishedPosts({ tag: "strategy" });
@@ -109,7 +111,6 @@ describe("server-queries", () => {
 
   it("deduplicates site settings reads", async () => {
     mockSiteSettingsUseCases.getDefault.mockResolvedValue({ siteName: "Lin Blog" });
-    const { siteSettingsQueries } = await import("@/lib/server-queries");
 
     await siteSettingsQueries.getDefault();
     await siteSettingsQueries.getDefault();
@@ -121,7 +122,6 @@ describe("server-queries", () => {
     mockNewsletterAdministration.getStatus.mockResolvedValue({ ready: false });
     mockNewsletterDeliveryUseCases.getStatus.mockResolvedValue({ counts: {}, worker: null });
     mockNewsletterRecovery.list.mockResolvedValue([]);
-    const { newsletterQueries } = await import("@/lib/server-queries");
 
     await newsletterQueries.getAdministrationStatus();
     await newsletterQueries.getAdministrationStatus();
@@ -140,7 +140,6 @@ describe("server-queries", () => {
     mockSiteSettingsUseCases.getNewsletterSettings.mockResolvedValue(settings);
     mockGetNewsletterAcquisitionState.mockReturnValue({ state: "deferred", retentionDays: 180 });
     mockGetNewsletterManagementState.mockReturnValue("unavailable");
-    const { newsletterQueries, siteSettingsQueries } = await import("@/lib/server-queries");
 
     await expect(newsletterQueries.getAcquisitionState()).resolves.toEqual({ state: "deferred", retentionDays: 180 });
     await newsletterQueries.getAcquisitionState();
@@ -155,7 +154,6 @@ describe("server-queries", () => {
 
   it("propagates settings failures so public entry points can fail closed", async () => {
     mockSiteSettingsUseCases.getNewsletterSettings.mockRejectedValue(new Error("settings unavailable"));
-    const { newsletterQueries } = await import("@/lib/server-queries");
 
     await expect(newsletterQueries.getAcquisitionState()).rejects.toThrow("settings unavailable");
     await expect(newsletterQueries.getManagementState()).rejects.toThrow("settings unavailable");
@@ -164,7 +162,6 @@ describe("server-queries", () => {
   it("分別去除重複的訂閱關係狀態統計與訂閱者成長查詢", async () => {
     mockNewsletterUseCases.countSubscriptionsByStatus.mockResolvedValue({ PENDING: 1, CONFIRMED: 2, UNSUBSCRIBED: 3 });
     mockNewsletterUseCases.countSubscriberGrowth.mockResolvedValue({ last7Days: 1, last30Days: 2 });
-    const { newsletterQueries } = await import("@/lib/server-queries");
 
     await newsletterQueries.countSubscriptionsByStatus();
     await newsletterQueries.countSubscriptionsByStatus();
@@ -180,7 +177,6 @@ describe("server-queries", () => {
     mockNewsletterBackfillBatch.get.mockResolvedValue({ id: "batch" });
     mockNewsletterBackfillBatch.list.mockResolvedValue([]);
     mockSiteSettingsUseCases.getNewsletterSettings.mockResolvedValue({ newsletterEmailEnabled: false });
-    const { newsletterQueries, siteSettingsQueries } = await import("@/lib/server-queries");
 
     await newsletterQueries.getBackfillPreview("preview");
     await newsletterQueries.getBackfillPreview("preview");
