@@ -11,7 +11,7 @@ const article = { id: "p1", type: "ARTICLE" as const, slug: "sample", title: '�
 const request = (query = "", headers: HeadersInit = {}) => new Request(`http://localhost/api/admin/analytics/articles/export${query}`, { headers });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-30") });
-  vi.mocked(getSession).mockResolvedValue({ user: { email: "a@example.com", permissions: ["analytics:view"] } } as never);
+  vi.mocked(getSession).mockResolvedValue({ user: { email: "a@example.com", roleId: "role-1", permissions: ["admin:access", "analytics:view"] } } as never);
   vi.mocked(postsQueries.listPublishedForAnalysis).mockResolvedValue([article]);
   vi.mocked(trafficReportQueries.getSessions).mockResolvedValue({ status: "ok", rows: [], period, fetchedAt: new Date() });
   vi.mocked(trafficReportQueries.getSearchPages).mockResolvedValue({ status: "ok", rows: [], period, fetchedAt: new Date() });
@@ -19,12 +19,20 @@ beforeEach(() => {
 });
 afterAll(() => vi.useRealTimers());
 describe("全部文章分析匯出", () => {
-  it("拒絕跨站、未登入及沒有權限的請求", async () => {
-    expect((await GET(request("", { "sec-fetch-site": "cross-site" }))).status).toBe(403);
+  it("拒絕未登入及缺少必要權限或角色的請求", async () => {
     vi.mocked(getSession).mockResolvedValueOnce(null);
     expect((await GET(request())).status).toBe(401);
-    vi.mocked(getSession).mockResolvedValueOnce({ user: { email: "a@example.com", permissions: [] } } as never);
+    vi.mocked(getSession).mockResolvedValueOnce({ user: { email: "a@example.com", roleId: "role-1", permissions: ["admin:access"] } } as never);
     expect((await GET(request())).status).toBe(403);
+    vi.mocked(getSession).mockResolvedValueOnce({ user: { email: "a@example.com", roleId: "role-1", permissions: ["analytics:view"] } } as never);
+    expect((await GET(request())).status).toBe(403);
+    vi.mocked(getSession).mockResolvedValueOnce({ user: { email: "a@example.com", permissions: ["admin:access", "analytics:view"] } } as never);
+    expect((await GET(request())).status).toBe(403);
+  });
+  it("拒絕跨站請求並停用快取", async () => {
+    const response = await GET(request("", { "sec-fetch-site": "cross-site" }));
+    expect(response.status).toBe(403);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
   it("輸出帶 BOM 的 CSV 並套用篩選", async () => {
     const response = await GET(request("?q=sample&type=ARTICLE&days=7"));

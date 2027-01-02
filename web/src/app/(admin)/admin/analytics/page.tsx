@@ -44,9 +44,9 @@ export default async function AdminTrafficPage({ searchParams }: Props) {
           {tab === "overview" ? <Suspense key={days} fallback={null}><ChannelFilter params={params} /></Suspense> : null}
         </>}
       />
-      <nav aria-label="流量分析檢視" className="flex gap-4">
-        <Link href={trafficHref({ days: String(days) }, {}) as never} aria-current={tab === "overview" ? "page" : undefined}>流量總覽</Link>
-        <Link href={trafficHref({ days: String(days) }, { tab: "articles" }) as never} aria-current={tab === "articles" ? "page" : undefined}>全部文章分析</Link>
+      <nav aria-label="流量分析檢視" className="flex flex-wrap gap-1 border-b border-line">
+        <Link href={trafficHref({ days: String(days) }, {}) as never} aria-current={tab === "overview" ? "page" : undefined} className={`inline-flex min-h-11 items-center border-b-2 px-4 text-sm font-semibold ${tab === "overview" ? "border-brand text-purple" : "border-transparent text-base-300 hover:text-primary"}`}>流量總覽</Link>
+        <Link href={trafficHref({ days: String(days) }, { tab: "articles" }) as never} aria-current={tab === "articles" ? "page" : undefined} className={`inline-flex min-h-11 items-center border-b-2 px-4 text-sm font-semibold ${tab === "articles" ? "border-brand text-purple" : "border-transparent text-base-300 hover:text-primary"}`}>全部文章分析</Link>
       </nav>
       {tab === "articles" ? <Suspense key={`articles-${days}`} fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取全部文章分析…</p>}><AllArticlesView params={params} canAudit={canAudit} canEditPosts={canEditPosts} /></Suspense> : <>
       {/* key：切換期間要重新讀取 Google，改顯示讀取中；其他條件沿用畫面 */}

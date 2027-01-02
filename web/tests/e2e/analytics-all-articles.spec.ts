@@ -37,9 +37,15 @@ test("全部文章分析、CSV 匯出與版面", async ({ page }) => {
   expect([...body.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   expect(body.subarray(3).toString("utf8").split(/\r?\n/)[0]).toMatch(/^"標題","類型","代稱","分類","發布日期","更新日期"/);
 
+  await page.getByRole("link", { name: /缺封面或搜尋描述/ }).click();
+  await expect(page).toHaveURL(/issue=missing-meta/);
+  await page.getByRole("region", { name: "全部文章總表" }).getByRole("link", { name: "最後更新日" }).click();
+  await expect(page).toHaveURL(/sort=updatedAt/);
+
   for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 720 }]) {
     await page.setViewportSize(viewport);
     await gotoSettled(page, "/admin/analytics?tab=articles");
+    await expect(page.getByRole("heading", { name: "全部文章總表" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   }
   expect(consoleErrors).toEqual([]);
