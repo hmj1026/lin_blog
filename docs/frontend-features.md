@@ -124,7 +124,7 @@
 
 1. **環境變數對齊**：
    - 由於這些變數需要提供給 Next.js 瀏覽器端使用，環境變數名稱必須以 `NEXT_PUBLIC_` 開頭。
-   - 修改根目錄 `.env` 後，本地開發環境需重新啟動 `npm run dev`；Docker 或正式環境則需在建置或啟動階段傳入對應的環境變數。
+   - 修改根目錄 `.env` 後，本地開發環境需重新啟動 `pnpm run dev`；Docker 或正式環境則需在建置或啟動階段傳入對應的環境變數。
 2. **非同步載入機制 (`AnalyticsProvider`)**：
    - 系統使用 `web/src/components/analytics-loader.tsx` 與 `analytics-provider.tsx`。
    - Google 相關服務（GA4、GTM）是透過 Next.js 官方推薦的 `@next/third-parties/google` 套件進行最佳化載入。

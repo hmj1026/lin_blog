@@ -2,10 +2,10 @@
 
 | 類型 | 用途 | 位置 | 環境 | 指令 |
 | --- | --- | --- | --- | --- |
-| Unit | 領域規則、use case、API route、元件行為；資料庫以替身取代 | `tests/unit/` | Vitest `node` 或 `dom` | `npm test` |
-| Integration | 只有真實 PostgreSQL 才能驗證的行為：查詢、鎖定、交易、migration | `tests/integration/` | Vitest `node`，每個 worker 一個資料庫 | `npm run test:integration` |
-| E2E | 瀏覽器中的關鍵流程與版面 | `tests/e2e/` | Playwright、正式建置、PostgreSQL | `npm run test:e2e` |
-| E2E（替身） | 需要 CAPTCHA、寄信替身或故障注入的流程，標記 `DEV_SERVER` | `tests/e2e/` | Playwright、`next dev`、PostgreSQL | `npm run test:e2e:dev` |
+| Unit | 領域規則、use case、API route、元件行為；資料庫以替身取代 | `tests/unit/` | Vitest `node` 或 `dom` | `pnpm run test` |
+| Integration | 只有真實 PostgreSQL 才能驗證的行為：查詢、鎖定、交易、migration | `tests/integration/` | Vitest `node`，每個 worker 一個資料庫 | `pnpm run test:integration` |
+| E2E | 瀏覽器中的關鍵流程與版面 | `tests/e2e/` | Playwright、正式建置、PostgreSQL | `pnpm run test:e2e` |
+| E2E（替身） | 需要 CAPTCHA、寄信替身或故障注入的流程，標記 `DEV_SERVER` | `tests/e2e/` | Playwright、`next dev`、PostgreSQL | `pnpm run test:e2e:dev` |
 
 同一行為由最快且能可靠驗證它的類型負責，較慢的類型不重複斷言。
 

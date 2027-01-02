@@ -8,7 +8,7 @@
 
 ## 1. 開發環境設定
 
-專案採單一 Next.js 16 應用，所有程式碼位於 `web/`（不使用 npm workspaces）。**所有 `npm`／`npx`／`prisma` 指令都必須在 `web/` 目錄下執行。**
+專案採單一 Next.js 16 應用，所有程式碼位於 `web/`（不使用 workspace）。**所有 `pnpm`／`prisma` 指令都必須在 `web/` 目錄下執行。**
 
 ```bash
 # 1. clone 專案
@@ -17,7 +17,7 @@ cd lin_blog
 
 # 2. 安裝依賴（在 web/ 目錄）
 cd web
-npm install
+pnpm install
 
 # 3. 設定環境變數（統一管理於根目錄）
 cd ..
@@ -26,14 +26,14 @@ cd web && ln -sf ../.env .env     # 建立 symlink，讓 web/ 讀到同一份設
 $EDITOR ../.env                   # 以編輯器開啟，依需求編輯 DB 帳密、NEXTAUTH_SECRET 等
 
 # 4. 產生 Prisma Client（typecheck / test / build 前皆須執行）
-npx prisma generate
+pnpm exec prisma generate
 
 # 5. 同步資料庫 schema 並建立初始資料
-npm run db:push
-npm run db:seed
+pnpm run db:push
+pnpm run db:seed
 
 # 6. 啟動開發伺服器
-npm run dev   # http://localhost:3000
+pnpm run dev   # http://localhost:3000
 ```
 
 更完整的本地開發設定（含資料庫、初始管理員帳號建立）請參考 [本地開發指南](docs/development.md)。
@@ -54,19 +54,19 @@ npm run dev   # http://localhost:3000
 
 ```bash
 cd web
-npx prisma generate    # 確保 Prisma Client 型別為最新
-npm run check           # lint（ESLint）+ typecheck（tsc --noEmit）+ 文件與 TODO 檢查（scripts/repo-check.mjs）
-npm run test            # Vitest 單元測試
-npm run test:e2e        # Playwright 端對端測試（會自動建置並啟動）
-npm run test:e2e:dev    # 需要測試替身的端對端測試（會自動啟動 dev server）
+pnpm exec prisma generate    # 確保 Prisma Client 型別為最新
+pnpm run check           # lint（ESLint）+ typecheck（tsc --noEmit）+ 文件與 TODO 檢查（scripts/repo-check.mjs）
+pnpm run test            # Vitest 單元測試
+pnpm run test:e2e        # Playwright 端對端測試（會自動建置並啟動）
+pnpm run test:e2e:dev    # 需要測試替身的端對端測試（會自動啟動 dev server）
 ```
 
 單一檔案／單一測試可分別使用：
 
 ```bash
-npx vitest run tests/x.test.ts
-npx vitest run -t "測試名稱"
-npx playwright test -g "測試名稱"
+pnpm exec vitest run tests/x.test.ts
+pnpm exec vitest run -t "測試名稱"
+pnpm exec playwright test -g "測試名稱"
 ```
 
 任何 commit 都必須可編譯、通過既有測試、為新功能補測試、無 lint 警告或錯誤、commit 訊息清楚說明「為什麼」。
@@ -88,7 +88,7 @@ npx playwright test -g "測試名稱"
 
 提交 PR 前請確認：
 
-- 已依第 2 節在本地執行過 `npm run check`、`npm run test`（必要時含 `npm run test:e2e`）。
+- 已依第 2 節在本地執行過 `pnpm run check`、`pnpm run test`（必要時含 `pnpm run test:e2e`）。
 - 已自行審查過完整差異（self-review）。
 - PR 說明清楚描述變更目的與影響範圍；若對應 `openspec/` 中的提案，請於說明中標註對應的 change（見 [openspec/](openspec/)）。
 - `feature/*`／`fix/*` PR 的目標為 `develop`；`release/*`／`hotfix/*` PR 的目標為 `main`。

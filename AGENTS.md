@@ -1,8 +1,8 @@
 # Lin Blog
 
-Next.js 部落格。程式都在 `web/`，`npm` 與 `npx` 指令也在那裡執行。對話、文件、註解與提交訊息使用正體中文。
+Next.js 部落格。程式都在 `web/`，`pnpm` 指令也在那裡執行。對話、文件、註解與提交訊息使用正體中文。
 
-提交前執行 `npx prisma generate`、`npm run check`、`npm run test`。
+提交前執行 `pnpm exec prisma generate`、`pnpm run check`、`pnpm run test`。
 
 - 修改函式或類別前，先用 GitNexus 的 impact 查影響範圍，風險為 HIGH 或 CRITICAL 時告知使用者；改名用它的 rename；提交前用 detect-changes 確認只影響預期的範圍。
 - 新增外部依賴前，先說明為何現有工具做不到。
@@ -25,5 +25,5 @@ Next.js 部落格。程式都在 `web/`，`npm` 與 `npx` 指令也在那裡執�
 | E2E 等 hydration 完成才移動焦點或按鍵 | ESLint |
 | E2E 不因限流互相影響 | `web/tests/e2e/helpers/production-server.cjs` 讓每個請求使用不同來源；開發模式由 `web/playwright.dev.config.ts` 關閉一般 API 限流 |
 | 後台寫入端點一律經 `guardedRoute`（含同源與 `no-store`） | `web/tests/unit/ci/api-write-guard.test.ts`、`web/tests/unit/ci/api-write-behavior.test.ts` |
-| 寫入後更新公開頁快取與文件路徑同步 | `npm run check:repo` |
+| 寫入後更新公開頁快取與文件路徑同步 | `pnpm run check:repo` |
 | 讀取時排除 `deletedAt` | 文章的分類與標籤由型別保證；所有軟刪除模型讀取由 `web/tests/unit/ci/soft-delete-queries.test.ts` 檢查 |

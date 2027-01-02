@@ -10,7 +10,7 @@
 
 ## 快速開始
 
-所有 `npm`、`npx` 指令都在 `web/` 執行。
+所有 `pnpm` 指令都在 `web/` 執行。
 
 ```bash
 git clone https://github.com/hmj1026/lin_blog.git
@@ -20,18 +20,18 @@ cd lin_blog
 cp .env.example .env
 cd web && ln -sf ../.env .env
 
-npm install
-npx prisma generate
-npm run db:push
-npm run db:seed
-npm run dev            # http://localhost:3000
+pnpm install
+pnpm exec prisma generate
+pnpm run db:push
+pnpm run db:seed
+pnpm run dev            # http://localhost:3000
 ```
 
 `.env` 至少要設定：
 
 ```bash
 DATABASE_URL="postgresql://postgres:password@localhost:5432/lin_blog"
-NEXTAUTH_SECRET="your-random-secret-at-least-32-chars"   # npm run key:generate
+NEXTAUTH_SECRET="your-random-secret-at-least-32-chars"   # pnpm run key:generate
 NEXTAUTH_URL="http://localhost:3000"
 ```
 
@@ -49,13 +49,13 @@ docker run -d --name postgres \
 
 | 指令 | 說明 |
 |---|---|
-| `npm run dev` | 啟動開發伺服器 |
-| `npm run build` | 建置正式版本 |
-| `npm run check` | ESLint、型別檢查與文件檢查 |
-| `npm run test` | 單元測試 |
-| `npm run test:integration` | 整合測試（真實 PostgreSQL，自動為每個 worker 建立資料庫） |
-| `npm run test:e2e` | E2E 測試（正式建置） |
-| `npm run test:e2e:dev` | 需要測試替身的 E2E 測試（`next dev`） |
+| `pnpm run dev` | 啟動開發伺服器 |
+| `pnpm run build` | 建置正式版本 |
+| `pnpm run check` | ESLint、型別檢查與文件檢查 |
+| `pnpm run test` | 單元測試 |
+| `pnpm run test:integration` | 整合測試（真實 PostgreSQL，自動為每個 worker 建立資料庫） |
+| `pnpm run test:e2e` | E2E 測試（正式建置） |
+| `pnpm run test:e2e:dev` | 需要測試替身的 E2E 測試（`next dev`） |
 
 測試類型與位置見 [測試規範](../web/tests/AGENTS.md)。
 
@@ -65,15 +65,15 @@ Prisma schema 在 `web/prisma/schema.prisma`。
 
 | 指令 | 用途 |
 |---|---|
-| `npm run db:push` | 同步 schema，不建立 migration（僅限開發） |
-| `npm run db:migrate:dev -- --name <名稱>` | 建立並套用 migration |
-| `npm run db:migrate:deploy` | 套用未執行的 migration（正式環境唯一方式） |
-| `npm run db:migrate:status` | 檢查 migration 狀態 |
-| `npm run db:seed` | 建立初始資料 |
-| `npx prisma studio` | 以 GUI 管理資料 |
+| `pnpm run db:push` | 同步 schema，不建立 migration（僅限開發） |
+| `pnpm run db:migrate:dev --name <名稱>` | 建立並套用 migration |
+| `pnpm run db:migrate:deploy` | 套用未執行的 migration（正式環境唯一方式） |
+| `pnpm run db:migrate:status` | 檢查 migration 狀態 |
+| `pnpm run db:seed` | 建立初始資料 |
+| `pnpm exec prisma studio` | 以 GUI 管理資料 |
 
 - 不要修改已套用的 `migrations/` 內容。
-- 重置本機資料庫：`npm run db:push -- --force-reset` 後重新 seed。**這會刪除所有資料。**
+- 重置本機資料庫：`pnpm run db:push --force-reset` 後重新 seed。**這會刪除所有資料。**
 - 刪除一律用 `deletedAt` 軟刪除，讀取時排除。
 - 常用查詢欄位要建索引。
 
@@ -87,7 +87,7 @@ Prisma schema 在 `web/prisma/schema.prisma`。
 | `create-user.js` | 建立使用者 |
 | `migrate-storage.js` | 把本機媒體搬到 R2／S3／GCS，見 [Storage 指南](storage.md#遷移既有檔案) |
 | `generate-secret.js` | 產生 `NEXTAUTH_SECRET` |
-| `check-users.ts` | 列出使用者的 Email、角色與密碼雜湊長度（`npx ts-node scripts/check-users.ts`） |
+| `check-users.ts` | 列出使用者的 Email、角色與密碼雜湊長度（`pnpm exec ts-node scripts/check-users.ts`） |
 | `check-slugs.js` | 列出格式異常的文章、分類與標籤代稱 |
 
 建立使用者時，密碼由 `ADMIN_PASSWORD` 傳入（至少 6 字元）；`--email` 必填，`--name` 選填，`--role` 預設 `ADMIN`。
@@ -110,7 +110,7 @@ ADMIN_PASSWORD=your-password docker exec -e ADMIN_PASSWORD blog_app \
 2. 建立 `web/src/components/layouts/magazine/`，放頁首、頁尾與首頁元件，不從其他版型的資料夾匯入。讀取失敗須往外拋，不可顯示預設內容（ADR-0008）。版型間共用的行為放在版型資料夾之外：頁首資料 `lib/server/storefront.ts`、手機選單 `hooks/use-mobile-menu.ts`、頁尾訂閱版位 `components/footer-newsletter-slot.tsx`。
 3. 在 `web/src/components/layouts/index.tsx` 的 `LAYOUT_COMPONENTS` 加入這三個元件；漏掉任何一項就無法通過型別檢查。
 4. 在同一資料夾建立 `theme.css`，選擇器比照 `editorial/theme.css`，並由 `web/src/app/globals.css` 匯入。必要的顏色與對比由 `control-contrast.test.ts` 檢查。
-5. 執行 `npm run check`、`npm run test` 與 `npx playwright test site-layout`；切換、預覽、手機版與深色模式會依登錄清單逐一測試。
+5. 執行 `pnpm run check`、`pnpm run test` 與 `pnpm exec playwright test site-layout`；切換、預覽、手機版與深色模式會依登錄清單逐一測試。
 
 - `data-site-layout` 的值是代號的小寫。
 - 版型專用的字型與大量樣式不放進 `globals.css`：另建 `"use client"` 元件匯入，再由載入檔以 `next/dynamic` 帶入頁首，其他版型的頁面才不會下載（見 `v9/styles-loader.tsx`）。
