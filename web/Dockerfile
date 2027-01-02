@@ -52,7 +52,7 @@ RUN --mount=type=bind,from=deps,source=/app,target=/deps \
       }; \
       fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n"); \
     ' && \
-    pnpm install --prod --config.node-linker=hoisted && \
+    pnpm install --prod && \
     find node_modules -type d -empty -delete
 
 # ---------------------------------------------------
