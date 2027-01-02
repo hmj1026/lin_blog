@@ -185,6 +185,34 @@ it("清單的 live 區只報完成度與剩餘項數", () => {
   }
 });
 
+it.each([
+  ["ad-budget", budget, /每月想成交幾筆/],
+  ["ad-performance", { adSpend: 30000, revenue: 120000, grossMarginRate: 45 }, /^廣告費/],
+] as const)("%s 輸入 0、空白或負數時提示修正，不出現 NaN 或 Infinity", (key, defaults, label) => {
+  const { container } = render(<ToolBody tool={tool("CALCULATOR", { defaults }, key)} html={null} />);
+  const input = screen.getByLabelText(label);
+  for (const value of ["0", "", "-1"]) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("請修正標示的欄位。")).toBeTruthy();
+    expect(container.querySelector(".tool-result-primary")).toBeNull();
+    expect(container.textContent).not.toMatch(/NaN|Infinity|∞|非數值/);
+  }
+});
+
+it("站長輸入的程式碼照原文顯示，不成為元素", () => {
+  const code = '<img src=x onerror="alert(1)"><script>alert(1)</script>';
+  for (const subject of [
+    tool("CHECKLIST", { items: [{ id: "a", text: code, important: false }] }),
+    tool("PROMPTS", { prompts: [{ id: "a", title: code, when: code, text: code }] }),
+    tool("DOWNLOAD", { text: code, url: "https://example.com/template" }),
+  ]) {
+    const dom = serverDom(renderToStaticMarkup(<ToolBody tool={subject} html={null} />));
+    expect(dom.body.textContent).toContain(code);
+    expect(dom.querySelector("img, script")).toBeNull();
+  }
+});
+
 it("重要項目用標籤標示", () => {
   const { container } = render(<ToolBody tool={tool("CHECKLIST", { items: [{ id: "a", text: "甲", important: true }] })} html={null} />);
   expect(container.querySelector("label .tool-tag")?.textContent).toBe("重要");

@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { revisionsUseCases } from "@/modules/revisions";
 import { toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { createTestPrismaClient, truncateAll } from "./helpers/db";
+import { builtinCalculator, seedCalculators } from "./helpers/tools";
 
 const db = createTestPrismaClient();
 const by = { actorId: "actor" };
@@ -125,7 +126,8 @@ describe("工具變更紀錄與還原（資料庫）", () => {
   },
 ])("$kind 變更紀錄以中文逐項顯示內容", async ({ kind, calculatorKey, before, after, values, labels }) => {
   const input = { slug: "readable", kind, calculatorKey, content: before };
-  const tool = kind === "CALCULATOR" ? await toolsUseCases.createCalculatorForImport(input) : await toolsUseCases.create(input);
+  if (kind === "CALCULATOR") await seedCalculators(db);
+  const tool = kind === "CALCULATOR" ? await builtinCalculator(db) : await toolsUseCases.create(input);
   await toolDraftUseCases.save(tool.id, {
     content: { ...input, content: after }, revision: 0, publicRevision: await toolDraftUseCases.publicRevision(tool.id),
   }, null);
@@ -149,7 +151,8 @@ it("互動工具不可從後台建立或刪除，類型不可變更", async () =
   const common = content("互動工具");
   const calculator = { slug: "calculator", kind: "CALCULATOR" as const, calculatorKey: "ad-budget", content: { ...common, defaults: {} } };
   await expect(toolsUseCases.create(calculator)).rejects.toMatchObject({ status: 400 });
-  const created = await toolsUseCases.createCalculatorForImport(calculator);
+  await seedCalculators(db);
+  const created = await builtinCalculator(db);
   await expect(toolsUseCases.remove(created.id)).rejects.toMatchObject({ status: 400 });
   await expect(toolDraftUseCases.save(created.id, { content: payload("calculator", "清單"), revision: 0, publicRevision: 0 }, null)).rejects.toMatchObject({ status: 400 });
 });

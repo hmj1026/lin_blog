@@ -5,6 +5,7 @@ import { lockMediaReferencesExclusive } from "@/lib/media-reference-lock";
 import { getSiteUrl } from "@/lib/utils/url";
 import { toolDraftUseCases, toolsUseCases } from "@/modules/tools";
 import { createTestPrismaClient, truncateAll, waitUntilBlocked } from "./helpers/db";
+import { builtinCalculator, seedCalculators } from "./helpers/tools";
 
 const db = createTestPrismaClient();
 beforeEach(() => truncateAll(db));
@@ -37,13 +38,10 @@ it.each([
   expect(await row(tool.id)).toMatchObject({ kind, published: false, content });
 });
 
-it("一般建立拒絕互動工具，匯入只接受已登錄的試算器代號", async () => {
+it("後台建立拒絕互動工具", async () => {
   const calculator = { slug: "budget", kind: "CALCULATOR" as const, calculatorKey: "ad-budget", content: { ...common, defaults: {} } };
-  await expect(toolsUseCases.create(calculator)).rejects.toBeDefined();
-  await expect(toolsUseCases.createCalculatorForImport({ ...calculator, calculatorKey: "unknown" })).rejects.toBeDefined();
-  const created = await toolsUseCases.createCalculatorForImport(calculator);
-  expect(await row(created.id)).toMatchObject({ kind: "CALCULATOR", calculatorKey: "ad-budget", published: false });
-  expect(await db.tool.count()).toBe(1);
+  await expect(toolsUseCases.create(calculator)).rejects.toMatchObject({ status: 400 });
+  expect(await db.tool.count()).toBe(0);
 });
 
 it("後台列表與單筆包含未發布變更，未知類型及試算器代號不使列表失敗", async () => {
@@ -161,7 +159,8 @@ it("同時發布同一草稿只有一人成功", async () => {
 });
 
 it("互動工具不可刪除，其他工具只軟刪除且代稱仍受唯一限制", async () => {
-  const calculator = await toolsUseCases.createCalculatorForImport({ slug: "budget", kind: "CALCULATOR", calculatorKey: "ad-budget", content: { ...common, defaults: {} } });
+  await seedCalculators(db);
+  const calculator = await builtinCalculator(db);
   await expect(toolsUseCases.remove(calculator.id)).rejects.toBeDefined();
   const { id } = await create();
   await toolsUseCases.remove(id);
@@ -401,14 +400,9 @@ it("從未公開過的代稱不留下轉址", async () => {
   expect(await db.toolSlugHistory.count()).toBe(0);
 });
 
-it("重複試算器代號與重複代稱顯示不同的中文訊息", async () => {
-  const input = { slug: "calculator", kind: "CALCULATOR" as const, calculatorKey: "ad-budget", content: { ...common, defaults: {} } };
-  await toolsUseCases.createCalculatorForImport(input);
-  const keyError = await toolsUseCases.createCalculatorForImport({ ...input, slug: "another" }).catch((error: unknown) => error);
-  const slugError = await create("calculator").catch((error: unknown) => error);
-  expect(keyError).toMatchObject({ status: 409, message: expect.stringMatching(/試算器/) });
-  expect(slugError).toMatchObject({ status: 409, message: expect.stringMatching(/代稱/) });
-  expect((keyError as Error).message).not.toBe((slugError as Error).message);
+it("建立時代稱重複回傳中文訊息", async () => {
+  await create("taken");
+  await expect(create("taken")).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/代稱/) });
 });
 
 it.each(["建立", "儲存"] as const)("%s驗證錯誤提供第一個中文訊息與欄位路徑", async (operation) => {

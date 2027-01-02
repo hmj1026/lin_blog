@@ -104,6 +104,20 @@ test("沒有挑選時顯示最新上架的 3 個", async ({ page }) => {
   await publishPage(page, "homepage", homepage("V9", []));
   await gotoSettled(page, "/");
   expect(await cardNames(page)).toEqual([NAMES[3], NAMES[2], NAMES[1]]);
+
+  // 工具區塊只有 V9 首頁有
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+  for (const width of [375, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await block(page).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBeLessThanOrEqual(0);
+    const violations = await page.evaluate(async () => {
+      const axe = (window as unknown as { axe: { run: (context: string) => Promise<{ violations: unknown[] }> } }).axe;
+      return (await axe.run("[data-home-section='tools']")).violations;
+    });
+    expect(violations, `${width}px`).toEqual([]);
+  }
 });
 
 test("沒有上架工具時，首頁區塊與選單都不出現", async ({ page }) => {

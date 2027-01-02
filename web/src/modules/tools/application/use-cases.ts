@@ -16,8 +16,7 @@ function parse<T>(schema: z.ZodType<T>, payload: unknown): T {
 
 export function createToolsUseCases(repo: ToolRepository) {
   return {
-    create: (content: unknown) => repo.create(content, false),
-    createCalculatorForImport: (content: unknown) => repo.create(content, true),
+    create: repo.create,
     listAdmin: repo.listAdmin, getAdmin: repo.getAdmin,
     unpublish: repo.unpublish, remove: repo.remove,
   };

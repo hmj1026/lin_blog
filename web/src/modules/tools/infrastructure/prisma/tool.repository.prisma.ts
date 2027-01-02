@@ -106,9 +106,10 @@ function adminView<Row extends { slug: string; content: Prisma.JsonValue }>(
 const withDraft = { draft: { select: { content: true } } } as const;
 
 export const toolRepositoryPrisma: ToolRepository = {
-  async create(input: unknown, calculator: boolean) {
+  async create(input: unknown) {
     const value = parseTool(input);
-    if ((value.kind === "CALCULATOR") !== calculator) throw badRequest("工具類型不正確");
+    // 互動工具需要程式與 migration，不能在後台建立
+    if (value.kind === "CALCULATOR") throw badRequest("工具類型不正確");
     const slugError = toolSlugError(value.slug);
     if (slugError) throw new ToolValidationError("slug", slugError);
     try {
@@ -119,9 +120,8 @@ export const toolRepositoryPrisma: ToolRepository = {
         return tx.tool.create({ data: { ...value, content: json(value.content) } });
       });
     } catch (error) {
-      const fields = conflictFields(error);
-      if (!fields) throw error;
-      throw conflict(fields.includes("calculatorKey") ? "試算器代號已被其他工具使用" : slugTaken(value.slug));
+      if (!conflictFields(error)) throw error;
+      throw conflict(slugTaken(value.slug));
     }
   },
   listAdmin: () => prisma.tool.findMany({
