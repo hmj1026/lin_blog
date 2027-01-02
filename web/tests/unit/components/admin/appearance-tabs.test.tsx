@@ -137,6 +137,10 @@ describe("版型頁籤", () => {
 
 describe("有自己編排的版型的首頁頁籤", () => {
   const v9 = () => ({ content: { layout: "V9" as never } });
+  const sectionExtras = {
+    ...DEFAULT_HOMEPAGE.sectionExtras,
+    services: { eyebrow: "", title: "專業服務", description: "", links: [], serviceIds: [] },
+  };
 
   it("列出全部區塊，開關與排序寫入編排，既有區塊設定不變", async () => {
     const send = server();
@@ -201,6 +205,7 @@ describe("有自己編排的版型的首頁頁籤", () => {
   const hidden = (key: string, patch: object) => ({
     content: {
       layout: "V9" as never,
+      sectionExtras,
       sections: DEFAULT_HOMEPAGE.sections.map((section) => (section.key === key ? { ...section, ...patch } : section)),
     },
     initialTab: "layout" as const,
@@ -220,6 +225,18 @@ describe("有自己編排的版型的首頁頁籤", () => {
     expect(area).toContainElement(document.activeElement as HTMLElement);
     expect(document.activeElement?.closest("label")?.textContent).toContain(label);
     expect(document.activeElement).toBeVisible();
+    expect(send.mock.calls.some(([url]) => url.endsWith("/publish"))).toBe(false);
+  });
+
+  it("行銷工具箱標題空白時，發布會展開並移到該欄位", async () => {
+    const send = server();
+    const user = setup({ content: { layout: "V9" as never, sectionExtras: { ...sectionExtras, tools: { eyebrow: "", title: "", description: "", links: [], toolIds: [] } } } });
+    await user.click(screen.getByLabelText("顯示行銷工具箱"));
+    await screen.findByText("草稿已儲存", {}, AUTOSAVE);
+    await user.click(tab("版型"));
+    await user.click(screen.getByRole("button", { name: "發布" }));
+    expect(screen.getByLabelText("行銷工具箱標題")).toHaveFocus();
+    expect(screen.getByLabelText("行銷工具箱標題")).toBeVisible();
     expect(send.mock.calls.some(([url]) => url.endsWith("/publish"))).toBe(false);
   });
 
