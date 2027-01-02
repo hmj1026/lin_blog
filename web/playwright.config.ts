@@ -1,11 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
-import { loadEnvConfig } from "@next/env";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { AUTH_FILE, E2E_ADMIN_EMAIL, E2E_ADMIN_PASSWORD } from "./tests/e2e/helpers/auth";
 import { DEV_SERVER } from "./tests/e2e/helpers/tags";
 import { resolveTestDatabaseUrl } from "./tests/integration/helpers/test-database-url";
 
-loadEnvConfig(__dirname);
+// 已設定的環境變數優先，其次為 .env.local，最後為 .env。
+// 與 scripts/load-env.js 一致，不展開 $VAR，也不載入 NODE_ENV 專屬的環境檔。
+for (const name of [".env.local", ".env"]) {
+  const envFile = path.join(__dirname, name);
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+}
 const PLAYWRIGHT_DATABASE_URL = process.env.CI && !process.env.TEST_DATABASE_URL
   ? process.env.DATABASE_URL
   : resolveTestDatabaseUrl();
@@ -45,7 +50,7 @@ const AUTHED_SPECS = [
 ];
 
 /** 本機先準備獨立測試 DB。 */
-export const PREPARE_DATABASE = process.env.CI ? "" : "npm run db:migrate:deploy && npm run db:seed && ";
+export const PREPARE_DATABASE = process.env.CI ? "" : "pnpm run db:migrate:deploy && pnpm run db:seed && ";
 
 /** 伺服器啟動前載入 tests/e2e/helpers 的測試程式。 */
 export const preload = (file: string) =>
@@ -97,7 +102,7 @@ export default defineConfig({
   webServer: {
     // 測試正式建置，行為與正式站一致，也不必等路由即時編譯。CI 在 workflow 已 migrate/seed
     // shard DB；本機先對獨立測試 DB 套用 migration 與冪等 seed。
-    command: `${PREPARE_DATABASE}npm run build && npm run start`,
+    command: `${PREPARE_DATABASE}pnpm run build && pnpm run start`,
     url: "http://localhost:3000",
     // 既有開發伺服器可能連到開發 DB 且沒有 provider test double；占用連接埠時
     // 必須 fail fast，不能讓瀏覽器流量與測試程序落到不同資料庫。

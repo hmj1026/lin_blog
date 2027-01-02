@@ -27,14 +27,15 @@ describe("外部圖片網域清單", () => {
 
 describe("安全修補版本基準", () => {
   it("lockfile 只有一份 sharp，與 Next.js 共用", () => {
-    const lock = JSON.parse(
-      readFileSync(path.join(WEB_ROOT, "package-lock.json"), "utf8"),
-    ) as { packages: Record<string, unknown> };
-    const copies = Object.keys(lock.packages).filter((name) =>
-      /(^|\/)node_modules\/sharp$/.test(name),
-    );
+    const lock = readFileSync(path.join(WEB_ROOT, "pnpm-lock.yaml"), "utf8");
+    const packages = lock.split(/^packages:\r?\n/m)[1]?.split(/^\S/m)[0] ?? "";
+    const copies = packages.match(/^  '?sharp@[^:\s']+'?:$/gm) ?? [];
+    const snapshots = lock.split(/^snapshots:\r?\n/m)[1]?.split(/^\S/m)[0] ?? "";
+    const snapshotCopies = snapshots.match(/^  '?sharp@[^:\s']+'?:$/gm) ?? [];
 
-    expect(copies).toEqual(["node_modules/sharp"]);
+    expect(copies).toHaveLength(1);
+    expect(copies[0]?.match(/^  '?sharp@([^:\s']+)/)?.[1]).toMatch(/^\d+\.\d+\.\d+/);
+    expect(snapshotCopies).toHaveLength(1);
   });
 
   it("Dockerfile 的 Node.js 映像固定到修補版本", () => {

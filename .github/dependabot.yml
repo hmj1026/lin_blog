@@ -36,7 +36,7 @@ updates:
       - dependency-name: "@google-cloud/storage"
         update-types: ["version-update:semver-major"]
       # Prisma 8 改寫查詢 API，且沒有 Prisma.sql 與關聯 set；Prisma 7 維護到 2028-06-22，屆時再評估（issue #164）
-      # Prisma 7 固定使用有弱點的 effect、mysql2，由 package.json 的 overrides 換成修補版；更新 Prisma 時確認是否仍需要
+      # Prisma 7 固定使用有弱點的 effect、mysql2，由 package.json 的 pnpm.overrides 換成修補版；更新 Prisma 時確認是否仍需要
       - dependency-name: prisma
         update-types: ["version-update:semver-major"]
       - dependency-name: "@prisma/client"

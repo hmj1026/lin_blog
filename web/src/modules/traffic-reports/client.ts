@@ -4,3 +4,5 @@ export type { ArticleSummary, ChannelSummary, SessionSummary, SourceSummary, Tra
 export type { ReportDays, ReportFailureCode, ReportPeriod, SessionRow } from "./domain/report";
 export { ADVICE_DAYS, adviseArticles, DEFAULT_ADVICE_RULES } from "./domain/advice";
 export type { AdviceRules, ArticleAdvice } from "./domain/advice";
+
+export * from "./domain/all-articles";

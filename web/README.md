@@ -1,12 +1,12 @@
 # web/
 
-Lin Blog 的 Next.js 應用程式。所有 `npm`、`npx` 指令都在本目錄執行。
+Lin Blog 的 Next.js 應用程式。所有 `pnpm` 指令都在本目錄執行。
 
 ```bash
-npm install
-npm run dev      # http://localhost:3000
-npm run check    # ESLint、型別與文件檢查
-npm run test     # 單元測試
+pnpm install
+pnpm run dev      # http://localhost:3000
+pnpm run check    # ESLint、型別與文件檢查
+pnpm run test     # 單元測試
 ```
 
 首次啟動前需要環境變數與資料庫，步驟見[本地開發指南](../docs/development.md)。

@@ -1,9 +1,11 @@
 {
   "name": "web",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "private": true,
+  "packageManager": "pnpm@10.33.0",
   "engines": {
-    "node": ">=26 <27"
+    "node": ">=26 <27",
+    "pnpm": ">=10 <11"
   },
   "scripts": {
     "dev": "next dev",
@@ -11,7 +13,7 @@
     "start": "next start",
     "lint": "eslint src \"tests/e2e/**/*.ts\" --ext .js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx",
     "typecheck": "tsc --noEmit",
-    "check": "npm run lint && npm run typecheck && npm run check:repo",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run check:repo",
     "check:gtm": "node scripts/check-gtm.mjs",
     "check:repo": "node ../scripts/repo-check.mjs",
     "db:push": "prisma db push",
@@ -79,32 +81,20 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^5.1.2"
   },
-  "allowScripts": {
-    "@prisma/engines@7.10.1": true,
-    "prisma@7.10.1": true,
-    "unrs-resolver@1.11.1": true
-  },
-  "overrides": {
-    "@prisma/config": {
-      "effect": "^3.22.6"
-    },
-    "prisma": {
-      "mysql2": "^3.24.7"
-    },
-    "gaxios": {
-      "uuid": "^11.1.1"
-    },
-    "teeny-request": {
-      "uuid": "^11.1.1"
-    },
-    "eslint-plugin-react": {
-      "eslint": "$eslint"
-    },
-    "eslint-plugin-import": {
-      "eslint": "$eslint"
-    },
-    "eslint-plugin-jsx-a11y": {
-      "eslint": "$eslint"
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "prisma",
+      "unrs-resolver"
+    ],
+    "overrides": {
+      "@prisma/config>effect": "^3.22.6",
+      "prisma>mysql2": "^3.24.7",
+      "gaxios>uuid": "^11.1.1",
+      "teeny-request>uuid": "^11.1.1",
+      "eslint-plugin-react>eslint": "$eslint",
+      "eslint-plugin-import>eslint": "$eslint",
+      "eslint-plugin-jsx-a11y>eslint": "$eslint"
     }
   }
 }

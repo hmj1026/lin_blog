@@ -13,7 +13,7 @@ export default defineConfig({
   grep: new RegExp(DEV_SERVER),
   webServer: {
     ...server,
-    command: `${PREPARE_DATABASE}npm run dev`,
+    command: `${PREPARE_DATABASE}pnpm run dev`,
     env: {
       ...server.env,
       // E2E 一律受控，不將測試申請送到外部寄信服務。

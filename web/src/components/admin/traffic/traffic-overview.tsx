@@ -31,7 +31,7 @@ export async function SearchConsoleNotice({ params }: { params: TrafficParams })
 }
 
 /** GA4 的管道、趨勢、文章與裝置；全部由同一份明細計算。 */
-export async function TrafficOverview({ params, canAudit }: { params: TrafficParams; canAudit: boolean }) {
+export async function TrafficOverview({ params, canAudit, canEditPosts = false }: { params: TrafficParams; canAudit: boolean; canEditPosts?: boolean }) {
   const days = readDays(params);
   const published = postsQueries.listPublishedWithFormerSlugs();
   const [report, articles, advice] = await Promise.all([
@@ -51,7 +51,7 @@ export async function TrafficOverview({ params, canAudit }: { params: TrafficPar
   return (
     <div className="space-y-6">
       <p className="text-sm text-base-300">
-        {period.startDate} 至 {period.endDate}，讀取時間 {formatTaipeiDateTime(report.fetchedAt)}，約每小時更新；最近一兩天的資料可能尚未完整
+        {period.startDate} 至 {period.endDate}，讀取時間 {formatTaipeiDateTime(report.fetchedAt)}，約每小時更新；最近一兩天的資料可能尚未完整。跨日工作階段或 GA4 資料門檻可能使數字與 GA4 後台略有差異。
       </p>
       {analysis.channels.length === 0 ? <p className="admin-card p-5 text-sm text-base-300">GA4 在這段期間還沒有進站資料。</p> : (
         <ChannelBreakdown channels={analysis.channels} params={params} />
@@ -80,6 +80,7 @@ export async function TrafficOverview({ params, canAudit }: { params: TrafficPar
             analysis={analyzeArticle({ rows, period, article: selected, articles, sourceName: describeGa4Source })}
             days={days}
             advice={advice?.byArticle.get(selected.id)}
+            editHref={canEditPosts ? (selected.type === "CASE" ? `/admin/cases/${selected.id}` : `/admin/posts/${selected.id}`) : undefined}
             auditHref={canAudit ? `/admin/analytics/posts/${selected.id}?days=${days}` : undefined}
           />
         </ArticleDrawer>

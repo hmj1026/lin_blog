@@ -13,6 +13,7 @@ for (const [label, text] of [
   ["以 web/ 為基準的路徑", "見 `src/lib/pagination-utils.ts`"],
   ["以 web/src/ 為基準的路徑", "見 `lib/pagination-utils.ts`"],
   ["@/ 別名與行號", "見 `@/lib/pagination-utils.ts:12`"],
+  ["存在的 pnpm script", "執行 `pnpm run test:e2e`"],
   ["存在的 script", "執行 `npm run test:e2e`"],
   ["git 忽略的本機文件", "見 `docs/private/runbook.md`"],
   ["檔名樣式與網址", "`*.test.ts`、`tests/unit/**/*.test.ts`、`/api/posts`、`vX.Y.Z`、`application/json`"],
@@ -31,6 +32,7 @@ for (const [label, text, expected] of [
   ["省略 web/src 的已刪除檔案", "頁首資料 `lib/server/header-navigation.ts`", /header-navigation\.ts/],
   ["舊版 Next.js", "a standalone Next.js 15 app", /Next\.js 目前是 16，文件寫 15/],
   ["舊版 React", "TypeScript · React 18 · Prisma 5", /React 目前是 19，文件寫 18/],
+  ["不存在的 pnpm script", "執行 `pnpm run verify`", /「verify」/],
   ["不存在的 script", "執行 `npm run verify`", /「verify」/],
   ["寄信服務的金鑰", `RESEND_API_KEY=re_${"a1B2".repeat(2)}_${"c3D4".repeat(6)}`, /Resend API 金鑰/],
 ]) {

@@ -1,7 +1,7 @@
 /**
  * 正式環境依賴的弱點檢查（issue #81 階段 3）。
  *
- * 未被未到期例外涵蓋的 high／critical 公告、過期的例外、npm audit 或 registry 失敗、
+ * 未被未到期例外涵蓋的 high／critical 公告、過期的例外、pnpm audit 或 registry 失敗、
  * 無法辨識的輸出，一律以非零結束碼失敗。例外以「套件＋公告」比對，
  * 因此已列例外的套件出現新公告時仍會失敗。
  *
@@ -14,20 +14,33 @@ import { parseArgs } from "node:util";
 
 const BLOCKING = ["high", "critical"];
 
-/** 解析 `npm audit --json` 輸出；錯誤回應或不完整的報告一律拋出。 */
+/** 解析 `pnpm audit --prod --json` 輸出；錯誤回應或不完整的報告一律拋出。 */
 export function parseReport(text) {
   const report = JSON.parse(text);
   if (report?.error) {
-    throw new Error(`npm audit 失敗：${report.message || report.error.summary || report.error.code || "未知錯誤"}`);
+    throw new Error(`pnpm audit 失敗：${report.message || report.error.summary || report.error.message || report.error.code || "未知錯誤"}`);
   }
   const counts = report?.metadata?.vulnerabilities;
-  if (report?.auditReportVersion !== 2 || !report.vulnerabilities || !counts) {
-    throw new Error("npm audit 輸出格式無法辨識");
+  const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!isObject(report?.advisories) || !isObject(counts)) {
+    throw new Error("pnpm audit 輸出格式無法辨識");
   }
-  const listed = Object.values(report.vulnerabilities);
+  const listed = Object.values(report.advisories);
   for (const severity of BLOCKING) {
-    if (counts[severity] !== listed.filter(entry => entry.severity === severity).length) {
-      throw new Error(`npm audit 的 ${severity} 統計與明細不一致`);
+    if (!Number.isInteger(counts[severity]) || counts[severity] < 0) {
+      throw new Error("pnpm audit 輸出格式無法辨識");
+    }
+    const matchingEntries = listed.filter(entry => entry?.severity === severity);
+    const matchingAdvisories = matchingEntries.length;
+    const matchingPaths = matchingEntries.reduce((total, entry) =>
+      total + (Array.isArray(entry.findings)
+        ? entry.findings.reduce((sum, f) => sum + (Array.isArray(f?.paths) ? f.paths.length : 0), 0)
+        : 0), 0);
+    if (matchingAdvisories > 0 && matchingPaths === 0) {
+      throw new Error("pnpm audit 輸出格式無法辨識");
+    }
+    if (counts[severity] !== matchingPaths) {
+      throw new Error(`pnpm audit 的 ${severity} 統計與明細不一致`);
     }
   }
   return report;
@@ -51,17 +64,8 @@ export function parseExceptions(text) {
   return entries;
 }
 
-/** 沿 via 鏈找出造成套件受影響的公告本體（npm 以套件名稱字串表示間接影響）。 */
-function advisoriesOf(vulnerabilities, name, seen = new Set()) {
-  if (seen.has(name)) return [];
-  seen.add(name);
-  return (vulnerabilities[name]?.via ?? []).flatMap(via =>
-    typeof via === "string" ? advisoriesOf(vulnerabilities, via, seen) : [via]
-  );
-}
-
-/** GHSA 編號是公告的穩定識別；沒有網址時退回 npm 的 source 編號。 */
-const advisoryId = advisory => advisory.url?.split("/").pop() || String(advisory.source);
+/** GHSA 編號是公告的穩定識別；沒有網址時退回公告編號。 */
+const advisoryId = advisory => advisory.github_advisory_id || advisory.url?.split("/").pop() || String(advisory.id);
 
 /** 比對報告與例外清單；`today` 為 YYYY-MM-DD，到期日當天仍有效。 */
 export function evaluate(report, exceptions, today) {
@@ -70,26 +74,22 @@ export function evaluate(report, exceptions, today) {
   const findings = new Map();
   const moderate = new Set();
 
-  for (const [name, entry] of Object.entries(report.vulnerabilities)) {
-    const advisories = advisoriesOf(report.vulnerabilities, name);
-    for (const advisory of advisories) {
-      if (advisory.severity === "moderate") {
-        moderate.add(`${advisory.name} ${advisoryId(advisory)}（moderate）${advisory.title}`);
-      }
+  for (const advisory of Object.values(report.advisories)) {
+    const id = advisoryId(advisory);
+    if (advisory.severity === "moderate") {
+      moderate.add(`${advisory.module_name} ${id}（moderate）${advisory.title}`);
     }
-    if (!BLOCKING.includes(entry.severity)) continue;
-
-    const blocking = advisories.filter(advisory => BLOCKING.includes(advisory.severity));
-    if (blocking.length === 0) errors.push(`${name}：${entry.severity} 弱點追不到對應公告`);
-    for (const advisory of blocking) {
-      const key = `${advisory.name} ${advisoryId(advisory)}`;
-      const finding = findings.get(key) ?? {
-        package: advisory.name, id: advisoryId(advisory),
-        severity: advisory.severity, title: advisory.title, affects: new Set(),
-      };
-      finding.affects.add(name);
-      findings.set(key, finding);
-    }
+    if (!BLOCKING.includes(advisory.severity)) continue;
+    const key = `${advisory.module_name} ${id}`;
+    const finding = findings.get(key) ?? {
+      package: advisory.module_name, id,
+      severity: advisory.severity, title: advisory.title, affects: new Set(),
+    };
+    const affects = (advisory.findings ?? []).flatMap(finding =>
+      (finding.paths ?? []).flatMap(path => path.split(">").filter(segment => segment && segment !== "."))
+    );
+    for (const name of affects.length ? affects : [advisory.module_name]) finding.affects.add(name);
+    findings.set(key, finding);
   }
 
   const matches = (exception, finding) =>
@@ -116,16 +116,21 @@ export function evaluate(report, exceptions, today) {
   return { errors, warnings, notes: [...moderate] };
 }
 
-/** 執行 npm audit；有弱點時 npm 以 1 結束，仍需讀取其輸出。 */
+/** 執行 pnpm audit；有弱點時 pnpm 以 1 結束，仍需讀取其輸出。 */
 export function runAudit(directory, spawn = spawnSync) {
-  const result = spawn("npm", ["audit", "--omit=dev", "--package-lock-only", "--json"], {
+  const result = spawn("pnpm", ["audit", "--prod", "--json"], {
     cwd: directory, encoding: "utf8", timeout: 120_000, maxBuffer: 32 * 1024 * 1024,
   });
-  if (result.error || ![0, 1].includes(result.status)) {
+  if (result.error || result.signal || ![0, 1].includes(result.status)) {
     const reason = result.error?.message || result.stderr || result.signal || `結束碼 ${result.status}`;
-    throw new Error(`npm audit 無法完成：${reason}`);
+    throw new Error(`pnpm audit 無法完成：${reason}`);
   }
   return result.stdout;
+}
+
+/** 避免資料被解讀為另一行 GitHub Actions 指令。 */
+export function escapeWorkflowCommand(value) {
+  return String(value).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 }
 
 /** CLI 入口；回傳結束碼。 */
@@ -144,8 +149,8 @@ function main(argv) {
   const { errors, warnings, notes } = evaluate(report, exceptions, new Date().toISOString().slice(0, 10));
 
   for (const note of notes) console.log(note);
-  for (const warning of warnings) console.log(`::warning::${warning}`);
-  for (const error of errors) console.log(`::error::${error}`);
+  for (const warning of warnings) console.log(`::warning::${escapeWorkflowCommand(warning)}`);
+  for (const error of errors) console.log(`::error::${escapeWorkflowCommand(error)}`);
   console.log(`正式環境依賴弱點檢查：${errors.length ? "失敗" : "通過"}（錯誤 ${errors.length}、警告 ${warnings.length}）`);
   return errors.length ? 1 : 0;
 }
@@ -154,7 +159,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
-    console.error(`::error::${error.message}`);
+    console.error(`::error::${escapeWorkflowCommand(error?.message ?? error)}`);
     process.exitCode = 1;
   }
 }

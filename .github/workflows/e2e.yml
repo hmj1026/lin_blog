@@ -75,24 +75,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Resolve installed Playwright version
         id: playwright-version
-        # 用 package-lock.json 鎖定的版本（而非 package.json 裡的 range）建立
+        # 用 pnpm-lock.yaml 鎖定的版本（而非 package.json 裡的 range）建立
         # cache key 與安裝系統套件，避免 semver range 命中錯誤版本的快取（design D4）。
         run: |
-          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+          version=$(node -e "const packages = require('node:fs').readFileSync('./pnpm-lock.yaml', 'utf8').split(/^packages:\r?\n/m)[1]?.split(/^\S/m)[0] ?? ''; const matches = [...packages.matchAll(/^  playwright@([^:(\s]+):$/gm)]; if (matches.length !== 1 || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(matches[0][1])) process.exit(1); console.log(matches[0][1]);")
           echo "version=$version" >> "$GITHUB_OUTPUT"
         working-directory: ./web
 
       - name: Install dependencies and prepare database
-        # 安裝 Chromium 系統套件（約 16–30 秒）與 npm ci／準備資料庫互不相依，並行執行可縮短總時間。
+        # 安裝 Chromium 系統套件（約 16–30 秒）與 pnpm 安裝依賴／準備資料庫互不相依，並行執行可縮短總時間。
         working-directory: ./web
         env:
           ADMIN_EMAIL: ${{ env.E2E_ADMIN_EMAIL }}
@@ -104,10 +109,10 @@ jobs:
             # binary 但缺系統套件（design D4 風險）。不可用 --dry-run 判斷是否已安裝：
             # 它只列印安裝命令並一律回報成功。hosted runner 的 apt 偶爾會無輸出
             # 卡住，因此限制單次 180 秒並重試一次，避免耗盡 job timeout。
-            # timeout 必須以 root 執行：否則逾時只停掉 npx，root 的 apt-get 仍握著安裝鎖，重試必定失敗。
+            # timeout 必須以 root 執行：否則逾時只停掉 pnpm，root 的 apt-get 仍握著安裝鎖，重試必定失敗。
             # 缺中文字型時中文會變成空白方框，視覺基準失去意義，故安裝後另行確認。
             for attempt in 1 2; do
-              if sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx --yes --ignore-scripts playwright@"$PLAYWRIGHT_VERSION" install-deps chromium; then
+              if sudo timeout --kill-after=10s 180s env "PATH=$PATH" pnpm --config.ignore-scripts=true --config.manage-package-manager-versions=false dlx playwright@"$PLAYWRIGHT_VERSION" install-deps chromium; then
                 if [ -z "$(fc-list :lang=zh)" ]; then
                   echo "::error::Chinese fonts are missing after installing Chromium OS dependencies"
                   return 1
@@ -130,10 +135,10 @@ jobs:
           install_os_dependencies > "$RUNNER_TEMP/os-dependencies.log" 2>&1 &
           os_deps_pid=$!
 
-          npm ci
-          npx prisma generate
-          npx prisma migrate deploy
-          npm run db:seed
+          pnpm install --frozen-lockfile
+          pnpm exec prisma generate
+          pnpm exec prisma migrate deploy
+          pnpm run db:seed
 
           os_deps_status=0
           wait "$os_deps_pid" || os_deps_status=$?
@@ -149,13 +154,13 @@ jobs:
 
       - name: Install Chromium browser binary
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium
+        run: pnpm exec playwright install chromium
         working-directory: ./web
 
       # 正式建置由 Playwright 的 webServer 執行，與 E2E 專用的公開環境變數一起編譯。
 
       - name: Run Playwright tests
-        run: npm run ${{ matrix.script }} -- --shard=${{ matrix.shard }}
+        run: pnpm run ${{ matrix.script }} --shard=${{ matrix.shard }}
         working-directory: ./web
         env:
           CI: true
@@ -188,6 +193,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -204,8 +214,8 @@ jobs:
       - name: Merge into a single HTML report
         # 合併只需 CLI，版本須與產生 blob 的分片一致。
         run: |
-          version=$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
-          npx --yes --ignore-scripts playwright@"$version" merge-reports --reporter=html ./all-blob-reports
+          version=$(node -e "const packages = require('node:fs').readFileSync('./pnpm-lock.yaml', 'utf8').split(/^packages:\r?\n/m)[1]?.split(/^\S/m)[0] ?? ''; const matches = [...packages.matchAll(/^  playwright@([^:(\s]+):$/gm)]; if (matches.length !== 1 || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(matches[0][1])) process.exit(1); console.log(matches[0][1]);")
+          pnpm --config.ignore-scripts=true dlx playwright@"$version" merge-reports --reporter=html ./all-blob-reports
         working-directory: ./web
         env:
           PLAYWRIGHT_HTML_OPEN: never

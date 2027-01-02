@@ -187,9 +187,9 @@ describe("工具編輯頁", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ success: false, error: "無法上架", problems: [{ field: "items.1.text", message: "第 2 項有問題" }, { field: "summary", message: "介紹有問題" }] }), { status: 400 }));
     show(cases[0]);
     fireEvent.click(screen.getByRole("button", { name: "上架" }));
-    await waitFor(() => expect(screen.getByText("第 2 項有問題")).toBeVisible());
+    await waitFor(() => expect(screen.getByLabelText("第 2 項")).toHaveFocus());
+    expect(screen.getByText("第 2 項有問題")).toBeVisible();
     expect(screen.getByText("介紹有問題")).toBeVisible();
-    expect(screen.getByLabelText("第 2 項")).toHaveFocus();
     vi.restoreAllMocks();
   });
 
