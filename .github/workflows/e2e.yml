@@ -31,11 +31,14 @@ jobs:
       # 調整片數時，--shard 的分母要一起改，否則會漏跑案例。
       matrix:
         include:
-          - { name: production-1, script: "test:e2e", shard: 1/5 }
-          - { name: production-2, script: "test:e2e", shard: 2/5 }
-          - { name: production-3, script: "test:e2e", shard: 3/5 }
-          - { name: production-4, script: "test:e2e", shard: 4/5 }
-          - { name: production-5, script: "test:e2e", shard: 5/5 }
+          - { name: production-1, script: "test:e2e", shard: 1/8 }
+          - { name: production-2, script: "test:e2e", shard: 2/8 }
+          - { name: production-3, script: "test:e2e", shard: 3/8 }
+          - { name: production-4, script: "test:e2e", shard: 4/8 }
+          - { name: production-5, script: "test:e2e", shard: 5/8 }
+          - { name: production-6, script: "test:e2e", shard: 6/8 }
+          - { name: production-7, script: "test:e2e", shard: 7/8 }
+          - { name: production-8, script: "test:e2e", shard: 8/8 }
           - { name: dev-server, script: "test:e2e:dev", shard: 1/1 }
 
     services:

@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { discoveryQueries } from "@/lib/server-queries";
+
+const cacheStores = vi.hoisted(() => new Set<Map<string, unknown>>());
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
@@ -6,6 +9,7 @@ vi.mock("react", async (importOriginal) => {
     ...actual,
     cache: (fn: (...args: unknown[]) => unknown) => {
       const store = new Map<string, unknown>();
+      cacheStores.add(store);
       return (...args: unknown[]) => {
         const key = args.length ? JSON.stringify(args) : "__no-args__";
         if (store.has(key)) return store.get(key);
@@ -20,11 +24,11 @@ vi.mock("react", async (importOriginal) => {
 const logError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/logger", () => ({ logger: { error: logError } }));
 
-const mockDiscoveryUseCases = {
+const mockDiscoveryUseCases = vi.hoisted(() => ({
   searchPublicPosts: vi.fn(),
   listPopularPosts: vi.fn(),
   listLatestPosts: vi.fn(),
-};
+}));
 
 vi.mock("@/modules/discovery", () => ({
   discoveryUseCases: mockDiscoveryUseCases,
@@ -42,7 +46,7 @@ const publicSummary = Object.freeze({
 
 describe("discoveryQueries", () => {
   beforeEach(() => {
-    vi.resetModules();
+    for (const store of cacheStores) store.clear();
     logError.mockReset();
     mockDiscoveryUseCases.searchPublicPosts.mockReset();
     mockDiscoveryUseCases.listPopularPosts.mockReset();
@@ -52,7 +56,6 @@ describe("discoveryQueries", () => {
   describe("searchPublicPosts", () => {
     it("returns a generalized error result instead of throwing when the use case fails", async () => {
       mockDiscoveryUseCases.searchPublicPosts.mockRejectedValue(new Error("db unavailable"));
-      const { discoveryQueries } = await import("@/lib/server-queries");
 
       const result = await discoveryQueries.searchPublicPosts({ query: "hello" });
 
@@ -70,7 +73,6 @@ describe("discoveryQueries", () => {
         total: 0,
         items: [],
       });
-      const { discoveryQueries } = await import("@/lib/server-queries");
 
       await discoveryQueries.searchPublicPosts({ query: "hello", page: 1 });
       await discoveryQueries.searchPublicPosts({ page: 1, query: "hello" });
@@ -85,7 +87,6 @@ describe("discoveryQueries", () => {
   ] as const)("%s", (method, errorEvent) => {
     it("成功時回傳 ok: true 與查詢結果", async () => {
       mockDiscoveryUseCases[method].mockResolvedValue([publicSummary]);
-      const { discoveryQueries } = await import("@/lib/server-queries");
 
       const result = await discoveryQueries[method]();
 
@@ -94,7 +95,6 @@ describe("discoveryQueries", () => {
 
     it("失敗時回傳泛化空結果並記錄錯誤事件", async () => {
       mockDiscoveryUseCases[method].mockRejectedValue(new Error("db unavailable"));
-      const { discoveryQueries } = await import("@/lib/server-queries");
 
       const result = await discoveryQueries[method]();
 
