@@ -117,9 +117,9 @@ async function collectReferences(
       where: { OR: [{ coverImage: src }, { caseCoverImage: src }, { ogImage: src }, { content: { contains: uploadId } }] },
       select: { postId: true, coverImage: true, caseCoverImage: true, ogImage: true, content: true, post: { select: { title: true } } },
     }),
-    // 含已刪除：工具復原後仍需保留圖片。
-    client.tool.findMany({ select: { id: true, content: true } }),
-    client.toolDraft.findMany({ select: { toolId: true, content: true, tool: { select: { content: true } } } }),
+    // 工具箱沒有垃圾桶／復原介面，已刪除工具不應阻擋媒體刪除
+    client.tool.findMany({ where: { deletedAt: null }, select: { id: true, content: true } }),
+    client.toolDraft.findMany({ where: { tool: { deletedAt: null } }, select: { toolId: true, content: true, tool: { select: { content: true } } } }),
     // 還原版本會重新使用當時的案例封面
     client.postVersion.findMany({
       where: { snapshot: { path: ["caseCoverImage"], equals: src } },
@@ -225,7 +225,7 @@ async function collectReferences(
 /** 查詢精確欄位、文章內容與需人工確認的 Raw HTML 媒體候選。 */
 export const mediaReferenceRepositoryPrisma: MediaReferenceRepository = {
   listStructuredReferences(uploadId) {
-    return collectReferences(prisma, uploadId);
+    return prisma.$transaction((tx) => collectReferences(tx, uploadId));
   },
 
   async softDeleteUploadIfUnreferenced(uploadId) {

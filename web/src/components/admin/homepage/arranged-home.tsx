@@ -28,13 +28,14 @@ const EMPTY_TOOLS: ToolsExtra = { eyebrow: "", title: "", description: "", links
 export type ToolChoice = { id: string; name: string; published: boolean };
 
 /** 版型補充內容的區塊文字；`label` 用來區分各區塊的同名欄位。 */
-function ExtraCopy<V extends { eyebrow: string; title: string; description: string }>({ label, value, onChange }: {
-  label: string; value: V; onChange: (value: V) => void;
+function ExtraCopy<V extends { eyebrow: string; title: string; description: string }>({ label, value, required, onChange }: {
+  label: string; value: V; required: boolean; onChange: (value: V) => void;
 }) {
   return (
     <>
       <label>眉標<input maxLength={60} value={value.eyebrow} onChange={(e) => onChange({ ...value, eyebrow: e.target.value })} /></label>
-      <label>標題<input aria-label={`${label}標題`} maxLength={80} value={value.title}
+      <label>標題{required && "（必填）"}<input aria-label={`${label}標題`} maxLength={80} value={value.title} required={required}
+        pattern={required ? ".*\\S.*" : undefined} aria-invalid={required && !value.title.trim()}
         onChange={(e) => onChange({ ...value, title: e.target.value })} /></label>
       <label>說明<textarea aria-label={`${label}說明`} rows={3} maxLength={400} value={value.description}
         onChange={(e) => onChange({ ...value, description: e.target.value })} /></label>
@@ -42,12 +43,12 @@ function ExtraCopy<V extends { eyebrow: string; title: string; description: stri
   );
 }
 
-function ServicesBlock({ value = EMPTY_SERVICES, services, onChange }: {
-  value?: ServicesExtra; services: Service[]; onChange: (value: ServicesExtra) => void;
+function ServicesBlock({ value = EMPTY_SERVICES, services, required, onChange }: {
+  value?: ServicesExtra; services: Service[]; required: boolean; onChange: (value: ServicesExtra) => void;
 }) {
   return (
     <>
-      <ExtraCopy label={LAYOUT_BLOCK_LABELS.services} value={value} onChange={onChange} />
+      <ExtraCopy label={LAYOUT_BLOCK_LABELS.services} value={value} required={required} onChange={onChange} />
       <PickedList legend="要列出的服務" ids={value.serviceIds} max={MAX_SERVICES}
         choices={services.map(({ id, name }) => ({ id, name, open: true }))}
         emptyHint={`沒有指定時，依服務項目頁的順序顯示前 ${MAX_SERVICES} 項上架服務。`}
@@ -57,12 +58,12 @@ function ServicesBlock({ value = EMPTY_SERVICES, services, onChange }: {
   );
 }
 
-function ToolsBlock({ value = EMPTY_TOOLS, tools, onChange }: {
-  value?: ToolsExtra; tools: ToolChoice[]; onChange: (value: ToolsExtra) => void;
+function ToolsBlock({ value = EMPTY_TOOLS, tools, required, onChange }: {
+  value?: ToolsExtra; tools: ToolChoice[]; required: boolean; onChange: (value: ToolsExtra) => void;
 }) {
   return (
     <>
-      <ExtraCopy label={LAYOUT_BLOCK_LABELS.tools} value={value} onChange={onChange} />
+      <ExtraCopy label={LAYOUT_BLOCK_LABELS.tools} value={value} required={required} onChange={onChange} />
       <PickedList legend="要列出的工具" ids={value.toolIds} max={MAX_TOOLS}
         choices={tools.map(({ id, name, published }) => ({ id, name: published ? name : `${name}（已下架）`, open: published }))}
         emptyHint={`沒有指定時，顯示最新上架的 ${MAX_TOOLS} 個工具。下架或刪除的工具不會顯示，也不補其他工具。`}
@@ -96,11 +97,11 @@ export function ArrangedHome({
 
   const write = (next: LayoutArrangement["blocks"]) => onArrangement({ ...arrangement, blocks: next });
 
-  function fields(key: LayoutBlockKey): ReactNode {
+  function fields(key: LayoutBlockKey, required: boolean): ReactNode {
     if (key === "services") {
-      return <ServicesBlock value={extras.services} services={services} onChange={(value) => onExtras({ services: value })} />;
+      return <ServicesBlock value={extras.services} services={services} required={required} onChange={(value) => onExtras({ services: value })} />;
     }
-    if (key === "tools") return <ToolsBlock value={extras.tools} tools={tools} onChange={(value) => onExtras({ tools: value })} />;
+    if (key === "tools") return <ToolsBlock value={extras.tools} tools={tools} required={required} onChange={(value) => onExtras({ tools: value })} />;
     const section = sections.find((item) => item.key === SHARED[key]);
     if (!section) return null;
     const update = (patch: Partial<HomeSection>) => updateSection(section.key, patch);
@@ -160,7 +161,7 @@ export function ArrangedHome({
               </Button>
             </div>
             {/* 收合時仍保留欄位，發布檢查才找得到 */}
-            <div id={`section-${id}`} hidden={!expanded} className={expanded ? "space-y-4" : ""}>{fields(block.key)}</div>
+            <div id={`section-${id}`} hidden={!expanded} className={expanded ? "space-y-4" : ""}>{fields(block.key, block.enabled)}</div>
           </section>
         );
       })}

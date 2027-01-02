@@ -30,6 +30,17 @@ import { mediaReferenceRepositoryPrisma } from "@/modules/media/infrastructure/p
 describe("mediaReferenceRepositoryPrisma", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("在交易中只查詢未刪除工具及其草稿的引用", async () => {
+    vi.mocked(prisma.post.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.siteSetting.findMany).mockResolvedValue([]);
+
+    await mediaReferenceRepositoryPrisma.listStructuredReferences("up-1");
+
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(prisma.tool.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { deletedAt: null } }));
+    expect(prisma.toolDraft.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { tool: { deletedAt: null } } }));
+  });
+
   it("回傳文章 HTML 的精確媒體引用", async () => {
     (prisma.post.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([
       { id: "post-1", title: "首頁", coverImage: null, ogImage: null, allowRawHtml: false, content: '<img src="/api/files/up-1">' },
