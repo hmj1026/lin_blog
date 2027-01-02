@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { AllArticlesView } from "@/components/admin/traffic/all-articles-view";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AdminAccessDenied } from "@/components/admin/admin-access-denied";
@@ -6,7 +8,7 @@ import { DaysFilter } from "@/components/admin/days-filter";
 import { AdviceRulesForm } from "@/components/admin/traffic/advice-rules-form";
 import { SiteViewStats } from "@/components/admin/traffic/site-view-stats";
 import { ChannelFilter, SearchConsoleNotice, TrafficOverview } from "@/components/admin/traffic/traffic-overview";
-import { DAY_OPTIONS, readDays } from "@/components/admin/traffic/traffic-params";
+import { DAY_OPTIONS, readDays, readTab, trafficHref } from "@/components/admin/traffic/traffic-params";
 import { first } from "@/lib/admin-search-params";
 import { getSession } from "@/lib/auth";
 import { sessionHasPermission } from "@/lib/rbac";
@@ -27,6 +29,8 @@ export default async function AdminTrafficPage({ searchParams }: Props) {
     })
   );
   const days = readDays(params);
+  const tab = readTab(params);
+  const canEditPosts = sessionHasPermission(session, "posts:write");
   const canAudit = sessionHasPermission(session, "analytics:view_sensitive");
   const filters = Object.fromEntries(Object.entries(params).filter(([key]) => key !== "days" && key !== "post"));
 
@@ -37,12 +41,17 @@ export default async function AdminTrafficPage({ searchParams }: Props) {
         description="資料來源：GA4、Search Console 與本站瀏覽紀錄（非 GA4）"
         actions={<>
           <DaysFilter baseUrl="/admin/analytics" currentDays={days} options={DAY_OPTIONS} extraParams={filters} />
-          <Suspense key={days} fallback={null}><ChannelFilter params={params} /></Suspense>
+          {tab === "overview" ? <Suspense key={days} fallback={null}><ChannelFilter params={params} /></Suspense> : null}
         </>}
       />
+      <nav aria-label="流量分析檢視" className="flex gap-4">
+        <Link href={trafficHref({ days: String(days) }, {}) as never} aria-current={tab === "overview" ? "page" : undefined}>流量總覽</Link>
+        <Link href={trafficHref({ days: String(days) }, { tab: "articles" }) as never} aria-current={tab === "articles" ? "page" : undefined}>全部文章分析</Link>
+      </nav>
+      {tab === "articles" ? <Suspense key={`articles-${days}`} fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取全部文章分析…</p>}><AllArticlesView params={params} canAudit={canAudit} canEditPosts={canEditPosts} /></Suspense> : <>
       {/* key：切換期間要重新讀取 Google，改顯示讀取中；其他條件沿用畫面 */}
       <Suspense key={`google-${days}`} fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取 Google 資料…</p>}>
-        <TrafficOverview params={params} canAudit={canAudit} />
+        <TrafficOverview params={params} canAudit={canAudit} canEditPosts={canEditPosts} />
       </Suspense>
       <Suspense key={`search-${days}`} fallback={null}><SearchConsoleNotice params={params} /></Suspense>
       <Suspense key={`site-${days}`} fallback={<p role="status" className="admin-card p-5 text-sm text-base-300">正在讀取本站瀏覽紀錄（非 GA4）…</p>}>
@@ -55,6 +64,7 @@ export default async function AdminTrafficPage({ searchParams }: Props) {
           <AdviceRulesForm initial={await trafficReportQueries.getAdviceRules()} />
         </details>
       ) : null}
+      </>}
     </div>
   );
 }

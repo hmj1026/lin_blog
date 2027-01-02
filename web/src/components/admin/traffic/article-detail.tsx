@@ -40,7 +40,8 @@ function AdviceText({ advice }: { advice: ArticleAdvice }) {
 
 type ArticleDetailProps = {
   article: TrafficArticle;
-  analysis: ReturnType<typeof analyzeArticle>;
+  analysis: ReturnType<typeof analyzeArticle> | null;
+  editHref?: string;
   days: ReportDays;
   /** 讀不到近 28 天的資料時沒有建議。 */
   advice?: ArticleAdvice;
@@ -48,13 +49,14 @@ type ArticleDetailProps = {
   auditHref?: string;
 };
 
-export function ArticleDetail({ article, analysis: { total, sources }, days, advice, auditHref }: ArticleDetailProps) {
+export function ArticleDetail({ article, analysis, days, advice, auditHref, editHref }: ArticleDetailProps) {
   const path = contentPath(article.slug, article.type);
   const facts = [
-    ["進站次數", formatCount(total.sessions)],
-    ["互動率", formatPercent(total.engagementRate)],
-    ["平均互動時間", formatDuration(total.averageSeconds)],
+    ["進站次數", analysis ? formatCount(analysis.total.sessions) : "無法讀取"],
+    ["互動率", analysis ? formatPercent(analysis.total.engagementRate) : "無法讀取"],
+    ["平均互動時間", analysis ? formatDuration(analysis.total.averageSeconds) : "無法讀取"],
   ];
+  const sources = analysis?.sources ?? [];
   const max = sources[0]?.sessions ?? 0;
 
   return (
@@ -72,11 +74,11 @@ export function ArticleDetail({ article, analysis: { total, sources }, days, adv
       </div>
       {advice ? <Section title="建議"><AdviceText advice={advice} /></Section> : null}
       <Section title="讀者從哪裡來">
-        {sources.length === 0 ? <p className="text-sm text-base-300">這段期間沒有讀者從這篇文章進站。</p> : (
+        {!analysis ? <p className="text-sm text-base-300">無法讀取 Google Analytics（GA4）資料。</p> : sources.length === 0 ? <p className="text-sm text-base-300">這段期間沒有讀者從這篇文章進站。</p> : (
           <ul className="space-y-3">
             {sources.map((source) => (
               <li key={`${source.channel}/${source.name}`}>
-                <BarRow label={source.name} note={channelLabel(source.channel)} title={source.details.join("、")} value={source.sessions} max={max} total={total.sessions} />
+                <BarRow label={source.name} note={channelLabel(source.channel)} title={source.details.join("、")} value={source.sessions} max={max} total={analysis.total.sessions} />
               </li>
             ))}
           </ul>
@@ -94,6 +96,7 @@ export function ArticleDetail({ article, analysis: { total, sources }, days, adv
       </Section>
       <div className="flex flex-wrap gap-2 border-t border-line pt-4">
         <a href={path} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "outline", size: "sm" })}>查看文章 <span aria-hidden="true">↗</span></a>
+        {editHref ? <Link href={editHref as never} className={buttonStyles({ variant: "primary", size: "sm" })}>編輯這篇文章</Link> : null}
         {auditHref ? <Link href={auditHref as never} className={buttonStyles({ variant: "secondary", size: "sm" })}>訪客瀏覽明細</Link> : null}
       </div>
     </>
