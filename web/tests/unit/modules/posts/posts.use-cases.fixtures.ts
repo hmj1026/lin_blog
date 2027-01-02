@@ -12,6 +12,7 @@ export function createPostsFixture() {
     listPublishedForSitemap: vi.fn(),
     listUsedSlugs: vi.fn(),
     listPublishedWithFormerSlugs: vi.fn(),
+    listPublishedForAnalysis: vi.fn(),
     getBySlug: vi.fn(),
     getById: vi.fn(),
     listSameCategory: vi.fn(),

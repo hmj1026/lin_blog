@@ -288,6 +288,7 @@
 | 方法 | 端點 | 說明 | 權限 |
 |------|------|------|------|
 | POST | `/api/analytics/views` | 記錄瀏覽事件（僅計入已發布且非預覽來源的文章）。`referrer`（上一頁）與 `search`（網址參數）用於判斷來源，缺少時來源留空；上一頁去除查詢字串後才保存 | Public |
+| GET | `/api/admin/analytics/articles/export` | 查詢參數 `days`、`q`、`type`、`category`、`issue`、`sort`、`order`；`Sec-Fetch-Site` 須為 `same-origin` 或 `none`，否則回 403。下載含 UTF-8 BOM 的 CSV（`Content-Type: text/csv; charset=utf-8`，`Cache-Control: private, no-store`）；讀不到 GA4 或 Search Console 時內容狀態照常匯出，無法讀取的成效欄位標示「無法讀取」，不顯示 0 | `analytics:view` |
 | PUT | `/api/admin/analytics/advice-rules` | 調整建議規則（須送出全部欄位） | `settings:manage` |
 
 ---
