@@ -59,7 +59,7 @@ describe("optimized E2E execution contract", () => {
     expect(workflow).toContain("for attempt in 1 2");
     // timeout 須以 root 執行，才能停掉 root 的 apt-get；否則它仍握著安裝鎖，重試必定失敗。
     expect(workflow).toContain(
-      'sudo timeout --kill-after=10s 180s env "PATH=$PATH" npx --yes --ignore-scripts playwright@"$PLAYWRIGHT_VERSION" install-deps chromium',
+      'sudo timeout --kill-after=10s 180s env "PATH=$PATH" pnpm --config.ignore-scripts=true --config.manage-package-manager-versions=false dlx playwright@"$PLAYWRIGHT_VERSION" install-deps chromium',
     );
   });
 
@@ -89,16 +89,16 @@ describe("optimized E2E execution contract", () => {
 
     expect(baseServer.reuseExistingServer).toBe(false);
     expect(noEmailServer.reuseExistingServer).toBe(false);
-    expect(baseServer.command).toContain("npm run db:seed");
-    expect(devServer.command).toContain("npm run db:seed");
+    expect(baseServer.command).toContain("pnpm run db:seed");
+    expect(devServer.command).toContain("pnpm run db:seed");
     expect(noEmailServer.command).toBe(devServer.command);
   });
 
   it("正式建置與開發模式的案例互補，不漏跑也不重複", async () => {
     const { base, dev, baseServer, devServer } = await loadPlaywrightConfigs();
 
-    expect(baseServer.command).toContain("npm run build && npm run start");
-    expect(devServer.command).toContain("npm run dev");
+    expect(baseServer.command).toContain("pnpm run build && pnpm run start");
+    expect(devServer.command).toContain("pnpm run dev");
     expect(base.grep).toBeUndefined();
     expect(dev.grepInvert).toBeUndefined();
     expect(dev.grep).toEqual(base.grepInvert);
@@ -140,8 +140,12 @@ describe("E2E 必要檢查", () => {
   const merge = readRepoFile(".github/workflows/e2e.yml").split("\n  merge-reports:")[1];
 
   it("合併報告使用與分片相同的鎖定版 Playwright", () => {
-    expect(merge).toContain("require('./package-lock.json').packages['node_modules/playwright'].version");
-    expect(merge).toContain('playwright@"$version" merge-reports');
+    expect(merge).toContain("readFileSync('./pnpm-lock.yaml', 'utf8')");
+    expect(merge).toContain(String.raw`.split(/^packages:\r?\n/m)[1]?.split(/^\S/m)[0]`);
+    expect(merge).toContain(String.raw`/^  playwright@([^:(\s]+):$/gm`);
+    expect(merge).toContain("matches.length !== 1");
+    expect(merge).toContain(String.raw`/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/`);
+    expect(merge).toContain('pnpm --config.ignore-scripts=true dlx playwright@"$version" merge-reports');
   });
 
   it("任一分片未成功時，必要檢查也失敗", () => {

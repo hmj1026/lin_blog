@@ -71,17 +71,17 @@ git switch -c feature/<name>
 在 `web/` 目錄執行：
 
 ```bash
-npm ci
-npx prisma generate
-npm run check
-npm run test -- --coverage
-npm run test:integration
-npm run build
-npm run test:e2e
-npm run test:e2e:dev
+pnpm install --frozen-lockfile
+pnpm exec prisma generate
+pnpm run check
+pnpm run test --coverage
+pnpm run test:integration
+pnpm run build
+pnpm run test:e2e
+pnpm run test:e2e:dev
 ```
 
-若變更涉及 GitHub Actions，另執行 `actionlint`。若變更包含 Prisma migration，必須在可丟棄資料庫上執行 `npm run db:migrate:deploy`，並確認空資料庫與既有 schema 演進情境都能完成。
+若變更涉及 GitHub Actions，另執行 `actionlint`。若變更包含 Prisma migration，必須在可丟棄資料庫上執行 `pnpm run db:migrate:deploy`，並確認空資料庫與既有 schema 演進情境都能完成。
 
 ### 4. 建立 PR 合併到 develop
 
@@ -122,7 +122,7 @@ PR 由 `ci.yml` 單獨負責品質檢查。符合路徑的 PR 另由 `docker-bui
 - 所有要發布的 `feature/*`、`fix/*` 已合併到 `develop`。
 - `develop` 工作樹乾淨，且已同步 `origin/develop`。
 - release 版本符合 SemVer `X.Y.Z`，Git tag 使用 `vX.Y.Z`。
-- `web/package.json` 與 `web/package-lock.json` 的根 package version 一致。
+- `web/package.json` 記錄 release 版本；`web/pnpm-lock.yaml` 不記錄根套件版本。
 - `CHANGELOG.md` 已準備本版本的結構化變更說明。
 - 若有 schema 變更，migration 已完成可丟棄資料庫與既有資料庫升級演練。
 - GitHub secrets 已備妥：`NEXT_PUBLIC_SITE_URL` 與 `NEXT_PUBLIC_RECAPTCHA_SITE_KEY`。tag 建置缺少任一必要 secret 時，`docker-build.yml` 必須失敗。
@@ -166,11 +166,11 @@ git ls-remote --exit-code --tags origin "refs/tags/v$NEW_VERSION"
 
 ```bash
 cd web
-npm version --no-git-tag-version "$NEW_VERSION"
+pnpm pkg set version="$NEW_VERSION"
 cd ..
 ```
 
-此命令會同步 `web/package.json` 與 `web/package-lock.json`。接著在 `CHANGELOG.md` 最上方加入：
+此命令只更新 `web/package.json`；`web/pnpm-lock.yaml` 不記錄根套件版本。接著在 `CHANGELOG.md` 最上方加入：
 
 ```markdown
 ## X.Y.Z — YYYY-MM-DD — <發布摘要>
@@ -188,18 +188,18 @@ CHANGELOG 標題的版本號不加 `v`，但必須保留版本號後的空白，
 
 ```bash
 cd web
-npm ci
-npx prisma generate
-npm run check
-npm run test -- --coverage
-npm run test:integration
-npm run build
-npm run test:e2e
-npm run test:e2e:dev
+pnpm install --frozen-lockfile
+pnpm exec prisma generate
+pnpm run check
+pnpm run test --coverage
+pnpm run test:integration
+pnpm run build
+pnpm run test:e2e
+pnpm run test:e2e:dev
 cd ..
 
 git diff --check
-git diff -- web/package.json web/package-lock.json CHANGELOG.md
+git diff -- web/package.json CHANGELOG.md
 ```
 
 release branch 只允許版本、CHANGELOG、必要的 release 修正。若發現產品功能仍有問題，應回到 `develop` 修正後再更新或重新建立 release branch，不應在 release branch 直接累積未經整合的功能。
@@ -207,7 +207,7 @@ release branch 只允許版本、CHANGELOG、必要的 release 修正。若發�
 ### 4. 提交 release branch 並建立 PR
 
 ```bash
-git add web/package.json web/package-lock.json CHANGELOG.md
+git add web/package.json CHANGELOG.md
 git commit -m "chore(release): bump version to $NEW_VERSION and update changelog"
 git push -u origin release/v$NEW_VERSION
 
@@ -290,7 +290,7 @@ gh pr create \
   --title "chore: sync main to develop after v$NEW_VERSION"
 ```
 
-同步 PR 若發生衝突，先在本機以最新遠端分支重現並解決，再推送同步分支；不得靜默忽略 `web/package.json`、`web/package-lock.json` 或 `CHANGELOG.md` 的衝突。
+同步 PR 若發生衝突，先在本機以最新遠端分支重現並解決，再推送同步分支；不得靜默忽略 `web/package.json`、`web/pnpm-lock.yaml` 或 `CHANGELOG.md` 的衝突。
 
 ## Hotfix 流程
 
@@ -360,7 +360,7 @@ gh run rerun <run-id>
 一次 release 必須同時滿足：
 
 - release branch 從 `develop` 建立，且 release PR 已合併到 `main`。
-- `web/package.json`、`web/package-lock.json`、`CHANGELOG.md` 版本資料一致。
+- `web/package.json` 與 `CHANGELOG.md` 版本資料一致；`web/pnpm-lock.yaml` 不記錄根套件版本。
 - CI、integration test、build 與 E2E gate 全部通過。
 - `vX.Y.Z` tag 指向 `main` 的 release commit。
 - GHCR 對應版本 image 建置成功並可拉取。

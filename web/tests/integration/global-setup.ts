@@ -37,7 +37,7 @@ export default async function globalSetup() {
 }
 
 function runMigrations(databaseUrl: string): void {
-  execSync("npx prisma migrate deploy", {
+  execSync("pnpm exec prisma migrate deploy", {
     cwd: process.cwd(),
     env: { ...process.env, DATABASE_URL: databaseUrl },
     stdio: "inherit",

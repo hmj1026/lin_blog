@@ -66,13 +66,13 @@ lin_blog/
 
 ```bash
 cd web
-npm install
+pnpm install
 cd .. && cp .env.example .env     # 環境變數統一於根目錄
 cd web && ln -sf ../.env .env     # 建立 symlink
 nano ../.env                      # 編輯設定
-npm run db:push
-npm run db:seed
-npm run dev
+pnpm run db:push
+pnpm run db:seed
+pnpm run dev
 ```
 
 詳見 [本地開發指南](docs/development.md)
@@ -124,9 +124,9 @@ docker compose exec blog node scripts/init-admin.js                             
 
 ```bash
 cd web
-npm run test        # 單元測試
-npm run test:e2e    # E2E 測試（正式建置）
-npm run test:e2e:dev # 需要測試替身的 E2E 測試
+pnpm run test        # 單元測試
+pnpm run test:e2e    # E2E 測試（正式建置）
+pnpm run test:e2e:dev # 需要測試替身的 E2E 測試
 ```
 
 ---
