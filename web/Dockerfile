@@ -8,27 +8,57 @@ FROM node:26.15.1-slim AS base
 RUN apt-get update && apt-get install -y openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # ---------------------------------------------------
-# 階段 1: 安裝依賴
+# 準備固定版本的 pnpm
 # ---------------------------------------------------
-FROM base AS deps
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+FROM base AS pnpm-env
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+ARG PNPM_VERSION=10.33.0
+ARG PNPM_INTEGRITY=sha512-EFaLtKavtYyes2MNqQzJUWQXq+vT+rvmc58K55VyjaFJHp21pUTHatjrdXD1xLs9bGN7LLQb/c20f6gjyGSTGQ==
+RUN node --input-type=module -e 'import { createHash } from "node:crypto"; import { writeFileSync } from "node:fs"; const { PNPM_VERSION: version, PNPM_INTEGRITY: expected } = process.env; if (!version || !expected) throw new Error("缺少 pnpm 版本或完整性資訊"); const res = await fetch(`https://registry.npmjs.org/pnpm/-/pnpm-${version}.tgz`); if (!res.ok) throw new Error(`下載 pnpm 失敗：${res.status}`); const data = Buffer.from(await res.arrayBuffer()); if (`sha512-${createHash("sha512").update(data).digest("base64")}` !== expected) throw new Error("pnpm 完整性驗證失敗"); writeFileSync("/tmp/pnpm.tgz", data);' \
+    && npm install -g --ignore-scripts /tmp/pnpm.tgz && rm -f /tmp/pnpm.tgz
 
 # ---------------------------------------------------
-# 階段 1b: 只留下 Prisma 指令、資料庫 adapter 與它們的依賴，供執行階段套用 migration 與執行腳本
+# 階段 1: 安裝依賴
 # ---------------------------------------------------
-FROM deps AS prisma-cli
-RUN version="$(node -p 'require("prisma/package.json").version')" && \
-    npm pkg delete dependencies devDependencies && \
-    npm pkg set "dependencies.prisma=$version" "dependencies.@prisma/adapter-pg=$version" && \
-    npm prune --omit=dev --omit=optional --omit=peer --ignore-scripts && \
-    rm -rf node_modules/.prisma && find node_modules -type d -empty -delete
+FROM pnpm-env AS deps
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+
+# ---------------------------------------------------
+# 階段 1b: 準備執行階段所需的 Prisma 與腳本依賴
+# ---------------------------------------------------
+FROM pnpm-env AS prisma-cli
+WORKDIR /app
+RUN --mount=type=bind,from=deps,source=/app,target=/deps \
+    --mount=type=cache,id=pnpm,target=/pnpm/store \
+    node -e ' \
+      const fs = require("node:fs"); \
+      const orig = JSON.parse(fs.readFileSync("/deps/package.json", "utf8")); \
+      const versionOf = (name) => JSON.parse(fs.readFileSync(`/deps/node_modules/${name}/package.json`, "utf8")).version; \
+      const overrides = Object.fromEntries( \
+        Object.entries(orig.pnpm?.overrides ?? {}).filter(([, value]) => typeof value === "string" && !value.startsWith("$")) \
+      ); \
+      const manifest = { \
+        name: "prisma-cli", \
+        private: true, \
+        dependencies: { \
+          prisma: versionOf("prisma"), \
+          "@prisma/adapter-pg": versionOf("@prisma/adapter-pg"), \
+          bcryptjs: versionOf("bcryptjs"), \
+        }, \
+        pnpm: { onlyBuiltDependencies: ["@prisma/engines", "prisma"], ...(Object.keys(overrides).length > 0 ? { overrides } : {}) }, \
+      }; \
+      fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n"); \
+    ' && \
+    pnpm install --prod --no-optional --offline --config.node-linker=hoisted && \
+    find node_modules -type d -empty -delete
 
 # ---------------------------------------------------
 # 階段 2: 建置應用程式
 # ---------------------------------------------------
-FROM base AS builder
+FROM pnpm-env AS builder
 WORKDIR /app
 
 # Build-time 環境變數（僅用於通過 Next.js build 驗證）
@@ -63,7 +93,7 @@ ENV NEXTAUTH_SECRET=$NEXTAUTH_SECRET \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npx prisma generate && npm run build
+RUN pnpm exec prisma generate && pnpm run build
 
 # ---------------------------------------------------
 # 階段 3: 執行環境
@@ -94,11 +124,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # 初始化: docker exec blog_app node scripts/init-admin.js
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=prisma-cli --chown=nextjs:nodejs /app/node_modules ./node_modules
-
-# 複製 bcryptjs（用於密碼驗證）
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/bcryptjs ./node_modules/bcryptjs
 
 # 複製初始化腳本
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts

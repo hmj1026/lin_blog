@@ -41,6 +41,33 @@ describe("Node.js 版本只由 web/.nvmrc 決定", () => {
   });
 });
 
+describe("pnpm 版本一致", () => {
+  it("套件宣告、映像與所有 workflow 安裝步驟使用相同版本", () => {
+    const manifest = JSON.parse(readFileSync(path.join(REPOSITORY_ROOT, "web/package.json"), "utf8")) as { packageManager?: string };
+    const version = manifest.packageManager?.match(/^pnpm@(\d+\.\d+\.\d+)$/)?.[1];
+
+    expect(version).toBeDefined();
+    const dockerfile = readFileSync(path.join(REPOSITORY_ROOT, "web/Dockerfile"), "utf8");
+    expect(dockerfile).toContain(`ARG PNPM_VERSION=${version}\n`);
+    expect(dockerfile.match(/^ARG PNPM_VERSION=/gm)).toHaveLength(1);
+    const workflows = readdirSync(path.join(REPOSITORY_ROOT, ".github/workflows"))
+      .filter((name) => /uses: pnpm\/action-setup@/.test(readWorkflow(name)));
+    expect(workflows.length).toBeGreaterThan(0);
+    for (const name of workflows) {
+      const workflow = readWorkflow(name);
+      const blocks = workflow.split(/^      - /m).filter((block) => /uses: pnpm\/action-setup@/.test(block));
+      const setups = workflow.match(/uses: pnpm\/action-setup@/g) ?? [];
+      expect(setups.length).toBeGreaterThan(0);
+      expect(blocks).toHaveLength(setups.length);
+      const versions = blocks.flatMap((block) => [...block.matchAll(/^          version: (\S+)$/gm)].map((match) => match[1]));
+      expect(versions).toHaveLength(setups.length);
+      for (const block of blocks) {
+        expect([...block.matchAll(/^          version: (\S+)$/gm)].map((match) => match[1])).toEqual([version]);
+      }
+    }
+  });
+});
+
 describe("映像檔弱點掃描", () => {
   const workflow = readWorkflow("docker-build.yml");
   const scan = "bash scripts/scan-image.sh";
@@ -76,7 +103,13 @@ describe("映像檔弱點掃描", () => {
     const dockerfile = readFileSync(path.join(REPOSITORY_ROOT, "web/Dockerfile"), "utf8");
     const runner = dockerfile.split("FROM base AS runner")[1];
 
+    const pnpmEnv = dockerfile.split("FROM base AS pnpm-env")[1]?.split(/^FROM /m)[0];
+
+    expect(runner).toBeDefined();
+    expect(runner).not.toContain("COPY --from=pnpm-env");
     expect(runner).toContain("rm -rf /usr/local/lib/node_modules/npm");
+    expect(pnpmEnv).toMatch(/^ARG PNPM_INTEGRITY=sha512-/m);
+    expect(pnpmEnv).toContain("--ignore-scripts");
   });
 });
 

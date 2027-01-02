@@ -75,6 +75,18 @@ jobs:
           elif [ "${e2e_pg}" != "${compose_pg}" ] || [ "${ci_pg}" != "${compose_pg}" ]; then
             echo "::error::Postgres 版本不一致：e2e.yml=postgres:${e2e_pg} / ci.yml(integration-test)=postgres:${ci_pg} / docker-compose.yml=postgres:${compose_pg}"; fail=1
           fi
+          # pnpm 版本須與套件宣告、映像建置及每個 workflow 安裝步驟一致。
+          pnpm_version="$(node -e 'const p = require("./web/package.json").packageManager; const m = typeof p === "string" && p.match(/^pnpm@(\d+\.\d+\.\d+)$/); if (m) console.log(m[1]);' || true)"
+          docker_pnpm="$(grep -oP '^ARG PNPM_VERSION=\K[0-9]+\.[0-9]+\.[0-9]+$' web/Dockerfile || true)"
+          if [ -z "$pnpm_version" ] || [ "$docker_pnpm" != "$pnpm_version" ]; then
+            echo "::error::pnpm 套件宣告與 Dockerfile 版本缺失或不一致"; fail=1
+          fi
+          for workflow in .github/workflows/ci.yml .github/workflows/e2e.yml; do
+            workflow_versions="$(node -e 'const s = require("node:fs").readFileSync(process.argv[1], "utf8"); const blocks = s.split(/^      - /m).filter(b => /uses: pnpm\/action-setup@/.test(b)); if (!blocks.length) process.exit(1); const versions = blocks.map(b => { const uses = [...b.matchAll(/uses: pnpm\/action-setup@/g)]; const v = [...b.matchAll(/^          version: (\S+)$/gm)]; if (uses.length !== 1 || v.length !== 1) process.exit(1); return v[0][1]; }); console.log(versions.join("\n"));' "$workflow" || true)"
+            if [ -z "$workflow_versions" ] || [ -z "$pnpm_version" ] || [ -n "$(printf '%s\n' "$workflow_versions" | grep -vxF "$pnpm_version" || true)" ]; then
+              echo "::error::$workflow 的 pnpm 版本缺失或不一致"; fail=1
+            fi
+          done
           [ "$fail" = 0 ] || exit 1
 
       - name: Assert required build environment contract
@@ -89,19 +101,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
         working-directory: ./web
 
       - name: Run ESLint
-        run: npm run lint
+        run: pnpm run lint
         working-directory: ./web
 
       - name: 測試文件與 TODO 規則
@@ -109,7 +126,7 @@ jobs:
 
       # 文件寫的檔案路徑、script 與框架版本須與程式相符；TODO 須附議題編號。
       - name: 檢查文件與 TODO
-        run: npm run check:repo
+        run: pnpm run check:repo
         working-directory: ./web
 
   type-check:
@@ -121,23 +138,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
         working-directory: ./web
 
       - name: Generate Prisma Client
-        run: npx prisma generate
+        run: pnpm exec prisma generate
         working-directory: ./web
 
       - name: Run TypeScript type check
-        run: npx tsc --noEmit
+        run: pnpm exec tsc --noEmit
         working-directory: ./web
 
   test-shards:
@@ -153,24 +175,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
         working-directory: ./web
 
       - name: Generate Prisma Client
-        run: npx prisma generate
+        run: pnpm exec prisma generate
         working-directory: ./web
 
       - name: Run Vitest
         # 單片涵蓋率必然偏低，門檻由合併後的 Unit Tests 檢查。
-        run: npm run test -- --shard=${{ matrix.shard }}/3 --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --reporter=default --reporter=github-actions --reporter=blob --outputFile.blob="$RUNNER_TEMP/vitest-blob/blob-${{ matrix.shard }}.json"
+        run: pnpm run test --shard=${{ matrix.shard }}/3 --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --reporter=default --reporter=github-actions --reporter=blob --outputFile.blob="$RUNNER_TEMP/vitest-blob/blob-${{ matrix.shard }}.json"
         working-directory: ./web
 
       - name: Upload Vitest blob report
@@ -192,15 +219,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
         working-directory: ./web
 
       - name: Download Vitest blob reports
@@ -214,7 +246,7 @@ jobs:
         # shell: bash 會啟用 pipefail，接上 tee 後測試失敗仍會讓工作失敗。
         shell: bash
         run: |
-          npm run test -- --merge-reports="$RUNNER_TEMP/vitest-blob" --coverage --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json" 2>&1 \
+          pnpm run test --merge-reports="$RUNNER_TEMP/vitest-blob" --coverage --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json" 2>&1 \
             | tee "$RUNNER_TEMP/vitest.log"
         working-directory: ./web
 
@@ -270,23 +302,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
         working-directory: ./web
 
       - name: Generate Prisma Client
-        run: npx prisma generate
+        run: pnpm exec prisma generate
         working-directory: ./web
 
       - name: Run integration tests (real PostgreSQL)
-        run: npm run test:integration
+        run: pnpm run test:integration
         working-directory: ./web
 
   build:
@@ -298,23 +335,28 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: "npm"
-          cache-dependency-path: web/package-lock.json
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
         working-directory: ./web
 
       - name: Generate Prisma Client
-        run: npx prisma generate
+        run: pnpm exec prisma generate
         working-directory: ./web
 
       - name: Build Next.js
-        run: npm run build
+        run: pnpm run build
         working-directory: ./web
         env:
           NEXTAUTH_SECRET: ci-build-secret-placeholder
@@ -373,6 +415,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
